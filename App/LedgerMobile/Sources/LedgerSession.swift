@@ -335,6 +335,8 @@ final class LedgerSession: ObservableObject {
     @Published private(set) var localTransactionAccumulatedRows: [LedgerTransaction] = []
     /// True while another window is available from the reader.
     var localTransactionHasMore: Bool { localTransactionWindow?.continuation != nil && !localTransactionReachedRowCap }
+    /// True once the list hit its retained-row cap; further windows are not appended.
+    @Published private(set) var localTransactionReachedRowCap = false
     @Published private(set) var localTransactionWindow: LocalTransactionWindow.Window?
     private var localTransactionAccumulatedIDs: Set<String> = []
     var localBootstrapTransactions: [LedgerTransaction] {

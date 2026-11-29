@@ -499,9 +499,6 @@ struct BalancedSettle: ViewModifier {
     }
 }
 
-extension View {
-}
-
 /// `.band` — the one grouping device: a sunken well, square corners, never a
 /// floating card. Used once or twice per screen.
 struct BalancedBand: ViewModifier {
