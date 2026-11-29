@@ -142,6 +142,64 @@ final class LocalLedgerUITests: XCTestCase {
         #endif
     }
 
+    /// 问助手 on a widget (`ledger://agent`) lands on 账本助手, never on 概览
+    /// first: from a cold launch, and from the background with 概览 open.
+    /// UI test launches skip 启动时打开 and open on 概览, which is exactly the
+    /// page the link used to show before sliding across.
+    func testWidgetAgentLinkLandsOnAssistantWithoutOverview() throws {
+        #if targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-ui-testing"]
+        app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
+        app.launch()
+        XCTAssertTrue(app.revealLedgerSetupMenu())
+        app.buttons["local-ledger-create"].tap()
+        app.buttons["local-ledger-confirm-create"].tap()
+        let overview = app.staticTexts["财务概览"]
+        XCTAssertTrue(overview.waitForExistence(timeout: 30), app.debugDescription)
+
+        let agentLink = URL(string: "ledger://agent")!
+        let assistant = app.buttons["ledger-agent-more"]
+        let agentTab = app.buttons["ledger-tab-助手"]
+        func capture(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        /// Watches the screen until the assistant shows; 概览 must not show
+        /// on the way there.
+        func expectAssistantWithoutOverview(_ step: String) {
+            let deadline = Date().addingTimeInterval(30)
+            while Date() < deadline, !(assistant.exists && agentTab.exists && agentTab.isSelected) {
+                XCTAssertFalse(overview.exists, "\(step): 概览 showed before 账本助手\n\(app.debugDescription)")
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+            XCTAssertTrue(assistant.exists, "\(step): 账本助手 did not open\n\(app.debugDescription)")
+            XCTAssertTrue(agentTab.isSelected, "\(step): the 助手 tab is not selected")
+            XCTAssertFalse(overview.exists, "\(step): 概览 is on screen")
+        }
+
+        // Cold launch: the app is not running when the link opens it.
+        app.terminate()
+        app.open(agentLink)
+        expectAssistantWithoutOverview("cold launch")
+        capture("widget-agent-cold-launch")
+
+        // From the background, with 概览 the page that was open.
+        app.compactTab("概览").tap()
+        XCTAssertTrue(overview.waitForExistence(timeout: 10), app.debugDescription)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        app.open(agentLink)
+        expectAssistantWithoutOverview("resume")
+        capture("widget-agent-resume")
+        #else
+        throw XCTSkip("Uses isolated simulator ledger")
+        #endif
+    }
+
     func testLocalRestartDoesNotShowPassiveLoadingCards() throws {
         #if targetEnvironment(simulator)
         let app = XCUIApplication()
