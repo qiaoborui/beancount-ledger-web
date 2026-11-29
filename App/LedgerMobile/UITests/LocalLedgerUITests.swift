@@ -159,6 +159,10 @@ final class LocalLedgerUITests: XCTestCase {
         let overview = app.staticTexts["财务概览"]
         XCTAssertTrue(overview.waitForExistence(timeout: 30), app.debugDescription)
 
+        // What is on screen is the selected tab: a tab opened before stays
+        // mounted, hidden, so 财务概览 can be in the tree behind 账本助手.
+        let overviewShown = app.buttons.matching(identifier: "ledger-tab-概览")
+            .matching(NSPredicate(format: "selected == true")).firstMatch
         let agentLink = URL(string: "ledger://agent")!
         let assistant = app.buttons["ledger-agent-more"].firstMatch
         // Each mounted tab draws the icon bar, so the 助手 button can be
@@ -182,14 +186,14 @@ final class LocalLedgerUITests: XCTestCase {
         func expectAssistantWithoutOverview(_ step: String) {
             let deadline = Date().addingTimeInterval(30)
             while Date() < deadline, !(assistant.exists && agentTab.exists) {
-                if overview.exists { capture("widget-agent-\(step)-failure") }
-                XCTAssertFalse(overview.exists, "\(step): 概览 showed before 账本助手\n\(app.debugDescription)")
+                if overviewShown.exists { capture("widget-agent-\(step)-failure") }
+                XCTAssertFalse(overviewShown.exists, "\(step): 概览 showed before 账本助手\n\(app.debugDescription)")
                 Thread.sleep(forTimeInterval: 0.05)
             }
-            if !assistant.exists || overview.exists { capture("widget-agent-\(step)-failure") }
+            if !assistant.exists || overviewShown.exists { capture("widget-agent-\(step)-failure") }
             XCTAssertTrue(assistant.exists, "\(step): 账本助手 did not open\n\(app.debugDescription)")
             XCTAssertTrue(agentTab.exists, "\(step): the 助手 tab is not selected")
-            XCTAssertFalse(overview.exists, "\(step): 概览 is on screen")
+            XCTAssertFalse(overviewShown.exists, "\(step): 概览 is on screen")
         }
 
         // Cold launch: the app is not running when the link opens it.
