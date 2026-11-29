@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(os)
+import os
+#endif
 #if os(iOS)
 import UIKit
 import Network
@@ -18,6 +21,9 @@ final class LocalLedgerBackgroundSyncService {
     private static let lastRunKindKey = "ledger.mobile.background-sync.last-run-kind"
     private static let lastRunSuccessKey = "ledger.mobile.background-sync.last-run-success"
     private static let runCountKey = "ledger.mobile.background-sync.run-count"
+    #if canImport(os)
+    private static let logger = Logger(subsystem: "app.beancount.ledger", category: "background-sync")
+    #endif
 
     private var operation: (@MainActor @Sendable () async -> Bool)?
     private var schedulingEnabled = false
@@ -140,8 +146,8 @@ final class LocalLedgerBackgroundSyncService {
                     do {
                         try BGTaskScheduler.shared.submit(refreshRequest)
                     } catch {
-                        #if DEBUG
-                        print("[BackgroundSync] Failed to submit app refresh task: \(error)")
+                        #if canImport(os)
+                        Self.logger.error("Failed to submit app refresh task: \(error.localizedDescription, privacy: .public)")
                         #endif
                     }
                 }
@@ -156,8 +162,8 @@ final class LocalLedgerBackgroundSyncService {
                     do {
                         try BGTaskScheduler.shared.submit(processingRequest)
                     } catch {
-                        #if DEBUG
-                        print("[BackgroundSync] Failed to submit processing task: \(error)")
+                        #if canImport(os)
+                        Self.logger.error("Failed to submit processing task: \(error.localizedDescription, privacy: .public)")
                         #endif
                     }
                 }
