@@ -146,7 +146,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
         run: |
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
             python3 .github/scripts/privacy-guard.py --all
           else
             python3 .github/scripts/privacy-guard.py --base "$BASE_SHA" --head "$HEAD_SHA"
@@ -162,7 +162,7 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
           echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --quiet
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
             "$RUNNER_TEMP/gitleaks" dir --no-banner --redact --config .gitleaks.toml .
           else
             "$RUNNER_TEMP/gitleaks" git --no-banner --redact --config .gitleaks.toml \
