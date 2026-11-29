@@ -28,7 +28,37 @@ mkdir -p "$BUILD/downloads" "$BUILD/upstream"
 # 2026. A build of the same pinned revision that already holds them (the CI
 # cache on the self-hosted runner, or LEDGER_LINUX_SEED) seeds this one; the
 # commit and SHA-256 checks below still decide what is used.
+# Without one, the same files are fetched from this repository's release
+# SEED_TAG (published from such a build) and checked by SHA-256.
+SEED_TAG=ci-seed-shellbox-v1.0.55
+SEED_URL="https://github.com/qiaoborui/beancount-ledger-web/releases/download/$SEED_TAG/linux-ios-seed.tgz"
+SEED_SHA256=4ae4068804b8fa854d1db4748accb7ab24902c5854dec69ee4e13a59858a15a1
 SEED="${LEDGER_LINUX_SEED:-${RUNNER_WORKSPACE:+$RUNNER_WORKSPACE/ledger-ci-cache/server-build/linux-ios}}"
+seed_missing() {
+    [ ! -f "$BUILD/downloads/ish-ios-arm64.tar.gz" ] \
+        || [ ! -f "$BUILD/downloads/ish-iossim-arm64.tar.gz" ] \
+        || [ ! -d "$BUILD/upstream/ShellBox/.git" ]
+}
+if seed_missing && { [ -z "$SEED" ] || [ ! -d "$SEED/upstream/ShellBox/.git" ]; }; then
+    published="$(mktemp -d "$BUILD/seed.XXXXXX")"
+    trap 'rm -rf "$published"' EXIT
+    echo "Fetching the published seed $SEED_TAG"
+    if curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 \
+            --max-time 600 "$SEED_URL" -o "$published/seed.tgz" \
+        && echo "$SEED_SHA256  $published/seed.tgz" | shasum -a 256 --check \
+        && tar xzf "$published/seed.tgz" --no-same-owner -C "$published"; then
+        SEED="$published"
+        # Restore the runner cache too, so later builds need no download.
+        cache="${RUNNER_WORKSPACE:+$RUNNER_WORKSPACE/ledger-ci-cache/server-build/linux-ios}"
+        if [ -n "$cache" ] && [ -z "${LEDGER_LINUX_SEED:-}" ]; then
+            mkdir -p "$cache/downloads" "$cache/upstream"
+            cp -n "$published"/downloads/ish-*.tar.gz "$cache/downloads/" || true
+            [ -d "$cache/upstream/ShellBox/.git" ] || cp -R "$published/upstream/ShellBox" "$cache/upstream/ShellBox"
+        fi
+    else
+        echo "The published seed could not be fetched; trying upstream" >&2
+    fi
+fi
 if [ -n "$SEED" ] && [ -d "$SEED" ] && [ "$(cd "$SEED" && pwd -P)" != "$(cd "$BUILD" && pwd -P)" ]; then
     for name in ish-ios-arm64.tar.gz ish-iossim-arm64.tar.gz; do
         if [ ! -f "$BUILD/downloads/$name" ] && [ -f "$SEED/downloads/$name" ]; then

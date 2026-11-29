@@ -1,0 +1,11 @@
+{
+  "App/LedgerMobile/Sources/BalancedDesignSystem.swift": 1,
+  "App/LedgerMobile/Sources/LedgerAgentView.swift": 1,
+  "App/LedgerMobile/Sources/LocalLedgerEngine.swift": 1,
+  "App/LedgerMobile/Sources/LocalLedgerPerformanceRecorder.swift": 1,
+  "App/LedgerMobile/Sources/LocalLedgerRepository.swift": 1,
+  "App/LedgerMobile/Sources/LocalLedgerWorkspace.swift": 1,
+  "App/LedgerMobile/Sources/OverviewView.swift": 1,
+  "App/LedgerMobile/Tests/CookieFastTransactionEditorTests.swift": 34,
+  "App/LedgerMobile/Tests/LocalLedgerPresentationCacheTests.swift": 1
+}

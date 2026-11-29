@@ -20,6 +20,12 @@ on:
         description: Discard the Mac runner's build caches and build the iOS jobs from scratch
         type: boolean
         default: false
+      record_baselines:
+        description: >-
+          Write a new SwiftLint baseline and the compiler warning counts (a full
+          Swift rebuild) as artifacts; the maintainer commits them
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,6 +54,7 @@ jobs:
     outputs:
       repo: ${{ steps.changes.outputs.repo }}
       ledgercore: ${{ steps.changes.outputs.ledgercore }}
+      swift_lint: ${{ steps.changes.outputs.swift_lint }}
       ios: ${{ steps.changes.outputs.ios }}
       ios_app: ${{ steps.changes.outputs.ios_app }}
       ios_widgets: ${{ steps.changes.outputs.ios_widgets }}
@@ -176,6 +183,40 @@ jobs:
           LEDGER_VALIDATION_PERFORMANCE_REQUIRED: "1"
         run: go test ./internal/app -run '^TestGitHubWriteValidationLargeLedgerPerformance$' -count=1 -v
 
+  swift_lint:
+    name: Swift lint
+    needs: plan
+    if: ${{ needs.plan.outputs.swift_lint == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the compiler warning gate
+        run: python3 .github/scripts/test_ios_warnings.py
+      # .github/scripts/swift-lint.sh installs the pinned SwiftLint and loads
+      # sourcekitd from the runner's Swift toolchain.
+      - name: SwiftLint
+        if: ${{ inputs.record_baselines != true }}
+        run: bash .github/scripts/swift-lint.sh
+      - name: Record the SwiftLint baseline
+        if: ${{ inputs.record_baselines == true }}
+        run: |
+          bash .github/scripts/swift-lint.sh --write-baseline
+          # Also in the log, for agents that cannot download artifacts.
+          echo "SWIFTLINT_BASELINE_GZ_BASE64_BEGIN"
+          gzip -9 -c .swiftlint-baseline.json | base64 -w 0
+          echo
+          echo "SWIFTLINT_BASELINE_GZ_BASE64_END"
+      - name: Keep the SwiftLint baseline
+        if: ${{ inputs.record_baselines == true }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: swiftlint-baseline
+          path: .swiftlint-baseline.json
+          include-hidden-files: true
+          retention-days: 14
+
   ios:
     name: iOS core
     needs: plan
@@ -227,8 +268,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The compiler warning gate compares the files this pull request changes.
+      - name: Fetch the base commit
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
       - name: Build the app scheme and run its unit tests
-        run: bash .github/scripts/ios-app-check.sh app
+        env:
+          IOS_WARNINGS_BASE: ${{ github.event.pull_request.base.sha }}
+          IOS_WARNINGS_RECORD: ${{ inputs.record_baselines == true && format('{0}/ios-warnings-app.json', runner.temp) || '' }}
+        run: |
+          bash .github/scripts/ios-app-check.sh app
+          if [[ -n "$IOS_WARNINGS_RECORD" ]]; then
+            echo "IOS_WARNINGS_APP_BEGIN"
+            cat "$IOS_WARNINGS_RECORD"
+            echo "IOS_WARNINGS_APP_END"
+          fi
+      - name: Keep the compiler warning counts
+        if: ${{ inputs.record_baselines == true }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-warnings-app
+          path: ${{ runner.temp }}/ios-warnings-app.json
+          retention-days: 14
 
   ios_widgets:
     name: iOS widgets
@@ -240,8 +303,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The compiler warning gate compares the files this pull request changes.
+      - name: Fetch the base commit
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
       - name: Build the widget scheme and run its tests
-        run: bash .github/scripts/ios-app-check.sh widgets
+        env:
+          IOS_WARNINGS_BASE: ${{ github.event.pull_request.base.sha }}
+          IOS_WARNINGS_RECORD: ${{ inputs.record_baselines == true && format('{0}/ios-warnings-widgets.json', runner.temp) || '' }}
+        run: |
+          bash .github/scripts/ios-app-check.sh widgets
+          if [[ -n "$IOS_WARNINGS_RECORD" ]]; then
+            echo "IOS_WARNINGS_WIDGETS_BEGIN"
+            cat "$IOS_WARNINGS_RECORD"
+            echo "IOS_WARNINGS_WIDGETS_END"
+          fi
+      - name: Keep the compiler warning counts
+        if: ${{ inputs.record_baselines == true }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-warnings-widgets
+          path: ${{ runner.temp }}/ios-warnings-widgets.json
+          retention-days: 14
 
   ios_ui:
     name: iOS UI tests
@@ -307,7 +392,7 @@ jobs:
   gate:
     name: Gate
     if: ${{ always() }}
-    needs: [plan, repo, ledgercore, ios, ios_app, ios_widgets, ios_ui, ios_runtime, release]
+    needs: [plan, repo, ledgercore, swift_lint, ios, ios_app, ios_widgets, ios_ui, ios_runtime, release]
     runs-on: ubuntu-latest
     env:
       NEEDS: ${{ toJSON(needs) }}

@@ -28,6 +28,11 @@
 #                        frameworks, each rebuilt only when its inputs changed
 #   DerivedData-<scheme> Xcode's incremental build state
 # IOS_CI_CLEAN=true discards them first. Outside CI nothing is kept or reused.
+#
+# IOS_WARNINGS_BASE=<sha> fails the build when a Swift file changed since that
+# commit has more compiler warnings than .github/ios-warnings-baseline.json
+# allows; IOS_WARNINGS_RECORD=<file> writes this build's per-file counts there
+# (it discards Xcode's build state first, so every file is compiled).
 set -euo pipefail
 
 mode="${1:-}"
@@ -125,7 +130,22 @@ phase_done() {
 
 if [[ -n "$cache_root" && "${IOS_CI_CLEAN:-false}" == true ]]; then
   echo "Discarding the build caches in $cache_root"
-  rm -rf "$cache_root/server-build" "$cache_root/DerivedData-$scheme"
+  rm -rf "$cache_root/DerivedData-$scheme"
+  # Everything but the built-in Linux's sources: its upstream (ShellBox) is gone,
+  # and this cache is the seed build-linux-ios.sh rebuilds it from. Its built
+  # output goes, so the framework is still rebuilt.
+  if [[ -d "$cache_root/server-build" ]]; then
+    find "$cache_root/server-build" -mindepth 1 -maxdepth 1 ! -name linux-ios -exec rm -rf {} +
+    if [[ -d "$cache_root/server-build/linux-ios" ]]; then
+      find "$cache_root/server-build/linux-ios" -mindepth 1 -maxdepth 1 ! -name downloads ! -name upstream -exec rm -rf {} +
+    fi
+  fi
+fi
+# Recording warning counts needs every Swift file compiled: start Xcode's
+# build state afresh, but keep the frameworks.
+if [[ -n "$cache_root" && -n "${IOS_WARNINGS_RECORD:-}" ]]; then
+  echo "Discarding $cache_root/DerivedData-$scheme to record every file's warnings"
+  rm -rf "$cache_root/DerivedData-$scheme"
 fi
 
 # Run a framework build script unless its output is already there from the same
@@ -248,6 +268,17 @@ for line in open(log, errors="replace"):
 print("%d compiler error(s)" % len(seen))
 PY
   exit "$build_status"
+fi
+
+# Compiler warnings may not grow (.github/scripts/ios-warnings.py): a clean
+# build records the per-file counts, and a pull request's changed files may not
+# exceed theirs. Fail before the tests, so the fix comes back quickly.
+if [[ -n "${IOS_WARNINGS_RECORD:-}" ]]; then
+  python3 "$repo_root/.github/scripts/ios-warnings.py" record "$build_log" --out "$IOS_WARNINGS_RECORD"
+fi
+if [[ -n "${IOS_WARNINGS_BASE:-}" ]]; then
+  python3 "$repo_root/.github/scripts/ios-warnings.py" check "$build_log" --base "$IOS_WARNINGS_BASE"
+  phase_done "Warnings"
 fi
 
 only_args=()
