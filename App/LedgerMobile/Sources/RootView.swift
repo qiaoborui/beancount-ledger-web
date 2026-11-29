@@ -554,6 +554,18 @@ private struct MainTabView: View {
         session.primaryDestinationID = LedgerDestination.agent.rawValue
     }
 
+    /// Where the assistant is a tab, a link to it (问助手 on a widget, a
+    /// Control Center button, a notification) selects that tab the moment
+    /// it arrives. The route itself waits for a ready ledger and an active
+    /// scene, and a cold launch used to show 概览 until then and slide
+    /// across; now the shell is on 账本助手 from its first frame and the
+    /// route only hands over the question or the conversation.
+    private func selectAgentForPendingRoute() {
+        guard agentIsTab, session.pendingExternalRoute?.route.opensAgent == true,
+              session.primaryDestinationID != LedgerDestination.agent.rawValue else { return }
+        session.primaryDestinationID = LedgerDestination.agent.rawValue
+    }
+
     var body: some View {
         Group {
             if horizontalSizeClass == .regular {
@@ -597,9 +609,12 @@ private struct MainTabView: View {
         // than onto 概览 switching to it.
         .onAppear { chooseLaunchPage() }
         .onChange(of: session.isLocal) { _, local in
+            // A link that arrived before the ledger was known.
+            selectAgentForPendingRoute()
             LedgerCrashLog.shared.updateContext(ledgerMode: local ? "本机" : "远程",
                                                 page: session.primaryDestinationID)
         }
+        .onChange(of: session.pendingExternalRoute?.id, initial: true) { _, _ in selectAgentForPendingRoute() }
         .task(id: session.pendingExternalRoute?.id) { await session.applyPendingExternalRoute() }
         // A notification tap that resumed the app waits for an active scene
         // before its route presents anything.
@@ -624,6 +639,12 @@ private struct MainTabView: View {
     private func chooseLaunchPage() {
         guard !Self.launchHandled else { return }
         Self.launchHandled = true
+        // A launch from a link to the assistant lands on it, whatever
+        // 启动时打开 says.
+        if session.pendingExternalRoute?.route.opensAgent == true {
+            selectAgentForPendingRoute()
+            return
+        }
         // Not when the launch came with somewhere else to go (a widget, a
         // notification, a quick entry), nor for a UI test fixture.
         guard agentIsTab, session.pendingExternalRoute == nil, session.quickEntry == nil,

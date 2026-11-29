@@ -424,6 +424,7 @@ struct LedgerIconTabShell<Content: View>: View {
     @State private var leaving: LedgerDestination?
     @State private var slideCount = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     private static var motion: Animation { .spring(response: 0.42, dampingFraction: 0.92) }
 
@@ -461,7 +462,10 @@ struct LedgerIconTabShell<Content: View>: View {
     }
 
     private func slide(from old: LedgerDestination, to new: LedgerDestination) {
-        guard !reduceMotion, width > 0,
+        // A tab picked while the app is not on screen (a widget link that
+        // is bringing it forward) is already there when it shows, rather
+        // than sliding in over the page that was open.
+        guard !reduceMotion, width > 0, scenePhase == .active,
               let from = model.destinations.firstIndex(of: old),
               let to = model.destinations.firstIndex(of: new) else { return }
         let direction: CGFloat = to > from ? 1 : -1
