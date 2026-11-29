@@ -5,7 +5,7 @@
 #
 # gofmt for the LedgerCore Go code, and SwiftLint's autocorrections (the
 # correctable rules in .swiftlint.yml) when SwiftLint can run here: on a Mac
-# with Xcode, or on Linux with a Swift toolchain. No Swift formatter runs: the
+# with Xcode, or on Linux with Docker. No Swift formatter runs: the
 # code has no agreed format yet, and reformatting whole files would bury the
 # real change.
 set -euo pipefail
@@ -33,11 +33,11 @@ for file in "${changed[@]+"${changed[@]}"}"; do
 done
 if $swift_changed; then
   if { [[ "$(uname)" == Darwin ]] && xcrun --find xcodebuild >/dev/null 2>&1; } ||
-     { [[ "$(uname)" == Linux ]] && command -v swift >/dev/null 2>&1; }; then
+     { [[ "$(uname)" == Linux ]] && command -v docker >/dev/null 2>&1; }; then
     bash .github/scripts/swift-lint.sh --fix
     echo "fix: SwiftLint autocorrections applied"
   else
-    echo "fix: SwiftLint skipped (needs Xcode, or a Swift toolchain on Linux)"
+    echo "fix: SwiftLint skipped (needs Xcode, or Docker on Linux)"
   fi
 fi
 echo "fix: done"

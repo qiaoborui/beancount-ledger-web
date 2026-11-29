@@ -8,22 +8,27 @@
 #   bash .github/scripts/swift-lint.sh                   check
 #   bash .github/scripts/swift-lint.sh --fix             apply SwiftLint's autocorrections
 #   bash .github/scripts/swift-lint.sh --write-baseline  re-record the baseline (maintainer only)
-# SWIFTLINT=<path> uses that binary instead of the pinned one.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
-swiftlint="${SWIFTLINT:-$(bash .github/scripts/install-swiftlint.sh)}"
+image=ghcr.io/realm/swiftlint:0.59.1
 baseline=.swiftlint-baseline.json
 
-# The Linux build loads sourcekitd from a Swift toolchain.
-if [[ "$(uname -s)" == Linux && -z "${LINUX_SOURCEKIT_LIB_PATH:-}" ]]; then
-  if ! command -v swift >/dev/null 2>&1; then
-    echo "swift-lint: SwiftLint on Linux needs a Swift toolchain (swift on PATH)" >&2
+# macOS runs the pinned portable build with Xcode's sourcekitd. Linux runs the
+# official image of the same version: the bare Linux binary needs a matching
+# Swift toolchain and libxml2, which hosts rarely have. SWIFTLINT=<path> forces
+# a local binary instead.
+if [[ -n "${SWIFTLINT:-}" ]]; then
+  swiftlint=("$SWIFTLINT")
+elif [[ "$(uname -s)" == Darwin ]]; then
+  swiftlint=("$(bash .github/scripts/install-swiftlint.sh)")
+else
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "swift-lint: on Linux this needs Docker (or SWIFTLINT=<path> with a Swift toolchain)" >&2
     exit 2
   fi
-  LINUX_SOURCEKIT_LIB_PATH="$(cd "$(dirname "$(readlink -f "$(command -v swift)")")/../lib" && pwd)"
-  export LINUX_SOURCEKIT_LIB_PATH
+  swiftlint=(docker run --rm -v "$repo_root:/work" -w /work -e GITHUB_ACTIONS "$image" swiftlint)
 fi
 
 reporter=xcode
@@ -31,16 +36,21 @@ reporter=xcode
 
 case "${1:-}" in
   --write-baseline)
-    "$swiftlint" lint --quiet --config .swiftlint.yml --write-baseline "$baseline" --reporter "$reporter" || true
+    # Exits non-zero when it finds violations, which is the point here.
+    "${swiftlint[@]}" lint --quiet --config .swiftlint.yml --write-baseline "$baseline" --reporter "$reporter" || true
+    if [[ ! -f "$baseline" ]]; then
+      echo "swift-lint: SwiftLint did not write $baseline" >&2
+      exit 1
+    fi
     echo "swift-lint: wrote $baseline ($(python3 -c "import json, sys; print(len(json.load(open(sys.argv[1]))))" "$baseline") violations)"
     ;;
   --fix)
-    "$swiftlint" lint --fix --quiet --config .swiftlint.yml
+    "${swiftlint[@]}" lint --fix --quiet --config .swiftlint.yml
     ;;
   "")
     baseline_args=()
     [[ -f "$baseline" ]] && baseline_args=(--baseline "$baseline")
-    if "$swiftlint" lint --strict --quiet --config .swiftlint.yml "${baseline_args[@]}" --reporter "$reporter"; then
+    if "${swiftlint[@]}" lint --strict --quiet --config .swiftlint.yml ${baseline_args[@]+"${baseline_args[@]}"} --reporter "$reporter"; then
       echo "swift-lint: no new violations"
     else
       echo "swift-lint: new SwiftLint violations (see above). Fix them; do not add them to the baseline." >&2

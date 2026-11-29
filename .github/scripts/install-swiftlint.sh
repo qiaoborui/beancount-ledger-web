@@ -3,7 +3,8 @@
 #
 # The version is pinned because the baseline (.swiftlint-baseline.json) records
 # what this version reports; bump both together. Linux needs a Swift toolchain
-# (for sourcekitd); macOS uses the portable build, which needs Xcode.
+# (for sourcekitd) and libxml2, so swift-lint.sh uses the official Docker image
+# there instead; macOS uses the portable build, which needs Xcode.
 #
 # Usage: bash .github/scripts/install-swiftlint.sh [DIR]   (default ~/.cache/ledger-swiftlint)
 set -euo pipefail

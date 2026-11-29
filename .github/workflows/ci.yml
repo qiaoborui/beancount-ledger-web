@@ -22,8 +22,8 @@ on:
         default: false
       record_baselines:
         description: >-
-          Write a new SwiftLint baseline and, with clean, the compiler warning
-          counts, as artifacts (the maintainer commits them)
+          Write a new SwiftLint baseline and the compiler warning counts (a full
+          Swift rebuild) as artifacts; the maintainer commits them
         type: boolean
         default: false
 
@@ -276,7 +276,7 @@ jobs:
       - name: Build the app scheme and run its unit tests
         env:
           IOS_WARNINGS_BASE: ${{ github.event.pull_request.base.sha }}
-          IOS_WARNINGS_RECORD: ${{ inputs.record_baselines == true && inputs.clean == true && format('{0}/ios-warnings-app.json', runner.temp) || '' }}
+          IOS_WARNINGS_RECORD: ${{ inputs.record_baselines == true && format('{0}/ios-warnings-app.json', runner.temp) || '' }}
         run: |
           bash .github/scripts/ios-app-check.sh app
           if [[ -n "$IOS_WARNINGS_RECORD" ]]; then
@@ -285,7 +285,7 @@ jobs:
             echo "IOS_WARNINGS_APP_END"
           fi
       - name: Keep the compiler warning counts
-        if: ${{ inputs.record_baselines == true && inputs.clean == true }}
+        if: ${{ inputs.record_baselines == true }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ios-warnings-app
@@ -311,7 +311,7 @@ jobs:
       - name: Build the widget scheme and run its tests
         env:
           IOS_WARNINGS_BASE: ${{ github.event.pull_request.base.sha }}
-          IOS_WARNINGS_RECORD: ${{ inputs.record_baselines == true && inputs.clean == true && format('{0}/ios-warnings-widgets.json', runner.temp) || '' }}
+          IOS_WARNINGS_RECORD: ${{ inputs.record_baselines == true && format('{0}/ios-warnings-widgets.json', runner.temp) || '' }}
         run: |
           bash .github/scripts/ios-app-check.sh widgets
           if [[ -n "$IOS_WARNINGS_RECORD" ]]; then
@@ -320,7 +320,7 @@ jobs:
             echo "IOS_WARNINGS_WIDGETS_END"
           fi
       - name: Keep the compiler warning counts
-        if: ${{ inputs.record_baselines == true && inputs.clean == true }}
+        if: ${{ inputs.record_baselines == true }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ios-warnings-widgets
