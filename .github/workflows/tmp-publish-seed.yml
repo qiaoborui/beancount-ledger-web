@@ -1,0 +1,19 @@
+name: tmp publish linux seed
+on:
+  push:
+    branches: [claude/project-thread-s5vuat]
+    paths: [.github/workflows/tmp-publish-seed.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "4ae4068804b8fa854d1db4748accb7ab24902c5854dec69ee4e13a59858a15a1  ci-seed-tmp/linux-ios-seed.tgz" | sha256sum --check
+          gh release create ci-seed-shellbox-v1.0.55 ci-seed-tmp/linux-ios-seed.tgz \
+            --target ed43c22732f153685ae091d90edeb2f77195ab8d --prerelease --latest=false \
+            --title "CI seed: ShellBox v1.0.55" --notes "Build seed for scripts/build-linux-ios.sh after the upstream lollipopkit/ShellBox repository and its releases went away: the ShellBox checkout at 5dfc962fe5e03fe5bc6b869b8744312ebe6af627 (tag v1.0.55, with its licenses) and its ish-ios-arm64.tar.gz / ish-iossim-arm64.tar.gz release assets. The script checks the archive and each package by SHA-256. Not an app release."
