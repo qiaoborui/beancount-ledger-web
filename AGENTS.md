@@ -271,6 +271,7 @@ request's changed paths to areas (its test is
 | Changed path | Jobs |
 |---|---|
 | any file | Repository guards |
+| Swift files under `App/LedgerMobile/` (`Sources/`, `Tests/`, `UITests/`, `WidgetExtension/`, `WidgetTests/`, `ShareExtension/`); `.swiftlint.yml` and its baseline | Swift lint (plus the jobs below) |
 | `server/` code that LedgerCore compiles (`mobile*/`, most of `internal/`) | LedgerCore (Go), iOS app |
 | `server/` Go tests; `examples/` | LedgerCore (Go) |
 | `server/cmd/`, `internal/httpservice/`, `internal/logging/`, `internal/automation/` | Repository guards only |
@@ -294,6 +295,21 @@ path; a line that must keep one carries `privacy-guard: allow`. gitleaks scans
 the pull request's commits for secrets with `.gitleaks.toml`. LedgerCore (Go)
 tests exactly the packages `.github/scripts/ledgercore-packages.sh` lists: the
 ones gomobile compiles into the app.
+
+Swift lint runs SwiftLint 0.59.1 (`.github/scripts/swift-lint.sh`, the official
+Docker image on Linux, the portable build on a Mac) with `.swiftlint.yml`: a
+small set of rules that catch crashes, leaks and logic mistakes, plus no
+`print` in shipped code. Every violation fails except those recorded in
+`.swiftlint-baseline.json`, which predate the check. iOS app and iOS widgets
+also fail when a Swift file the pull request changes has more compiler warnings
+than `.github/ios-warnings-baseline.json` allows it (a file it does not list
+may have none; `.github/scripts/ios-warnings.py`). Both baselines only shrink:
+fix new violations and warnings instead of adding them, and leave pull requests
+that grow a baseline or change `.swiftlint.yml` to the maintainer. To refresh
+the baselines after cleaning code up, run
+`gh workflow run ci.yml --ref <branch> -f record_baselines=true` and commit the
+`swiftlint-baseline` and `ios-warnings-*` artifacts it uploads (for a file both
+schemes compile, keep the larger warning count).
 
 A manual run checks every area. `Gate` is the required status check: it
 passes only when every planned job succeeded and every other job was skipped.
