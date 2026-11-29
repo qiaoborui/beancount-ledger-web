@@ -3,6 +3,10 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # Nightly on main: every area from scratch, plus the UI smoke tests and the
+  # performance gate that pull requests skip (03:00 in Singapore).
+  schedule:
+    - cron: "0 19 * * *"
   workflow_dispatch:
     inputs:
       ui_tests:
@@ -41,12 +45,14 @@ env:
   # The iOS jobs keep their build products on the Mac runner between runs (see
   # .github/scripts/ios-app-check.sh). A manual run on main is the check before
   # a release, so it always builds from scratch; any manual run can ask to.
-  IOS_CI_CLEAN: ${{ github.event_name == 'workflow_dispatch' && (inputs.clean == true || github.ref == 'refs/heads/main') }}
+  # The nightly run builds from scratch too.
+  IOS_CI_CLEAN: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.clean == true || github.ref == 'refs/heads/main')) }}
 
 # CI serves the iOS app only. Every job below is one area, and
 # .github/scripts/plan-components.sh maps the changed paths of a pull request
-# to areas; a manual run checks every area. The iOS UI tests are the exception:
-# they run only when a manual run asks.
+# to areas; a manual or nightly run checks every area. The iOS UI tests are the
+# exception: they run nightly and when a manual run asks. A draft pull request
+# gets only the hosted checks; the Mac jobs start when it is marked ready.
 jobs:
   plan:
     name: Plan checks
@@ -76,9 +82,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
           PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          UI_TESTS: ${{ inputs.ui_tests == true }}
+          UI_TESTS: ${{ inputs.ui_tests == true || github.event_name == 'schedule' }}
+          DRAFT: ${{ github.event.pull_request.draft == true }}
         run: |
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || "$EVENT_NAME" == "schedule" ]]; then
             plan_json="$(.github/scripts/plan-components.sh --all)"
           else
             changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
@@ -101,6 +108,13 @@ jobs:
           # access.
           if [[ -n "${PR_HEAD_REPOSITORY}" && "${PR_HEAD_REPOSITORY}" != "${GITHUB_REPOSITORY}" ]]; then
             echo "::notice::skipping the iOS jobs for a fork pull request"
+            plan_json="$(jq -c '.ios = false | .ios_app = false | .ios_widgets = false | .ios_ui = false' <<< "$plan_json")"
+          fi
+
+          # A draft is work in progress: keep the one Mac runner for pull
+          # requests that are ready. Marking it ready runs everything.
+          if [[ "$DRAFT" == "true" ]]; then
+            echo "::notice::draft pull request: the iOS jobs on the Mac run once it is marked ready"
             plan_json="$(jq -c '.ios = false | .ios_app = false | .ios_widgets = false | .ios_ui = false' <<< "$plan_json")"
           fi
 
@@ -177,7 +191,9 @@ jobs:
       - name: Test
         working-directory: server
         run: go test $(bash ../.github/scripts/ledgercore-packages.sh)
+      # Timing-sensitive, so it runs nightly and on manual runs, not per PR.
       - name: GitHub write performance gate
+        if: ${{ github.event_name != 'pull_request' }}
         working-directory: server
         env:
           LEDGER_VALIDATION_PERFORMANCE_REQUIRED: "1"
@@ -340,7 +356,8 @@ jobs:
           persist-credentials: false
       - name: Build the app scheme and run its UI tests
         env:
-          UI_TESTS_ONLY: ${{ inputs.ui_tests_only }}
+          # Nightly runs the pre-release smoke set; manual runs choose.
+          UI_TESTS_ONLY: ${{ github.event_name == 'schedule' && 'smoke' || inputs.ui_tests_only }}
           # The screenshot generators write their PNGs here; the next step
           # uploads the folder so the pictures can be looked at afterwards.
           UI_SCREENSHOT_DIR: ${{ runner.workspace }}/ui-screenshots
