@@ -309,27 +309,6 @@ struct LedgerQuickEntryButton: View {
     }
 }
 
-struct TransactionFilterBar: View {
-    @Binding var kindFilter: TransactionKindFilter
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(TransactionKindFilter.allCases) { filter in
-                Button { kindFilter = filter } label: {
-                    Text(filter.title).terminalFont(size: 13, weight: kindFilter == filter ? .semibold : .regular)
-                        .foregroundStyle(kindFilter == filter ? TerminalPalette.accent : TerminalPalette.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .overlay(alignment: .bottom) {
-                            if kindFilter == filter { Rectangle().fill(TerminalPalette.accent).frame(height: 2) }
-                        }
-                }.buttonStyle(.plain).accessibilityAddTraits(kindFilter == filter ? .isSelected : [])
-            }
-        }
-        .overlay(alignment: .bottom) { TerminalRule().offset(y: 1) }
-        .accessibilityIdentifier("transaction-kind-filter")
-    }
-}
-
 /// `.seg` — natural-width tabs with a 22px gap, left aligned (not stretched),
 /// horizontally scrollable when they overflow. Selected = ink, 600 weight, a
 /// 2px ink underline on that tab only; unselected tabs stay ink-3.
@@ -2248,19 +2227,6 @@ private struct TransactionMutationBadge: View {
     }
 }
 
-private struct TransactionSelectableCard: View {
-    let transaction: LedgerTransaction
-    let selected: Bool
-    let accountLabels: [String: String]
-
-    var body: some View {
-        TransactionRow(transaction: transaction, accountLabels: accountLabels, selectionState: selected)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityLabel("\(selected ? String(localized: "已选择") : String(localized: "未选择"))，\(transaction.payee)")
-    }
-}
-
 private struct TransactionBatchActionBar: View {
     let selectedCount: Int
     let totalCount: Int
@@ -2453,24 +2419,6 @@ private struct TransactionTagEditorSheet: View {
             failureFeedback &+= 1
         }
         applying = false
-    }
-}
-
-struct ReceiptDashedLine: View {
-    var body: some View {
-        Line()
-            .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-            .foregroundStyle(LedgerPalette.line.opacity(0.7))
-            .frame(height: 1)
-    }
-
-    private struct Line: Shape {
-        func path(in rect: CGRect) -> Path {
-            var path = Path()
-            path.move(to: CGPoint(x: 0, y: rect.midY))
-            path.addLine(to: CGPoint(x: rect.width, y: rect.midY))
-            return path
-        }
     }
 }
 

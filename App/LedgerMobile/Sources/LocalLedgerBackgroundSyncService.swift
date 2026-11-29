@@ -41,29 +41,6 @@ final class LocalLedgerBackgroundSyncService {
         }
     }
 
-    struct ExecutionSummary: Equatable, Sendable {
-        let date: Date
-        let kind: String
-        let success: Bool
-        let runCount: Int
-    }
-
-    var lastExecutionSummary: ExecutionSummary? {
-        let defaults = UserDefaults.standard
-        let time = defaults.double(forKey: Self.lastRunDateKey)
-        guard time > 0 else { return nil }
-        let kind = defaults.string(forKey: Self.lastRunKindKey)
-            .map { BackgroundTaskKind(rawValue: $0)?.title ?? $0 } ?? BackgroundTaskKind.appRefresh.title
-        let success = defaults.bool(forKey: Self.lastRunSuccessKey)
-        let count = defaults.integer(forKey: Self.runCountKey)
-        return ExecutionSummary(
-            date: Date(timeIntervalSince1970: time),
-            kind: kind,
-            success: success,
-            runCount: count
-        )
-    }
-
     func recordExecution(kind: BackgroundTaskKind, success: Bool) {
         let defaults = UserDefaults.standard
         defaults.set(Date().timeIntervalSince1970, forKey: Self.lastRunDateKey)

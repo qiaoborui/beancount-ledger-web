@@ -1218,14 +1218,6 @@ struct NativeImportFlowView: View {
             ?? id
     }
 
-    private func confidenceText(_ confidence: String) -> String {
-        switch confidence {
-        case "high": String(localized: "高置信度")
-        case "medium": String(localized: "中等置信度")
-        default: String(localized: "需要重点核对")
-        }
-    }
-
     private func importRangeText(_ preview: LedgerImportPreview) -> String {
         if let start = preview.dateStart, let end = preview.dateEnd, start != end {
             return String(localized: "\(start) 至 \(end)")

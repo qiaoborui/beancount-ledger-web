@@ -1,30 +1,5 @@
 import SwiftUI
 
-struct LedgerTimeRangeButton: View {
-    @EnvironmentObject private var session: LedgerSession
-
-    var body: some View {
-        Button {
-            LedgerFeedback.selection()
-            session.presentRangePicker()
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "calendar")
-                    .font(.system(size: 13, weight: .semibold))
-                Text(session.selectedRange.toolbarTitle())
-                    .font(.system(.subheadline, design: .monospaced, weight: .semibold))
-                    .lineLimit(1)
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .disabled(session.isRangeLoading || session.isValuationCurrencyLoading)
-        .accessibilityLabel("选择时间范围，当前为\(session.selectedRange.displayTitle)")
-        .accessibilityValue("\(session.selectedRange.start) 至 \(session.selectedRange.end)")
-        .accessibilityIdentifier("navigation-time-range")
-    }
-}
-
 private struct LedgerTimeRangeSheetPresenter: ViewModifier {
     @EnvironmentObject private var session: LedgerSession
 

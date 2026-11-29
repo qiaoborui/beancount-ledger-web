@@ -290,7 +290,6 @@ enum LedgerWidgetCredentialStoreError: LocalizedError {
 }
 
 final class SystemLedgerWidgetCredentialStore: LedgerWidgetCredentialStoring, @unchecked Sendable {
-    static let accessGroupInfoKey = LedgerSharedAccess.widgetKeychainInfoKey
 
     private let service = "com.qiaoborui.ledger.mobile.widget-access"
     private let account = "current"

@@ -500,11 +500,6 @@ struct BalancedSettle: ViewModifier {
 }
 
 extension View {
-    /// Marks a total as closed and verified — the double-rule claim. Use at
-    /// most once or twice per screen; it is the system's strongest statement.
-    func balancedSettle(quiet: Bool = false) -> some View {
-        modifier(BalancedSettle(quiet: quiet))
-    }
 }
 
 /// `.band` — the one grouping device: a sunken well, square corners, never a

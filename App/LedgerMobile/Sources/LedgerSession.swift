@@ -234,7 +234,6 @@ final class LedgerSession: ObservableObject {
     @Published private(set) var shortcutRecordingLedgerID: String?
     @Published private var localAuthenticationDisabledLedgers: Set<String> = []
     @Published private var localPrivacyCoverPreferences: [String: Bool] = [:]
-    @Published private(set) var isWidgetRefreshBusy = false
     @Published private(set) var lockInterval: LedgerLockInterval = .fiveMinutes
     @Published private(set) var importIndexProgress: LedgerImportIndexProgress?
     @Published private(set) var gmailOAuthResult: LedgerGmailOAuthResult?
@@ -336,12 +335,6 @@ final class LedgerSession: ObservableObject {
     @Published private(set) var localTransactionAccumulatedRows: [LedgerTransaction] = []
     /// True while another window is available from the reader.
     var localTransactionHasMore: Bool { localTransactionWindow?.continuation != nil && !localTransactionReachedRowCap }
-    /// True once the list hit its retained-row cap; further windows are not appended.
-    @Published private(set) var localTransactionReachedRowCap = false
-    var localTransactionRows: [LedgerTransaction] {
-        guard isLocal, phase == .ready, !privacyShielded, sceneReadable else { return [] }
-        return localTransactionAccumulatedRows
-    }
     @Published private(set) var localTransactionWindow: LocalTransactionWindow.Window?
     private var localTransactionAccumulatedIDs: Set<String> = []
     var localBootstrapTransactions: [LedgerTransaction] {
@@ -832,11 +825,6 @@ final class LedgerSession: ObservableObject {
     var biometricTitle: String {
         if isLocal, biometricKind == .unavailable { return String(localized: "设备密码") }
         return biometricKind.title
-    }
-
-    var biometricSystemImage: String {
-        if isLocal, biometricKind == .unavailable { return "lock.shield" }
-        return biometricKind == .touchID ? "touchid" : "faceid"
     }
 
     var hasBiometricUnlock: Bool {
@@ -1961,16 +1949,6 @@ final class LedgerSession: ObservableObject {
         return snapshot.rows
     }
 
-    func fetchReconciliationRows(start: String, end: String) async throws -> [LedgerReconciliationRow] {
-        guard phase == .ready else {
-            throw LedgerAPIError.incompatibleServer(String(localized: "当前账本会话不可用"))
-        }
-        let response = try await performSensitiveRequest { repository in
-            try await repository.reconciliation(start: start, end: end)
-        }
-        return response.rows
-    }
-
     func accountStatus(for account: String) -> LedgerAccountStatus? {
         ledger?.accountStatuses.first { $0.account == account }
     }
@@ -2235,30 +2213,6 @@ final class LedgerSession: ObservableObject {
         if let stored = widgetRefreshStatusStore.load() {
             widgetRefreshStatus = stored
         }
-    }
-
-    func retryWidgetBackgroundRefresh() async {
-        guard phase == .ready,
-              let contextURL,
-              let ledger,
-              !isWidgetRefreshBusy else { return }
-        isWidgetRefreshBusy = true
-        defer { isWidgetRefreshBusy = false }
-
-        await ensureWidgetCredential(for: contextURL, valuationCurrency: ledger.valuationCurrency)
-        refreshWidgetRefreshStatus()
-        guard (try? widgetCredentialStore.load()) != nil else { return }
-
-        let loader = LedgerWidgetTimelineLoader(
-            credentialStore: widgetCredentialStore,
-            snapshotStore: widgetSnapshotStore,
-            statusStore: widgetRefreshStatusStore
-        )
-        _ = await loader.load(now: ledgerNow(), forceRefresh: true)
-        refreshWidgetRefreshStatus()
-        #if canImport(WidgetKit)
-        WidgetCenter.shared.reloadAllTimelines()
-        #endif
     }
 
     func setLockInterval(_ interval: LedgerLockInterval) {

@@ -395,7 +395,6 @@ enum LedgerGlass {
     static let failure = Color(red: 0xF8 / 255, green: 0x71 / 255, blue: 0x71 / 255)
     static let opaqueFill = Color(red: 0x1E / 255, green: 0x24 / 255, blue: 0x29 / 255)
     /// The mark's ink in dark appearance (ledger-mark.svg).
-    static let markInk = Color(red: 0xE1 / 255, green: 0xE7 / 255, blue: 0xE6 / 255)
 }
 
 /// Lock-screen card: clear glass on iOS 26, ultra-thin material before it, an

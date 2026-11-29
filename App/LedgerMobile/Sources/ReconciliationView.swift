@@ -67,14 +67,6 @@ extension LedgerAccountStatus {
         }
     }
 
-    var statusIcon: String {
-        switch status {
-        case "green": "checkmark.circle.fill"
-        case "red": "exclamationmark.circle.fill"
-        case "yellow": "clock.arrow.circlepath"
-        default: "circle.dashed"
-        }
-    }
 }
 
 // MARK: - 全账户对账工作台

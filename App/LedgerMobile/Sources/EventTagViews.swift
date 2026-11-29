@@ -839,8 +839,6 @@ struct EventReportShareSheet: View {
     /// array is only the first bounded page, so the preview must say so.
     var completeTransactionCount: Int? = nil
 
-    @State private var renderedImage: UIImage?
-    @State private var isRendering = false
     @State private var copiedFeedback = false
 
     private var previewIsPartial: Bool {

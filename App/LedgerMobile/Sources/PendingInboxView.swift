@@ -79,7 +79,6 @@ struct PendingInboxView: View {
             && completedRequest.range == request.range && completedRequest.filter == request.filter && request.readable
     }
     private var totalCount: Int { session.isLocal ? (windowCurrent ? localWindow?.result.totalCount ?? 0 : 0) : pendingItems.count }
-    private var filteredCount: Int { session.isLocal ? (localWindow?.result.counts[selectedTab.filter] ?? 0) : filteredItems.count }
 
     private var allTransactions: [LedgerTransaction] {
         session.isLocal ? (windowCurrent ? accumulated : []) : session.visibleTransactions
