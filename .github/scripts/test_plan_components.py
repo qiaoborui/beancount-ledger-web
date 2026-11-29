@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 PLANNER = ROOT / ".github/scripts/plan-components.sh"
-AREAS = {"repo", "ledgercore", "ios", "ios_app", "ios_widgets", "ios_runtime", "release"}
+AREAS = {"repo", "ledgercore", "swift_lint", "ios", "ios_app", "ios_widgets", "ios_runtime", "release"}
 
 
 def plan(*args, paths=()):
@@ -54,13 +54,19 @@ class PlanComponentsTests(unittest.TestCase):
             ".github/scripts/ledgercore-packages.sh": {"ledgercore"},
             ".github/scripts/privacy-guard.py": set(),
             ".gitleaks.toml": set(),
-            "App/LedgerMobile/Sources/RootView.swift": {"ios_app"},
-            "App/LedgerMobile/Sources/LedgerSession.swift": {"ios", "ios_app"},
-            "App/LedgerMobile/Tests/LedgerSessionTests.swift": {"ios", "ios_app"},
-            "App/LedgerMobile/UITests/LocalLedgerUITests.swift": {"ios_app"},
-            "App/LedgerMobile/ShareExtension/ShareViewController.swift": {"ios_app"},
-            "App/LedgerMobile/WidgetExtension/QuickRecordWidget.swift": {"ios_widgets"},
-            "App/LedgerMobile/WidgetTests/LedgerWidgetVisualTests.swift": {"ios_widgets"},
+            ".swiftlint.yml": {"swift_lint"},
+            ".swiftlint-baseline.json": {"swift_lint"},
+            ".github/scripts/swift-lint.sh": {"swift_lint"},
+            ".github/scripts/ios-warnings.py": {"swift_lint", "ios_app", "ios_widgets"},
+            ".github/ios-warnings-baseline.json": {"swift_lint", "ios_app", "ios_widgets"},
+            "App/LedgerMobile/Resources/Localizable.xcstrings": {"ios_app"},
+            "App/LedgerMobile/Sources/RootView.swift": {"ios_app", "swift_lint"},
+            "App/LedgerMobile/Sources/LedgerSession.swift": {"ios", "ios_app", "swift_lint"},
+            "App/LedgerMobile/Tests/LedgerSessionTests.swift": {"ios", "ios_app", "swift_lint"},
+            "App/LedgerMobile/UITests/LocalLedgerUITests.swift": {"ios_app", "swift_lint"},
+            "App/LedgerMobile/ShareExtension/ShareViewController.swift": {"ios_app", "swift_lint"},
+            "App/LedgerMobile/WidgetExtension/QuickRecordWidget.swift": {"ios_widgets", "swift_lint"},
+            "App/LedgerMobile/WidgetTests/LedgerWidgetVisualTests.swift": {"ios_widgets", "swift_lint"},
             "App/LedgerMobile/project.yml": {"ios_app", "ios_widgets"},
             "App/LedgerMobile/Package.swift": {"ios"},
             "App/LedgerMobile/Runtime/ledger_validator.py": {"ios_runtime", "ledgercore", "ios_app"},
@@ -82,7 +88,7 @@ class PlanComponentsTests(unittest.TestCase):
     def test_shared_widget_sources_come_from_project_yml(self):
         # MoneyText.swift is listed by the widget target; RootView.swift is not.
         self.assertEqual(enabled("App/LedgerMobile/Sources/MoneyText.swift"),
-                         {"ios", "ios_app", "ios_widgets"})
+                         {"ios", "ios_app", "ios_widgets", "swift_lint"})
         self.assertEqual(enabled("App/LedgerMobile/Resources/Fonts/IBMPlexSans-Regular.ttf"),
                          {"ios_app", "ios_widgets"})
         project = (ROOT / "App/LedgerMobile/project.yml").read_text()

@@ -68,6 +68,15 @@ if on ledgercore; then
   run "LedgerCore Go tests" ledgercore_tests
 fi
 
+if on swift_lint; then
+  run "compiler warning gate tests" python3 .github/scripts/test_ios_warnings.py
+  if [[ "$(uname)" == Darwin ]] && $has_xcode || { [[ "$(uname)" == Linux ]] && command -v swift >/dev/null 2>&1; }; then
+    run "SwiftLint" bash .github/scripts/swift-lint.sh
+  else
+    skip "SwiftLint" "needs Xcode, or a Swift toolchain on Linux; CI runs it"
+  fi
+fi
+
 if on ios_runtime; then
   run "Beancount runtime validator" bash -c 'cd App/LedgerMobile/Runtime && python3 -m unittest test_ledger_validator'
 fi

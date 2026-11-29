@@ -1,0 +1,50 @@
+# SwiftLint for the iOS app (.github/scripts/swift-lint.sh runs it; CI's
+# Swift lint job and `make verify` call that script).
+#
+# A small set of rules that catch bugs or crash risks rather than style. Every
+# violation fails the check (`--strict`), except the ones recorded in
+# .swiftlint-baseline.json, which predate the check: new code must be clean,
+# old code is cleaned up over time. The baseline only ever shrinks; a pull
+# request that grows it or changes this file needs the maintainer's review.
+
+included:
+  - App/LedgerMobile/Sources
+  - App/LedgerMobile/Tests
+  - App/LedgerMobile/UITests
+  - App/LedgerMobile/WidgetExtension
+  - App/LedgerMobile/WidgetTests
+  - App/LedgerMobile/ShareExtension
+excluded:
+  - App/LedgerMobile/.build
+
+only_rules:
+  # Crash risks
+  - force_try
+  - force_cast
+  - unhandled_throwing_task
+  # Logic mistakes
+  - duplicate_conditions
+  - duplicate_enum_cases
+  - identical_operands
+  - unused_setter_value
+  - no_fallthrough_only
+  - unused_control_flow_label
+  # Leaks and retain cycles
+  - weak_delegate
+  - class_delegate_protocol
+  - discarded_notification_center_observer
+  - notification_center_detachment
+  # API misuse
+  - compiler_protocol_init
+  - discouraged_direct_init
+  - duplicate_imports
+  - private_unit_test
+  - custom_rules
+
+custom_rules:
+  no_print:
+    name: "No print"
+    included: '.*/(Sources|WidgetExtension|ShareExtension)/.*\.swift$'
+    regex: '(?<![\w.])(print|debugPrint)\('
+    message: "print() ships in release builds; use Logger (os) instead"
+    severity: warning

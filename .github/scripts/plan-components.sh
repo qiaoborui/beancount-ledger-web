@@ -6,6 +6,7 @@
 # checked. Each area is one job in .github/workflows/ci.yml:
 #   repo         secret scan and private-ledger guard (every pull request)
 #   ledgercore   Go tests of the packages LedgerCore compiles (server/)
+#   swift_lint   SwiftLint against its baseline (the app's Swift sources)
 #   ios          swift test and iOS SDK build of the files Package.swift lists (self-hosted Mac)
 #   ios_app      Xcode build of the whole app and its unit tests (self-hosted Mac)
 #   ios_widgets  Xcode build of the widget extension and its tests (self-hosted Mac)
@@ -18,7 +19,7 @@
 # run only the repo area.
 set -euo pipefail
 
-areas="repo ledgercore ios ios_app ios_widgets ios_runtime release"
+areas="repo ledgercore swift_lint ios ios_app ios_widgets ios_runtime release"
 for area in $areas; do
   eval "$area=false"
 done
@@ -68,6 +69,10 @@ else
       mark ios
     fi
     case "$file" in
+      App/LedgerMobile/Sources/*.swift|App/LedgerMobile/Tests/*.swift|App/LedgerMobile/UITests/*.swift|App/LedgerMobile/WidgetExtension/*.swift|App/LedgerMobile/WidgetTests/*.swift|App/LedgerMobile/ShareExtension/*.swift)
+        mark swift_lint ;;
+    esac
+    case "$file" in
       # The tag-triggered release workflow is not part of CI; its guards live in
       # the release tooling tests.
       .github/workflows/ios-release.yml)
@@ -84,6 +89,10 @@ else
         ;;
       .github/scripts/ledgercore-packages.sh)
         mark ledgercore ;;
+      .swiftlint.yml|.swiftlint-baseline.json|.github/scripts/swift-lint.sh|.github/scripts/install-swiftlint.sh|.github/scripts/test_ios_warnings.py)
+        mark swift_lint ;;
+      .github/scripts/ios-warnings.py|.github/ios-warnings-baseline.json)
+        mark swift_lint ios_app ios_widgets ;;
 
       # The app links LedgerCore, which gomobile builds from server/mobile*
       # and the server/internal packages they import (internal/app among them).

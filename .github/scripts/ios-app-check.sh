@@ -28,6 +28,11 @@
 #                        frameworks, each rebuilt only when its inputs changed
 #   DerivedData-<scheme> Xcode's incremental build state
 # IOS_CI_CLEAN=true discards them first. Outside CI nothing is kept or reused.
+#
+# IOS_WARNINGS_BASE=<sha> fails the build when a Swift file changed since that
+# commit has more compiler warnings than .github/ios-warnings-baseline.json
+# allows; IOS_WARNINGS_RECORD=<file> writes this build's per-file counts there
+# (for a clean build that refreshes the baseline).
 set -euo pipefail
 
 mode="${1:-}"
@@ -248,6 +253,17 @@ for line in open(log, errors="replace"):
 print("%d compiler error(s)" % len(seen))
 PY
   exit "$build_status"
+fi
+
+# Compiler warnings may not grow (.github/scripts/ios-warnings.py): a clean
+# build records the per-file counts, and a pull request's changed files may not
+# exceed theirs. Fail before the tests, so the fix comes back quickly.
+if [[ -n "${IOS_WARNINGS_RECORD:-}" ]]; then
+  python3 "$repo_root/.github/scripts/ios-warnings.py" record "$build_log" --out "$IOS_WARNINGS_RECORD"
+fi
+if [[ -n "${IOS_WARNINGS_BASE:-}" ]]; then
+  python3 "$repo_root/.github/scripts/ios-warnings.py" check "$build_log" --base "$IOS_WARNINGS_BASE"
+  phase_done "Warnings"
 fi
 
 only_args=()
