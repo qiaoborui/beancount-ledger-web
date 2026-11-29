@@ -371,9 +371,7 @@ actor LocalLedgerCatalog {
         }
         let descriptor = try makeDescriptor(name: name, entrypoint: "main.bean")
         let workspace = workspace(for: descriptor)
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
+        let formatter = LedgerDayFormat.formatter()
         let files = Self.customLedgerFiles(title: descriptor.name, currency: currency, accounts: accounts,
                                            categories: categories, openingDate: openingDate ?? formatter.string(from: Date()),
                                            layout: layout, importChannels: importChannels)

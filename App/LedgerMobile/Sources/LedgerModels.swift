@@ -352,21 +352,11 @@ struct LedgerDateRange: Equatable, Sendable {
     }
 
     static func format(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        LedgerDayFormat.string(from: date, timeZone: calendar.timeZone)
     }
 
     static func parse(_ raw: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: raw)
+        LedgerDayFormat.date(from: raw, timeZone: calendar.timeZone)
     }
 }
 
@@ -2860,11 +2850,7 @@ enum LedgerDateText {
     }
 
     private static func parse(_ raw: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: raw)
+        LedgerDayFormat.date(from: raw)
     }
 }
 

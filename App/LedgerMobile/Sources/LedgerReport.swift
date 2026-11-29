@@ -52,13 +52,7 @@ struct LedgerReportCalendar: Sendable {
     }
 
     private func formatter() -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.isLenient = false
-        return formatter
+        LedgerDayFormat.formatter(timeZone: calendar.timeZone, strict: true)
     }
 
     func text(_ date: Date) -> String { formatter().string(from: date) }

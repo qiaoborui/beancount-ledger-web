@@ -4845,11 +4845,7 @@ struct CookieFastTransactionEditorBody: View {
     }
 
     private static func formatDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        LedgerDayFormat.string(from: date)
     }
 }
 
@@ -5488,13 +5484,7 @@ struct TransactionEditorView: View {
     }
 
     // Built once: the date pickers read these bindings on every render.
-    private static let dayFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
+    private static let dayFormatter = LedgerDayFormat.formatter()
 
     private static func parseDate(_ raw: String) -> Date? {
         let formatter = Self.dayFormatter

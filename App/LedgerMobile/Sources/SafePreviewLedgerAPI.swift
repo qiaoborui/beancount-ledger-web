@@ -1108,21 +1108,11 @@ private enum SafePreviewLedgerData {
     }
 
     private static func previewDate(_ raw: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.calendar = previewCalendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = previewCalendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: raw)
+        LedgerDayFormat.date(from: raw, timeZone: previewCalendar.timeZone)
     }
 
     private static func previewDateString(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = previewCalendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = previewCalendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        LedgerDayFormat.string(from: date, timeZone: previewCalendar.timeZone)
     }
 
     private static func converted(_ amount: Int, from currency: String, to valuationCurrency: String) -> Int? {

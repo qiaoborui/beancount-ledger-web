@@ -816,13 +816,7 @@ private struct GlobalSearchFilterSheet: View {
     }
 
     // Built once: the date pickers read these bindings on every render.
-    private static let dayFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
+    private static let dayFormatter = LedgerDayFormat.formatter()
 
     private static func parse(_ text: String?) -> Date? {
         guard let text else { return nil }

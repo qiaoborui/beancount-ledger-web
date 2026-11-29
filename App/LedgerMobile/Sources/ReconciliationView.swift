@@ -19,13 +19,7 @@ enum ReconciliationStatusFilter: String, CaseIterable, Identifiable {
 }
 
 enum LedgerReconciliationDates {
-    private static let formatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        return f
-    }()
+    private static let formatter = LedgerDayFormat.formatter()
 
     static func string(from date: Date) -> String {
         formatter.string(from: date)
