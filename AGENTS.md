@@ -47,8 +47,8 @@ through `LEDGER_ROOT`.
 - `docs/` contains privacy, ledger layout, self-hosting, backend architecture,
   and Ubuntu server deployment documentation.
 - `docker/` contains container/deployment examples.
-- `.github/workflows/ci.yml` runs the checks of the areas a pull request
-  touches; see Validation. `.github/workflows/ios-release.yml` packages and
+- `.github/workflows/ci.yml` runs the iOS app's checks for the areas a pull
+  request touches; see Validation. `.github/workflows/ios-release.yml` packages and
   publishes the iOS app when a release tag is pushed.
 - `.agents/` contains Agent4MD config, durable rules, project knowledge, and
   domain skills.
@@ -244,51 +244,56 @@ Other rules:
 
 ## Validation
 
-Run the smallest useful checks for the change. For frontend changes, run from
-`web/`:
+CI serves the iOS app, the shipped product. Before pushing, run from the
+repository root:
 
 ```bash
-pnpm run typecheck
-pnpm run test
+make fix      # automatic fixes (gofmt) on the changed files
+make verify   # the CI checks of the areas this change touches
 ```
 
-For build, dependency, deployment, or broad UI changes, also run from `web/`:
+`make verify` (`scripts/verify.sh`) maps the changed files (commits since the
+merge base with `origin/main`, plus uncommitted and untracked files) to CI areas
+with the same planner CI uses, runs those checks with the same scripts, and
+prints one PASS / FAIL / SKIP line per check. `make verify AREA=all` checks every
+area. Xcode builds need a Mac: elsewhere they are skipped and left to CI, and on
+a Mac `VERIFY_IOS_APP=1` runs them too.
 
-```bash
-pnpm run build
-```
+The web client, the Bub agent and the self-hosted stack are not checked by CI;
+for changes there, run their own checks by hand (`pnpm run typecheck` and
+`pnpm run test` in `web/`, `uv run pytest` in `agent/`, `go test ./...` in
+`server/`).
 
-For backend changes, run from `server/`:
-
-```bash
-go test ./...
-go build ./cmd/ledger-web
-```
-
-CI uses Node.js 24 for the frontend job and the Go version declared in
-`server/go.mod` for the backend job. Each CI job is one area, and
-`.github/scripts/plan-components.sh` maps a pull request's changed paths to
-areas (its test is `.github/scripts/test_plan_components.py`):
+Each CI job is one area, and `.github/scripts/plan-components.sh` maps a pull
+request's changed paths to areas (its test is
+`.github/scripts/test_plan_components.py`):
 
 | Changed path | Jobs |
 |---|---|
-| `web/` | Frontend |
-| `agent/`, `.agents/` | Bub Agent |
-| `server/` code that LedgerCore compiles (`mobile*/`, most of `internal/`) | Backend, iOS app |
-| `server/` Go tests, `cmd/`, `internal/httpservice/`, `internal/logging/`; `examples/` | Backend |
-| `App/LedgerMobile/Runtime/` | iOS Beancount runtime, Backend, iOS app |
+| any file | Repository guards |
+| `server/` code that LedgerCore compiles (`mobile*/`, most of `internal/`) | LedgerCore (Go), iOS app |
+| `server/` Go tests; `examples/` | LedgerCore (Go) |
+| `server/cmd/`, `internal/httpservice/`, `internal/logging/`, `internal/automation/` | Repository guards only |
+| `App/LedgerMobile/Runtime/` | iOS Beancount runtime, LedgerCore (Go), iOS app |
 | `App/LedgerMobile/Package.swift`, and the `Sources/` files it lists | iOS core (those files also iOS app) |
 | `App/LedgerMobile/Tests/` | iOS core, iOS app |
 | `App/LedgerMobile/project.yml` | iOS app, iOS widgets |
 | other `Sources/`, and `Resources/`, `Supporting/`, `ShareExtension/`, `UITests/`, `Linux/` under `App/LedgerMobile/` | iOS app |
 | `WidgetExtension/`, `WidgetTests/` under `App/LedgerMobile/`, and the shared files the widget targets list in `project.yml` | iOS widgets |
-| Markdown and `Screenshots/` under `App/` | nothing |
+| Markdown and `Screenshots/` under `App/` | Repository guards only |
 | other `App/` | iOS core |
 | the app's framework and build-phase scripts under `scripts/` | iOS app |
-| `docker/`, `scripts/selfhost/`, `.env.selfhost.example`, `.dockerignore` | Self-hosted stack |
 | IPA packaging and SideStore publishing scripts | Release tooling |
 | `.github/workflows/`, the planner and its test | every job except iOS UI tests |
-| docs and anything unmatched | nothing |
+| `web/`, `agent/`, `.agents/`, `docker/`, docs and anything unmatched | Repository guards only |
+
+Repository guards run on every pull request. `.github/scripts/privacy-guard.py`
+fails when a change adds a ledger or bill file outside `examples/`, a number that
+passes the Luhn check as a bank card number would, or a personal home directory
+path; a line that must keep one carries `privacy-guard: allow`. gitleaks scans
+the pull request's commits for secrets with `.gitleaks.toml`. LedgerCore (Go)
+tests exactly the packages `.github/scripts/ledgercore-packages.sh` lists: the
+ones gomobile compiles into the app.
 
 A manual run checks every area. `Gate` is the required status check: it
 passes only when every planned job succeeded and every other job was skipped.

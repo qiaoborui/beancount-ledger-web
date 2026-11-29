@@ -37,23 +37,22 @@ env:
   # a release, so it always builds from scratch; any manual run can ask to.
   IOS_CI_CLEAN: ${{ github.event_name == 'workflow_dispatch' && (inputs.clean == true || github.ref == 'refs/heads/main') }}
 
-# Every job below is one area. .github/scripts/plan-components.sh maps the
-# changed paths of a pull request to areas; a manual run checks every area.
-# The iOS UI tests are the exception: they run only when a manual run asks.
+# CI serves the iOS app only. Every job below is one area, and
+# .github/scripts/plan-components.sh maps the changed paths of a pull request
+# to areas; a manual run checks every area. The iOS UI tests are the exception:
+# they run only when a manual run asks.
 jobs:
   plan:
     name: Plan checks
     runs-on: ubuntu-latest
     outputs:
-      backend: ${{ steps.changes.outputs.backend }}
-      agent: ${{ steps.changes.outputs.agent }}
-      web: ${{ steps.changes.outputs.web }}
+      repo: ${{ steps.changes.outputs.repo }}
+      ledgercore: ${{ steps.changes.outputs.ledgercore }}
       ios: ${{ steps.changes.outputs.ios }}
       ios_app: ${{ steps.changes.outputs.ios_app }}
       ios_widgets: ${{ steps.changes.outputs.ios_widgets }}
       ios_ui: ${{ steps.changes.outputs.ios_ui }}
       ios_runtime: ${{ steps.changes.outputs.ios_runtime }}
-      selfhost: ${{ steps.changes.outputs.selfhost }}
       release: ${{ steps.changes.outputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,10 +104,54 @@ jobs:
             jq -r 'to_entries[] | "- \(.key): `\(.value)`"' <<< "$plan_json"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  backend:
-    name: Backend
+  repo:
+    name: Repository guards
     needs: plan
-    if: ${{ needs.plan.outputs.backend == 'true' }}
+    if: ${{ needs.plan.outputs.repo == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.21.2
+      GITLEAKS_SHA256: 5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the private-ledger guard
+        run: python3 .github/scripts/test_privacy_guard.py
+      - name: Private-ledger guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            python3 .github/scripts/privacy-guard.py --all
+          else
+            python3 .github/scripts/privacy-guard.py --base "$BASE_SHA" --head "$HEAD_SHA"
+          fi
+      - name: Secret scan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            "$RUNNER_TEMP/gitleaks" dir --no-banner --redact --config .gitleaks.toml .
+          else
+            "$RUNNER_TEMP/gitleaks" git --no-banner --redact --config .gitleaks.toml \
+              --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+          fi
+
+  ledgercore:
+    name: LedgerCore (Go)
+    needs: plan
+    if: ${{ needs.plan.outputs.ledgercore == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -121,73 +164,17 @@ jobs:
           python-version: "3.12"
       - name: Install ledger validator
         run: python -m pip install beancount==3.2.3
+      # Only the packages gomobile compiles into the app's LedgerCore framework
+      # (.github/scripts/ledgercore-packages.sh); the web server's own packages
+      # are not checked.
       - name: Test
         working-directory: server
-        run: go test ./...
+        run: go test $(bash ../.github/scripts/ledgercore-packages.sh)
       - name: GitHub write performance gate
         working-directory: server
         env:
           LEDGER_VALIDATION_PERFORMANCE_REQUIRED: "1"
         run: go test ./internal/app -run '^TestGitHubWriteValidationLargeLedgerPerformance$' -count=1 -v
-      - name: Build
-        working-directory: server
-        run: go build ./cmd/...
-
-  agent:
-    name: Bub Agent
-    needs: plan
-    if: ${{ needs.plan.outputs.agent == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-        with:
-          version: "0.8.14"
-          enable-cache: true
-          cache-dependency-glob: agent/uv.lock
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: Install dependencies
-        working-directory: agent
-        run: uv sync --frozen --python 3.12
-      - name: Test
-        working-directory: agent
-        run: uv run pytest
-      - name: Compile
-        working-directory: agent
-        run: uv run python -m compileall -q src tests
-
-  web:
-    name: Frontend
-    needs: plan
-    if: ${{ needs.plan.outputs.web == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-        with:
-          version: 8.11.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Install dependencies
-        working-directory: web
-        run: pnpm install --frozen-lockfile
-      - name: Typecheck
-        working-directory: web
-        run: pnpm run typecheck
-      - name: Test
-        working-directory: web
-        run: pnpm run test
-      - name: Audit high severity vulnerabilities
-        working-directory: web
-        run: pnpm audit --audit-level=high --ignore-registry-errors
-      - name: Build
-        working-directory: web
-        run: pnpm run build
 
   ios:
     name: iOS core
@@ -305,23 +292,6 @@ jobs:
         working-directory: App/LedgerMobile/Runtime
         run: python -m unittest -v test_ledger_validator
 
-  selfhost:
-    name: Self-hosted stack
-    needs: plan
-    if: ${{ needs.plan.outputs.selfhost == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Validate complete self-hosted Compose
-        env:
-          POSTGRES_PASSWORD: ci-postgres-password
-          AUTH_SECRET: ci-auth-secret
-          APP_PASSWORD: ci-app-password
-          AGENT_SERVICE_TOKEN: ci-agent-service-token
-        run: docker compose --env-file .env.selfhost.example -f docker/docker-compose.selfhost.yml config --quiet
-      - name: Test deployment manifest validation
-        run: bash .github/scripts/test-deploy-selfhost-submit.sh
-
   release:
     name: Release tooling
     needs: plan
@@ -337,7 +307,7 @@ jobs:
   gate:
     name: Gate
     if: ${{ always() }}
-    needs: [plan, backend, agent, web, ios, ios_app, ios_widgets, ios_ui, ios_runtime, selfhost, release]
+    needs: [plan, repo, ledgercore, ios, ios_app, ios_widgets, ios_ui, ios_runtime, release]
     runs-on: ubuntu-latest
     env:
       NEEDS: ${{ toJSON(needs) }}
