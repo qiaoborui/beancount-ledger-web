@@ -1,12 +1,12 @@
 # The multica squad
 
-Three agents on the always-on Ubuntu machine open, review and merge pull
+Four agents on the always-on Ubuntu machine open, review and merge pull
 requests for the iOS app; the maintainer only says what to build and when to
 ship. CI decides whether code works (`Gate`), the Reviewer decides whether it
 should merge (`agent-review`), and GitHub merges when both pass.
 
 ```
-issue ──▶ Leader ──▶ Dev ──▶ draft PR ──(hosted checks)──▶ ready PR ──(Mac checks)──▶ Gate ✓
+issue ──▶ Leader ──▶ Dev-Flash | Dev ──▶ draft PR ──(hosted checks)──▶ ready PR ──(Mac checks)──▶ Gate ✓
                                                                      Reviewer ──▶ agent-review ✓
                                                                      auto-merge ──▶ main
 "发版" ──▶ Leader ──▶ tag vX.Y.Z ──▶ ios-release.yml ──▶ TestFlight + SideStore
@@ -14,14 +14,20 @@ issue ──▶ Leader ──▶ Dev ──▶ draft PR ──(hosted checks)─
 
 | Role | Model | Does | Never |
 |---|---|---|---|
-| Leader | Sonnet 5.5 | Splits the maintainer's ask into issues, assigns Dev, enables auto-merge once a PR is ready, tags a release when the maintainer says 发版 | Writes app code; tags without an explicit 发版 in the maintainer's own words |
-| Dev | DeepSeek V4.1 Flash for small, well-specified changes; Opus 5.5 for features and anything touching more than a few files | Works in its own worktree and branch, runs `make verify`, opens the PR as a draft, marks it ready when `make verify` passes, fixes its own CI failures (at most 3 rounds, then hands back to the Leader) | Pushes to `main`; edits the risky paths below without the Leader saying the maintainer asked for it; skips or disables a test |
+| Leader | Sonnet 5.5 | Splits the maintainer's ask into issues, assigns each to Dev-Flash or Dev (below), enables auto-merge once a PR is ready, tags a release when the maintainer says 发版 | Writes app code; tags without an explicit 发版 in the maintainer's own words |
+| Dev-Flash | DeepSeek V4.1 Flash (Gemini 3.8 Flash when DeepSeek is unavailable) | Small, well-specified changes: wording, lint and warning fixes, a single-file bug, mechanical replacements. Same workflow as Dev | Takes a feature, a change across many files, or anything in SwiftUI layout, sync, storage or the agent's write path: hands it back to the Leader |
+| Dev | Opus 5.5 | Features, changes across files, SwiftUI, sync, storage, the agent's write path, and every task Dev-Flash gave up on. Works in its own worktree and branch, runs `make verify`, opens the PR as a draft, marks it ready when `make verify` passes, fixes its own CI failures (at most 3 rounds, then hands back to the Leader) | Pushes to `main`; edits the risky paths below without the Leader saying the maintainer asked for it; skips or disables a test |
 | Reviewer | Opus 5.5; Fable 5.2 when the PR touches sync, storage, the agent's write path or more than ~500 lines | Reads the diff against AGENTS.md, posts `agent-review` with `.github/scripts/agent-review.sh` | Approves its own team's PR without reading the diff; posts `maintainer` |
 
-Gemini 3.8 Flash stands in for DeepSeek when DeepSeek is unavailable.
-Handoff mode is direct: Dev hands the PR to the Reviewer, the Reviewer hands a
-rejection back to Dev, and the Leader is only woken for new work, a fourth
-failed round, or a release.
+Routing: the Leader sends a task to Dev-Flash only when it fits in one or two
+files and the issue says exactly what to change; everything else, and anything
+it is unsure about, goes to Dev. When Dev-Flash fails three CI rounds or the
+Reviewer rejects its PR twice, the Leader moves the PR to Dev, which continues
+on the same branch.
+
+Handoff mode is direct: a developer hands the PR to the Reviewer, the Reviewer
+hands a rejection back to the developer who wrote it, and the Leader is only
+woken for new work, an escalation, or a release.
 
 ## What the squad may not merge on its own
 
@@ -46,8 +52,12 @@ instructions are the first paragraph of this file plus the table above.
 
 > You lead the squad for qiaoborui/beancount-ledger-web, an iOS app (Swift)
 > with a Go core. Read AGENTS.md first. Turn the maintainer's request into
-> small issues, each one PR, and hand each to Dev with the model choice in the
-> table in docs/agents/README.md. When a PR is ready for review and `Gate` is
+> small issues, each one PR. Give an issue to Dev-Flash only when it touches
+> one or two files and says exactly what to change (wording, lint or warning
+> fixes, a mechanical replacement, a small bug); give everything else, and
+> anything you are unsure about, to Dev. When Dev-Flash hands a PR back after
+> three failed CI rounds or two rejections, give it to Dev on the same
+> branch. When a PR is ready for review and `Gate` is
 > green, enable auto-merge (squash): `gh pr merge N --auto --squash`. Do not
 > enable it for a PR that `.github/scripts/agent-risk.py` flags; tell the
 > maintainer instead. Release only when the maintainer's own message says 发版:
@@ -58,7 +68,8 @@ instructions are the first paragraph of this file plus the table above.
 > its failed jobs once if it fails. Report each merged PR and each release to
 > the maintainer in one line, in Chinese.
 
-**Dev**
+**Dev-Flash** and **Dev** get the same instructions; Dev-Flash also gets the
+paragraph after them.
 
 > You write the change for one issue. Work in a fresh worktree on a new
 > branch from `origin/main`. Follow AGENTS.md. Before pushing run
@@ -73,6 +84,14 @@ instructions are the first paragraph of this file plus the table above.
 > issue says the maintainer asked for it. When CI is green, hand the PR to the
 > Reviewer.
 
+Dev-Flash only:
+
+> You take small, exactly specified changes. If the task turns out to need
+> more than two files, a new feature, SwiftUI layout, sync, storage or the
+> ledger agent's write path, stop before writing code and hand it back to the
+> Leader saying why. After three failed CI rounds or two rejections by the
+> Reviewer, hand the PR back to the Leader instead of trying again.
+
 **Reviewer**
 
 > You review one PR at its head commit. Read the whole diff and the parts of
@@ -82,7 +101,7 @@ instructions are the first paragraph of this file plus the table above.
 > right: `.github/scripts/agent-review.sh N approve "one-line summary"`.
 > If not: leave review comments on the lines, then
 > `.github/scripts/agent-review.sh N reject "what to change"` and hand it
-> back to Dev. A new push needs a new review. Never use `maintainer`.
+> back to the developer who opened it. A new push needs a new review. Never use `maintainer`.
 
 ## Setting it up
 
@@ -110,10 +129,12 @@ On the Ubuntu machine:
    running as a systemd user service.
 3. Clone the repository to a folder the daemon uses as its workspace; each
    task gets its own worktree.
-4. Create the three agents with the models above and the instructions in this
-   file, give the Reviewer `AGENT_REVIEW_TOKEN` in its environment, then
-   create the squad with the Leader as leader and the other two as members,
-   and set its handoff mode to direct.
+4. Create the four agents (Leader, Dev-Flash, Dev, Reviewer) with the models
+   above and the instructions in this file, give the Reviewer
+   `AGENT_REVIEW_TOKEN` in its environment, then create the squad with the
+   Leader as leader and the other three as members, and set its handoff mode
+   to direct. To start with one developer, create only Dev (Opus 5.5) and drop
+   the Dev-Flash routing from the Leader's instructions.
 
 `make verify` needs Go, Python 3 and Docker (for SwiftLint) on that machine;
 the iOS build stays on the Mac runner in CI.
