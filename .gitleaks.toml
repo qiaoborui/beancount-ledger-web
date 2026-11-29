@@ -1,0 +1,13 @@
+# gitleaks configuration for the repo checks in .github/workflows/ci.yml.
+# The default rules apply; the allowlist below names known false positives.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known non-secrets"
+paths = [
+  # A fake Bark device key in a test.
+  '''server/internal/automation/bark_test\.go''',
+  # The service worker's cache name.
+  '''web/public/sw\.js''',
+]

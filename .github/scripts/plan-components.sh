@@ -2,23 +2,23 @@
 # Map changed paths (one per line on stdin) to the CI areas they affect and
 # print one JSON object of booleans. `--all` turns every area on.
 #
-# Each area is one job in .github/workflows/ci.yml:
-#   backend      Go tests and build (server/)
-#   agent        Bub Agent pytest (agent/)
-#   web          typecheck, tests, audit and build (web/)
+# CI serves the iOS app only: web/, agent/ and the self-hosted stack are not
+# checked. Each area is one job in .github/workflows/ci.yml:
+#   repo         secret scan and private-ledger guard (every pull request)
+#   ledgercore   Go tests of the packages LedgerCore compiles (server/)
 #   ios          swift test and iOS SDK build of the files Package.swift lists (self-hosted Mac)
 #   ios_app      Xcode build of the whole app and its unit tests (self-hosted Mac)
 #   ios_widgets  Xcode build of the widget extension and its tests (self-hosted Mac)
 #   ios_runtime  Python ledger validator bundled into the app
-#   selfhost     Compose validation and deploy manifest checks
 #   release      IPA packaging and SideStore publishing script tests
 #
 # The iOS UI tests are not an area: a manual run of ci.yml opts into them.
 #
-# Paths no rule matches (docs, Markdown, design notes) run nothing.
+# Paths no rule matches (docs, Markdown, design notes, web/, agent/, docker/)
+# run only the repo area.
 set -euo pipefail
 
-areas="backend agent web ios ios_app ios_widgets ios_runtime selfhost release"
+areas="repo ledgercore ios ios_app ios_widgets ios_runtime release"
 for area in $areas; do
   eval "$area=false"
 done
@@ -58,6 +58,9 @@ if [[ "${1:-}" == "--all" ]]; then
   mark $areas
 else
   while IFS= read -r file; do
+    if [[ -n "$file" ]]; then
+      mark repo
+    fi
     if [[ -n "$file" ]] && grep -qxF -- "$file" <<< "$widget_files"; then
       mark ios_widgets
     fi
@@ -77,26 +80,32 @@ else
         mark ios ios_app ios_widgets ;;
       .github/scripts/ios-app-check.sh)
         mark ios_app ios_widgets ;;
-      .github/scripts/test-deploy-selfhost-submit.sh)
-        mark selfhost ;;
+      .github/scripts/privacy-guard.py|.github/scripts/test_privacy_guard.py|.gitleaks.toml)
+        ;;
+      .github/scripts/ledgercore-packages.sh)
+        mark ledgercore ;;
 
       # The app links LedgerCore, which gomobile builds from server/mobile*
       # and the server/internal packages they import (internal/app among them).
-      # Go tests, the server binary, its HTTP service and logging are not in
-      # it, so a change to those leaves the app alone.
-      server/*_test.go|server/cmd/*|server/internal/httpservice/*|server/internal/logging/*)
-        mark backend ;;
+      # The server binaries, their HTTP service, logging and the scheduled
+      # ledger audit (internal/automation) are not in it and serve only the
+      # self-hosted side, so CI leaves them alone. Go tests run but do not
+      # change the app.
+      server/cmd/*|server/internal/httpservice/*|server/internal/logging/*|server/internal/automation/*)
+        ;;
+      server/*_test.go)
+        mark ledgercore ;;
       server/*)
-        mark backend ios_app ;;
+        mark ledgercore ios_app ;;
       # Go tests load the example ledgers; nothing on iOS reads them.
       examples/*)
-        mark backend ;;
+        mark ledgercore ;;
       # Go tests import the bundled validator for canonical-export parity, and
       # the app bundles it.
       App/LedgerMobile/Runtime/*.md)
         ;;
       App/LedgerMobile/Runtime/*)
-        mark ios_runtime backend ios_app ;;
+        mark ios_runtime ledgercore ios_app ;;
       App/LedgerMobile/Package.swift)
         mark ios ;;
       App/LedgerMobile/project.yml)
@@ -120,16 +129,6 @@ else
       # its build phases run.
       scripts/build-ledgercore-xcframework.sh|scripts/build-beancount-ios.sh|scripts/build-linux-ios.sh|scripts/build-beancount-ios-resources.sh|scripts/stamp-ios-build-commit.sh)
         mark ios_app ;;
-
-      # Agent tests discover the project skills under .agents/.
-      agent/*|.agents/*)
-        mark agent ;;
-
-      web/*)
-        mark web ;;
-
-      docker/*|scripts/selfhost/*|.env.selfhost.example|.dockerignore)
-        mark selfhost ;;
 
       scripts/build-ios-ipa.sh|scripts/build-ios-team-signed.sh|scripts/ios-release-version.sh|scripts/test_ios_private_ipa.py|scripts/publish-sidestore-release.py|scripts/test_sidestore_publish.py)
         mark release ;;
