@@ -46,7 +46,7 @@ if seed_missing && { [ -z "$SEED" ] || [ ! -d "$SEED/upstream/ShellBox/.git" ]; 
     if curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 \
             --max-time 600 "$SEED_URL" -o "$published/seed.tgz" \
         && echo "$SEED_SHA256  $published/seed.tgz" | shasum -a 256 --check \
-        && tar xzf "$published/seed.tgz" -C "$published"; then
+        && tar xzf "$published/seed.tgz" --no-same-owner -C "$published"; then
         SEED="$published"
         # Restore the runner cache too, so later builds need no download.
         cache="${RUNNER_WORKSPACE:+$RUNNER_WORKSPACE/ledger-ci-cache/server-build/linux-ios}"
