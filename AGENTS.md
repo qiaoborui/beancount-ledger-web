@@ -311,7 +311,13 @@ the baselines after cleaning code up, run
 `swiftlint-baseline` and `ios-warnings-*` artifacts it uploads (for a file both
 schemes compile, keep the larger warning count).
 
-A manual run checks every area. `Gate` is the required status check: it
+A manual run checks every area, and so does the nightly run on `main` (03:00
+Singapore time): it builds the iOS jobs from scratch, runs the UI `smoke` set
+and the GitHub write performance gate, which pull requests skip. A draft pull
+request runs only the hosted checks (repository guards, Swift lint, LedgerCore,
+runtime, release tooling); marking it ready for review runs the iOS jobs on the
+Mac, so open work in progress as a draft and mark it ready when it should be
+merged. `Gate` is the required status check: it
 passes only when every planned job succeeded and every other job was skipped.
 When a new directory needs CI, add it to the planner and its test in the same
 change. The iOS jobs run on the self-hosted Mac runner, one at a time, and
