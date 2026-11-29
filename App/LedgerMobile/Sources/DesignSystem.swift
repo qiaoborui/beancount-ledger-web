@@ -549,9 +549,6 @@ enum LedgerFeedback {
     }
 }
 
-extension View {
-}
-
 struct PressScaleButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
