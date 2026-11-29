@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(os)
+import os
+#endif
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -453,6 +456,10 @@ struct TransactionShareSheet: View {
     @State private var actionNotice: String?
     @EnvironmentObject private var session: LedgerSession
 
+    #if canImport(os)
+    private static let logger = Logger(subsystem: "app.beancount.ledger", category: "transaction-share")
+    #endif
+
     private var isSingle: Bool {
         transactions.count == 1
     }
@@ -667,8 +674,8 @@ struct TransactionShareSheet: View {
                 do {
                     self.tempImageURL = try imageDirectory.write(data, fileName: fileName)
                 } catch {
-                    #if DEBUG
-                    print("[Share] Failed to write temp image: \(error)")
+                    #if canImport(os)
+                    Self.logger.error("Failed to write temp image: \(error.localizedDescription, privacy: .public)")
                     #endif
                 }
             }
