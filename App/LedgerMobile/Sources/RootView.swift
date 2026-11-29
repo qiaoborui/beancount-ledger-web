@@ -640,9 +640,15 @@ private struct MainTabView: View {
         guard !Self.launchHandled else { return }
         Self.launchHandled = true
         // A launch from a link to the assistant lands on it, whatever
-        // 启动时打开 says.
-        if session.pendingExternalRoute?.route.opensAgent == true {
-            selectAgentForPendingRoute()
+        // 启动时打开 says. The link itself reaches `onOpenURL` only after
+        // this first frame; the scene's connection options said so before.
+        #if os(iOS)
+        let launchOpensAgent = LedgerQuickActionCenter.shared.launchOpensAgent
+        #else
+        let launchOpensAgent = false
+        #endif
+        if launchOpensAgent || session.pendingExternalRoute?.route.opensAgent == true {
+            if agentIsTab { session.primaryDestinationID = LedgerDestination.agent.rawValue }
             return
         }
         // Not when the launch came with somewhere else to go (a widget, a

@@ -15,6 +15,16 @@ final class LedgerQuickActionCenter: ObservableObject {
     /// A link from the icon menu that the app has not opened yet.
     @Published var pending: URL?
 
+    /// The launch came from a link to 账本助手 (问助手 on a widget, the icon
+    /// menu's item). SwiftUI hands the link itself over only after the first
+    /// frame, so the shell reads this to open on the assistant rather than
+    /// on 概览.
+    private(set) var launchOpensAgent = false
+
+    func noteLaunch(_ links: [URL]) {
+        launchOpensAgent = links.contains { LedgerExternalRoute.parse($0)?.opensAgent == true }
+    }
+
     /// Dynamic rather than Info.plist items, so the titles follow the app's
     /// language from `String(localized:)`.
     func installShortcutItems() {
@@ -43,7 +53,10 @@ final class LedgerQuickActionCenter: ObservableObject {
 @MainActor
 final class LedgerSceneDelegate: NSObject, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        if let item = connectionOptions.shortcutItem {
+        let item = connectionOptions.shortcutItem
+        let iconLink = item.flatMap { LedgerQuickLink(shortcutType: $0.type)?.url }
+        LedgerQuickActionCenter.shared.noteLaunch(connectionOptions.urlContexts.map(\.url) + [iconLink].compactMap { $0 })
+        if let item {
             LedgerQuickActionCenter.shared.handle(item)
         }
     }

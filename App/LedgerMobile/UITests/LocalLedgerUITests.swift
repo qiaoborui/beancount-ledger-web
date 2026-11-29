@@ -165,20 +165,28 @@ final class LocalLedgerUITests: XCTestCase {
         // there more than once; the one that counts is selected.
         let agentTab = app.buttons.matching(identifier: "ledger-tab-助手")
             .matching(NSPredicate(format: "selected == true")).firstMatch
+        /// Kept with the result, and written to `UI_SCREENSHOT_DIR` when CI
+        /// sets it, so the run's `ui-screenshots` artifact carries the PNG.
         func capture(_ name: String) {
-            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            let screenshot = XCUIScreen.main.screenshot()
+            let shot = XCTAttachment(screenshot: screenshot)
             shot.name = name
             shot.lifetime = .keepAlways
             add(shot)
+            guard let dir = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"] else { return }
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: dir + "/" + name + ".png"))
         }
         /// Watches the screen until the assistant shows; 概览 must not show
         /// on the way there.
         func expectAssistantWithoutOverview(_ step: String) {
             let deadline = Date().addingTimeInterval(30)
             while Date() < deadline, !(assistant.exists && agentTab.exists) {
+                if overview.exists { capture("widget-agent-\(step)-failure") }
                 XCTAssertFalse(overview.exists, "\(step): 概览 showed before 账本助手\n\(app.debugDescription)")
                 Thread.sleep(forTimeInterval: 0.05)
             }
+            if !assistant.exists || overview.exists { capture("widget-agent-\(step)-failure") }
             XCTAssertTrue(assistant.exists, "\(step): 账本助手 did not open\n\(app.debugDescription)")
             XCTAssertTrue(agentTab.exists, "\(step): the 助手 tab is not selected")
             XCTAssertFalse(overview.exists, "\(step): 概览 is on screen")
@@ -187,7 +195,7 @@ final class LocalLedgerUITests: XCTestCase {
         // Cold launch: the app is not running when the link opens it.
         app.terminate()
         app.open(agentLink)
-        expectAssistantWithoutOverview("cold launch")
+        expectAssistantWithoutOverview("cold-launch")
         capture("widget-agent-cold-launch")
 
         // From the background, with 概览 the page that was open.
