@@ -214,6 +214,7 @@ jobs:
         with:
           name: swiftlint-baseline
           path: .swiftlint-baseline.json
+          include-hidden-files: true
           retention-days: 14
 
   ios:
