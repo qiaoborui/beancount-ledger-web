@@ -53,6 +53,8 @@ class PlanComponentsTests(unittest.TestCase):
             "examples/minimal-ledger/main.bean": {"ledgercore"},
             ".github/scripts/ledgercore-packages.sh": {"ledgercore"},
             ".github/scripts/privacy-guard.py": set(),
+            ".github/scripts/agent-risk.py": set(),
+            ".github/scripts/agent-review.sh": set(),
             ".gitleaks.toml": set(),
             ".swiftlint.yml": {"swift_lint"},
             ".swiftlint-baseline.json": {"swift_lint"},

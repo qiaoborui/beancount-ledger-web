@@ -72,6 +72,16 @@ version-bump or "record build" PRs. Merging never releases anything; state in th
 PR body that a release is needed (`需要发版：新增 <capability>`) so it is not
 forgotten.
 
+### The agent squad
+
+A multica squad (Leader, Dev, Reviewer) opens, reviews and auto-merges pull
+requests; `docs/agents/README.md` holds its roles, rules and setup. Branch
+protection requires `Gate` and the `agent-review` status, which
+`.github/scripts/agent-review.sh` posts. Changes to the paths
+`.github/scripts/agent-risk.py` lists (CI, lint and baselines, release and
+signing, the app version, agent instructions) never merge without the
+maintainer.
+
 ### Cutting a release
 
 Follow `.agents/skills/ios-release/SKILL.md` for the full runbook: choosing

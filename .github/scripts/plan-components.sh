@@ -85,7 +85,7 @@ else
         mark ios ios_app ios_widgets ;;
       .github/scripts/ios-app-check.sh)
         mark ios_app ios_widgets ;;
-      .github/scripts/privacy-guard.py|.github/scripts/test_privacy_guard.py|.gitleaks.toml)
+      .github/scripts/privacy-guard.py|.github/scripts/test_privacy_guard.py|.gitleaks.toml|.github/scripts/agent-risk.py|.github/scripts/test_agent_risk.py|.github/scripts/agent-review.sh)
         ;;
       .github/scripts/ledgercore-packages.sh)
         mark ledgercore ;;

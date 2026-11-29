@@ -140,6 +140,8 @@ jobs:
           persist-credentials: false
       - name: Test the private-ledger guard
         run: python3 .github/scripts/test_privacy_guard.py
+      - name: Test the squad's risky-path list
+        run: python3 .github/scripts/test_agent_risk.py
       - name: Private-ledger guard
         env:
           EVENT_NAME: ${{ github.event_name }}
