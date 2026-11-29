@@ -160,8 +160,11 @@ final class LocalLedgerUITests: XCTestCase {
         XCTAssertTrue(overview.waitForExistence(timeout: 30), app.debugDescription)
 
         let agentLink = URL(string: "ledger://agent")!
-        let assistant = app.buttons["ledger-agent-more"]
-        let agentTab = app.buttons["ledger-tab-助手"]
+        let assistant = app.buttons["ledger-agent-more"].firstMatch
+        // Each mounted tab draws the icon bar, so the 助手 button can be
+        // there more than once; the one that counts is selected.
+        let agentTab = app.buttons.matching(identifier: "ledger-tab-助手")
+            .matching(NSPredicate(format: "selected == true")).firstMatch
         func capture(_ name: String) {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name
@@ -172,12 +175,12 @@ final class LocalLedgerUITests: XCTestCase {
         /// on the way there.
         func expectAssistantWithoutOverview(_ step: String) {
             let deadline = Date().addingTimeInterval(30)
-            while Date() < deadline, !(assistant.exists && agentTab.exists && agentTab.isSelected) {
+            while Date() < deadline, !(assistant.exists && agentTab.exists) {
                 XCTAssertFalse(overview.exists, "\(step): 概览 showed before 账本助手\n\(app.debugDescription)")
                 Thread.sleep(forTimeInterval: 0.05)
             }
             XCTAssertTrue(assistant.exists, "\(step): 账本助手 did not open\n\(app.debugDescription)")
-            XCTAssertTrue(agentTab.isSelected, "\(step): the 助手 tab is not selected")
+            XCTAssertTrue(agentTab.exists, "\(step): the 助手 tab is not selected")
             XCTAssertFalse(overview.exists, "\(step): 概览 is on screen")
         }
 
@@ -188,7 +191,7 @@ final class LocalLedgerUITests: XCTestCase {
         capture("widget-agent-cold-launch")
 
         // From the background, with 概览 the page that was open.
-        app.compactTab("概览").tap()
+        app.compactTab("概览").firstMatch.tap()
         XCTAssertTrue(overview.waitForExistence(timeout: 10), app.debugDescription)
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
