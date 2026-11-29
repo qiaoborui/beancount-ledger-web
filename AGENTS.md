@@ -74,8 +74,8 @@ forgotten.
 
 ### The agent squad
 
-A multica squad (Leader, Dev, Reviewer) opens, reviews and auto-merges pull
-requests; `docs/agents/README.md` holds its roles, rules and setup. Branch
+A multica squad (Leader, Dev-Flash, Dev, Reviewer) opens, reviews and
+auto-merges pull requests; `docs/agents/README.md` holds its roles, rules and setup. Branch
 protection requires `Gate` and the `agent-review` status, which
 `.github/scripts/agent-review.sh` posts. Changes to the paths
 `.github/scripts/agent-risk.py` lists (CI, lint and baselines, release and
