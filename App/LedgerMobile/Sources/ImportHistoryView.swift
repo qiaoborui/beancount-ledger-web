@@ -251,6 +251,13 @@ struct ImportHistoryView: View {
     /// The one primary action, docked on glass so it stays reachable however
     /// far the archive scrolls.
     private var importDock: some View {
+        VStack(spacing: 0) {
+            importButton
+            Color.clear.frame(height: iconTabBarClearance)
+        }
+    }
+
+    private var importButton: some View {
         Button {
             fileImporterPresented = true
         } label: {
@@ -264,7 +271,6 @@ struct ImportHistoryView: View {
         .accessibilityIdentifier("import-select-file")
         .padding(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
         .ledgerGlassDock()
-        .padding(.bottom, iconTabBarClearance)
     }
 
     /// 待处理: an unfinished review and files shared from other apps, in one list.
