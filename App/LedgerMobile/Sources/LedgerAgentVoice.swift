@@ -95,6 +95,34 @@ enum LedgerVoiceTranscript {
         return base + (isWordLike(last) && isWordLike(first) ? " " : "") + spoken
     }
 
+    /// The segments of one dictation, joined in the order they were said.
+    ///
+    /// A recognizer that reports its text in pieces punctuates each piece on
+    /// its own, so the seam between two pieces can carry the same mark twice;
+    /// the repeat is dropped. Spacing follows `merged`, plus one space after
+    /// Latin sentence punctuation, where the next piece reads as a new
+    /// sentence rather than the same word continuing.
+    static func joined(_ segments: [String]) -> String {
+        var text = ""
+        for segment in segments {
+            var spoken = segment.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !spoken.isEmpty else { continue }
+            if let last = text.last, let first = spoken.first, last == first, last.isPunctuation {
+                spoken.removeFirst()
+                guard !spoken.isEmpty else { continue }
+            }
+            text += seam(after: text.last, before: spoken.first) + spoken
+        }
+        return text
+    }
+
+    private static func seam(after last: Character?, before first: Character?) -> String {
+        guard let last, let first else { return "" }
+        if last.isWhitespace || last.isNewline { return "" }
+        guard isWordLike(first) else { return "" }
+        return isWordLike(last) || (last.isASCII && last.isPunctuation) ? " " : ""
+    }
+
     private static func isWordLike(_ character: Character) -> Bool {
         character.isASCII && (character.isLetter || character.isNumber)
     }
@@ -105,5 +133,66 @@ enum LedgerVoiceTranscript {
         let hours = total / 3600, minutes = total % 3600 / 60, rest = total % 60
         return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest)
             : String(format: "%d:%02d", minutes, rest)
+    }
+}
+
+/// What the recognizer has heard in one recording, in the order it was said.
+///
+/// The recognizer reports its whole current hypothesis as a partial result and
+/// revises it as more is said. It can also begin a new hypothesis in the
+/// middle of a recording — after a pause, or when it drops audio it can no
+/// longer hold — and from then on its partial results cover only what was said
+/// after that point. Writing each partial over everything heard so far loses
+/// the beginning of the dictation, so a partial that does not continue the
+/// live hypothesis is kept as a segment of its own instead of replacing it.
+struct LedgerVoiceAccumulator: Equatable, Sendable {
+    /// The hypotheses the recognizer is done with, in the order they were said.
+    private(set) var segments: [String] = []
+    /// The hypothesis still being revised.
+    private(set) var current = ""
+
+    var transcript: String { LedgerVoiceTranscript.joined(segments + [current]) }
+
+    /// The newest partial result of the live hypothesis.
+    mutating func receive(_ partial: String) {
+        let text = partial.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if current.isEmpty {
+            current = text
+            return
+        }
+        // A partial that only cuts the tail off the live hypothesis is the
+        // recognizer revising mid-word: the longer text stays until it grows
+        // again, so nothing already read vanishes from the screen.
+        if current.hasPrefix(text) { return }
+        if text.hasPrefix(current) || continues(text) {
+            current = text
+            return
+        }
+        // A new hypothesis: keep the one it replaced, in order.
+        segments.append(current)
+        current = text
+    }
+
+    /// The recognizer is done with the live hypothesis.
+    mutating func finishSegment() {
+        segments.append(current)
+        current = ""
+    }
+
+    mutating func reset() {
+        segments = []
+        current = ""
+    }
+
+    /// Whether `text` is the live hypothesis with its tail revised, rather
+    /// than a different one: a revision keeps at least half of what was there.
+    private func continues(_ text: String) -> Bool {
+        var shared = 0
+        for (mine, theirs) in zip(current, text) {
+            guard mine == theirs else { break }
+            shared += 1
+        }
+        return shared > 0 && shared * 2 >= min(current.count, text.count)
     }
 }

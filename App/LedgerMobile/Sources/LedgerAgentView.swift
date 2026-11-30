@@ -1283,6 +1283,7 @@ private struct LedgerAgentChatScreen: View {
             if editedQuestion != nil { editBanner }
             if !conversation.staged.isEmpty || attaching || attachError != nil { stagedFiles }
             if let failure = voice.failure { voiceFailureNotice(failure) }
+            if let notice = voice.notice { voiceNotice(notice) }
             HStack(alignment: .bottom, spacing: 8) {
                 VStack(spacing: 4) {
                     HStack(alignment: .bottom, spacing: 4) {
@@ -1661,6 +1662,18 @@ private struct LedgerAgentChatScreen: View {
         .buttonStyle(.plain)
         .accessibilityHint(failure.opensSettings ? "轻点打开系统设置" : "轻点关闭")
         .accessibilityIdentifier("ledger-agent-voice-error")
+    }
+
+    /// Says a long recording was split, so the user knows why the recognizer
+    /// paused and that nothing already said is missing.
+    private func voiceNotice(_ notice: String) -> some View {
+        Label(notice, systemImage: "waveform")
+            .balancedFont(size: 12)
+            .foregroundStyle(LedgerAgentPalette.meta)
+            .lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 6)
+            .accessibilityIdentifier("ledger-agent-voice-notice")
     }
 
     // MARK: Attachments
