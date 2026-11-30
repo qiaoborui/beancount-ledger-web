@@ -142,6 +142,79 @@ final class LocalLedgerUITests: XCTestCase {
         #endif
     }
 
+    /// 问助手 on a widget (`ledger://agent`) lands on 账本助手, never on 概览
+    /// first: from a cold launch, and from the background with 概览 open.
+    /// UI test launches skip 启动时打开 and open on 概览, which is exactly the
+    /// page the link used to show before sliding across.
+    func testWidgetAgentLinkLandsOnAssistantWithoutOverview() throws {
+        #if targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-ui-testing"]
+        app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
+        app.launch()
+        XCTAssertTrue(app.revealLedgerSetupMenu())
+        app.buttons["local-ledger-create"].tap()
+        app.buttons["local-ledger-confirm-create"].tap()
+        let overview = app.staticTexts["财务概览"]
+        XCTAssertTrue(overview.waitForExistence(timeout: 30), app.debugDescription)
+
+        // What is on screen is the selected tab: a tab opened before stays
+        // mounted, hidden, so 财务概览 can be in the tree behind 账本助手.
+        let overviewShown = app.buttons.matching(identifier: "ledger-tab-概览")
+            .matching(NSPredicate(format: "selected == true")).firstMatch
+        let agentLink = URL(string: "ledger://agent")!
+        let assistant = app.buttons["ledger-agent-more"].firstMatch
+        // Each mounted tab draws the icon bar, so the 助手 button can be
+        // there more than once; the one that counts is selected.
+        let agentTab = app.buttons.matching(identifier: "ledger-tab-助手")
+            .matching(NSPredicate(format: "selected == true")).firstMatch
+        /// Kept with the result, and written to `UI_SCREENSHOT_DIR` when CI
+        /// sets it, so the run's `ui-screenshots` artifact carries the PNG.
+        func capture(_ name: String) {
+            let screenshot = XCUIScreen.main.screenshot()
+            let shot = XCTAttachment(screenshot: screenshot)
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+            guard let dir = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"] else { return }
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: dir + "/" + name + ".png"))
+        }
+        /// Watches the screen until the assistant shows; 概览 must not show
+        /// on the way there.
+        func expectAssistantWithoutOverview(_ step: String) {
+            let deadline = Date().addingTimeInterval(30)
+            while Date() < deadline, !(assistant.exists && agentTab.exists) {
+                if overviewShown.exists { capture("widget-agent-\(step)-failure") }
+                XCTAssertFalse(overviewShown.exists, "\(step): 概览 showed before 账本助手\n\(app.debugDescription)")
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+            if !assistant.exists || overviewShown.exists { capture("widget-agent-\(step)-failure") }
+            XCTAssertTrue(assistant.exists, "\(step): 账本助手 did not open\n\(app.debugDescription)")
+            XCTAssertTrue(agentTab.exists, "\(step): the 助手 tab is not selected")
+            XCTAssertFalse(overviewShown.exists, "\(step): 概览 is on screen")
+        }
+
+        // Cold launch: the app is not running when the link opens it.
+        app.terminate()
+        app.open(agentLink)
+        expectAssistantWithoutOverview("cold-launch")
+        capture("widget-agent-cold-launch")
+
+        // From the background, with 概览 the page that was open.
+        app.compactTab("概览").firstMatch.tap()
+        XCTAssertTrue(overview.waitForExistence(timeout: 10), app.debugDescription)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        app.open(agentLink)
+        expectAssistantWithoutOverview("resume")
+        capture("widget-agent-resume")
+        #else
+        throw XCTSkip("Uses isolated simulator ledger")
+        #endif
+    }
+
     func testLocalRestartDoesNotShowPassiveLoadingCards() throws {
         #if targetEnvironment(simulator)
         let app = XCUIApplication()
