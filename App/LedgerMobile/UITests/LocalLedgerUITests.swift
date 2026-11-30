@@ -255,7 +255,8 @@ final class LocalLedgerUITests: XCTestCase {
         app.launchArguments += ["-ledger.agent.suggestions", "NO", "-ledger.agent.assists", "NO",
                                 "-ledger.agent.memory", "NO"]
         app.open(URL(string: "ledger://agent")!)
-        let history = app.buttons["ledger-agent-history"].firstMatch
+        // By its label: the bar around it hands its identifier on.
+        let history = app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch
         XCTAssertTrue(history.waitForExistence(timeout: 30), app.debugDescription)
 
         // Away before the drawer's build fires, and long enough for it to.
