@@ -50,6 +50,21 @@ final class LedgerMarkTests: XCTestCase {
         XCTAssertEqual(LedgerMascotPose.entrance(1), .rest)
     }
 
+    /// 待机 has to look alive at the greeting's 96pt: over one loop the body
+    /// squashes and rises by a couple of per cent or more, perks once with
+    /// a lean, the sprout swings wide, and the eyes shut. A regression to
+    /// a near-still float fails here.
+    func testIdleLoopIsVisiblyAlive() throws {
+        let poses = stride(from: 0.0, to: 5.6, by: 0.02).map { LedgerMascotPose.at($0, state: .idle) }
+        let squash = poses.map(\.scaleY)
+        XCTAssertGreaterThan(squash.max()! - squash.min()!, 0.045)
+        XCTAssertLessThan(try XCTUnwrap(poses.map(\.offset.height).min()), -1)
+        XCTAssertLessThan(try XCTUnwrap(poses.map(\.tilt).min()), -2)
+        let sway = poses.map(\.sway)
+        XCTAssertGreaterThan(sway.max()! - sway.min()!, 12)
+        XCTAssertGreaterThan(try XCTUnwrap(poses.map(\.blink).max()), 0.9)
+    }
+
     /// The draft's path data comes through as written.
     func testPathParserReadsAbsoluteCommands() {
         let box = LedgerMascotPath.parse("M10 20H30V40L10 40Z").boundingRect

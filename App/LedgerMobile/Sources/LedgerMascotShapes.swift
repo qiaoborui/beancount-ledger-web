@@ -109,15 +109,28 @@ struct LedgerMascotPose: Equatable, Sendable {
         }
         func pulse(_ f: Double) -> CGFloat { CGFloat(max(0, 1 - abs(f - 0.4) / 0.4)) }
 
-        let lid = phase(4.6)
-        if lid > 0.92, lid < 0.97 { pose.blink = CGFloat(1 - abs(lid - 0.945) / 0.025) }
+        // A blink every 3.6 s, a third of a second shut: often enough to
+        // read as alive at a glance, not so often it looks nervous.
+        let lid = phase(3.6)
+        if lid > 0.9, lid < 0.98 { pose.blink = CGFloat(1 - abs(lid - 0.94) / 0.04) }
 
         switch state {
         case .idle:
-            let w = wave(3.4)
-            pose.scaleX = 1 + 0.018 * w
-            pose.scaleY = 1 - 0.018 * w
-            pose.sway = Double(-4 + 8 * w)
+            // Standing still on the greeting, it breathes deeply enough to
+            // see — the body sinks a couple of points and the sprout swings
+            // with it — and every other breath it perks: a deeper dip, a
+            // small lean, then back up. The old 1.8% float read as a still
+            // picture on the home screen.
+            let breath = wave(2.8)
+            let beat = phase(5.6)
+            let perk = beat < 0.24 ? CGFloat(sin(.pi * beat / 0.24)) : 0
+            pose.offset.height = -1.2 * breath - 1.6 * perk
+            pose.scaleX = 1 + 0.035 * breath + 0.03 * perk
+            pose.scaleY = 1 - 0.035 * breath - 0.03 * perk
+            // A sine, so the sprout starts from the still drawing's angle
+            // and the launch hand-off has nothing to snap.
+            pose.sway = 7 * sin(2 * .pi * t / 2.8) + 5 * Double(perk)
+            pose.tilt = Double(-4 * perk)
         case .thinking:
             pose.sway = Double(-9 + 18 * wave(1.6))
             pose.tilt = Double(-3 * wave(3.2))
