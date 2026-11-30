@@ -56,7 +56,7 @@ class PrivateIPATests(unittest.TestCase):
         """The shared scripts must come from the same ref as the shared workflow."""
         workflow = RELEASE_WORKFLOW.read_text()
         uses = re.search(
-            r"^    uses: Ami0307/tethera-releases/\.github/workflows/ios-release\.yml@(\S+)$",
+            r"^    uses: TetheraHQ/tethera-releases/\.github/workflows/ios-release\.yml@(\S+)$",
             workflow, re.M)
         tools = re.search(r"^      tools-ref: (\S+)$", workflow, re.M)
         self.assertIsNotNone(uses)

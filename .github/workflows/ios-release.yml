@@ -4,7 +4,7 @@ name: iOS release
 # the owner's Mac runner, uploads it to the v<version> release of
 # qiaoborui/beancount-ledger-releases and adds that version to
 # sidestore/source.json there. The build, upload and source update are done by
-# the shared reusable workflow in Ami0307/tethera-releases.
+# the shared reusable workflow in TetheraHQ/tethera-releases.
 #
 # The tag must be annotated and carry the release notes:
 #   git tag -a --cleanup=whitespace v1.4.0 -F notes.md
@@ -19,7 +19,7 @@ name: iOS release
 # there is no version-bump or build-record commit before or after a release.
 #
 # The reusable workflow is pinned to the merge commit of
-# Ami0307/tethera-releases#9. To upgrade, change the SHA in `uses:` and in
+# TetheraHQ/tethera-releases#9. To upgrade, change the SHA in `uses:` and in
 # `tools-ref` together and keep the two equal.
 #
 # Public distribution is still subject to the open issue recorded in
@@ -52,7 +52,7 @@ jobs:
     if: github.repository == 'qiaoborui/beancount-ledger-web'
     permissions:
       contents: read
-    uses: Ami0307/tethera-releases/.github/workflows/ios-release.yml@b58e5712dd8c8b1f4d5465717f23b3269f740771
+    uses: TetheraHQ/tethera-releases/.github/workflows/ios-release.yml@b58e5712dd8c8b1f4d5465717f23b3269f740771
     with:
       app-name: Ledger
       bundle-id: com.qiaoborui.ledger.mobile
