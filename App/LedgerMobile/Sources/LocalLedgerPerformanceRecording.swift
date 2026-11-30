@@ -134,18 +134,6 @@ final class LocalLedgerPerformanceRecording: ObservableObject {
         return workspace
     }
 
-    /// Persists the report after a completed run and refreshes the file list.
-    func scheduleWriteAfterRun() {
-        guard recorder.isRecording else { return }
-        writeTask?.cancel()
-        writeTask = Task { [weak self] in
-            // Give the finishing interval a moment to record its last fields.
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            guard !Task.isCancelled else { return }
-            self?.writeNow()
-        }
-    }
-
     /// Writes the current aggregate as one new report file.
     @discardableResult
     func writeNow() -> URL? {

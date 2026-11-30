@@ -111,11 +111,7 @@ enum LedgerExternalRoute: Equatable, Sendable {
 
     static func date(_ text: String) -> Date? {
         guard text.count == 10 else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.isLenient = false
+        let formatter = LedgerDayFormat.formatter(strict: true)
         guard let date = formatter.date(from: text), formatter.string(from: date) == text else { return nil }
         return date
     }

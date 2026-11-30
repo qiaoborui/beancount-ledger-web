@@ -19,13 +19,7 @@ enum ReconciliationStatusFilter: String, CaseIterable, Identifiable {
 }
 
 enum LedgerReconciliationDates {
-    private static let formatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        return f
-    }()
+    private static let formatter = LedgerDayFormat.formatter()
 
     static func string(from date: Date) -> String {
         formatter.string(from: date)
@@ -67,14 +61,6 @@ extension LedgerAccountStatus {
         }
     }
 
-    var statusIcon: String {
-        switch status {
-        case "green": "checkmark.circle.fill"
-        case "red": "exclamationmark.circle.fill"
-        case "yellow": "clock.arrow.circlepath"
-        default: "circle.dashed"
-        }
-    }
 }
 
 // MARK: - 全账户对账工作台

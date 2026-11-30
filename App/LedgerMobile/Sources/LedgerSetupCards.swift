@@ -416,11 +416,7 @@ private struct LedgerBalancesCard: View {
     }
 
     private static func parse(_ day: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: day)
+        LedgerDayFormat.date(from: day)
     }
 }
 

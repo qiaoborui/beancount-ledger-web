@@ -81,11 +81,6 @@ final class LedgerLocalReminders: ObservableObject {
         reschedule()
     }
 
-    func unregister(source: String) {
-        guard providers.removeValue(forKey: source) != nil else { return }
-        reschedule()
-    }
-
     /// A notification category with buttons of a contributing feature. Its
     /// identifier must start with `LedgerReminderNotification.identifierPrefix`
     /// so taps are routed here; action buttons open the notification's link.

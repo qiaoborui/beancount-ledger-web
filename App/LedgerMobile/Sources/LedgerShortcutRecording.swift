@@ -252,12 +252,7 @@ enum LedgerShortcutEntryBuilder {
     }
 
     static func dateString(_ date: Date, timeZone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        LedgerDayFormat.string(from: date, timeZone: timeZone)
     }
 
     /// The currency a blank entry starts in. `commodities` is sorted, so its

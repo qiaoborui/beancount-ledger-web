@@ -388,7 +388,6 @@ struct LedgerIslandStage: Equatable, Sendable {
     var current: LedgerIslandStageEntry? { entries.last }
 
     /// Absolute time after which nothing remains on screen.
-    var endTime: Double { current.map { $0.start + $0.timeline.end } ?? 0 }
 
     static func cornerRadius(height: Double) -> Double { min(height / 2, cornerRadius) }
 

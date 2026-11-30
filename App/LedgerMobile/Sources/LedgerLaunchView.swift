@@ -186,10 +186,4 @@ enum LedgerLaunchCurve {
 
     static func easeOut(_ t: CGFloat) -> CGFloat { 1 - pow(1 - t, 3) }
 
-    /// Back-out with a small overshoot, settling exactly on 1.
-    static func backOut(_ t: CGFloat) -> CGFloat {
-        let c1: CGFloat = 1.6
-        let c3 = c1 + 1
-        return 1 + c3 * pow(t - 1, 3) + c1 * pow(t - 1, 2)
-    }
 }

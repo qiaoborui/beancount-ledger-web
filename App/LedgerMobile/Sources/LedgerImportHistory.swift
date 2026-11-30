@@ -123,14 +123,6 @@ enum LedgerImportHistory {
         return String(localized: "账期范围未知")
     }
 
-    static func archivedText(_ document: LedgerImportDocument, relativeTo referenceDate: Date = Date()) -> String {
-        guard let date = instantDate(document.modTime) else { return document.modTime }
-        let relative = RelativeDateTimeFormatter()
-        relative.locale = LedgerLocale.current
-        relative.unitsStyle = .full
-        return relative.localizedString(for: date, relativeTo: referenceDate)
-    }
-
     static func fullArchivedText(_ document: LedgerImportDocument) -> String {
         guard let date = instantDate(document.modTime) else { return document.modTime }
         return date.formatted(
@@ -161,12 +153,7 @@ enum LedgerImportHistory {
     }
 
     private static func dayDate(_ raw: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: raw)
+        LedgerDayFormat.date(from: raw, timeZone: calendar.timeZone)
     }
 
     private static func instantDate(_ raw: String) -> Date? {

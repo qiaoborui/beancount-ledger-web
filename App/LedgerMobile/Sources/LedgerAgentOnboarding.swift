@@ -667,12 +667,7 @@ final class LedgerOnboardingConversation: ObservableObject {
     }
 
     nonisolated static func localDay(_ date: Date = Date()) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .current
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        LedgerDayFormat.string(from: date, timeZone: .current)
     }
 
     /// One onboarding turn through the native loop, stopped with the task.

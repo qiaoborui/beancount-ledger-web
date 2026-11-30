@@ -79,7 +79,6 @@ final class LedgerLinuxMachine: @unchecked Sendable {
     }
 
     /// Whether the machine has booted in this process.
-    var hasBooted: Bool { lock.withLock { bootAttempted && bootError == nil } }
 
     var isInstalled: Bool { FileManager.default.fileExists(atPath: rootfs.appendingPathComponent("bin/busybox").path) }
 

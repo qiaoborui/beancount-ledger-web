@@ -4,7 +4,6 @@ import SwiftUI
 struct InstitutionPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var searchText = ""
-    @State private var selectedGroup: InstitutionGroup? = nil
 
     var onSelect: (AccountPresetItem) -> Void
     var onSelectCustom: (() -> Void)? = nil

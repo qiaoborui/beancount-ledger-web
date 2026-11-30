@@ -1289,10 +1289,6 @@ private struct AccountBalanceTrendPanel: View {
         .frame(maxWidth: .infinity, minHeight: 160, alignment: .center)
     }
 
-    private var rangeLabel: String {
-        String(localized: "\(range.start.replacingOccurrences(of: "-", with: "/")) 至 \(range.end.replacingOccurrences(of: "-", with: "/"))")
-    }
-
     private func selectionOverlay(proxy: ChartProxy) -> some View {
         GeometryReader { geometry in
             Rectangle()

@@ -492,40 +492,6 @@ private struct TerminalSyncButton: View {
     }
 }
 
-/// The native TabView retains each navigation stack; only its visual tab strip is replaced.
-struct TerminalTabBar: View {
-    let destinations: [LedgerDestination]
-    @Binding var selection: LedgerDestination
-
-    var body: some View {
-        VStack(spacing: 0) {
-            TerminalRule()
-            HStack(spacing: 8) {
-                ForEach(destinations) { destination in
-                    let selected = selection == destination || (selection == .search && destination == .settings)
-                    Button { selection = destination } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: destination == .settings ? "ellipsis" : destination.systemImage)
-                                .font(.system(size: 18, weight: .regular)).frame(height: 20)
-                            Text(destination == .transactions ? String(localized: "流水") : destination.compactTitle)
-                                .font(.system(size: 11, weight: selected ? .semibold : .regular))
-                            Rectangle().fill(selected ? TerminalPalette.accent : .clear).frame(width: 16, height: 2)
-                        }
-                        .foregroundStyle(selected ? TerminalPalette.ink : TerminalPalette.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("terminal-tab-" + destination.rawValue)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }.padding(.horizontal, 12).padding(.vertical, 7.5)
-        }.background(TerminalPalette.page)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("terminal-tab-bar")
-    }
-}
-
 private struct TerminalFont: ViewModifier {
     @ScaledMetric private var size: CGFloat
     var weight: Font.Weight
