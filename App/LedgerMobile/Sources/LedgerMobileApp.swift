@@ -71,6 +71,9 @@ struct LedgerMobileApp: App {
         WindowGroup {
             RootView()
                 .ledgerSoftTopEdge()
+                // UI tests that capture the dark appearance: a simulator's
+                // own appearance cannot be relied on from the test runner.
+                .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--ui-test-dark") ? .dark : nil)
                 .environmentObject(session)
                 // Names the 配色方案 in UIKit traits (see LedgerColorThemeStore).
                 .onAppear { colorThemes.applyToWindows() }

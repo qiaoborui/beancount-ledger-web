@@ -6,6 +6,8 @@ struct ImportHistoryView: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    /// Set under a local ledger's icon bar (`LedgerIconTabShell`).
+    @Environment(\.ledgerIconTabBar) private var iconTabBar
 
     var isRoot = false
 
@@ -38,6 +40,8 @@ struct ImportHistoryView: View {
     @State private var gmailRealtimeConnected = false
     @State private var handledGmailOAuthResultID: UUID?
     @State private var gmailLoadGeneration = 0
+    /// The page's bottom safe area outside the import dock.
+    @State private var pageBottomInset: CGFloat = 0
 
     private static let supportedFileTypes = LedgerMobileImportCapabilities.supportedManualFileExtensions
         .compactMap { UTType(filenameExtension: String($0.dropFirst())) }
@@ -191,38 +195,69 @@ struct ImportHistoryView: View {
         importDraft != nil || !sharedItems.isEmpty || sharedInboxError != nil
     }
 
+    /// Every block of the page is its own card on the `sunken` grey of the
+    /// 素白 wells (`DESIGN.md`), with its heading and notes set outside it on
+    /// the page.
     private var content: some View {
         List {
-            if let errorMessage {
-                Section {
-                    StatusBanner(message: errorMessage) { self.errorMessage = nil }
+            Group {
+                if let errorMessage {
+                    Section {
+                        StatusBanner(message: errorMessage) { self.errorMessage = nil }
+                    }
+                }
+                pendingSection
+                if sortedDocuments.isEmpty && !hasPendingWork {
+                    firstImportGuide
+                } else {
+                    channelSection
+                    historySection
+                    postDateBackfillSection
+                }
+                Section {} footer: {
+                    Text("支持 CSV、Excel、PDF、邮件和 ZIP，最大 10MB。账单先生成预览，确认后才写入账本。")
+                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
                 }
             }
-            pendingSection
-            if sortedDocuments.isEmpty && !hasPendingWork {
-                firstImportGuide
-            } else {
-                channelSection
-                historySection
-                postDateBackfillSection
-            }
-            Section {} footer: {
-                Text("支持 CSV、Excel、PDF、邮件和 ZIP，最大 10MB。账单先生成预览，确认后才写入账本。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
-            }
+            .listRowBackground(BalancedPalette.sunken)
+            .listRowSeparatorTint(BalancedPalette.rule)
         }
-        .ledgerReadingList()
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(ImportCardLayout.sectionSpacing)
+        .scrollContentBackground(.hidden)
+        .background(BalancedPalette.page)
         .contentMargins(.top, LedgerLayout.pageTopInset, for: .scrollContent)
         .tint(BalancedPalette.ink)
         .refreshable { await refreshAll(replacingContent: false) }
         .privacySensitive()
         .accessibilityIdentifier("import-history-content")
         .safeAreaInset(edge: .bottom, spacing: 0) { importDock }
+        // Read outside the dock's own inset, so the dock's height never
+        // feeds back into it.
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { pageBottomInset = $0 }
+    }
+
+    /// Room under the dock for the icon bar. The bar is a safe-area inset on
+    /// the tab's navigation stack, but a page pushed onto that stack is not
+    /// always laid out inside it: the dock then sat on the home-indicator
+    /// inset, right under the bar. When the page's bottom inset is shorter
+    /// than the bar, it does not include the bar, and the dock makes the room
+    /// itself; when it already does, nothing is added.
+    private var iconTabBarClearance: CGFloat {
+        guard iconTabBar != nil, pageBottomInset < LedgerIconTabBar.height else { return 0 }
+        return LedgerIconTabBar.height + ImportCardLayout.dockGap
     }
 
     /// The one primary action, docked on glass so it stays reachable however
     /// far the archive scrolls.
     private var importDock: some View {
+        VStack(spacing: 0) {
+            importButton
+            Color.clear.frame(height: iconTabBarClearance)
+        }
+    }
+
+    private var importButton: some View {
         Button {
             fileImporterPresented = true
         } label: {
@@ -277,7 +312,7 @@ struct ImportHistoryView: View {
                     }
                 }
             } header: {
-                TerminalSectionLabel(text: String(localized: "待处理")).listRowBackground(BalancedPalette.page)
+                TerminalSectionLabel(text: String(localized: "待处理")).importCardHeader()
             }
         }
     }
@@ -318,7 +353,7 @@ struct ImportHistoryView: View {
             guideRow(String(localized: "银行流水 · PDF / 压缩包 · ZIP"), String(localized: "网银导出的对账单；加密压缩包在解析时输入密码"))
             guideRow(String(localized: "Beancount · .bean"), String(localized: "保留原始分录、注释和元数据，直接追加交易"))
         } header: {
-            TerminalSectionLabel(text: String(localized: "从哪里导出")).listRowBackground(BalancedPalette.page)
+            TerminalSectionLabel(text: String(localized: "从哪里导出")).importCardHeader()
         }
         .accessibilityIdentifier("import-first-guide")
     }
@@ -666,7 +701,7 @@ struct ImportHistoryView: View {
                     ProgressView().controlSize(.small).accessibilityLabel("正在刷新导入记录")
                 }
             }
-            .listRowBackground(BalancedPalette.page)
+            .importCardHeader()
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("import-channel-coverage")
         } footer: {
@@ -730,7 +765,7 @@ struct ImportHistoryView: View {
                 }
             }
         } header: {
-            TerminalSectionLabel(text: String(localized: "归档记录 · \(sortedDocuments.count)")).listRowBackground(BalancedPalette.page)
+            TerminalSectionLabel(text: String(localized: "归档记录 · \(sortedDocuments.count)")).importCardHeader()
         }
     }
 
@@ -1171,5 +1206,20 @@ private struct ImportDocumentRow: View {
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("import-document-\(document.id)")
+    }
+}
+
+/// The import page's cards.
+private enum ImportCardLayout {
+    /// Between two cards.
+    static let sectionSpacing: CGFloat = 20
+    /// Between the dock and the icon bar under it.
+    static let dockGap: CGFloat = 12
+}
+
+private extension View {
+    /// A card's heading on the page above it, in the page's own case.
+    func importCardHeader() -> some View {
+        textCase(nil)
     }
 }
