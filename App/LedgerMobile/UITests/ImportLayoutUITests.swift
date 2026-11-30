@@ -22,11 +22,11 @@ final class ImportLayoutUITests: XCTestCase {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
+        // Neither `-AppleInterfaceStyle Dark` nor `XCUIDevice.shared.appearance`
+        // turned the app dark on the CI simulator; `--ui-test-dark` makes the
+        // app ask for the dark scheme itself.
         app.launchArguments = ["--local-ui-testing", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
-        // `-AppleInterfaceStyle Dark` does not change a SwiftUI app's
-        // appearance; the simulator's own appearance does.
-        XCUIDevice.shared.appearance = dark ? .dark : .light
-        addTeardownBlock { XCUIDevice.shared.appearance = .light }
+            + (dark ? ["--ui-test-dark"] : [])
         app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
         app.launch()
         XCTAssertTrue(app.revealLedgerSetupMenu(), app.debugDescription)
