@@ -249,6 +249,8 @@ final class LocalLedgerUITests: XCTestCase {
         app.terminate()
         app.launchEnvironment["LEDGER_TEST_UNLOCK_DELAY"] = "1"
         app.launchEnvironment["LEDGER_TEST_DRAWER_PRELOAD_DELAY"] = "4"
+        // The history button shows only with a model set up.
+        app.launchEnvironment["LEDGER_TEST_AGENT_KEY"] = "ui-test-key"
         app.open(URL(string: "ledger://agent")!)
         let history = app.buttons["ledger-agent-history"].firstMatch
         XCTAssertTrue(history.waitForExistence(timeout: 30), app.debugDescription)
