@@ -109,7 +109,15 @@ final class LedgerAgentSettings: ObservableObject {
         suggestions = defaults.object(forKey: suggestionsKey) as? Bool ?? true
         contextWindows = defaults.dictionary(forKey: contextWindowsKey) as? [String: Int] ?? [:]
         maxOutputs = defaults.dictionary(forKey: maxOutputTokensKey) as? [String: Int] ?? [:]
-        let key = try? keyStore(choice.provider).load()
+        var key = try? keyStore(choice.provider).load()
+        #if DEBUG && targetEnvironment(simulator)
+        // UI tests of what shows only with a model set up: a stand-in key
+        // held in memory, never written to the keychain.
+        if ProcessInfo.processInfo.arguments.contains("--local-ui-testing"),
+           let testKey = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_KEY"], !testKey.isEmpty {
+            key = testKey
+        }
+        #endif
         hasKey = key != nil
         if let key { keys[choice.provider] = key }
     }
