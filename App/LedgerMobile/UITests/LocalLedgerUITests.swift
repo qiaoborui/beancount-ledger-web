@@ -215,6 +215,64 @@ final class LocalLedgerUITests: XCTestCase {
         #endif
     }
 
+    /// CALL-8: the history drawer is built ahead of its first open. Built
+    /// while the app was not in front (locked, behind Face ID, in the
+    /// background) it was drawn privacy-redacted, every row a grey block,
+    /// and stayed so until it had been closed once. A cold launch behind the
+    /// lock goes to the background before the build fires (stretched by
+    /// `LEDGER_TEST_DRAWER_PRELOAD_DELAY`); back in front, the first open
+    /// shows the drawer drawn, not redacted.
+    func testFirstDrawerOpenAfterLockedColdLaunchIsNotRedacted() throws {
+        #if targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-ui-testing"]
+        app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
+        app.launch()
+        XCTAssertTrue(app.revealLedgerSetupMenu())
+        app.buttons["local-ledger-create"].tap()
+        app.buttons["local-ledger-confirm-create"].tap()
+        XCTAssertTrue(app.staticTexts["财务概览"].waitForExistence(timeout: 30), app.debugDescription)
+
+        func capture(_ name: String) {
+            let screenshot = XCUIScreen.main.screenshot()
+            let shot = XCTAttachment(screenshot: screenshot)
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+            guard let dir = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"] else { return }
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: dir + "/" + name + ".png"))
+        }
+
+        // Cold, locked for a moment, straight onto 账本助手.
+        app.terminate()
+        app.launchEnvironment["LEDGER_TEST_UNLOCK_DELAY"] = "1"
+        app.launchEnvironment["LEDGER_TEST_DRAWER_PRELOAD_DELAY"] = "4"
+        app.open(URL(string: "ledger://agent")!)
+        let history = app.buttons["ledger-agent-history"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 30), app.debugDescription)
+
+        // Away before the drawer's build fires, and long enough for it to.
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        Thread.sleep(forTimeInterval: 6)
+        app.activate()
+        XCTAssertTrue(history.waitForExistence(timeout: 30), app.debugDescription)
+        // Past the unlock, the cover and the build in front.
+        Thread.sleep(forTimeInterval: 3)
+
+        history.tap()
+        let probe = app.descendants(matching: .any)["ledger-agent-history-redaction"].firstMatch
+        XCTAssertTrue(probe.waitForExistence(timeout: 10), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        capture("agent-drawer-first-open-after-locked-cold-launch")
+        XCTAssertEqual(probe.label, "drawn", "the drawer's first open is drawn redacted")
+        #else
+        throw XCTSkip("Uses isolated simulator ledger")
+        #endif
+    }
+
     func testLocalRestartDoesNotShowPassiveLoadingCards() throws {
         #if targetEnvironment(simulator)
         let app = XCUIApplication()

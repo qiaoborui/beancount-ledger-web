@@ -27,6 +27,10 @@ struct LedgerAgentHistoryView: View {
     @FocusState private var searchFocused: Bool
     @State private var confirmingClear = false
     @State private var renaming: LedgerAgentRenameTarget?
+    #if DEBUG
+    /// What the drawer was drawn with, for the UI test of its first open.
+    @Environment(\.redactionReasons) private var redactionReasons
+    #endif
 
     private func close() { actions.close() }
 
@@ -71,6 +75,16 @@ struct LedgerAgentHistoryView: View {
             footer
         }
         .privacySensitive()
+        #if DEBUG
+        .overlay(alignment: .topLeading) {
+            // A redacted drawer still reads to VoiceOver: the UI test reads
+            // the redaction it was drawn with here instead.
+            Color.clear.frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityLabel(redactionReasons.contains(.privacy) ? "privacy-redacted" : "drawn")
+                .accessibilityIdentifier("ledger-agent-history-redaction")
+        }
+        #endif
         // New runs of the scheduled tasks join the history below.
         .task { automations.refreshIfStale() }
         .confirmationDialog("清空这本账本的全部历史对话？", isPresented: $confirmingClear, titleVisibility: .visible) {

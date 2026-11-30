@@ -225,7 +225,16 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         preloaded = true
         // Once the page has settled, so the drawer's first build never lands
         // on the page's own first frames.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.loadDrawer() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.preloadDelay) { [weak self] in self?.loadDrawer() }
+    }
+
+    private static var preloadDelay: TimeInterval {
+        #if DEBUG
+        // UI tests stretch it to send the app away before it fires.
+        if let raw = ProcessInfo.processInfo.environment["LEDGER_TEST_DRAWER_PRELOAD_DELAY"],
+           let delay = TimeInterval(raw) { return delay }
+        #endif
+        return 0.8
     }
 
     override func viewDidLayoutSubviews() {
