@@ -42,7 +42,7 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
         let window = UIWindow(windowScene: scene)
         let controller = LedgerAgentDrawerController()
         let probe = Probe()
-        controller.updateDrawer(key: 0) { _ in AnyView(Color.gray) }
+        controller.updateDrawer(key: 0, look: .init(active: true, redaction: 0)) { _ in AnyView(Color.gray) }
         controller.setPage(AnyView(Page(probe: probe)))
         controller.edgeOpens = true
         window.rootViewController = controller
@@ -62,6 +62,49 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
 
         XCTAssertEqual(probe.sizes.count, sizes, "the page was laid out at another size: \(probe.sizes)")
         XCTAssertEqual(probe.safeAreas.count, safeAreas, "the page's safe area changed: \(probe.safeAreas)")
+        window.isHidden = true
+    }
+
+    /// CALL-8: a drawer built while the app was not in front is drawn with
+    /// that environment's privacy redaction. Coming to the front redraws it
+    /// while it is closed; an open one keeps what it shows until it closes.
+    func testComingToTheFrontRedrawsAClosedDrawerAndWaitsForAnOpenOne() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        let controller = LedgerAgentDrawerController()
+        // The look each drawing of the drawer was made with.
+        var drawn: [Bool] = []
+        func hand(active: Bool) {
+            let look = LedgerAgentDrawerLook(active: active, redaction: active ? 0 : RedactionReasons.privacy.rawValue)
+            controller.updateDrawer(key: 0, look: look) { _ in
+                drawn.append(active)
+                return AnyView(Color.gray)
+            }
+        }
+        hand(active: false)
+        controller.setPage(AnyView(Color.white))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        spin(0.3)
+
+        controller.setOpen(true, animated: false)
+        spin(0.2)
+        XCTAssertEqual(drawn.last, false, "built with the look it was handed")
+
+        hand(active: true)
+        spin(0.2)
+        XCTAssertEqual(drawn.last, false, "an open drawer keeps what it shows")
+
+        controller.setOpen(false, animated: false)
+        spin(0.2)
+        XCTAssertEqual(drawn.last, true, "closing draws it with the newest look")
+
+        hand(active: false)
+        spin(0.2)
+        XCTAssertEqual(drawn.last, false)
+        hand(active: true)
+        spin(0.2)
+        XCTAssertEqual(drawn.last, true, "a closed drawer is drawn again when the app comes to the front")
         window.isHidden = true
     }
 }

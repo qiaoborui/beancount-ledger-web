@@ -1,4 +1,5 @@
 #if os(iOS)
+import OSLog
 import SwiftUI
 import UIKit
 
@@ -29,6 +30,9 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
     @ViewBuilder var page: () -> Page
     /// The drawer's content, given how many times it has gone all the way in.
     var drawer: (Int) -> Drawer
+    /// Read here so a change of either updates the controller.
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.redactionReasons) private var redactionReasons
 
     func makeUIViewController(context: Context) -> LedgerAgentDrawerController {
         let controller = LedgerAgentDrawerController()
@@ -49,7 +53,12 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
             // the stack around this controller cannot move with the card.
             .environment(\.ledgerChromeDrawsOwnBar, true)
             .environment(\.self, environment)))
-        controller.updateDrawer(key: drawerKey) { closings in
+        // Built while the app was not in front (locked, behind Face ID or
+        // the launch cover), the drawer is drawn privacy-redacted; how it
+        // looks is part of what it is drawn from, so it is drawn again once
+        // the app is in front.
+        let look = LedgerAgentDrawerLook(active: scenePhase == .active, redaction: redactionReasons.rawValue)
+        controller.updateDrawer(key: drawerKey, look: look) { closings in
             AnyView(drawer(closings).environment(\.self, environment))
         }
     }
@@ -86,9 +95,16 @@ final class LedgerAgentDrawerState: ObservableObject {
     func close(animated: Bool = true) { controller?.setOpen(false, animated: animated) }
 }
 
+/// Whether the app was in front, and what SwiftUI redacted, when the
+/// drawer's content was handed its environment.
+struct LedgerAgentDrawerLook: Equatable {
+    var active: Bool
+    var redaction: Int
+}
+
 /// What the drawer's hosting controller shows. Its content is redrawn when
-/// the drawer has closed (to put a search away) or its key changed, never
-/// for an open or a close.
+/// the drawer has closed (to put a search away), its key changed or, with
+/// it closed, the app came to the front; never for an open or a close.
 @MainActor
 private final class LedgerAgentDrawerFeed: ObservableObject {
     var make: (Int) -> AnyView = { _ in AnyView(EmptyView()) }
@@ -165,6 +181,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     private let pan = UIPanGestureRecognizer()
     private let tap = UITapGestureRecognizer()
     private let haptic = UIImpactFeedbackGenerator(style: .medium)
+    private static let logger = Logger(subsystem: "app.beancount.ledger", category: "agent-drawer")
 
     /// Where the drawer is: how far the card is pushed (compact) or the
     /// drawer is out (regular), in points.
@@ -175,6 +192,9 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     private var closings = 0
     private let drawerFeed = LedgerAgentDrawerFeed()
     private var preloaded = false
+    /// The look the drawer was last drawn with, and the newest one handed in.
+    private var drawnLook: LedgerAgentDrawerLook?
+    private var latestLook: LedgerAgentDrawerLook?
     private var dragBase: CGFloat = 0
     private var committed = false
     private var touchDown: CGPoint?
@@ -223,9 +243,36 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         super.viewDidAppear(animated)
         guard !preloaded else { return }
         preloaded = true
-        // Once the page has settled, so the drawer's first build never lands
-        // on the page's own first frames.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.loadDrawer() }
+        schedulePreload()
+    }
+
+    /// Once the page has settled, so the drawer's first build never lands
+    /// on the page's own first frames.
+    private func schedulePreload() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.preloadDelay) { [weak self] in
+            self?.preloadDrawer()
+        }
+    }
+
+    private static var preloadDelay: TimeInterval {
+        #if DEBUG
+        // UI tests stretch it to send the app away before it fires.
+        if let raw = ProcessInfo.processInfo.environment["LEDGER_TEST_DRAWER_PRELOAD_DELAY"],
+           let delay = TimeInterval(raw) { return delay }
+        #endif
+        return 0.8
+    }
+
+    /// Builds the drawer ahead of the first open, only with the app in front:
+    /// built behind the lock or in the background it would be drawn redacted.
+    /// It is tried again when the app comes to the front (`updateDrawer`).
+    private func preloadDrawer() {
+        guard drawerHost == nil else { return }
+        guard view.window?.windowScene?.activationState == .foregroundActive else {
+            Self.logger.notice("drawer preload skipped: app not in front")
+            return
+        }
+        loadDrawer()
     }
 
     override func viewDidLayoutSubviews() {
@@ -275,14 +322,33 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     }
 
     /// The drawer's content for the next time it is drawn, and whether
-    /// that is now: only when `key` changed.
-    func updateDrawer(key: AnyHashable, make: @escaping (Int) -> AnyView) {
+    /// that is now: when `key` changed, or when `look` changed with the
+    /// drawer all the way in. A drawer that is out keeps what it shows (a
+    /// search being typed in it) and is drawn again when it closes.
+    func updateDrawer(key: AnyHashable, look: LedgerAgentDrawerLook, make: @escaping (Int) -> AnyView) {
         drawerFeed.make = make
+        let cameToFront = look.active && latestLook?.active == false
+        latestLook = look
         if drawerFeed.key != key {
             drawerFeed.key = key
-            drawerFeed.objectWillChange.send()
+            redrawDrawer()
+        } else if drawerHost != nil, look != drawnLook {
+            if isClosed {
+                Self.logger.notice("drawer redrawn: active \(look.active, privacy: .public), redaction \(look.redaction, privacy: .public)")
+                redrawDrawer()
+            } else {
+                Self.logger.notice("drawer redraw waits for it to close")
+            }
         }
+        if cameToFront, preloaded, drawerHost == nil { schedulePreload() }
     }
+
+    private func redrawDrawer() {
+        drawnLook = latestLook
+        drawerFeed.objectWillChange.send()
+    }
+
+    private var isClosed: Bool { !isOpen && offset == 0 && animator == nil }
 
     private func applySafeArea() {
         guard appliedSafeArea != view.safeAreaInsets else { return }
@@ -311,6 +377,9 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         host.view.frame = drawerFrame
         host.didMove(toParent: self)
         drawerHost = host
+        drawnLook = latestLook
+        let look = latestLook
+        Self.logger.notice("drawer built: active \(look?.active ?? false, privacy: .public), redaction \(look?.redaction ?? 0, privacy: .public)")
         apply()
     }
 
@@ -486,6 +555,9 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         if !isOpen {
             // Out of sight now: a search in it is put away.
             closings += 1
+            // Drawn again with the newest environment, a look that waited
+            // for the close among it.
+            drawnLook = latestLook
             drawerFeed.closings = closings
         }
     }
