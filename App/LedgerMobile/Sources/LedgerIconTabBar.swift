@@ -241,13 +241,20 @@ enum LedgerGlassTabs {
             style.spacing = min(style.spacing, ((width - 24) / CGFloat(count)).rounded(.down))
             style.pillSize.width = min(style.pillSize.width, style.spacing - 6)
         }
-        style.pillColor = UIColor { traits in
-            UIColor.ledgerThemed(.ink).resolvedColor(with: traits).withAlphaComponent(0.06)
-        }
-        style.tint = .ledgerThemed(.meta)
-        style.selectedTint = .ledgerThemed(.ink)
+        style.pillColor = pillColor
+        style.tint = tint
+        style.selectedTint = selectedTint
         return style
     }
+
+    // Made once: a dynamic colour made again is a different colour, and a
+    // style that never equals the last one makes the control rebuild its
+    // icons on every update.
+    private static let pillColor = UIColor { traits in
+        UIColor.ledgerThemed(.ink).resolvedColor(with: traits).withAlphaComponent(0.06)
+    }
+    private static let tint = UIColor.ledgerThemed(.meta)
+    private static let selectedTint = UIColor.ledgerThemed(.ink)
 
     /// Made once per tab: the control rebuilds its icons whenever an item
     /// differs, and a symbol image made again is a different image.

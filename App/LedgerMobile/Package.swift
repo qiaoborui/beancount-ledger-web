@@ -102,6 +102,7 @@ let package = Package(
                 "LedgerColorThemeRenderingTests.swift",
                 "LedgerMarkTests.swift",
                 "LedgerAgentDrawerShellTests.swift",
+                "LedgerGlassTabsTests.swift",
             ]
         ),
     ]
