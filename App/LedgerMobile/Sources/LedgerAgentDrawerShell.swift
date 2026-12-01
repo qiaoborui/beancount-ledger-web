@@ -69,30 +69,74 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
 }
 
 /// The drawer's state, shared by the chat page (its history button), the
-/// drawer's content and the stack that pushes the places picked in it. Only
-/// `route` is published: opening and closing never redraws SwiftUI.
+/// drawer's content and the stack that pushes the places picked in it.
+/// `route` is published, and `sheetShown` for a regular width; opening and
+/// closing the drawer never redraws SwiftUI.
+///
+/// In a regular width (iPad) history is a sheet instead of this drawer: the
+/// split view's sidebar already holds the left edge there, and a second
+/// panel beside it put two left columns on screen with the page showing
+/// through the drawer. `usesSheet` says which one the history button opens.
 @MainActor
 final class LedgerAgentDrawerState: ObservableObject {
     /// A place picked at the top of the drawer, pushed on the page's stack.
     @Published var route: LedgerAgentDrawerRoute?
+    /// History as a sheet over the page, in a regular width.
+    @Published var sheetShown = false
+    /// Set by `LedgerAgentView` for a regular width.
+    var usesSheet = false
     fileprivate weak var controller: LedgerAgentDrawerController?
     let actions = LedgerAgentDrawerActions()
     /// Set by the chat page, which owns these.
     var openSettings: () -> Void = {}
     var revise: (LedgerAgentArtifactSpec) -> Void = { _ in }
     var ask: (String) -> Void = { _ in }
+    /// Up from its open until its dismissal finished: nothing else can be
+    /// presented or pushed under a sheet on its way out.
+    private var sheetUp = false
+    private var afterSheet: (() -> Void)?
 
     init() {
         actions.close = { [weak self] in self?.close() }
-        actions.openSettings = { [weak self] in self?.openSettings() }
-        actions.openRoute = { [weak self] in self?.route = $0 }
+        actions.openSettings = { [weak self] in self?.afterClosing { self?.openSettings() } }
+        actions.openRoute = { [weak self] route in self?.afterClosing { self?.route = route } }
     }
 
-    var isPresented: Bool { controller?.isOpen ?? false }
+    var isPresented: Bool { usesSheet ? sheetUp : controller?.isOpen ?? false }
 
-    func open() { controller?.setOpen(true, animated: true) }
+    func open() {
+        if usesSheet {
+            sheetUp = true
+            sheetShown = true
+        } else {
+            controller?.setOpen(true, animated: true)
+        }
+    }
 
-    func close(animated: Bool = true) { controller?.setOpen(false, animated: animated) }
+    func close(animated: Bool = true) {
+        if usesSheet {
+            if sheetShown { sheetShown = false }
+        } else {
+            controller?.setOpen(false, animated: animated)
+        }
+    }
+
+    /// Runs `action` once history is out of the way: at once beside the
+    /// drawer, which a pushed page or a sheet simply covers, and after the
+    /// dismissal of the history sheet.
+    private func afterClosing(_ action: @escaping () -> Void) {
+        guard usesSheet, sheetUp else { return action() }
+        afterSheet = action
+        close()
+    }
+
+    /// The history sheet has gone; what waited for it runs now.
+    func sheetDismissed() {
+        sheetUp = false
+        let action = afterSheet
+        afterSheet = nil
+        action?()
+    }
 }
 
 /// Whether the app was in front, and what SwiftUI redacted, when the
@@ -304,6 +348,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         }
         if let drawer = drawerHost?.view {
             drawer.frame = drawerFrame
+            drawer.backgroundColor = drawerBackground
             if pushes { view.insertSubview(drawer, belowSubview: card) } else { view.addSubview(drawer) }
         }
         offset = isOpen ? openOffset : 0
@@ -369,7 +414,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         guard drawerHost == nil else { return }
         let host = UIHostingController(rootView: AnyView(LedgerAgentDrawerHostView(feed: drawerFeed)))
         host.safeAreaRegions = .keyboard
-        host.view.backgroundColor = .clear
+        host.view.backgroundColor = drawerBackground
         addChild(host)
         if pushes { view.insertSubview(host.view, belowSubview: card) } else { view.addSubview(host.view) }
         host.view.frame = drawerFrame
@@ -379,6 +424,13 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         let look = latestLook
         Self.logger.notice("drawer built: active \(look?.active ?? false, privacy: .public), redaction \(look?.redaction ?? 0, privacy: .public)")
         apply()
+    }
+
+    /// Pushed aside, the page uncovers the ground behind the drawer. Sliding
+    /// over the page, the drawer brings its own: its list draws no
+    /// background, and the page would read through it under the dim.
+    private var drawerBackground: UIColor {
+        pushes ? .clear : LedgerAgentPalette.groundTopUI
     }
 
     // MARK: Geometry
