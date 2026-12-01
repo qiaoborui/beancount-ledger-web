@@ -11,8 +11,10 @@
 // - Segments carry `ledger-tab-<title>` accessibility identifiers, found
 //   without the lens too; the VoiceOver action is named in Chinese.
 // - A force cast is a conditional one.
-// - Letting go of a held tab whose menu is open no longer selects that tab;
-//   choosing one of its rows does (`choose`).
+// - Letting go of a held tab whose menu is open no longer selects that tab:
+//   it closes the menu and puts the lens back on the selected tab. Choosing
+//   one of its rows selects it (`choose`). The delayed selection after a
+//   menu opened (`selecting`) is gone with it.
 //
 // MIT License
 //
@@ -124,7 +126,7 @@ struct TabsBar: UIViewRepresentable {
         control.bar = self
         menu.pick = { [weak control] tab in control?.choose(tab) }
         control.raise(menu.shown)
-        if !control.isTouched, !control.isSelecting, control.selectedSegmentIndex != selection { control.selectedSegmentIndex = selection }
+        if !control.isTouched, control.selectedSegmentIndex != selection { control.selectedSegmentIndex = selection }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? { size }
@@ -403,9 +405,6 @@ final class TabsControl: UISegmentedControl {
 
     private var raisedTab = 0
     private var raised: Int?
-    private var openedAt: CFTimeInterval = 0
-    private var selecting: Task<Void, Error>?
-    var isSelecting: Bool { selecting != nil }
 
     func raise(_ tab: Int?) {
         guard tab != raised else { return }
@@ -413,7 +412,6 @@ final class TabsControl: UISegmentedControl {
         raised = tab
         if let tab {
             raisedTab = tab
-            if opens { openedAt = CACurrentMediaTime() }
             if isTouched { offset = nil }
             if let lens, let keys = lens.layer.animationKeys()?.filter({ $0.hasPrefix("lower") }), !keys.isEmpty {
                 lens.transform = (lens.layer.presentation() ?? lens.layer).affineTransform()
@@ -504,8 +502,6 @@ final class TabsControl: UISegmentedControl {
     private var inMenu: (touches: Set<UITouch>, event: UIEvent?, closes: Bool)?
 
     private func regrab(_ touches: Set<UITouch>, _ event: UIEvent?) {
-        selecting?.cancel()
-        selecting = nil
         if let press { super.touchesCancelled(press.touches, with: press.event) }
         selectedSegmentIndex = raisedTab
         press = (touches, event, true)
@@ -570,12 +566,17 @@ final class TabsControl: UISegmentedControl {
         holdTimer?.cancel()
         menuTimer?.cancel()
         follow()
-        if menu.shown != nil {
-            // Letting go on a held tab leaves its menu open and the selection
-            // where it was: only a row chosen from the menu (`choose`, through
-            // `TabsMenu.pick`) or a tap on the tab changes tab. The lens goes
-            // back to the selected tab when the menu closes.
+        if let tab = menu.shown {
+            // Only a row chosen from the menu (`choose`, through
+            // `TabsMenu.pick`) or a tap on a tab changes tab. Letting go
+            // anywhere else closes the menu, with its dim, and the lens goes
+            // back to the selected tab.
+            let picks = !cancelled && menu.held.flatMap { menu.rows[$0] }?.tab == tab
             menu.drop(choosing: !cancelled)
+            if !picks {
+                menu.show(nil)
+                selectedSegmentIndex = bar.selection
+            }
             return
         }
         press = nil

@@ -11,7 +11,8 @@
 // - The bar and the menu panel stay where they are when the keyboard is up,
 //   so the keyboard covers the bar rather than lifting it over the content.
 // - Choosing a menu row selects its tab (`TabsMenu.pick`); letting go of a
-//   held tab no longer does (see `TabsControl.finish` in TabsBar.swift).
+//   held tab no longer does, it closes the menu (see `TabsControl.finish`
+//   in TabsBar.swift).
 //
 // MIT License
 //
