@@ -105,6 +105,97 @@ final class LedgerAgentVoiceTests: XCTestCase {
         XCTAssertEqual(LedgerVoiceTranscript.merged(base: "", transcript: "  你好 "), "你好")
     }
 
+    // MARK: Segments
+
+    func testJoinedKeepsTheSegmentsInOrder() {
+        XCTAssertEqual(LedgerVoiceTranscript.joined(["上个月餐饮花了多少", "还有打车"]),
+                       "上个月餐饮花了多少还有打车")
+        XCTAssertEqual(LedgerVoiceTranscript.joined(["第一句。", "第二句。", "第三句。"]),
+                       "第一句。第二句。第三句。")
+        XCTAssertEqual(LedgerVoiceTranscript.joined(["Check March spending.", "And food"]),
+                       "Check March spending. And food")
+        XCTAssertEqual(LedgerVoiceTranscript.joined(["Uber", "打车"]), "Uber打车")
+        XCTAssertEqual(LedgerVoiceTranscript.joined(["查 PR", "123"]), "查 PR 123")
+    }
+
+    func testJoinedSkipsEmptySegmentsAndRepeatedPunctuation() {
+        XCTAssertEqual(LedgerVoiceTranscript.joined([]), "")
+        XCTAssertEqual(LedgerVoiceTranscript.joined(["", "  \n", "你好"]), "你好")
+        XCTAssertEqual(LedgerVoiceTranscript.joined(["你好。", "。再见"]), "你好。再见")
+        XCTAssertEqual(LedgerVoiceTranscript.joined(["你好，", "，再见"]), "你好，再见")
+    }
+
+    func testAccumulatorFollowsOneHypothesis() {
+        var heard = LedgerVoiceAccumulator()
+        heard.receive("上个月")
+        heard.receive("上个月餐饮")
+        heard.receive("上个月餐饮花了多少")
+        XCTAssertEqual(heard.transcript, "上个月餐饮花了多少")
+        heard.finishSegment()
+        XCTAssertEqual(heard.transcript, "上个月餐饮花了多少")
+        heard.receive("还有打车")
+        XCTAssertEqual(heard.transcript, "上个月餐饮花了多少还有打车")
+    }
+
+    func testAccumulatorKeepsTheTextBeforeTheRecognizerStartsANewHypothesis() {
+        var heard = LedgerVoiceAccumulator()
+        heard.receive("我昨天买了咖啡和面包还有牛奶")
+        // The recognizer dropped the audio it could hold and now reports only
+        // the new hypothesis; what came before must stay.
+        heard.receive("今天下午开会")
+        XCTAssertEqual(heard.transcript, "我昨天买了咖啡和面包还有牛奶今天下午开会")
+        heard.receive("今天下午开会讨论预算")
+        XCTAssertEqual(heard.transcript, "我昨天买了咖啡和面包还有牛奶今天下午开会讨论预算")
+    }
+
+    func testAccumulatorKeepsTheVisibleTextWhenAPartialShrinks() {
+        var heard = LedgerVoiceAccumulator()
+        heard.receive("帮我查上个月")
+        heard.receive("帮我查")
+        XCTAssertEqual(heard.transcript, "帮我查上个月")
+        heard.receive("帮我查上个月餐饮")
+        XCTAssertEqual(heard.transcript, "帮我查上个月餐饮")
+    }
+
+    func testAccumulatorRevisesTheTailWithoutDuplicating() {
+        var heard = LedgerVoiceAccumulator()
+        heard.receive("上个月餐饮花了三百")
+        heard.receive("上个月餐饮花了300")
+        XCTAssertEqual(heard.transcript, "上个月餐饮花了300")
+    }
+
+    func testAccumulatorKeepsTheEarlierSentenceWhenTheNextStartsWithTheSameWord() {
+        var heard = LedgerVoiceAccumulator()
+        heard.receive("然后买了咖啡和面包")
+        // The next sentence begins the same way, so its first partials share a
+        // prefix with the live hypothesis; none of it may be read as a
+        // revision of the sentence already heard.
+        heard.receive("然后")
+        heard.receive("然后打")
+        heard.receive("然后打车回家")
+        XCTAssertEqual(heard.transcript, "然后买了咖啡和面包然后打车回家")
+    }
+
+    func testAccumulatorKeepsTheEarlierSentenceStartingWithTheSameCharacter() {
+        var heard = LedgerVoiceAccumulator()
+        heard.receive("我昨天买了咖啡和面包")
+        heard.receive("我")
+        heard.receive("我今")
+        heard.receive("我今天下午开会")
+        XCTAssertEqual(heard.transcript, "我昨天买了咖啡和面包我今天下午开会")
+    }
+
+    func testAccumulatorResetStartsWithNothingHeard() {
+        var heard = LedgerVoiceAccumulator()
+        heard.receive("你好")
+        heard.finishSegment()
+        heard.receive("再见")
+        heard.reset()
+        XCTAssertEqual(heard.transcript, "")
+        heard.receive("新的")
+        XCTAssertEqual(heard.transcript, "新的")
+    }
+
     func testClock() {
         XCTAssertEqual(LedgerVoiceTranscript.clock(0), "0:00")
         XCTAssertEqual(LedgerVoiceTranscript.clock(3.9), "0:03")
