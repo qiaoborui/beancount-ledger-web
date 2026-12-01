@@ -10,6 +10,8 @@
 //   panel is the regular material instead of glass.
 // - The bar and the menu panel stay where they are when the keyboard is up,
 //   so the keyboard covers the bar rather than lifting it over the content.
+// - Choosing a menu row selects its tab (`TabsMenu.pick`); letting go of a
+//   held tab no longer does (see `TabsControl.finish` in TabsBar.swift).
 //
 // MIT License
 //
@@ -368,6 +370,8 @@ final class TabsMenu {
     private(set) var lean: [Int: CGSize] = [:]
     @ObservationIgnored var frames: [Int: CGRect] = [:]
     @ObservationIgnored var rows: [Namespace.ID: (tab: Int, frame: CGRect, action: () -> Void)] = [:]
+    /// Selects a menu's tab when one of its rows is chosen; set by the bar.
+    @ObservationIgnored var pick: ((Int) -> Void)?
 
     func show(_ tab: Int?) {
         guard shown != tab else { return }
@@ -504,6 +508,7 @@ private struct TabsMenuRow: PrimitiveButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let run = {
+            menu.pick?(tab)
             menu.show(nil)
             configuration.trigger()
         }

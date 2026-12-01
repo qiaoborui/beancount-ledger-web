@@ -90,6 +90,8 @@ enum LedgerGlassTabs {
             style.spacing = min(style.spacing, ((width - 24) / CGFloat(count)).rounded(.down))
             style.pillSize.width = min(style.pillSize.width, style.spacing - 6)
         }
+        // Half Tabs' dim behind an open menu.
+        style.menuDim = 0.1
         style.pillColor = pillColor
         style.tint = tint
         style.selectedTint = selectedTint

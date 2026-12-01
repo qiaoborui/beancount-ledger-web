@@ -11,6 +11,8 @@
 // - Segments carry `ledger-tab-<title>` accessibility identifiers, found
 //   without the lens too; the VoiceOver action is named in Chinese.
 // - A force cast is a conditional one.
+// - Letting go of a held tab whose menu is open no longer selects that tab;
+//   choosing one of its rows does (`choose`).
 //
 // MIT License
 //
@@ -120,6 +122,7 @@ struct TabsBar: UIViewRepresentable {
     func updateUIView(_ bar: UIView, context: Context) {
         let control = context.coordinator
         control.bar = self
+        menu.pick = { [weak control] tab in control?.choose(tab) }
         control.raise(menu.shown)
         if !control.isTouched, !control.isSelecting, control.selectedSegmentIndex != selection { control.selectedSegmentIndex = selection }
     }
@@ -567,19 +570,11 @@ final class TabsControl: UISegmentedControl {
         holdTimer?.cancel()
         menuTimer?.cancel()
         follow()
-        if let tab = menu.shown {
-            selectedSegmentIndex = tab
-            let picks = !cancelled && menu.held.flatMap { menu.rows[$0] }?.tab == tab
-            let opening = openedAt + 0.35 - CACurrentMediaTime()
-            if picks || opening <= 0 {
-                bar.selection = tab
-            } else {
-                selecting = Task {
-                    defer { selecting = nil }
-                    try await Task.sleep(for: .seconds(opening))
-                    bar.selection = tab
-                }
-            }
+        if menu.shown != nil {
+            // Letting go on a held tab leaves its menu open and the selection
+            // where it was: only a row chosen from the menu (`choose`, through
+            // `TabsMenu.pick`) or a tap on the tab changes tab. The lens goes
+            // back to the selected tab when the menu closes.
             menu.drop(choosing: !cancelled)
             return
         }
@@ -591,6 +586,13 @@ final class TabsControl: UISegmentedControl {
             tell(touches) { super.touchesEnded(touches, with: event) }
             bar.selection = selectedSegmentIndex
         }
+    }
+
+    /// A row of this tab's menu was chosen: the tab becomes the selected one.
+    func choose(_ tab: Int) {
+        guard bar.items.indices.contains(tab) else { return }
+        selectedSegmentIndex = tab
+        bar.selection = tab
     }
 
     private var told: CGFloat = 0

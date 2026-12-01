@@ -18,6 +18,10 @@ final class LedgerGlassTabsTests: XCTestCase {
         XCTAssertEqual(LedgerGlassTabs.style(count: 5, width: 393), LedgerGlassTabs.style(count: 5, width: 393))
     }
 
+    func testMenuDimIsLighterThanTabs() {
+        XCTAssertEqual(LedgerGlassTabs.style(count: 5, width: 393).menuDim, 0.1)
+    }
+
     func testFiveTabsNarrowToFitAndFourKeepTabsSpacing() {
         let five = LedgerGlassTabs.style(count: 5, width: 393)
         XCTAssertLessThan(five.spacing, 82)
