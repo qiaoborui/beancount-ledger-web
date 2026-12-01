@@ -87,7 +87,10 @@ finished:
   iOS 26 the pill springs from icon to icon and the panel is the regular
   material.
 - iPad uses `NavigationSplitView`; the sidebar lists every destination and keeps
-  its visibility across selection changes.
+  its visibility across selection changes. It is drawn like the phone's tab
+  bar: grey icons, the selected row's symbol filled in ink on the bar's
+  resting pill, which glides from the row left to the one chosen; a pressed
+  row shows a lighter pill and a pointer gets the hover highlight.
 - BQL, Currencies, Imports, and Categories live in iPhone More and in the iPad
   sidebar.
 - With a local ledger, 账本助手 is the button beside the iPhone tab bar: on iOS 26

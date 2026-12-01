@@ -752,29 +752,16 @@ struct LedgerDestinationView: View {
 private struct LedgerRegularShell: View {
     @Binding var selection: LedgerDestination
     @State private var columnVisibility = NavigationSplitViewVisibility.all
+    /// The page left last, where the sidebar's pill glides from.
+    @State private var previous: LedgerDestination?
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            List {
-                Section("账本") {
-                    sidebarRow(.overview)
-                    sidebarRow(.transactions)
-                    sidebarRow(.accounts)
-                }
-                Section("财务分析") {
-                    sidebarRow(.incomeExpense)
-                    sidebarRow(.investments)
-                }
-                Section("工具") {
-                    sidebarRow(.search)
-                    sidebarRow(.imports)
-                    sidebarRow(.currencies)
-                    sidebarRow(.query)
-                    sidebarRow(.agent)
-                }
-                Section { sidebarRow(.settings) }
+            LedgerSidebar(selection: selection, previous: previous) { destination in
+                guard destination != selection else { return }
+                previous = selection
+                selection = destination
             }
-            .listStyle(.sidebar)
             .accessibilityIdentifier("ledger-sidebar")
             .navigationTitle("Ledger")
             .terminalNativeChrome()
@@ -789,18 +776,6 @@ private struct LedgerRegularShell: View {
         // SplitView also owns a UIKit navigation container for view-based pushes.
         // Recreate that container while retaining visibility in this shell's state.
         .id(selection)
-    }
-
-    private func sidebarRow(_ destination: LedgerDestination) -> some View {
-        Button { selection = destination } label: {
-            Label(destination.title, systemImage: destination.systemImage)
-                .foregroundStyle(selection == destination ? LedgerPalette.cobalt : LedgerPalette.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .listRowBackground(selection == destination ? LedgerPalette.tag : Color.clear)
-        .accessibilityAddTraits(selection == destination ? .isSelected : [])
-        .accessibilityIdentifier("sidebar-\(destination.rawValue)")
     }
 }
 
