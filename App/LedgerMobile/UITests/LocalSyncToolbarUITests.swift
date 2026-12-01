@@ -36,9 +36,10 @@ final class LocalSyncToolbarUITests: XCTestCase {
         repository.tap()
         repository.typeText("https://example.invalid/ledger.git\n")
         let save = app.buttons["local-git-save"]
-        for _ in 0..<4 where !save.isHittable { app.swipeUp() }
+        app.scrollClearOfTabBar(save)
         XCTAssertTrue(save.isHittable, app.debugDescription)
         save.tap()
+        XCTAssertTrue(app.staticTexts["Git 工作区"].waitForExistence(timeout: 10), app.debugDescription)
         app.swipeUp()
         XCTAssertTrue(app.switches["local-git-auto-sync"].waitForExistence(timeout: 10), app.debugDescription)
         app.navigationBars["存储与同步"].buttons.firstMatch.tap()
