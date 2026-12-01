@@ -1,0 +1,39 @@
+# Third-party code in the iOS app
+
+Source code from other projects that is compiled into the app, apart from the
+embedded Beancount runtime, which `Runtime/THIRD_PARTY.md` covers. Each file
+keeps its original copyright notice and license text in its header.
+
+## Tabs
+
+- Project: Tabs by Sunnie Kapar, https://github.com/sunniekapar/tabs
+- Used in: `Sources/ThirdParty/Tabs/TabsBar.swift`, the iPhone tab bar on
+  iOS 26 and later (`LedgerGlassTabBar` in `Sources/LedgerIconTabBar.swift`).
+- Taken from: `Sources/TabsBar.swift`, and the menu types (`TabsMenu`,
+  `TabsMenuPanel`, `TabsMenuRow`) of `Sources/Tabs.swift`. The file header
+  lists the changes.
+- License: MIT
+
+```
+MIT License
+
+Copyright (c) 2026 Sunnie Kapar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

@@ -10217,6 +10217,16 @@
         }
       }
     },
+    "打开菜单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open menu"
+          }
+        }
+      }
+    },
     "打开账本" : {
       "localizations" : {
         "en" : {
