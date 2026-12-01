@@ -1,13 +1,16 @@
 // Adapted from Tabs by Sunnie Kapar, https://github.com/sunniekapar/tabs
-// (Sources/TabsBar.swift, and the menu types of Sources/Tabs.swift), used
-// under the MIT License below. See App/LedgerMobile/THIRD_PARTY_NOTICES.md.
+// (Sources/TabsBar.swift), used under the MIT License below. See
+// App/LedgerMobile/THIRD_PARTY_NOTICES.md.
 //
-// Changes for this app: only the bar and its long-press menu are taken, not
-// `Tabs.Root`; the app's own tab shell (`LedgerIconTabShell`) keeps the pages.
-// The types are internal rather than public, `TabsMenu` is available before
-// iOS 26 so the shell can own one, segments carry `ledger-tab-<title>`
-// accessibility identifiers, the VoiceOver action is named in Chinese, and a
-// force cast is replaced by a conditional one.
+// Changes for this app, all to run on iOS 17 as well as iOS 26:
+// - No `@available(iOS 26.0, *)`. Before iOS 26 there is no Liquid Glass
+//   lens: the control's track, selected segment and dividers are cleared,
+//   the pill and the cut-out are rounded with a corner radius instead of
+//   `cornerConfiguration`, and the pill springs to the selected tab itself.
+//   Before iOS 18 the frame link is a `CADisplayLink`, not a `UIUpdateLink`.
+// - Segments carry `ledger-tab-<title>` accessibility identifiers, found
+//   without the lens too; the VoiceOver action is named in Chinese.
+// - A force cast is a conditional one.
 //
 // MIT License
 //
@@ -34,7 +37,6 @@
 #if os(iOS)
 import SwiftUI
 
-@available(iOS 26.0, *)
 struct TabsBar: UIViewRepresentable {
     struct Item: Equatable {
         var title: String
@@ -125,7 +127,6 @@ struct TabsBar: UIViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? { size }
 }
 
-@available(iOS 26.0, *)
 final class TabsBarView: UIView {
     weak var control: TabsControl?
 
@@ -135,7 +136,6 @@ final class TabsBarView: UIView {
     }
 }
 
-@available(iOS 26.0, *)
 final class TabsControl: UISegmentedControl {
     var bar: TabsBar {
         didSet { if (bar.items, bar.style) != (oldValue.items, oldValue.style) { show() } }
@@ -157,6 +157,20 @@ final class TabsControl: UISegmentedControl {
         let gap = CGSize(width: max(style.spacing - style.segment.width, 1), height: 1)
         setDividerImage(UIGraphicsImageRenderer(size: gap).image { _ in }, forLeftSegmentState: .normal, rightSegmentState: .normal, barMetrics: .default)
         selectedSegmentTintColor = .clear
+        if #unavailable(iOS 26.0) {
+            // No lens before iOS 26: the track, the selected segment and
+            // every divider go clear, and the bar draws the pill itself.
+            let clear = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in }
+            let states: [UIControl.State] = [.normal, .selected, .highlighted, [.selected, .highlighted]]
+            for state in states {
+                setBackgroundImage(clear, for: state, barMetrics: .default)
+                for right in states {
+                    setDividerImage(UIGraphicsImageRenderer(size: gap).image { _ in }, forLeftSegmentState: state,
+                                    rightSegmentState: right, barMetrics: .default)
+                }
+            }
+            backgroundColor = .clear
+        }
         addAction(UIAction { [unowned self] _ in
             follow()
             self.bar.selection = selectedSegmentIndex
@@ -166,7 +180,7 @@ final class TabsControl: UISegmentedControl {
             view.isUserInteractionEnabled = false
             view.accessibilityElementsHidden = true
         }
-        [pill, hole, lifted, resting].forEach { $0.cornerConfiguration = .capsule() }
+        if #available(iOS 26.0, *) { [pill, hole, lifted, resting].forEach { $0.cornerConfiguration = .capsule() } }
         lifted.clipsToBounds = true
         resting.clipsToBounds = true
         hole.layer.borderWidth = 1000
@@ -252,7 +266,8 @@ final class TabsControl: UISegmentedControl {
             }
             if lifted.superview == nil { group.descendant(named: "UISegment")?.superview?.addSubview(lifted) }
         }
-        for segment in lifted.superview?.subviews ?? [] where segment !== lifted {
+        let segments = lifted.superview ?? descendant(named: "UISegment")?.superview
+        for segment in segments?.subviews ?? [] where NSStringFromClass(type(of: segment)).hasSuffix("UISegment") {
             let tab = tab(at: segment.frame.midX)
             segment.accessibilityLabel = bar.items[tab].title
             segment.accessibilityIdentifier = "ledger-tab-\(bar.items[tab].title)"
@@ -267,25 +282,43 @@ final class TabsControl: UISegmentedControl {
         update()
     }
 
-    private lazy var link: UIUpdateLink = {
-        let link = UIUpdateLink(view: self)
-        link.addAction(to: .afterCATransactionCommit) { [unowned self] link, _ in
-            if update() {
-                stillFrames = 0
-                CATransaction.flush()
-            } else {
-                stillFrames += 1
-                if stillFrames > 10 { link.isEnabled = false }
-            }
+    /// A `UIUpdateLink` on iOS 18 and later, a `CADisplayLink` before.
+    private lazy var link: AnyObject = {
+        let rate = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        if #available(iOS 18.0, *) {
+            let link = UIUpdateLink(view: self)
+            link.addAction(to: .afterCATransactionCommit) { [unowned self] _, _ in tick() }
+            link.requiresContinuousUpdates = true
+            link.preferredFrameRateRange = rate
+            return link
         }
-        link.requiresContinuousUpdates = true
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        let link = CADisplayLink(target: TabsLinkTarget(self), selector: #selector(TabsLinkTarget.tick))
+        link.preferredFrameRateRange = rate
+        link.add(to: .main, forMode: .common)
         return link
     }()
 
+    private func linkEnabled(_ enabled: Bool) {
+        if #available(iOS 18.0, *), let link = link as? UIUpdateLink {
+            link.isEnabled = enabled
+        } else if let link = link as? CADisplayLink {
+            link.isPaused = !enabled
+        }
+    }
+
+    func tick() {
+        if update() {
+            stillFrames = 0
+            CATransaction.flush()
+        } else {
+            stillFrames += 1
+            if stillFrames > 10 { linkEnabled(false) }
+        }
+    }
+
     private func follow() {
         stillFrames = 0
-        link.isEnabled = true
+        linkEnabled(true)
     }
 
     @discardableResult
@@ -322,11 +355,25 @@ final class TabsControl: UISegmentedControl {
             backdrop?.isHidden = true
         }
         if !moved, let shown, shown == (glass, flat, lift) { return false }
+        // Without the lens nothing glides the pill, so it springs over itself.
+        let glides = lens == nil && shown.map { $0.glass != glass } == true
         shown = (glass, flat, lift)
 
-        for window in [pill, lifted, resting] {
-            window.bounds = glass
-            window.center = CGPoint(x: glass.midX, y: glass.midY)
+        let frame = glass
+        let place = { [self] in
+            for window in [pill, lifted, resting] {
+                window.bounds = frame
+                window.center = CGPoint(x: frame.midX, y: frame.midY)
+            }
+            hole.frame = frame.insetBy(dx: -hole.layer.borderWidth, dy: -hole.layer.borderWidth)
+            if #unavailable(iOS 26.0) {
+                for view in [pill, hole, lifted, resting] { view.layer.cornerRadius = min(view.bounds.width, view.bounds.height) / 2 }
+            }
+        }
+        if glides {
+            UIView.animate(springDuration: 0.35, bounce: 0.15, options: [.allowUserInteraction, .beginFromCurrentState], animations: place)
+        } else {
+            place()
         }
         let rise = lift > 0 ? max(style.segment.height / 2 - glass.midY, 0) : 0
         for tab in icons.outline.indices {
@@ -337,7 +384,6 @@ final class TabsControl: UISegmentedControl {
         resting.isHidden = flat < 0.5
         let cut = flat >= 0.5 || lift > 0
         if (outlines.mask != nil) != cut { outlines.mask = cut ? hole : nil }
-        hole.frame = glass.insetBy(dx: -hole.layer.borderWidth, dy: -hole.layer.borderWidth)
         return true
     }
 
@@ -584,160 +630,25 @@ final class TabsControl: UISegmentedControl {
     }
 }
 
+/// The display link's target before iOS 18; holds the control weakly, since
+/// a display link keeps its target.
+@MainActor
+private final class TabsLinkTarget: NSObject {
+    weak var control: TabsControl?
+
+    init(_ control: TabsControl) {
+        self.control = control
+    }
+
+    @objc func tick() {
+        control?.tick()
+    }
+}
+
 private extension UIView {
     func descendant(named name: String) -> UIView? {
         if NSStringFromClass(type(of: self)).hasSuffix(name) { return self }
         return subviews.lazy.compactMap { $0.descendant(named: name) }.first
-    }
-}
-
-@MainActor @Observable
-final class TabsMenu {
-    private(set) var shown: Int?
-    private(set) var held: Namespace.ID?
-    private(set) var lean: [Int: CGSize] = [:]
-    @ObservationIgnored var frames: [Int: CGRect] = [:]
-    @ObservationIgnored var rows: [Namespace.ID: (tab: Int, frame: CGRect, action: () -> Void)] = [:]
-
-    func show(_ tab: Int?) {
-        guard shown != tab else { return }
-        if let tab {
-            if let held, rows[held]?.tab == tab { self.held = nil }
-            lean[tab] = nil
-        }
-        withAnimation(.spring(duration: 0.3, bounce: tab == nil ? 0 : 0.3)) { shown = tab }
-    }
-
-    func drag(to point: CGPoint?) {
-        guard let shown else { return }
-        var row: Namespace.ID?
-        var out = CGSize.zero
-        if let point {
-            let rows = rows.filter { $0.value.tab == shown }
-            let frame = frames[shown] ?? .zero
-            let top = rows.values.lazy.map(\.frame.minY).min() ?? 0
-            let y = point.y - frame.minY
-            let inside = CGPoint(x: point.x - frame.minX, y: y < top && y > top - 44 ? top : y)
-            row = rows.first { $0.value.frame.contains(inside) }?.key
-            let edge = frame.insetBy(dx: 8, dy: 8)
-            out = CGSize(width: min(point.x - edge.minX, 0) + max(point.x - edge.maxX, 0),
-                         height: min(point.y - edge.minY, 0))
-        }
-        if held != row { held = row }
-        func resisted(_ distance: CGFloat) -> CGFloat { (1 - 1 / (abs(distance) * 0.55 / 12 + 1)) * 12 * (distance < 0 ? -1 : 1) }
-        let lean = CGSize(width: resisted(out.width), height: resisted(out.height))
-        if lean != self.lean[shown] ?? .zero { withAnimation(.spring(duration: 0.25, bounce: 0.25)) { self.lean[shown] = lean } }
-    }
-
-    func drop(choosing: Bool = true) {
-        if choosing, let held, let row = rows[held], row.tab == shown { return row.action() }
-        drag(to: nil)
-    }
-}
-
-@available(iOS 26.0, *)
-struct TabsMenuPanel: View {
-    let menu: TabsMenu
-    let rows: [AnyView?]
-    let style: TabsBar.Style
-    @Namespace private var space
-    @Namespace private var stage
-
-    var body: some View {
-        GeometryReader { area in
-            if let tab = menu.shown {
-                let lens = regrabArea(tab, in: area.size).offsetBy(dx: area.frame(in: .global).minX, dy: area.frame(in: .global).minY)
-                let holes = [lens, menu.frames[tab] ?? .zero]
-                GeometryReader { screen in
-                    let origin = screen.frame(in: .global).origin
-                    Color.clear
-                        .contentShape(Hole(holes: holes.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }), eoFill: true)
-                        .onTapGesture { menu.show(nil) }
-                }
-                .ignoresSafeArea()
-            }
-            ForEach(rows.indices, id: \.self) { tab in
-                if let rows = rows[tab] { panel(tab, rows, in: area.size, at: area.frame(in: .global).origin) }
-            }
-        }
-        .allowsHitTesting(menu.shown != nil)
-        .sensoryFeedback(.impact(weight: .medium), trigger: menu.shown) { _, new in new != nil }
-        .sensoryFeedback(.selection, trigger: menu.held) { _, new in new != nil }
-    }
-
-    private func regrabArea(_ tab: Int, in area: CGSize) -> CGRect {
-        let x = area.width / 2 + (CGFloat(tab) - CGFloat(rows.count - 1) / 2) * style.spacing
-        let top = style.segment.height / 2 + style.raisedOffset + style.pillSize.height * style.raisedScale / 2
-        return CGRect(x: x - style.spacing / 2, y: area.height - top, width: style.spacing, height: top)
-    }
-
-    private nonisolated struct Hole: Shape {
-        var holes: [CGRect]
-        func path(in rect: CGRect) -> Path {
-            var path = Path(rect)
-            holes.forEach { path.addRect($0) }
-            return path
-        }
-    }
-
-    private func panel(_ tab: Int, _ rows: AnyView, in area: CGSize, at origin: CGPoint) -> some View {
-        let open = menu.shown == tab
-        let lean = menu.lean[tab] ?? .zero
-        let stage = stage
-        let x = area.width / 2 + (CGFloat(tab) - CGFloat(self.rows.count - 1) / 2) * style.spacing
-        let width = style.pillSize.width * style.raisedScale
-        let top = style.segment.height / 2 + style.raisedOffset + style.pillSize.height * style.raisedScale / 2
-        return VStack(alignment: .leading, spacing: 0) { rows }
-            .buttonStyle(TabsMenuRow(menu: menu, tab: tab, space: space))
-            .padding(.vertical, 8)
-            .frame(width: 250)
-            .background(alignment: .topLeading) {
-                if let row = menu.held.flatMap({ menu.rows[$0] }), row.tab == tab {
-                    Capsule().fill(.primary.opacity(0.14))
-                        .frame(width: row.frame.width - 20, height: row.frame.height - 4)
-                        .offset(x: row.frame.minX + 10, y: row.frame.minY + 2)
-                }
-            }
-            .animation(.snappy(duration: 0.2), value: menu.held)
-            .coordinateSpace(.named(space))
-            .glassEffect(.regular, in: .rect(cornerRadius: 28))
-            .accessibilityAction(.escape) { menu.show(nil) }
-            .scaleEffect(x: 1 + 0.0045 * lean.height + 0.0025 * abs(lean.width), y: 1 - 0.0025 * lean.height)
-            .offset(lean)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(stage)).offsetBy(dx: origin.x, dy: origin.y) } action: { menu.frames[tab] = $0 }
-            .padding(.leading, min(max(x < area.width / 2 ? x - width / 2 : x + width / 2 - 250, 16), area.width - 266))
-            .padding(.bottom, top + 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .coordinateSpace(.named(stage))
-            .scaleEffect(open ? 1 : 0.2, anchor: UnitPoint(x: x / area.width, y: 1 - top / area.height))
-            .opacity(open ? 1 : 0)
-            .allowsHitTesting(false)
-            .accessibilityHidden(!open)
-    }
-}
-
-@available(iOS 26.0, *)
-private struct TabsMenuRow: PrimitiveButtonStyle {
-    let menu: TabsMenu
-    let tab: Int
-    let space: Namespace.ID
-    @Namespace private var id
-
-    func makeBody(configuration: Configuration) -> some View {
-        let run = {
-            menu.show(nil)
-            configuration.trigger()
-        }
-        Button(role: configuration.role, action: run) {
-            configuration.label
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 22)
-                .padding(.vertical, 14)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { menu.rows[id] = (tab, $0, run) }
-        .onDisappear { menu.rows[id] = nil }
     }
 }
 #endif

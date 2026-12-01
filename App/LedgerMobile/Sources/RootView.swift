@@ -660,21 +660,15 @@ private struct MainTabView: View {
     }
 
     /// A local ledger on a phone: 账本助手 first, the chosen tabs, 更多, under
-    /// the app's own icon bar. 账本助手 draws the bar under its composer; the
-    /// other tabs get it under their navigation stack, so it stays on the
+    /// one icon bar over every page (`LedgerIconTabs`), which stays on the
     /// pages they push, as the system bar did.
     private var iconTabs: some View {
-        let bar = iconBar
-        return LedgerIconTabShell(model: bar) { destination in
+        LedgerIconTabs(model: iconBar) { destination in
             switch destination {
-            case .agent:
-                NavigationStack { LedgerDestinationView(destination: .agent, isRoot: true) }
             case .settings:
                 NavigationStack { MoreView(overflowDestination: $moreDestination) }
-                    .ledgerIconTabBar(bar)
             default:
                 NavigationStack { LedgerDestinationView(destination: destination, isRoot: true) }
-                    .ledgerIconTabBar(bar)
             }
         }
     }

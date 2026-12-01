@@ -296,7 +296,6 @@ struct LedgerAgentArtifactsView: View {
 
     @EnvironmentObject private var session: LedgerSession
     @ObservedObject private var shelf = LedgerAgentArtifactShelf.shared
-    @Environment(\.ledgerIconTabBar) private var tabBar
     @Environment(\.dismiss) private var dismiss
     @State private var items: [Item] = []
     @State private var loaded = false
@@ -510,17 +509,12 @@ struct LedgerAgentArtifactsView: View {
         .padding(.top, 80)
     }
 
-    /// The composer, and the tab bar under it while the keyboard is down.
+    /// The composer; the shell's tab bar lies under it.
     private var bottom: some View {
         VStack(spacing: 0) {
             if onCreate != nil { composer }
-            if let tabBar, focus == nil {
-                LedgerIconTabBar(model: tabBar)
-                    .transition(.opacity)
-            }
         }
         .padding(.top, 10)
-        .animation(LedgerAgentKeyboardInset.motion, value: focus == nil)
         .ledgerIconTabBarGround()
     }
 

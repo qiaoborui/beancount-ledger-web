@@ -7,11 +7,13 @@ keeps its original copyright notice and license text in its header.
 ## Tabs
 
 - Project: Tabs by Sunnie Kapar, https://github.com/sunniekapar/tabs
-- Used in: `Sources/ThirdParty/Tabs/TabsBar.swift`, the iPhone tab bar on
-  iOS 26 and later (`LedgerGlassTabBar` in `Sources/LedgerIconTabBar.swift`).
-- Taken from: `Sources/TabsBar.swift`, and the menu types (`TabsMenu`,
-  `TabsMenuPanel`, `TabsMenuRow`) of `Sources/Tabs.swift`. The file header
-  lists the changes.
+- Used in: `Sources/ThirdParty/Tabs/Tabs.swift` and
+  `Sources/ThirdParty/Tabs/TabsBar.swift`, the tabs and tab bar of a local
+  ledger on iPhone on every supported iOS (`LedgerIconTabs` in
+  `Sources/LedgerIconTabBar.swift`).
+- Taken from: `Sources/Tabs.swift` and `Sources/TabsBar.swift`. Each file's
+  header lists the changes, mostly the fallbacks that let it run before
+  iOS 26.
 - License: MIT
 
 ```
