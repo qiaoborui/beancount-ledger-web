@@ -281,7 +281,13 @@ runtime and built-in Linux frameworks are copied from the main checkout's
 `server/.build`, and each framework is rebuilt only when its sources
 (`server/`, `App/LedgerMobile/Runtime`, `App/LedgerMobile/Linux`) changed. A
 locked or unreachable phone (CoreDevice error 4016) is retried for `WAIT`
-seconds, 300 by default.
+seconds, 300 by default. `DEVICE` must also be in the team's provisioning
+profile: a device the team does not know yet is registered by one build made
+for it, which needs an Apple ID signed in to Xcode (Settings → Accounts) or an
+App Store Connect API key — `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_PATH`, or
+the account `asc auth login` saved. Otherwise the profile lacks the device and
+the install fails with `0xe8008012`, which the script reports before trying to
+install.
 
 ## Local integration and UI tests
 
