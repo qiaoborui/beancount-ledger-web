@@ -764,7 +764,7 @@ private struct LedgerRegularShell: View {
             }
             .accessibilityIdentifier("ledger-sidebar")
             .navigationTitle("Ledger")
-            .terminalNativeChrome()
+            .modifier(LedgerSidebarChrome())
             .navigationBarTitleDisplayMode(.inline)
             .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
         } detail: {

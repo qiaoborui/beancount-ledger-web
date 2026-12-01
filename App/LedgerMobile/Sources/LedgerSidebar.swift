@@ -7,7 +7,13 @@ import SwiftUI
 /// the selected row's symbol filled and in ink on the bar's resting pill,
 /// and the pill gliding from the row left to the one chosen, as the bar's
 /// lens glides from tab to tab. A pressed row shows a lighter pill under the
-/// finger, and a pointer gets the system hover highlight.
+/// finger, and a pointer gets the system hover highlight. Holding a row
+/// offers 记一笔 and 搜索, as holding a tab of the phone's bar does.
+///
+/// On iOS 26 the sidebar is the split view's own Liquid Glass sidebar (the
+/// page colour is not painted behind it, `LedgerSidebarChrome`), and the
+/// pill is glass. Before iOS 26 the column keeps the page colour and the
+/// pill is the bar's flat resting pill.
 struct LedgerSidebar: View {
     let selection: LedgerDestination
     /// The row the pill glides from. The split view is built again for each
@@ -16,6 +22,7 @@ struct LedgerSidebar: View {
     let select: (LedgerDestination) -> Void
 
     @State private var pill: LedgerDestination?
+    @EnvironmentObject private var session: LedgerSession
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct RowGroup: Identifiable {
@@ -57,8 +64,7 @@ struct LedgerSidebar: View {
                 GeometryReader { proxy in
                     if let pill, let anchor = rows[pill] {
                         let frame = proxy[anchor]
-                        Capsule(style: .continuous)
-                            .fill(Color(uiColor: LedgerGlassTabs.pillColor))
+                        LedgerSidebarPill()
                             .frame(width: frame.width, height: frame.height)
                             .offset(x: frame.minX, y: frame.minY)
                     }
@@ -104,6 +110,16 @@ struct LedgerSidebar: View {
         }
         .buttonStyle(LedgerSidebarRowStyle())
         .hoverEffect(.highlight)
+        .contextMenu {
+            ForEach([LedgerQuickLink.record, .search], id: \.self) { link in
+                Button {
+                    session.openWidgetURL(link.url)
+                } label: {
+                    Label(link.title, systemImage: link.systemImage)
+                }
+                .accessibilityIdentifier("sidebar-menu-\(link.rawValue)")
+            }
+        }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("sidebar-\(destination.rawValue)")
     }
@@ -124,6 +140,33 @@ struct LedgerSidebar: View {
     static func symbol(_ name: String, filled: Bool) -> String {
         guard filled, UIImage(systemName: name + ".fill") != nil else { return name }
         return name + ".fill"
+    }
+}
+
+/// The selected row's pill: glass on iOS 26, the bar's flat resting pill
+/// before it.
+private struct LedgerSidebarPill: View {
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Color.clear.glassEffect(.regular, in: Capsule(style: .continuous))
+        } else {
+            Capsule(style: .continuous).fill(Color(uiColor: LedgerGlassTabs.pillColor))
+        }
+    }
+}
+
+/// The sidebar column's chrome. On iOS 26 nothing is painted behind it, so
+/// the split view's Liquid Glass sidebar shows; before, the app's page
+/// chrome, as every other column.
+struct LedgerSidebarChrome: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .tint(TerminalPalette.accent)
+                .toolbarColorScheme(nil, for: .navigationBar)
+        } else {
+            content.terminalNativeChrome()
+        }
     }
 }
 

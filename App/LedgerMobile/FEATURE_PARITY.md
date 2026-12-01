@@ -90,7 +90,10 @@ finished:
   its visibility across selection changes. It is drawn like the phone's tab
   bar: grey icons, the selected row's symbol filled in ink on the bar's
   resting pill, which glides from the row left to the one chosen; a pressed
-  row shows a lighter pill and a pointer gets the hover highlight.
+  row shows a lighter pill and a pointer gets the hover highlight. Holding a
+  row offers 记一笔 and 搜索. On iOS 26 the column is the split view's own
+  Liquid Glass sidebar and the pill is glass; before, the column keeps the
+  page colour and the pill is flat.
 - BQL, Currencies, Imports, and Categories live in iPhone More and in the iPad
   sidebar.
 - With a local ledger, 账本助手 is the button beside the iPhone tab bar: on iOS 26
