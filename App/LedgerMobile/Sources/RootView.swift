@@ -752,16 +752,16 @@ struct LedgerDestinationView: View {
 private struct LedgerRegularShell: View {
     @Binding var selection: LedgerDestination
     @State private var columnVisibility = NavigationSplitViewVisibility.all
-    /// The selection as of the last change seen. It is updated after the
-    /// split view is rebuilt for a new page, so in that first frame it is
-    /// the page just left, wherever the change came from (a sidebar row, a
-    /// row's 搜索, a widget link or a notification): where the sidebar's
-    /// pill glides from.
-    @State private var previous: LedgerDestination?
+    /// The sidebar row the selection pill is on. The sidebar moves it to the
+    /// selected row; held here, outside the split view that `.id(selection)`
+    /// rebuilds, it is still on the page just left when a new sidebar
+    /// appears, however the page changed (a sidebar row, a row's 搜索, a
+    /// widget link or a notification).
+    @State private var pill: LedgerDestination?
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            LedgerSidebar(selection: selection, previous: previous) { selection = $0 }
+            LedgerSidebar(selection: selection, pill: $pill) { selection = $0 }
             .accessibilityIdentifier("ledger-sidebar")
             .navigationTitle("Ledger")
             .modifier(LedgerSidebarChrome())
@@ -776,7 +776,6 @@ private struct LedgerRegularShell: View {
         // SplitView also owns a UIKit navigation container for view-based pushes.
         // Recreate that container while retaining visibility in this shell's state.
         .id(selection)
-        .onChange(of: selection, initial: true) { _, new in previous = new }
     }
 }
 

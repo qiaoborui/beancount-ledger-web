@@ -16,12 +16,13 @@ import SwiftUI
 /// pill is the bar's flat resting pill.
 struct LedgerSidebar: View {
     let selection: LedgerDestination
-    /// The row the pill glides from. The split view is built again for each
-    /// page, and this sidebar with it, so the shell remembers it.
-    let previous: LedgerDestination?
+    /// The row the pill is on. The split view is built again for each page,
+    /// and this sidebar with it, so the shell holds it: a new sidebar finds
+    /// it still on the row just left, whichever runs first of its own
+    /// `onAppear` and anything the shell does on the change.
+    @Binding var pill: LedgerDestination?
     let select: (LedgerDestination) -> Void
 
-    @State private var pill: LedgerDestination?
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -76,11 +77,14 @@ struct LedgerSidebar: View {
         .onChange(of: selection) { _, _ in glide() }
     }
 
-    /// Puts the pill on the row it comes from for the first frame, then
-    /// springs it to the selected row.
+    /// Springs the pill from the row it is on to the selected row; the
+    /// first time, it starts on the selected row.
     private func glide() {
-        if pill == nil { pill = previous ?? selection }
-        guard pill != selection else { return }
+        guard let from = pill else {
+            pill = selection
+            return
+        }
+        guard from != selection else { return }
         let target = selection
         guard !reduceMotion else {
             pill = target
