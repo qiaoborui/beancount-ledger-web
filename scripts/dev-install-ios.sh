@@ -15,7 +15,10 @@
 # only LedgerCore is rebuilt there.
 #
 # DEVICE picks the device by name or UDID; by default the first physical iPhone
-# devicectl lists. If it is locked or not reachable, the install is retried for
+# devicectl lists. A device the team does not know yet is registered by one
+# build made for it, which needs an Apple ID signed in to Xcode or an App Store
+# Connect API key (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH, or `asc auth
+# login`). If the device is locked or not reachable, the install is retried for
 # WAIT seconds (default 300): unlock the phone and keep it on USB or the same
 # Wi-Fi. LAUNCH=0 skips opening the app afterwards.
 set -euo pipefail
@@ -26,6 +29,28 @@ target="${1:-${PR:-${REF:-}}}"
 cache="${LEDGER_DEV_CACHE:-$HOME/Library/Caches/ledger-dev-install}"
 wait_seconds="${WAIT:-300}"
 device="${DEVICE:-}"
+
+# An App Store Connect API key lets xcodebuild refresh profiles and register
+# devices without an Apple ID signed in to Xcode. Same variables as
+# build-ios-team-signed.sh, or the account `asc auth login` saved.
+auth=()
+if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -n "${ASC_KEY_PATH:-}" ]]; then
+  auth=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+else
+  credentials="$(python3 -c 'import json, sys
+try:
+    c = json.load(open(sys.argv[1]))
+    a = c["accounts"][c["active"]]
+    print(a.get("keyID", ""), a.get("issuerID", ""))
+except Exception:
+    pass' "$HOME/.asc/credentials.json" 2>/dev/null || true)"
+  key_id=""; issuer_id=""
+  read -r key_id issuer_id <<<"$credentials" || true
+  key_path="$HOME/.appstoreconnect/private_keys/AuthKey_${key_id}.p8"
+  if [[ -n "$key_id" && -n "$issuer_id" && -f "$key_path" ]]; then
+    auth=(-authenticationKeyPath "$key_path" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer_id")
+  fi
+fi
 
 # Some build scripts default to Xcode-beta, so name the Xcode to use.
 if [[ -z "${DEVELOPER_DIR:-}" ]]; then
@@ -119,32 +144,66 @@ rebuild_if_changed linux-ios/LedgerLinux.xcframework App/LedgerMobile/Linux buil
 project_dir="$src/App/LedgerMobile"
 team="$(sed -n 's/^ *LEDGER_TEAM_ID: *\([A-Z0-9]*\) *$/\1/p' "$project_dir/project.yml" | head -n 1)"
 derived="$cache/DerivedData-$(basename "$src")"
-(cd "$project_dir" && xcodegen generate --spec project.yml --quiet)
-# -quiet prints a harmless "command failed with exit code 0" line; the exit
-# status is what counts.
-xcodebuild build \
-  -project "$project_dir/LedgerMobile.xcodeproj" \
-  -scheme LedgerMobile \
-  -configuration Release \
-  -quiet \
-  -destination generic/platform=iOS \
-  -derivedDataPath "$derived" \
-  -allowProvisioningUpdates \
-  -allowProvisioningDeviceRegistration \
-  "LEDGER_TEAM_ID=${team}" \
-  LEDGER_BUNDLE_ID=com.qiaoborui.ledger \
-  LEDGER_APP_GROUP=group.com.qiaoborui.ledger \
-  "CURRENT_PROJECT_VERSION=$(git -C "$src" rev-list --count HEAD)" \
-  CODE_SIGN_STYLE=Automatic
+build_app() { # <destination>
+  (cd "$project_dir" && xcodegen generate --spec project.yml --quiet)
+  # -quiet prints a harmless "command failed with exit code 0" line; the exit
+  # status is what counts.
+  xcodebuild build \
+    -project "$project_dir/LedgerMobile.xcodeproj" \
+    -scheme LedgerMobile \
+    -configuration Release \
+    -quiet \
+    -destination "$1" \
+    -derivedDataPath "$derived" \
+    ${auth[@]+"${auth[@]}"} \
+    -allowProvisioningUpdates \
+    -allowProvisioningDeviceRegistration \
+    "LEDGER_TEAM_ID=${team}" \
+    LEDGER_BUNDLE_ID=com.qiaoborui.ledger \
+    LEDGER_APP_GROUP=group.com.qiaoborui.ledger \
+    "CURRENT_PROJECT_VERSION=$(git -C "$src" rev-list --count HEAD)" \
+    CODE_SIGN_STYLE=Automatic
+}
+
+build_app generic/platform=iOS
 
 app="$derived/Build/Products/Release-iphoneos/LedgerMobile.app"
 version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")"
 build="$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")"
 
+# Automatic signing includes every device registered in the team in the
+# profile, and adds a device to the team only when it is the build's
+# destination. A device the team does not know yet gets one build of its own,
+# which registers it and puts it in the profile. With no Apple ID signed in to
+# Xcode nothing can be registered: the install would then fail with 0xe8008012
+# after every retry, so say that here instead.
+profile="$(security cms -D -i "$app/embedded.mobileprovision" 2>/dev/null || true)"
+if [[ -n "$profile" && "$profile" != *ProvisionsAllDevices* && "$profile" != *"$udid"* ]]; then
+  echo "The profile does not include ${udid} yet; building for it to register the device."
+  if ! build_app "id=${udid}"; then
+    echo "The build for ${udid} failed, so the device is not in the profile." >&2
+    echo "Registering a device needs an Apple ID signed in to Xcode (Settings > Accounts) or an App Store Connect API key: set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH, or run 'asc auth login'." >&2
+    exit 1
+  fi
+  profile="$(security cms -D -i "$app/embedded.mobileprovision" 2>/dev/null || true)"
+  if [[ -n "$profile" && "$profile" != *ProvisionsAllDevices* && "$profile" != *"$udid"* ]]; then
+    echo "The provisioning profile still does not include ${udid}." >&2
+    echo "Registering a device needs an Apple ID signed in to Xcode (Settings > Accounts) or an App Store Connect API key: set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH, or run 'asc auth login'." >&2
+    exit 1
+  fi
+fi
+
 log="$(mktemp "${TMPDIR:-/tmp}/ledger-dev-install.XXXXXX")"
 trap 'rm -f "$log"' EXIT
 deadline=$((SECONDS + wait_seconds))
 until xcrun devicectl device install app --device "$udid" "$app" >"$log" 2>&1; do
+  # A locked or disconnected device fixes itself while we wait; a signature or
+  # profile the device refuses fails the same way every time.
+  if grep -qE '0xe8008012|ApplicationVerificationFailed|IXUserPresentableErrorDomain|MIInstallerErrorDomain|Developer Mode' "$log"; then
+    sed 's/^/  /' "$log" >&2
+    echo "Install failed for signing or profile reasons; retrying cannot fix that." >&2
+    exit 1
+  fi
   if ((SECONDS >= deadline)); then
     grep -E 'ERROR|error' "$log" | head -n 3 >&2
     echo "Install failed. Unlock the phone, keep it on USB or the same Wi-Fi, then run this again." >&2
