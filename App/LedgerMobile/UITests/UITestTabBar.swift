@@ -3,7 +3,7 @@ import XCTest
 extension XCUIApplication {
     /// A tab of the compact tab bar by its name.
     ///
-    /// A local ledger draws its own icon bar (`LedgerIconTabBar`), whose
+    /// A local ledger draws its own icon bar (`LedgerIconTabs`), whose
     /// buttons are named `ledger-tab-<name>`; a remote ledger keeps the system
     /// tab bar. On iOS 26 that bar minimizes while content scrolls
     /// (`tabBarMinimizeBehavior(.onScrollDown)`), leaving only the selected

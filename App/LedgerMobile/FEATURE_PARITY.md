@@ -77,13 +77,15 @@ finished:
 
 - iPhone defaults to Overview, Transactions, Accounts, and More. Up to four
   destinations are user-selectable and reorderable; More stays fixed.
-- With a local ledger the iPhone bar is the app's own icon row (账本助手, the
-  chosen tabs, 更多). On iOS 26 and later it is the system's Liquid Glass lens
-  (adapted from the MIT-licensed Tabs, see `THIRD_PARTY_NOTICES.md`): a tap
-  glides the lens, a finger can drag it along the row, and resting on an icon
-  lifts the lens and opens that tab's shortcuts (记一笔 and 搜索; the pages not
-  in the bar for 更多) in a glass panel, chosen in the same touch. Earlier
-  versions keep the flat icon row with a sliding name tip and a shortcut card.
+- With a local ledger the iPhone tabs and their bar are the MIT-licensed Tabs
+  (see `THIRD_PARTY_NOTICES.md`) on every supported iOS: an icon row (账本助手,
+  the chosen tabs, 更多) over every page, under the keyboard when it is up.
+  A finger can drag the pill along the row, and resting on an icon opens that
+  tab's shortcuts (记一笔 and 搜索; the pages not in the bar for 更多) in a
+  panel above it, chosen in the same touch. On iOS 26 the pill is the system's
+  Liquid Glass lens, which lifts with the menu, and the panel is glass; before
+  iOS 26 the pill springs from icon to icon and the panel is the regular
+  material.
 - iPad uses `NavigationSplitView`; the sidebar lists every destination and keeps
   its visibility across selection changes.
 - BQL, Currencies, Imports, and Categories live in iPhone More and in the iPad

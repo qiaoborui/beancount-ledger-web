@@ -185,9 +185,6 @@ private struct LedgerAgentChatScreen: View {
     /// True while a drag from another app hovers the conversation.
     @State private var dropTargeted = false
     @FocusState private var composerFocused: Bool
-    /// The shell's icon bar, drawn under the composer when 账本助手 is a tab,
-    /// so the drawer pushes it aside with the page.
-    @Environment(\.ledgerIconTabBar) private var tabBar
     /// False while another tab is in front of this one.
     @Environment(\.ledgerTabSelected) private var tabSelected
     /// The keyboard's own height and the bottom inset the page was given,
@@ -265,7 +262,6 @@ private struct LedgerAgentChatScreen: View {
                 chat
             } else {
                 LedgerAgentIntro { settingsPresented = true }
-                    .safeAreaInset(edge: .bottom, spacing: 0) { iconBar }
             }
         }
         .background(LedgerAgentPalette.page)
@@ -599,18 +595,6 @@ private struct LedgerAgentChatScreen: View {
         }
     }
 
-    /// The shell's icon bar under the composer, while the keyboard is down.
-    /// It is never taken out of the layout: it folds to nothing as the
-    /// keyboard comes up, in the keyboard's own spring, so the composer
-    /// rides one motion instead of two.
-    /// The keyboard is read in the slot alone: read here, every keyboard
-    /// change would draw the whole page again as the animation starts.
-    @ViewBuilder private var iconBar: some View {
-        if let tabBar {
-            LedgerAgentIconBarSlot(model: tabBar, inset: keyboardInset)
-        }
-    }
-
     /// Nothing asked, nothing running and no draft waiting: the conversation
     /// as it is when the page opens or after 新对话. One opened from history
     /// has messages, so it is never fresh.
@@ -804,10 +788,7 @@ private struct LedgerAgentChatScreen: View {
                 .padding(.bottom, 10)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                composer
-                iconBar
-            }
+            composer
         }
         // The empty state lies over the page rather than in it, above
         // the composer as it rests and out of the keyboard's way: in the
@@ -2995,29 +2976,6 @@ private struct LedgerAgentKeyboardFade: ViewModifier {
         content
             .opacity(up ? 0 : 1)
             .allowsHitTesting(!up)
-    }
-}
-
-/// The icon bar under the composer, folded away while the keyboard is up.
-/// Its own view, so a keyboard change redraws this row and not the page.
-private struct LedgerAgentIconBarSlot: View {
-    let model: LedgerIconTabBarModel
-    let inset: LedgerAgentKeyboardInset
-    /// The shell draws the bar itself while the tabs slide.
-    @Environment(\.ledgerIconTabBarHidden) private var hidden
-
-    var body: some View {
-        let folded = inset.keyboard > 0
-        LedgerIconTabBar(model: model)
-            .frame(height: folded ? 0 : LedgerIconTabBar.height, alignment: .top)
-            // Clipped only while folded: on iOS 26 a held icon lifts the
-            // bar's glass lens above the row.
-            .mask(alignment: .top) {
-                Rectangle().padding(.top, folded ? 0 : -120)
-            }
-            .opacity(folded || hidden ? 0 : 1)
-            .allowsHitTesting(!folded && !hidden)
-            .accessibilityHidden(folded)
     }
 }
 

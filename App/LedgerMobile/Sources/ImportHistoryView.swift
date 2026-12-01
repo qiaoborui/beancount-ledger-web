@@ -6,7 +6,7 @@ struct ImportHistoryView: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
-    /// Set under a local ledger's icon bar (`LedgerIconTabShell`).
+    /// Set under a local ledger's icon bar (`LedgerIconTabs`).
     @Environment(\.ledgerIconTabBar) private var iconTabBar
 
     var isRoot = false
