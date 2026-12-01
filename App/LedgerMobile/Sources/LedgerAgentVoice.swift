@@ -186,13 +186,16 @@ struct LedgerVoiceAccumulator: Equatable, Sendable {
     }
 
     /// Whether `text` is the live hypothesis with its tail revised, rather
-    /// than a different one: a revision keeps at least half of what was there.
+    /// than a different one: a revision re-decodes the same audio, so it keeps
+    /// at least half of what was already heard. A new sentence that happens to
+    /// begin with the same word (然后, 我, 还有) shares only a character or two
+    /// and is a segment of its own.
     private func continues(_ text: String) -> Bool {
         var shared = 0
         for (mine, theirs) in zip(current, text) {
             guard mine == theirs else { break }
             shared += 1
         }
-        return shared > 0 && shared * 2 >= min(current.count, text.count)
+        return shared > 0 && shared * 2 >= current.count
     }
 }

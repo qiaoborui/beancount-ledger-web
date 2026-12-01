@@ -164,6 +164,27 @@ final class LedgerAgentVoiceTests: XCTestCase {
         XCTAssertEqual(heard.transcript, "上个月餐饮花了300")
     }
 
+    func testAccumulatorKeepsTheEarlierSentenceWhenTheNextStartsWithTheSameWord() {
+        var heard = LedgerVoiceAccumulator()
+        heard.receive("然后买了咖啡和面包")
+        // The next sentence begins the same way, so its first partials share a
+        // prefix with the live hypothesis; none of it may be read as a
+        // revision of the sentence already heard.
+        heard.receive("然后")
+        heard.receive("然后打")
+        heard.receive("然后打车回家")
+        XCTAssertEqual(heard.transcript, "然后买了咖啡和面包然后打车回家")
+    }
+
+    func testAccumulatorKeepsTheEarlierSentenceStartingWithTheSameCharacter() {
+        var heard = LedgerVoiceAccumulator()
+        heard.receive("我昨天买了咖啡和面包")
+        heard.receive("我")
+        heard.receive("我今")
+        heard.receive("我今天下午开会")
+        XCTAssertEqual(heard.transcript, "我昨天买了咖啡和面包我今天下午开会")
+    }
+
     func testAccumulatorResetStartsWithNothingHeard() {
         var heard = LedgerVoiceAccumulator()
         heard.receive("你好")
