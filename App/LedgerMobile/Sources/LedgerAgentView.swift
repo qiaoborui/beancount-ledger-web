@@ -30,25 +30,15 @@ struct LedgerAgentView: View {
     /// The history drawer, moved by UIKit (`LedgerAgentDrawerShell`).
     @StateObject private var drawer = LedgerAgentDrawerState()
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// iPad's full and wide widths, where the split view's sidebar holds the
+    /// left edge and history opens as a sheet rather than a second panel
+    /// beside it.
+    private var regular: Bool { horizontalSizeClass == .regular }
+
     var body: some View {
-        // History is a drawer beside the page, not a sheet, and the page
-        // with its bar and dock moves into a card beside it. A drag from the
-        // leading edge opens it on a root page; a pushed one leaves that
-        // edge to the system's back swipe, as does a page pushed from it.
-        LedgerAgentDrawerShell(state: drawer, edgeOpens: isRoot && settings.isReady && drawer.route == nil,
-                               drawerKey: session.amountsVisible) {
-            LedgerAgentChatScreen(isRoot: isRoot, onClose: onClose, conversation: sessions.current, drawer: drawer)
-                .id(sessions.current.id)
-                // Capsule buttons and round cards, to sit with the glass bars.
-                .balancedRoundedControls()
-        } drawer: { closings in
-            LedgerAgentHistoryView(sharesText: session.amountsVisible, closings: closings, actions: drawer.actions)
-        }
-        // The controller lays the page and the drawer out over the whole
-        // screen and lets the page meet the keyboard itself, so the
-        // keyboard never resizes the shell.
-        .ignoresSafeArea()
-        // The page draws its own glass bar inside the card.
+        history
+        // The page draws its own glass bar, in every width.
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $drawer.route) { route in
             drawerPage(route)
@@ -60,6 +50,13 @@ struct LedgerAgentView: View {
         // A page pushed from the drawer now covers it: it closes where it
         // cannot be seen, so a swipe back lands on the conversation.
         .onDisappear { if drawer.isPresented { drawer.close(animated: false) } }
+        // A width crossing over (Split View, Slide Over) closes the history
+        // it leaves; the sheet closes before the drawer takes over, and the
+        // other way round.
+        .onChange(of: regular, initial: true) { _, regular in
+            if drawer.usesSheet != regular { drawer.close(animated: false) }
+            drawer.usesSheet = regular
+        }
             // The lock and privacy cover hide this page; the conversations
             // stay, so a turn sent before leaving the app still lands here.
             // Another ledger has its own history.
@@ -95,6 +92,42 @@ struct LedgerAgentView: View {
                 attachAutomations(repository)
                 await LedgerAutomationCenter.shared.open(runID: run)
             }
+    }
+
+    private var chatPage: some View {
+        LedgerAgentChatScreen(isRoot: isRoot, onClose: onClose, conversation: sessions.current, drawer: drawer)
+            .id(sessions.current.id)
+            // Capsule buttons and round cards, to sit with the glass bars.
+            .balancedRoundedControls()
+    }
+
+    /// History beside the page. In a compact width it is a drawer the page
+    /// moves aside for, into a card; a drag from the leading edge opens it on
+    /// a root page, and a pushed one leaves that edge to the system's back
+    /// swipe, as does a page pushed from it. In a regular width it is a
+    /// sheet: one panel on the left at a time, the split view's sidebar.
+    @ViewBuilder private var history: some View {
+        if regular {
+            chatPage
+                .environment(\.ledgerChromeDrawsOwnBar, true)
+                .sheet(isPresented: $drawer.sheetShown, onDismiss: drawer.sheetDismissed) {
+                    // Built at each open, so a search starts empty.
+                    LedgerAgentHistoryView(sharesText: session.amountsVisible, closings: 0, actions: drawer.actions)
+                        .background(LedgerAgentPalette.page.ignoresSafeArea())
+                        .ledgerPrivacyProtectedSheet()
+                }
+        } else {
+            LedgerAgentDrawerShell(state: drawer, edgeOpens: isRoot && settings.isReady && drawer.route == nil,
+                                   drawerKey: session.amountsVisible) {
+                chatPage
+            } drawer: { closings in
+                LedgerAgentHistoryView(sharesText: session.amountsVisible, closings: closings, actions: drawer.actions)
+            }
+            // The controller lays the page and the drawer out over the whole
+            // screen and lets the page meet the keyboard itself, so the
+            // keyboard never resizes the shell.
+            .ignoresSafeArea()
+        }
     }
 
     /// A place picked in the drawer, on this page's stack.

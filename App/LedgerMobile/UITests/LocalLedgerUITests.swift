@@ -279,6 +279,91 @@ final class LocalLedgerUITests: XCTestCase {
         #endif
     }
 
+    /// IOS-28: on iPad the split view's sidebar holds the left edge, and the
+    /// assistant's history drawer slid out beside it as a second left panel,
+    /// with the conversation showing through it. In a regular width history
+    /// is a sheet: with the sidebar open and both of the bar's buttons used,
+    /// one panel is interactive at a time, no drawer or its dim is drawn, and
+    /// the sidebar works again once history closes. The screenshots are the
+    /// issue's before/after evidence.
+    func testPadAgentHistoryIsOneLeftPanelBesideTheSidebar() throws {
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"]?.hasPrefix("iPad") == true else {
+            throw XCTSkip("Regular-width split view only")
+        }
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-ui-testing"]
+        app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
+        app.launch()
+        XCTAssertTrue(app.revealLedgerSetupMenu())
+        app.buttons["local-ledger-create"].tap()
+        app.buttons["local-ledger-confirm-create"].tap()
+        XCTAssertTrue(app.staticTexts["财务概览"].waitForExistence(timeout: 30), app.debugDescription)
+
+        func capture(_ name: String) {
+            let screenshot = XCUIScreen.main.screenshot()
+            let shot = XCTAttachment(screenshot: screenshot)
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+            guard let dir = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"] else { return }
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: dir + "/" + name + ".png"))
+        }
+
+        app.terminate()
+        // The history button shows only with a model set up.
+        app.launchEnvironment["LEDGER_TEST_AGENT_KEY"] = "ui-test-key"
+        app.launchArguments += ["-ledger.agent.suggestions", "NO", "-ledger.agent.assists", "NO",
+                                "-ledger.agent.memory", "NO"]
+        app.launch()
+        app.open(URL(string: "ledger://agent")!)
+        // By its label: the bar around it hands its identifier on.
+        let history = app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 30), app.debugDescription)
+        let sidebarRow = app.buttons["sidebar-overview"]
+        let list = app.descendants(matching: .any)["ledger-agent-history-list"].firstMatch
+        let drawerDim = app.descendants(matching: .any)["ledger-agent-history-dismiss"].firstMatch
+        let newConversation = app.buttons["ledger-agent-new"].firstMatch
+
+        // The sidebar open, then history opened from the page's bar.
+        XCTAssertTrue(sidebarRow.waitForExistence(timeout: 5), app.debugDescription)
+        capture("ios28-ipad-sidebar-open")
+        history.tap()
+        XCTAssertTrue(list.waitForExistence(timeout: 10), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        capture("ios28-ipad-sidebar-and-history")
+        XCTAssertFalse(drawerDim.exists, "history slid out as a drawer beside the sidebar")
+        XCTAssertFalse(sidebarRow.isHittable, "the sidebar takes touches under history")
+
+        // Closing history gives the sidebar back.
+        newConversation.tap()
+        XCTAssertTrue(list.waitForNonExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(sidebarRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(sidebarRow.isHittable, app.debugDescription)
+
+        // The other way round: the sidebar hidden with its own button, then
+        // history, then the sidebar shown again.
+        app.buttons["Hide Sidebar"].tap()
+        XCTAssertTrue(sidebarRow.waitForNonExistence(timeout: 3), app.debugDescription)
+        history.tap()
+        XCTAssertTrue(list.waitForExistence(timeout: 10), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        capture("ios28-ipad-history-sidebar-hidden")
+        XCTAssertFalse(drawerDim.exists)
+        newConversation.tap()
+        XCTAssertTrue(list.waitForNonExistence(timeout: 5), app.debugDescription)
+        app.buttons["Show Sidebar"].tap()
+        XCTAssertTrue(sidebarRow.waitForExistence(timeout: 3), app.debugDescription)
+        sidebarRow.tap()
+        XCTAssertTrue(app.staticTexts["财务概览"].waitForExistence(timeout: 10), app.debugDescription)
+        #else
+        throw XCTSkip("Uses isolated simulator ledger")
+        #endif
+    }
+
     func testLocalRestartDoesNotShowPassiveLoadingCards() throws {
         #if targetEnvironment(simulator)
         let app = XCUIApplication()
