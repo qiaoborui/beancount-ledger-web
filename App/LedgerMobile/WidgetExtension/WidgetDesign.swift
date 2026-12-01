@@ -220,7 +220,10 @@ extension LedgerWidgetSnapshot {
         let daily = (0..<84).compactMap { index -> LedgerWidgetDailyExpense? in
             let day = LedgerWidgetDates.adding(index, to: start)
             guard day < end else { return nil }
-            let amount = index % 6 == 0 ? 0 : (index * 37 % 149 + 18) * 100 + index * 13 % 100
+            // Every sixth day has no spending, except today: on the first day
+            // of a month or week, today is all the period holds, and a zero
+            // there left the preview's month empty (no share bars).
+            let amount = index % 6 == 0 && day != today ? 0 : (index * 37 % 149 + 18) * 100 + index * 13 % 100
             return LedgerWidgetDailyExpense(date: day, amount: amount)
         }
         func expense(start: String, end: String) -> LedgerWidgetExpenseSnapshot {
