@@ -71,6 +71,15 @@ enum LedgerTabMark {
         return Image(uiImage: rendered.withRenderingMode(.alwaysTemplate))
     }()
 
+    /// The same glyph for UIKit: the glass tab bar on iOS 26 draws its icons
+    /// as image views.
+    static let uiImage: UIImage = {
+        guard let rendered = rendered() else {
+            return UIImage(systemName: LedgerDestination.agent.systemImage) ?? UIImage()
+        }
+        return rendered.withRenderingMode(.alwaysTemplate)
+    }()
+
     /// The glyph as a bitmap, which the geometry test reads too. Rendered at 4x
     /// rather than a device's scale: the detached button can draw the label
     /// above its 25pt canvas, and the headroom keeps that from going soft.

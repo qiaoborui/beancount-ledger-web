@@ -1,7 +1,25 @@
 #if os(iOS)
 import SwiftUI
 
-/// The bottom bar of a local ledger, the way the Claude app draws its own: a
+/// The bottom bar of a local ledger: 账本助手 first, then the chosen tabs and
+/// 更多, icons only, in a 44pt row under the content. On iOS 26 it is the
+/// system's Liquid Glass lens (`LedgerGlassTabBar`); before that the bar
+/// below.
+struct LedgerIconTabBar: View {
+    let model: LedgerIconTabBarModel
+
+    static let height: CGFloat = 44
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            LedgerGlassTabBar(model: model)
+        } else {
+            LedgerClassicIconTabBar(model: model)
+        }
+    }
+}
+
+/// The bar before iOS 26, the way the Claude app draws its own: a
 /// 44pt row of icons under the content, no capsule, no glass and no names.
 /// 账本助手 is the first icon, then the chosen tabs and 更多. The selected
 /// icon is drawn in ink with a slightly heavier weight on a soft rounded
@@ -13,7 +31,7 @@ import SwiftUI
 /// bar (`LedgerIconTabMenu`, drawn by the shell so it can lie over the
 /// page). The bar never minimizes. VoiceOver reads each icon's name.
 /// Design: `docs/design/ios-balanced/agent-home.html`.
-struct LedgerIconTabBar: View {
+private struct LedgerClassicIconTabBar: View {
     let model: LedgerIconTabBarModel
     @Environment(LedgerIconTabMenu.self) private var menu: LedgerIconTabMenu?
     /// The row's width, for finding the icon under a finger.
@@ -22,7 +40,6 @@ struct LedgerIconTabBar: View {
     @State private var target: LedgerDestination?
     @State private var press: Press?
 
-    static let height: CGFloat = 44
     private static let inset: CGFloat = 12
     private static let holdDelay: Duration = .milliseconds(260)
 
@@ -39,7 +56,7 @@ struct LedgerIconTabBar: View {
             }
         }
         .padding(.horizontal, Self.inset)
-        .frame(height: Self.height)
+        .frame(height: LedgerIconTabBar.height)
         .contentShape(Rectangle())
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .gesture(touch)
@@ -135,7 +152,7 @@ struct LedgerIconTabBar: View {
             }
             .animation(.easeOut(duration: 0.2), value: grounded)
             .frame(maxWidth: .infinity)
-            .frame(height: Self.height)
+            .frame(height: LedgerIconTabBar.height)
             .contentShape(Rectangle())
             .accessibilityElement()
             .accessibilityLabel(destination.barTitle)
@@ -159,6 +176,133 @@ struct LedgerIconTabBar: View {
             Image(systemName: destination.systemImage)
                 .font(.system(size: 19, weight: selected ? .semibold : .regular))
                 .frame(width: 25, height: 25)
+        }
+    }
+}
+
+/// The bar on iOS 26: Sunnie Kapar's Tabs bar (`TabsBar`, under
+/// `ThirdParty/Tabs`), a `UISegmentedControl` whose lens is the system's own
+/// Liquid Glass. A tap glides the lens to the icon; a finger resting on an
+/// icon or sliding along the row carries the lens with it and changes tab
+/// where it lets go. Resting on an icon a little longer lifts the lens and
+/// opens its shortcuts in a glass panel above it, in the same touch: sliding
+/// up onto a row and letting go there opens it. The panel is drawn by the
+/// shell (`TabsMenuPanel`) so it lies over the page.
+///
+/// Every page of the shell draws its own bar; only the selected page's bar
+/// shares the shell's menu, so a page kept alive behind it never lifts its
+/// lens. VoiceOver reads each segment by its tab's name.
+@available(iOS 26.0, *)
+private struct LedgerGlassTabBar: View {
+    let model: LedgerIconTabBarModel
+    @Environment(TabsMenu.self) private var shared: TabsMenu?
+    @Environment(\.ledgerTabSelected) private var tabSelected
+    /// The menu of a bar that is not the selected page's, never shown.
+    @State private var idle = TabsMenu()
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let destinations = model.destinations
+        let style = LedgerGlassTabs.style(count: destinations.count, width: width)
+        TabsBar(items: LedgerGlassTabs.items(model),
+                style: style,
+                menu: tabSelected ? shared ?? idle : idle,
+                selection: Binding {
+                    destinations.firstIndex(of: model.selection) ?? 0
+                } set: { index in
+                    guard destinations.indices.contains(index), destinations[index] != model.selection else { return }
+                    LedgerFeedback.selection()
+                    model.select(destinations[index])
+                })
+            // Changing the tabs or their spacing builds the control again.
+            .id([CGFloat(destinations.count), style.spacing, style.pillSize.width])
+            .frame(maxWidth: .infinity)
+            .frame(height: LedgerIconTabBar.height)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("标签栏")
+            .accessibilityIdentifier("ledger-icon-tab-bar")
+    }
+}
+
+/// What the glass bar and its menu panel share: the icons, the spacing that
+/// fits the screen, and the rows of each tab's shortcuts.
+@available(iOS 26.0, *)
+@MainActor
+enum LedgerGlassTabs {
+    private static var icons: [LedgerDestination: TabsBar.Item] = [:]
+
+    /// Tabs' own spacing and pill (82pt apart, 66 by 40), narrowed when five
+    /// tabs would not fit the row: the bar keeps 12pt from each edge, as the
+    /// bar before it did.
+    static func style(count: Int, width: CGFloat) -> TabsBar.Style {
+        var style = TabsBar.Style()
+        if width > 0, count > 0 {
+            style.spacing = min(style.spacing, ((width - 24) / CGFloat(count)).rounded(.down))
+            style.pillSize.width = min(style.pillSize.width, style.spacing - 6)
+        }
+        style.pillColor = pillColor
+        style.tint = tint
+        style.selectedTint = selectedTint
+        return style
+    }
+
+    // Made once: a dynamic colour made again is a different colour, and a
+    // style that never equals the last one makes the control rebuild its
+    // icons on every update.
+    private static let pillColor = UIColor { traits in
+        UIColor.ledgerThemed(.ink).resolvedColor(with: traits).withAlphaComponent(0.06)
+    }
+    private static let tint = UIColor.ledgerThemed(.meta)
+    private static let selectedTint = UIColor.ledgerThemed(.ink)
+
+    /// Made once per tab: the control rebuilds its icons whenever an item
+    /// differs, and a symbol image made again is a different image.
+    static func items(_ model: LedgerIconTabBarModel) -> [TabsBar.Item] {
+        model.destinations.map { destination in
+            var item = icons[destination] ?? icon(destination)
+            icons[destination] = item
+            item.hasMenu = !model.shortcuts(destination).isEmpty
+            return item
+        }
+    }
+
+    private static func icon(_ destination: LedgerDestination) -> TabsBar.Item {
+        let size = UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)
+        switch destination {
+        case .agent:
+            // The app's own mark, the same one over the greeting.
+            let mark = LedgerTabMark.uiImage
+            return TabsBar.Item(title: destination.barTitle, image: mark, selectedImage: mark)
+        default:
+            let name = destination == .settings ? "ellipsis" : destination.systemImage
+            let image = UIImage(systemName: name, withConfiguration: size) ?? UIImage()
+            // The filled symbol when selected, as the system tab bar does.
+            let selected = UIImage(systemName: name + ".fill", withConfiguration: size) ?? image
+            return TabsBar.Item(title: destination.barTitle, image: image, selectedImage: selected)
+        }
+    }
+
+    /// Each tab's shortcuts as menu rows; nil for a tab without any.
+    static func rows(_ model: LedgerIconTabBarModel) -> [AnyView?] {
+        model.destinations.map { destination in
+            let links = model.shortcuts(destination)
+            guard !links.isEmpty else { return nil }
+            let open = model.open
+            return AnyView(ForEach(links, id: \.self) { link in
+                Button {
+                    open(link.url)
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: link.systemImage)
+                            .font(.system(size: 17, weight: .regular))
+                            .frame(width: 24)
+                        Text(link.title).balancedFont(size: 16)
+                    }
+                    .foregroundStyle(BalancedPalette.ink)
+                }
+                .accessibilityIdentifier("ledger-tab-menu-\(link.rawValue)")
+            })
         }
     }
 }
@@ -286,6 +430,30 @@ private struct LedgerIconTabMenuLayer: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(BalancedPalette.edge.opacity(0.6), lineWidth: 0.5)
         )
+    }
+}
+
+/// What the shell draws over the pages for its bar: the glass bar's menu
+/// panel on iOS 26, the tip and the shortcut card before.
+private struct LedgerIconTabMenuLayers: ViewModifier {
+    let model: LedgerIconTabBarModel
+    let menu: LedgerIconTabMenu
+    let glassMenu: TabsMenu
+    @State private var width: CGFloat = 0
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .overlay {
+                    TabsMenuPanel(menu: glassMenu, rows: LedgerGlassTabs.rows(model),
+                                  style: LedgerGlassTabs.style(count: model.destinations.count, width: width))
+                        .ignoresSafeArea(.keyboard)
+                }
+                .environment(menu)
+        } else {
+            content.ledgerIconTabMenuLayer(menu)
+        }
     }
 }
 
@@ -417,6 +585,8 @@ struct LedgerIconTabShell<Content: View>: View {
     /// The tabs opened so far; they stay mounted behind the selected one.
     @State private var opened: Set<LedgerDestination> = []
     @State private var menu = LedgerIconTabMenu()
+    /// The glass bar's menu on iOS 26.
+    @State private var glassMenu = TabsMenu()
     @State private var width: CGFloat = 0
     /// Where each page is drawn from, sideways, while they slide.
     @State private var offsets: [LedgerDestination: CGFloat] = [:]
@@ -457,11 +627,15 @@ struct LedgerIconTabShell<Content: View>: View {
         .onChange(of: model.selection, initial: true) { old, new in
             opened.insert(new)
             if old != new { slide(from: old, to: new) }
+            // A tab chosen some other way closes another tab's menu.
+            if let shown = glassMenu.shown, model.destinations.firstIndex(of: new) != shown { glassMenu.show(nil) }
         }
-        .ledgerIconTabMenuLayer(menu)
+        .environment(glassMenu)
+        .modifier(LedgerIconTabMenuLayers(model: model, menu: menu, glassMenu: glassMenu))
     }
 
     private func slide(from old: LedgerDestination, to new: LedgerDestination) {
+        guard glassMenu.shown == nil else { return }
         // A tab picked while the app is not on screen (a widget link that
         // is bringing it forward) is already there when it shows, rather
         // than sliding in over the page that was open.

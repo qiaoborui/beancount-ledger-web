@@ -3010,7 +3010,11 @@ private struct LedgerAgentIconBarSlot: View {
         let folded = inset.keyboard > 0
         LedgerIconTabBar(model: model)
             .frame(height: folded ? 0 : LedgerIconTabBar.height, alignment: .top)
-            .clipped()
+            // Clipped only while folded: on iOS 26 a held icon lifts the
+            // bar's glass lens above the row.
+            .mask(alignment: .top) {
+                Rectangle().padding(.top, folded ? 0 : -120)
+            }
             .opacity(folded || hidden ? 0 : 1)
             .allowsHitTesting(!folded && !hidden)
             .accessibilityHidden(folded)
