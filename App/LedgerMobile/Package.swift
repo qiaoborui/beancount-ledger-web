@@ -103,6 +103,7 @@ let package = Package(
                 "LedgerMarkTests.swift",
                 "LedgerAgentDrawerShellTests.swift",
                 "LedgerGlassTabsTests.swift",
+                "LedgerSidebarTests.swift",
             ]
         ),
     ]

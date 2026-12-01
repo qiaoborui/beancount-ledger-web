@@ -101,7 +101,7 @@ enum LedgerGlassTabs {
     // Made once: a dynamic colour made again is a different colour, and a
     // style that never equals the last one makes the control rebuild its
     // icons on every update.
-    private static let pillColor = UIColor { traits in
+    static let pillColor = UIColor { traits in
         UIColor.ledgerThemed(.ink).resolvedColor(with: traits).withAlphaComponent(0.06)
     }
     private static let tint = UIColor.ledgerThemed(.meta)
