@@ -228,6 +228,15 @@ final class LedgerAgentTests: XCTestCase {
         XCTAssertEqual(LedgerAgentVisual.drops(json: "{\"blocks\":["), ["JSON"])
     }
 
+    func testRenderWarningsNamesDroppedBlocks() {
+        let json = #"{"blocks":[{"type":"note","text":"好"},{"type":"mystery"},{"type":"stats"}]}"#
+        XCTAssertEqual(LedgerAgentReplyText.renderWarnings("看：\n```visual\n\(json)\n```"),
+                       ["第 1 个 visual：blocks.1 (mystery)", "第 1 个 visual：blocks.2 (stats)"])
+        XCTAssertEqual(LedgerAgentReplyText.renderWarnings("```visual\n{\"blocks\":[{\"type\":\"note\",\"text\":\"好\"}]}\n```"), [])
+        // A fence the reply ends inside still shows as code, so it warns too.
+        XCTAssertEqual(LedgerAgentReplyText.renderWarnings("```visual\n{\"blocks\":["), ["第 1 个 visual：JSON"])
+    }
+
     func testPartialVisualKeepsOnlyFinishedTopLevelBlocks() {
         let full = #"{"title":"10 月支出","unit":"元","blocks":[{"type":"note","text":"第一块"},{"type":"tabs","tabs":[{"label":"甲","blocks":[{"type":"note","text":"a"}]},{"label":"乙","blocks":[{"type":"note","text":"b"}]}]},{"type":"stats","items":[{"label":"支出","value":5230.5}]}]}"#
         // Before the title is written there is nothing to show.
@@ -1379,6 +1388,40 @@ final class LedgerAgentTests: XCTestCase {
         let reviews = await ledger.reviews
         XCTAssertEqual(reviews, 2)
         XCTAssertNotNil(conversation.pending?.review)
+    }
+
+    @MainActor
+    func testDroppedBlockSetsNoteForNextTurn() async throws {
+        let conversation = LedgerAgentConversation()
+        let broken = """
+        好的：
+        ```visual
+        {"blocks":[{"type":"mystery"}]}
+        ```
+        """
+        conversation.send("画一下") { _, _, _ in .init(ok: true, reply: broken) }
+        try await waitUntilIdle(conversation)
+        conversation.send("再画一次") { message, _, _ in
+            XCTAssertTrue(message.contains("上一轮回复里有 1 处没能画出来"))
+            XCTAssertTrue(message.contains("第 1 个 visual：blocks.0 (mystery)"))
+            return .init(ok: true, reply: "好。")
+        }
+        try await waitUntilIdle(conversation)
+
+        // A reply that drew everything leaves the next question alone.
+        let clean = LedgerAgentConversation()
+        let drawn = """
+        ```visual
+        {"blocks":[{"type":"note","text":"好"}]}
+        ```
+        """
+        clean.send("画一下") { _, _, _ in .init(ok: true, reply: drawn) }
+        try await waitUntilIdle(clean)
+        clean.send("再画") { message, _, _ in
+            XCTAssertFalse(message.contains("没能画出来"))
+            return .init(ok: true, reply: "好。")
+        }
+        try await waitUntilIdle(clean)
     }
 
     // MARK: Ask, undo and links
