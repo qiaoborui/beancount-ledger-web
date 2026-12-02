@@ -1,5 +1,6 @@
 // Shared by the tests: what App/LedgerMobile/UITests/UITestTabBar.swift does
 // for the XCUITest suite.
+import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 
 export const BUNDLE = 'com.qiaoborui.ledger';
@@ -10,10 +11,12 @@ export const launchArguments = (contentSize: string) => ['--safe-preview', '-App
 
 /**
  * A tab of the compact tab bar by its name: the system bar's tab on a server
- * ledger, the icon bar's `ledger-tab-<name>` button on a local one.
+ * ledger, the icon bar's `ledger-tab-<name>` button on a local one. The search
+ * page's scope bar has tabs of the same names (流水, 账户) above the tab bar,
+ * so the last match is the bar's.
  */
 export const tabLocator = (screen: Screen, name: string): Locator =>
-  screen.getByRole('tab', name).or(screen.getByTestId(`ledger-tab-${name}`));
+  screen.getByRole('tab', name).or(screen.getByTestId(`ledger-tab-${name}`)).last();
 
 /**
  * Taps a tab. On iOS 26 the system bar minimizes while content scrolls,
@@ -31,5 +34,120 @@ export async function tapTab(screen: Screen, name: string) {
 
 /** Swipes until `locator` is on screen, at most `tries` times. */
 export async function swipeUntilVisible(screen: Screen, locator: Locator, direction: 'up' | 'down', tries = 4) {
-  for (let i = 0; i < tries && !(await locator.isVisible()); i++) await screen.swipe({ direction });
+  // A drag along the middle of the screen: a direction-only swipe is too short
+  // to move some lists, and one that starts on a chart is taken by the chart.
+  const [from, to] = (direction === 'up' ? ['75%', '30%'] : ['30%', '75%']) as `${number}%`[];
+  for (let i = 0; i < tries && !(await locator.isVisible()); i++) {
+    await screen.swipe({ from: { x: '90%', y: from }, to: { x: '90%', y: to }, duration: 250 });
+  }
+}
+
+/**
+ * One date header, level with the sync button, at least 44pt tall: what the
+ * XCUITest classes check as `assertHeader`.
+ */
+export async function assertDateHeader(screen: Screen) {
+  const date = screen.getByTestId('navigation-time-range');
+  await expect(date).toHaveCount(1);
+  const d = (await date.boundingBox())!;
+  const s = (await screen.getByTestId('ledger-sync-status').boundingBox())!;
+  expect(Math.abs(d.y + d.height / 2 - (s.y + s.height / 2))).toBeLessThanOrEqual(2);
+  expect(d.height).toBeGreaterThanOrEqual(44);
+}
+
+/**
+ * Taps a popover menu item near its lower edge: iOS 26 draws the popover's
+ * pointer over the first item's upper half and swallows a tap at its centre.
+ */
+export async function tapMenuItem(item: Locator) {
+  await expect(item).toBeVisible();
+  const box = (await item.boundingBox())!;
+  await item.tap({ position: { x: box.width / 2, y: box.height * 0.85 } });
+}
+
+/**
+ * Swipes until `locator` is on screen and wholly above the bottom tab bar: a
+ * row half under the bar is visible, but a tap at its centre lands on the bar.
+ */
+export async function scrollClearOfTabBar(screen: Screen, locator: Locator, tries = 5) {
+  const bar = tabBar(screen);
+  for (let i = 0; i <= tries; i++) {
+    if (await locator.isVisible()) {
+      const box = (await locator.boundingBox())!;
+      const barBox = (await bar.isVisible()) ? await bar.boundingBox() : null;
+      if (!barBox || box.y + box.height <= barBox.y) return;
+    }
+    if (i < tries) await screen.swipe({ from: { x: '90%', y: '70%' }, to: { x: '90%', y: '40%' }, duration: 250 });
+  }
+}
+
+/** Taps a sheet's button and waits for the sheet's title to go, tapping again if the first tap was lost. */
+export async function dismissSheet(screen: Screen, button: string, title: string) {
+  for (let i = 0; i < 3; i++) {
+    await screen.getByRole('button', button).first().tap();
+    try {
+      await expect(screen.getByText(title)).toBeHidden({ timeout: 2_000 });
+      return;
+    } catch {}
+  }
+  await expect(screen.getByText(title)).toBeHidden();
+}
+
+/**
+ * The bottom bar of either kind: the system tab bar, or the local ledger's
+ * icon bar, whose container is not in e2e's tree, so one of its buttons
+ * (`ledger-tab-<name>`, not a `ledger-tab-menu-` row) stands for its top edge.
+ */
+export const tabBar = (screen: Screen): Locator =>
+  screen.getByRole('tablist').or(screen.getByTestId(/^ledger-tab-(?!menu-)/)).first();
+
+/** A page's back control: the system back button (with or without its ID) or the app's own header button. */
+export const backButton = (screen: Screen): Locator =>
+  screen.getByTestId('BackButton').or(screen.getByRole('button', '返回上一页'))
+    .or(screen.getByRole('button', '返回')).first();
+
+/**
+ * Opens a `ledger://` link in the running app. The simulator asks
+ * "在“Ledger”中打开？" for a link the app did not open itself; answer it.
+ */
+export async function openAppLink(device: { openLink(url: string): Promise<void> }, screen: Screen, url: string) {
+  await device.openLink(url);
+  const open = screen.getByRole('button', '打开');
+  const asked = await expect(open).toBeVisible({ timeout: 3_000 }).then(() => true, () => false);
+  if (asked) {
+    await open.tap();
+    await expect(open).toHaveCount(0);
+  }
+}
+
+/**
+ * Replaces a field's text. A fill sometimes types after the old text rather
+ * than over it (an amount of 0.00 became 12.340.00); the value is checked and
+ * the field cleared and filled again until it holds `text`.
+ */
+export async function replaceText(field: Locator, text: string) {
+  for (let i = 0; i < 3; i++) {
+    if (i > 0) await field.clear();
+    await field.fill(text);
+    if ((await field.inputValue()) === text) return;
+  }
+  await expect(field).toHaveValue(text);
+}
+
+/**
+ * Taps `target` until `done` holds, at most three times. A tap just after
+ * typing can land while the keyboard or a new row still moves the button,
+ * and is lost; `done` is what the tap should have changed.
+ */
+export async function tapUntil(target: Locator, done: () => Promise<boolean>, wait = 1_500) {
+  for (let i = 0; i < 3; i++) {
+    if (i > 0 && !(await target.isVisible())) break;
+    await target.tap();
+    const deadline = Date.now() + wait;
+    while (Date.now() < deadline) {
+      if (await done()) return;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  }
+  expect(await done(), 'the tap did not take effect').toBe(true);
 }
