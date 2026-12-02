@@ -3,14 +3,22 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Nightly on main: every area from scratch, plus the UI smoke tests and the
-  # performance gate that pull requests skip (03:00 in Singapore).
+  # Nightly on main: every area from scratch, every e2e test, plus the
+  # XCUITest UI tests and the performance gate that pull requests skip (03:00
+  # in Singapore).
   schedule:
     - cron: "0 19 * * *"
   workflow_dispatch:
     inputs:
+      e2e_only:
+        description: >-
+          Run only these e2e tests: files under e2e/ (tests/overview.e2e.ts),
+          separated by spaces, or `smoke` for the pre-release set (empty runs
+          them all)
+        type: string
+        default: ''
       ui_tests:
-        description: Also run the iOS UI tests (slow, and flaky on a loaded machine)
+        description: Also run the XCUITest UI tests the e2e tests do not cover (slow, and flaky on a loaded machine)
         type: boolean
         default: false
       ui_tests_only:
@@ -50,8 +58,9 @@ env:
 
 # CI serves the iOS app only. Every job below is one area, and
 # .github/scripts/plan-components.sh maps the changed paths of a pull request
-# to areas; a manual or nightly run checks every area. The iOS UI tests are the
-# exception: they run nightly and when a manual run asks. A draft pull request
+# to areas; a manual or nightly run checks every area. A pull request runs the
+# e2e tests it changed (.github/scripts/e2e-select.sh). The XCUITest UI tests
+# are the exception: they run nightly and when a manual run asks. A draft pull request
 # gets only the hosted checks; the Mac jobs start when it is marked ready.
 jobs:
   plan:
@@ -64,6 +73,7 @@ jobs:
       ios: ${{ steps.changes.outputs.ios }}
       ios_app: ${{ steps.changes.outputs.ios_app }}
       ios_widgets: ${{ steps.changes.outputs.ios_widgets }}
+      ios_e2e: ${{ steps.changes.outputs.ios_e2e }}
       ios_ui: ${{ steps.changes.outputs.ios_ui }}
       ios_runtime: ${{ steps.changes.outputs.ios_runtime }}
       release: ${{ steps.changes.outputs.release }}
@@ -108,14 +118,14 @@ jobs:
           # access.
           if [[ -n "${PR_HEAD_REPOSITORY}" && "${PR_HEAD_REPOSITORY}" != "${GITHUB_REPOSITORY}" ]]; then
             echo "::notice::skipping the iOS jobs for a fork pull request"
-            plan_json="$(jq -c '.ios = false | .ios_app = false | .ios_widgets = false | .ios_ui = false' <<< "$plan_json")"
+            plan_json="$(jq -c '.ios = false | .ios_app = false | .ios_widgets = false | .ios_e2e = false | .ios_ui = false' <<< "$plan_json")"
           fi
 
           # A draft is work in progress: keep the one Mac runner for pull
           # requests that are ready. Marking it ready runs everything.
           if [[ "$DRAFT" == "true" ]]; then
             echo "::notice::draft pull request: the iOS jobs on the Mac run once it is marked ready"
-            plan_json="$(jq -c '.ios = false | .ios_app = false | .ios_widgets = false | .ios_ui = false' <<< "$plan_json")"
+            plan_json="$(jq -c '.ios = false | .ios_app = false | .ios_widgets = false | .ios_e2e = false | .ios_ui = false' <<< "$plan_json")"
           fi
 
           jq -r 'to_entries[] | "\(.key)=\(.value)"' <<< "$plan_json" >> "$GITHUB_OUTPUT"
@@ -346,6 +356,62 @@ jobs:
           path: ${{ runner.temp }}/ios-warnings-widgets.json
           retention-days: 14
 
+  # The e2e tests in e2e/, driving the app on a simulator. A pull request runs
+  # the test files it added or changed, or all of them when a file they share
+  # changed; one that changed only the pipeline runs the smoke set. Nightly and
+  # manual runs run every test, or what e2e_only names.
+  ios_e2e:
+    name: iOS e2e
+    needs: plan
+    if: ${{ needs.plan.outputs.ios_e2e == 'true' }}
+    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the base commit
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Build the app and run the e2e tests
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+          E2E_ONLY: ${{ inputs.e2e_only }}
+        run: |
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            selection="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | bash .github/scripts/e2e-select.sh)"
+            case "$selection" in
+              all) E2E_ARGS="" ;;
+              "") E2E_ARGS="--tag smoke" ;;
+              *) E2E_ARGS="$(echo $selection)" ;;
+            esac
+          elif [[ "${E2E_ONLY:-}" == smoke ]]; then
+            E2E_ARGS="--tag smoke"
+          else
+            E2E_ARGS="${E2E_ONLY:-}"
+          fi
+          echo "e2e run ${E2E_ARGS:-(every test)}" | tee -a "$GITHUB_STEP_SUMMARY"
+          export E2E_ARGS
+          bash .github/scripts/ios-app-check.sh e2e
+      - name: Keep the e2e traces
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-results
+          path: e2e/.e2e/results
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
   ios_ui:
     name: iOS UI tests
     needs: plan
@@ -358,8 +424,8 @@ jobs:
           persist-credentials: false
       - name: Build the app scheme and run its UI tests
         env:
-          # Nightly runs the pre-release smoke set; manual runs choose.
-          UI_TESTS_ONLY: ${{ github.event_name == 'schedule' && 'smoke' || inputs.ui_tests_only }}
+          # Nightly runs them all (the screenshot classes aside); manual runs choose.
+          UI_TESTS_ONLY: ${{ inputs.ui_tests_only }}
           # The screenshot generators write their PNGs here; the next step
           # uploads the folder so the pictures can be looked at afterwards.
           UI_SCREENSHOT_DIR: ${{ runner.workspace }}/ui-screenshots
@@ -411,7 +477,7 @@ jobs:
   gate:
     name: Gate
     if: ${{ always() }}
-    needs: [plan, repo, ledgercore, swift_lint, ios, ios_app, ios_widgets, ios_ui, ios_runtime, release]
+    needs: [plan, repo, ledgercore, swift_lint, ios, ios_app, ios_widgets, ios_e2e, ios_ui, ios_runtime, release]
     runs-on: ubuntu-latest
     env:
       NEEDS: ${{ toJSON(needs) }}

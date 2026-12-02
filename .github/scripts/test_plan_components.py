@@ -7,7 +7,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 PLANNER = ROOT / ".github/scripts/plan-components.sh"
-AREAS = {"repo", "ledgercore", "swift_lint", "ios", "ios_app", "ios_widgets", "ios_runtime", "release"}
+AREAS = {"repo", "ledgercore", "swift_lint", "ios", "ios_app", "ios_widgets", "ios_e2e", "ios_runtime", "release"}
+SELECT = ROOT / ".github/scripts/e2e-select.sh"
 
 
 def plan(*args, paths=()):
@@ -75,7 +76,13 @@ class PlanComponentsTests(unittest.TestCase):
             "scripts/build-ledgercore-xcframework.sh": {"ios_app"},
             "scripts/build-linux-ios.sh": {"ios_app"},
             "App/LedgerMobile/Linux/LedgerLinux.c": {"ios_app"},
-            ".github/scripts/ios-app-check.sh": {"ios_app", "ios_widgets"},
+            ".github/scripts/ios-app-check.sh": {"ios_app", "ios_widgets", "ios_e2e"},
+            ".github/scripts/e2e-select.sh": {"ios_e2e"},
+            # The e2e tests; the job picks which of them a pull request runs.
+            "e2e/tests/overview.e2e.ts": {"ios_e2e"},
+            "e2e/tests/support.ts": {"ios_e2e"},
+            "e2e/package.json": {"ios_e2e"},
+            "e2e/README.md": set(),
             ".github/scripts/select-xcode.sh": {"ios", "ios_app", "ios_widgets"},
             "scripts/build-ios-ipa.sh": {"release"},
             "scripts/ios-release-version.sh": {"release"},
@@ -142,6 +149,42 @@ class PlanComponentsTests(unittest.TestCase):
     def test_areas_accumulate_across_paths(self):
         self.assertEqual(enabled("examples/minimal-ledger/main.bean", "App/LedgerMobile/Package.swift"),
                          {"ledgercore", "ios"})
+
+
+def select(*paths):
+    result = subprocess.run(
+        ["bash", str(SELECT)],
+        input="".join(f"{path}\n" for path in paths),
+        capture_output=True, text=True, check=True,
+    )
+    return result.stdout.split()
+
+
+class E2ESelectTests(unittest.TestCase):
+    """A pull request runs the e2e test files it changed, or all of them."""
+
+    def test_changed_test_files_run_alone(self):
+        self.assertEqual(select("e2e/tests/reports.e2e.ts", "e2e/tests/overview.e2e.ts",
+                                "App/LedgerMobile/Sources/RootView.swift"),
+                         ["tests/overview.e2e.ts", "tests/reports.e2e.ts"])
+
+    def test_shared_files_run_everything(self):
+        for path in ("e2e/tests/support.ts", "e2e/tests/local.ts", "e2e/e2e.config.ts",
+                     "e2e/run-ios.sh", "e2e/package-lock.json"):
+            with self.subTest(path=path):
+                self.assertEqual(select("e2e/tests/reports.e2e.ts", path), ["all"])
+
+    def test_nothing_to_run(self):
+        self.assertEqual(select(), [])
+        self.assertEqual(select("e2e/README.md", "App/LedgerMobile/Sources/RootView.swift"), [])
+        # A deleted test file has nothing left to run.
+        self.assertEqual(select("e2e/tests/removed.e2e.ts"), [])
+
+    def test_smoke_set_is_tagged(self):
+        # The pre-release smoke set is the e2e tests tagged smoke.
+        tagged = [path.name for path in (ROOT / "e2e/tests").glob("*.e2e.ts")
+                  if "tags: ['smoke']" in path.read_text()]
+        self.assertEqual(sorted(tagged), ["accounts-more.e2e.ts", "local-ledger.e2e.ts", "overview.e2e.ts"])
 
 
 if __name__ == "__main__":

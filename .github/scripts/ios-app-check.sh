@@ -11,14 +11,17 @@
 #             test bundle) and run LedgerMobileTests
 #   widgets   build the LedgerWidgets scheme and run LedgerWidgetsTests; needs
 #             neither LedgerCore nor the Beancount runtime, so it is quick
-#   ui-tests  build the LedgerMobile scheme and run LedgerMobileUITests; several
-#             of them time out on a loaded machine, so CI runs them only when a
-#             manual run asks for them. UI_TESTS_ONLY narrows the run to the
-#             classes or Class/testMethod entries it lists (space or comma
-#             separated, no target prefix), and `smoke` stands for the release
-#             smoke set below; empty runs every UI test except the screenshot
+#   ui-tests  build the LedgerMobile scheme and run LedgerMobileUITests, the
+#             XCUITest classes e2e/ does not cover; several of them time out on
+#             a loaded machine, so CI runs them nightly and when a manual run
+#             asks for them. UI_TESTS_ONLY narrows the run to the classes or
+#             Class/testMethod entries it lists (space or comma separated, no
+#             target prefix); empty runs every UI test except the screenshot
 #             generators. Those write their PNGs to UI_SCREENSHOT_DIR when it
 #             is set, which is how CI collects the ones it keeps as artifacts.
+#   e2e       build the app for a simulator and run the e2e tests in e2e/ on it
+#             (e2e/run-ios.sh). E2E_ARGS is passed to `e2e run`: test files,
+#             `--tag smoke`, or empty for every test.
 #
 # On the CI runner the build products outlive the job. The checkout step cleans
 # the workspace, so they live in $RUNNER_WORKSPACE/ledger-ci-cache (override
@@ -66,15 +69,9 @@ case "$mode" in
     only_input="${UI_TESTS_ONLY:-}"
     read -r -a requested <<< "${only_input//,/ }"
     for item in ${requested[@]+"${requested[@]}"}; do
-      # The release smoke set: launch, tab switching, the accounts and 更多 pages,
-      # and a local ledger restarting without placeholder cards.
       if [[ "$item" == smoke ]]; then
-        only_tests+=(
-          "$test_target/TerminalOverviewUITests/testFlatNavigationKeepsSearchAndOverviewReachable"
-          "$test_target/TerminalAccountsMoreUITests/testAccessibilityKeepsAccountFiltersAndMoreReachable"
-          "$test_target/LocalLedgerUITests/testLocalRestartDoesNotShowPassiveLoadingCards"
-        )
-        continue
+        echo "::error::the smoke set is the e2e tests tagged smoke now: run the iOS e2e job (e2e_only: smoke)" >&2
+        exit 2
       fi
       # Class or Class/testMethod: letters, digits, `_` and at most one `/`.
       if [[ ! "$item" =~ ^[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?$ ]]; then
@@ -93,8 +90,13 @@ case "$mode" in
       )
     fi
     ;;
+  e2e)
+    scheme=LedgerMobile
+    test_target=
+    needs_frameworks=true
+    ;;
   *)
-    echo "usage: $0 app|widgets|ui-tests" >&2
+    echo "usage: $0 app|widgets|ui-tests|e2e" >&2
     exit 2
     ;;
 esac
@@ -239,6 +241,20 @@ common=(
   -derivedDataPath "$derived_data"
   CODE_SIGNING_ALLOWED=NO
 )
+
+if [[ "$mode" == e2e ]]; then
+  # Only the app: e2e drives it from outside, as a user would.
+  echo "::group::Build the app"
+  xcodebuild build -quiet "${common[@]}"
+  echo "::endgroup::"
+  phase_done "Build"
+  e2e_status=0
+  # shellcheck disable=SC2086 # E2E_ARGS is a list of words
+  E2E_IOS_APP="$derived_data/Build/Products/Debug-iphonesimulator/LedgerMobile.app" \
+    E2E_IOS_DEVICE="$simulator" bash "$repo_root/e2e/run-ios.sh" ${E2E_ARGS:-} || e2e_status=$?
+  phase_done "e2e tests"
+  exit "$e2e_status"
+fi
 
 echo "::group::Build the $scheme scheme and its test bundles"
 build_log="$work_dir/build.log"

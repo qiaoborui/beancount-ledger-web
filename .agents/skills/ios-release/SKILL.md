@@ -121,7 +121,7 @@ Validation in `AGENTS.md` is that run; a green nightly run on `main` counts too:
 
 ```bash
 sha="$(git rev-parse origin/main)"
-gh workflow run ci.yml --ref main -f ui_tests=true -f ui_tests_only="smoke"
+gh workflow run ci.yml --ref main -f e2e_only=smoke
 gh run list --workflow ci.yml --commit "$sha" --json databaseId,conclusion
 # repeat the list until the dispatched run appears, then:
 gh run watch <run-id> --exit-status

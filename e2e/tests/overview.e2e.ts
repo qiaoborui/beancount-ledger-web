@@ -74,7 +74,7 @@ test('privacy masks overview amounts and category percentages', async ({ app, sc
   await app.clearState();
 });
 
-test('flat navigation keeps search and overview reachable', async ({ app, screen }) => {
+test('flat navigation keeps search and overview reachable', { tags: ['smoke'] }, async ({ app, screen }) => {
   await app.open();
   await expect(date(screen)).toBeVisible({ timeout: 15_000 });
   await expect(screen.getByRole('tablist')).toBeVisible();

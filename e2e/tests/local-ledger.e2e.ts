@@ -160,7 +160,7 @@ test('slow local unlock keeps one launch surface', async ({ device, screen }) =>
   await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 30_000 });
 });
 
-test('local restart does not show passive loading cards', async ({ device, screen }) => {
+test('local restart does not show passive loading cards', { tags: ['smoke'] }, async ({ device, screen }) => {
   const launch = await openLocal(device);
   await createEmptyLedger(screen);
   await relaunch(device, launch);

@@ -1,10 +1,17 @@
 # iOS e2e tests
 
 End-to-end tests of the iOS app with [e2e](https://github.com/e2e-inc/e2e)
-and its mobile engine (`@e2e-dev/mobile`), on an iPhone simulator. They are a
-trial alongside the XCUITest suite in `App/LedgerMobile/UITests/`, which stays
-the reference until this one has proven itself; CI runs neither on pull
-requests.
+and its mobile engine (`@e2e-dev/mobile`), on an iPhone simulator. They replaced the
+XCUITest classes listed below, which were deleted.
+
+CI's iOS e2e job runs them on the Mac runner. A pull request runs the test
+files it adds or changes, or every test when it changes a file they share
+(`tests/support.ts`, `tests/local.ts`, the config, the packages, `run-ios.sh`);
+`.github/scripts/e2e-select.sh` decides. A change to the app with no e2e
+change runs none, so add or update the test of the behaviour you change.
+Nightly and manual runs run every test; tests tagged `smoke` are the
+pre-release set (`npx e2e run --tag smoke`). On CI a failed test is retried
+once.
 
 | File | Ports | Ledger |
 |---|---|---|
@@ -17,7 +24,7 @@ requests.
 | `tests/local-surfaces.e2e.ts` | `TabMenuUITests`, `LocalSyncToolbarUITests`, `LocalOnlySurfaceUITests`, `ImportLayoutUITests` | local sandbox |
 | `tests/local-ledger.e2e.ts` | `LocalLedgerUITests` | local sandbox |
 
-Left in XCUITest: the iPad branches of these classes; the three
+Left in XCUITest (`App/LedgerMobile/UITests/`): the iPad branches of these classes; the three
 `LocalLedgerUITests` tests listed at the top of `tests/local-ledger.e2e.ts`
 (two cold-launch the app from a link, which e2e does without launch
 arguments, and one needs an iPad); and the screenshot classes

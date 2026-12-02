@@ -10,16 +10,18 @@
 #   ios          swift test and iOS SDK build of the files Package.swift lists (self-hosted Mac)
 #   ios_app      Xcode build of the whole app and its unit tests (self-hosted Mac)
 #   ios_widgets  Xcode build of the widget extension and its tests (self-hosted Mac)
+#   ios_e2e      the e2e tests in e2e/ on a simulator (self-hosted Mac); a pull
+#                request runs the ones it changed (.github/scripts/e2e-select.sh)
 #   ios_runtime  Python ledger validator bundled into the app
 #   release      IPA packaging and SideStore publishing script tests
 #
-# The iOS UI tests are not an area: a manual run of ci.yml opts into them.
+# The XCUITest UI tests are not an area: a manual run of ci.yml opts into them.
 #
 # Paths no rule matches (docs, Markdown, design notes, web/, agent/, docker/)
 # run only the repo area.
 set -euo pipefail
 
-areas="repo ledgercore swift_lint ios ios_app ios_widgets ios_runtime release"
+areas="repo ledgercore swift_lint ios ios_app ios_widgets ios_e2e ios_runtime release"
 for area in $areas; do
   eval "$area=false"
 done
@@ -84,7 +86,14 @@ else
       .github/scripts/select-xcode.sh)
         mark ios ios_app ios_widgets ;;
       .github/scripts/ios-app-check.sh)
-        mark ios_app ios_widgets ;;
+        mark ios_app ios_widgets ios_e2e ;;
+      .github/scripts/e2e-select.sh)
+        mark ios_e2e ;;
+      # The e2e tests: the job picks which of them run.
+      e2e/*.md)
+        ;;
+      e2e/*)
+        mark ios_e2e ;;
       .github/scripts/privacy-guard.py|.github/scripts/test_privacy_guard.py|.gitleaks.toml|.github/scripts/agent-risk.py|.github/scripts/test_agent_risk.py|.github/scripts/agent-review.sh)
         ;;
       .github/scripts/ledgercore-packages.sh)

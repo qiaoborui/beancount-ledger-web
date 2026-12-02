@@ -306,6 +306,7 @@ request's changed paths to areas (its test is
 | the app's framework and build-phase scripts under `scripts/` | iOS app |
 | IPA packaging and SideStore publishing scripts | Release tooling |
 | `.github/workflows/`, the planner and its test | every job except iOS UI tests |
+| `e2e/` (Markdown aside), `.github/scripts/e2e-select.sh` | iOS e2e (the changed test files, or all) |
 | `web/`, `agent/`, `.agents/`, `docker/`, docs and anything unmatched | Repository guards only |
 
 Repository guards run on every pull request. `.github/scripts/privacy-guard.py`
@@ -332,8 +333,9 @@ the baselines after cleaning code up, run
 schemes compile, keep the larger warning count).
 
 A manual run checks every area, and so does the nightly run on `main` (03:00
-Singapore time): it builds the iOS jobs from scratch, runs the UI `smoke` set
-and the GitHub write performance gate, which pull requests skip. A draft pull
+Singapore time): it builds the iOS jobs from scratch, runs every e2e test, the
+XCUITest UI tests and the GitHub write performance gate, which pull requests
+skip. A draft pull
 request runs only the hosted checks (repository guards, Swift lint, LedgerCore,
 runtime, release tooling); marking it ready for review runs the iOS jobs on the
 Mac, so open work in progress as a draft and mark it ready when it should be
@@ -352,21 +354,34 @@ frameworks, which are rebuilt only when their inputs change. A manual run on
 leaves out the app's UI layer, widgets and share extension. iOS app and iOS
 widgets compile those with `.github/scripts/ios-app-check.sh`: iOS app builds
 the LedgerMobile scheme for a simulator and runs `LedgerMobileTests`, and iOS
-widgets builds the LedgerWidgets scheme and runs `LedgerWidgetsTests`. The UI
-tests are flaky under load, so pull requests only compile them; run them by
-starting CI manually with `ui_tests` checked
-(`gh workflow run ci.yml --ref <branch> -f ui_tests=true`). A full run skips
+widgets builds the LedgerWidgets scheme and runs `LedgerWidgetsTests`.
+
+The app's UI behaviour is tested by the e2e tests in `e2e/` (see its README):
+iOS e2e builds the app and drives it on a simulator. A pull request runs the
+test files under `e2e/tests/` it adds or changes, and all of them when it
+changes a file they share (`.github/scripts/e2e-select.sh`); a pull request
+that changes no e2e test file but plans the job (the pipeline, the shared
+check script) runs the `smoke` set. A pull request that changes app code and
+no e2e file runs none, so add or update the e2e test of the behaviour you
+change. Nightly and manual runs run every e2e test; `e2e_only` narrows a
+manual run to the files it lists, or to `smoke`, the pre-release set tagged
+`smoke` in the tests (the overview's tab and search navigation, the accounts
+and 更多 pages at accessibility sizes, and a local ledger restarting without
+placeholder cards). Before a release, run
+`gh workflow run ci.yml --ref main -f e2e_only=smoke`, or leave `e2e_only`
+empty to run every e2e test.
+
+The XCUITest classes left in `App/LedgerMobile/UITests/` cover what e2e
+cannot: iPad layouts, cold launches from a link into the test sandbox, and the
+screenshot generators. They are flaky under load, so pull requests only
+compile them; nightly runs them, and a manual run with `ui_tests` checked
+(`gh workflow run ci.yml --ref <branch> -f ui_tests=true`). A run skips
 `BalancedScreenshotTests`, `BalancedStreamAScreenshotTests` and
 `AssistantScreenshotTests`, which capture screenshots instead of checking
 behaviour; name a class in `ui_tests_only` to run it, and the run's
 `ui-screenshots` artifact carries the PNGs it wrote. `ui_tests_only` narrows a
 run to the classes or `Class/testMethod` entries it lists, separated by spaces
-or commas and without the target prefix; the name `smoke` expands to the
-pre-release set defined in `.github/scripts/ios-app-check.sh` (the overview's
-tab and search navigation, the accounts and 更多 pages at accessibility sizes,
-and a local ledger restarting without placeholder cards). Before a release, run
-`gh workflow run ci.yml --ref main -f ui_tests=true -f ui_tests_only="smoke"`,
-adding the UI tests of each PR in the batch to that list when there are any.
+or commas and without the target prefix.
 
 When an integration-level behavior depends on hosted infrastructure, GitHub API
 ledger storage, the Postgres read model, or hosted runtime configuration, prefer

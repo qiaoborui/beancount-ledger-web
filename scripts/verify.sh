@@ -104,6 +104,15 @@ for mode in app widgets; do
   fi
 done
 
+if on ios_e2e; then
+  if [[ -d e2e/node_modules ]]; then
+    run "e2e typecheck" bash -c 'cd e2e && npm run -s typecheck'
+  else
+    skip "e2e typecheck" "run npm ci in e2e/ first"
+  fi
+  skip "iOS e2e" "CI runs the changed tests on the Mac runner; bash e2e/run-ios.sh runs them here"
+fi
+
 echo
 echo "verify summary"
 if [[ ${#results[@]} -eq 0 ]]; then
