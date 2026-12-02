@@ -47,8 +47,6 @@ const (
 	// Pub/Sub message IDs are opaque to the application. Keep per-message work
 	// items in a versioned namespace so they can never be mistaken for a push.
 	gmailMessageEventPrefix = "message-v1:"
-
-	cmbCreditGmailSender = "ccsvc@message.cmbchina.com"
 )
 
 var validateGmailIDToken = idtoken.Validate
@@ -1091,13 +1089,13 @@ func (s *Server) gmailImportCandidates(ctx context.Context, envelope gmailMessag
 			if err != nil {
 				candidates = append(candidates, gmailImportCandidate{Upload: attachment, SourceKey: sourceKey, Error: err})
 			} else if s.importFilenameSupported(extracted.Filename) {
-				candidates = append(candidates, gmailImportCandidate{Upload: extracted, SourceKey: sourceKey, ProviderOverride: gmailAttachmentProviderOverride(envelope.Sender, extracted.Filename)})
+				candidates = append(candidates, gmailImportCandidate{Upload: extracted, SourceKey: sourceKey, ProviderOverride: s.gmailAttachmentProviderOverride(envelope.Sender, extracted.Filename)})
 				usable++
 			}
 			continue
 		}
 		if s.importFilenameSupported(attachment.Filename) {
-			candidates = append(candidates, gmailImportCandidate{Upload: attachment, SourceKey: sourceKey, ProviderOverride: gmailAttachmentProviderOverride(envelope.Sender, attachment.Filename)})
+			candidates = append(candidates, gmailImportCandidate{Upload: attachment, SourceKey: sourceKey, ProviderOverride: s.gmailAttachmentProviderOverride(envelope.Sender, attachment.Filename)})
 			usable++
 		}
 	}
@@ -1110,9 +1108,49 @@ func (s *Server) gmailImportCandidates(ctx context.Context, envelope gmailMessag
 	return candidates, duplicateSkipped
 }
 
-func gmailAttachmentProviderOverride(sender, filename string) string {
-	if strings.EqualFold(strings.TrimSpace(sender), cmbCreditGmailSender) && strings.EqualFold(filepath.Ext(filename), ".pdf") {
-		return "cmb"
+// gmailAttachmentProviderRule forces the import provider for attachments from
+// one sender, optionally limited to one file extension. Provider detection
+// cannot tell some statements apart by content alone (for example PDFs), so
+// the operator maps the sender to the provider in GMAIL_ATTACHMENT_PROVIDERS.
+type gmailAttachmentProviderRule struct {
+	Sender    string
+	Extension string
+	Provider  string
+}
+
+// parseGmailAttachmentProviderRules parses GMAIL_ATTACHMENT_PROVIDERS: a
+// comma-separated list of `sender=provider` or `sender:.ext=provider`.
+func parseGmailAttachmentProviderRules(raw string) ([]gmailAttachmentProviderRule, error) {
+	var rules []gmailAttachmentProviderRule
+	for _, entry := range parseCSV(raw) {
+		match, provider, ok := strings.Cut(entry, "=")
+		provider = strings.TrimSpace(provider)
+		sender, extension, _ := strings.Cut(match, ":")
+		sender = strings.ToLower(strings.TrimSpace(sender))
+		extension = strings.ToLower(strings.TrimSpace(extension))
+		if !ok || sender == "" || provider == "" || (extension != "" && (!strings.HasPrefix(extension, ".") || len(extension) < 2)) {
+			return nil, fmt.Errorf("GMAIL_ATTACHMENT_PROVIDERS entry %q must look like sender=provider or sender:.ext=provider", entry)
+		}
+		rules = append(rules, gmailAttachmentProviderRule{Sender: sender, Extension: extension, Provider: provider})
+	}
+	return rules, nil
+}
+
+func (s *Server) gmailAttachmentProviderOverride(sender, filename string) string {
+	rules, err := parseGmailAttachmentProviderRules(s.cfg.GmailAttachmentProviders)
+	if err != nil {
+		return ""
+	}
+	return matchGmailAttachmentProvider(rules, sender, filename)
+}
+
+func matchGmailAttachmentProvider(rules []gmailAttachmentProviderRule, sender, filename string) string {
+	sender = strings.ToLower(strings.TrimSpace(sender))
+	extension := strings.ToLower(filepath.Ext(filename))
+	for _, rule := range rules {
+		if rule.Sender == sender && (rule.Extension == "" || rule.Extension == extension) {
+			return rule.Provider
+		}
 	}
 	return ""
 }

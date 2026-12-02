@@ -74,6 +74,7 @@ type Config struct {
 	GmailPollTimeout            time.Duration
 	GmailLabel                  string
 	GmailAllowedSenders         []string
+	GmailAttachmentProviders    string
 	GmailTokenEncryptionKey     string
 	GmailSyncLookbackDays       int
 	GmailZipPasswords           []string
@@ -152,6 +153,7 @@ func LoadConfig() Config {
 		GmailPollTimeout:            envDuration("GMAIL_POLL_TIMEOUT", defaultGmailPollTimeout),
 		GmailLabel:                  env("GMAIL_LABEL", "Ledger/Bills"),
 		GmailAllowedSenders:         parseCSVLower(os.Getenv("GMAIL_ALLOWED_SENDERS")),
+		GmailAttachmentProviders:    strings.TrimSpace(os.Getenv("GMAIL_ATTACHMENT_PROVIDERS")),
 		GmailTokenEncryptionKey:     strings.TrimSpace(os.Getenv("GMAIL_TOKEN_ENCRYPTION_KEY")),
 		GmailSyncLookbackDays:       envInt("GMAIL_SYNC_LOOKBACK_DAYS", 30),
 		GmailZipPasswords:           parseCSV(os.Getenv("GMAIL_ZIP_PASSWORDS")),
@@ -247,6 +249,7 @@ func loadBaseConfig() Config {
 		GmailPollTimeout:            envDuration("GMAIL_POLL_TIMEOUT", defaultGmailPollTimeout),
 		GmailLabel:                  env("GMAIL_LABEL", "Ledger/Bills"),
 		GmailAllowedSenders:         parseCSVLower(os.Getenv("GMAIL_ALLOWED_SENDERS")),
+		GmailAttachmentProviders:    strings.TrimSpace(os.Getenv("GMAIL_ATTACHMENT_PROVIDERS")),
 		GmailTokenEncryptionKey:     strings.TrimSpace(os.Getenv("GMAIL_TOKEN_ENCRYPTION_KEY")),
 		GmailSyncLookbackDays:       envInt("GMAIL_SYNC_LOOKBACK_DAYS", 30),
 		GmailZipPasswords:           parseCSV(os.Getenv("GMAIL_ZIP_PASSWORDS")),
@@ -668,6 +671,9 @@ func validateGmailAutomationConfig(cfg Config) error {
 	}
 	if len(cfg.GmailAllowedSenders) == 0 {
 		return errors.New("GMAIL_ALLOWED_SENDERS is required when Gmail automation is configured")
+	}
+	if _, err := parseGmailAttachmentProviderRules(cfg.GmailAttachmentProviders); err != nil {
+		return err
 	}
 	switch mode {
 	case "webhook":

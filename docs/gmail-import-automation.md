@@ -96,10 +96,12 @@ For Tailnet HTTPS, follow the normal WebAuthn and OAuth redirect setup. The redi
 Create the `Ledger/Bills` Label in Gmail. Add Gmail filters for the exact bank senders and optional subject terms, then apply this Label automatically. Example search:
 
 ```text
-from:(service@mail.alipay.com OR service@vip.ccb.com OR ccsvc@message.cmbchina.com) subject:(账单 OR statement)
+from:(service@mail.alipay.com OR service@vip.ccb.com OR CARD_STATEMENT_SENDER) subject:(账单 OR statement)
 ```
 
-This covers Alipay, China Construction Bank credit cards, and China Merchants Bank credit cards. CMB statements arrive as PDF attachments from `ccsvc@message.cmbchina.com`; the backend routes those PDFs through the existing CMB credit-card importer. Configure the same exact sender addresses in `GMAIL_ALLOWED_SENDERS`. Gmail Label filtering reduces mailbox notifications; the backend allowlist provides a second sender check before parsing files.
+This covers Alipay and China Construction Bank credit cards; replace `CARD_STATEMENT_SENDER` with the address your own card issuer sends statements from (copy it from a recent statement email). Configure the same exact sender addresses in `GMAIL_ALLOWED_SENDERS`.
+
+Some statements, such as China Merchants Bank credit-card PDFs, cannot be recognised from the file alone. Map their sender to an import provider in `GMAIL_ATTACHMENT_PROVIDERS`, a comma-separated list of `sender=provider` or `sender:.ext=provider` entries. For example, `CARD_STATEMENT_SENDER:.pdf=cmb` routes that sender's PDF attachments through the CMB credit-card importer. Without a matching entry the backend detects the provider from the attachment as usual. An entry that does not follow the format stops the server at startup. Gmail Label filtering reduces mailbox notifications; the backend allowlist provides a second sender check before parsing files.
 
 ## Environment
 
@@ -109,7 +111,9 @@ GMAIL_CLIENT_ID=
 GMAIL_CLIENT_SECRET=
 GMAIL_OAUTH_REDIRECT_URL=https://YOUR_LEDGER_HOST/api/integrations/gmail/callback
 GMAIL_LABEL=Ledger/Bills
-GMAIL_ALLOWED_SENDERS=service@mail.alipay.com,service@vip.ccb.com,ccsvc@message.cmbchina.com
+GMAIL_ALLOWED_SENDERS=service@mail.alipay.com,service@vip.ccb.com,CARD_STATEMENT_SENDER
+# Optional: sender[:.ext]=provider, comma-separated
+GMAIL_ATTACHMENT_PROVIDERS=CARD_STATEMENT_SENDER:.pdf=cmb
 GMAIL_TOKEN_ENCRYPTION_KEY=
 GMAIL_SYNC_LOOKBACK_DAYS=30
 GMAIL_ZIP_PASSWORDS=
