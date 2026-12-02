@@ -62,12 +62,12 @@ struct LedgerOnboardingDraft: Codable, Equatable, Sendable {
         importChannels = try container.decodeIfPresent([String].self, forKey: .importChannels) ?? []
     }
 
-    /// The import channels the imports card offers, in its order.
-    static let channels = ["alipay", "wechat", "cmb-checking", "cmb", "ccb-credit", "hsbchk-credit", "meituan", "manual"]
+    /// The import channels the imports card offers, in its order: the
+    /// registry's setup channels, then `manual`.
+    static var channels: [String] { LedgerImportChannelRegistry.current.setupChannelIDs }
 
     static func channelTitle(_ channel: String) -> String {
-        if channel == "manual" { return String(localized: "手动记账") }
-        return LedgerImportProvider.provider(channel)?.compactLabel ?? channel
+        LedgerImportChannelRegistry.current.setupTitle(channel)
     }
 
     var isGitStorage: Bool { storage == "git" && !remote.isEmpty }

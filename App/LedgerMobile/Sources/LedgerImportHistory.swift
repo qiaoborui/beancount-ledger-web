@@ -1,33 +1,12 @@
 import Foundation
 
-struct LedgerImportProvider: Identifiable, Hashable, Sendable {
-    let id: String
-    let label: String
-    let compactLabel: String
-    let systemImage: String
-
-    static let all: [LedgerImportProvider] = [
-        LedgerImportProvider(id: "alipay", label: String(localized: "支付宝"), compactLabel: String(localized: "支付宝"), systemImage: "creditcard"),
-        LedgerImportProvider(id: "alipay-small-purse", label: String(localized: "支付宝小荷包"), compactLabel: String(localized: "小荷包"), systemImage: "person.2"),
-        LedgerImportProvider(id: "wechat", label: String(localized: "微信支付"), compactLabel: String(localized: "微信支付"), systemImage: "message"),
-        LedgerImportProvider(id: "meituan", label: String(localized: "美团"), compactLabel: String(localized: "美团"), systemImage: "takeoutbag.and.cup.and.straw"),
-        LedgerImportProvider(id: "cmb", label: String(localized: "招商银行信用卡"), compactLabel: String(localized: "招行信用卡"), systemImage: "creditcard.fill"),
-        LedgerImportProvider(id: "ccb-credit", label: String(localized: "建设银行信用卡"), compactLabel: String(localized: "建行信用卡"), systemImage: "creditcard.fill"),
-        LedgerImportProvider(id: "hsbchk-credit", label: String(localized: "汇丰香港信用卡"), compactLabel: String(localized: "汇丰香港信用卡"), systemImage: "creditcard.fill"),
-        LedgerImportProvider(id: "cmb-checking", label: String(localized: "招商银行储蓄卡"), compactLabel: String(localized: "招行储蓄卡"), systemImage: "building.columns"),
-    ]
-
-    static func provider(_ id: String?) -> LedgerImportProvider? {
-        guard let id else { return nil }
-        return all.first { $0.id == id }
-    }
-}
-
 enum LedgerImportFreshness: Int, Equatable, Sendable {
     case overdue
     case attention
     case current
     case missing
+    /// Archived bills of a channel the registry no longer offers.
+    case removed
 
     var title: String {
         switch self {
@@ -35,12 +14,13 @@ enum LedgerImportFreshness: Int, Equatable, Sendable {
         case .attention: String(localized: "建议更新")
         case .current: String(localized: "已更新")
         case .missing: String(localized: "暂无记录")
+        case .removed: String(localized: "渠道已移除")
         }
     }
 }
 
 struct LedgerImportChannelStatus: Identifiable, Equatable, Sendable {
-    let provider: LedgerImportProvider
+    let provider: LedgerImportChannel
     let document: LedgerImportDocument?
     let freshness: LedgerImportFreshness
     let daysSinceCoverage: Int?
@@ -49,25 +29,35 @@ struct LedgerImportChannelStatus: Identifiable, Equatable, Sendable {
 }
 
 enum LedgerImportHistory {
+    /// The newest archived bill per channel, for every channel a bill names:
+    /// a channel the registry no longer offers is kept, not dropped.
     static func latestDocumentsByProvider(
-        _ documents: [LedgerImportDocument]
+        _ documents: [LedgerImportDocument],
+        registry: LedgerImportChannelRegistry = .current
     ) -> [String: LedgerImportDocument] {
         var latest: [String: LedgerImportDocument] = [:]
         for document in documents {
-            guard let provider = document.provider,
-                  LedgerImportProvider.provider(provider) != nil else { continue }
+            guard let provider = registry.providerID(of: document) else { continue }
             if let current = latest[provider], !isLater(document, than: current) { continue }
             latest[provider] = document
         }
         return latest
     }
 
+    /// Every open channel, plus each removed channel that still has archived
+    /// bills (shown as 渠道已移除 with the generic icon).
     static func channelStatuses(
         documents: [LedgerImportDocument],
+        registry: LedgerImportChannelRegistry = .current,
         referenceDate: Date = Date()
     ) -> [LedgerImportChannelStatus] {
-        let latest = latestDocumentsByProvider(documents)
-        return LedgerImportProvider.all.map { provider in
+        let latest = latestDocumentsByProvider(documents, registry: registry)
+        let removed = latest.keys.filter { registry.enabledChannel($0) == nil }.sorted().map(registry.display)
+        return (registry.enabledChannels + removed).map { provider in
+            guard provider.enabled else {
+                return LedgerImportChannelStatus(provider: provider, document: latest[provider.id],
+                                                 freshness: .removed, daysSinceCoverage: nil)
+            }
             guard let document = latest[provider.id],
                   let coverage = coverageDate(document),
                   let date = dayDate(coverage) else {

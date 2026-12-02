@@ -503,6 +503,58 @@ public enum BeancountNaming {
     }
 }
 
+/// An account at any institution the person names, with no built-in preset
+/// behind it: the path is `<type root>:<institution code>[:<detail>]` and the
+/// alias carries the names, so the account lives in the ledger itself.
+public struct CustomAccountSpec: Equatable, Sendable {
+    public var category: AccountTypeCategory
+    /// The institution's name as the person calls it (任意银行、钱包、券商).
+    public var institution: String
+    /// Card tail, purpose or sub-account; optional.
+    public var detail: String
+    /// The institution's account code (`Chase`, `DemoBank`, `Bank:Sub`);
+    /// empty derives it from the name.
+    public var code: String
+
+    public init(category: AccountTypeCategory, institution: String, detail: String = "", code: String = "") {
+        self.category = category
+        self.institution = institution
+        self.detail = detail
+        self.code = code
+    }
+
+    /// `code` cleaned to Beancount components: letters, digits and dashes,
+    /// each starting with a capital or digit.
+    public var institutionCode: String {
+        let components = code.split(separator: ":").map { part -> String in
+            let kept = part.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
+            guard let head = kept.first else { return "" }
+            return head.uppercased() + kept.dropFirst()
+        }.filter { !$0.isEmpty && $0.first != "-" }
+        if !components.isEmpty { return components.joined(separator: ":") }
+        let name = institution.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "" : BeancountNaming.toPinyinCamelCase(name)
+    }
+
+    public var accountPath: String {
+        let base = "\(category.rootPrefix):\(institutionCode.isEmpty ? "Custom" : institutionCode)"
+        let note = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        let segment = note.isEmpty ? "" : BeancountNaming.toPinyinCamelCase(note)
+        return segment.isEmpty ? base : "\(base):\(segment)"
+    }
+
+    public var alias: String {
+        let name = institution.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        return note.isEmpty ? name : "\(name) (\(note))"
+    }
+
+    public var isValid: Bool {
+        !institution.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && BeancountNaming.isValidAccountPath(accountPath)
+    }
+}
+
 /// 创建账户请求模型
 public struct LedgerAccountInput: Codable, Equatable, Sendable {
     public let date: String
@@ -536,12 +588,19 @@ public enum LedgerImportTemplates {
         }
     }
 
-    /// The configuration files for the chosen channels (`manual` has none).
-    /// No channel chosen means Alipay and WeChat, the two most bills come
-    /// from.
+    /// The configuration files for the chosen channels (`manual` has none),
+    /// from each channel's setup template in the import channel registry.
+    /// No channel chosen means the registry's default setup channels.
     public static func configs(channels: [String], currency: String, accounts: [Account],
                                categories: [String]) -> [(path: String, content: String)] {
-        let chosen = channels.isEmpty ? ["alipay", "wechat"] : channels.filter { $0 != "manual" }
+        configs(channels: channels, currency: currency, accounts: accounts, categories: categories,
+                registry: .current)
+    }
+
+    static func configs(channels: [String], currency: String, accounts: [Account], categories: [String],
+                        registry: LedgerImportChannelRegistry) -> [(path: String, content: String)] {
+        let chosen = channels.isEmpty ? registry.defaultSetupChannelIDs
+            : channels.filter { $0 != LedgerImportChannelRegistry.manual }
         let paths = accounts.map(\.account)
         func first(_ prefix: String, containing marks: [String] = []) -> Account? {
             let candidates = accounts.filter { $0.account.hasPrefix(prefix) }
@@ -553,42 +612,34 @@ public enum LedgerImportTemplates {
         let bank = first("Assets:Bank")
         let credit = first("Liabilities:CreditCard")
         var files: [(path: String, content: String)] = []
-        for channel in chosen {
-            switch channel {
-            case "alipay":
-                files.append(("imports/alipay-config.yaml", generateAlipayConfig(
+        for id in chosen {
+            guard let template = registry.enabledChannel(id)?.setup?.template else { continue }
+            switch template.kind {
+            case .alipay:
+                files.append((template.path, generateAlipayConfig(
                     currency: currency, walletAccount: first("Assets:Wallet", containing: ["Alipay:Balance", "Alipay"])?.account,
                     bankAccount: bank?.account, creditAccount: credit?.account, categories: categories,
                     yuebaoAccount: paths.first { $0.contains("YuEBao") },
                     huabeiAccount: paths.first { $0.hasPrefix("Liabilities:") && $0.contains("Huabei") })))
-            case "wechat":
-                files.append(("imports/wechat-config.yaml", generateWechatConfig(
+            case .wechat:
+                files.append((template.path, generateWechatConfig(
                     currency: currency, walletAccount: first("Assets:Wallet", containing: ["WeChat:LingQian", "WeChat"])?.account,
                     bankAccount: bank?.account, creditAccount: credit?.account, categories: categories,
                     lingqiantongAccount: paths.first { $0.contains("LingQianTong") })))
-            case "cmb-checking":
-                let account = first("Assets:Bank", containing: ["CMB"]) ?? bank
-                files.append(("imports/cmb-checking-config.yaml", statementConfig(
-                    title: "招商银行储蓄卡账单导入配置", currency: account?.currency ?? currency,
-                    cash: account?.account, minus: otherExpense, plus: otherIncome)))
-            case "cmb", "ccb-credit", "hsbchk-credit":
-                let (file, mark, title) = [
-                    "cmb": ("cmb-credit-card-config.yaml", "CMB", "招商银行信用卡账单导入配置"),
-                    "ccb-credit": ("ccb-credit-card-config.yaml", "CCB", "建设银行信用卡账单导入配置"),
-                    "hsbchk-credit": ("hsbchk-credit-card-config.yaml", "HSBC", "汇丰香港信用卡账单导入配置"),
-                ][channel]!
-                let account = first("Liabilities:CreditCard", containing: [mark]) ?? credit
-                let fallbackCurrency = channel == "hsbchk-credit" ? "HKD" : currency
-                files.append(("imports/" + file, statementConfig(
-                    title: title, currency: account.map { $0.currency.isEmpty ? currency : $0.currency } ?? fallbackCurrency,
-                    cash: account?.account, minus: otherExpense, plus: otherExpense)))
-            case "meituan":
+            case .statement:
+                // An asset statement books money in as income; a card's
+                // refunds go back against spending.
+                let account = first(template.accountRoot, containing: template.accountMarks) ?? first(template.accountRoot)
+                let isAsset = template.accountRoot.hasPrefix("Assets:")
+                files.append((template.path, statementConfig(
+                    title: template.title,
+                    currency: account.map { $0.currency.isEmpty ? currency : $0.currency } ?? template.fallbackCurrency ?? currency,
+                    cash: account?.account, minus: otherExpense, plus: isAsset ? otherIncome : otherExpense)))
+            case .meituan:
                 let account = first("Liabilities:", containing: ["Meituan"]) ?? first("Assets:Wallet") ?? bank
-                files.append(("imports/meituan-config.yaml", meituanConfig(
+                files.append((template.path, meituanConfig(
                     currency: currency, cash: account?.account,
                     food: pick(categories, ["Expenses:Food:Takeaway", "Expenses:Food"]))))
-            default:
-                continue
             }
         }
         return files

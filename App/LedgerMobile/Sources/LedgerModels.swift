@@ -1094,7 +1094,7 @@ struct LedgerIslandNotice: Equatable, Identifiable, Sendable {
     /// `provider` is an import provider id ("alipay") or a display name; an id
     /// is shown by its short label ("支付宝账单").
     static func fromImport(count: Int, provider: String? = nil) -> LedgerIslandNotice {
-        let name = LedgerImportProvider.provider(provider)?.compactLabel ?? provider.flatMap { $0.isEmpty ? nil : $0 }
+        let name = LedgerImportChannelRegistry.current.channel(provider)?.compactLabel ?? provider.flatMap { $0.isEmpty ? nil : $0 }
         return LedgerIslandNotice(
             type: .batchImport(count: count),
             title: name.map { String(localized: "\($0)账单") } ?? String(localized: "账单"),

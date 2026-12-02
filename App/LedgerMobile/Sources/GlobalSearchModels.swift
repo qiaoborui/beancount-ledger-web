@@ -130,7 +130,7 @@ enum LedgerGlobalSearch {
         }
         if scope == .all || scope == .documents {
             result.documents = documents.filter {
-                filters.includes($0) && matchesQuery([$0.name, $0.path, $0.provider, LedgerImportProvider.provider($0.provider)?.label, $0.year, $0.dateStart, $0.dateEnd].compactMap { $0 }.joined(separator: " "))
+                filters.includes($0) && matchesQuery([$0.name, $0.path, $0.provider, LedgerImportChannelRegistry.current.providerID(of: $0).flatMap { LedgerImportChannelRegistry.current.channel($0)?.label }, $0.year, $0.dateStart, $0.dateEnd].compactMap { $0 }.joined(separator: " "))
             }
         }
         if scope == .all, filters.isEmpty {

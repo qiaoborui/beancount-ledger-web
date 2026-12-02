@@ -35,6 +35,10 @@ actor LocalLedgerRepository: LedgerRepository {
         let result: LocalLedgerResponse?
     }
     private var preparedOperations: [UUID: PreparedOperation] = [:]
+    /// Bills a device-parsed channel previewed (`LedgerCSVImportParser`), by
+    /// import id: the original file is archived when the import commits.
+    /// Memory only; a relaunch asks for a new preview.
+    private var deviceImports: [String: (file: LedgerImportSelectedFile, preview: LedgerImportPreview)] = [:]
     /// Agent changes `writeAgentDraft` committed, by review id: the
     /// generation each was written on and the one it made. Taken once.
     private var agentWrites: [UUID: (parent: UUID, revision: UUID)] = [:]
@@ -782,6 +786,20 @@ actor LocalLedgerRepository: LedgerRepository {
         persistImportAuthorizations()
         return result
     }
+    /// Previews a bill of a channel the device parses itself; no LedgerCore
+    /// or server call. The preview authorizes a commit against the revision
+    /// it was made on, like a LedgerCore preview.
+    func previewDeviceImport(channel: LedgerImportChannel, file: LedgerImportSelectedFile,
+                             ledger: LedgerCSVImportParser.LedgerContext, detected: Bool) async throws -> LedgerImportPreview {
+        guard let revision = try await workspace.currentRevision() else { throw LocalLedgerError.previewRequired }
+        let preview = try LedgerCSVImportParser.preview(channel: channel, fileName: file.name, data: file.data,
+                                                        ledger: ledger, detected: detected)
+        if deviceImports.count >= 4 { deviceImports.removeAll() }
+        deviceImports[preview.importID] = (file, preview)
+        importRevisionIDs[preview.importID] = revision.id
+        importPreviewDates[preview.importID] = Date()
+        return preview
+    }
     func postDateBackfill() async throws -> LedgerPostDateBackfill {
         let (revision, data) = try await readSnapshot("/api/ledger/imports/post-date-backfill", method: "POST",
             body: .object([:]))
@@ -805,6 +823,11 @@ actor LocalLedgerRepository: LedgerRepository {
         return result
     }
     func commitImport(request: LedgerImportCommitRequest) async throws -> LedgerImportCommitResult {
+        if LedgerCSVImportParser.isDeviceImportID(request.importID) {
+            let prepared = try await prepareDeviceImport(request)
+            guard let result = try await commitPrepared(prepared) else { throw LocalLedgerError.previewRequired }
+            return result
+        }
         guard let expected = importRevisionIDs[request.importID] else { throw LocalLedgerError.previewRequired }
         guard let created = importPreviewDates[request.importID],
               Date().timeIntervalSince(created) < LocalLedgerWorkspace.importPreviewRetention else {
@@ -920,6 +943,7 @@ actor LocalLedgerRepository: LedgerRepository {
     }
 
     func prepareImport(_ request: LedgerImportCommitRequest) async throws -> PreparedBookkeepingChange {
+        if LedgerCSVImportParser.isDeviceImportID(request.importID) { return try await prepareDeviceImport(request) }
         guard let expected = importRevisionIDs[request.importID], let date = importPreviewDates[request.importID],
               Date().timeIntervalSince(date) < LocalLedgerWorkspace.importPreviewRetention else {
             throw LocalLedgerError.previewRequired
@@ -928,6 +952,30 @@ actor LocalLedgerRepository: LedgerRepository {
         if !request.entries.isEmpty { try BookkeepingDraft.imported(request.entries).validate() }
         return try await prepare(draftRevision: UUID(), expected: expected,
             operations: [("/api/ledger/imports/commit", try json(request))], importID: request.importID)
+    }
+
+    /// A device-parsed import: the chosen entries are appended like manual
+    /// records and the original bill is archived under its channel, in one
+    /// validated change.
+    private func prepareDeviceImport(_ request: LedgerImportCommitRequest) async throws -> PreparedBookkeepingChange {
+        guard let pending = deviceImports[request.importID], let expected = importRevisionIDs[request.importID],
+              let date = importPreviewDates[request.importID],
+              Date().timeIntervalSince(date) < LocalLedgerWorkspace.importPreviewRetention else {
+            throw LocalLedgerError.previewRequired
+        }
+        var records: [BQLCell] = []
+        if !request.entries.isEmpty {
+            let draft = BookkeepingDraft.imported(request.entries)
+            try draft.validate()
+            records = try draft.records.map { try json($0) }
+        }
+        let document = LedgerCSVImportParser.documentPath(preview: pending.preview)
+        var summary: [String: Any] = ["ok": true, "count": request.entries.count]
+        if let document { summary["documentFile"] = document }
+        let result = LocalLedgerResponse(result: try JSONSerialization.data(withJSONObject: summary))
+        return try await prepare(draftRevision: UUID(), expected: expected,
+            operations: records.map { ("/api/ledger/append", $0) }, importID: request.importID,
+            archive: document.map { ($0, pending.file.data) }, deviceResult: result)
     }
 
     func prepareBeanTransactions(_ text: String) async throws -> PreparedBookkeepingChange {
@@ -961,18 +1009,29 @@ actor LocalLedgerRepository: LedgerRepository {
     }
 
     private func prepare(draftRevision: UUID, expected: UUID, operations: [(String, BQLCell)],
-                         importID: String? = nil) async throws -> PreparedBookkeepingChange {
+                         importID: String? = nil, archive: (path: String, data: Data)? = nil,
+                         deviceResult: LocalLedgerResponse? = nil) async throws -> PreparedBookkeepingChange {
         let engine = engine, validator = validator, entrypoint = descriptor.entrypoint
         let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path
         let box = ResultBox()
+        // A device import's operations are plain appends; its result is the
+        // summary it was prepared with.
+        let decodesImportResult = importID != nil && deviceResult == nil
         let files = try await workspace.prepare(expectedRevisionID: expected, mutateStage: { root in
             for (path, body) in operations {
                 let data = try await engine.response(.init(workspaceRoot: root.path, runtimeRoot: runtimeRoot,
                     entrypoint: entrypoint, method: "POST", path: path, body: body, staging: true))
-                if importID != nil { _ = try data.decode(LedgerImportCommitResult.self) }
+                if decodesImportResult { _ = try data.decode(LedgerImportCommitResult.self) }
                 else { _ = try data.decode(BQLCell.self) }
                 await box.set(data)
             }
+            if let archive {
+                let target = root.appendingPathComponent(archive.path)
+                try FileManager.default.createDirectory(at: target.deletingLastPathComponent(),
+                                                        withIntermediateDirectories: true)
+                try archive.data.write(to: target, options: .withoutOverwriting)
+            }
+            if let deviceResult { await box.set(deviceResult) }
         }, validator: { root in try await validator(root, entrypoint) })
         let preview = PreparedBookkeepingChange(id: UUID(), ledgerID: descriptor.id,
             draftRevision: draftRevision, files: files, createdAt: Date())
@@ -1031,6 +1090,7 @@ actor LocalLedgerRepository: LedgerRepository {
         if let importID = operation.importID {
             importRevisionIDs.removeValue(forKey: importID)
             importPreviewDates.removeValue(forKey: importID)
+            deviceImports.removeValue(forKey: importID)
         }
         await storage.didCommit(revision)
         NotificationCenter.default.post(name: Self.didSaveNotification, object: descriptor.id)

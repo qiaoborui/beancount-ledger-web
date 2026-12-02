@@ -5,8 +5,11 @@ struct AddAccountView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var selectedCategory: AccountTypeCategory = .bank
-    @State private var selectedPreset: AccountPresetItem? = AccountPresets.presets.first(where: { $0.id == "bank_cmb" })
-    @State private var isCustom = false
+    /// A built-in preset is an optional template; a new account starts as the
+    /// person's own institution.
+    @State private var selectedPreset: AccountPresetItem?
+    @State private var isCustom = true
+    @State private var customCode: String = ""
     @State private var showingInstitutionPicker = false
 
     @State private var customName: String = ""
@@ -34,9 +37,13 @@ struct AddAccountView: View {
         return list
     }
 
+    private var customSpec: CustomAccountSpec {
+        CustomAccountSpec(category: selectedCategory, institution: customName, detail: accountDetail, code: customCode)
+    }
+
     private var effectiveName: String {
         if isCustom {
-            return customName.trimmingCharacters(in: .whitespacesAndNewlines)
+            return customSpec.alias
         }
         if let preset = selectedPreset {
             let detail = accountDetail.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -49,6 +56,7 @@ struct AddAccountView: View {
         if isCustomPathEdited && !manualAccountPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return manualAccountPath.trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        if isCustom { return customSpec.accountPath }
         return BeancountNaming.buildAccountPath(
             category: selectedCategory,
             preset: isCustom ? nil : selectedPreset,
@@ -94,11 +102,9 @@ struct AddAccountView: View {
                     }
                     .pickerStyle(.menu)
                     .onChange(of: selectedCategory) { _, newCat in
-                        let catPresets = AccountPresets.presets(for: newCat)
-                        if let first = catPresets.first {
-                            selectedPreset = first
-                            isCustom = false
-                        } else {
+                        // A template of another type no longer fits; the
+                        // person's own institution carries over.
+                        if let preset = selectedPreset, preset.category != newCat {
                             selectedPreset = nil
                             isCustom = true
                         }
@@ -145,15 +151,15 @@ struct AddAccountView: View {
                                     .foregroundStyle(LedgerPalette.ink)
                             }
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("自定义机构名称")
+                                Text("自建机构")
                                     .font(.body.weight(.medium))
                                     .foregroundStyle(LedgerPalette.ink)
-                                Text("手动输入任意机构或卡种")
+                                Text("输入任意银行、钱包或券商，不限国家与币种")
                                     .font(.caption2)
                                     .foregroundStyle(LedgerPalette.secondary)
                             }
                             Spacer()
-                            Button("从列表选择") {
+                            Button("用模板") {
                                 showingInstitutionPicker = true
                             }
                             .font(.subheadline)
@@ -168,19 +174,34 @@ struct AddAccountView: View {
                     } label: {
                         HStack {
                             Image(systemName: "list.bullet.rectangle")
-                            Text("浏览全部银行与机构列表 (\(AccountPresets.presets.count) 家)...")
+                            Text("从常用机构模板中选择（可选）")
                         }
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(LedgerPalette.cobalt)
                     }
 
                     if isCustom {
-                        TextField("输入机构或账户名称（如：自如押金、招商二类卡）", text: $customName)
+                        TextField("机构名称（如：Demo Bank、房东押金）", text: $customName)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .onChange(of: customName) { _, _ in
                                 isCustomPathEdited = false
                             }
+                            .accessibilityIdentifier("add-account-institution")
+                        TextField("账户备注（选填，如：尾号 8888、工资卡）", text: $accountDetail)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .onChange(of: accountDetail) { _, _ in
+                                isCustomPathEdited = false
+                            }
+                        TextField("账户代码（选填，如：DemoBank，留空按名称生成）", text: $customCode)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .font(.system(.body, design: .monospaced))
+                            .onChange(of: customCode) { _, _ in
+                                isCustomPathEdited = false
+                            }
+                            .accessibilityIdentifier("add-account-code")
                     } else {
                         TextField("尾号或备注（选填，如：8888、工资卡）", text: $accountDetail)
                             .textInputAutocapitalization(.never)
