@@ -86,6 +86,16 @@ extension Tabs {
             }
             .ignoresSafeArea()
             .overlay { TabsMenuPanel(menu: menu, rows: menus, style: style).ignoresSafeArea(.keyboard) }
+            .task {
+                // DIAGNOSTIC ONLY (IOS-32), never merged.
+                guard ProcessInfo.processInfo.environment["TABS_DIAG"] != nil,
+                      let tab = menus.lastIndex(where: { $0 != nil }) else { return }
+                try? await Task.sleep(for: .seconds(3)); menu.show(tab)
+                try? await Task.sleep(for: .seconds(2)); menu.show(nil)
+                try? await Task.sleep(for: .seconds(2)); TabsMenu.diagSlow = 10; menu.show(tab)
+                try? await Task.sleep(for: .seconds(5)); menu.show(nil)
+                try? await Task.sleep(for: .seconds(4)); TabsMenu.diagSlow = 1
+            }
             .onChange(of: selection.wrappedValue) {
                 if menu.shown != selected { menu.show(nil) }
             }
@@ -366,6 +376,7 @@ extension Tabs {
 
 @MainActor @Observable
 final class TabsMenu {
+    static var diagSlow: Double = 1
     private(set) var shown: Int?
     private(set) var held: Namespace.ID?
     private(set) var lean: [Int: CGSize] = [:]
@@ -382,7 +393,7 @@ final class TabsMenu {
             if let held, rows[held]?.tab == tab { self.held = nil }
             lean[tab] = nil
         }
-        withAnimation(.spring(duration: 0.3, bounce: tab == nil ? 0 : 0.3)) { shown = tab }
+        withAnimation(.spring(duration: 0.3 * Self.diagSlow, bounce: tab == nil ? 0 : 0.3)) { shown = tab }
     }
 
     func drag(to point: CGPoint?) {
