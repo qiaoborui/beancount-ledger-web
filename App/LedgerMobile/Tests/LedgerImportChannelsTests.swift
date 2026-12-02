@@ -267,6 +267,9 @@ final class LedgerImportChannelsLocalLedgerTests: XCTestCase {
         let descriptor = try await catalog.create(name: "Custom channel", currency: "USD")
         let repository = catalog.repository(for: descriptor)
 
+        // The app reads the ledger before it writes; a write is authorized
+        // against the revision it read.
+        _ = try await repository.importDocuments()
         // An institution no preset lists.
         let spec = CustomAccountSpec(category: .bank, institution: "Demo Bank", detail: "Checking", code: "DemoBank")
         try await repository.addAccount(input: LedgerAccountInput(date: "1970-01-01", account: spec.accountPath,
