@@ -2569,7 +2569,33 @@ final class LedgerSession: ObservableObject {
         alipayFundRounding: Bool,
         archivePassword: String
     ) async throws -> LedgerImportPreview {
-        try await performSensitiveRequest { repository in
+        // A channel the registry parses on the device: chosen by the person,
+        // or, on a ledger on this device, recognised by its header when they
+        // let the app choose. A chosen LedgerCore channel is never overridden.
+        let registry = LedgerImportChannelRegistry.current
+        let deviceChannel: LedgerImportChannel?
+        if let provider {
+            deviceChannel = registry.enabledChannel(provider).flatMap { $0.parsesOnDevice ? $0 : nil }
+        } else {
+            deviceChannel = isLocal ? registry.detectOnDevice(fileName: file.name, data: file.data) : nil
+        }
+        if let deviceChannel {
+            guard isLocal else {
+                throw LedgerAPIError.incompatibleServer(String(localized: "\(deviceChannel.label)只能导入本机账本"))
+            }
+            let context = LedgerCSVImportParser.LedgerContext(
+                accounts: (ledger?.accounts ?? []).filter(\.active).map { ($0.account, $0.currency) },
+                operatingCurrency: ledger?.valuationCurrency ?? LedgerOnboardingDraft.regionCurrency())
+            let detected = provider == nil
+            return try await performSensitiveRequest { repository in
+                guard let local = repository as? LocalLedgerRepository else {
+                    throw LedgerAPIError.incompatibleServer(String(localized: "\(deviceChannel.label)只能导入本机账本"))
+                }
+                return try await local.previewDeviceImport(channel: deviceChannel, file: file, ledger: context,
+                                                           detected: detected)
+            }
+        }
+        return try await performSensitiveRequest { repository in
             try await repository.previewImport(
                 file: file,
                 provider: provider,

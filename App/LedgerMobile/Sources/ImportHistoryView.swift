@@ -334,7 +334,7 @@ struct ImportHistoryView: View {
     private func draftDetail(_ draft: LedgerImportDraft) -> String {
         guard let preview = draft.preview else { return String(localized: "尚未生成预览") }
         let included = draft.includedEntryIDs.count
-        return String(localized: "\(LedgerImportProvider.provider(preview.provider)?.label ?? preview.provider) · 已勾选 \(included) / \(draft.reviewedEntries.count) 笔")
+        return String(localized: "\(LedgerImportChannelRegistry.current.display(preview.provider).label) · 已勾选 \(included) / \(draft.reviewedEntries.count) 笔")
     }
 
     /// First run: what can be imported and where each app exports it.
@@ -714,19 +714,27 @@ struct ImportHistoryView: View {
 
     private static let collapsedDocumentCount = 2
 
-    /// Offered once an HSBC HK statement is archived: older card entries from
-    /// Alipay/WeChat/Meituan can take their bank post date from it.
+    /// The open channels that declare post-date backfill and have an archived
+    /// statement: older card entries from other channels can take their bank
+    /// post date from it.
+    private var postDateBackfillChannels: [LedgerImportChannel] {
+        let registry = LedgerImportChannelRegistry.current
+        let archived = Set(documents.compactMap { registry.providerID(of: $0) })
+        return registry.enabledChannels.filter { $0.has(.postDateBackfill) && archived.contains($0.id) }
+    }
+
     @ViewBuilder
     private var postDateBackfillSection: some View {
-        if documents.contains(where: { $0.provider == "hsbchk-credit" }) {
+        let channels = postDateBackfillChannels
+        if !channels.isEmpty {
             Section {
                 Button {
                     postDateBackfillPresented = true
                 } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("补写汇丰记账日").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                            Text("从已归档的汇丰账单为支付宝/微信/美团分录补上记账日，并检查重复记账。")
+                            Text("补写记账日").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                            Text("从已归档的\(channels.map(\.compactLabel).joined(separator: String(localized: "、")))账单为其他渠道的分录补上记账日，并检查重复记账。")
                                 .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -769,16 +777,10 @@ struct ImportHistoryView: View {
         }
     }
 
+    /// The channels come from the app's own registry, never the server: a
+    /// device-parsed channel is offered only for a ledger on this device.
     private func loadProviders() async {
-        do {
-            let updated = try await session.importProviders()
-            guard !Task.isCancelled else { return }
-            providers = LedgerMobileImportCapabilities.fileImportProviders(from: updated)
-        } catch is CancellationError {
-            return
-        } catch {
-            providers = []
-        }
+        providers = LedgerImportChannelRegistry.current.importableChannels(onDevice: session.isLocal).map(\.info)
     }
 
     private var visibleGmailPending: [LedgerGmailPendingImport] {
@@ -1140,6 +1142,9 @@ private struct ImportChannelRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: status.provider.systemImage)
+                .font(.system(size: 13)).foregroundStyle(BalancedPalette.meta).frame(width: 18)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(status.provider.label).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 Text(channelDetail).balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
@@ -1162,6 +1167,10 @@ private struct ImportChannelRow: View {
     }
 
     private var channelDetail: String {
+        if status.freshness == .removed {
+            let coverage = status.document.map(LedgerImportHistory.coverageText) ?? ""
+            return coverage.isEmpty ? String(localized: "归档记录保留") : String(localized: "\(coverage) · 归档记录保留")
+        }
         guard let document = status.document else { return String(localized: "完成首次导入后会显示覆盖日期") }
         let coverage = LedgerImportHistory.coverageText(document)
         if let days = status.daysSinceCoverage {
@@ -1175,7 +1184,7 @@ private struct ImportChannelRow: View {
         case .overdue: BalancedPalette.expense
         case .attention: BalancedPalette.expense
         case .current: BalancedPalette.income
-        case .missing: BalancedPalette.edge
+        case .missing, .removed: BalancedPalette.edge
         }
     }
 }
@@ -1183,14 +1192,18 @@ private struct ImportChannelRow: View {
 private struct ImportDocumentRow: View {
     let document: LedgerImportDocument
 
-    private var provider: LedgerImportProvider? {
-        LedgerImportProvider.provider(document.provider)
+    /// The bill's channel; a channel no longer offered keeps its row, marked.
+    private var provider: LedgerImportChannel? {
+        LedgerImportChannelRegistry.current.providerID(of: document).map(LedgerImportChannelRegistry.current.display)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(provider?.label ?? String(localized: "其他渠道")).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                if provider?.enabled == false {
+                    Text("渠道已移除").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                }
                 Text(LedgerImportHistory.coverageText(document)).balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
             }
             Text(document.name ?? String(localized: "账单归档文件")).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta).lineLimit(2)

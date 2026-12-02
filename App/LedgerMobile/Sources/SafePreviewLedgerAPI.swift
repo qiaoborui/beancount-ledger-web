@@ -788,7 +788,7 @@ private enum SafePreviewLedgerData {
     ]
 
     static func importPreview(filename: String, provider: String) -> LedgerImportPreview {
-        let resolvedProvider = LedgerImportProvider.provider(provider) == nil ? "wechat" : provider
+        let resolvedProvider = LedgerImportChannelRegistry.current.channel(provider) == nil ? "wechat" : provider
         let entries = [
             LedgerImportEntry(
                 id: "safe-import-1",

@@ -20,6 +20,7 @@ struct NativeImportFlowView: View {
     @State private var reviewFilter: ImportReviewFilter?
     @State private var bulkTagInput = ""
     @State private var bulkCategory = ""
+    @State private var bulkFunding = ""
     @State private var batchSheetPresented = false
     @State private var parseOptionsPresented = false
     @State private var parseOptionsApplied = false
@@ -511,7 +512,7 @@ struct NativeImportFlowView: View {
             Text(selectedProviderDetail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
         }
 
-        if providerOverride == nil || providerOverride == "alipay" {
+        if providerOverride.map({ LedgerImportChannelRegistry.current.channel($0)?.has(.fundRounding) == true }) ?? true {
             Section {
                 Toggle("支付宝基金 9.99 → 10.00 补差", isOn: $alipayFundRounding)
                     .balancedFont(size: 15).toggleStyle(BalancedToggleStyle())
@@ -784,6 +785,18 @@ struct NativeImportFlowView: View {
         Set(reviewQueue.ids(for: activeFilter)).intersection(includedEntryIDs)
     }
 
+    /// The ledger's own asset and liability accounts, including ones the
+    /// person created: an import maps its payment side onto any of them.
+    private var bulkFundingChoices: [LedgerAccountChoice] {
+        (session.ledger?.accounts ?? [])
+            .filter { ImportEntryAccounts.isFunding($0.account) }
+            .map { account in
+                LedgerAccountChoice(account: account.account,
+                                    label: account.alias?.isEmpty == false ? account.alias! : account.label,
+                                    group: account.group, active: account.active)
+            }
+    }
+
     private var bulkCategoryChoices: [LedgerAccountChoice] {
         (session.ledger?.accounts ?? [])
             .filter { $0.account.hasPrefix("Expenses:") || $0.account.hasPrefix("Income:") }
@@ -834,6 +847,14 @@ struct NativeImportFlowView: View {
                     }
                     .disabled(targets.isEmpty)
                     .accessibilityIdentifier("import-bulk-category")
+                    NavigationLink {
+                        LedgerAccountPicker(title: String(localized: "选择资金账户"), accounts: bulkFundingChoices, selection: $bulkFunding)
+                    } label: {
+                        batchRowLabel(String(localized: "统一设置资金账户"),
+                                      String(localized: "这 \(targets.count) 笔从同一个账户付款或入账"))
+                    }
+                    .disabled(targets.isEmpty || bulkFundingChoices.isEmpty)
+                    .accessibilityIdentifier("import-bulk-funding")
                     Button {
                         includedEntryIDs = Set(reviewedEntries.map(\.id))
                         persistDraft()
@@ -869,6 +890,9 @@ struct NativeImportFlowView: View {
             }
             .onChange(of: bulkCategory) { _, account in
                 applyBulkCategory(account, to: targets)
+            }
+            .onChange(of: bulkFunding) { _, account in
+                applyBulkFunding(account, to: targets)
             }
         }
     }
@@ -1214,8 +1238,7 @@ struct NativeImportFlowView: View {
 
     private func providerLabel(_ id: String) -> String {
         providers.first(where: { $0.id == id })?.label
-            ?? LedgerImportProvider.provider(id)?.label
-            ?? id
+            ?? LedgerImportChannelRegistry.current.display(id).label
     }
 
     private func confidenceText(_ confidence: String) -> String {
@@ -1317,6 +1340,26 @@ struct NativeImportFlowView: View {
         errorMessage = skipped == 0 ? nil
             : String(localized: "\(skipped) 笔包含复杂分录或账户冲突，分类没有修改，请逐笔编辑。")
         editedEntryStatus = String(localized: "已为 \(ids.count - skipped) 笔交易设置分类")
+        persistDraft()
+    }
+
+    private func applyBulkFunding(_ account: String, to ids: Set<String>) {
+        guard !account.isEmpty else { return }
+        var skipped = 0
+        for index in reviewedEntries.indices where ids.contains(reviewedEntries[index].id) {
+            let entry = reviewedEntries[index]
+            let allowed = importAccountChoices(for: entry).map(\.account)
+            if let updated = ImportEntryAccounts.applying(category: entry.categoryAccount, funding: account,
+                                                          to: entry, allowed: allowed) {
+                reviewedEntries[index] = updated
+            } else {
+                skipped += 1
+            }
+        }
+        bulkFunding = ""
+        errorMessage = skipped == 0 ? nil
+            : String(localized: "\(skipped) 笔包含复杂分录或账户冲突，资金账户没有修改，请逐笔编辑。")
+        editedEntryStatus = String(localized: "已为 \(ids.count - skipped) 笔交易设置资金账户")
         persistDraft()
     }
 

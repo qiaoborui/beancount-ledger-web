@@ -45,14 +45,15 @@ enum LedgerWidgetSnapshotBuilder {
     private static func importSnapshots(
         from documents: [LedgerImportDocument]
     ) -> [LedgerWidgetImportSnapshot] {
+        let registry = LedgerImportChannelRegistry.current
         var latest: [String: LedgerImportDocument] = [:]
         for document in documents {
-            guard let provider = document.provider,
-                  LedgerImportProvider.provider(provider) != nil else { continue }
+            guard let provider = registry.providerID(of: document),
+                  registry.enabledChannel(provider) != nil else { continue }
             if let current = latest[provider], !isLater(document, than: current) { continue }
             latest[provider] = document
         }
-        return LedgerImportProvider.all.compactMap { provider in
+        return registry.enabledChannels.compactMap { provider in
             guard let document = latest[provider.id] else { return nil }
             return LedgerWidgetImportSnapshot(
                 provider: provider.id,
