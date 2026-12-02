@@ -41,10 +41,13 @@ bash e2e/run-ios.sh tests/overview.e2e.ts   # one file
 bash e2e/run-ios.sh tests/overview.e2e.ts:42
 ```
 
-`run-ios.sh` builds the app for the newest iPhone simulator (Xcode's state is
-kept between runs), installs it afresh, installs the Node packages on first
-use, and runs `e2e run` with the arguments given. `E2E_IOS_APP` tests an app
-already built, `E2E_IOS_DEVICE` picks the simulator. The frameworks the app
+`run-ios.sh` builds the app for an iPhone 18 Pro simulator on the newest iOS
+runtime that has one (Xcode's state is kept between runs), installs it afresh,
+installs the Node packages on first use, and runs `e2e run` with the arguments
+given. The tests and CI's unit tests use that one model, so a layout that
+depends on the screen size behaves the same here and on CI; add the simulator
+in Xcode if it is missing. `E2E_IOS_APP` tests an app already built,
+`E2E_IOS_DEVICE` picks a simulator by UDID and `IOS_SIMULATOR_MODEL` by name. The frameworks the app
 links must be in `server/.build`; the script names the build script of a
 missing one.
 
@@ -81,7 +84,14 @@ every 150 ms instead of waiting for the app to go idle after each action.
   moves the button, and is lost; `tapUntil` in `tests/support.ts` taps until
   the change it should cause shows. A button under the keyboard takes the tap
   as a key: submit with `press('Enter')` or lower the keyboard first.
-- `ledger://` links: `openAppLink` answers the simulator's "在“Ledger”中打开？".
+- `ledger://` links: `openAppLink` waits for the page a link leads to and
+  answers the simulator's "在“Ledger”中打开？" whenever it shows, which can be
+  seconds late. Every file cancels one an earlier test left up before each
+  test. `run-ios.sh` uninstalls `com.qiaoborui.ledger.mobile`, another build
+  that would take the links.
+- Read sizes from `device.viewport()` and give gestures in percentages; the
+  simulator's model is fixed, but a number written for one screen still hides
+  what the test means.
 - Do not run these and XCUITest on the same simulator at once; both drive it.
 
 If a run fails with `Runner did not accept connection` or a device "owned by

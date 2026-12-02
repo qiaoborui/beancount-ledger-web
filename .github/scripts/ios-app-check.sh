@@ -200,21 +200,24 @@ cd "$repo_root/App/LedgerMobile"
 # The Xcode project is generated and git-ignored.
 xcodegen generate --spec project.yml --quiet
 
-# The newest available iPhone simulator on the newest iOS runtime.
-simulator="$(xcrun simctl list devices available --json | python3 -c '
-import json, re, sys
-devices = json.load(sys.stdin)["devices"]
-best = None
-for runtime, entries in devices.items():
+# An iPhone 18 Pro on the newest iOS runtime that has one. The tests and the
+# unit tests run on one model, here and on CI, so a layout that depends on the
+# screen size behaves the same everywhere; another model is an explicit choice.
+simulator="$(xcrun simctl list devices available --json | IOS_SIMULATOR_MODEL="${IOS_SIMULATOR_MODEL:-iPhone 18 Pro}" python3 -c '
+import json, os, re, sys
+model = os.environ["IOS_SIMULATOR_MODEL"]
+best, names = None, set()
+for runtime, entries in json.load(sys.stdin)["devices"].items():
     match = re.search(r"iOS-(\d+)-(\d+)", runtime)
     if not match:
         continue
     version = (int(match[1]), int(match[2]))
     for device in entries:
-        if device["name"].startswith("iPhone"):
+        names.add(device["name"])
+        if device["name"] == model:
             best = max(best or (version, ""), (version, device["udid"]))
 if not best:
-    sys.exit("No available iPhone simulator; install an iOS simulator runtime in Xcode.")
+    sys.exit("No available %s simulator (have: %s); add one in Xcode or set IOS_SIMULATOR_MODEL." % (model, ", ".join(sorted(names)) or "none"))
 print(best[1])
 ')"
 echo "Simulator: $simulator"

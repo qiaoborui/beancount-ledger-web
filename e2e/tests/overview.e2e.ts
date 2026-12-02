@@ -2,7 +2,10 @@
 import { expect } from 'e2e';
 import type { Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import { BUNDLE, launchArguments, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+import { dismissOpenInAlert, BUNDLE, launchArguments, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+
+// An alert an earlier test left up would block this file's launches.
+test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
 
 const date = (screen: Screen) => screen.getByTestId('navigation-time-range');
 // 支出环比 in 本期指标: one combined element whose label starts with its title.
@@ -54,7 +57,7 @@ test('accessibility overview still reaches date and transactions', async ({ devi
   const amount = (await screen.getByTestId('overview-monthly-net').boundingBox())!;
   expect(amount.x).toBeGreaterThanOrEqual(16);
   // Clear of both edges of the 390pt-wide simulator screen.
-  expect(amount.x + amount.width).toBeLessThanOrEqual(390 - 16);
+  expect(amount.x + amount.width).toBeLessThanOrEqual((await device.viewport()).width - 16);
   await date(screen).tap();
   await screen.getByRole('button', '取消').tap();
   await tapTab(screen, '流水');

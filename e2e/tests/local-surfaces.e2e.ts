@@ -4,7 +4,10 @@ import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { createEmptyLedger, openLocal, relaunch } from './local.ts';
-import { backButton, scrollClearOfTabBar, tabBar, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+import { dismissOpenInAlert, backButton, scrollClearOfTabBar, tabBar, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+
+// An alert an earlier test left up would block this file's launches.
+test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
 
 
 async function openSettings(screen: Screen) {

@@ -5,12 +5,16 @@
 import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import {
+import { dismissOpenInAlert,
   BUNDLE, backButton, launchArguments, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab, tapUntil,
 } from './support.ts';
 
+// An alert an earlier test left up would block this file's launches.
+test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
+
 type Device = {
   isKeyboardShown(): Promise<boolean>;
+  viewport(): Promise<{ width: number; height: number }>;
   openApp(app: string, options?: { relaunch?: boolean; launchArguments?: readonly string[] }): Promise<void>;
 };
 
@@ -67,7 +71,7 @@ async function revealAboveImportActions(screen: Screen, element: Locator) {
       if (box.y > safeTop && box.y + box.height < safeBottom) return;
       distance = Math.max(-150, Math.min(150, centre - (box.y + box.height / 2)));
     }
-    await screen.swipe({ from: { x: 375, y: centre }, to: { x: 375, y: centre + distance }, duration: 400 });
+    await screen.swipe({ from: { x: '96%', y: centre }, to: { x: '96%', y: centre + distance }, duration: 400 });
   }
   const box = (await element.boundingBox())!;
   expect(box.y).toBeGreaterThan(safeTop);
@@ -88,7 +92,7 @@ async function revealAboveEditorBar(device: Device, screen: Screen, element: Loc
     await expect.poll(() => device.isKeyboardShown(), { timeout: 2_000 }).toBe(false).catch(() => undefined);
   }
   const bar = screen.getByTestId('import-edit-save-next');
-  const safeBottom = ((await bar.isVisible()) ? (await bar.boundingBox())!.y : 844) - 12;
+  const safeBottom = ((await bar.isVisible()) ? (await bar.boundingBox())!.y : (await device.viewport()).height) - 12;
   for (let i = 0; i < 6; i++) {
     if (await element.isVisible()) {
       const box = (await element.boundingBox())!;
@@ -497,9 +501,12 @@ test('a time range refresh keeps the detail content visible', async ({ device, s
   await expect(screen.getByText('时间范围').first()).toBeVisible({ timeout: 3_000 });
   await screen.getByRole('tab', '本季度').tap();
   await screen.getByTestId('apply-time-range').tap();
-  // The page keeps its content while the new period loads.
+  // The page keeps its content while the new period loads. The closing sheet can
+  // cover it for a moment, so check that it stays in the tree, as XCUITest's
+  // `exists` did, rather than that nothing covers it.
   const until = Date.now() + 1_000;
   while (Date.now() < until) {
-    expect(await content.isVisible()).toBe(true);
+    expect(await content.count()).toBeGreaterThan(0);
   }
+  await expect(content).toBeVisible({ timeout: 3_000 });
 });

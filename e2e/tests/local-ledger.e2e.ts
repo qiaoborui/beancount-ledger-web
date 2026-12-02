@@ -8,10 +8,13 @@
 import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 
-type Device = { isKeyboardShown(): Promise<boolean> };
+type Device = { isKeyboardShown(): Promise<boolean>; viewport(): Promise<{ width: number; height: number }> };
 import { test } from '@e2e-dev/mobile';
 import { createEmptyLedger, openLocal, relaunch, revealLedgerSetupMenu } from './local.ts';
-import { backButton, openAppLink, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+import { dismissOpenInAlert, backButton, openAppLink, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+
+// An alert an earlier test left up would block this file's launches.
+test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
 
 const quickSearch = (screen: Screen) => screen.getByTestId('transaction-quick-search');
 const rows = (screen: Screen) => screen.getByTestId(/^transaction-row-/);
@@ -47,7 +50,7 @@ async function confirmSave(screen: Screen) {
 async function swipeRowLeft(screen: Screen, row: Locator) {
   const box = (await row.boundingBox())!;
   const y = box.y + box.height / 2;
-  await screen.swipe({ from: { x: 370, y }, to: { x: 120, y }, duration: 300 });
+  await screen.swipe({ from: { x: '95%', y }, to: { x: '30%', y }, duration: 300 });
 }
 
 /** Adds a 12.34 transaction to `payee` through the local editor and confirms it. */
@@ -61,7 +64,7 @@ async function addTransaction(device: Device, screen: Screen, payee: string) {
     const field = screen.getByTestId(`transaction-edit-posting-amount-${row}`);
     for (let i = 0; i < 4; i++) {
       const box = await field.boundingBox();
-      if (box && box.y > 80 && box.y + box.height < 844 * 0.7) break;
+      if (box && box.y > 80 && box.y + box.height < (await device.viewport()).height * 0.7) break;
       await screen.swipe({ from: { x: '50%', y: '70%' }, to: { x: '50%', y: '40%' }, duration: 250 });
     }
     await replaceText(field, amount);
@@ -173,14 +176,31 @@ test('local restart does not show passive loading cards', { tags: ['smoke'] }, a
   await expect(screen.getByText('统计中…')).toHaveCount(0);
 });
 
-test('local context actions hydrate, cancel, reopen and commit', async ({ device, screen }) => {
+/**
+ * A new local ledger with one 12.34 transaction to `payee`, on 流水; returns
+ * its row. Each context-action test starts from its own ledger, so one that
+ * fails leaves the others to run, and a retry repeats only its own steps.
+ */
+async function ledgerWithOneTransaction(device: Device & Parameters<typeof openLocal>[0], screen: Screen, payee: string) {
   await openLocal(device);
   await createEmptyLedger(screen);
   await openTransactions(screen);
-  await addTransaction(device, screen, 'Synthetic context action');
+  await addTransaction(device, screen, payee);
   await confirmSave(screen);
-  const row = screen.getByText('Synthetic context action').first();
+  const row = screen.getByText(payee).first();
   await expect(row).toBeVisible({ timeout: 10_000 });
+  return row;
+}
+
+/** 流水's selection mode with the first row selected. */
+async function selectFirstRow(screen: Screen) {
+  await screen.getByTestId('transaction-actions').tap();
+  await screen.getByTestId('transaction-tag-selection').tap();
+  await screen.getByTestId(/^transaction-select-row-/).first().tap();
+}
+
+test('local context menu and detail editors cancel, then an edit commits', async ({ device, screen }) => {
+  const row = await ledgerWithOneTransaction(device, screen, 'Synthetic context action');
   const cancel = screen.getByRole('button', '取消').first();
 
   for (const action of ['edit', 'tags', 'delete']) {
@@ -215,17 +235,20 @@ test('local context actions hydrate, cancel, reopen and commit', async ({ device
   await expect(detailTitle(screen)).toBeHidden({ timeout: 30_000 });
   const editedRow = screen.getByText('Synthetic action edited').first();
   await expect(editedRow).toBeVisible({ timeout: 15_000 });
+});
+
+test('local swipe edit cancels and a selection exports as text', async ({ device, screen }) => {
+  const row = await ledgerWithOneTransaction(device, screen, 'Synthetic swipe action');
+  const cancel = screen.getByRole('button', '取消').first();
 
   // Swipe actions use the same exact-source authority, not a summary draft.
-  await swipeRowLeft(screen, editedRow);
+  await swipeRowLeft(screen, row);
   await screen.getByRole('button', '编辑').first().tap();
   await expect(cancel).toBeVisible({ timeout: 15_000 });
   await cancel.tap();
   await expect(cancel).toHaveCount(0);
 
-  await screen.getByTestId('transaction-actions').tap();
-  await screen.getByTestId('transaction-tag-selection').tap();
-  await screen.getByTestId(/^transaction-select-row-/).first().tap();
+  await selectFirstRow(screen);
   // Held at the button's centre, as the XCUITest did: closed tab menus overlap
   // it, so an element press finds no touch point the button owns (CALL-19).
   const shareBox = (await screen.getByTestId('transaction-batch-share').boundingBox())!;
@@ -237,6 +260,11 @@ test('local context actions hydrate, cancel, reopen and commit', async ({ device
   await expect(screen.getByText(/共 1 笔/).first()).toBeVisible();
   await screen.getByRole('button', '完成').first().tap();
   await expect(exportShare).toHaveCount(0);
+});
+
+test('local bulk tag reaches the event report and global search', async ({ device, screen }) => {
+  const row = await ledgerWithOneTransaction(device, screen, 'Synthetic tagged action');
+  await selectFirstRow(screen);
   await screen.getByRole('button', '添加标签').tap();
   const tagInput = screen.getByTestId('transaction-bulk-tag-input');
   await expect(tagInput).toBeVisible({ timeout: 15_000 });
@@ -289,10 +317,14 @@ test('local context actions hydrate, cancel, reopen and commit', async ({ device
   await expect(tagLink).toBeVisible({ timeout: 15_000 });
   await tagLink.tap();
   await expect(screen.getByText('#synthetic-reviewed').first()).toBeVisible({ timeout: 10_000 });
-  await expect(screen.getByText('Synthetic action edited').first()).toBeVisible({ timeout: 15_000 });
+  await expect(row).toBeVisible({ timeout: 15_000 });
   await backButton(screen).tap();
+});
 
-  await openAppLink(device, screen, 'ledger://accounts?account=Assets%3ABank&currency=CNY');
+test('local account history and widget day reach the transaction, and a delete commits', async ({ device, screen }) => {
+  const row = await ledgerWithOneTransaction(device, screen, 'Synthetic linked action');
+
+  await openAppLink(device, screen, 'ledger://accounts?account=Assets%3ABank&currency=CNY', screen.getByText(/ 笔$/).first());
   // Account history is an infinite-scroll list: no page buttons.
   await expect(screen.getByText(/ 笔$/).first()).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByTestId('account-history-previous')).toHaveCount(0);
@@ -311,9 +343,9 @@ test('local context actions hydrate, cancel, reopen and commit', async ({ device
   await expect(screen.getByText(/ 笔$/).first()).toBeVisible({ timeout: 15_000 });
 
   await tapTab(screen, '流水');
-  await expect(editedRow).toBeVisible({ timeout: 15_000 });
+  await expect(row).toBeVisible({ timeout: 15_000 });
   const day = new Date().toLocaleDateString('sv-SE');
-  await openAppLink(device, screen, `ledger://transactions?date=${day}`);
+  await openAppLink(device, screen, `ledger://transactions?date=${day}`, screen.getByText(`${day} 支出`).first());
   await expect(screen.getByText(`${day} 支出`).first()).toBeVisible({ timeout: 15_000 });
   await expect(screen.getByTestId('widget-day-page')).toBeAttached({ timeout: 20_000 });
   await rows(screen).first().tap();
@@ -323,13 +355,13 @@ test('local context actions hydrate, cancel, reopen and commit', async ({ device
   await screen.getByRole('button', '完成').first().tap();
 
   await openTransactions(screen);
-  await expect(editedRow).toBeVisible({ timeout: 15_000 });
-  await editedRow.longPress({ duration: 1000 });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await row.longPress({ duration: 1000 });
   await screen.getByTestId('transaction-context-delete').first().tap();
   const confirm = screen.getByTestId('transaction-delete-confirm');
   await confirm.tap();
   await expect(confirm).toHaveCount(0, { timeout: 30_000 });
-  await expect(editedRow).toHaveCount(0, { timeout: 15_000 });
+  await expect(row).toHaveCount(0, { timeout: 15_000 });
 });
 
 test('local pending inbox hydrates payee, cancel, reopen and commit', async ({ device, screen }) => {

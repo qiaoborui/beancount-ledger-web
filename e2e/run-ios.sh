@@ -32,19 +32,24 @@ export PATH="/opt/homebrew/bin:$PATH"
 
 device="${E2E_IOS_DEVICE:-}"
 if [[ -z "$device" ]]; then
-  # The newest available iPhone simulator on the newest iOS runtime.
-  device="$(xcrun simctl list devices available --json | python3 -c '
-import json, re, sys
-best = None
+  # An iPhone 18 Pro on the newest iOS runtime that has one. The tests and the
+  # unit tests run on one model, here and on CI, so a layout that depends on the
+  # screen size behaves the same everywhere; another model is an explicit choice.
+  device="$(xcrun simctl list devices available --json | IOS_SIMULATOR_MODEL="${IOS_SIMULATOR_MODEL:-iPhone 18 Pro}" python3 -c '
+import json, os, re, sys
+model = os.environ["IOS_SIMULATOR_MODEL"]
+best, names = None, set()
 for runtime, entries in json.load(sys.stdin)["devices"].items():
     match = re.search(r"iOS-(\d+)-(\d+)", runtime)
     if not match:
         continue
+    version = (int(match[1]), int(match[2]))
     for device in entries:
-        if device["name"].startswith("iPhone"):
-            best = max(best or ((0, 0), ""), ((int(match[1]), int(match[2])), device["udid"]))
+        names.add(device["name"])
+        if device["name"] == model:
+            best = max(best or (version, ""), (version, device["udid"]))
 if not best:
-    sys.exit("No available iPhone simulator; install an iOS simulator runtime in Xcode.")
+    sys.exit("No available %s simulator (have: %s); add one in Xcode or set IOS_SIMULATOR_MODEL." % (model, ", ".join(sorted(names)) or "none"))
 print(best[1])
 ')"
 fi
@@ -76,8 +81,12 @@ if [[ -z "$app" ]]; then
 fi
 
 # A clean install: the app keeps its preferences between launches, and a run
-# that changed them would start every later run elsewhere.
-xcrun simctl uninstall "$device" "$bundle_id" 2>/dev/null || true
+# that changed them would start every later run elsewhere. Another build of the
+# app (com.qiaoborui.ledger.mobile, which the XCUITest and older builds install)
+# also claims ledger:// links and would take the ones the tests open.
+for other in "$bundle_id" com.qiaoborui.ledger.mobile; do
+  xcrun simctl uninstall "$device" "$other" 2>/dev/null || true
+done
 xcrun simctl install "$device" "$app"
 
 cd "$e2e_dir"
