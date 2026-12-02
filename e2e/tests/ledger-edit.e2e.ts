@@ -167,8 +167,10 @@ test('compact tab bar can add, reorder and open a destination', async ({ device,
   }
   expect(await top(accounts)).toBeLessThan(await top(transactions));
 
+  // Scroll down the middle: the reorder handles sit at the right edge, and a
+  // drag that starts on one moves a row instead of the list.
   const addIncomeExpense = screen.getByTestId('compact-tab-add-incomeExpense');
-  await swipeUntilVisible(screen, addIncomeExpense, 'up', 5);
+  await swipeUntilVisible(screen, addIncomeExpense, 'up', 5, '50%');
   await addIncomeExpense.tap();
   await expect(screen.getByText('已显示 3/3').first()).toBeVisible({ timeout: 3_000 });
   await screen.getByTestId('compact-tab-save').tap();
@@ -194,7 +196,7 @@ test('compact tab bar can add, reorder and open a destination', async ({ device,
   await screen.getByTestId('settings-compact-tabs').tap();
   await expect(screen.getByText('底部标签栏').first()).toBeVisible({ timeout: 5_000 });
   const reset = screen.getByTestId('compact-tab-reset');
-  await swipeUntilVisible(screen, reset, 'up', 5);
+  await swipeUntilVisible(screen, reset, 'up', 5, '50%');
   await reset.tap();
   await expect(screen.getByText('已显示 3/3').first()).toBeVisible({ timeout: 5_000 });
   await screen.getByTestId('compact-tab-save').tap();

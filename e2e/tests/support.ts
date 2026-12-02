@@ -33,12 +33,14 @@ export async function tapTab(screen: Screen, name: string) {
 }
 
 /** Swipes until `locator` is on screen, at most `tries` times. */
-export async function swipeUntilVisible(screen: Screen, locator: Locator, direction: 'up' | 'down', tries = 4) {
-  // A drag along the middle of the screen: a direction-only swipe is too short
-  // to move some lists, and one that starts on a chart is taken by the chart.
+export async function swipeUntilVisible(screen: Screen, locator: Locator, direction: 'up' | 'down', tries = 4,
+  x: `${number}%` = '90%') {
+  // A long drag: a direction-only swipe is too short to move some lists. It
+  // runs near the right edge by default because one that starts on a chart is
+  // taken by the chart; a list with reorder handles there passes another `x`.
   const [from, to] = (direction === 'up' ? ['75%', '30%'] : ['30%', '75%']) as `${number}%`[];
   for (let i = 0; i < tries && !(await locator.isVisible()); i++) {
-    await screen.swipe({ from: { x: '90%', y: from }, to: { x: '90%', y: to }, duration: 250 });
+    await screen.swipe({ from: { x, y: from }, to: { x, y: to }, duration: 250 });
   }
 }
 
@@ -130,14 +132,15 @@ export async function openAppLink(device: { openLink(url: string): Promise<void>
 
 /**
  * Cancels an "在“Ledger”中打开？" alert an earlier test left up: it outlives
- * the app's relaunch. Every test file runs it before each test. Before the
- * run's first launch there is no session to look through, and no earlier test
- * to have left one, so that case passes.
+ * the app's relaunch. Every test file runs it before each test. With no
+ * session yet (the run's first launch) or no app running (an earlier test's
+ * app quit) there is nothing to read; the test's own launch follows, so pass
+ * rather than fail every later test for an earlier one's crash.
  */
 export async function dismissOpenInAlert(screen: Screen) {
   const alert = openInAlert(screen);
   const shown = () => alert.isVisible().catch((error: unknown) => {
-    if (String(error).includes('No active session')) return false;
+    if (/No active session|is not running/.test(String(error))) return false;
     throw error;
   });
   for (let i = 0; i < 3 && (await shown()); i++) {
