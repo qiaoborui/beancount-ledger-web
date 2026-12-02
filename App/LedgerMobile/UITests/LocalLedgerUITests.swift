@@ -486,9 +486,14 @@ final class LocalLedgerUITests: XCTestCase {
         app.buttons["transaction-tag-selection"].tap()
         let selected = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'transaction-select-row-'")).firstMatch
         XCTAssertTrue(selected.waitForExistence(timeout: 5)); selected.tap()
-        app.buttons["transaction-batch-share"].press(forDuration: 1)
+        // Press the share button's centre, not the element: the closed tab
+        // menus stay in the accessibility tree as 50x10pt rows just above the
+        // bar, one over this button's centre, so an element press lands on
+        // another point and the long-press menu never opens (CALL-19).
+        app.buttons["transaction-batch-share"]
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
         let exportMenu = app.buttons["导出完整文字文件"].firstMatch
-        XCTAssertTrue(exportMenu.waitForExistence(timeout: 5)); exportMenu.tap()
+        XCTAssertTrue(exportMenu.waitForExistence(timeout: 5), app.debugDescription); exportMenu.tap()
         let exportShare = app.buttons["transaction-text-export-share"]
         XCTAssertTrue(exportShare.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '共 1 笔'")).firstMatch.exists)
