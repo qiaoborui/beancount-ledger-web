@@ -102,3 +102,17 @@ export const tabBar = (screen: Screen): Locator =>
 /** A page's back control: the system back button or the app's own header button. */
 export const backButton = (screen: Screen): Locator =>
   screen.getByTestId('BackButton').or(screen.getByRole('button', '返回上一页')).first();
+
+/**
+ * Opens a `ledger://` link in the running app. The simulator asks
+ * "在“Ledger”中打开？" for a link the app did not open itself; answer it.
+ */
+export async function openAppLink(device: { openLink(url: string): Promise<void> }, screen: Screen, url: string) {
+  await device.openLink(url);
+  const open = screen.getByRole('button', '打开');
+  const asked = await expect(open).toBeVisible({ timeout: 3_000 }).then(() => true, () => false);
+  if (asked) {
+    await open.tap();
+    await expect(open).toHaveCount(0);
+  }
+}
