@@ -111,6 +111,9 @@ test('latest overview comparisons and management date scope', async ({ app, scre
   await expect(screen.getByText('支出 · 比较口径')).toBeVisible();
   await expect(screen.getByText('变化金额').first()).toBeVisible();
   await screen.getByRole('button', '完成').tap();
+  // The sheet is the app's only readable window while it closes; wait for it
+  // to go before tapping the tab bar, or the tap lands in its dismissal.
+  await expect(screen.getByText('支出 · 比较口径')).toHaveCount(0, { timeout: 4_000 });
   await tapTab(screen, '更多');
   await expect(screen.getByTestId('more-list')).toBeVisible();
   await expect(date(screen)).toBeHidden();

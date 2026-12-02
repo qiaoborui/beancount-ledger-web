@@ -335,7 +335,10 @@ test('import commit keeps the edits after a failed write and confirms a lost res
   await commit.tap();
   const confirmTitle = screen.getByText('确认写入账本？').first();
   await expect(confirmTitle).toBeVisible({ timeout: 3_000 });
-  const confirm = screen.getByRole('group', '确认写入账本？').getByRole('button', '写入 2 条交易');
+  // iOS reports a UIAlertController as `alert` on some simulator runtimes and
+  // as `group` on others; accept either so the same test runs on both.
+  const confirm = screen.getByRole('alert', '确认写入账本？').or(screen.getByRole('group', '确认写入账本？'))
+    .getByRole('button', '写入 2 条交易');
   await confirm.tap();
   // The first write fails: the button shows it is working, the entries lock,
   // then an error leaves the edits in place.
@@ -539,12 +542,12 @@ test('a time range refresh keeps the detail content visible', async ({ device, s
   await expect(screen.getByText('时间范围').first()).toBeVisible({ timeout: 3_000 });
   await screen.getByRole('tab', '本季度').tap();
   await screen.getByTestId('apply-time-range').tap();
-  // The page keeps its content while the new period loads. The closing sheet can
-  // cover it for a moment, so check that it stays in the tree, as XCUITest's
-  // `exists` did, rather than that nothing covers it.
-  const until = Date.now() + 1_000;
-  while (Date.now() < until) {
-    expect(await content.count()).toBeGreaterThan(0);
-  }
+  // While the picker's sheet closes, iOS lists only the sheet's window, so the
+  // page below cannot be read (XCUITest's `exists` saw both windows). Wait for
+  // the new period, then check the page came back with its report instead of a
+  // loading placeholder: `load` keeps the cached report while it refetches.
+  await expect(screen.getByRole('button', /^选择时间范围，当前为2026年第3季度/).first())
+    .toBeVisible({ timeout: 4_000 });
   await expect(content).toBeVisible({ timeout: 3_000 });
+  await expect(screen.getByText(/^正在整理收支分析数据$/)).toHaveCount(0);
 });
