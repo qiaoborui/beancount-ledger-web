@@ -135,18 +135,27 @@ newest release tag from step 2 and let `.github/scripts/agent-risk.py` judge wha
 merged after it touched:
 
 ```bash
-prev=v1.4.3                                   # the newest release tag from step 2
-since="$(git log -1 --format=%cI "$prev")"
-gh pr list --state merged --base main --limit 200 --json number,mergedAt \
-  --jq --arg since "$since" '.[] | select(.mergedAt > $since) | .number' |
-  while read -r n; do gh pr diff "$n" --name-only; done |
-  python3 .github/scripts/agent-risk.py |
-  grep -E ': (CI, its scripts and baselines|release|release packaging|release publishing|release stamping|signing|entitlements|build settings|app version, targets and signing)$'
+prev=v1.4.3                    # the newest release tag from step 2
+since="$(git log -1 --format=%ct "$prev")"
+prs="$(gh pr list --state merged --base main --limit 200 --json number,mergedAt)" ||
+  { echo "error: cannot list merged PRs" >&2; exit 1; }
+numbers="$(jq -r --argjson since "$since" \
+  '.[] | select((.mergedAt | fromdateiso8601) > $since) | .number' <<<"$prs")" ||
+  { echo "error: cannot filter merged PRs" >&2; exit 1; }
+echo "PRs merged since $prev: $(printf '%s\n' "$numbers" | grep -c . || true)"
+files="$(while read -r n; do
+  [ -z "$n" ] || gh pr diff "$n" --name-only || exit 1
+done <<<"$numbers")" || { echo "error: cannot read merged PR diffs" >&2; exit 1; }
+flagged="$(printf '%s\n' "$files" | python3 .github/scripts/agent-risk.py || true)"
+blocked="$(printf '%s\n' "$flagged" |
+  grep -E ': (CI, its scripts and baselines|release|release packaging|release publishing|release stamping|signing|entitlements|build settings|app version, targets and signing)$')" || true
+[ -n "$blocked" ] && printf '%s\n' "$blocked" || echo "clear: no release, signing or workflow change since $prev"
 ```
 
-Empty output clears this condition; raise `--limit` when a line releases less often than that.
-Anything it prints means a merged PR touched how the app is built, signed or shipped since the
-last tag.
+The listing, the `jq` filter and every `gh pr diff` abort with an `error:` and a non-zero
+status when they fail, so a failed lookup can never read as clear. `clear` means the condition
+holds; any path printed above it blocks the release. Raise `--limit` when a line releases less
+often than 200 PRs.
 
 ### 5. Tag and push
 
