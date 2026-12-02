@@ -11,10 +11,12 @@ export const launchArguments = (contentSize: string) => ['--safe-preview', '-App
 
 /**
  * A tab of the compact tab bar by its name: the system bar's tab on a server
- * ledger, the icon bar's `ledger-tab-<name>` button on a local one.
+ * ledger, the icon bar's `ledger-tab-<name>` button on a local one. The search
+ * page's scope bar has tabs of the same names (流水, 账户) above the tab bar,
+ * so the last match is the bar's.
  */
 export const tabLocator = (screen: Screen, name: string): Locator =>
-  screen.getByRole('tab', name).or(screen.getByTestId(`ledger-tab-${name}`));
+  screen.getByRole('tab', name).or(screen.getByTestId(`ledger-tab-${name}`)).last();
 
 /**
  * Taps a tab. On iOS 26 the system bar minimizes while content scrolls,
@@ -99,9 +101,10 @@ export async function dismissSheet(screen: Screen, button: string, title: string
 export const tabBar = (screen: Screen): Locator =>
   screen.getByRole('tablist').or(screen.getByTestId(/^ledger-tab-(?!menu-)/)).first();
 
-/** A page's back control: the system back button or the app's own header button. */
+/** A page's back control: the system back button (with or without its ID) or the app's own header button. */
 export const backButton = (screen: Screen): Locator =>
-  screen.getByTestId('BackButton').or(screen.getByRole('button', '返回上一页')).first();
+  screen.getByTestId('BackButton').or(screen.getByRole('button', '返回上一页'))
+    .or(screen.getByRole('button', '返回')).first();
 
 /**
  * Opens a `ledger://` link in the running app. The simulator asks
