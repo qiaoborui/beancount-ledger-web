@@ -17,9 +17,11 @@ release, publish to SideStore. The rules behind it are in the "iOS App Version" 
 `AGENTS.md`; this file is the step-by-step runbook.
 
 Pushing a release tag **publishes immediately**: the IPA becomes publicly downloadable and
-every phone with the SideStore source sees the update. Do it only when the maintainer has
-asked for this release, and show them the version and notes before pushing. A pushed tag uses
-up its version even if the run fails, because tags are never moved or deleted.
+every phone with the SideStore source sees the update. Do it only when the maintainer asked
+for this release or a scheduled release run decided the batch is ready, and do it in the same
+run: when the two conditions in step 4 hold, push the tag without waiting for anyone. A
+pushed tag uses up its version even if the run fails, because tags are never moved or
+deleted.
 
 ## How a release works
 
@@ -51,9 +53,9 @@ git fetch origin main --tags
 git log --oneline -1 origin/main
 ```
 
-Release from `origin/main` only; never tag a feature branch or an unmerged commit. CI runs on
-pull requests only, so check the PRs merged since the last release with `gh pr checks <number>`
-rather than `gh run list --branch main`.
+Release from `origin/main` only; never tag a feature branch or an unmerged commit. Each merged
+pull request carries its own `Gate` result, so read the PRs merged since the last release with
+`gh pr checks <number>`; a run filtered by branch alone does not say which commit passed.
 
 ### 2. Choose the version
 
@@ -105,9 +107,57 @@ Write the notes file outside the repository, for example `/tmp/notes-1.4.4.md`:
 - The "Read release notes from the tag" step fails when there is no text between the title line
   and the first `---` (or the end of the message).
 
-Show the version and notes to the maintainer and wait for their go-ahead.
+Keep the notes file; step 4 decides whether this release may ship without the maintainer.
 
-### 4. Tag and push
+### 4. Check the release conditions
+
+A release needs no confirmation when both conditions hold. If either fails, do not push the
+tag: post the version and the notes in the issue that asked for the release, @ the maintainer,
+and stop.
+
+**The `main` commit to tag has a green `Gate`.** A pull-request check tested that PR's tree,
+not `main`, so use a `ci.yml` run whose head SHA is the commit. The pre-release manual run from
+Validation in `AGENTS.md` is that run; a green nightly run on `main` counts too:
+
+```bash
+sha="$(git rev-parse origin/main)"
+gh workflow run ci.yml --ref main -f ui_tests=true -f ui_tests_only="smoke"
+gh run list --workflow ci.yml --commit "$sha" --json databaseId,conclusion
+# repeat the list until the dispatched run appears, then:
+gh run watch <run-id> --exit-status
+```
+
+The run's head SHA must be `$sha`, and the run must end green: `Gate` is its last job and fails
+the whole run. If `origin/main` moved after the run started, start over on the new commit.
+
+**No PR merged since the previous tag changed release, signing or workflow paths.** Take the
+newest release tag from step 2 and let `.github/scripts/agent-risk.py` judge what each PR
+merged after it touched:
+
+```bash
+prev=v1.4.3                    # the newest release tag from step 2
+since="$(git log -1 --format=%ct "$prev")"
+prs="$(gh pr list --state merged --base main --limit 200 --json number,mergedAt)" ||
+  { echo "error: cannot list merged PRs" >&2; exit 1; }
+numbers="$(jq -r --argjson since "$since" \
+  '.[] | select((.mergedAt | fromdateiso8601) > $since) | .number' <<<"$prs")" ||
+  { echo "error: cannot filter merged PRs" >&2; exit 1; }
+echo "PRs merged since $prev: $(printf '%s\n' "$numbers" | grep -c . || true)"
+files="$(while read -r n; do
+  [ -z "$n" ] || gh pr diff "$n" --name-only || exit 1
+done <<<"$numbers")" || { echo "error: cannot read merged PR diffs" >&2; exit 1; }
+flagged="$(printf '%s\n' "$files" | python3 .github/scripts/agent-risk.py || true)"
+blocked="$(printf '%s\n' "$flagged" |
+  grep -E ': (CI, its scripts and baselines|release|release packaging|release publishing|release stamping|signing|entitlements|build settings|app version, targets and signing)$')" || true
+[ -n "$blocked" ] && printf '%s\n' "$blocked" || echo "clear: no release, signing or workflow change since $prev"
+```
+
+The listing, the `jq` filter and every `gh pr diff` abort with an `error:` and a non-zero
+status when they fail, so a failed lookup can never read as clear. `clear` means the condition
+holds; any path printed above it blocks the release. Raise `--limit` when a line releases less
+often than 200 PRs.
+
+### 5. Tag and push
 
 ```bash
 sha="$(git rev-parse origin/main)"
@@ -127,7 +177,7 @@ bash /tmp/ledger-v144/scripts/ios-release-version.sh /tmp/ledger-v144
 git worktree remove /tmp/ledger-v144
 ```
 
-### 5. Watch the run
+### 6. Watch the run
 
 ```bash
 gh run list --workflow ios-release.yml --branch v1.4.4 --limit 1   # repeat until it appears
@@ -138,7 +188,7 @@ A run takes about 5 minutes (v1.4.3: about 4.5 minutes, Build about 3); the job 
 Steps: Check trigger, Check out the tag, Check out release tools, Read release notes from the
 tag, Build, Verify (always skipped: no `verify-command` is configured), Inspect IPA, Publish.
 
-### 6. Verify what was published
+### 7. Verify what was published
 
 ```bash
 gh release view v1.4.4 -R qiaoborui/beancount-ledger-releases --json assets -q '.assets[].name'
@@ -219,5 +269,5 @@ a workflow run partly published; rerun the workflow for that. It uploads only th
 - Never reuse a version or lower a build number.
 - Never edit `project.yml` versions, or open a version-bump or "record build" PR, for a release.
 - Never edit `sidestore/source.json` or releases in the releases repository by hand.
-- Never push a tag the maintainer has not approved, and never put private ledger data in the
-  notes.
+- Never push a tag while a release condition in step 4 fails, and never put private ledger
+  data in the notes.
