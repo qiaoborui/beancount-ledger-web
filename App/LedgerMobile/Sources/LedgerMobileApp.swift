@@ -14,6 +14,9 @@ struct LedgerMobileApp: App {
     @ObservedObject private var colorThemes = LedgerColorThemeStore.shared
 
     init() {
+        // Before anything reads the environment: `--env KEY=VALUE` from an
+        // e2e test launch (debug simulator builds only).
+        UITestLaunchEnvironment.apply()
         // As early as possible: a crash during launch or the first ledger read
         // then still has the launch breadcrumb and the version in its report.
         LedgerCrashLog.shared.install()

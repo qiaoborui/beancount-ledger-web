@@ -68,7 +68,7 @@ export async function tapMenuItem(item: Locator) {
  * row half under the bar is visible, but a tap at its centre lands on the bar.
  */
 export async function scrollClearOfTabBar(screen: Screen, locator: Locator, tries = 5) {
-  const bar = screen.getByRole('tablist').or(screen.getByTestId('ledger-icon-tab-bar')).first();
+  const bar = tabBar(screen);
   for (let i = 0; i <= tries; i++) {
     if (await locator.isVisible()) {
       const box = (await locator.boundingBox())!;
@@ -90,3 +90,15 @@ export async function dismissSheet(screen: Screen, button: string, title: string
   }
   await expect(screen.getByText(title)).toBeHidden();
 }
+
+/**
+ * The bottom bar of either kind: the system tab bar, or the local ledger's
+ * icon bar, whose container is not in e2e's tree, so one of its buttons
+ * (`ledger-tab-<name>`, not a `ledger-tab-menu-` row) stands for its top edge.
+ */
+export const tabBar = (screen: Screen): Locator =>
+  screen.getByRole('tablist').or(screen.getByTestId(/^ledger-tab-(?!menu-)/)).first();
+
+/** A page's back control: the system back button or the app's own header button. */
+export const backButton = (screen: Screen): Locator =>
+  screen.getByTestId('BackButton').or(screen.getByRole('button', '返回上一页')).first();
