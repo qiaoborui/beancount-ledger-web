@@ -2707,6 +2707,13 @@ final class LedgerAgentConversation: ObservableObject {
                                             compacted: turn.response.compacted || liveDraft?.compacted == true,
                                             settings: turn.settingsChange)
             messages.append(answer)
+            // The model wrote parts the screen could not draw; the next turn
+            // has to know, or it writes the same shape again.
+            let dropped = LedgerAgentReplyText.renderWarnings(reply)
+            if !dropped.isEmpty {
+                let hint = String(localized: "（系统提示：上一轮回复里有 \(dropped.count) 处没能画出来：\(dropped.joined(separator: "、"))。这些位置用户只看到原始 JSON 或被省略；对照 ledger-visuals 的写法修正，以后不要再这样写。）")
+                note = note.map { $0 + "\n" + hint } ?? hint
+            }
             if let usage = turn.response.usage, usage.fraction != nil { self.usage = usage }
             phase = .idle
             resumes = 0
@@ -3085,22 +3092,83 @@ enum LedgerAgentReplyText {
         LedgerAgentSegmentCache.shared.segments(text, ending) { parse(text, ending: ending) }
     }
 
-    private static func parse(_ text: String, ending: Ending) -> [Segment] {
-        var segments: [Segment] = []
+    /// A reply's text cut at its fences: the prose between them and the code
+    /// of each fence, in the order written.
+    private enum Part {
+        case prose(String)
+        /// `language` is the rest of the opening line as the model wrote it;
+        /// `closed` is false for a fence the text ends inside.
+        case fence(language: String, code: String, closed: Bool)
+    }
+
+    /// Cuts `text` at its ``` fences. A line starting with three backticks
+    /// opens a fence and names it with the rest of the line; the next such
+    /// line closes it. `parse` and `renderWarnings` both read replies through
+    /// this, so a warning names exactly what the screen left undrawn.
+    private static func parts(_ text: String) -> [Part] {
+        var parts: [Part] = []
         var lines: [Substring] = []
         var inCode = false
         var language = ""
-        func closed(_ code: String) -> Segment {
+        func flush(closed: Bool) {
+            if inCode {
+                parts.append(.fence(language: language, code: lines.joined(separator: "\n"), closed: closed))
+            } else if !lines.isEmpty {
+                parts.append(.prose(lines.joined(separator: "\n")))
+            }
+            lines = []
+        }
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") {
+                flush(closed: true)
+                inCode.toggle()
+                language = inCode ? trimmed.dropFirst(3).trimmingCharacters(in: .whitespaces).lowercased() : ""
+            } else {
+                lines.append(line)
+            }
+        }
+        flush(closed: false)
+        return parts
+    }
+
+    /// The code of each fence of `language` in `text`, in the order written,
+    /// including one `text` ends inside: a finished reply shows that one as
+    /// code too.
+    static func fences(_ text: String, language: String) -> [String] {
+        parts(text).compactMap { part in
+            guard case let .fence(found, code, _) = part, found == language else { return nil }
+            return code
+        }
+    }
+
+    /// The parts of a finished reply the screen could not draw, one line per
+    /// part, such as "第 2 个 visual：blocks.3 (chart)": the next turn can fix
+    /// the shape instead of repeating it.
+    static func renderWarnings(_ text: String) -> [String] {
+        ["visual", "artifact"].flatMap { language in
+            fences(text, language: language).enumerated().flatMap { index, code in
+                LedgerAgentVisual.drops(json: code).map { "第 \(index + 1) 个 \(language)：\($0)" }
+            }
+        }
+    }
+
+    private static func parse(_ text: String, ending: Ending) -> [Segment] {
+        var segments: [Segment] = []
+        func closed(_ language: String, _ code: String) -> Segment {
             if language == "chart", let chart = LedgerAgentChart(json: code) { return .chart(chart) }
             if language == "visual", let visual = LedgerAgentVisual(json: code, logging: true) { return .visual(visual) }
             if language == "artifact", let artifact = LedgerAgentArtifactSpec(json: code, logging: true) { return .artifact(artifact) }
             if language == "artifact-html", let artifact = LedgerAgentArtifactSpec(html: code) { return .artifact(artifact) }
             return .code(code)
         }
-        func unclosed(_ code: String) -> [Segment] {
+        func lines(_ code: String) -> [Substring] {
+            code.split(separator: "\n", omittingEmptySubsequences: false)
+        }
+        func unclosed(_ language: String, _ code: String) -> [Segment] {
             switch (ending, language) {
             case (.finished, _):
-                return [closed(code)]
+                return [closed(language, code)]
             case (.streaming, "chart"):
                 return [LedgerAgentChart(json: code).map(Segment.chart) ?? .drawing(title: LedgerAgentVisual.partial(json: code).title)]
             case (.streaming, "visual"):
@@ -3124,35 +3192,26 @@ enum LedgerAgentReplyText {
                 // A stopped artifact is never saved; what it finished is
                 // drawn in the reply like a visual.
                 if let visual = LedgerAgentVisual.partial(json: code).visual { return [.visual(visual)] }
-                return language == "artifact" ? [] : blocks(lines)
+                return language == "artifact" ? [] : blocks(lines(code))
             case (.stopped, _):
-                return blocks(lines)
+                return blocks(lines(code))
             }
         }
-        func flush(unclosed isOpen: Bool = false) {
-            if inCode {
-                let code = lines.joined(separator: "\n")
-                segments.append(contentsOf: isOpen ? unclosed(code) : [closed(code)])
-            } else {
-                segments.append(contentsOf: blocks(lines))
-            }
-            lines = []
-        }
-        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") {
-                flush()
-                inCode.toggle()
-                language = inCode ? trimmed.dropFirst(3).trimmingCharacters(in: .whitespaces).lowercased() : ""
-            } else {
-                lines.append(line)
+        var endsInProse = false
+        for part in parts(text) {
+            switch part {
+            case let .prose(chunk):
+                segments.append(contentsOf: blocks(lines(chunk)))
+                endsInProse = true
+            case let .fence(language, code, isClosed):
+                segments.append(contentsOf: isClosed ? [closed(language, code)] : unclosed(language, code))
+                endsInProse = false
             }
         }
-        flush(unclosed: true)
         // Mid-stream, an inline mark opened but not yet closed would show
         // as a bare `**` or backtick and then snap into bold or code when
         // its partner arrives; the tail is drawn as if it had.
-        if ending == .streaming, !inCode, let last = segments.last {
+        if ending == .streaming, endsInProse, let last = segments.last {
             segments[segments.count - 1] = closingTail(last)
         }
         return segments
