@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -95,6 +96,9 @@ func (degModuleImportEngine) Generate(ctx context.Context, s *Server, input impo
 
 func loadDEGModuleConfig(ctx context.Context, s *Server, providerConfig importProviderConfig) (*degconfig.Config, error) {
 	raw, err := s.readLedgerFileContent(ctx, providerConfig.Config)
+	if errors.Is(err, errImportNeedsAccount) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, fmt.Errorf("读取 DEG 配置失败 %s: %w", providerConfig.Config, err)
 	}

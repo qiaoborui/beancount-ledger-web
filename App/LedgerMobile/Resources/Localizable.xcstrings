@@ -20027,6 +20027,16 @@
         }
       }
     },
+    "账本里还没有可用的资金账户，请先在「账户」中添加" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ledger has no account to pay from yet. Add one under Accounts first."
+          }
+        }
+      }
+    },
     "账本页面" : {
       "localizations" : {
         "en" : {

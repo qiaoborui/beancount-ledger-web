@@ -104,6 +104,24 @@ final class CookieFastTransactionEditorTests: XCTestCase {
         XCTAssertEqual(TransactionEditorView.defaultCurrency(valuation: nil, commodities: ["AAPL"]), "CNY")
     }
 
+    func testDefaultAccountsComeFromTheLedgerAndStayEmptyWithoutOne() {
+        // An empty ledger gets no made-up account; save() asks for one instead.
+        XCTAssertEqual(TransactionEditorView.defaultFundingAccount([]), "")
+        XCTAssertEqual(TransactionEditorView.defaultTransferTarget([], source: ""), "")
+        // A ledger with only custom accounts uses them.
+        let custom = ["Assets:Demo:Checking", "Assets:Demo:Savings"]
+        XCTAssertEqual(TransactionEditorView.defaultFundingAccount(custom), "Assets:Demo:Checking")
+        XCTAssertEqual(
+            TransactionEditorView.defaultTransferTarget(custom, source: "Assets:Demo:Checking"),
+            "Assets:Demo:Savings"
+        )
+        // Existing ledgers keep preferring a payment account.
+        XCTAssertEqual(
+            TransactionEditorView.defaultFundingAccount(["Assets:Cash", "Assets:CN:Bank:CMB"]),
+            "Assets:CN:Bank:CMB"
+        )
+    }
+
     func testPendingExpressionIsEvaluatedBeforeLeavingTheKeypad() {
         var calc = CookieKeypadCalculator()
         for key in ["5", "0"] { calc.appendDigit(key) }
