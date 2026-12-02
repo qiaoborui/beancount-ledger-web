@@ -210,10 +210,18 @@ test('import preview final row stays above the commit surface', async ({ device,
   await expect(screen.getByText('编辑交易').first()).toBeVisible({ timeout: 3_000 });
 });
 
-test('import preview selection and commit flow', async ({ device, screen }) => {
+/** The import preview of the safe import flow, with the given failures. */
+async function openImportPreview(device: Device, screen: Screen) {
   await launch(device, screen, ['--safe-import-flow', '--safe-import-block-index-baseline', '--safe-import-observe-commit',
     '--safe-import-fail-first-commit', '--safe-import-lose-success-response']);
   await openImports(screen);
+}
+
+const importCommit = (screen: Screen) => screen.getByTestId('import-commit');
+const importEdit = (screen: Screen) => screen.getByTestId('import-entry-edit-safe-import-1');
+
+test('import preview options, selection and batch tags', async ({ device, screen }) => {
+  await openImportPreview(device, screen);
 
   // Picking the file parses it straight away; channel options are under 解析选项.
   await screen.getByTestId('import-parse-options').tap();
@@ -225,7 +233,7 @@ test('import preview selection and commit flow', async ({ device, screen }) => {
   await screen.getByRole('button', '取消').first().tap();
   await expect(screen.getByTestId('import-provider-menu')).toHaveCount(0, { timeout: 3_000 });
 
-  const commit = screen.getByTestId('import-commit');
+  const commit = importCommit(screen);
   await expect(commit).toHaveAccessibleName('写入 2 条交易', { timeout: 3_000 });
   await expect(screen.getByTestId('import-preview-summary').first()).toBeAttached({ timeout: 3_000 });
   const toggle = screen.getByTestId('import-entry-toggle-safe-import-1');
@@ -253,7 +261,21 @@ test('import preview selection and commit flow', async ({ device, screen }) => {
   await expect(screen.getByText('批量修改')).toHaveCount(0, { timeout: 3_000 });
   await expect(screen.getByText('#dining #learning').first()).toBeVisible({ timeout: 3_000 });
 
-  const edit = screen.getByTestId('import-entry-edit-safe-import-1');
+  // The batch's tags join the entry's own.
+  const edit = importEdit(screen);
+  await revealAboveImportActions(screen, edit);
+  await edit.tap();
+  await expect(screen.getByText('编辑交易').first()).toBeVisible({ timeout: 3_000 });
+  const tags = screen.getByTestId('import-edit-tags');
+  await revealAboveEditorBar(device, screen, tags);
+  await expect(tags).toHaveValue('dining learning travel');
+});
+
+test('import preview edits are kept when the entry reopens', async ({ device, screen }) => {
+  await openImportPreview(device, screen);
+  await expect(importCommit(screen)).toHaveAccessibleName('写入 2 条交易', { timeout: 5_000 });
+
+  const edit = importEdit(screen);
   await revealAboveImportActions(screen, edit);
   await edit.tap();
   await expect(screen.getByText('编辑交易').first()).toBeVisible({ timeout: 3_000 });
@@ -269,7 +291,6 @@ test('import preview selection and commit flow', async ({ device, screen }) => {
   await replaceText(amount, '368.50');
   await keyboardDone.tap();
   await revealAboveEditorBar(device, screen, tags);
-  await expect(tags).toHaveValue('dining learning travel');
   await replaceText(tags, 'learning travel personal');
   await keyboardDone.tap();
   await expect(tags).toHaveValue('learning travel personal');
@@ -292,6 +313,21 @@ test('import preview selection and commit flow', async ({ device, screen }) => {
   await expect(posting).toBeAttached();
   await expect(screen.getByText('368.50 CNY').first()).toBeAttached();
   await screen.getByRole('button', '取消').first().tap();
+  await expect(reviewTitle(screen)).toBeVisible({ timeout: 3_000 });
+});
+
+test('import commit keeps the edits after a failed write and confirms a lost response', async ({ device, screen }) => {
+  await openImportPreview(device, screen);
+  const commit = importCommit(screen);
+  await expect(commit).toHaveAccessibleName('写入 2 条交易', { timeout: 5_000 });
+  const edit = importEdit(screen);
+  await revealAboveImportActions(screen, edit);
+  await edit.tap();
+  await expect(screen.getByText('编辑交易').first()).toBeVisible({ timeout: 3_000 });
+  await replaceText(screen.getByTestId('import-edit-payee'), '新城市书房');
+  await screen.getByTestId('import-edit-keyboard-done').tap();
+  await screen.getByTestId('import-edit-save').tap();
+  await expect(screen.getByText('编辑交易')).toHaveCount(0, { timeout: 3_000 });
   await expect(reviewTitle(screen)).toBeVisible({ timeout: 3_000 });
 
   await commit.tap();
