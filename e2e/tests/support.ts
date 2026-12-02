@@ -1,5 +1,6 @@
 // Shared by the tests: what App/LedgerMobile/UITests/UITestTabBar.swift does
 // for the XCUITest suite.
+import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 
 export const BUNDLE = 'com.qiaoborui.ledger';
@@ -31,5 +32,61 @@ export async function tapTab(screen: Screen, name: string) {
 
 /** Swipes until `locator` is on screen, at most `tries` times. */
 export async function swipeUntilVisible(screen: Screen, locator: Locator, direction: 'up' | 'down', tries = 4) {
-  for (let i = 0; i < tries && !(await locator.isVisible()); i++) await screen.swipe({ direction });
+  // A drag along the middle of the screen: a direction-only swipe is too short
+  // to move some lists, and one that starts on a chart is taken by the chart.
+  const [from, to] = (direction === 'up' ? ['75%', '30%'] : ['30%', '75%']) as `${number}%`[];
+  for (let i = 0; i < tries && !(await locator.isVisible()); i++) {
+    await screen.swipe({ from: { x: '90%', y: from }, to: { x: '90%', y: to }, duration: 250 });
+  }
+}
+
+/**
+ * One date header, level with the sync button, at least 44pt tall: what the
+ * XCUITest classes check as `assertHeader`.
+ */
+export async function assertDateHeader(screen: Screen) {
+  const date = screen.getByTestId('navigation-time-range');
+  await expect(date).toHaveCount(1);
+  const d = (await date.boundingBox())!;
+  const s = (await screen.getByTestId('ledger-sync-status').boundingBox())!;
+  expect(Math.abs(d.y + d.height / 2 - (s.y + s.height / 2))).toBeLessThanOrEqual(2);
+  expect(d.height).toBeGreaterThanOrEqual(44);
+}
+
+/**
+ * Taps a popover menu item near its lower edge: iOS 26 draws the popover's
+ * pointer over the first item's upper half and swallows a tap at its centre.
+ */
+export async function tapMenuItem(item: Locator) {
+  await expect(item).toBeVisible();
+  const box = (await item.boundingBox())!;
+  await item.tap({ position: { x: box.width / 2, y: box.height * 0.85 } });
+}
+
+/**
+ * Swipes until `locator` is on screen and wholly above the bottom tab bar: a
+ * row half under the bar is visible, but a tap at its centre lands on the bar.
+ */
+export async function scrollClearOfTabBar(screen: Screen, locator: Locator, tries = 5) {
+  const bar = screen.getByRole('tablist').or(screen.getByTestId('ledger-icon-tab-bar')).first();
+  for (let i = 0; i <= tries; i++) {
+    if (await locator.isVisible()) {
+      const box = (await locator.boundingBox())!;
+      const barBox = (await bar.isVisible()) ? await bar.boundingBox() : null;
+      if (!barBox || box.y + box.height <= barBox.y) return;
+    }
+    if (i < tries) await screen.swipe({ from: { x: '90%', y: '70%' }, to: { x: '90%', y: '40%' }, duration: 250 });
+  }
+}
+
+/** Taps a sheet's button and waits for the sheet's title to go, tapping again if the first tap was lost. */
+export async function dismissSheet(screen: Screen, button: string, title: string) {
+  for (let i = 0; i < 3; i++) {
+    await screen.getByRole('button', button).first().tap();
+    try {
+      await expect(screen.getByText(title)).toBeHidden({ timeout: 2_000 });
+      return;
+    } catch {}
+  }
+  await expect(screen.getByText(title)).toBeHidden();
 }
