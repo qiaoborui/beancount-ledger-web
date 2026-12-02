@@ -4696,15 +4696,14 @@ struct CookieFastTransactionEditorBody: View {
             assetAccount = remembered
         }
         if assetAccount.isEmpty {
-            assetAccount = assetAccounts.first(where: { $0.account.contains("Wechat") || $0.account.contains("Alipay") || $0.account.contains("Bank") })?.account
-                ?? assetAccounts.first?.account ?? "Assets:CN:Bank:Checking"
+            assetAccount = TransactionEditorView.defaultFundingAccount(assetAccounts.map(\.account))
         }
         if transferSourceAccount.isEmpty {
             transferSourceAccount = assetAccount
         }
         if transferTargetAccount.isEmpty || transferTargetAccount == transferSourceAccount {
-            transferTargetAccount = assetAccounts.first(where: { $0.account != transferSourceAccount })?.account
-                ?? assetAccounts.last?.account ?? "Assets:CN:Wechat:Balance"
+            transferTargetAccount = TransactionEditorView.defaultTransferTarget(
+                assetAccounts.map(\.account), source: transferSourceAccount)
         }
     }
 
@@ -4807,6 +4806,17 @@ struct CookieFastTransactionEditorBody: View {
 
             let amountText = ExactBookkeepingAmount.text(amountVal)
             let negativeAmountText = ExactBookkeepingAmount.text(-amountVal)
+
+            // A ledger without asset accounts leaves the funding side blank;
+            // ask for an account instead of writing one the ledger never opened.
+            let fundingMissing = kind == .transfer
+                ? transferSourceAccount.isEmpty || transferTargetAccount.isEmpty
+                : assetAccount.isEmpty
+            if fundingMissing {
+                errorMessage = String(localized: "账本里还没有可用的资金账户，请先在「账户」中添加")
+                failureFeedback &+= 1
+                return
+            }
 
             if kind == .transfer && transferSourceAccount == transferTargetAccount {
                 errorMessage = String(localized: "转出和转入账户不能相同")
@@ -5043,6 +5053,20 @@ struct TransactionEditorView: View {
     /// currency, then a common fiat code the ledger declares, then CNY.
     static func defaultCurrency(valuation: String?, commodities: [String]) -> String {
         LedgerShortcutEntryBuilder.defaultCurrency(valuation: valuation, commodities: commodities)
+    }
+
+    /// The funding account a blank entry starts with. It is always one of the
+    /// ledger's own accounts, preferring a payment account; a ledger without
+    /// any gets an empty value, which save() reports instead of writing it.
+    static func defaultFundingAccount(_ accounts: [String]) -> String {
+        accounts.first(where: { $0.contains("Wechat") || $0.contains("Alipay") || $0.contains("Bank") })
+            ?? accounts.first ?? ""
+    }
+
+    /// The transfer destination a blank entry starts with: another of the
+    /// ledger's accounts, or empty when it has none.
+    static func defaultTransferTarget(_ accounts: [String], source: String) -> String {
+        accounts.first(where: { $0 != source }) ?? accounts.last ?? ""
     }
 
     private struct Draft: Equatable {

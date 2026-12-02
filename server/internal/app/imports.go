@@ -315,6 +315,11 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	if !strings.Contains(generatedBean, "orderId") {
 		warnings = append(warnings, "生成结果中没有发现 orderId，将只能使用 fallback 去重。")
 	}
+	if snapshot, err := s.ledgerSnapshotLite(ctx); err != nil {
+		return nil, err
+	} else if warning := missingImportAccountsWarning(entries, snapshot.Accounts); warning != "" {
+		warnings = append(warnings, warning)
+	}
 	providerWarnings, err := importer.PreviewWarnings(prepared, sourceAnalysis, generatedSummary, summary, generatedBean)
 	if err != nil {
 		return nil, err
