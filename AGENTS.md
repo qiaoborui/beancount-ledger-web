@@ -85,11 +85,21 @@ maintainer.
 ### Cutting a release
 
 Follow `.agents/skills/ios-release/SKILL.md` for the full runbook: choosing
-the version, writing the notes, watching the run, verifying the source, and
-recovering from a failed run.
+the version, writing the notes, checking the release conditions, watching the
+run, verifying the source, and recovering from a failed run.
 
-When a batch of merged PRs is ready, tag the `main` commit to ship and push the
-tag:
+A merged batch ships without a confirmation step. Tag the `main` commit to ship
+and push the tag in the same run when both hold:
+
+- a completed `ci.yml` run for that commit is green, so its `Gate` is green: the
+  pre-release manual run on `main` from Validation, or a green nightly run. A
+  pull request's `Gate` checked that PR's tree, not `main`.
+- no PR merged since the previous tag was flagged by
+  `.github/scripts/agent-risk.py` for a change to release, signing or workflow
+  paths.
+
+Otherwise post the version and the release notes in the issue that asked for
+the release, @ the maintainer, and stop.
 
 ```bash
 git tag -a --cleanup=whitespace v<version> -F notes.md
@@ -107,7 +117,7 @@ git push origin v<version>
 - The push runs `.github/workflows/ios-release.yml`, which packages the IPA on
   the Mac runner, uploads it to the `v<version>` release of the public
   `beancount-ledger-releases` repository, and adds it to `sidestore/source.json`
-  there. Pushing a tag publishes; confirm with the maintainer first.
+  there. Pushing a tag publishes.
 - When the repository variable `TESTFLIGHT_UPLOAD` is `true`, the same push also
   runs the `testflight` job: `scripts/build-ios-team-signed.sh --testflight`
   archives with the paid team (`LEDGER_TEAM_ID` in `project.yml`) and uploads
