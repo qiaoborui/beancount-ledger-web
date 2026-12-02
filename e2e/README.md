@@ -1,10 +1,28 @@
 # iOS e2e tests
 
 End-to-end tests of the iOS app with [e2e](https://github.com/e2e-inc/e2e)
-and its mobile engine (`@e2e-dev/mobile`), on a simulator, against the safe
-preview ledger (`--safe-preview`). They are a trial alongside the XCUITest
-suite in `App/LedgerMobile/UITests/`, which stays the reference until this one
-covers it; CI runs neither on pull requests.
+and its mobile engine (`@e2e-dev/mobile`), on an iPhone simulator. They are a
+trial alongside the XCUITest suite in `App/LedgerMobile/UITests/`, which stays
+the reference until this one has proven itself; CI runs neither on pull
+requests.
+
+| File | Ports | Ledger |
+|---|---|---|
+| `tests/overview.e2e.ts` | `TerminalOverviewUITests` | safe preview |
+| `tests/accounts-more.e2e.ts` | `TerminalAccountsMoreUITests` | safe preview |
+| `tests/reports.e2e.ts` | `TerminalReportsUITests` | safe preview |
+| `tests/ledger-search.e2e.ts` | `LedgerMobileUITests`: search, navigation, deep links | safe preview |
+| `tests/ledger-browse.e2e.ts` | `LedgerMobileUITests`: read-only pages | safe preview |
+| `tests/ledger-edit.e2e.ts` | `LedgerMobileUITests`: editing, import, charts | safe preview |
+| `tests/local-surfaces.e2e.ts` | `TabMenuUITests`, `LocalSyncToolbarUITests`, `LocalOnlySurfaceUITests`, `ImportLayoutUITests` | local sandbox |
+| `tests/local-ledger.e2e.ts` | `LocalLedgerUITests` | local sandbox |
+
+Left in XCUITest: the iPad branches of these classes; the three
+`LocalLedgerUITests` tests listed at the top of `tests/local-ledger.e2e.ts`
+(two cold-launch the app from a link, which e2e does without launch
+arguments, and one needs an iPad); and the screenshot classes
+(`BalancedScreenshotTests`, `BalancedStreamAScreenshotTests`,
+`AssistantScreenshotTests`), which check no behaviour.
 
 ## Run
 
@@ -30,6 +48,8 @@ missing one.
 On a laptop the XCUITest class `TerminalOverviewUITests` takes about 92 s for
 its six tests plus about 49 s for `xcodebuild` to start them. Its port here,
 `tests/overview.e2e.ts`, takes about 57 s, with the app built and installed.
+`LocalLedgerUITests`' pagination test takes 140–160 s in XCUITest and 28 s
+here.
 e2e keeps its XCUITest-based runner alive between runs and reads the screen
 every 150 ms instead of waiting for the app to go idle after each action.
 
@@ -46,6 +66,15 @@ every 150 ms instead of waiting for the app to go idle after each action.
   such as tapping a tab of the minimized iOS 26 tab bar.
 - `app.open()` relaunches the app but keeps its data: a test that changes a
   preference later tests rely on should change it back.
+- e2e passes launch arguments but no launch environment. A debug simulator
+  build reads `--env KEY=VALUE` arguments into its environment
+  (`Sources/UITestLaunchEnvironment.swift`); `tests/local.ts` uses them to give
+  each local-ledger test its own sandbox (`LEDGER_LOCAL_TEST_ID`).
+- A tap just after typing can land while the keyboard or a new row still
+  moves the button, and is lost; `tapUntil` in `tests/support.ts` taps until
+  the change it should cause shows. A button under the keyboard takes the tap
+  as a key: submit with `press('Enter')` or lower the keyboard first.
+- `ledger://` links: `openAppLink` answers the simulator's "在“Ledger”中打开？".
 - Do not run these and XCUITest on the same simulator at once; both drive it.
 
 If a run fails with `Runner did not accept connection` or a device "owned by

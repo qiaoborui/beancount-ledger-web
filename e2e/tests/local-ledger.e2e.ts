@@ -11,7 +11,7 @@ import type { Locator, Screen } from 'e2e';
 type Device = { isKeyboardShown(): Promise<boolean> };
 import { test } from '@e2e-dev/mobile';
 import { createEmptyLedger, openLocal, relaunch, revealLedgerSetupMenu } from './local.ts';
-import { backButton, openAppLink, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+import { backButton, openAppLink, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
 
 const quickSearch = (screen: Screen) => screen.getByTestId('transaction-quick-search');
 const rows = (screen: Screen) => screen.getByTestId(/^transaction-row-/);
@@ -33,20 +33,6 @@ async function closeKeyboard(device: Device, screen: Screen) {
   if (!(await device.isKeyboardShown())) return;
   await screen.getByRole('toolbar').getByRole('button', '完成').first().tap();
   await expect.poll(() => device.isKeyboardShown()).toBe(false);
-}
-
-/**
- * Replaces a field's text. The amount rows start at 0.00, and a fill
- * sometimes types after it rather than over it; the value is checked and the
- * field cleared and filled again until it holds `text`.
- */
-async function replaceText(field: Locator, text: string) {
-  for (let i = 0; i < 3; i++) {
-    if (i > 0) await field.clear();
-    await field.fill(text);
-    if ((await field.inputValue()) === text) return;
-  }
-  await expect(field).toHaveValue(text);
 }
 
 /** Confirms the checked entry and waits for the editor sheet to close over 流水. */

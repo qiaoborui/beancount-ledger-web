@@ -119,3 +119,35 @@ export async function openAppLink(device: { openLink(url: string): Promise<void>
     await expect(open).toHaveCount(0);
   }
 }
+
+/**
+ * Replaces a field's text. A fill sometimes types after the old text rather
+ * than over it (an amount of 0.00 became 12.340.00); the value is checked and
+ * the field cleared and filled again until it holds `text`.
+ */
+export async function replaceText(field: Locator, text: string) {
+  for (let i = 0; i < 3; i++) {
+    if (i > 0) await field.clear();
+    await field.fill(text);
+    if ((await field.inputValue()) === text) return;
+  }
+  await expect(field).toHaveValue(text);
+}
+
+/**
+ * Taps `target` until `done` holds, at most three times. A tap just after
+ * typing can land while the keyboard or a new row still moves the button,
+ * and is lost; `done` is what the tap should have changed.
+ */
+export async function tapUntil(target: Locator, done: () => Promise<boolean>, wait = 1_500) {
+  for (let i = 0; i < 3; i++) {
+    if (i > 0 && !(await target.isVisible())) break;
+    await target.tap();
+    const deadline = Date.now() + wait;
+    while (Date.now() < deadline) {
+      if (await done()) return;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  }
+  expect(await done(), 'the tap did not take effect').toBe(true);
+}
