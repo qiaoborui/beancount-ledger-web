@@ -1,0 +1,16 @@
+{
+  "name": "ledger-ios-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bash run-ios.sh",
+    "e2e": "e2e",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@e2e-dev/mobile": "0.13.0",
+    "@types/node": "26.6.11",
+    "e2e": "0.26.0",
+    "typescript": "7.0.2"
+  }
+}
