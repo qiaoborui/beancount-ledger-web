@@ -369,7 +369,9 @@ final class TabsMenu {
     private(set) var shown: Int?
     private(set) var held: Namespace.ID?
     private(set) var lean: [Int: CGSize] = [:]
-    @ObservationIgnored var frames: [Int: CGRect] = [:]
+    /// Each open panel's frame. Observed, because a panel is measured only
+    /// once it opens, and the tap-to-close layer must then cut it out.
+    var frames: [Int: CGRect] = [:]
     @ObservationIgnored var rows: [Namespace.ID: (tab: Int, frame: CGRect, action: () -> Void)] = [:]
     /// Selects a menu's tab when one of its rows is chosen; set by the bar.
     @ObservationIgnored var pick: ((Int) -> Void)?
@@ -454,8 +456,19 @@ private struct TabsMenuPanel: View {
         }
     }
 
+    /// A closed menu is not built at all, so its rows are not left in the
+    /// accessibility tree (hiding them did not take them out of it). Opening
+    /// and closing are the panel's insertion and removal: it grows from the
+    /// tab and fades, as it did when it was always there at 0.2 scale and
+    /// clear, and it is gone once the close has finished.
+    @ViewBuilder
     private func panel(_ tab: Int, _ rows: AnyView, in area: CGSize, at origin: CGPoint) -> some View {
-        let open = menu.shown == tab
+        if menu.shown == tab {
+            openPanel(tab, rows, in: area, at: origin)
+        }
+    }
+
+    private func openPanel(_ tab: Int, _ rows: AnyView, in area: CGSize, at origin: CGPoint) -> some View {
         let lean = menu.lean[tab] ?? .zero
         let stage = stage
         let x = area.width / 2 + (CGFloat(tab) - CGFloat(self.rows.count - 1) / 2) * style.spacing
@@ -478,15 +491,14 @@ private struct TabsMenuPanel: View {
             .accessibilityAction(.escape) { menu.show(nil) }
             .scaleEffect(x: 1 + 0.0045 * lean.height + 0.0025 * abs(lean.width), y: 1 - 0.0025 * lean.height)
             .offset(lean)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(stage)).offsetBy(dx: origin.x, dy: origin.y) } action: { menu.frames[tab] = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(stage)).offsetBy(dx: origin.x, dy: origin.y) } action: { if menu.frames[tab] != $0 { menu.frames[tab] = $0 } }
             .padding(.leading, min(max(x < area.width / 2 ? x - width / 2 : x + width / 2 - 250, 16), area.width - 266))
             .padding(.bottom, top + 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .coordinateSpace(.named(stage))
-            .scaleEffect(open ? 1 : 0.2, anchor: UnitPoint(x: x / area.width, y: 1 - top / area.height))
-            .opacity(open ? 1 : 0)
             .allowsHitTesting(false)
-            .accessibilityHidden(!open)
+            .transition(.scale(scale: 0.2, anchor: UnitPoint(x: x / area.width, y: 1 - top / area.height))
+                .combined(with: .opacity))
     }
 }
 
