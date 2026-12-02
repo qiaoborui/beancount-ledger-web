@@ -371,9 +371,11 @@ final class LedgerMobileUITests: XCTestCase {
         let category = app.staticTexts["transaction-category-88"]
         XCTAssertTrue(category.waitForExistence(timeout: 3))
         XCTAssertEqual(category.label, "图书")
-        // A plain two-line row (63pt at the default size), not a card.
+        // A plain two-line row, not a card and not collapsed to one line. It is
+        // 59.33pt at the default size since the 素白 theme set rows in the system
+        // face (63pt under IBM Plex); a single line would be about 41pt.
         XCTAssertLessThanOrEqual(app.buttons["transaction-row-88"].frame.height, 80)
-        XCTAssertGreaterThanOrEqual(app.buttons["transaction-row-88"].frame.height, 60)
+        XCTAssertGreaterThanOrEqual(app.buttons["transaction-row-88"].frame.height, 56)
         XCTAssertEqual(app.staticTexts["流水"].frame.midY, titleMidY, accuracy: 2)
         XCTAssertTrue(app.buttons["transaction-row-52"].isHittable)
         capture("compact-flat-transactions")
