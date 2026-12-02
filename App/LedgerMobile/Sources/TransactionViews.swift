@@ -5058,14 +5058,14 @@ struct TransactionEditorView: View {
     /// The funding account a blank entry starts with. It is always one of the
     /// ledger's own accounts, preferring a payment account; a ledger without
     /// any gets an empty value, which save() reports instead of writing it.
-    static func defaultFundingAccount(_ accounts: [String]) -> String {
+    nonisolated static func defaultFundingAccount(_ accounts: [String]) -> String {
         accounts.first(where: { $0.contains("Wechat") || $0.contains("Alipay") || $0.contains("Bank") })
             ?? accounts.first ?? ""
     }
 
     /// The transfer destination a blank entry starts with: another of the
     /// ledger's accounts, or empty when it has none.
-    static func defaultTransferTarget(_ accounts: [String], source: String) -> String {
+    nonisolated static func defaultTransferTarget(_ accounts: [String], source: String) -> String {
         accounts.first(where: { $0 != source }) ?? accounts.last ?? ""
     }
 
