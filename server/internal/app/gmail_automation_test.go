@@ -326,6 +326,15 @@ func TestValidateGmailAutomationConfig(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	cfg.CronOIDCServiceAccount = "ledger-scheduler@example.iam.gserviceaccount.com"
+	cfg.GmailAttachmentProviders = "bill@example.com:.pdf=cmb"
+	if err := validateGmailAutomationConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	cfg.GmailAttachmentProviders = "bill@example.com"
+	if err := validateGmailAutomationConfig(cfg); err == nil || !strings.Contains(err.Error(), "GMAIL_ATTACHMENT_PROVIDERS") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	cfg.GmailAttachmentProviders = ""
 	cfg.GmailAllowedSenders = nil
 	if err := validateGmailAutomationConfig(cfg); err == nil || !strings.Contains(err.Error(), "GMAIL_ALLOWED_SENDERS") {
 		t.Fatalf("unexpected error: %v", err)
@@ -949,9 +958,12 @@ func TestGmailSyncCreatesReadyPendingFromAlipayAttachment(t *testing.T) {
 	}
 }
 
+const testCardGmailSender = "statements@card.example"
+
 func TestGmailSyncCreatesReadyPendingFromCmbPDFAttachment(t *testing.T) {
 	cfg := testLedger(t)
-	cfg.GmailAllowedSenders = []string{cmbCreditGmailSender}
+	cfg.GmailAllowedSenders = []string{testCardGmailSender}
+	cfg.GmailAttachmentProviders = testCardGmailSender + ":.pdf=cmb"
 	cfg.GmailSyncLookbackDays = 7
 	mustWrite(t, filepath.Join(cfg.LedgerRoot, "imports", "cmb-credit-card-config.yaml"), "cmb: {}\n")
 	mustWrite(t, filepath.Join(cfg.LedgerRoot, "scripts", "dedup_import.py"), "# test fixture\n")
@@ -1014,10 +1026,10 @@ func TestGmailSyncCreatesReadyPendingFromCmbPDFAttachment(t *testing.T) {
 	}
 	attachment := base64.StdEncoding.EncodeToString([]byte("%PDF-1.7 synthetic statement"))
 	raw := strings.Join([]string{
-		"From: 招商银行信用卡 <ccsvc@message.cmbchina.com>",
+		"From: 招商银行信用卡 <statements@card.example>",
 		"To: owner@example.com",
 		"Subject: 招商银行信用卡电子账单",
-		"Authentication-Results: mx.google.com; dmarc=pass header.from=message.cmbchina.com",
+		"Authentication-Results: mx.google.com; dmarc=pass header.from=card.example",
 		"Content-Type: multipart/mixed; boundary=cmb-boundary",
 		"",
 		"--cmb-boundary",
@@ -1070,7 +1082,8 @@ func TestGmailSyncCreatesReadyPendingFromCmbPDFAttachment(t *testing.T) {
 
 func TestRetryFailedGmailPendingImportRebuildsPreview(t *testing.T) {
 	cfg := testLedger(t)
-	cfg.GmailAllowedSenders = []string{cmbCreditGmailSender}
+	cfg.GmailAllowedSenders = []string{testCardGmailSender}
+	cfg.GmailAttachmentProviders = testCardGmailSender + ":.pdf=cmb"
 	mustWrite(t, filepath.Join(cfg.LedgerRoot, "imports", "cmb-credit-card-config.yaml"), "cmb: {}\n")
 	mustWrite(t, filepath.Join(cfg.LedgerRoot, "scripts", "dedup_import.py"), "# test fixture\n")
 	beanCheck := filepath.Join(t.TempDir(), "bean-check")
@@ -1130,15 +1143,15 @@ func TestRetryFailedGmailPendingImportRebuildsPreview(t *testing.T) {
 	messageID := "cmb-retry"
 	sourceKey := messageID + ":" + sha256Hex(pdf)
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	failed := GmailPendingImport{ID: "pending-cmb", ImportID: "failed-import", SourceKey: sourceKey, MessageID: messageID, Sender: cmbCreditGmailSender, Subject: "招商银行信用卡电子账单", Filename: "statement.pdf", Status: "failed", Error: "unknown time zone Asia/Shanghai", CreatedAt: now, UpdatedAt: now}
+	failed := GmailPendingImport{ID: "pending-cmb", ImportID: "failed-import", SourceKey: sourceKey, MessageID: messageID, Sender: testCardGmailSender, Subject: "招商银行信用卡电子账单", Filename: "statement.pdf", Status: "failed", Error: "unknown time zone Asia/Shanghai", CreatedAt: now, UpdatedAt: now}
 	if err := server.writeGmailPending(context.Background(), gmailPendingStore{Version: 1, Items: []GmailPendingImport{failed}}); err != nil {
 		t.Fatal(err)
 	}
 	raw := strings.Join([]string{
-		"From: 招商银行信用卡 <ccsvc@message.cmbchina.com>",
+		"From: 招商银行信用卡 <statements@card.example>",
 		"To: owner@example.com",
 		"Subject: 招商银行信用卡电子账单",
-		"Authentication-Results: mx.google.com; dmarc=pass header.from=message.cmbchina.com",
+		"Authentication-Results: mx.google.com; dmarc=pass header.from=card.example",
 		"Content-Type: multipart/mixed; boundary=cmb-retry-boundary",
 		"",
 		"--cmb-retry-boundary",
@@ -1223,9 +1236,9 @@ func TestParseGmailMessageAttachments(t *testing.T) {
 func TestParseGmailMessageInfersPDFAttachmentExtension(t *testing.T) {
 	attachment := base64.StdEncoding.EncodeToString([]byte("%PDF-1.7 synthetic statement"))
 	raw := strings.Join([]string{
-		"From: 招商银行信用卡 <ccsvc@message.cmbchina.com>",
+		"From: 招商银行信用卡 <statements@card.example>",
 		"Subject: 招商银行信用卡电子账单",
-		"Authentication-Results: mx.google.com; dmarc=pass header.from=message.cmbchina.com",
+		"Authentication-Results: mx.google.com; dmarc=pass header.from=card.example",
 		"Content-Type: multipart/mixed; boundary=cmb-boundary",
 		"",
 		"--cmb-boundary",
@@ -1248,8 +1261,42 @@ func TestParseGmailMessageInfersPDFAttachmentExtension(t *testing.T) {
 	if len(message.Attachments) != 1 || message.Attachments[0].Filename != "statement.pdf" {
 		t.Fatalf("unexpected attachments: %#v", message.Attachments)
 	}
-	if got := gmailAttachmentProviderOverride(message.Sender, message.Attachments[0].Filename); got != "cmb" {
+	configured := &Server{cfg: Config{GmailAttachmentProviders: testCardGmailSender + ":.pdf=cmb"}}
+	if got := configured.gmailAttachmentProviderOverride(message.Sender, message.Attachments[0].Filename); got != "cmb" {
 		t.Fatalf("provider override = %q", got)
+	}
+	unconfigured := &Server{cfg: Config{}}
+	if got := unconfigured.gmailAttachmentProviderOverride(message.Sender, message.Attachments[0].Filename); got != "" {
+		t.Fatalf("provider override without configuration = %q", got)
+	}
+}
+
+func TestGmailAttachmentProviderRules(t *testing.T) {
+	rules, err := parseGmailAttachmentProviderRules(" Statements@Card.Example:.PDF=cmb , bill@bank.example=demo-bank ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		sender, filename, want string
+	}{
+		{"statements@card.example", "statement.pdf", "cmb"},
+		{"STATEMENTS@card.example ", "statement.PDF", "cmb"},
+		{"statements@card.example", "statement.csv", ""},
+		{"bill@bank.example", "anything.xlsx", "demo-bank"},
+		{"other@bank.example", "statement.pdf", ""},
+	}
+	for _, tc := range cases {
+		if got := matchGmailAttachmentProvider(rules, tc.sender, tc.filename); got != tc.want {
+			t.Errorf("match(%q, %q) = %q, want %q", tc.sender, tc.filename, got, tc.want)
+		}
+	}
+	if rules, err := parseGmailAttachmentProviderRules(""); err != nil || len(rules) != 0 {
+		t.Fatalf("empty configuration: rules=%v err=%v", rules, err)
+	}
+	for _, invalid := range []string{"no-provider@bank.example", "=cmb", "bill@bank.example=", "bill@bank.example:pdf=cmb", "bill@bank.example:.=cmb"} {
+		if _, err := parseGmailAttachmentProviderRules(invalid); err == nil || !strings.Contains(err.Error(), "GMAIL_ATTACHMENT_PROVIDERS") {
+			t.Errorf("parse(%q) err = %v", invalid, err)
+		}
 	}
 }
 
