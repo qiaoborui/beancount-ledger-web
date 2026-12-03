@@ -1796,35 +1796,6 @@
         }
       }
     },
-    "LedgerIsland.compactCount" : {
-      "comment" : "Compact Dynamic Island pill beside the camera; keep the unit very short.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld txn"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld txns"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 笔"
-          }
-        }
-      }
-    },
     "MetricKit 崩溃诊断" : {
       "localizations" : {
         "en" : {

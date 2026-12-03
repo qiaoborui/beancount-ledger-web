@@ -935,199 +935,22 @@ enum LedgerMetadataValue: Codable, Equatable, Sendable {
     }
 }
 
-// MARK: - Dynamic Island Notice
+// MARK: - Save Confirmation
 
-enum LedgerIslandNoticeType: Equatable, Sendable {
-    case expense
-    case income
-    case transfer
-    /// Several entries written by one confirmation (natural language, .bean).
-    case entries(count: Int)
-    case batchImport(count: Int)
-
-    var isImport: Bool {
-        if case .batchImport = self { return true }
-        return false
-    }
-
-    /// The notice's single accent, drawn on the always-black island. Expense
-    /// and income are the dark-mode values of `BalancedPalette.expense` and
-    /// `.income`; the light values are too dark to read on black, so the island
-    /// uses the dark ones in both appearances. Everything else stays white.
-    var hueHex: UInt {
-        switch self {
-        case .expense: return 0xCF7A52
-        case .income: return 0x4FBFAB
-        case .transfer, .entries, .batchImport: return 0xFFFFFF
-        }
-    }
-}
-
-struct LedgerIslandNotice: Equatable, Identifiable, Sendable {
-    let id: UUID
-    let type: LedgerIslandNoticeType
-    /// One line: the payee, the transfer's accounts, or the bill's name.
-    let title: String
-    /// A short label beside the title, shown only when the row has room.
-    let subtitle: String?
-    let amountText: String
-    /// The compact pill's trailing text: a shortened amount or a short count.
-    /// Built from numbers when the notice is made, never by re-parsing
-    /// `amountText`, whose decimal separator depends on the region.
-    let compactText: String
-    /// The category's symbol, as the transaction list draws it. The expanded
-    /// disc shows a check instead; this symbol is for the compact pill.
-    let iconName: String
-
-    init(
-        id: UUID = UUID(),
-        type: LedgerIslandNoticeType,
-        title: String,
-        subtitle: String? = nil,
-        amountText: String,
-        compactText: String? = nil,
-        iconName: String
-    ) {
-        self.id = id
-        self.type = type
-        self.title = title
-        self.subtitle = subtitle
-        self.amountText = amountText
-        self.compactText = compactText ?? amountText
-        self.iconName = iconName
-    }
-
-    /// The symbol the compact pill's disc knocks out: the category for one
-    /// entry, the tray for an import. `nil` draws the check (several entries).
-    var compactSymbol: String? {
-        if case .entries = type { return nil }
-        return iconName
-    }
-
-    /// A count short enough for the compact pill ("128 笔", "128 txns"); the
-    /// card itself spells it out with the full "%lld 笔" plural.
-    static func compactCount(_ count: Int) -> String {
-        String(localized: "LedgerIsland.compactCount", defaultValue: "\(count) 笔",
-               comment: "Compact Dynamic Island pill beside the camera; keep the unit very short.")
-    }
-
-    /// What VoiceOver says when the notice appears; the island itself is a
-    /// passthrough window that never takes focus.
-    var announcement: String {
-        let status = type.isImport ? String(localized: "已导入") : String(localized: "已记账")
-        return [status, title, subtitle, amountText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "，")
-    }
-
-    static func from(entry: LedgerTransactionEntry, accountLabels: [String: String] = [:]) -> LedgerIslandNotice {
-        let isIncome = entry.postings.contains { $0.account.hasPrefix("Income:") }
-        let isTransfer = entry.postings.allSatisfy { $0.account.hasPrefix("Assets:") || $0.account.hasPrefix("Liabilities:") }
-
-        func label(_ account: String) -> String {
-            accountLabels[account] ?? (account.components(separatedBy: ":").last ?? account)
-        }
-
-        let titleText: String = {
-            if !entry.payee.isEmpty { return entry.payee }
-            if !entry.narration.isEmpty { return entry.narration }
-            return String(localized: "日常记账")
-        }()
-
-        let mainPosting = entry.postings.first(where: {
-            if isIncome { return $0.account.hasPrefix("Income:") }
-            if isTransfer { return true }
-            return $0.account.hasPrefix("Expenses:")
-        }) ?? entry.postings.first
-        let currency = mainPosting.map { $0.currency.isEmpty ? entry.currency : $0.currency } ?? entry.currency
-        let magnitude = abs(mainPosting.flatMap { minorUnits($0.amount) } ?? 0)
-
-        if isTransfer {
-            let fromAccount = entry.postings.first(where: { $0.amount.hasPrefix("-") })?.account
-            let toAccount = entry.postings.first(where: { !$0.amount.hasPrefix("-") })?.account
-            let fromLabel = fromAccount.map(label) ?? String(localized: "转出")
-            let toLabel = toAccount.map(label) ?? String(localized: "转入")
-            return LedgerIslandNotice(
-                type: .transfer,
-                title: "\(fromLabel) → \(toLabel)",
-                amountText: MoneyText.format(minorUnits: magnitude, currency: currency),
-                compactText: LedgerIslandAmount.compact(minorUnits: magnitude, currency: currency),
-                iconName: "arrow.left.arrow.right"
-            )
-        }
-
-        let category = mainPosting?.account ?? ""
-        let categoryLabel = category.isEmpty ? nil : label(category)
-        let icon = LedgerCategoryIcon.name(account: category, label: categoryLabel ?? "")
-        let signed = isIncome ? magnitude : -magnitude
-        return LedgerIslandNotice(
-            type: isIncome ? .income : .expense,
-            title: titleText,
-            subtitle: categoryLabel == titleText ? nil : categoryLabel,
-            amountText: MoneyText.format(minorUnits: signed, currency: currency, showSign: isIncome),
-            compactText: LedgerIslandAmount.compact(minorUnits: signed, currency: currency, showSign: isIncome),
-            iconName: icon
-        )
-    }
-
-    /// One confirmation that wrote `entries`: a single entry gets its own
-    /// notice, several get a count instead of a total that could mix
-    /// currencies and directions.
-    static func from(entries: [LedgerTransactionEntry], accountLabels: [String: String] = [:]) -> LedgerIslandNotice {
-        if entries.count == 1, let entry = entries.first {
-            return from(entry: entry, accountLabels: accountLabels)
-        }
-        return written(count: entries.count)
-    }
-
-    /// Several entries whose contents the caller does not have (a pasted
-    /// .bean file is validated as text, not parsed into entries).
-    static func written(count: Int) -> LedgerIslandNotice {
-        LedgerIslandNotice(
-            type: .entries(count: count),
-            title: String(localized: "记账完成"),
-            subtitle: String(localized: "已写入账本"),
-            amountText: String(localized: "\(count) 笔"),
-            compactText: compactCount(count),
-            iconName: "checkmark"
-        )
-    }
-
-    /// `provider` is an import provider id ("alipay") or a display name; an id
-    /// is shown by its short label ("支付宝账单").
-    static func fromImport(count: Int, provider: String? = nil) -> LedgerIslandNotice {
-        let name = LedgerImportChannelRegistry.current.channel(provider)?.compactLabel ?? provider.flatMap { $0.isEmpty ? nil : $0 }
-        return LedgerIslandNotice(
-            type: .batchImport(count: count),
-            title: name.map { String(localized: "\($0)账单") } ?? String(localized: "账单"),
-            subtitle: String(localized: "已导入"),
-            amountText: String(localized: "\(count) 笔"),
-            compactText: compactCount(count),
-            iconName: "tray.and.arrow.down.fill"
-        )
-    }
-
-    /// Posting amounts are Beancount decimals ("-38.00"), never localized.
-    private static func minorUnits(_ raw: String) -> Int? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")) else { return nil }
-        var scaled = value * 100, rounded = Decimal()
-        NSDecimalRound(&rounded, &scaled, 0, .plain)
-        return NSDecimalNumber(decimal: rounded).intValue
-    }
-}
-
-/// Where saved-entry notices go. The overlay installs `handler` when it
-/// appears; until then (and in the portable package, which has no island)
-/// notices are dropped, because a confirmation shown late is worse than none.
+/// Where a saved change's confirmation goes. The overlay installs `handler`
+/// when it appears; until then (and in the portable package, which has no
+/// overlay) notices are dropped, because a confirmation shown late is worse
+/// than none.
 @MainActor
-enum LedgerIslandNotices {
-    static var handler: (@MainActor (LedgerIslandNotice) -> Void)?
+enum LedgerSaveNotices {
+    static var handler: (@MainActor (String) -> Void)?
 
-    static func post(_ notice: LedgerIslandNotice) { handler?(notice) }
+    static func post(_ message: String) { handler?(message) }
 }
 
-/// The SF Symbol a category account is drawn with. Shared by the transaction
+/// The SF Symbol a category account is drawn with, shared by the transaction
 /// list's category chips (`TransactionVisualCategory.resolve(account:label:)`)
-/// and the island, so a saved entry shows the icon the list will show.
+/// and its editors.
 enum LedgerCategoryIcon {
     static func name(account: String, label: String = "") -> String {
         let displayLabel = label.isEmpty ? (account.components(separatedBy: ":").last ?? account) : label

@@ -240,12 +240,6 @@ final class LedgerSession: ObservableObject {
     @Published private(set) var gmailOAuthResult: LedgerGmailOAuthResult?
     @Published private(set) var transactionMutationStates: [String: LedgerTransactionMutationPhase] = [:]
     @Published private(set) var widgetRefreshStatus: LedgerWidgetRefreshStatus
-    /// Hands the notice straight to the island overlay. It is not published
-    /// state: a published property here would re-render every view observing
-    /// the session just to show a two-second confirmation.
-    func triggerIslandNotice(_ notice: LedgerIslandNotice) {
-        LedgerIslandNotices.post(notice)
-    }
 
     private let repositoryFactory: LedgerRepositoryFactory
     private let localCatalog: LocalLedgerCatalog?
@@ -1824,8 +1818,7 @@ final class LedgerSession: ObservableObject {
             throw error
         }
         guard epoch == sessionEpoch else { throw CancellationError() }
-        let accountLabels = TransactionCategoryPresentation.accountLabels(ledger?.accounts ?? [])
-        triggerIslandNotice(LedgerIslandNotice.from(entry: entry, accountLabels: accountLabels))
+        LedgerSaveNotices.post(String(localized: "已记账"))
         // The refresh owns the reload signal: a new revision changes the list's
         // request key, a same-revision refresh bumps it. Bumping here as well
         // restarted the list's window read a second time after every save.
@@ -2613,7 +2606,7 @@ final class LedgerSession: ObservableObject {
                 )
             )
         }
-        triggerIslandNotice(LedgerIslandNotice.fromImport(count: entries.count, provider: preview.provider))
+        LedgerSaveNotices.post(String(localized: "已导入"))
         return result
     }
 

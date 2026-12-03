@@ -75,7 +75,7 @@ struct PostDateBackfillView: View {
         }
         .task { if result == nil { await scan() } }
         .sheet(item: $prepared) { change in
-            BookkeepingPreviewView(preview: change, islandNotice: .written(count: selectedIDs.count)) { _ in
+            BookkeepingPreviewView(preview: change) { _ in
                 finishWrite(count: selectedIDs.count)
             }
         }

@@ -3892,7 +3892,7 @@ struct CookieFastTransactionEditorBody: View {
             }
             .sensoryFeedback(.error, trigger: failureFeedback)
             .fullScreenCover(item: $preparedBookkeeping) { preview in
-                BookkeepingPreviewView(preview: preview, islandNotice: .entries(preparedEntry.map { [$0] } ?? [])) { _ in dismiss() }
+                BookkeepingPreviewView(preview: preview) { _ in dismiss() }
             }
             .onAppear {
                 guard !didSetup else { return }
@@ -5137,7 +5137,7 @@ struct TransactionEditorView: View {
             }
         }
         .fullScreenCover(item: $preparedBookkeeping) { preview in
-            BookkeepingPreviewView(preview: preview, islandNotice: .entries(preparedEntry.map { [$0] } ?? [])) { _ in dismiss() }
+            BookkeepingPreviewView(preview: preview) { _ in dismiss() }
         }
     }
 

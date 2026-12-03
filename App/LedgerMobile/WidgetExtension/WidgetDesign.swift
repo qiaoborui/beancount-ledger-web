@@ -612,9 +612,9 @@ struct LedgerMark: View {
     }
 }
 
-/// The in-app island's language for Live Activities: a solid hue disc with a
-/// dark glyph, not a glass ring. Hues match `LedgerIslandNoticeType.hueHex`
-/// in the app (the extension does not compile LedgerModels).
+/// The app's Dynamic Island language for Live Activities: a solid hue disc
+/// with a dark glyph, not a glass ring. The hues are the app's expense and
+/// income accents; the extension does not compile the app palette.
 enum LedgerIslandHue {
     static let expense = Color(red: 0xCF / 255, green: 0x7A / 255, blue: 0x52 / 255)
     static let income = Color(red: 0x4F / 255, green: 0xBF / 255, blue: 0xAB / 255)

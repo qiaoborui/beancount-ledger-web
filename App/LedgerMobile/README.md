@@ -93,6 +93,8 @@ See [DESIGN.md](DESIGN.md) for the shared navigation, typography, and privacy ru
   `LedgerPalette` and `TerminalPalette` aliases are gone.
 - Keep financial typography stable by switching constrained amounts to compact
   `w`, `k`, `M`, `B`, and `亿` notation.
+- Confirm a saved transaction, bill import or assistant draft with the shared
+  status banner at the top of the app; it dismisses itself after three seconds.
 - Add Home Screen widgets for configurable weekly/monthly/yearly spending, a monthly expense
   calendar, a user-selected asset or liability account, and per-channel import
   recency. Widget snapshots contain expense analytics, account balances, and
