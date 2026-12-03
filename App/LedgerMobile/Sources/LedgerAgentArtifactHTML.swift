@@ -106,9 +106,9 @@ enum LedgerAgentArtifactHTML {
     }
 
     /// The app's palette as CSS variables, light and dark, and quiet defaults.
-    /// Follows the active 配色方案, so a page matches the ground it sits on.
+    /// A page matches the ground it sits on and follows the system appearance.
     static var theme: String {
-        LedgerColorTheme.active.css + "\n" + baseStyle
+        LedgerTheme.css + "\n" + baseStyle
     }
 
     private static let baseStyle = """

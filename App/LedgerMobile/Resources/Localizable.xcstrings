@@ -4613,16 +4613,6 @@
         }
       }
     },
-    "冷灰" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slate"
-          }
-        }
-      }
-    },
     "净值" : {
       "localizations" : {
         "en" : {
@@ -7013,16 +7003,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Takeout"
-          }
-        }
-      }
-    },
-    "外观" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appearance"
           }
         }
       }
@@ -12647,16 +12627,6 @@
         }
       }
     },
-    "暖纸" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paper"
-          }
-        }
-      }
-    },
     "更多" : {
       "localizations" : {
         "en" : {
@@ -17527,16 +17497,6 @@
         }
       }
     },
-    "纯净" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pure"
-          }
-        }
-      }
-    },
     "纯白背景，夜间纯黑" : {
       "localizations" : {
         "en" : {
@@ -21573,26 +21533,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configuration error"
-          }
-        }
-      }
-    },
-    "配色方案" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Color Scheme"
-          }
-        }
-      }
-    },
-    "配色方案改变背景、文字和图表的颜色，金额里收入、支出的颜色保持不变。浅色与深色跟随系统外观。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A color scheme changes backgrounds, text and charts; income and expense amounts keep their colors. Light and dark follow the system appearance."
           }
         }
       }

@@ -21,7 +21,7 @@ enum LedgerMascotState: String, CaseIterable, Sendable {
     case error
 }
 
-/// The character's own colours. They do not follow the 配色方案; at night the
+/// The character's own colours. They do not follow the app's tones; at night the
 /// body dims a little and the dark outline keeps its edge on black.
 struct LedgerMascotPalette: Equatable, Sendable {
     var line: Color

@@ -400,7 +400,7 @@ final class AccountGroupExpansion: ObservableObject {
 }
 
 private enum AccountCardPalette {
-    /// The 配色方案's card tone: white on paper by day, #1B1918 at night.
+    /// The card tone on the page.
     static let background = BalancedPalette.card
 }
 
