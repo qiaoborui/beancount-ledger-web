@@ -91,6 +91,10 @@ func listModels(ctx context.Context, requestJSON string) ([]listedModelV1, error
 	if request.Version != 1 {
 		return nil, errors.New("supported model list request version is 1")
 	}
+	if request.Provider == builtinProvider {
+		// The relay serves exactly the catalog's models; no request needed.
+		return builtinListed(), nil
+	}
 	key := strings.TrimSpace(request.APIKey)
 	if key == "" {
 		return nil, errors.New("an API key is required")

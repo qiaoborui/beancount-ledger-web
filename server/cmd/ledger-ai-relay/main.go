@@ -1,0 +1,108 @@
+// Command ledger-ai-relay is the App's built-in model service. The App's
+// on-device agent talks to it as an OpenAI-compatible endpoint; the relay
+// holds the DeepSeek API key, checks the caller's App Store subscription,
+// and meters a monthly allowance per subscriber (or per install on the free
+// tier). It stores only spend totals; conversations pass through unlogged.
+//
+// Configuration (environment):
+//
+//	DEEPSEEK_API_KEY        required
+//	RELAY_TOKEN_SECRET      required, at least 32 bytes; signs relay tokens
+//	RELAY_PRO_PRODUCTS      comma-separated subscription product ids
+//	RELAY_BUNDLE_ID         the App's bundle id (com.qiaoborui.ledger)
+//	RELAY_FREE_MONTHLY_USD  free tier's monthly upstream spend (0.20)
+//	RELAY_PRO_MONTHLY_USD   subscriber's monthly upstream spend (3.00)
+//	RELAY_SANDBOX           "true" to accept Sandbox/TestFlight transactions
+//	RELAY_DATA_DIR          where spend totals are kept (./relay-data)
+//	PORT                    listen port (8080)
+//	DEEPSEEK_BASE_URL       upstream (https://api.deepseek.com)
+package main
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func main() {
+	handler, err := fromEnvironment(os.Getenv)
+	if err != nil {
+		slog.Error("ledger-ai-relay: configuration", "error", err)
+		os.Exit(2)
+	}
+	port := envOr(os.Getenv, "PORT", "8080")
+	server := &http.Server{Addr: ":" + port, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	slog.Info("ledger-ai-relay listening", "port", port)
+	if err := server.ListenAndServe(); err != nil {
+		slog.Error("ledger-ai-relay", "error", err)
+		os.Exit(1)
+	}
+}
+
+func fromEnvironment(getenv func(string) string) (http.Handler, error) {
+	key := strings.TrimSpace(getenv("DEEPSEEK_API_KEY"))
+	if key == "" {
+		return nil, errors.New("DEEPSEEK_API_KEY is required")
+	}
+	secret := getenv("RELAY_TOKEN_SECRET")
+	if len(secret) < 32 {
+		return nil, errors.New("RELAY_TOKEN_SECRET must be at least 32 bytes")
+	}
+	free, err := dollars(envOr(getenv, "RELAY_FREE_MONTHLY_USD", "0.20"))
+	if err != nil {
+		return nil, fmt.Errorf("RELAY_FREE_MONTHLY_USD: %w", err)
+	}
+	pro, err := dollars(envOr(getenv, "RELAY_PRO_MONTHLY_USD", "3.00"))
+	if err != nil {
+		return nil, fmt.Errorf("RELAY_PRO_MONTHLY_USD: %w", err)
+	}
+	verify, err := newVerifier(envOr(getenv, "RELAY_BUNDLE_ID", "com.qiaoborui.ledger"), getenv("RELAY_SANDBOX") == "true")
+	if err != nil {
+		return nil, err
+	}
+	ledger, err := openSpendLedger(envOr(getenv, "RELAY_DATA_DIR", "relay-data"), time.Now)
+	if err != nil {
+		return nil, err
+	}
+	var products []string
+	for _, product := range strings.Split(getenv("RELAY_PRO_PRODUCTS"), ",") {
+		if product = strings.TrimSpace(product); product != "" {
+			products = append(products, product)
+		}
+	}
+	r := &relay{
+		verifier:    verify,
+		tokens:      tokens{secret: []byte(secret), ttl: time.Hour, now: time.Now},
+		ledger:      ledger,
+		upstream:    strings.TrimRight(envOr(getenv, "DEEPSEEK_BASE_URL", "https://api.deepseek.com"), "/"),
+		upstreamKey: key,
+		client:      &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 5 * time.Minute}},
+		proProducts: products,
+		limits:      map[string]int64{tierFree: free, tierPro: pro},
+		prices:      deepSeekPrices(),
+		now:         time.Now,
+		inFlight:    map[string]int{},
+	}
+	return r.routes(), nil
+}
+
+func envOr(getenv func(string) string, name, fallback string) string {
+	if value := strings.TrimSpace(getenv(name)); value != "" {
+		return value
+	}
+	return fallback
+}
+
+// dollars parses an amount in USD into micro-dollars.
+func dollars(text string) (int64, error) {
+	value, err := strconv.ParseFloat(text, 64)
+	if err != nil || value < 0 {
+		return 0, errors.New("must be a non-negative amount in USD")
+	}
+	return int64(value * 1e6), nil
+}

@@ -402,6 +402,9 @@ func CancelTurn(turnID string) {
 // catalogProviders are the PiG providers the settings screen offers, in order.
 // Each authenticates with a plain API key, which the shell keeps in Keychain.
 var catalogProviders = []struct{ ID, Title string }{
+	// The App's own service: DeepSeek's models through the relay
+	// (cmd/ledger-ai-relay), which holds the DeepSeek key.
+	{builtinProvider, "内置"},
 	{"anthropic", "Anthropic"},
 	{"openai", "OpenAI"},
 	{"google", "Google Gemini"},
@@ -430,7 +433,7 @@ func ModelCatalogJSON() string {
 	providers := make([]providerV1, 0, len(catalogProviders))
 	for _, provider := range catalogProviders {
 		models := []modelV1{}
-		for _, model := range ai.GetBuiltinModels(provider.ID) {
+		for _, model := range ai.GetBuiltinModels(catalogSource(provider.ID)) {
 			if model.Type == "" || model.Type == ai.ModelTypeChat {
 				models = append(models, modelV1{ID: model.ID, Title: model.DisplayName, ThinkingLevels: ai.GetSupportedThinkingLevels(model)})
 			}
@@ -844,6 +847,10 @@ func finalReply(produced []agent.AgentMessage) (string, error) {
 // model whose abilities nobody describes: a custom endpoint, or one the
 // provider listed but the catalog does not know.
 func requestModel(provider, id string, custom *customEndpointV1) (*ai.Model, bool, error) {
+	if provider == builtinProvider {
+		model, err := builtinModel(id, custom)
+		return model, false, err
+	}
 	if provider == customProvider {
 		model, err := customModel(id, custom)
 		return model, true, err
