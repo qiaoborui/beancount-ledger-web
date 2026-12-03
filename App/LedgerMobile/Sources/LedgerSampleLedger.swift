@@ -7,8 +7,19 @@ import Foundation
 /// line moves by the same number of days, so the ledger's order (opens before
 /// entries, balance assertions after them) is unchanged.
 enum LedgerSampleLedger {
-    /// The bundled sample, nil in a build without it.
-    static var bundled: URL? { Bundle.main.url(forResource: "preview-ledger", withExtension: nil) }
+    /// The bundled sample in the App's language: the Chinese one
+    /// (examples/preview-ledger) in Chinese, the English one
+    /// (examples/sample-ledger-en, the same ledger with English text) otherwise.
+    /// Nil in a build without either.
+    static var bundled: URL? {
+        let name = folderName(forLanguage: Bundle.main.preferredLocalizations.first ?? "en")
+        return Bundle.main.url(forResource: name, withExtension: nil)
+            ?? Bundle.main.url(forResource: "preview-ledger", withExtension: nil)
+    }
+
+    static func folderName(forLanguage language: String) -> String {
+        language.lowercased().hasPrefix("zh") ? "preview-ledger" : "sample-ledger-en"
+    }
 
     /// Copies `source` into a fresh temporary folder with every dated line of
     /// its .bean files moved forward so the newest date is `today`'s.
