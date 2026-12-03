@@ -18,7 +18,7 @@ function choiceArgument(choice: object) {
   return `<${Buffer.from(JSON.stringify(choice)).toString('hex')}>`;
 }
 
-async function startRelay() {
+async function startRelay(options: { spent?: boolean } = {}) {
   const seen = { sessions: 0, chats: [] as string[] };
   const server = createServer((request, response) => {
     let body = '';
@@ -37,6 +37,12 @@ async function startRelay() {
       }
       if (request.url === '/v1/chat/completions') {
         seen.chats.push(String(request.headers.authorization));
+        if (options.spent) {
+          response.statusCode = 402;
+          response.setHeader('Content-Type', 'application/json');
+          response.end(JSON.stringify({ error: { message: '本月的内置模型额度已用完', type: 'quota_exceeded', code: 'quota_exceeded' } }));
+          return;
+        }
         response.setHeader('Content-Type', 'text/event-stream');
         const chunks = [
           { choices: [{ index: 0, delta: { role: 'assistant', content: REPLY } }] },
@@ -86,6 +92,25 @@ test('AI 开账 runs on the built-in model with no API key', async ({ device, sc
     // The install id the privacy policy tells a user to quote is on the page.
     await expect(screen.getByTestId('subscription-install-id')).toBeVisible();
     await expect(screen.getByTestId('ledger-agent-api-key')).not.toBeVisible();
+  } finally {
+    await relay.close();
+  }
+});
+
+test('a spent allowance during AI setup offers the subscription', async ({ device, screen }) => {
+  const relay = await startRelay({ spent: true });
+  try {
+    await openLocal(device, {
+      env: { LEDGER_TEST_AI_RELAY_URL: relay.url },
+      args: ['-ledger.agent.model-choice', choiceArgument({ provider: 'builtin', model: 'deepseek-flash' })],
+    });
+    await screen.getByTestId('local-ledger-open-ai-onboarding').tap();
+    await expect(screen.getByTestId('ai-onboarding-error').first()).toBeVisible({ timeout: 30_000 });
+    await expect(screen.getByText('本月的内置模型额度已用完').first()).toBeVisible();
+    // The relay's JSON is not shown; what to do is.
+    await expect(screen.getByText(/quota_exceeded/)).toHaveCount(0);
+    await screen.getByRole('button', '查看额度与订阅').tap();
+    await expect(screen.getByTestId('subscription-restore')).toBeVisible({ timeout: 10_000 });
   } finally {
     await relay.close();
   }

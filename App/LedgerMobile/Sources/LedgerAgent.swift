@@ -998,7 +998,9 @@ enum LedgerAgentError: LocalizedError, Equatable {
     var detail: String? {
         switch self {
         case .notConfigured, .interrupted: nil
-        case let .invalidKey(message), let .quotaExceeded(message), let .failed(message): message
+        // The relay's 402 body is JSON; say what to do instead.
+        case .quotaExceeded: String(localized: "下个月 1 日重置；订阅可以提高每月额度，也可以在设置里换成自己的 API Key。")
+        case let .invalidKey(message), let .failed(message): message
         }
     }
 
