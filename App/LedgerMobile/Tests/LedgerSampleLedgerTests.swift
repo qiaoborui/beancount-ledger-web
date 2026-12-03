@@ -61,4 +61,11 @@ final class LedgerSampleLedgerTests: XCTestCase {
         XCTAssertTrue(try String(contentsOf: copy.appendingPathComponent("main.bean"), encoding: .utf8).contains("2026-05-07 open"))
         XCTAssertEqual(try String(contentsOf: source.appendingPathComponent("transactions/07.bean"), encoding: .utf8), "2026-07-31 * \"x\"\n")
     }
+
+    func testTheSampleFollowsTheAppLanguage() {
+        XCTAssertEqual(LedgerSampleLedger.folderName(forLanguage: "zh-Hans"), "preview-ledger")
+        XCTAssertEqual(LedgerSampleLedger.folderName(forLanguage: "zh-Hant-HK"), "preview-ledger")
+        XCTAssertEqual(LedgerSampleLedger.folderName(forLanguage: "en"), "sample-ledger-en")
+        XCTAssertEqual(LedgerSampleLedger.folderName(forLanguage: "ja"), "sample-ledger-en")
+    }
 }

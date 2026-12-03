@@ -48,6 +48,11 @@ targets:
       - path: ../../examples/preview-ledger
         type: folder
         buildPhase: resources
+      # The same sample with English text, for every other language
+      # (scripts/make-sample-ledger-en.py).
+      - path: ../../examples/sample-ledger-en
+        type: folder
+        buildPhase: resources
       # The built-in Linux engine's licences, from scripts/build-linux-ios.sh.
       # The root filesystem is not bundled: the user downloads it on request
       # (LedgerLinuxMachine.download). Optional so the widget scheme, which

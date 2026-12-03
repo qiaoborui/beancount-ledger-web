@@ -1,0 +1,162 @@
+; Sanitized account layout derived from a personal Chinese Beancount ledger.
+
+2026-01-01 open Assets:CN:Bank:PrimaryChecking CNY
+  alias: "Main checking / salary account"
+  group: "cash"
+
+2026-01-01 open Assets:HK:HSBC:HKD HKD
+  alias: "HSBC Hong Kong HKD account"
+  group: "cash"
+
+2026-01-01 open Assets:HK:HSBC:USD USD
+  alias: "HSBC Hong Kong USD account"
+  group: "cash"
+
+2026-01-01 open Assets:CN:Bank:SecondaryChecking CNY
+  alias: "Backup checking"
+  group: "cash"
+
+2026-01-01 open Assets:CN:Bank:MoneyMarket CNY
+  alias: "Bank money-market fund"
+  group: "wealth"
+
+2026-01-01 open Assets:CN:DigitalBank:Yulibao CNY
+  alias: "Digital bank money-market fund"
+  group: "wealth"
+
+2026-01-01 open Assets:CN:DigitalBank:Investments:ShortTerm CNY
+  alias: "Digital bank short-term fund"
+  group: "wealth"
+
+2026-01-01 open Assets:CN:DigitalBank:Investments:Monthly CNY
+  alias: "Digital bank monthly fund"
+  group: "wealth"
+
+2026-01-01 open Assets:CN:Wechat:Balance CNY
+  alias: "WeChat balance"
+
+2026-01-01 open Assets:CN:Alipay:Balance CNY
+  alias: "Alipay balance / Yu'ebao cash"
+
+2026-01-01 open Assets:CN:Meituan:Balance CNY
+  alias: "Meituan balance"
+
+2026-01-01 open Assets:CN:Alipay:Fund CNY
+  alias: "Alipay funds / holdings"
+  group: "wealth"
+
+2026-01-01 open Assets:CN:HousingFund CNY
+  alias: "Housing fund account"
+  group: "wealth"
+
+2026-01-01 open Assets:Receivable:Friends CNY
+  alias: "Friends' shares / owed to me"
+
+2026-01-01 open Liabilities:CN:CreditCard CNY
+  alias: "Credit card"
+
+2026-01-01 open Liabilities:HK:HSBC:CreditCard
+  alias: "HSBC Hong Kong credit card"
+
+2026-01-01 open Liabilities:Payable:Friends CNY
+  alias: "Owed to friends"
+
+2026-01-01 open Income:Salary
+  alias: "Salary"
+2026-01-01 open Income:Bonus
+  alias: "Bonus"
+2026-01-01 open Income:Benefits:HousingFund
+  alias: "Housing fund contribution"
+2026-01-01 open Income:Interest:Bank
+  alias: "Bank interest"
+2026-01-01 open Income:Interest:AlipayFund
+  alias: "Alipay fund returns"
+2026-01-01 open Income:SideProject
+  alias: "Side income"
+2026-01-01 open Income:Rental
+  alias: "Rental income"
+2026-01-01 open Income:Reimbursement
+  alias: "Reimbursements"
+2026-01-01 open Income:Social:RedPacket
+  alias: "Red envelopes received"
+2026-01-01 open Income:Social:Gift
+  alias: "Gift money received"
+2026-01-01 open Income:Other
+  alias: "Other income"
+
+2026-01-01 open Expenses:Food:Meals
+  alias: "Dining"
+2026-01-01 open Expenses:Food:Drinks
+  alias: "Drinks and coffee"
+2026-01-01 open Expenses:Food:Groceries
+  alias: "Groceries and household items"
+
+2026-01-01 open Expenses:Transport:Public
+  alias: "Public transport"
+2026-01-01 open Expenses:Transport:Taxi
+  alias: "Taxi"
+2026-01-01 open Expenses:Transport:Parking
+  alias: "Parking"
+2026-01-01 open Expenses:Transport:CarRental
+  alias: "Car rental"
+2026-01-01 open Expenses:Transport:Other
+  alias: "Other transport"
+
+2026-01-01 open Expenses:Housing:Rent
+  alias: "Rent"
+2026-01-01 open Expenses:Housing:Utilities
+  alias: "Utilities"
+2026-01-01 open Expenses:Housing:Property
+  alias: "Property fee"
+2026-01-01 open Expenses:Housing:Other
+  alias: "Other housing"
+
+2026-01-01 open Expenses:Accommodation:Hotel
+  alias: "Hotels and stays"
+
+2026-01-01 open Expenses:Communication:Mobile
+  alias: "Mobile plan"
+2026-01-01 open Expenses:Communication:Internet
+  alias: "Broadband"
+
+2026-01-01 open Expenses:Shopping:Daily
+  alias: "Everyday shopping"
+2026-01-01 open Expenses:Shopping:Clothing
+  alias: "Clothing and shoes"
+2026-01-01 open Expenses:Shopping:Electronics
+  alias: "Electronics"
+2026-01-01 open Expenses:Shopping:Gifts
+  alias: "Gift shopping"
+2026-01-01 open Expenses:Shopping:Other
+  alias: "Other shopping"
+
+2026-01-01 open Expenses:Social:RedPacket
+  alias: "Red envelopes given"
+2026-01-01 open Expenses:Social:Gift
+  alias: "Gift money given"
+2026-01-01 open Expenses:Social:Treat
+  alias: "Treated friends to dinner"
+
+2026-01-01 open Expenses:Digital:Subscription
+  alias: "Digital subscriptions"
+2026-01-01 open Expenses:Digital:Devices
+  alias: "Gadgets"
+2026-01-01 open Expenses:Health:Medical
+  alias: "Medical"
+2026-01-01 open Expenses:Health:Pharmacy
+  alias: "Pharmacy"
+2026-01-01 open Expenses:Health:Fitness
+  alias: "Fitness"
+2026-01-01 open Expenses:Entertainment
+  alias: "Entertainment"
+2026-01-01 open Expenses:Fees
+  alias: "Fees"
+2026-01-01 open Expenses:Investment:Loss
+  alias: "Investment loss"
+2026-01-01 open Expenses:Unknown
+  alias: "Uncategorized spending"
+
+2026-01-01 open Equity:Opening-Balances
+  alias: "Opening balance"
+2026-01-01 open Equity:Balance-Adjustments
+  alias: "Balance adjustment"

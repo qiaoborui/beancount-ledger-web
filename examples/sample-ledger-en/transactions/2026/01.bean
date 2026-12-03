@@ -1,0 +1,100 @@
+2026-01-01 * "Opening" "Main checking opening balance"
+  Assets:CN:Bank:PrimaryChecking        30000.00 CNY
+  Equity:Opening-Balances              -30000.00 CNY
+
+2026-01-01 * "Opening" "Backup checking opening balance"
+  Assets:CN:Bank:SecondaryChecking       5000.00 CNY
+  Equity:Opening-Balances               -5000.00 CNY
+
+2026-01-01 * "Opening" "Bank money-market opening balance"
+  Assets:CN:Bank:MoneyMarket            20000.00 CNY
+  Equity:Opening-Balances              -20000.00 CNY
+
+2026-01-01 * "Opening" "Digital bank money-market opening balance"
+  Assets:CN:DigitalBank:Yulibao          6000.00 CNY
+  Equity:Opening-Balances               -6000.00 CNY
+
+2026-01-01 * "Opening" "Short-term fund opening balance"
+  Assets:CN:DigitalBank:Investments:ShortTerm 12000.00 CNY
+  Equity:Opening-Balances              -12000.00 CNY
+
+2026-01-01 * "Opening" "Monthly fund opening balance"
+  Assets:CN:DigitalBank:Investments:Monthly 15000.00 CNY
+  Equity:Opening-Balances              -15000.00 CNY
+
+2026-01-01 * "Opening" "WeChat balance opening balance"
+  Assets:CN:Wechat:Balance                650.00 CNY
+  Equity:Opening-Balances                -650.00 CNY
+
+2026-01-01 * "Opening" "Alipay balance opening balance"
+  Assets:CN:Alipay:Balance               1200.00 CNY
+  Equity:Opening-Balances               -1200.00 CNY
+
+2026-01-01 * "Opening" "Alipay funds opening balance"
+  Assets:CN:Alipay:Fund                  8000.00 CNY
+  Equity:Opening-Balances               -8000.00 CNY
+
+2026-01-01 * "Opening" "Housing fund opening balance"
+  Assets:CN:HousingFund                 50000.00 CNY
+  Equity:Opening-Balances              -50000.00 CNY
+
+2026-01-01 * "Opening" "Credit card previous statement"
+  Liabilities:CN:CreditCard             -2800.00 CNY
+  Equity:Opening-Balances                2800.00 CNY
+
+2026-01-03 * "Supermarket" "New Year shopping"
+  Assets:CN:Alipay:Balance               -218.60 CNY
+  Expenses:Food:Groceries                 218.60 CNY
+
+2026-01-05 * "Example Co." "Salary"
+  Assets:CN:Bank:PrimaryChecking        14800.00 CNY
+  Income:Salary                        -14800.00 CNY
+
+2026-01-05 * "Example Co." "Housing fund contribution"
+  Assets:CN:HousingFund                  1800.00 CNY
+  Income:Benefits:HousingFund           -1800.00 CNY
+
+2026-01-07 * "Coffee shop" "Latte"
+  Assets:CN:Wechat:Balance                -26.00 CNY
+  Expenses:Food:Drinks                     26.00 CNY
+
+2026-01-09 * "Food delivery" "Lunch"
+  Liabilities:CN:CreditCard               -42.50 CNY
+  Expenses:Food:Meals                      42.50 CNY
+
+2026-01-11 * "Carrier" "Mobile plan"
+  Assets:CN:Bank:PrimaryChecking          -99.00 CNY
+  Expenses:Communication:Mobile            99.00 CNY
+
+2026-01-12 * "Broadband provider" "Home broadband"
+  Assets:CN:Bank:PrimaryChecking         -120.00 CNY
+  Expenses:Communication:Internet         120.00 CNY
+
+2026-01-14 * "Online store" "New Year supplies"
+  Assets:CN:Alipay:Balance               -268.80 CNY
+  Expenses:Shopping:Daily                 268.80 CNY
+
+2026-01-16 * "Dinner with friends" "Hotpot"
+  Liabilities:CN:CreditCard              -268.00 CNY
+  Expenses:Food:Meals                     268.00 CNY
+
+2026-01-18 * "Credit card payment" "Pay previous statement"
+  Assets:CN:Bank:PrimaryChecking        -3000.00 CNY
+  Liabilities:CN:CreditCard              3000.00 CNY
+
+2026-01-20 * "Client A" "Consulting fee"
+  Assets:CN:Bank:PrimaryChecking         1200.00 CNY
+  Income:SideProject                    -1200.00 CNY
+
+2026-01-22 * "Pharmacy" "Medicine cabinet"
+  Assets:CN:Alipay:Balance                -83.40 CNY
+  Expenses:Health:Pharmacy                 83.40 CNY
+
+2026-01-25 * "Bank" "Savings interest"
+  Assets:CN:Bank:PrimaryChecking            7.88 CNY
+  Income:Interest:Bank                     -7.88 CNY
+
+2026-01-28 * "Video streaming" "Monthly subscription"
+  Assets:CN:Alipay:Balance                -35.00 CNY
+  Expenses:Digital:Subscription            35.00 CNY
+

@@ -1,0 +1,149 @@
+2026-07-01 * "Supermarket" "Breakfast and fruit"
+  Assets:CN:Alipay:Balance               -132.40 CNY
+  Expenses:Food:Groceries                 132.40 CNY
+
+2026-07-02 * "Coffee shop" "Latte"
+  Assets:CN:Wechat:Balance                -28.00 CNY
+  Expenses:Food:Drinks                     28.00 CNY
+
+2026-07-03 * "Metro" "Commute"
+  Assets:CN:Wechat:Balance                 -7.00 CNY
+  Expenses:Transport:Public                 7.00 CNY
+
+2026-07-04 * "Carrier" "Mobile plan"
+  Assets:CN:Bank:PrimaryChecking          -99.00 CNY
+  Expenses:Communication:Mobile            99.00 CNY
+
+2026-07-05 * "Example Co." "Salary"
+  Assets:CN:Bank:PrimaryChecking        15000.00 CNY
+  Income:Salary                        -15000.00 CNY
+
+2026-07-05 * "Example Co." "Housing fund contribution"
+  Assets:CN:HousingFund                  1800.00 CNY
+  Income:Benefits:HousingFund           -1800.00 CNY
+
+2026-07-06 * "Food delivery" "Lunch"
+  Liabilities:CN:CreditCard               -48.60 CNY
+  Expenses:Food:Meals                      48.60 CNY
+
+2026-07-07 * "Digital bank" "Short-term fund matured"
+  Assets:CN:Bank:PrimaryChecking         5018.80 CNY
+  Assets:CN:DigitalBank:Investments:ShortTerm -5000.00 CNY
+  Income:Interest:Bank                    -18.80 CNY
+
+2026-07-08 * "Investment platform" "Money-market returns"
+  Assets:CN:DigitalBank:Yulibao            16.12 CNY
+  Income:Interest:Bank                    -16.12 CNY
+
+2026-07-09 * "Ride-hailing" "Taxi in the rain"
+  Liabilities:CN:CreditCard               -72.50 CNY
+  Expenses:Transport:Taxi                  72.50 CNY
+
+2026-07-10 * "Online store" "Summer essentials"
+  Assets:CN:Alipay:Balance               -188.70 CNY
+  Expenses:Shopping:Daily                 188.70 CNY
+
+2026-07-11 * "Broadband provider" "Home broadband"
+  Assets:CN:Bank:PrimaryChecking         -120.00 CNY
+  Expenses:Communication:Internet         120.00 CNY
+
+2026-07-12 * "Friend paid for me" "Concert tickets"
+  Expenses:Entertainment                  580.00 CNY
+  Liabilities:Payable:Friends            -580.00 CNY
+
+2026-07-12 * "WeChat Pay" "Wallet top-up"
+  Assets:CN:Bank:PrimaryChecking         -800.00 CNY
+  Assets:CN:Wechat:Balance               800.00 CNY
+
+2026-07-13 * "Transfer from a friend" "Repaid ticket share"
+  Assets:CN:Wechat:Balance               -580.00 CNY
+  Liabilities:Payable:Friends             580.00 CNY
+
+2026-07-14 * "Credit card payment" "Pay June statement"
+  Assets:CN:Bank:PrimaryChecking        -2500.00 CNY
+  Liabilities:CN:CreditCard              2500.00 CNY
+
+2026-07-15 * "Health check center" "Annual check-up"
+  Liabilities:CN:CreditCard              -780.00 CNY
+  Expenses:Health:Medical                 780.00 CNY
+
+2026-07-16 * "Expense reimbursement" "Health check allowance"
+  Assets:CN:Bank:PrimaryChecking          300.00 CNY
+  Income:Reimbursement                   -300.00 CNY
+
+2026-07-17 * "Bookstore" "Tech book"
+  Assets:CN:Wechat:Balance                -96.00 CNY
+  Expenses:Shopping:Other                  96.00 CNY
+
+2026-07-18 * "Family restaurant" "Weekend dinner"
+  Liabilities:CN:CreditCard              -268.00 CNY
+  Expenses:Food:Meals                     268.00 CNY
+
+2026-07-19 * "Car rental app" "Suburban trip"
+  Liabilities:CN:CreditCard              -336.00 CNY
+  Expenses:Transport:CarRental            336.00 CNY
+
+2026-07-20 * "Client C" "Automation script fee"
+  Assets:CN:Bank:PrimaryChecking         3200.00 CNY
+  Income:SideProject                    -3200.00 CNY
+
+2026-07-21 * "Parking lot" "Mall parking"
+  Assets:CN:Wechat:Balance                -24.00 CNY
+  Expenses:Transport:Parking               24.00 CNY
+
+2026-07-22 * "Pharmacy" "Vitamins"
+  Assets:CN:Alipay:Balance                -68.80 CNY
+  Expenses:Health:Pharmacy                 68.80 CNY
+
+2026-07-23 * "Transfer from family" "Birthday gift money"
+  Assets:CN:Wechat:Balance                300.00 CNY
+  Income:Social:RedPacket                -300.00 CNY
+
+2026-07-24 * "Digital bank" "Add to money-market fund"
+  Assets:CN:Bank:PrimaryChecking        -6000.00 CNY
+  Assets:CN:DigitalBank:Yulibao          6000.00 CNY
+
+2026-07-25 * "Bank" "Savings interest"
+  Assets:CN:Bank:PrimaryChecking           10.12 CNY
+  Income:Interest:Bank                    -10.12 CNY
+
+2026-07-26 * "AI service" "AI model subscription"
+  Liabilities:CN:CreditCard              -148.00 CNY
+  Expenses:Digital:Subscription           148.00 CNY
+
+2026-07-27 * "Dinner with friends" "Paid for afternoon tea"
+  Assets:CN:Wechat:Balance               -216.00 CNY
+  Expenses:Social:Treat                    72.00 CNY
+  Assets:Receivable:Friends               144.00 CNY
+
+2026-07-28 * "Transfer from a friend" "Afternoon tea split repaid"
+  Assets:CN:Wechat:Balance                144.00 CNY
+  Assets:Receivable:Friends              -144.00 CNY
+
+2026-07-29 * "Electronics store" "External drive"
+  Liabilities:CN:CreditCard              -699.00 CNY
+  Expenses:Shopping:Electronics           699.00 CNY
+
+2026-07-30 * "Alipay funds" "Cash dividend"
+  Assets:CN:Alipay:Balance                 42.80 CNY
+  Income:Interest:AlipayFund              -42.80 CNY
+
+2026-07-31 * "Video streaming" "Monthly subscription"
+  Assets:CN:Alipay:Balance                -35.00 CNY
+  Expenses:Digital:Subscription            35.00 CNY
+
+2026-07-31 * "HSBC Hong Kong" "HKD account opening balance"
+  Assets:HK:HSBC:HKD                      1500.00 HKD
+  Equity:Opening-Balances                -1500.00 HKD
+
+2026-07-31 * "HSBC Hong Kong" "USD account opening balance"
+  Assets:HK:HSBC:USD                       200.00 USD
+  Equity:Opening-Balances                 -200.00 USD
+
+2026-07-31 * "Hong Kong diner" "Dinner in HKD"
+  Assets:HK:HSBC:HKD                       -98.00 HKD
+  Expenses:Food:Meals                       98.00 HKD
+
+2026-07-31 * "Cloud Service" "USD subscription"
+  Assets:HK:HSBC:USD                       -18.00 USD
+  Expenses:Digital:Subscription             18.00 USD
