@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 #if canImport(LedgerCore)
 import LedgerCore
@@ -11,9 +12,12 @@ import LedgerLinux
 /// Linux/LedgerLinux.h). The conversation's draft is mounted at /workspace for
 /// each command; nothing else of the App's files is visible to the guest.
 ///
-/// The root filesystem ships in the App as a tarball and is unpacked into
-/// Application Support/Linux on first use, kept out of backups. The machine
-/// boots on the first command and lives until the App ends.
+/// The root filesystem is not part of the App: the user downloads it when they
+/// choose to (助手设置 → 内置 Linux, 终端, Linux 文件), from Alpine's own
+/// mirror, checked against the SHA-256 pinned here, and it is unpacked into
+/// Application Support/Linux, kept out of backups. Until then the assistant
+/// has no bash tool. The machine boots on the first command and lives until
+/// the App ends.
 final class LedgerLinuxMachine: @unchecked Sendable {
     static let shared = LedgerLinuxMachine()
 
@@ -24,6 +28,13 @@ final class LedgerLinuxMachine: @unchecked Sendable {
     static let pendingResetKey = "ledger.agent.linux.pending-reset"
 
     static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+
+    /// Alpine's mini root filesystem for aarch64, as scripts/build-linux-ios.sh
+    /// pins it: the version and the SHA-256 of the release's own .sha256 file.
+    static let rootfsURL = URL(string: "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/alpine-minirootfs-3.22.8-aarch64.tar.gz")!
+    static let rootfsSHA256 = "36091efacd083c1cf5a8c837272530bff4fc72db1fbfdef559f52de0d890bca4"
+    /// About what the download costs, for the button that starts it.
+    static let rootfsApproximateBytes: Int64 = 4_000_000
 
     /// Whether this build carries the engine. The x86_64 simulator does not.
     static var engineAvailable: Bool {
@@ -74,7 +85,8 @@ final class LedgerLinuxMachine: @unchecked Sendable {
 
     private static func applyRunner() {
         #if canImport(LedgerCore)
-        MobileagentSetLinuxRunner(isEnabled && engineAvailable ? Bridge() : nil)
+        // The tool exists only once the user has downloaded the system.
+        MobileagentSetLinuxRunner(isEnabled && engineAvailable && shared.isInstalled ? Bridge() : nil)
         #endif
     }
 
@@ -93,6 +105,7 @@ final class LedgerLinuxMachine: @unchecked Sendable {
             return true
         }
         try? FileManager.default.removeItem(at: directory)
+        Self.applyRunner()
         return false
     }
 
@@ -119,13 +132,44 @@ final class LedgerLinuxMachine: @unchecked Sendable {
         }
     }
 
-    /// Unpacks the bundled root filesystem if it is not there yet. The
+    /// Where a downloaded root filesystem waits to be unpacked.
+    var downloadedArchive: URL { directory.appendingPathComponent("alpine-minirootfs.tar.gz") }
+
+    /// Downloads the root filesystem, checks it, unpacks it and hands the
+    /// assistant its bash tool. Only on the user's request.
+    func download(session: URLSession = .shared) async throws {
+        if isInstalled { return }
+        let (temporary, response) = try await session.download(from: Self.rootfsURL)
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw Failure.message(String(localized: "下载内置 Linux 失败，请检查网络后重试。"))
+        }
+        try Self.verify(archiveAt: temporary)
+        let manager = FileManager.default
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? manager.removeItem(at: downloadedArchive)
+        try manager.moveItem(at: temporary, to: downloadedArchive)
+        try await Task.detached { try self.installIfNeeded() }.value
+        Self.applyRunner()
+    }
+
+    /// Refuses a file that is not exactly the pinned release.
+    static func verify(archiveAt url: URL) throws {
+        let digest = SHA256.hash(data: try Data(contentsOf: url, options: .mappedIfSafe))
+        guard digest.map({ String(format: "%02x", $0) }).joined() == rootfsSHA256 else {
+            throw Failure.message(String(localized: "下载的内置 Linux 校验不通过，已丢弃。"))
+        }
+    }
+
+    /// Unpacks the downloaded root filesystem if it is not there yet. The
     /// archive goes into a fresh directory that is moved into place only when
-    /// it is complete, so an interrupted unpack leaves nothing half-made.
+    /// it is complete, so an interrupted unpack leaves nothing half-made; the
+    /// archive is removed once unpacked.
     func installIfNeeded() throws {
         if isInstalled { return }
-        guard let archive = Bundle.main.url(forResource: "alpine-minirootfs", withExtension: "tar.gz") else {
-            throw Failure.message(String(localized: "这个版本的 App 没有带内置 Linux。"))
+        let archive = downloadedArchive
+        guard FileManager.default.fileExists(atPath: archive.path) else {
+            throw Failure.message(String(localized: "还没有下载内置 Linux。在 助手设置 → 内置 Linux 里下载后再用。"))
         }
         let manager = FileManager.default
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -150,6 +194,7 @@ final class LedgerLinuxMachine: @unchecked Sendable {
         }
         try? manager.removeItem(at: rootfs)
         try manager.moveItem(at: staging, to: rootfs)
+        try? manager.removeItem(at: archive)
     }
 
     /// Unpacks and boots on first use. A failed boot is remembered: the
