@@ -83,6 +83,8 @@ test('AI 开账 runs on the built-in model with no API key', async ({ device, sc
     await screen.getByTestId('ledger-setup-model-settings').tap();
     await expect(screen.getByTestId('subscription-restore')).toBeVisible({ timeout: 10_000 });
     await expect(screen.getByTestId('subscription-allowance')).toBeVisible({ timeout: 10_000 });
+    // The install id the privacy policy tells a user to quote is on the page.
+    await expect(screen.getByTestId('subscription-install-id')).toBeVisible();
     await expect(screen.getByTestId('ledger-agent-api-key')).not.toBeVisible();
   } finally {
     await relay.close();
