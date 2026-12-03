@@ -1,0 +1,83 @@
+// 内置模型: with the App's relay the assistant needs no API key. A stand-in
+// relay runs in this process on the Mac, which the simulator reaches at
+// 127.0.0.1; the debug build is pointed at it with LEDGER_TEST_AI_RELAY_URL.
+// It answers /v1/session with a token and streams one reply, so the test
+// covers the whole path: the App's credential, the native core's token
+// exchange, and a turn sent to the relay with that token.
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { expect } from 'e2e';
+import { test } from '@e2e-dev/mobile';
+import { openLocal } from './local.ts';
+
+const REPLY = '内置模型已接通，先说说你常用哪些卡？';
+
+/** `-ledger.agent.model-choice` as an old-style plist data value. */
+function choiceArgument(choice: object) {
+  return `<${Buffer.from(JSON.stringify(choice)).toString('hex')}>`;
+}
+
+async function startRelay() {
+  const seen = { sessions: 0, chats: [] as string[] };
+  const server = createServer((request, response) => {
+    let body = '';
+    request.on('data', (chunk) => { body += chunk; });
+    request.on('end', () => {
+      if (request.url === '/v1/session') {
+        seen.sessions += 1;
+        const parsed = JSON.parse(body || '{}');
+        response.setHeader('Content-Type', 'application/json');
+        response.end(JSON.stringify({
+          token: 'e2e-token', expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+          tier: parsed.signedTransaction ? 'pro' : 'free', limitUSD: 0.2, spentUSD: 0.05,
+          resetsAt: '2027-01-01T00:00:00Z',
+        }));
+        return;
+      }
+      if (request.url === '/v1/chat/completions') {
+        seen.chats.push(String(request.headers.authorization));
+        response.setHeader('Content-Type', 'text/event-stream');
+        const chunks = [
+          { choices: [{ index: 0, delta: { role: 'assistant', content: REPLY } }] },
+          { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] },
+          { choices: [], usage: { prompt_tokens: 100, completion_tokens: 10 } },
+        ];
+        for (const chunk of chunks) response.write(`data: ${JSON.stringify(chunk)}\n\n`);
+        response.end('data: [DONE]\n\n');
+        return;
+      }
+      response.statusCode = 404;
+      response.end();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  return { url: `http://127.0.0.1:${port}`, seen, close: () => new Promise((resolve) => server.close(resolve)) };
+}
+
+test('AI 开账 runs on the built-in model with no API key', async ({ device, screen }) => {
+  const relay = await startRelay();
+  try {
+    await openLocal(device, {
+      env: { LEDGER_TEST_AI_RELAY_URL: relay.url },
+      args: ['-ledger.agent.model-choice', choiceArgument({ provider: 'builtin', model: 'deepseek-flash' })],
+    });
+
+    await screen.getByTestId('local-ledger-open-ai-onboarding').tap();
+    // No 接上模型 card: the conversation starts at once and its first answer
+    // came through the relay.
+    await expect(screen.getByText(REPLY)).toBeVisible({ timeout: 30_000 });
+    await expect(screen.getByTestId('ai-onboarding-setup-model')).not.toBeVisible();
+    expect(relay.seen.sessions).toBeGreaterThanOrEqual(1);
+    expect(relay.seen.chats[0]).toBe('Bearer e2e-token');
+
+    // 模型与密钥 shows the allowance and the subscription in place of a key.
+    await screen.getByTestId('ledger-setup-more').tap();
+    await screen.getByTestId('ledger-setup-model-settings').tap();
+    await expect(screen.getByTestId('subscription-restore')).toBeVisible({ timeout: 10_000 });
+    await expect(screen.getByTestId('subscription-allowance')).toBeVisible({ timeout: 10_000 });
+    await expect(screen.getByTestId('ledger-agent-api-key')).not.toBeVisible();
+  } finally {
+    await relay.close();
+  }
+});

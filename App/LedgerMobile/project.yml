@@ -32,6 +32,10 @@ settings:
     # transfer. Code asks for the first container in the entitlements and
     # never names this ID.
     LEDGER_ICLOUD_CONTAINER: iCloud.com.qiaoborui.ledger
+    # The 内置模型 relay (server/cmd/ledger-ai-relay), an https base URL ending
+    # in /v1. Empty: the build does not offer the 内置 provider. Release
+    # packaging passes the deployed relay's address on the command line.
+    LEDGER_AI_RELAY_URL: ""
 
 targets:
   LedgerMobile:
@@ -115,6 +119,7 @@ targets:
         NSSpeechRecognitionUsageDescription: 把你说的话转成文字，放进账本助手的输入框。
         NSFaceIDUsageDescription: 使用 Face ID 解锁受保护的账本金额和财务数据。
         LedgerAppGroupIdentifier: $(LEDGER_APP_GROUP)
+        LedgerAIRelayURL: $(LEDGER_AI_RELAY_URL)
         LedgerWidgetKeychainAccessGroup: $(AppIdentifierPrefix)com.qiaoborui.ledger.mobile.shared
         # HTTPS and Apple's own crypto only, which is exempt; saves the export
         # compliance question on every TestFlight upload.
@@ -154,6 +159,9 @@ targets:
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
     scheme:
+      # Purchases run against the local StoreKit configuration from Xcode,
+      # so the 内置模型 subscription is testable without App Store Connect.
+      storeKitConfiguration: Supporting/Ledger.storekit
       # Tests assert the Simplified Chinese source strings and zh_CN formatting.
       language: zh-Hans
       region: CN

@@ -65,10 +65,12 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>LedgerAppGroupIdentifier</key>
-	<string>$(LEDGER_APP_GROUP)</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>LedgerAIRelayURL</key>
+	<string>$(LEDGER_AI_RELAY_URL)</string>
+	<key>LedgerAppGroupIdentifier</key>
+	<string>$(LEDGER_APP_GROUP)</string>
 	<key>LedgerWidgetKeychainAccessGroup</key>
 	<string>$(AppIdentifierPrefix)com.qiaoborui.ledger.mobile.shared</string>
 	<key>NSCameraUsageDescription</key>

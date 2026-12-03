@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCatalogOffersTheBuiltInServiceFirst(t *testing.T) {
@@ -81,5 +82,51 @@ func TestListModelsAnswersTheBuiltInServiceWithoutARequest(t *testing.T) {
 	}
 	if !response.OK || len(response.Models) == 0 || !response.Models[0].Known {
 		t.Fatalf("built-in list: %+v", response)
+	}
+}
+
+func TestBuiltInCredentialIsExchangedForACachedToken(t *testing.T) {
+	sessions, chats := 0, []string{}
+	var sent map[string]string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/session":
+			sessions++
+			_ = json.NewDecoder(r.Body).Decode(&sent)
+			_, _ = w.Write([]byte(`{"token":"tok-1","expiresAt":"` + time.Now().Add(time.Hour).Format(time.RFC3339) + `"}`))
+		case "/v1/chat/completions":
+			chats = append(chats, r.Header.Get("Authorization"))
+			w.WriteHeader(http.StatusPaymentRequired)
+			_, _ = w.Write([]byte(`{"error":{"message":"本月的内置模型额度已用完"}}`))
+		}
+	}))
+	defer server.Close()
+	credential, _ := json.Marshal(builtinCredential{Relay: server.URL + "/v1", DeviceID: "device-0123456789abcdef", SignedTransaction: "jws"})
+	for range 2 {
+		response := runTurnFor(t, map[string]any{"version": 1, "workspaceRoot": committedWorkspace(t), "provider": builtinProvider,
+			"model": "deepseek-flash", "apiKey": string(credential), "message": "hi"})
+		if response.OK || !strings.Contains(response.Error, "额度已用完") {
+			t.Fatalf("relay error not surfaced: %+v", response)
+		}
+	}
+	if sessions != 1 || sent["deviceId"] != "device-0123456789abcdef" || sent["signedTransaction"] != "jws" {
+		t.Fatalf("sessions = %d, sent %v", sessions, sent)
+	}
+	if len(chats) != 2 || chats[0] != "Bearer tok-1" || chats[1] != "Bearer tok-1" {
+		t.Fatalf("chat authorizations = %v", chats)
+	}
+}
+
+func TestBuiltInSessionRefusalIsShown(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":{"message":"订阅凭证无法验证"}}`))
+	}))
+	defer server.Close()
+	credential, _ := json.Marshal(builtinCredential{Relay: server.URL + "/v1", DeviceID: "device-refused-0123456789", SignedTransaction: "bad"})
+	response := runTurnFor(t, map[string]any{"version": 1, "workspaceRoot": committedWorkspace(t), "provider": builtinProvider,
+		"model": "deepseek-flash", "apiKey": string(credential), "message": "hi"})
+	if response.OK || !strings.Contains(response.Error, "订阅凭证无法验证") {
+		t.Fatalf("session refusal not surfaced: %+v", response)
 	}
 }

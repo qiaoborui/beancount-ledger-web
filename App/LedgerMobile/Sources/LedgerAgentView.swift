@@ -182,6 +182,9 @@ private struct LedgerAgentChatScreen: View {
     /// When the app last left the screen, for a recap on a long absence.
     @State private var awaySince: Date?
     @State private var settingsPresented = false
+    /// Opens 模型与密钥 alone (the allowance and subscription) instead of the
+    /// whole settings list.
+    @State private var settingsModelOnly = false
     /// A Beancount draft from an answer, validated and waiting for 写入.
     @State private var draftPreview: PreparedBookkeepingChange?
     @State private var draftPreviewError: String?
@@ -301,8 +304,8 @@ private struct LedgerAgentChatScreen: View {
 
     private var presented: some View {
         page
-        .sheet(isPresented: $settingsPresented) {
-            NavigationStack { LedgerAgentSettingsView() }
+        .sheet(isPresented: $settingsPresented, onDismiss: { settingsModelOnly = false }) {
+            NavigationStack { LedgerAgentSettingsView(modelOnly: settingsModelOnly) }
                 .ledgerPrivacyProtectedSheet()
         }
         // The context meter and compaction need the model's window, which only
@@ -1202,8 +1205,14 @@ private struct LedgerAgentChatScreen: View {
             Text(failureDetail(error)).balancedFont(size: 13.5).foregroundStyle(LedgerAgentPalette.secondary)
                 .textSelection(.enabled)
             HStack(spacing: 10) {
-                if case .invalidKey = error {
-                    Button("去更新 Key") { settingsPresented = true }.buttonStyle(.balanced(.outline))
+                if case .quotaExceeded = error {
+                    Button("查看额度与订阅") { settingsModelOnly = true; settingsPresented = true }.buttonStyle(.balanced(.outline))
+                        .accessibilityIdentifier("ledger-agent-subscribe")
+                } else if case .invalidKey = error {
+                    Button(LedgerAgentSettings.shared.usesBuiltinService ? String(localized: "查看订阅") : String(localized: "去更新 Key")) {
+                        settingsPresented = true
+                    }
+                    .buttonStyle(.balanced(.outline))
                 } else if error == .notConfigured {
                     Button("设置模型与 Key") { settingsPresented = true }.buttonStyle(.balanced(.outline))
                 }
@@ -1219,6 +1228,7 @@ private struct LedgerAgentChatScreen: View {
         let reason = switch error {
         case .notConfigured: String(localized: "还没有为当前服务商保存 API Key。")
         case let .invalidKey(message): String(localized: "API Key 无效或已过期。") + " " + message
+        case .quotaExceeded: String(localized: "下个月 1 日重置；订阅可以提高每月额度，也可以在设置里换成自己的 API Key。")
         case let .failed(message): message
         case .interrupted:
             (LedgerAgentBackgroundRun.shared.interruptionCause.map { $0 + String(localized: "。") } ?? "")
