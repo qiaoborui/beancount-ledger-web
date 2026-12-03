@@ -39,16 +39,23 @@
 #
 # A Mac that builds other iOS projects too can provide a machine-wide build
 # lock, `mac-build-lock -- <command>` (override the path with MAC_BUILD_LOCK).
-# When it exists, the whole check runs under it, so the framework builds,
-# xcodebuild and the simulator tests queue behind the other projects' instead
-# of competing with them for the CPU.
+# When it exists, the compile steps (the framework builds and xcodebuild's
+# build) run under it and queue behind the other projects' builds instead of
+# competing with them for the CPU. The simulator tests run outside it: each
+# project has a simulator of its own, and holding the lock through a 20-minute
+# e2e run would stall the other project's builds and releases for as long.
 set -euo pipefail
 
 build_lock="${MAC_BUILD_LOCK:-$HOME/.local/bin/mac-build-lock}"
-if [[ -z "${LEDGER_BUILD_LOCKED:-}" && -x "$build_lock" ]]; then
-  export LEDGER_BUILD_LOCKED=1
-  exec "$build_lock" -- bash "${BASH_SOURCE[0]}" "$@"
-fi
+# Runs a compile step under the build lock when there is one. A caller that
+# already holds it sets LEDGER_BUILD_LOCKED, and the step runs directly.
+locked() {
+  if [[ -z "${LEDGER_BUILD_LOCKED:-}" && -x "$build_lock" ]]; then
+    LEDGER_BUILD_LOCKED=1 "$build_lock" -- "$@"
+  else
+    "$@"
+  fi
+}
 
 mode="${1:-}"
 skipped_tests=()
@@ -180,7 +187,7 @@ build_framework() {
   fi
   # A build that is cancelled half way must not pass for a finished one.
   rm -f "$stamp"
-  bash "$repo_root/$script"
+  locked bash "$repo_root/$script"
   echo "$key" > "$stamp"
 }
 
@@ -260,7 +267,7 @@ common=(
 if [[ "$mode" == e2e ]]; then
   # Only the app: e2e drives it from outside, as a user would.
   echo "::group::Build the app"
-  xcodebuild build -quiet "${common[@]}"
+  locked xcodebuild build -quiet "${common[@]}"
   echo "::endgroup::"
   phase_done "Build"
   e2e_status=0
@@ -274,7 +281,7 @@ fi
 echo "::group::Build the $scheme scheme and its test bundles"
 build_log="$work_dir/build.log"
 build_status=0
-xcodebuild build-for-testing -quiet "${common[@]}" 2>&1 | tee "$build_log" || build_status=$?
+locked xcodebuild build-for-testing -quiet "${common[@]}" 2>&1 | tee "$build_log" || build_status=$?
 echo "::endgroup::"
 phase_done "Build"
 if [[ "$build_status" != 0 ]]; then
