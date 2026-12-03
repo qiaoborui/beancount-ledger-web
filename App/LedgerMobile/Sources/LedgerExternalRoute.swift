@@ -11,9 +11,6 @@ enum LedgerExternalRoute: Equatable, Sendable {
     case record
     /// 周报 / 月报, over the current tab: one period, or the latest when nil.
     case report(LedgerReportRouteTarget?)
-    /// One run of a scheduled task, from its notification: the assistant
-    /// opens the run's conversation.
-    case automationRun(String)
 
     var destination: LedgerDestination {
         switch self {
@@ -21,7 +18,7 @@ enum LedgerExternalRoute: Equatable, Sendable {
         case .account: .accounts
         case .transactions: .transactions
         case .search: .search
-        case .agent, .automationRun: .agent
+        case .agent: .agent
         case .record: .transactions
         case .report: .overview
         }
@@ -36,7 +33,7 @@ enum LedgerExternalRoute: Equatable, Sendable {
     /// 账本助手 is a full-screen cover over the current tab rather than a tab of its own.
     var opensAgent: Bool {
         switch self {
-        case .agent, .page(.agent), .automationRun: true
+        case .agent, .page(.agent): true
         default: false
         }
     }
@@ -45,7 +42,7 @@ enum LedgerExternalRoute: Equatable, Sendable {
         guard url.scheme?.lowercased() == "ledger", url.user == nil, url.password == nil,
               url.port == nil, url.fragment == nil,
               let host = url.host?.lowercased(),
-              url.path.isEmpty || url.path == "/" || (host == "automation" && url.path == "/run"),
+              url.path.isEmpty || url.path == "/",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         var query: [String: String] = [:]
         for item in components.queryItems ?? [] {
@@ -68,10 +65,6 @@ enum LedgerExternalRoute: Equatable, Sendable {
             let currency = query["currency"] ?? ""
             guard currency.count <= 32, currency.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
             return .account(account, currency)
-        case "automation":
-            guard url.path == "/run", Set(query.keys) == ["id"], let id = query["id"],
-                  LedgerAutomationRun.isValidID(id) else { return nil }
-            return .automationRun(id)
         case "record":
             guard !query.isEmpty else { return .record }
             // 一句话记账 was removed; links to it already on a home screen or
@@ -124,11 +117,6 @@ enum LedgerExternalRoute: Equatable, Sendable {
 struct LedgerAgentPendingQuestion: Identifiable, Equatable, Sendable {
     let id = UUID()
     let text: String
-}
-
-struct LedgerAgentPendingAutomationRun: Identifiable, Equatable, Sendable {
-    let id = UUID()
-    let runID: String
 }
 
 struct LedgerQuickEntryRequest: Identifiable, Equatable, Sendable {

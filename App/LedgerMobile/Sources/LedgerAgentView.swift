@@ -67,7 +67,6 @@ struct LedgerAgentView: View {
                     // The memory branch of a Git ledger syncs once the
                     // assistant opens, whether or not iCloud does.
                     LedgerAgentMemorySync.shared.attach(repository)
-                    attachAutomations(repository)
                     // After the bind, so AI 开账's greeting opens the new
                     // ledger's conversation instead of being dropped as the
                     // previous ledger's.
@@ -85,12 +84,6 @@ struct LedgerAgentView: View {
             // own, unless one is answering; they wait in their inbox till then.
             .task(id: "\(session.localRepository?.descriptor.id.uuidString ?? "")#\(session.sharedAgentRevision)") {
                 await takeSharedFiles()
-            }
-            // A scheduled task's notification opens that run's conversation.
-            .task(id: session.pendingAutomationRun?.id) {
-                guard let repository = session.localRepository, let run = session.takePendingAutomationRun() else { return }
-                attachAutomations(repository)
-                await LedgerAutomationCenter.shared.open(runID: run)
             }
     }
 
@@ -137,11 +130,6 @@ struct LedgerAgentView: View {
         case .files: LedgerLinuxFilesView(path: "/root")
         case .skills: LedgerAgentSkillsView()
         case .memory: LedgerAgentMemoryView()
-        case .automations:
-            LedgerAutomationView(onOpen: { run, reloadingDraft in
-                drawer.route = nil
-                Task { await LedgerAutomationCenter.shared.open(run, reloadingDraft: reloadingDraft) }
-            })
         case .artifacts:
             LedgerAgentArtifactsView(onRevise: { artifact in
                 drawer.route = nil
@@ -177,13 +165,6 @@ struct LedgerAgentView: View {
         sessions.queuedShare = LedgerAgentSharedDelivery(items: items)
     }
 
-    private func attachAutomations(_ repository: LocalLedgerRepository) {
-        LedgerAutomationCenter.shared.attach(
-            ledger: repository.descriptor.id,
-            source: { try await repository.automationRuns() },
-            tasks: .init(load: { try await repository.automationTasks() },
-                         save: { try await repository.saveAutomationTask(id: $0, text: $1) }))
-    }
 }
 
 private struct LedgerAgentChatScreen: View {

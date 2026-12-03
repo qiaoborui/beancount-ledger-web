@@ -51,6 +51,7 @@ push — stay out of scope by design, not as pending work.
 | Remote server authentication | Production composition creates local repositories only |
 | Gmail automation | `performGmailRequest` requires a `LedgerRemoteGmail` repository, which local storage never provides |
 | Agent workspace | Hosted ledger automation is outside the local-only product; the on-device 账本助手 covers asking and editing within one ledger |
+| Scheduled tasks (定时任务) | No task list, run history or run notifications in the app; a scheduled run needed an always-on host outside the phone, which this local-only product does not ship |
 | Web push notifications | The local app has no push service |
 | Passkey login | Needs a paid Apple Developer team and associated domains |
 | S3 storage provider | Not planned; iCloud Drive backups cover the need |

@@ -1,7 +1,6 @@
 // Command ledger-automation runs a ledger's scheduled tasks on an
 // always-on host. A systemd timer calls `ledger-automation tick` every few
-// minutes; `ledger-automation run <task>` runs one task now. See
-// docs/ledger-automation.md.
+// minutes; `ledger-automation run <task>` runs one task now.
 package main
 
 import (
@@ -29,7 +28,7 @@ const usage = `usage:
   ledger-automation run <task>...  run the named tasks now
   ledger-automation check          load the tasks and print their next state
 
-Configuration comes from the environment (see docs/ledger-automation.md):
+Configuration comes from the environment:
   LEDGER_AUTOMATION_HOME, LEDGER_AUTOMATION_REPO, LEDGER_AUTOMATION_BRANCH,
   LEDGER_AUTOMATION_RUNS_BRANCH, LEDGER_AUTOMATION_ENTRYPOINT,
   LEDGER_AUTOMATION_TIMEZONE, LEDGER_AUTOMATION_MODEL_API,
