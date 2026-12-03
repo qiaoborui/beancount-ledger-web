@@ -1,6 +1,7 @@
 #!/bin/bash
-# Build the App's built-in Linux: the iSH AArch64 engine (lollipopkit/ShellBox,
-# prebuilt static libraries of a pinned release) with the App's own glue in
+# Build the App's built-in Linux: the iSH AArch64 engine (ShellBox, the iSH ARM64
+# fork whose source now lives at OpenMinis/ish-arm64; prebuilt static libraries
+# of a pinned release) with the App's own glue in
 # App/LedgerMobile/Linux, as LedgerLinux.xcframework, and fetch the Alpine
 # mini root filesystem the App bundles and unpacks on first use.
 #
@@ -24,8 +25,9 @@ ALPINE_SHA256="${ALPINE_SHA256-36091efacd083c1cf5a8c837272530bff4fc72db1fbfdef55
 
 mkdir -p "$BUILD/downloads" "$BUILD/upstream"
 
-# The upstream ShellBox repository and its releases went away in November
-# 2026. A build of the same pinned revision that already holds them (the CI
+# The upstream ShellBox repository (lollipopkit/ShellBox) and its releases went
+# away in November 2026. The same source, including ENGINE_COMMIT, is at
+# OpenMinis/ish-arm64, which publishes no prebuilt static libraries. A build of the same pinned revision that already holds them (the CI
 # cache on the self-hosted runner, or LEDGER_LINUX_SEED) seeds this one; the
 # commit and SHA-256 checks below still decide what is used.
 # Without one, the same files are fetched from this repository's release
@@ -97,12 +99,16 @@ fetch() {
 ENGINE="$BUILD/upstream/ShellBox"
 if [ ! -d "$ENGINE/.git" ] || [ "$(git -C "$ENGINE" rev-parse HEAD)" != "$ENGINE_COMMIT" ]; then
     rm -rf "$ENGINE"
-    git clone --quiet --depth 1 --branch "$ENGINE_TAG" https://github.com/lollipopkit/ShellBox.git "$ENGINE"
+    # OpenMinis/ish-arm64 has no ENGINE_TAG, so the commit itself is fetched.
+    git init --quiet "$ENGINE"
+    git -C "$ENGINE" fetch --quiet --depth 1 https://github.com/OpenMinis/ish-arm64.git "$ENGINE_COMMIT"
+    git -C "$ENGINE" checkout --quiet FETCH_HEAD
 fi
 if [ "$(git -C "$ENGINE" rev-parse HEAD)" != "$ENGINE_COMMIT" ]; then
     echo "ShellBox $ENGINE_TAG is not $ENGINE_COMMIT" >&2
     exit 1
 fi
+# Gone with the upstream repository; only reached without a seed.
 release="https://github.com/lollipopkit/ShellBox/releases/download/$ENGINE_TAG"
 fetch ish-ios-arm64.tar.gz "$release/ish-ios-arm64.tar.gz" "$ENGINE_DEVICE_SHA256"
 fetch ish-iossim-arm64.tar.gz "$release/ish-iossim-arm64.tar.gz" "$ENGINE_SIMULATOR_SHA256"
