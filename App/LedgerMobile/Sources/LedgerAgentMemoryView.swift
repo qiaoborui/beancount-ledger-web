@@ -79,7 +79,7 @@ struct LedgerAgentMemoryView: View {
                         Text(syncError).font(.footnote).foregroundStyle(BalancedPalette.expense)
                     }
                 } header: { Text("云端") } footer: {
-                    Text("记忆同步到账本仓库的 agent-memory 分支，家里机器上的定时任务读同一份，也会把学到的写回来。两边同时改了同一个文件时按行合并。")
+                    Text("记忆同步到账本仓库的 agent-memory 分支，其它设备读同一份，也会把学到的写回来。两边同时改了同一个文件时按行合并。")
                 }
             }
             if !files.isEmpty {

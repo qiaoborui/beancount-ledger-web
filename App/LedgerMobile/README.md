@@ -134,13 +134,13 @@ See [DESIGN.md](DESIGN.md) for the shared navigation, typography, and privacy ru
 - Exercise the responsive iPhone and iPad layouts with safe deterministic data
   through the Debug-only visual QA mode.
 
-Financial writes retain preview, validation, and confirmation. Gmail automation,
-the hosted agent workspace, remote server authentication, and server
-administration are outside this local-only product. Settings carries no
-performance-recording screen or other developer measurement tools. Every ledger
-read, validation, and write runs on the device; the ledger assistant calls the
-model provider the user configures. Snapshot backups to a user-chosen folder
-(normally in iCloud Drive) are described below.
+Financial writes retain preview, validation, and confirmation. Scheduled tasks
+on an always-on host, Gmail automation, the hosted agent workspace, remote
+server authentication, and server administration are outside this local-only
+product. Settings carries no performance-recording screen or other developer
+measurement tools. Every ledger read, validation, and write runs on the device;
+the ledger assistant calls the model provider the user configures. Snapshot
+backups to a user-chosen folder (normally in iCloud Drive) are described below.
 
 ## Backup and restore (iCloud Drive)
 
