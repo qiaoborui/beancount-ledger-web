@@ -527,7 +527,10 @@ enum LedgerStatusStyle {
 struct StatusBanner: View {
     let message: String
     var style: LedgerStatusStyle = .failure
-    let onDismiss: () -> Void
+    /// `nil` for a transient notice that goes away on its own and must not
+    /// take touches from the page under it: without a button it can be
+    /// `allowsHitTesting(false)` and still look like a banner.
+    var onDismiss: (() -> Void)? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: LedgerSpacing.sm) {
@@ -538,13 +541,15 @@ struct StatusBanner: View {
                 .font(.system(.caption, design: .default))
                 .foregroundStyle(BalancedPalette.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: onDismiss) {
-                Image(systemName: "xmark")
-                    .font(.system(.caption2, design: .default, weight: .semibold))
-                    .frame(width: 44, height: 44)
+            if let onDismiss {
+                Button(action: onDismiss) {
+                    Image(systemName: "xmark")
+                        .font(.system(.caption2, design: .default, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                }
+                .foregroundStyle(BalancedPalette.secondary)
+                .accessibilityLabel("关闭提示")
             }
-            .foregroundStyle(BalancedPalette.secondary)
-            .accessibilityLabel("关闭提示")
         }
         .padding(LedgerSpacing.md)
         .background(BalancedPalette.sunken)

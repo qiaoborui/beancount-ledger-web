@@ -187,6 +187,10 @@ async function ledgerWithOneTransaction(device: Device & Parameters<typeof openL
   await openTransactions(screen);
   await addTransaction(device, screen, payee);
   await confirmSave(screen);
+  // 已记账 covers the header for three seconds after the save. The banner takes
+  // no touches, but a tap at the toolbar's coordinates while it is up is still
+  // an unstable test, so wait until the page is settled.
+  await expect(screen.getByTestId('ledger-save-toast')).toHaveCount(0, { timeout: 15_000 });
   const row = screen.getByText(payee).first();
   await expect(row).toBeVisible({ timeout: 10_000 });
   return row;
