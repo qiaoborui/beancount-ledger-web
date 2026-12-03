@@ -375,11 +375,14 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
+      # No npm cache: on the self-hosted Mac it would archive the machine's
+      # whole ~/.npm (800 MB, shared with other projects) and upload it after
+      # the job, which took four minutes and then failed. npm ci installs the
+      # e2e packages from that local cache in seconds.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: e2e/package-lock.json
+          package-manager-cache: false
       - name: Build the app and run the e2e tests
         env:
           EVENT_NAME: ${{ github.event_name }}
