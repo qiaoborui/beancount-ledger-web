@@ -310,7 +310,7 @@ private struct LedgerAgentChatScreen: View {
         // conversation's name and its rename live in the history drawer, where
         // the sessions are.
         .terminalPageChrome(String(localized: "账本助手"), isRoot: isRoot, showsSync: false,
-                            actions: AnyView(actions), balanced: true, showsTitle: false,
+                            actions: AnyView(actions), showsTitle: false,
                             leadingActions: settings.isReady ? AnyView(historyButton) : nil,
                             centerTitle: settings.isReady
                                 ? AnyView(LedgerAgentBarTitle(text: conversationIsFresh

@@ -87,6 +87,9 @@ See [DESIGN.md](DESIGN.md) for the shared navigation, typography, and privacy ru
   matched on device from the merchant's history and keywords, falling back to
   `Expenses:Uncategorized`; an optional deduplication ID makes retries safe.
   Server ledgers are not written. The action returns only the written entry.
+- Draw every screen from one design system, Balanced: colours come only from
+  `BalancedPalette` (`Sources/BalancedDesignSystem.swift`); the older
+  `LedgerPalette` and `TerminalPalette` aliases are gone.
 - Keep financial typography stable by switching constrained amounts to compact
   `w`, `k`, `M`, `B`, and `亿` notation.
 - Add Home Screen widgets for configurable weekly/monthly/yearly spending, a monthly expense

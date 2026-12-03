@@ -375,14 +375,14 @@ struct SettingsView: View {
     private var widgetRefreshStatusColor: Color {
         switch session.widgetRefreshStatus.phase {
         case .ready, .success:
-            LedgerPalette.success
+            BalancedPalette.income
         case .provisioning, .refreshing:
-            LedgerPalette.cobalt
+            BalancedPalette.ink
         case .waitingForBiometrics, .credentialUnavailable:
-            LedgerPalette.secondary
+            BalancedPalette.secondary
         case .authorizationRejected, .serverOutdated, .serverUnavailable,
              .invalidConfiguration, .invalidResponse, .networkUnavailable, .storageUnavailable:
-            LedgerPalette.risk
+            BalancedPalette.expense
         }
     }
 

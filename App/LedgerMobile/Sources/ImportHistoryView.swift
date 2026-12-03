@@ -422,12 +422,12 @@ struct ImportHistoryView: View {
                     gmailStatusContent
 
                     if !visibleGmailPending.isEmpty {
-                        Divider().overlay(LedgerPalette.line)
+                        Divider().overlay(BalancedPalette.rule)
                         VStack(spacing: 0) {
                             ForEach(Array(visibleGmailPending.enumerated()), id: \.element.id) { index, item in
                                 gmailPendingRow(item)
                                 if index < visibleGmailPending.count - 1 {
-                                    Divider().overlay(LedgerPalette.line).padding(.leading, 64)
+                                    Divider().overlay(BalancedPalette.rule).padding(.leading, 64)
                                 }
                             }
                         }
@@ -441,10 +441,10 @@ struct ImportHistoryView: View {
     private var gmailStatusContent: some View {
         if isLoadingGmail, gmailStatus == nil {
             HStack(spacing: LedgerSpacing.md) {
-                ProgressView().tint(LedgerPalette.cobalt)
+                ProgressView().tint(BalancedPalette.ink)
                 Text("正在检查 Gmail 自动导入")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
                 Spacer(minLength: 0)
             }
             .frame(minHeight: 44)
@@ -456,19 +456,19 @@ struct ImportHistoryView: View {
                 HStack(alignment: .center, spacing: LedgerSpacing.md) {
                     Image(systemName: status.connected ? "envelope.badge.fill" : "envelope.badge")
                         .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(status.connected ? LedgerPalette.success : LedgerPalette.cobalt)
+                        .foregroundStyle(status.connected ? BalancedPalette.income : BalancedPalette.ink)
                         .frame(width: 44, height: 44)
-                        .background((status.connected ? LedgerPalette.success : LedgerPalette.cobalt).opacity(0.12))
+                        .background((status.connected ? BalancedPalette.income : BalancedPalette.ink).opacity(0.12))
                         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(gmailStatusTitle(status))
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(LedgerPalette.ink)
+                            .foregroundStyle(BalancedPalette.ink)
                             .lineLimit(2)
                         Text(gmailDeliveryDetail(status))
                             .font(.caption)
-                            .foregroundStyle(LedgerPalette.secondary)
+                            .foregroundStyle(BalancedPalette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -476,7 +476,7 @@ struct ImportHistoryView: View {
                     if status.connected, isLoadingGmail {
                         ProgressView()
                             .controlSize(.small)
-                            .tint(LedgerPalette.cobalt)
+                            .tint(BalancedPalette.ink)
                             .accessibilityLabel("正在刷新 Gmail 状态")
                     }
                 }
@@ -484,20 +484,20 @@ struct ImportHistoryView: View {
                 if let lastError = status.lastError, !lastError.isEmpty {
                     Label(lastError, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
-                        .foregroundStyle(LedgerPalette.risk)
+                        .foregroundStyle(BalancedPalette.expense)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let gmailErrorMessage {
                     Label(gmailErrorMessage, systemImage: "wifi.exclamationmark")
                         .font(.caption)
-                        .foregroundStyle(LedgerPalette.risk)
+                        .foregroundStyle(BalancedPalette.expense)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gmail-action-error")
                 }
                 if let gmailResultMessage {
                     Label(gmailResultMessage, systemImage: "checkmark.circle.fill")
                         .font(.caption)
-                        .foregroundStyle(LedgerPalette.success)
+                        .foregroundStyle(BalancedPalette.income)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gmail-action-result")
                 }
@@ -509,16 +509,16 @@ struct ImportHistoryView: View {
             VStack(alignment: .leading, spacing: LedgerSpacing.md) {
                 Label("Gmail 自动导入暂不可用", systemImage: "envelope.badge")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(LedgerPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                 Text(gmailErrorMessage ?? String(localized: "请更新服务器后重试，文件导入和已有导入记录不受影响。"))
                     .font(.caption)
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("重新检查") {
                     Task { await loadGmail(replacingContent: true) }
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(LedgerPalette.cobalt)
+                .foregroundStyle(BalancedPalette.ink)
                 .frame(minHeight: 44)
                 .buttonStyle(PressScaleButtonStyle())
                 .accessibilityIdentifier("gmail-reload")
@@ -532,7 +532,7 @@ struct ImportHistoryView: View {
         if !status.configured {
             Text("请先在服务器配置 Google OAuth；App 不会在设备上保存 Gmail 凭据。")
                 .font(.caption)
-                .foregroundStyle(LedgerPalette.secondary)
+                .foregroundStyle(BalancedPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 44, alignment: .leading)
                 .accessibilityIdentifier("gmail-not-configured")
@@ -564,16 +564,16 @@ struct ImportHistoryView: View {
         } label: {
             HStack(spacing: LedgerSpacing.sm) {
                 if gmailAction == .sync {
-                    ProgressView().controlSize(.small).tint(LedgerPalette.onBrand)
+                    ProgressView().controlSize(.small).tint(BalancedPalette.page)
                 } else {
                     Image(systemName: "arrow.clockwise")
                 }
                 Text(gmailAction == .sync ? "正在同步" : "立即同步")
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(LedgerPalette.onBrand)
+            .foregroundStyle(BalancedPalette.page)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(LedgerPalette.cobalt)
+            .background(BalancedPalette.ink)
             .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -589,14 +589,14 @@ struct ImportHistoryView: View {
         } label: {
             HStack(spacing: LedgerSpacing.sm) {
                 if gmailAction == .disconnect {
-                    ProgressView().controlSize(.small).tint(LedgerPalette.risk)
+                    ProgressView().controlSize(.small).tint(BalancedPalette.expense)
                 }
                 Text(gmailAction == .disconnect ? "正在断开" : "断开")
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(LedgerPalette.risk)
+            .foregroundStyle(BalancedPalette.expense)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(LedgerPalette.risk.opacity(0.1))
+            .background(BalancedPalette.expense.opacity(0.1))
             .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -617,11 +617,11 @@ struct ImportHistoryView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(pendingTitle(item))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(LedgerPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                     .lineLimit(2)
                 Text(gmailPendingDetail(item))
                     .font(.caption)
-                    .foregroundStyle(item.isRetryable ? LedgerPalette.risk : LedgerPalette.secondary)
+                    .foregroundStyle(item.isRetryable ? BalancedPalette.expense : BalancedPalette.secondary)
                     .lineLimit(3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -643,13 +643,13 @@ struct ImportHistoryView: View {
                     if gmailAction == .pending(item.id) {
                         ProgressView()
                             .controlSize(.small)
-                            .tint(LedgerPalette.cobalt)
+                            .tint(BalancedPalette.ink)
                     } else {
                         Text("核对")
                     }
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(LedgerPalette.cobalt)
+                .foregroundStyle(BalancedPalette.ink)
                 .frame(minWidth: 52, minHeight: 44)
             }
             .buttonStyle(PressScaleButtonStyle())
@@ -663,7 +663,7 @@ struct ImportHistoryView: View {
             } label: {
                 Image(systemName: gmailAction == .pending(item.id) ? "hourglass" : "ellipsis.circle")
                     .font(.title3)
-                    .foregroundStyle(LedgerPalette.cobalt)
+                    .foregroundStyle(BalancedPalette.ink)
                     .frame(width: 44, height: 44)
             }
             .disabled(gmailAction != nil)
@@ -672,7 +672,7 @@ struct ImportHistoryView: View {
         } else {
             ProgressView()
                 .controlSize(.small)
-                .tint(LedgerPalette.cobalt)
+                .tint(BalancedPalette.ink)
                 .frame(width: 44, height: 44)
                 .accessibilityLabel("账单处理中")
                 .accessibilityValue("处理中")
@@ -825,9 +825,9 @@ struct ImportHistoryView: View {
     }
 
     private func gmailPendingColor(_ item: LedgerGmailPendingImport) -> Color {
-        if item.isReviewable { return LedgerPalette.cobalt }
-        if item.isRetryable { return LedgerPalette.risk }
-        return LedgerPalette.gold
+        if item.isReviewable { return BalancedPalette.ink }
+        if item.isRetryable { return BalancedPalette.expense }
+        return BalancedPalette.ink
     }
 
     private func pendingTitle(_ item: LedgerGmailPendingImport) -> String {

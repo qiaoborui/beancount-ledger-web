@@ -1644,7 +1644,7 @@ private struct ImportEntryEditor: View {
                     .accessibilityIdentifier("import-edit-target-account")
 
                     if fundingAccount == categoryAccount {
-                        Text("来源账户和目标账户需使用不同账户。").foregroundStyle(LedgerPalette.risk)
+                        Text("来源账户和目标账户需使用不同账户。").foregroundStyle(BalancedPalette.expense)
                     }
                 } header: {
                     Text("资金流向")
@@ -1664,7 +1664,7 @@ private struct ImportEntryEditor: View {
                 } footer: {
                     if entry.supportsMainAmountEditing {
                         Text(parsedAmount == nil ? "请输入大于 0 且最多两位小数的金额。" : "金额会同步应用到来源与目标分录。")
-                            .foregroundStyle(parsedAmount == nil ? LedgerPalette.risk : LedgerPalette.secondary)
+                            .foregroundStyle(parsedAmount == nil ? BalancedPalette.expense : BalancedPalette.secondary)
                     } else {
                         Text("该交易包含拆分、多币种或价格信息，当前保留原分录金额。")
                     }
@@ -1682,7 +1682,7 @@ private struct ImportEntryEditor: View {
                 } footer: {
                     if parsedTags == nil {
                         Text("标签仅支持字母、数字、下划线和连字符，单个最长 64 个字符。")
-                            .foregroundStyle(LedgerPalette.risk)
+                            .foregroundStyle(BalancedPalette.expense)
                     } else {
                         Text("保存后返回核对，确认导入时才会写入账本。")
                     }

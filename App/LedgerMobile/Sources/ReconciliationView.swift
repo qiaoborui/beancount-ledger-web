@@ -51,10 +51,10 @@ enum LedgerReconciliationDates {
 extension LedgerAccountStatus {
     var statusColor: Color {
         switch status {
-        case "green": LedgerPalette.income
-        case "red": LedgerPalette.expense
-        case "yellow": LedgerPalette.gold
-        default: LedgerPalette.secondary.opacity(0.6)
+        case "green": BalancedPalette.income
+        case "red": BalancedPalette.expense
+        case "yellow": BalancedPalette.ink
+        default: BalancedPalette.secondary.opacity(0.6)
         }
     }
 

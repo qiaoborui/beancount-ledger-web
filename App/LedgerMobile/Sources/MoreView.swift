@@ -68,10 +68,10 @@ struct MoreView: View {
         .background(BalancedPalette.page)
         .listStyle(.plain)
         .listSectionSpacing(8)
-        .tint(TerminalPalette.accent)
+        .tint(BalancedPalette.ink)
         .font(.subheadline)
         .accessibilityIdentifier("more-list")
-        .terminalPageChrome(String(localized: "更多"), isRoot: true, balanced: true)
+        .terminalPageChrome(String(localized: "更多"), isRoot: true)
         .navigationDestination(item: overflowRoute) { destination in
             LedgerDestinationView(destination: destination)
         }
