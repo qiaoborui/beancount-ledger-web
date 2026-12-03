@@ -296,10 +296,15 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         pan.maximumNumberOfTouches = 1
         view.addGestureRecognizer(pan)
         updatePan()
+        // A definite state before the first layout: drawer closed ⇒ page seen.
+        settleVisibility()
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        // A cold launch shows the page with the drawer closed; make sure
+        // VoiceOver and UI tests see it, whatever the flags were left at.
+        settleVisibility()
         guard !preloaded else { return }
         preloaded = true
         schedulePreload()
@@ -379,6 +384,9 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     func setPage(_ page: AnyView) {
         pageContent = page
         pageHost.rootView = AnyView(page.safeAreaPadding(Self.edgeInsets(view.safeAreaInsets)))
+        // The page's accessibility follows the page being installed, not
+        // only the drawer's animations.
+        settleVisibility()
     }
 
     /// The drawer's content for the next time it is drawn, and whether
