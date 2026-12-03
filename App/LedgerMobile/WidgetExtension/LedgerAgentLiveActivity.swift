@@ -14,13 +14,11 @@ struct LedgerAgentLiveActivity: Widget {
     /// inset of 3.0-3.7pt, so a 14pt mark beside a 24.7pt timer grew the pill
     /// 17pt to the leading side of the camera and 28.3pt to the trailing one:
     /// it read as off-centre, and the mark's ink ended on the camera's edge.
-    /// Equal sides let the system centre the pill, the rule
-    /// `LedgerIslandStage.compactWidth` follows for the in-app island by taking
-    /// the wider of its two sides. The width is the longest `m:ss` timer at the
-    /// compact font, 33.5pt, so it holds for the first hour and a longer
-    /// `h:mm:ss` one scales down instead of widening the pill. The cost is a
-    /// pill about 29pt wider than the lopsided one it replaces; a narrower side
-    /// would scale the common timer to pay for it.
+    /// Equal sides let the system centre the pill. The width is the longest
+    /// `m:ss` timer at the compact font, 33.5pt, so it holds for the first hour
+    /// and a longer `h:mm:ss` one scales down instead of widening the pill.
+    /// The cost is a pill about 29pt wider than the lopsided one it replaces;
+    /// a narrower side would scale the common timer to pay for it.
     private static let compactSide: CGFloat = 34
 
     /// The running timer's column, fixed rather than a maximum.

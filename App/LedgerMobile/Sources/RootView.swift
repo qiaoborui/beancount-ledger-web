@@ -97,9 +97,10 @@ struct RootView: View {
                 value: coverVisible
             )
 
-            // 灵动岛全屏入账浮层容器 (无论用户在哪个 Tab 页面记账/导入，均自顶部灵动岛优雅弹下)
-            LedgerIslandOverlayContainer()
-                .zIndex(2)
+            // Saved-change confirmation over the whole shell. No `zIndex`:
+            // the banner must stay below the privacy cover and the launch
+            // view, which sit on the animation scope above.
+            LedgerSaveToastOverlay()
         }
         // Balanced has no accent colour (docs/design/ios-balanced/README.md):
         // every native control that doesn't set its own explicit tint — a

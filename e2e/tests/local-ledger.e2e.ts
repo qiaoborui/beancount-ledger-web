@@ -187,9 +187,6 @@ async function ledgerWithOneTransaction(device: Device & Parameters<typeof openL
   await openTransactions(screen);
   await addTransaction(device, screen, payee);
   await confirmSave(screen);
-  // The 已记账 notice names the payee too; until it goes, the first match of
-  // the payee's text is the notice at the top, not the row.
-  await expect(screen.getByTestId('ledger-dynamic-island-notice')).toHaveCount(0, { timeout: 15_000 });
   const row = screen.getByText(payee).first();
   await expect(row).toBeVisible({ timeout: 10_000 });
   return row;

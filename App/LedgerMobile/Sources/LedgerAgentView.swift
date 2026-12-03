@@ -355,7 +355,7 @@ private struct LedgerAgentChatScreen: View {
             attach(items.map { .photo($0) })
         }
         .fullScreenCover(item: $draftPreview) { prepared in
-            BookkeepingPreviewView(preview: prepared, islandNotice: .written(count: prepared.entryCount ?? 1)) { _ in
+            BookkeepingPreviewView(preview: prepared) { _ in
                 draftPreview = nil
             }
         }
