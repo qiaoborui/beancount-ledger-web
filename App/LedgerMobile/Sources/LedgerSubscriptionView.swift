@@ -11,7 +11,7 @@ struct LedgerSubscriptionView: View {
     @ObservedObject private var store = LedgerSubscriptionStore.shared
 
     static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    static let privacyURL = URL(string: "https://github.com/qiaoborui/beancount-ledger-web/blob/main/docs/privacy.md")!
+    static let privacyURL = URL(string: "https://github.com/qiaoborui/beancount-ledger-web/blob/main/docs/privacy-ios.md")!
 
     var body: some View {
         Group {
@@ -20,6 +20,10 @@ struct LedgerSubscriptionView: View {
             }
             Section {
                 allowanceRow
+                LabeledContent("安装标识") {
+                    Text(verbatim: LedgerBuiltinModel.deviceID()).balancedMono(size: 11).textSelection(.enabled)
+                }
+                .accessibilityIdentifier("subscription-install-id")
             } header: { Text("内置模型") } footer: {
                 Text("由 DeepSeek 提供，不用填 API Key。对话经 App 的服务转发给 DeepSeek，服务只记录用量，不保存对话内容。")
             }

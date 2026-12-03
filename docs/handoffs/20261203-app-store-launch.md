@@ -1,7 +1,7 @@
 # 20261203-app-store-launch
 
 - Status: active
-- Last updated: 2026-12-03 23:45 (+08:00)
+- Last updated: 2026-12-04 00:40 (+08:00)
 - Plan: `docs/plans/20261203-app-store-launch.md`; relay: `docs/ai-relay.md`
 
 ## Goal
@@ -14,34 +14,26 @@ download). Beancount stays (GPL), repo stays public.
 Approved by the maintainer for this run: work autonomously, test locally first,
 merge own PRs with admin bypass without waiting for review.
 
-## Done
+## Done (all merged to main)
 
-- #799 plan doc; built-in Linux upstream now OpenMinis/ish-arm64 @ 5dfc962.
-- #800 `server/cmd/ledger-ai-relay` (StoreKit JWS check, HMAC tokens, monthly
-  allowance, DeepSeek proxy) and the `builtin` provider in `server/mobileagent`.
-
-## In progress (branch `codex/builtin-ai-iap`)
-
-- Go: `builtinSession` exchanges the App's credential (relay, device id, JWS)
-  for a cached relay token.
-- iOS: `LedgerBuiltinModel.swift`, `LedgerSubscriptionStore.swift` (StoreKit 2),
-  `LedgerSubscriptionView.swift` (allowance, subscribe, restore, terms/privacy),
-  `LEDGER_AI_RELAY_URL` build setting -> Info `LedgerAIRelayURL`,
-  `Supporting/Ledger.storekit`, e2e `tests/builtin-model.e2e.ts`.
+- #799 plan; #800 relay + builtin provider; #801 App builtin model + StoreKit 2
+  subscription; #802 AI consent + privacy manifests; #803 Linux on-demand
+  download; #804 release packaging passes LEDGER_AI_RELAY_URL; #805 relay
+  Postgres spend store; #806 free-session brake per address; #807 sample ledger.
+- This branch (`codex/app-store-docs`): `docs/app-store-submission.md`,
+  `docs/privacy-ios.md` (linked from the app), install id shown on the
+  subscription page.
 
 ## Remaining, in order
 
-1. Quota-exceeded answer offers the subscription page.
-2. First-use AI consent screen (Guideline 5.1.2(i)).
-3. PrivacyInfo.xcprivacy for app, widgets, share extension.
-4. Built-in Linux as an opt-in download (rootfs + ShellBox source in a public
-   release; needs the maintainer's OK before publishing assets).
-5. Release packaging passes LEDGER_AI_RELAY_URL; deploy the relay (needs a
-   DeepSeek key and a host from the maintainer); App Store Connect products
-   `com.qiaoborui.ledger.pro.monthly` / `.yearly`.
-6. App name, store listing, screenshots, review notes.
+1. Maintainer: everything in `docs/app-store-submission.md` (agreements,
+   name, subscription products, DeepSeek key, relay deploy, repo variable).
+2. App Attest on the relay's `/v1/session`.
+3. Welcome page as three entries and an 高级 section for BQL/files/Git;
+   first-steps checklist; optional anonymous funnel counts.
 
 ## Validation
 
-See each PR body. Not tested: real DeepSeek (no key available to the agent),
-real App Store purchases.
+Each PR body lists its local checks (Go tests, swift test, Xcode app tests in
+a clean worktree, simulator e2e). Not tested: real DeepSeek, real App Store
+purchases, a deployed relay.

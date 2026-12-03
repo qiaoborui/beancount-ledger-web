@@ -1,6 +1,7 @@
 # 上架 App Store：合规、Onboarding 与内置模型
 
-- 状态：设计稿，四项方向已拍板（见“已定”），各阶段按 PR 推进。
+- 状态：进行中。代码侧 P0–P2 的主要项已合并（见“进度”）；剩下的需要维护者的账号和决定，
+  清单在 `docs/app-store-submission.md`。
 - 日期：2026-12-03
 - 相关：`App/LedgerMobile/FEATURE_PARITY.md`、`App/LedgerMobile/Runtime/THIRD_PARTY.md`、
   `docs/plans/20261115-local-cloud-agent.md`、`.agents/skills/ios-release/SKILL.md`
@@ -21,13 +22,29 @@ App 从“自己用 + SideStore 分发”转为在 App Store 对外发售。新�
 4. **仓库继续公开。**
 5. **内置 Linux 保留，改为按需下载。**（见 P0）
 
+## 进度（2026-12-04）
+
+| PR | 内容 |
+| --- | --- |
+| #800 | 中转服务 `ledger-ai-relay`（StoreKit 验签、令牌、额度、转发 DeepSeek）与内核 `builtin` provider |
+| #801 | App 接入内置模型、StoreKit 2 订阅、额度与订阅页、额度用完的提示 |
+| #802 | 发给 AI 前征得同意（5.1.2(i)）、三份 `PrivacyInfo.xcprivacy` |
+| #803 | 内置 Linux 改为点了才下载（Alpine 官方镜像 + 钉住的 SHA-256） |
+| #804 | 发版打包从仓库变量 `LEDGER_AI_RELAY_URL` 传入中转地址 |
+| #805 | 中转额度可存 Postgres（多实例 / Cloud Run） |
+| #806 | 免费会话按来源地址限流 |
+| #807 | 欢迎页「先看看示例账本」 |
+
+未做：改名（需要维护者选）、App Attest、匿名漏斗统计、首屏三入口改版与“高级”收纳、
+新手清单、Foundation Models 小任务。
+
 ## 阶段
 
 ### P0 合规（上架前必须完成）
 
 | 项 | 做法 |
 | --- | --- |
-| 内置 Linux | 保留（moshi、Root Shell、ServerBox 等都在 App Store 内置 shell），但改为**用户点进去后选择下载**：App 不再打包 Alpine 根文件系统，iSH 引擎照旧链接；在“助手设置 → 内置 Linux”或“更多 → 终端”里点“下载”后，从公开的 releases 仓库取根文件系统，按 App 内写死的 SHA-256 校验后解包。下载之前，`bash` 工具、终端和 Linux 文件都不出现。审核说明里写清楚：这是用户态解释执行、只能看到对话草稿目录、默认不安装。许可证见下方“内置 Linux 的许可证” |
+| 内置 Linux | 保留（moshi、Root Shell、ServerBox 等都在 App Store 内置 shell），但改为**用户点进去后选择下载**：App 不再打包 Alpine 根文件系统，iSH 引擎照旧链接；在“助手设置 → 内置 Linux”或“更多 → 终端”里点“下载”后，从 Alpine 官方镜像取根文件系统，按 App 内写死的 SHA-256 校验后解包（#803，不需要我们发布文件）。下载之前，`bash` 工具、终端和 Linux 文件都不出现。审核说明里写清楚：这是用户态解释执行、只能看到对话草稿目录、默认不安装。许可证见下方“内置 Linux 的许可证” |
 | 隐私清单 | 主 App、小组件、分享扩展各一份 `PrivacyInfo.xcprivacy`，声明 UserDefaults、文件时间戳、可用空间等 required-reason API |
 | 发给 AI 前征得同意 | 第一次调用模型前弹出说明：发给哪个服务、发什么（问题、账本片段、附件）。同意记录在本机，可在设置里撤回（审核指南 5.1.2(i)） |
 | App 名称 | 不用 “Ledger”（与硬件钱包品牌冲突），另起可注册的名字，并同步修改显示名和商店名 |
