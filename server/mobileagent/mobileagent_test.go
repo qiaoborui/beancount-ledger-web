@@ -226,7 +226,7 @@ func TestModelCatalogOffersKeyProviders(t *testing.T) {
 	if err := json.Unmarshal([]byte(ModelCatalogJSON()), &catalog); err != nil {
 		t.Fatal(err)
 	}
-	if len(catalog.Providers) != len(catalogProviders) || catalog.Providers[0].ID != "anthropic" {
+	if len(catalog.Providers) != len(catalogProviders) || catalog.Providers[0].ID != builtinProvider || catalog.Providers[1].ID != "anthropic" {
 		t.Fatalf("providers = %+v", catalog.Providers)
 	}
 	for _, provider := range catalog.Providers {
@@ -236,7 +236,7 @@ func TestModelCatalogOffersKeyProviders(t *testing.T) {
 		if len(provider.Models) == 0 {
 			t.Fatalf("provider %s lists no models", provider.ID)
 		}
-		if resolveModel(provider.ID, provider.Models[0].ID) == nil {
+		if resolveModel(catalogSource(provider.ID), provider.Models[0].ID) == nil {
 			t.Fatalf("%s/%s does not resolve", provider.ID, provider.Models[0].ID)
 		}
 	}

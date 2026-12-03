@@ -720,7 +720,9 @@ struct LedgerAgentCatalog: Decodable, Sendable {
         #if canImport(LedgerCore)
         if let catalog = try? JSONDecoder().decode(LedgerAgentCatalog.self, from: Data(MobileagentModelCatalogJSON().utf8)),
            !catalog.providers.isEmpty {
-            return catalog
+            // The built-in service needs a relay session, which the App does
+            // not obtain yet; until it does, the provider stays off the menu.
+            return LedgerAgentCatalog(providers: catalog.providers.filter { $0.id != "builtin" })
         }
         #endif
         return fallback
