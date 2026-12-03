@@ -53,6 +53,7 @@ push — stay out of scope by design, not as pending work.
 | Web push notifications | The local app has no push service |
 | Passkey login | Needs a paid Apple Developer team and associated domains |
 | S3 storage provider | Not planned; iCloud Drive backups cover the need |
+| Performance recording (性能录制) | A developer measurement screen for the local pipeline; it is not part of the user-facing product, so Settings does not expose it |
 
 ## Known gaps
 

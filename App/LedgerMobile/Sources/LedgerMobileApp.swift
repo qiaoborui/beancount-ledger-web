@@ -26,10 +26,6 @@ struct LedgerMobileApp: App {
         // Chinese and emoji fallback faces, loaded before the first reply.
         LedgerFontWarmup.start()
         #endif
-        // Opt-in measurement recording must exist before the first ledger work
-        // so a cold-start run is captured. Without `--ledger-perf-record` (and
-        // without a stored opt-in) this changes nothing.
-        LocalLedgerPerformanceRecording.configureLaunch()
         // Hands the assistant its bash tool; the machine itself boots on the
         // first command.
         LedgerLinuxMachine.install()
