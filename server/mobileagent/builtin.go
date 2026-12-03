@@ -105,6 +105,9 @@ type builtinCredential struct {
 	// subscription transaction, the paid one.
 	DeviceID          string `json:"deviceId"`
 	SignedTransaction string `json:"signedTransaction,omitempty"`
+	// Grant is what the relay gave this install for an App Attest key; it
+	// keys the free tier by that key instead of the device id.
+	Grant string `json:"grant,omitempty"`
 }
 
 // builtinToken is a relay token and when it stops working.
@@ -142,7 +145,7 @@ func builtinSession(ctx context.Context, client *http.Client, provider, key stri
 	if err != nil {
 		return nil, "", err
 	}
-	digest := sha256.Sum256([]byte(base + "\x1f" + credential.DeviceID + "\x1f" + credential.SignedTransaction))
+	digest := sha256.Sum256([]byte(base + "\x1f" + credential.DeviceID + "\x1f" + credential.SignedTransaction + "\x1f" + credential.Grant))
 	cacheKey := hex.EncodeToString(digest[:])
 	builtinTokensMu.Lock()
 	cached, ok := builtinTokens[cacheKey]
@@ -161,7 +164,8 @@ func builtinSession(ctx context.Context, client *http.Client, provider, key stri
 }
 
 func requestBuiltinToken(ctx context.Context, client *http.Client, base string, credential builtinCredential) (builtinToken, error) {
-	body, _ := json.Marshal(map[string]string{"deviceId": credential.DeviceID, "signedTransaction": credential.SignedTransaction})
+	body, _ := json.Marshal(map[string]string{"deviceId": credential.DeviceID, "signedTransaction": credential.SignedTransaction,
+		"grant": credential.Grant})
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/session", bytes.NewReader(body))
 	if err != nil {
 		return builtinToken{}, err

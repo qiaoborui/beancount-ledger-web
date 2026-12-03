@@ -21,12 +21,21 @@
 //	                        per hour (5; 0 turns the brake off)
 //	RELAY_TRUST_PROXY       "true" behind a proxy that sets X-Forwarded-For
 //	                        (Cloud Run)
+//	RELAY_APP_ID            "<team id>.<bundle id>" for App Attest
+//	                        (6YJVKL5GXV.com.qiaoborui.ledger)
+//	RELAY_ATTEST            "off" turns App Attest off (on by default)
+//	RELAY_ATTEST_DEVELOPMENT  "true" also accepts development App Attest keys
+//	                        (builds installed from Xcode)
+//	RELAY_ATTEST_REQUIRED   "true" refuses free-tier sessions without an
+//	                        attested key
 //	PORT                    listen port (8080)
 //	DEEPSEEK_BASE_URL       upstream (https://api.deepseek.com)
 package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -85,6 +94,13 @@ func fromEnvironment(getenv func(string) string) (http.Handler, error) {
 	if err != nil || perIP < 0 {
 		return nil, errors.New("RELAY_FREE_SESSIONS_PER_IP must be a non-negative number")
 	}
+	var attest *attestVerifier
+	if getenv("RELAY_ATTEST") != "off" {
+		if attest, err = newAttestVerifier(envOr(getenv, "RELAY_APP_ID", "6YJVKL5GXV.com.qiaoborui.ledger"),
+			getenv("RELAY_ATTEST_DEVELOPMENT") == "true"); err != nil {
+			return nil, err
+		}
+	}
 	var products []string
 	for _, product := range strings.Split(getenv("RELAY_PRO_PRODUCTS"), ",") {
 		if product = strings.TrimSpace(product); product != "" {
@@ -92,18 +108,22 @@ func fromEnvironment(getenv func(string) string) (http.Handler, error) {
 		}
 	}
 	r := &relay{
-		verifier:     verify,
-		tokens:       tokens{secret: []byte(secret), ttl: time.Hour, now: time.Now},
-		ledger:       ledger,
-		upstream:     strings.TrimRight(envOr(getenv, "DEEPSEEK_BASE_URL", "https://api.deepseek.com"), "/"),
-		upstreamKey:  key,
-		client:       &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 5 * time.Minute}},
-		proProducts:  products,
-		limits:       map[string]int64{tierFree: free, tierPro: pro},
-		prices:       deepSeekPrices(),
-		now:          time.Now,
-		inFlight:     map[string]int{},
-		freeSessions: newFreeSessionLimit(perIP, getenv("RELAY_TRUST_PROXY") == "true", time.Now),
+		verifier:       verify,
+		tokens:         tokens{secret: []byte(secret), ttl: time.Hour, now: time.Now},
+		ledger:         ledger,
+		upstream:       strings.TrimRight(envOr(getenv, "DEEPSEEK_BASE_URL", "https://api.deepseek.com"), "/"),
+		upstreamKey:    key,
+		client:         &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 5 * time.Minute}},
+		proProducts:    products,
+		limits:         map[string]int64{tierFree: free, tierPro: pro},
+		prices:         deepSeekPrices(),
+		now:            time.Now,
+		inFlight:       map[string]int{},
+		freeSessions:   newFreeSessionLimit(perIP, getenv("RELAY_TRUST_PROXY") == "true", time.Now),
+		attest:         attest,
+		challenges:     challenges{secret: derive(secret, "challenge"), now: time.Now},
+		grants:         tokens{secret: derive(secret, "grant"), ttl: 180 * 24 * time.Hour, now: time.Now},
+		attestRequired: getenv("RELAY_ATTEST_REQUIRED") == "true",
 	}
 	return r.routes(), nil
 }
@@ -122,4 +142,12 @@ func dollars(text string) (int64, error) {
 		return 0, errors.New("must be a non-negative amount in USD")
 	}
 	return int64(value * 1e6), nil
+}
+
+// derive is a key for one purpose from the relay's secret, so a value signed
+// for one purpose never verifies as another.
+func derive(secret, purpose string) []byte {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(purpose))
+	return mac.Sum(nil)
 }

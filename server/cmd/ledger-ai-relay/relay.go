@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,6 +53,14 @@ type relay struct {
 	now    func() time.Time
 	// freeSessions brakes free-tier sessions per client address; nil: none.
 	freeSessions *freeSessionLimit
+	// attest checks App Attest attestations; nil turns App Attest off.
+	attest     *attestVerifier
+	challenges challenges
+	// grants are long-lived tokens for an attested key, signed with their
+	// own secret so a grant is never accepted as a chat token.
+	grants tokens
+	// attestRequired refuses free-tier sessions without an attested key.
+	attestRequired bool
 
 	mu       sync.Mutex
 	inFlight map[string]int
@@ -72,6 +81,7 @@ func (r *relay) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	mux.HandleFunc("POST /v1/session", r.session)
+	mux.HandleFunc("GET /v1/attest/challenge", r.challenge)
 	mux.HandleFunc("GET /v1/usage", r.usage)
 	mux.HandleFunc("POST /v1/chat/completions", r.chat)
 	return mux
@@ -83,6 +93,20 @@ type sessionRequest struct {
 	SignedTransaction string `json:"signedTransaction"`
 	// DeviceID identifies an install for the free tier.
 	DeviceID string `json:"deviceId"`
+	// Grant is what an earlier attestation earned; it keys the free tier by
+	// the attested key.
+	Grant string `json:"grant,omitempty"`
+	// Attestation proves a new App Attest key (DCAppAttestService).
+	Attestation *attestationRequest `json:"attestation,omitempty"`
+}
+
+type attestationRequest struct {
+	KeyID string `json:"keyId"`
+	// Object is the attestation object, base64.
+	Object string `json:"object"`
+	// Challenge is what GET /v1/attest/challenge gave; the App attested
+	// SHA-256 of its UTF-8 bytes.
+	Challenge string `json:"challenge"`
 }
 
 type allowance struct {
@@ -95,7 +119,47 @@ type allowance struct {
 type sessionResponse struct {
 	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expiresAt"`
+	// Grant is returned once, for a new attestation; the App keeps it.
+	Grant string `json:"grant,omitempty"`
 	allowance
+}
+
+func (r *relay) challenge(w http.ResponseWriter, _ *http.Request) {
+	if r.attest == nil {
+		writeError(w, http.StatusNotFound, "attest_disabled", "App Attest 未开启")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"challenge": r.challenges.issue()})
+}
+
+// attestedSubject resolves a free-tier session's grant or attestation to the
+// attested key's subject. ok is false when the request carries neither; an
+// invalid one is an error.
+func (r *relay) attestedSubject(body sessionRequest) (subject, grant string, ok bool, err error) {
+	if r.attest == nil {
+		return "", "", false, nil
+	}
+	if body.Grant != "" {
+		claims, err := r.grants.parse(body.Grant)
+		if err != nil || !strings.HasPrefix(claims.Subject, "att:") {
+			return "", "", false, errors.New("invalid grant")
+		}
+		return claims.Subject, "", true, nil
+	}
+	if body.Attestation == nil {
+		return "", "", false, nil
+	}
+	a := body.Attestation
+	object, err := base64.StdEncoding.DecodeString(a.Object)
+	if err != nil || !r.challenges.valid(a.Challenge) {
+		return "", "", false, errors.New("invalid attestation request")
+	}
+	if err := r.attest.verify(a.KeyID, object, []byte(a.Challenge)); err != nil {
+		return "", "", false, err
+	}
+	subject = "att:" + a.KeyID
+	grant, _ = r.grants.issue(subject, tierFree, time.Time{})
+	return subject, grant, true, nil
 }
 
 func (r *relay) session(w http.ResponseWriter, req *http.Request) {
@@ -116,6 +180,21 @@ func (r *relay) session(w http.ResponseWriter, req *http.Request) {
 			subject, tier, notAfter = "sub:"+purchase.OriginalTransactionID, tierPro, purchase.expires()
 		}
 	}
+	var grant string
+	if subject == "" {
+		attested, issued, ok, err := r.attestedSubject(body)
+		if err != nil {
+			slog.Warn("relay: refused attestation", "error", err)
+			writeError(w, http.StatusUnauthorized, "invalid_attestation", "设备验证没有通过")
+			return
+		}
+		if ok {
+			subject, grant = attested, issued
+		} else if r.attestRequired {
+			writeError(w, http.StatusUnauthorized, "attestation_required", "需要先完成设备验证")
+			return
+		}
+	}
 	if subject == "" {
 		id := strings.TrimSpace(body.DeviceID)
 		if len(id) < 16 || len(id) > 128 {
@@ -134,7 +213,7 @@ func (r *relay) session(w http.ResponseWriter, req *http.Request) {
 		writeError(w, http.StatusInternalServerError, "server_error", "服务暂时不可用")
 		return
 	}
-	writeJSON(w, http.StatusOK, sessionResponse{Token: token, ExpiresAt: expires, allowance: current})
+	writeJSON(w, http.StatusOK, sessionResponse{Token: token, ExpiresAt: expires, Grant: grant, allowance: current})
 }
 
 func (r *relay) usage(w http.ResponseWriter, req *http.Request) {

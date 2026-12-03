@@ -14,8 +14,9 @@ App 会说明发给谁、发什么，并请你同意；之后可以在“助手�
 不会发送整本账本、Git 凭据或本机路径。
 
 - **内置模型**：请求经过我们运营的转发服务发给 DeepSeek（深度求索）的官方 API，由 DeepSeek 按其隐私政策处理。
-  转发服务**不保存也不记录对话内容**，只为计算每月额度保存：一个随机生成的安装标识（免费额度）
-  或 App Store 订阅的原始交易号（订阅额度），以及对应每个月已用的金额。
+  转发服务**不保存也不记录对话内容**，只为计算每月额度保存：一个随机生成的安装标识，或 Apple App Attest
+  为这台设备上的本 App 生成的密钥标识（免费额度），或 App Store 订阅的原始交易号（订阅额度），以及对应每个月已用的金额。
+  App Attest 只用来确认请求来自真实设备上的正版 App，不含任何个人信息。
 - **你自己的 API Key**：请求直接从你的设备发给你选择的服务商（或你填写的地址），适用该服务的条款。我们收不到。
 
 **购买。** 订阅通过 Apple 的 App Store 完成，我们收不到你的付款信息。转发服务会校验 Apple 签名的订阅凭证，
@@ -44,8 +45,10 @@ device paths are never sent.
 
 - **Built-in model**: requests go through a relay we operate to DeepSeek's official API, which
   processes them under DeepSeek's privacy policy. The relay **does not store or log conversations**.
-  To enforce the monthly allowance it keeps only a randomly generated install id (free tier) or the
-  App Store subscription's original transaction id (subscribers), with the amount used each month.
+  To enforce the monthly allowance it keeps only a randomly generated install id or the id of a key
+  Apple App Attest created for this app on your device (free tier), or the App Store subscription's
+  original transaction id (subscribers), with the amount used each month. App Attest only confirms
+  that requests come from the genuine app on a real device; it carries no personal information.
 - **Your own API key**: requests go directly from your device to the provider (or address) you chose,
   under that service's terms. We never receive them.
 
