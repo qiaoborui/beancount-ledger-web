@@ -11,6 +11,7 @@ import (
 	"encoding/asn1"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math/big"
 	"net/http"
@@ -396,5 +397,40 @@ func TestPostgresSpend(t *testing.T) {
 	}
 	if spent, _ := other.spentBy(subject); spent != 100 {
 		t.Fatalf("second instance sees %d", spent)
+	}
+}
+
+func TestFreeSessionsAreBrakedPerAddress(t *testing.T) {
+	h := newHarness(t, streamingReply)
+	now := testNow
+	h.relay.freeSessions = newFreeSessionLimit(2, false, func() time.Time { return now })
+	device := func(n int) sessionRequest { return sessionRequest{DeviceID: fmt.Sprintf("device-%016d", n)} }
+	for n := range 2 {
+		h.session(t, device(n))
+	}
+	// The same devices refresh freely; a third new one is refused.
+	h.session(t, device(0))
+	if response, text := h.post(t, "/v1/session", "", device(2)); response.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("third device: %d %s", response.StatusCode, text)
+	}
+	// A subscriber is never braked.
+	got := h.session(t, sessionRequest{SignedTransaction: h.apple.sign(t, subscription(testNow.Add(time.Hour)))})
+	if got.Tier != tierPro {
+		t.Fatalf("subscriber tier %s", got.Tier)
+	}
+	// An hour later the address starts over.
+	now = testNow.Add(time.Hour)
+	h.session(t, device(2))
+}
+
+func TestClientAddressTrustsForwardedOnlyBehindAProxy(t *testing.T) {
+	request := httptest.NewRequest(http.MethodPost, "/v1/session", nil)
+	request.RemoteAddr = "10.0.0.1:5000"
+	request.Header.Set("X-Forwarded-For", "203.0.113.7, 10.0.0.2")
+	if got := newFreeSessionLimit(1, false, time.Now).clientAddress(request); got != "10.0.0.1" {
+		t.Fatalf("direct: %s", got)
+	}
+	if got := newFreeSessionLimit(1, true, time.Now).clientAddress(request); got != "203.0.113.7" {
+		t.Fatalf("behind proxy: %s", got)
 	}
 }

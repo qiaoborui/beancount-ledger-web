@@ -17,6 +17,10 @@
 //	                        than one instance (Cloud Run). Unset: a file
 //	RELAY_DATA_DIR          where spend totals are kept without a database
 //	                        (./relay-data)
+//	RELAY_FREE_SESSIONS_PER_IP  new free-tier devices one address may open
+//	                        per hour (5; 0 turns the brake off)
+//	RELAY_TRUST_PROXY       "true" behind a proxy that sets X-Forwarded-For
+//	                        (Cloud Run)
 //	PORT                    listen port (8080)
 //	DEEPSEEK_BASE_URL       upstream (https://api.deepseek.com)
 package main
@@ -77,6 +81,10 @@ func fromEnvironment(getenv func(string) string) (http.Handler, error) {
 	} else if ledger, err = openSpendLedger(envOr(getenv, "RELAY_DATA_DIR", "relay-data"), time.Now); err != nil {
 		return nil, err
 	}
+	perIP, err := strconv.Atoi(envOr(getenv, "RELAY_FREE_SESSIONS_PER_IP", "5"))
+	if err != nil || perIP < 0 {
+		return nil, errors.New("RELAY_FREE_SESSIONS_PER_IP must be a non-negative number")
+	}
 	var products []string
 	for _, product := range strings.Split(getenv("RELAY_PRO_PRODUCTS"), ",") {
 		if product = strings.TrimSpace(product); product != "" {
@@ -84,17 +92,18 @@ func fromEnvironment(getenv func(string) string) (http.Handler, error) {
 		}
 	}
 	r := &relay{
-		verifier:    verify,
-		tokens:      tokens{secret: []byte(secret), ttl: time.Hour, now: time.Now},
-		ledger:      ledger,
-		upstream:    strings.TrimRight(envOr(getenv, "DEEPSEEK_BASE_URL", "https://api.deepseek.com"), "/"),
-		upstreamKey: key,
-		client:      &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 5 * time.Minute}},
-		proProducts: products,
-		limits:      map[string]int64{tierFree: free, tierPro: pro},
-		prices:      deepSeekPrices(),
-		now:         time.Now,
-		inFlight:    map[string]int{},
+		verifier:     verify,
+		tokens:       tokens{secret: []byte(secret), ttl: time.Hour, now: time.Now},
+		ledger:       ledger,
+		upstream:     strings.TrimRight(envOr(getenv, "DEEPSEEK_BASE_URL", "https://api.deepseek.com"), "/"),
+		upstreamKey:  key,
+		client:       &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 5 * time.Minute}},
+		proProducts:  products,
+		limits:       map[string]int64{tierFree: free, tierPro: pro},
+		prices:       deepSeekPrices(),
+		now:          time.Now,
+		inFlight:     map[string]int{},
+		freeSessions: newFreeSessionLimit(perIP, getenv("RELAY_TRUST_PROXY") == "true", time.Now),
 	}
 	return r.routes(), nil
 }
