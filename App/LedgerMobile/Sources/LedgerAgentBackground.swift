@@ -60,6 +60,8 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
     private weak var conversation: LedgerAgentConversation?
     /// From a turn's start to its end.
     private var running = false
+    /// How long an answer runs before notification permission is asked for.
+    static let notificationAskDelay: Duration = .seconds(8)
     private var grace: UIBackgroundTaskIdentifier = .invalid
     private var startedAt = Date()
     private var steps = 0
@@ -84,7 +86,15 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
         interruptionCause = nil
         turnWasSuspended = false
         thawedAt = nil
-        LedgerAgentNotifications.shared.requestAuthorizationIfNeeded()
+        // Asked only once an answer runs long enough that the user may leave
+        // and want word when it is done; a quick answer never interrupts
+        // itself with the system prompt.
+        let turnStart = startedAt
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.notificationAskDelay)
+            guard let self, self.running, self.startedAt == turnStart else { return }
+            LedgerAgentNotifications.shared.requestAuthorizationIfNeeded()
+        }
         // Started here, while the app is in front: iOS does not start new
         // playback for an app already in the background.
         if keepsAwake {

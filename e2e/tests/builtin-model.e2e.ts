@@ -10,6 +10,7 @@ import type { AddressInfo } from 'node:net';
 import { expect } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { openLocal } from './local.ts';
+import { tapTab } from './support.ts';
 
 const REPLY = '内置模型已接通，先说说你常用哪些卡？';
 
@@ -111,6 +112,32 @@ test('a spent allowance during AI setup offers the subscription', async ({ devic
     await expect(screen.getByText(/quota_exceeded/)).toHaveCount(0);
     await screen.getByRole('button', '查看额度与订阅').tap();
     await expect(screen.getByTestId('subscription-restore')).toBeVisible({ timeout: 10_000 });
+  } finally {
+    await relay.close();
+  }
+});
+
+test('a quick answer is not interrupted by the notification prompt', async ({ device, screen }) => {
+  const relay = await startRelay();
+  try {
+    await openLocal(device, {
+      env: { LEDGER_TEST_AI_RELAY_URL: relay.url },
+      args: ['-ledger.agent.model-choice', choiceArgument({ provider: 'builtin', model: 'deepseek-flash' }), '-ledger.agent.assists', 'NO'],
+    });
+    await screen.getByTestId('local-ledger-open-sample').tap();
+    await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 40_000 });
+    await tapTab(screen, '助手');
+    // The empty page's suggested question was written by the stand-in relay
+    // too (suggestions are a model call), so it carries the reply's text.
+    const starter = screen.getByRole('button', REPLY).first();
+    await expect(starter).toBeVisible({ timeout: 15_000 });
+    const before = relay.seen.chats.length;
+    await starter.tap();
+    await expect.poll(() => relay.seen.chats.length, { timeout: 30_000 }).toBeGreaterThan(before);
+    // Permission is asked only when an answer runs long (8 s); this one
+    // came at once, so no system prompt covers it.
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await expect(screen.getByRole('button', '不允许')).toHaveCount(0);
   } finally {
     await relay.close();
   }
