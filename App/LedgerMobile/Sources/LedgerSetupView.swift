@@ -688,6 +688,11 @@ struct LedgerSetupView: View {
             HStack(spacing: 10) {
                 if case .notConfigured = error {
                     Button("设置模型") { settingsPresented = true }.buttonStyle(.balanced())
+                } else if case .quotaExceeded = error {
+                    // The free allowance ran out mid-setup: subscribe, or
+                    // finish with the form.
+                    Button("查看额度与订阅") { settingsPresented = true }.buttonStyle(.balanced())
+                    Button("不用 AI，用表单向导") { wizardPresented = true }.buttonStyle(.balanced(.quiet))
                 } else {
                     Button("重试") { conversation.retry() }.buttonStyle(.balanced())
                     if case .invalidKey = error {
