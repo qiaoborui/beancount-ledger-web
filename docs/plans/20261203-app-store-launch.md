@@ -27,12 +27,22 @@ App 从“自己用 + SideStore 分发”转为在 App Store 对外发售。新�
 
 | 项 | 做法 |
 | --- | --- |
-| 内置 Linux | 保留（moshi、Root Shell、ServerBox 等都在 App Store 内置 shell），但改为**用户点进去后选择下载**：App 不再打包 Alpine 根文件系统，iSH 引擎照旧链接；在“助手设置 → 内置 Linux”或“更多 → 终端”里点“下载”后，从公开的 releases 仓库取根文件系统，按 App 内写死的 SHA-256 校验后解包。下载之前，`bash` 工具、终端和 Linux 文件都不出现。审核说明里写清楚：这是用户态解释执行、只能看到对话草稿目录、默认不安装。iSH 是 GPL-3.0，与第 1 条一致保留；上游 ShellBox 仓库已经消失，所以引擎源码由我们自己公开 |
+| 内置 Linux | 保留（moshi、Root Shell、ServerBox 等都在 App Store 内置 shell），但改为**用户点进去后选择下载**：App 不再打包 Alpine 根文件系统，iSH 引擎照旧链接；在“助手设置 → 内置 Linux”或“更多 → 终端”里点“下载”后，从公开的 releases 仓库取根文件系统，按 App 内写死的 SHA-256 校验后解包。下载之前，`bash` 工具、终端和 Linux 文件都不出现。审核说明里写清楚：这是用户态解释执行、只能看到对话草稿目录、默认不安装。许可证见下方“内置 Linux 的许可证” |
 | 隐私清单 | 主 App、小组件、分享扩展各一份 `PrivacyInfo.xcprivacy`，声明 UserDefaults、文件时间戳、可用空间等 required-reason API |
 | 发给 AI 前征得同意 | 第一次调用模型前弹出说明：发给哪个服务、发什么（问题、账本片段、附件）。同意记录在本机，可在设置里撤回（审核指南 5.1.2(i)） |
 | App 名称 | 不用 “Ledger”（与硬件钱包品牌冲突），另起可注册的名字，并同步修改显示名和商店名 |
 | 审核可测 | 内置示例账本（`examples/preview-ledger`），不需要 Key 和账号就能看全功能；给审核员写演示路径 |
 | 隐私政策、支持页 | 静态页面，说明数据只在本机，以及 AI 请求经过哪里 |
+
+#### 内置 Linux 的许可证
+
+- 引擎是 iSH 的 ARM64 分支（ShellBox v1.0.55，提交 `5dfc962`）。原来的 `lollipopkit/ShellBox`
+  已经 404，同一份源码（含这个提交）在 [OpenMinis/ish-arm64](https://github.com/OpenMinis/ish-arm64)。
+- iSH 是 GPL-3.0（后来的贡献同时以 GPL-2.0 授权），附带 `LICENSE.IOS`：版权方承诺，只要在其他方面
+  遵守 GPL（提供源码和许可证全文），不追究 GPL 与 App Store 条款冲突这一点。所以上架在许可证上可行。
+- 要做的：App 内“开源许可”页列出 iSH 的 GPL 全文和 `LICENSE.IOS`（构建时已拷进 `licenses/`），
+  给出 `5dfc962` 的源码地址；为了不依赖第三方仓库一直在线，在我们自己的 releases 里也放一份
+  这个提交的源码，和按需下载的根文件系统放在同一个 release。
 
 ### P1 内置模型
 
