@@ -32,6 +32,10 @@ final class LedgerAgentSettings: ObservableObject {
     /// in place of the placeholder. On by default, and separate from
     /// `assists`, so recaps and naming can stay on with the suggestions off.
     @Published private(set) var suggestions: Bool
+    /// Where the user agreed to send conversations, by `consentScope`. App
+    /// Review (5.1.2(i)) asks for that agreement, naming the recipient,
+    /// before anything reaches a third-party AI; a new recipient asks again.
+    @Published private(set) var consentedRecipients: Set<String>
     /// The provider's own list, fetched on request and kept until relaunch;
     /// keyed by `listKey`.
     @Published private(set) var listed: [String: [LedgerAgentListedModel]] = [:]
@@ -53,6 +57,7 @@ final class LedgerAgentSettings: ObservableObject {
     private let usesMemoryKey = "ledger.agent.memory"
     private let assistsKey = "ledger.agent.assists"
     private let suggestionsKey = "ledger.agent.suggestions"
+    private let consentKey = "ledger.agent.ai-consent"
     /// Each model's context window from the provider's list, by `identity`,
     /// so a turn after relaunch knows it without fetching the list again.
     private let contextWindowsKey = "ledger.agent.context-windows"
@@ -107,6 +112,7 @@ final class LedgerAgentSettings: ObservableObject {
         usesMemory = defaults.object(forKey: usesMemoryKey) as? Bool ?? true
         assists = defaults.object(forKey: assistsKey) as? Bool ?? true
         suggestions = defaults.object(forKey: suggestionsKey) as? Bool ?? true
+        consentedRecipients = Set(defaults.stringArray(forKey: consentKey) ?? [])
         contextWindows = defaults.dictionary(forKey: contextWindowsKey) as? [String: Int] ?? [:]
         maxOutputs = defaults.dictionary(forKey: maxOutputTokensKey) as? [String: Int] ?? [:]
         var key = try? keyStore(choice.provider).load()
@@ -137,6 +143,7 @@ final class LedgerAgentSettings: ObservableObject {
         usesMemory = defaults.object(forKey: usesMemoryKey) as? Bool ?? true
         assists = defaults.object(forKey: assistsKey) as? Bool ?? true
         suggestions = defaults.object(forKey: suggestionsKey) as? Bool ?? true
+        consentedRecipients = Set(defaults.stringArray(forKey: consentKey) ?? [])
         contextWindows = defaults.dictionary(forKey: contextWindowsKey) as? [String: Int] ?? [:]
         maxOutputs = defaults.dictionary(forKey: maxOutputTokensKey) as? [String: Int] ?? [:]
         hasKey = (try? key(for: choice.provider)) != nil
@@ -394,7 +401,50 @@ final class LedgerAgentSettings: ObservableObject {
     }
 
     /// A key is saved and the choice names a callable model.
-    var isReady: Bool { hasKey && choice.isComplete }
+    var isReady: Bool { isConfigured && hasAIConsent }
+    /// A key is saved and the choice names a callable model, consent aside.
+    var isConfigured: Bool { hasKey && choice.isComplete }
+
+    // MARK: Consent to send data to the model
+
+    /// Who receives a conversation: the provider, or for a custom endpoint
+    /// its host, which is what the consent names.
+    var consentScope: String {
+        guard choice.isCustom else { return choice.provider }
+        let host = choice.custom.flatMap { URL(string: $0.baseURL)?.host?.lowercased() } ?? ""
+        return LedgerAgentModelChoice.customProvider + ":" + host
+    }
+
+    /// The recipient in words, for the consent screen.
+    var consentRecipient: String {
+        if usesBuiltinService { return String(localized: "DeepSeek（经本 App 的转发服务）") }
+        if choice.isCustom {
+            return choice.custom.flatMap { URL(string: $0.baseURL)?.host } ?? String(localized: "你填写的服务")
+        }
+        return providerTitle
+    }
+
+    var hasAIConsent: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        // UI tests reach the assistant without the consent screen unless a
+        // test is about that screen.
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--local-ui-testing"),
+           ProcessInfo.processInfo.environment["LEDGER_TEST_ASK_AI_CONSENT"] != "1" { return true }
+        #endif
+        return consentedRecipients.contains(consentScope)
+    }
+
+    func grantAIConsent() {
+        consentedRecipients.insert(consentScope)
+        defaults.set(consentedRecipients.sorted(), forKey: consentKey)
+    }
+
+    /// Withdraws every agreement; the next question asks again.
+    func revokeAIConsent() {
+        consentedRecipients.removeAll()
+        defaults.removeObject(forKey: consentKey)
+    }
     var providerTitle: String { catalog.provider(choice.provider)?.title ?? choice.provider }
 
     func select(provider: String) {

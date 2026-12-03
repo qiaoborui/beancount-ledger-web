@@ -290,7 +290,13 @@ struct LedgerSetupView: View {
         case .git: gitCard
         case .other: otherCard
         case .scratch:
-            if settings.isReady || conversation.hasStarted { aiThread } else { modelCard }
+            if settings.isReady || conversation.hasStarted {
+                aiThread
+            } else if settings.isConfigured {
+                LedgerAIConsentView(onChangeModel: { settingsPresented = true }, onDecline: { wizardPresented = true })
+            } else {
+                modelCard
+            }
         case nil: EmptyView()
         }
         if path != .scratch || !conversation.hasStarted, let error = session.errorMessage, path != .git {

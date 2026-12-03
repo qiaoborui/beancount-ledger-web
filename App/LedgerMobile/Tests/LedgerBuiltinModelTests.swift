@@ -48,6 +48,32 @@ final class LedgerBuiltinModelTests: XCTestCase {
         XCTAssertEqual(LedgerAgentSettings.defaultChoice(in: without).provider, "anthropic")
     }
 
+    @MainActor
+    func testConsentIsAskedPerRecipientAndCanBeWithdrawn() throws {
+        let suite = "LedgerBuiltinModelTests-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let keys: (String) -> LedgerKeychainKeyStore = { .init(service: suite, account: $0) }
+        let catalog = LedgerAgentCatalog(providers: [
+            .init(id: "anthropic", title: "Anthropic", models: [.init(id: "claude-sonnet-4-5", title: "Sonnet")]),
+            .init(id: "openai", title: "OpenAI", models: [.init(id: "gpt-5-mini", title: "mini")]),
+        ])
+        let settings = LedgerAgentSettings(defaults: defaults, catalog: catalog, keyStore: keys)
+        XCTAssertFalse(settings.hasAIConsent)
+        settings.grantAIConsent()
+        XCTAssertTrue(settings.hasAIConsent)
+        XCTAssertTrue(LedgerAgentSettings(defaults: defaults, catalog: catalog, keyStore: keys).hasAIConsent, "consent is kept")
+        // Another recipient asks again; going back does not.
+        settings.select(provider: "openai")
+        XCTAssertFalse(settings.hasAIConsent)
+        XCTAssertEqual(settings.consentRecipient, "OpenAI")
+        settings.select(provider: "anthropic")
+        XCTAssertTrue(settings.hasAIConsent)
+        settings.revokeAIConsent()
+        XCTAssertFalse(settings.hasAIConsent)
+        XCTAssertFalse(settings.isReady)
+    }
+
     private func decode(_ credential: String) throws -> [String: String] {
         try XCTUnwrap(JSONSerialization.jsonObject(with: Data(credential.utf8)) as? [String: String])
     }

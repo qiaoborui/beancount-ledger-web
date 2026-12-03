@@ -1,0 +1,63 @@
+#if os(iOS)
+import SwiftUI
+
+/// Asked once per recipient before the first question goes to a model: what
+/// leaves the device, who receives it, and that the ledger itself stays here
+/// (App Review 5.1.2(i)). 账本助手 and AI 开账 show it where the conversation
+/// would be; agreeing makes `LedgerAgentSettings.isReady` true, which starts
+/// whatever was waiting.
+struct LedgerAIConsentView: View {
+    @ObservedObject private var settings = LedgerAgentSettings.shared
+    /// Opens 模型与密钥, to pick another recipient instead.
+    let onChangeModel: () -> Void
+    /// Leaves without AI, where the page offers that (AI 开账's form wizard).
+    var onDecline: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "hand.raised.fill").foregroundStyle(BalancedPalette.secondary)
+                    .accessibilityHidden(true)
+                Text("开始前，确认一下数据去向").balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+            }
+            Text("对话会发给 **\(settings.consentRecipient)** 来生成回答。")
+                .balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
+            VStack(alignment: .leading, spacing: 6) {
+                point("arrow.up.circle", String(localized: "发送：你的问题，助手为回答而查到的账本片段（金额、账户、交易），以及你附上的文件。"))
+                point("iphone", String(localized: "不发送：整本账本。账本只存放在这台设备上，助手按需查询。"))
+                point("key", settings.usesBuiltinService
+                      ? String(localized: "转发服务只记录用量，不保存对话内容。")
+                      : String(localized: "使用你自己的 API Key，费用和数据处理遵循该服务的条款。"))
+                point("arrow.uturn.backward", String(localized: "可以随时在 助手设置 → 数据授权 里撤回。"))
+            }
+            Link("隐私政策", destination: LedgerAIConsentView.privacyURL)
+                .balancedFont(size: 13)
+            Button("同意并继续") { settings.grantAIConsent() }
+                .buttonStyle(.balanced(.primary))
+                .accessibilityIdentifier("ai-consent-agree")
+            HStack(spacing: 0) {
+                Button("换一个模型服务", action: onChangeModel).buttonStyle(.balanced(.quiet))
+                if let onDecline {
+                    Button("不用 AI", action: onDecline).buttonStyle(.balanced(.quiet))
+                        .accessibilityIdentifier("ai-consent-decline")
+                }
+            }
+        }
+        .ledgerCard(padding: 14)
+        .padding(.horizontal, 16)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ai-consent")
+    }
+
+    static let privacyURL = URL(string: "https://github.com/qiaoborui/beancount-ledger-web/blob/main/docs/privacy.md")!
+
+    private func point(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(BalancedPalette.meta).frame(width: 18)
+                .accessibilityHidden(true)
+            Text(text).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+#endif

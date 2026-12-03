@@ -45,6 +45,17 @@ private struct LedgerAgentSettingsRoot: View {
                 }
                 .accessibilityIdentifier("ledger-agent-thinking")
             } header: { Text("模型") }
+            Section {
+                if settings.hasAIConsent {
+                    LabeledContent("发送对话给") { AgentSettingsValue(text: settings.consentRecipient) }
+                    Button("撤回授权", role: .destructive) { settings.revokeAIConsent() }
+                        .accessibilityIdentifier("ai-consent-revoke")
+                } else {
+                    Text("还没有同意发送对话。下次提问前会先问你。").foregroundStyle(BalancedPalette.meta)
+                }
+            } header: { Text("数据授权") } footer: {
+                Text("撤回后，助手在你再次同意前不会把任何内容发给模型。")
+            }
             // 权限: the one choice that decides how much the assistant may do
             // without asking, so it says what the choice means right under it.
             Section {
