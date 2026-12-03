@@ -414,7 +414,11 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         guard appliedSafeArea != view.safeAreaInsets else { return }
         appliedSafeArea = view.safeAreaInsets
         setPage(pageContent)
-        var insets = view.safeAreaInsets
+        // The bar's row is the page's. Pushed aside, the drawer runs to the
+        // screen's safe area — given the page's as well it left the bar's row
+        // bare under its list; sliding over the page, the bar still lies over
+        // it, so the drawer clears it.
+        var insets = pushes ? screenSafeArea : view.safeAreaInsets
         insets.right = 0
         drawerFeed.insets = Self.edgeInsets(insets)
     }
@@ -466,12 +470,21 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         CGRect(x: 0, y: 0, width: drawerWidth, height: view.bounds.height)
     }
 
+    /// The screen's safe area: the window's, not the page's. The tabs shell is
+    /// drawn over the page and hands the page the bar's row on top of this
+    /// view's bottom inset; the card is the *screen*, so taken from the page it
+    /// was drawn back by the bar's row and left the ground bare under it
+    /// (IOS-80 follow-up).
+    private var screenSafeArea: UIEdgeInsets {
+        view.window?.safeAreaInsets ?? view.safeAreaInsets
+    }
+
     /// The page's scale as a card: the height FlowDown gives its card, 20pt
-    /// inside the safe area at the top and the bottom, over the page's.
+    /// inside the screen's safe area at the top and the bottom, over the page's.
     private var cardScale: CGFloat {
         let height = view.bounds.height
         guard height > 0 else { return 1 }
-        let safe = view.safeAreaInsets
+        let safe = screenSafeArea
         return max(0.5, (height - safe.top - safe.bottom - Self.cardInset * 2) / height)
     }
 
@@ -483,7 +496,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         let size = view.bounds.size
         if pushes {
             let scale = 1 - carded * (1 - cardScale)
-            let safe = view.safeAreaInsets
+            let safe = screenSafeArea
             // Scaled about its centre, the card's leading edge moves in by
             // half what it loses; it is moved back to sit at `offset`.
             let x = offset - size.width * (1 - scale) / 2

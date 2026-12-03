@@ -133,5 +133,89 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
         controller.setOpen(false, animated: false)
         XCTAssertEqual(bar.transform, .identity)
     }
+
+    /// IOS-80 follow-up: the tabs shell hands the page the icon bar's row on
+    /// top of the bottom safe area. The card is the screen, not the page, so
+    /// it is still FlowDown's 20pt inside the *screen's* safe area: taken from
+    /// the page's it was drawn back 64pt too far, ground bare under it.
+    func testTheCardIgnoresTheTabsBarInThePagesSafeArea() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let host = UIViewController()
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        spin(0.1)
+        host.additionalSafeAreaInsets.bottom = 64 // the bar's row, as the tabs shell adds it
+        let bar = UIView(frame: window.bounds)
+        LedgerAgentPageCardChrome.shared.attach(tabBar: bar)
+        defer { LedgerAgentPageCardChrome.shared.attach(tabBar: nil) }
+        let controller = LedgerAgentDrawerController()
+        controller.setPage(AnyView(Color.white))
+        host.addChild(controller)
+        controller.view.frame = host.view.bounds
+        host.view.addSubview(controller.view)
+        controller.didMove(toParent: host)
+        spin(0.2)
+
+        let screen = window.safeAreaInsets
+        XCTAssertEqual(controller.view.safeAreaInsets.bottom, screen.bottom + 64,
+                       "the page must still clear the bar")
+        controller.setOpen(true, animated: false)
+        defer { controller.setOpen(false, animated: false) }
+
+        let height = window.bounds.height
+        let inset = LedgerAgentDrawerController.cardInset
+        let scale = max(0.5, (height - screen.top - screen.bottom - inset * 2) / height)
+        XCTAssertEqual(bar.transform.a, scale, accuracy: 0.001,
+                       "the card took the bar's row for the screen's safe area")
+        let bottom = height / 2 + scale * height / 2 + (screen.top - screen.bottom) / 2
+        XCTAssertEqual(bottom, height - screen.bottom - inset, accuracy: 0.5,
+                       "the card is not 20pt inside the screen's safe area")
+    }
+
+    /// A view that keeps what it made, to read where SwiftUI laid it out.
+    private final class BarRowProbe: UIViewRepresentable {
+        final class Box { var view: UIView? }
+        let box = Box()
+
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            box.view = view
+            return view
+        }
+
+        func updateUIView(_ view: UIView, context: Context) {}
+
+        func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? {
+            CGSize(width: 200, height: 44)
+        }
+    }
+
+    /// IOS-80 follow-up: the bar sits on the home indicator's row. The tabs
+    /// shell gives it that row itself (`TabsBarPlacement`), not the view's safe
+    /// area: UIKit works a view's safe area out from where its frame lies, and
+    /// the assistant's drawer moves the bar's whole view into a card — left to
+    /// the safe area the bar dropped onto the card's edge.
+    func testTheBarRowHoldsWhenItsViewIsMovedIntoACard() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        let probe = BarRowProbe()
+        let host = UIHostingController(rootView: TabsBarPlacement(bottom: 30) { probe })
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        spin(0.4)
+
+        let row = try XCTUnwrap(probe.box.view)
+        let before = row.convert(row.bounds, to: host.view)
+        XCTAssertEqual(before.maxY, host.view.bounds.height - 30, accuracy: 0.5,
+                       "the bar's row is not the one it was given")
+        // What the assistant's drawer does to the bar's view.
+        host.view.transform = CGAffineTransform(translationX: 200, y: -60).scaledBy(x: 0.85, y: 0.85)
+        spin(0.2)
+        XCTAssertEqual(row.convert(row.bounds, to: host.view).maxY, before.maxY, accuracy: 0.5,
+                       "the bar was laid out again with the safe area its view left")
+    }
 }
 #endif

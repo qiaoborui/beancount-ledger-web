@@ -39,6 +39,27 @@ test('the icon bar moves with the assistant page when its history drawer opens',
     .toBeGreaterThanOrEqual(viewport.width - 45);
   await expect(more).not.toBeInViewport();
 
+  // The card is the screen: 20pt inside the *screen's* safe area at the
+  // bottom, whose row the closed bar's bottom marks. Taken from the page —
+  // whose safe area also carries the icon bar's row — it was drawn back 64pt
+  // too far and left the ground bare under it (IOS-80 follow-up).
+  const safeBottom = viewport.height - (agentBefore.y + agentBefore.height);
+  const card = (await screen.getByTestId('ledger-agent-history-dismiss').boundingBox())!;
+  const cardBottom = card.y + card.height;
+  expect(Math.abs(cardBottom - (viewport.height - safeBottom - 20))).toBeLessThanOrEqual(2);
+
+  // The drawer's own content reaches that row too: the bar's row is the
+  // page's, not the drawer's.
+  const footer = (await screen.getByTestId('ledger-agent-history-more').boundingBox())!;
+  expect(footer.y + footer.height).toBeGreaterThan(viewport.height - safeBottom - 20);
+
+  // The bar keeps the home indicator's row inside the card instead of being
+  // laid out again flush with the card's bottom edge.
+  const agentAfter = (await agentTab.boundingBox())!;
+  if (safeBottom > 8) {
+    expect(cardBottom - (agentAfter.y + agentAfter.height)).toBeGreaterThan(safeBottom * 0.5);
+  }
+
   // Closing brings the page, and the bar with it, back exactly.
   await screen.getByTestId('ledger-agent-new').tap();
   await expect(list).not.toBeVisible({ timeout: 10_000 });
