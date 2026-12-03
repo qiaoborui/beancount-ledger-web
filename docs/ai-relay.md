@@ -60,6 +60,8 @@ GET /healthz
 | `RELAY_SANDBOX` | off | `true` for TestFlight and App Review builds |
 | `RELAY_DATABASE_URL` | none | Postgres for spend; required for more than one instance or an ephemeral disk (Cloud Run). The table is created on start |
 | `RELAY_DATA_DIR` | `relay-data` (`/data` in the image) | without a database; must be persistent |
+| `RELAY_FREE_SESSIONS_PER_IP` | `5` | new free-tier devices one address may open per hour; `0` turns it off |
+| `RELAY_TRUST_PROXY` | off | `true` behind a proxy that sets `X-Forwarded-For` (Cloud Run) |
 | `PORT` | `8080` | |
 | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | tests point it elsewhere |
 
@@ -77,11 +79,12 @@ docker run -p 8080:8080 -v relay-data:/data \
 - **Spend without a database** lives in a local file: one instance on a
   persistent disk only. Set `RELAY_DATABASE_URL` otherwise; each charge is one
   atomic upsert, so instances never lose one.
-- **Free tier abuse.** The free tier trusts the device id the App sends, so a
-  reinstall or a script gets a fresh allowance. App Attest (or DeviceCheck's
+- **Free tier abuse.** The free tier trusts the device id the App sends. Each
+  address may open free sessions for at most `RELAY_FREE_SESSIONS_PER_IP` new
+  devices an hour (a device refreshing its token does not count; subscribers
+  are never limited), kept per instance in memory. That slows a script but
+  does not stop one spread over many addresses: App Attest (or DeviceCheck's
   two bits) should gate `/v1/session` before the free tier is generous.
-- **No rate limit on `/v1/session`.** Put the relay behind a proxy that limits
-  per IP until the relay does.
 - **Overspend.** Up to three requests per subject can run past the remaining
   allowance; each is charged in full.
 

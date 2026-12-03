@@ -50,6 +50,8 @@ type relay struct {
 	limits map[string]int64
 	prices map[string]price
 	now    func() time.Time
+	// freeSessions brakes free-tier sessions per client address; nil: none.
+	freeSessions *freeSessionLimit
 
 	mu       sync.Mutex
 	inFlight map[string]int
@@ -118,6 +120,10 @@ func (r *relay) session(w http.ResponseWriter, req *http.Request) {
 		id := strings.TrimSpace(body.DeviceID)
 		if len(id) < 16 || len(id) > 128 {
 			writeError(w, http.StatusBadRequest, "invalid_request", "缺少设备标识")
+			return
+		}
+		if !r.freeSessions.allow(r.freeSessions.clientAddress(req), id) {
+			writeError(w, http.StatusTooManyRequests, "too_many_requests", "这个网络上新开的免费会话太多，请稍后再试")
 			return
 		}
 		subject = "dev:" + id
