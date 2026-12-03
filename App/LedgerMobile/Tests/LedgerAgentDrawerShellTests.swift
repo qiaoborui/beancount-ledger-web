@@ -175,7 +175,9 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
     }
 
     /// A view that keeps what it made, to read where SwiftUI laid it out.
-    private final class BarRowProbe: UIViewRepresentable {
+    /// SwiftUI requires representables to be value types; the box is the
+    /// reference the test reads the made view back through.
+    private struct BarRowProbe: UIViewRepresentable {
         final class Box { var view: UIView? }
         let box = Box()
 
