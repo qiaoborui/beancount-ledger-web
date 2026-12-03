@@ -171,6 +171,8 @@ struct LedgerSetupView: View {
                     .accessibilityIdentifier("local-ledger-open-wizard")
                 Button { emptyLedgerPresented = true } label: { Label("新建空账本", systemImage: "doc.badge.plus") }
                     .accessibilityIdentifier("local-ledger-create")
+                Button { openSample() } label: { Label("打开示例账本", systemImage: "sparkles.rectangle.stack") }
+                    .disabled(Self.sampleLedger == nil)
                 Divider()
                 Button { iCloudJoinPresented = true } label: { Label("从 iCloud 加入账本", systemImage: "icloud") }
                     .accessibilityIdentifier("local-ledger-join-folder")
@@ -219,6 +221,15 @@ struct LedgerSetupView: View {
             }
             .padding(.top, 24)
 
+            // Everything the App does, on made-up data, before telling it
+            // anything (and the path App Review takes).
+            Button { openSample() } label: {
+                Label("先看看示例账本", systemImage: "sparkles.rectangle.stack")
+            }
+            .buttonStyle(.balanced(.quiet))
+            .disabled(busy || Self.sampleLedger == nil)
+            .padding(.top, 10)
+            .accessibilityIdentifier("local-ledger-open-sample")
             HStack(spacing: 6) {
                 chip(String(localized: "iCloud 里的账本")) { iCloudJoinPresented = true }
                 chip(String(localized: "本机文件夹")) { folderImportPresented = true }
@@ -237,6 +248,29 @@ struct LedgerSetupView: View {
             }
         }
         .padding(.horizontal, 16)
+    }
+
+    /// The sample ledger the App carries (examples/preview-ledger): made-up
+    /// accounts and half a year of entries.
+    static let sampleLedger = LedgerSampleLedger.bundled
+
+    /// Adds the sample as an ordinary local ledger named 示例账本, moved
+    /// forward to end this month and checked like any imported folder, and
+    /// opens it. It can be deleted like any other.
+    private func openSample() {
+        guard let folder = Self.sampleLedger else { return }
+        Task {
+            let copy: URL
+            do {
+                copy = try await Task.detached { try LedgerSampleLedger.prepare(from: folder) }.value
+            } catch {
+                session.errorMessage = error.localizedDescription
+                return
+            }
+            defer { try? FileManager.default.removeItem(at: copy) }
+            await session.importLocalLedger(from: copy, name: String(localized: "示例账本"), entrypoint: "main.bean")
+            if session.phase == .ready { onClose?() }
+        }
     }
 
     private func pathCard(_ way: LedgerSetupPath, title: String, detail: String, symbol: String, prominent: Bool) -> some View {
