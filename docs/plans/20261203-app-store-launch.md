@@ -19,6 +19,7 @@ App 从“自己用 + SideStore 分发”转为在 App Store 对外发售。新�
 3. **订阅 + 额度。** 内置模型按订阅收费，订阅里含月度额度；免费档包含开账和少量额度。
    在 App 内卖 AI 额度必须走苹果内购（审核指南 3.1.1）。
 4. **仓库继续公开。**
+5. **内置 Linux 保留，改为按需下载。**（见 P0）
 
 ## 阶段
 
@@ -26,7 +27,7 @@ App 从“自己用 + SideStore 分发”转为在 App Store 对外发售。新�
 
 | 项 | 做法 |
 | --- | --- |
-| 内置 Linux | App Store 版本不带 iSH 引擎、Alpine 根文件系统和终端（审核指南 2.5.2：不得下载、执行改变功能的代码；另外 iSH 是 GPL-3.0）。SideStore 版本照旧保留。`--testflight` 打包即 App Store 版本 |
+| 内置 Linux | 保留（moshi、Root Shell、ServerBox 等都在 App Store 内置 shell），但改为**用户点进去后选择下载**：App 不再打包 Alpine 根文件系统，iSH 引擎照旧链接；在“助手设置 → 内置 Linux”或“更多 → 终端”里点“下载”后，从公开的 releases 仓库取根文件系统，按 App 内写死的 SHA-256 校验后解包。下载之前，`bash` 工具、终端和 Linux 文件都不出现。审核说明里写清楚：这是用户态解释执行、只能看到对话草稿目录、默认不安装。iSH 是 GPL-3.0，与第 1 条一致保留；上游 ShellBox 仓库已经消失，所以引擎源码由我们自己公开 |
 | 隐私清单 | 主 App、小组件、分享扩展各一份 `PrivacyInfo.xcprivacy`，声明 UserDefaults、文件时间戳、可用空间等 required-reason API |
 | 发给 AI 前征得同意 | 第一次调用模型前弹出说明：发给哪个服务、发什么（问题、账本片段、附件）。同意记录在本机，可在设置里撤回（审核指南 5.1.2(i)） |
 | App 名称 | 不用 “Ledger”（与硬件钱包品牌冲突），另起可注册的名字，并同步修改显示名和商店名 |
