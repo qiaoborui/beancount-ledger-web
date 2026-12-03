@@ -16,6 +16,10 @@
 // - The bar hands its view to `LedgerAgentPageCardChrome` (in
 //   LedgerAgentDrawerShell.swift), the only place it can be reached from, so
 //   the assistant's history drawer moves the bar with its page (IOS-80).
+// - The bar's row (the window's home indicator inset) is pinned by
+//   `TabsBarPlacement`: the assistant's drawer moves the bar's whole view
+//   into a card, and the safe area UIKit works out from the moved frame
+//   would drop the bar onto the card's edge (IOS-80 follow-up).
 //
 // MIT License
 //
@@ -108,6 +112,24 @@ private struct TabsBarGround: ViewModifier {
     }
 }
 
+/// The bar's row: its bottom sits `bottom` above the view's bottom edge,
+/// the window's home indicator inset, whatever safe area the view is given.
+/// The assistant's history drawer turns the bar's whole view into a card,
+/// off the window's bottom inset; UIKit works a view's safe area out from
+/// where its frame lies, so left to it the bar was laid out again flush with
+/// the card's bottom edge (IOS-80 follow-up).
+struct TabsBarPlacement<Content: View>: View {
+    let bottom: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(.bottom, bottom)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .ignoresSafeArea([.container, .keyboard], edges: .bottom)
+    }
+}
+
 private struct TabsContainer<Value: Hashable, Bar: View>: UIViewControllerRepresentable {
     let tabs: [Tabs.Tab<Value>]
     let selection: Int
@@ -135,6 +157,10 @@ private final class TabsController<Value: Hashable>: UIViewController {
     private var order: [Value] = []
     private let edgeArea = UIView()
     private lazy var edgeTop = edgeArea.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+    /// The bar's content without the row it sits above; see `placeBar`.
+    private var barContent = AnyView(EmptyView())
+    /// The row the bar's bottom sits above; nil until it has been put.
+    private var barRow: CGFloat?
 
     override func loadView() {
         let view = TabsRootView()
@@ -190,10 +216,10 @@ private final class TabsController<Value: Hashable>: UIViewController {
     }
 
     func show(_ tabs: [Tabs.Tab<Value>], selected: Int, bar: some View) {
-        self.bar.rootView = AnyView(bar
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak self] in self?.barHeight($0) }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .ignoresSafeArea(.keyboard))
+        barContent = AnyView(bar
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak self] in self?.barHeight($0) })
+        barRow = nil
+        placeBar()
         content = Dictionary(tabs.map { ($0.value, $0.content) }) { $1 }
         guard #available(iOS 18.0, *) else { return showBefore18(tabs, selected: selected) }
         for (value, host) in hosts { host.show(content[value] ?? AnyView(EmptyView())) }
@@ -210,6 +236,16 @@ private final class TabsController<Value: Hashable>: UIViewController {
         guard self.tabs.tabs.indices.contains(selected) else { return }
         let tab = self.tabs.tabs[selected]
         if self.tabs.selectedTab !== tab { self.tabs.selectedTab = tab }
+    }
+
+    /// Pins the bar's row: the window's home indicator inset, not this view's
+    /// safe area, which UIKit works out from the frame the assistant's drawer
+    /// moves into a card (see `TabsBarPlacement`).
+    private func placeBar() {
+        let row = view.window?.safeAreaInsets.bottom ?? view.safeAreaInsets.bottom
+        guard row != barRow else { return }
+        barRow = row
+        bar.rootView = AnyView(TabsBarPlacement(bottom: row) { barContent })
     }
 
     /// `UITab` is iOS 18: before it the tabs are view controllers, all made
@@ -241,6 +277,7 @@ private final class TabsController<Value: Hashable>: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        placeBar()
         followScrollView()
     }
 
