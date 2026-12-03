@@ -12,8 +12,7 @@ import Foundation
 /// A topic file starts with a `description:` front matter that says when it
 /// is worth reading; the prompt lists every topic file with it. The folder
 /// syncs to other devices through the assistant's iCloud folder and, for a
-/// Git ledger, through the repository's `agent-memory` branch, which the
-/// scheduled tasks on the automation host read and write too.
+/// Git ledger, through the repository's `agent-memory` branch.
 enum LedgerAgentMemoryLayout {
     static let directory = "agent-memory"
     static let legacyFile = "agent-memory.md"
@@ -151,9 +150,9 @@ struct LedgerAgentMemorySyncResult: Decodable, Equatable, Sendable {
 }
 
 /// Keeps the open ledger's memory folder in step with the `agent-memory`
-/// branch of its Git repository, where the automation host reads and writes
-/// it: a few seconds after a local change, when the assistant opens, and on
-/// request from the memory page. A ledger without Git skips it.
+/// branch of its Git repository: a few seconds after a local change, when
+/// the assistant opens, and on request from the memory page. A ledger
+/// without Git skips it.
 @MainActor
 final class LedgerAgentMemorySync: ObservableObject {
     static let shared = LedgerAgentMemorySync()

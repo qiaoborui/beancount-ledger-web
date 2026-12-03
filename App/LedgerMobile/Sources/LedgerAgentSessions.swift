@@ -71,9 +71,6 @@ struct LedgerAgentSavedConversation: Codable, Equatable, Identifiable, Sendable 
     var branches: [Branch]? = nil
     /// The last message of the version on screen, which `messages` ends on.
     var activeLeaf: UUID? = nil
-    /// The scheduled task run this conversation began as, by its run id;
-    /// absent for a conversation started on the phone.
-    var automationRun: String? = nil
 
     /// The user's name, the model's, or the first question.
     var title: String {
@@ -268,9 +265,6 @@ final class LedgerAgentSessions: ObservableObject {
     private var ledgerID: UUID?
     /// The ledger whose history this is.
     var boundLedger: UUID? { ledgerID }
-    /// The draft of a scheduled task's run, by run id, handed out the first
-    /// time its conversation is opened, or again when forced.
-    var automationDraft: (@MainActor (_ run: String, _ force: Bool) -> LedgerAgentCloudDraft?)?
     private var storage: Storage?
     private var loading: Task<Void, Never>?
     /// What the composer held when the user left each conversation; kept
@@ -403,10 +397,8 @@ final class LedgerAgentSessions: ObservableObject {
         show(next)
     }
 
-    /// Shows a saved conversation. One a scheduled task ran also gets the
-    /// run's draft on its change card, the first time it is opened, or again
-    /// with `reloadingAutomationDraft`.
-    func open(_ id: UUID, reloadingAutomationDraft: Bool = false) {
+    /// Shows a saved conversation.
+    func open(_ id: UUID) {
         if id != current.id {
             if let background, background.id == id {
                 show(background)
@@ -425,23 +417,6 @@ final class LedgerAgentSessions: ObservableObject {
                 }
             }
         }
-        guard current.id == id, let run = saved.first(where: { $0.id == id })?.automationRun,
-              let cloud = automationDraft?(run, reloadingAutomationDraft) else { return }
-        current.adoptCloudDraft(cloud, editor: storage?.editor)
-    }
-
-    /// Adds a scheduled task run's conversation to the history, with the
-    /// transcript the model continues from. A copy the user has continued
-    /// since is newer and stays.
-    func addAutomationConversation(_ record: LedgerAgentSavedConversation, transcript: Data?) async {
-        guard let storage else { return }
-        if let existing = saved.first(where: { $0.id == record.id }), existing.updatedAt >= record.updatedAt { return }
-        merge([record])
-        guard let data = try? Self.encoder.encode(record) else { return }
-        try? await storage.save(record.id, data)
-        if let transcript, !transcript.isEmpty { try? await storage.saveTranscript(record.id, transcript) }
-        for id in prune() { await storage.remove(id) }
-        LedgerAgentCloudSync.shared.localChanged()
     }
 
     /// After a notification about the conversation in the background, show it.
@@ -528,7 +503,6 @@ final class LedgerAgentSessions: ObservableObject {
         if let previous = saved.first(where: { $0.id == record.id }) {
             record.customTitle = previous.customTitle
             record.pinnedAt = previous.pinnedAt
-            record.automationRun = previous.automationRun
         }
         merge([record])
         guard let storage, let data = try? Self.encoder.encode(record) else { return }
