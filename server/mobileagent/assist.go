@@ -164,6 +164,10 @@ func assist(ctx context.Context, network *turnHTTP, requestJSON string, kind ass
 		return assistResponseV1{}, errors.New("supported assist request version is 1")
 	}
 	captureCrashes(request.RuntimeRoot)
+	var err error
+	if request.Custom, request.APIKey, err = builtinSession(ctx, network.client, request.Provider, request.APIKey, request.Custom); err != nil {
+		return assistResponseV1{}, err
+	}
 	model, assumed, err := requestModel(request.Provider, request.Model, request.Custom)
 	if err != nil {
 		return assistResponseV1{}, err

@@ -227,26 +227,30 @@ private struct LedgerAgentModelSettingsView: View {
             } header: { Text("收藏的模型") } footer: {
                 if !settings.favorites.isEmpty { Text("左滑删除。最多 \(LedgerAgentSettings.favoriteLimit) 个，各自用对应服务商的 Key。") }
             }
-            Section {
-                if settings.hasKey { Label("\(settings.providerTitle) API Key 已保存在本机", systemImage: "key.fill") }
-                SecureField(settings.hasKey ? "替换 API Key" : "\(settings.providerTitle) API Key", text: $key)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("ledger-agent-api-key")
-                Button("保存 API Key") {
-                    do { try settings.saveKey(key); key = ""; error = nil }
-                    catch { self.error = error.localizedDescription }
-                }
-                .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityIdentifier("ledger-agent-save-key")
-                if settings.hasKey {
-                    Button("删除 Key", role: .destructive) {
-                        do { try settings.removeKey(); key = ""; error = nil }
+            if settings.usesBuiltinService {
+                LedgerSubscriptionView()
+            } else {
+                Section {
+                    if settings.hasKey { Label("\(settings.providerTitle) API Key 已保存在本机", systemImage: "key.fill") }
+                    SecureField(settings.hasKey ? "替换 API Key" : "\(settings.providerTitle) API Key", text: $key)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("ledger-agent-api-key")
+                    Button("保存 API Key") {
+                        do { try settings.saveKey(key); key = ""; error = nil }
                         catch { self.error = error.localizedDescription }
                     }
+                    .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("ledger-agent-save-key")
+                    if settings.hasKey {
+                        Button("删除 Key", role: .destructive) {
+                            do { try settings.removeKey(); key = ""; error = nil }
+                            catch { self.error = error.localizedDescription }
+                        }
+                    }
+                } header: { Text("密钥") } footer: {
+                    Text("每个服务商的 Key 分开存放在本机钥匙串，不随账本导出、备份或 Git 同步。调用费用记在你的模型账户上。")
                 }
-            } header: { Text("密钥") } footer: {
-                Text("每个服务商的 Key 分开存放在本机钥匙串，不随账本导出、备份或 Git 同步。调用费用记在你的模型账户上。")
             }
         }
         .font(.subheadline)

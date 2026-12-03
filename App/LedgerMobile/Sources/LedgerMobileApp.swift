@@ -28,6 +28,9 @@ struct LedgerMobileApp: App {
         // Hands the assistant its bash tool; the machine itself boots on the
         // first command.
         LedgerLinuxMachine.install()
+        // The 内置模型 subscription: what the user owns, and renewals made
+        // while the App was closed.
+        LedgerSubscriptionStore.shared.start()
         // Drops the API keys of the removed smart classification and
         // 一句话记账 features, once.
         RemovedFeatureCredentials.purgeOnce()

@@ -1,0 +1,59 @@
+{
+  "identifier" : "6C1E0E57-5D1A-4C0B-9B7E-2D4A8F0C1A11",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+    "_applicationInternalID" : "",
+    "_developerTeamID" : "6YJVKL5GXV",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "zh_CN",
+    "_storefront" : "USA",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21000001",
+      "localizations" : [],
+      "name" : "Ledger Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "2.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "21000002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            { "description" : "More built-in AI each month", "displayName" : "Ledger Pro Monthly", "locale" : "en_US" },
+            { "description" : "每月更多内置模型额度", "displayName" : "Ledger Pro 月付", "locale" : "zh_Hans" }
+          ],
+          "productID" : "com.qiaoborui.ledger.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pro Monthly",
+          "subscriptionGroupID" : "21000001",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "24.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "21000003",
+          "introductoryOffer" : null,
+          "localizations" : [
+            { "description" : "More built-in AI each month", "displayName" : "Ledger Pro Yearly", "locale" : "en_US" },
+            { "description" : "每月更多内置模型额度，按年付", "displayName" : "Ledger Pro 年付", "locale" : "zh_Hans" }
+          ],
+          "productID" : "com.qiaoborui.ledger.pro.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Pro Yearly",
+          "subscriptionGroupID" : "21000001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : { "major" : 4, "minor" : 0 }
+}

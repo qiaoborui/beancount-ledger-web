@@ -505,6 +505,11 @@ func runTurnIn(ctx context.Context, cancel context.CancelFunc, network *turnHTTP
 	if message == "" || len(message) > maxMessageBytes {
 		return files, errors.New("message is required and must be at most 12000 bytes")
 	}
+	builtinCustom, builtinKey, err := builtinSession(ctx, network.client, request.Provider, request.APIKey, request.Custom)
+	if err != nil {
+		return files, err
+	}
+	request.Custom, request.APIKey = builtinCustom, builtinKey
 	model, assumed, err := requestModel(request.Provider, request.Model, request.Custom)
 	if err != nil {
 		return files, err

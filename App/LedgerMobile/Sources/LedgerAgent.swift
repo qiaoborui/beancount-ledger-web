@@ -720,9 +720,9 @@ struct LedgerAgentCatalog: Decodable, Sendable {
         #if canImport(LedgerCore)
         if let catalog = try? JSONDecoder().decode(LedgerAgentCatalog.self, from: Data(MobileagentModelCatalogJSON().utf8)),
            !catalog.providers.isEmpty {
-            // The built-in service needs a relay session, which the App does
-            // not obtain yet; until it does, the provider stays off the menu.
-            return LedgerAgentCatalog(providers: catalog.providers.filter { $0.id != "builtin" })
+            // The built-in service needs the relay this build was made for.
+            guard !LedgerBuiltinModel.isAvailable else { return catalog }
+            return LedgerAgentCatalog(providers: catalog.providers.filter { $0.id != LedgerBuiltinModel.provider })
         }
         #endif
         return fallback
@@ -978,6 +978,8 @@ struct LedgerAgentTurnResponse: Decodable, Sendable {
 enum LedgerAgentError: LocalizedError, Equatable {
     case notConfigured
     case invalidKey(String)
+    /// The 内置 service's monthly allowance is spent (the relay's 402).
+    case quotaExceeded(String)
     case failed(String)
     /// The system took back the app's background time before the turn ended.
     case interrupted
@@ -986,6 +988,7 @@ enum LedgerAgentError: LocalizedError, Equatable {
         switch self {
         case .notConfigured: String(localized: "请先设置模型与 API Key")
         case .invalidKey: String(localized: "API Key 无效或已过期")
+        case .quotaExceeded: String(localized: "本月的内置模型额度已用完")
         case let .failed(message): message
         case .interrupted: String(localized: "App 在后台的时间用完了，这次回答被中断")
         }
@@ -995,7 +998,7 @@ enum LedgerAgentError: LocalizedError, Equatable {
     var detail: String? {
         switch self {
         case .notConfigured, .interrupted: nil
-        case let .invalidKey(message), let .failed(message): message
+        case let .invalidKey(message), let .quotaExceeded(message), let .failed(message): message
         }
     }
 
@@ -1005,6 +1008,7 @@ enum LedgerAgentError: LocalizedError, Equatable {
         switch self {
         case .notConfigured, .interrupted: return localizedDescription
         case .invalidKey: return String(localized: "API Key 无效或已过期")
+        case .quotaExceeded: return String(localized: "本月的内置模型额度已用完")
         case let .failed(message):
             let lowered = message.lowercased()
             func has(_ words: [String]) -> Bool { words.contains { lowered.contains($0) } }
@@ -1031,6 +1035,8 @@ enum LedgerAgentError: LocalizedError, Equatable {
     /// offers a direct fix for.
     static func classify(_ message: String) -> LedgerAgentError {
         let lowered = message.lowercased()
+        // The relay's words for a spent allowance (docs/ai-relay.md).
+        if lowered.contains("quota_exceeded") || message.contains("内置模型额度已用完") { return .quotaExceeded(message) }
         let auth = ["401", "403", "unauthorized", "invalid x-api-key", "invalid api key", "invalid_api_key",
                     "authentication", "permission denied"]
         return auth.contains { lowered.contains($0) } ? .invalidKey(message) : .failed(message)

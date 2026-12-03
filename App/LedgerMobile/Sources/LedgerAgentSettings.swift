@@ -118,8 +118,9 @@ final class LedgerAgentSettings: ObservableObject {
             key = testKey
         }
         #endif
+        if choice.provider == LedgerBuiltinModel.provider { key = LedgerBuiltinModel.relayURL }
         hasKey = key != nil
-        if let key { keys[choice.provider] = key }
+        if let key, choice.provider != LedgerBuiltinModel.provider { keys[choice.provider] = key }
     }
 
     /// Takes the preferences again after a sync restored them on a fresh
@@ -287,6 +288,9 @@ final class LedgerAgentSettings: ObservableObject {
     func hasKey(for provider: String) -> Bool { (try? key(for: provider)) != nil }
 
     private func key(for provider: String) throws -> String? {
+        // The built-in service's credential is rebuilt each time: it carries
+        // the current subscription, which changes without a key being saved.
+        if provider == LedgerBuiltinModel.provider { return LedgerBuiltinModel.credential() }
         if let known = keys[provider] { return known }
         let key = try keyStore(provider).load()
         keys[provider] = key
@@ -419,7 +423,12 @@ final class LedgerAgentSettings: ObservableObject {
         store(.init(provider: choice.provider, model: choice.model, custom: endpoint))
     }
 
+    /// Whether the chosen provider is the App's own service, which needs no
+    /// key from the user.
+    var usesBuiltinService: Bool { choice.provider == LedgerBuiltinModel.provider }
+
     func saveKey(_ raw: String) throws {
+        guard !usesBuiltinService else { return }
         let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty, key.utf8.count <= 4096, key.utf8.allSatisfy({ (33...126).contains($0) }) else {
             throw LedgerAgentError.failed(String(localized: "API Key 格式不正确"))
@@ -433,6 +442,7 @@ final class LedgerAgentSettings: ObservableObject {
     }
 
     func removeKey() throws {
+        guard !usesBuiltinService else { return }
         try keyStore(choice.provider).remove()
         keys[choice.provider] = .some(nil)
         hasKey = false
@@ -452,7 +462,9 @@ final class LedgerAgentSettings: ObservableObject {
     }
 
     static func defaultChoice(in catalog: LedgerAgentCatalog) -> LedgerAgentModelChoice {
-        let provider = catalog.provider("anthropic") ?? catalog.providers.first
+        // A new install starts on the App's own service when the build has
+        // one, so the assistant works without any setup.
+        let provider = catalog.provider(LedgerBuiltinModel.provider) ?? catalog.provider("anthropic") ?? catalog.providers.first
         guard let provider else { return .init(provider: "anthropic", model: "claude-sonnet-4-5") }
         return .init(provider: provider.id, model: preferredModel(in: provider))
     }
@@ -460,7 +472,7 @@ final class LedgerAgentSettings: ObservableObject {
     /// Provider defaults that are good at tool use without top-tier pricing;
     /// otherwise the first model the catalog lists.
     private static let preferredModels = ["anthropic": "claude-sonnet-4-5", "openai": "gpt-5-mini", "google": "gemini-2.5-flash",
-                                          "deepseek": "deepseek-flash", "moonshotai": "kimi-k2.6", "zai": "glm-5.2",
+                                          "deepseek": "deepseek-flash", LedgerBuiltinModel.provider: LedgerBuiltinModel.preferredModel, "moonshotai": "kimi-k2.6", "zai": "glm-5.2",
                                           "openrouter": "anthropic/claude-sonnet-4.5"]
 
     static func preferredModel(in provider: LedgerAgentCatalog.Provider) -> String {

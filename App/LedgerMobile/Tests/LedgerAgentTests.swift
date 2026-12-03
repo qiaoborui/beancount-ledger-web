@@ -553,6 +553,9 @@ final class LedgerAgentTests: XCTestCase {
     func testErrorsClassifyAuthFailures() {
         XCTAssertEqual(LedgerAgentError.classify("401 Unauthorized: invalid x-api-key"), .invalidKey("401 Unauthorized: invalid x-api-key"))
         XCTAssertEqual(LedgerAgentError.classify("context deadline exceeded"), .failed("context deadline exceeded"))
+        let spent = "HTTP 402: 本月的内置模型额度已用完"
+        XCTAssertEqual(LedgerAgentError.classify(spent), .quotaExceeded(spent))
+        XCTAssertEqual(LedgerAgentError.quotaExceeded(spent).headline, "本月的内置模型额度已用完")
     }
 
     @MainActor
