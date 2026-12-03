@@ -269,7 +269,7 @@ private final class TabsController<Value: Hashable>: UIViewController {
         if #unavailable(iOS 18.0) {
             if !built.contains(value) { shown = nil }
         }
-        let host = TabsPanelHost(rootView: shown ?? AnyView(EmptyView()))
+        let host = TabsPanelHost(content: shown ?? AnyView(EmptyView()))
         host.didLayout = { [unowned self] in followScrollView() }
         hosts[value] = host
         return host
@@ -309,14 +309,46 @@ private final class TabsRootView: UIView {
 private final class TabsPanelHost: UIHostingController<AnyView> {
     var didLayout: (() -> Void)?
     private var waiting: AnyView?
+    /// The last content handed to `show(_:)`, kept for the on-screen rebuild.
+    private var current: AnyView?
+    /// The identity the content is installed under; it changes once, in
+    /// `viewDidAppear(_:)`, and every install uses it so later updates keep
+    /// the page's state.
+    private var identity = 0
+    private var rebuiltOnScreen = false
+
+    convenience init(content: AnyView) {
+        self.init(rootView: AnyView(content.id(0)))
+        current = content
+    }
 
     func show(_ content: AnyView) {
-        if viewIfLoaded?.window != nil { rootView = content } else { waiting = content }
+        current = content
+        if viewIfLoaded?.window != nil { install(content) } else { waiting = content }
+    }
+
+    private func install(_ content: AnyView) {
+        rootView = AnyView(content.id(identity))
     }
 
     override func viewWillAppear(_ animated: Bool) {
-        if let waiting { rootView = waiting; self.waiting = nil }
+        if let waiting { install(waiting); self.waiting = nil }
         super.viewWillAppear(animated)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // A cold launch straight onto a tab (`ledger://agent`, say) builds this
+        // host before its window exists, and SwiftUI never rebuilds its
+        // accessibility tree afterwards: the page is drawn on screen but has
+        // no accessible elements, so VoiceOver and UI tests read nothing
+        // (IOS-131). Installing the content once under a new identity after
+        // it is on screen rebuilds the tree. Only the first appearance does
+        // this, so switching tabs later does not reset the page's @State.
+        guard !rebuiltOnScreen, let current, view.window != nil else { return }
+        rebuiltOnScreen = true
+        identity += 1
+        install(current)
     }
 
     override func viewDidLayoutSubviews() {
