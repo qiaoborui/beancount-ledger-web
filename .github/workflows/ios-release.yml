@@ -69,7 +69,7 @@ jobs:
         python3 --version
         "$(brew --prefix bison)/bin/bison" --version
         "$(brew --prefix flex)/bin/flex" --version
-        bash scripts/build-ios-ipa.sh --private-local "$OUTPUT_DIR/ipa"
+        LEDGER_AI_RELAY_URL='${{ vars.LEDGER_AI_RELAY_URL }}' bash scripts/build-ios-ipa.sh --private-local "$OUTPUT_DIR/ipa"
       release-repo: qiaoborui/beancount-ledger-releases
       release-tag-prefix: v
       asset-name: "LedgerMobile-{version}-{build}-SideStore.ipa"
@@ -107,6 +107,8 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          # 内置模型's relay; unset builds leave the provider out.
+          LEDGER_AI_RELAY_URL: ${{ vars.LEDGER_AI_RELAY_URL }}
         run: |
           source .github/scripts/select-xcode.sh
           export PATH="/opt/homebrew/bin:$PATH"

@@ -118,6 +118,9 @@ git push origin v<version>
   the Mac runner, uploads it to the `v<version>` release of the public
   `beancount-ledger-releases` repository, and adds it to `sidestore/source.json`
   there. Pushing a tag publishes.
+- The repository variable `LEDGER_AI_RELAY_URL` (an https base URL ending in
+  `/v1`) is the 内置模型 relay both packages are built against
+  (`docs/ai-relay.md`); unset, builds leave the 内置 provider out.
 - When the repository variable `TESTFLIGHT_UPLOAD` is `true`, the same push also
   runs the `testflight` job: `scripts/build-ios-team-signed.sh --testflight`
   archives with the paid team (`LEDGER_TEAM_ID` in `project.yml`) and uploads
