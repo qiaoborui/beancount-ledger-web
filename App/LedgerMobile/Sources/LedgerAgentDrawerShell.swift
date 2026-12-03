@@ -58,17 +58,20 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
 
     func updateUIViewController(_ controller: LedgerAgentDrawerController, context: Context) {
         state.controller = controller
-        // The hosting controllers start an environment of their own: hand
-        // them this one, with everything the app put in it.
+        // The drawer's hosting controller starts an environment of its own:
+        // hand it this one, with everything the app put in it.
         let environment = context.environment
         controller.pushes = environment.horizontalSizeClass != .regular
         controller.reduceMotion = environment.accessibilityReduceMotion
         controller.edgeOpens = edgeOpens
+        // The page takes the environment from the tab host it sits in, as
+        // every tab's page does (`Tabs.Root`). Copied in whole here
+        // (`\.self`), it left a page opened by a cold launch out of the
+        // accessibility tree while it was drawn (IOS-75).
         controller.setPage(AnyView(page()
             // The page's own glass bar, in every width: the system bar of
             // the stack around this controller cannot move with the card.
-            .environment(\.ledgerChromeDrawsOwnBar, true)
-            .environment(\.self, environment)))
+            .environment(\.ledgerChromeDrawsOwnBar, true)))
         // Built while the app was not in front (locked, behind Face ID or
         // the launch cover), the drawer is drawn privacy-redacted; how it
         // looks is part of what it is drawn from, so it is drawn again once
