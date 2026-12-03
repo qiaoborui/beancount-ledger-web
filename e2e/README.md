@@ -23,6 +23,7 @@ once.
 | `tests/ledger-edit.e2e.ts` | `LedgerMobileUITests`: editing, import, charts | safe preview |
 | `tests/local-surfaces.e2e.ts` | `TabMenuUITests`, `LocalSyncToolbarUITests`, `LocalOnlySurfaceUITests`, `ImportLayoutUITests` | local sandbox |
 | `tests/local-ledger.e2e.ts` | `LocalLedgerUITests` | local sandbox |
+| `tests/agent-drawer.e2e.ts` | — (IOS-80; no XCUITest class) | local sandbox |
 
 Left in XCUITest (`App/LedgerMobile/UITests/`): the iPad branches of these classes; the three
 `LocalLedgerUITests` tests listed at the top of `tests/local-ledger.e2e.ts`

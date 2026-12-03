@@ -107,5 +107,31 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
         XCTAssertEqual(drawn.last, true, "a closed drawer is drawn again when the app comes to the front")
         window.isHidden = true
     }
+
+    /// IOS-80: the icon bar is drawn by the tabs shell, outside the assistant
+    /// page; the drawer turns the page into a card, and the bar must take the
+    /// card's transform instead of standing still over the drawer.
+    func testTheIconBarTakesTheCardTransformWhileTheDrawerMoves() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        let bar = UIView(frame: window.bounds)
+        LedgerAgentPageCardChrome.shared.attach(tabBar: bar)
+        defer {
+            LedgerAgentPageCardChrome.shared.attach(tabBar: nil)
+            window.isHidden = true
+        }
+        let controller = LedgerAgentDrawerController()
+        controller.setPage(AnyView(Color.white))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        spin(0.3)
+
+        XCTAssertEqual(bar.transform, .identity)
+        controller.setOpen(true, animated: false)
+        XCTAssertGreaterThan(bar.transform.tx, 0, "the bar did not move with the page")
+        XCTAssertLessThan(bar.transform.a, 1, "the bar did not take the card's scale")
+        controller.setOpen(false, animated: false)
+        XCTAssertEqual(bar.transform, .identity)
+    }
 }
 #endif
