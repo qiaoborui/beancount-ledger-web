@@ -15,7 +15,7 @@ struct ShareAmountText: View {
     let currency: String
     var prefix: String = ""
     var font: Font = .system(size: 14, weight: .semibold, design: .monospaced)
-    var color: Color = LedgerPalette.ink
+    var color: Color = BalancedPalette.ink
 
     var body: some View {
         Text(prefix + MoneyText.format(minorUnits: abs(minorUnits), currency: currency))
@@ -56,9 +56,9 @@ struct SingleTransactionReceiptCard: View {
 
     private var amountColor: Color {
         switch presentation.kind {
-        case .expense: return LedgerPalette.expense
-        case .income: return LedgerPalette.income
-        case .transfer: return LedgerPalette.ink
+        case .expense: return BalancedPalette.expense
+        case .income: return BalancedPalette.income
+        case .transfer: return BalancedPalette.ink
         }
     }
 

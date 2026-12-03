@@ -22,7 +22,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            LedgerPalette.canvas.ignoresSafeArea()
+            BalancedPalette.page.ignoresSafeArea()
 
             ZStack {
                 // One `if` keeps the shell's identity across ready → locked → ready.
@@ -59,7 +59,7 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case let .locked(authenticated):
                     LoginView(authenticated: authenticated)
-                        .background(LedgerPalette.canvas.ignoresSafeArea())
+                        .background(BalancedPalette.page.ignoresSafeArea())
                 case .ready:
                     EmptyView()
                 }
@@ -104,7 +104,7 @@ struct RootView: View {
         // Balanced has no accent colour (docs/design/ios-balanced/README.md):
         // every native control that doesn't set its own explicit tint — a
         // system alert, a default-styled toolbar button, a List disclosure
-        // chevron — falls back to this root tint. `LedgerPalette.cobalt` is
+        // chevron — falls back to this root tint. `BalancedPalette.ink` is
         // the retired terminal-design accent; leaving it here is what put a
         // stray blue glyph at the bottom-left edge of d09/d10 screenshots
         // (the DEBUG-only testing buttons in the `#if targetEnvironment(simulator)`
@@ -299,7 +299,7 @@ struct RootView: View {
 struct PrivacyCover: View {
     var body: some View {
         ZStack {
-            TerminalPalette.page.ignoresSafeArea()
+            BalancedPalette.page.ignoresSafeArea()
             LedgerLaunchBrand()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

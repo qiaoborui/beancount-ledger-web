@@ -118,52 +118,52 @@ struct AddAccountView: View {
                         HStack(spacing: LedgerSpacing.md) {
                             ZStack {
                                 RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                                    .fill(LedgerPalette.cobalt.opacity(0.12))
+                                    .fill(BalancedPalette.ink.opacity(0.12))
                                     .frame(width: 44, height: 44)
                                 Image(systemName: preset.icon)
                                     .font(.system(size: 20))
-                                    .foregroundStyle(LedgerPalette.cobalt)
+                                    .foregroundStyle(BalancedPalette.ink)
                             }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(preset.name)
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(LedgerPalette.ink)
+                                    .foregroundStyle(BalancedPalette.ink)
                                 Text(preset.defaultAccount)
                                     .font(.system(size: 11, design: .monospaced))
-                                    .foregroundStyle(LedgerPalette.secondary)
+                                    .foregroundStyle(BalancedPalette.secondary)
                             }
                             Spacer()
                             Button("更换") {
                                 showingInstitutionPicker = true
                             }
                             .font(.subheadline)
-                            .foregroundStyle(LedgerPalette.cobalt)
+                            .foregroundStyle(BalancedPalette.ink)
                         }
                         .padding(.vertical, 2)
                     } else {
                         HStack(spacing: LedgerSpacing.md) {
                             ZStack {
                                 RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                                    .fill(LedgerPalette.panel)
+                                    .fill(BalancedPalette.sunken)
                                     .frame(width: 44, height: 44)
                                 Image(systemName: "pencil.and.outline")
                                     .font(.system(size: 20))
-                                    .foregroundStyle(LedgerPalette.ink)
+                                    .foregroundStyle(BalancedPalette.ink)
                             }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("自建机构")
                                     .font(.body.weight(.medium))
-                                    .foregroundStyle(LedgerPalette.ink)
+                                    .foregroundStyle(BalancedPalette.ink)
                                 Text("输入任意银行、钱包或券商，不限国家与币种")
                                     .font(.caption2)
-                                    .foregroundStyle(LedgerPalette.secondary)
+                                    .foregroundStyle(BalancedPalette.secondary)
                             }
                             Spacer()
                             Button("用模板") {
                                 showingInstitutionPicker = true
                             }
                             .font(.subheadline)
-                            .foregroundStyle(LedgerPalette.cobalt)
+                            .foregroundStyle(BalancedPalette.ink)
                         }
                         .padding(.vertical, 2)
                     }
@@ -177,7 +177,7 @@ struct AddAccountView: View {
                             Text("从常用机构模板中选择（可选）")
                         }
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(LedgerPalette.cobalt)
+                        .foregroundStyle(BalancedPalette.ink)
                     }
 
                     if isCustom {
@@ -249,15 +249,15 @@ struct AddAccountView: View {
                         if selectedCategory.isLiability {
                             Text("⚠️ 仅需录入当前未还账单欠款，如已还清或无欠款请留空。切勿填写信用总额度。")
                                 .font(.caption2)
-                                .foregroundStyle(LedgerPalette.secondary)
+                                .foregroundStyle(BalancedPalette.secondary)
                         } else {
                             Text("填写当前卡内金额将自动通过期初余额（Equity:Opening-Balances）配平。如不确定可留空。")
                                 .font(.caption2)
-                                .foregroundStyle(LedgerPalette.secondary)
+                                .foregroundStyle(BalancedPalette.secondary)
                         }
                         Text("推荐使用账本起始生效 (1970-01-01)，避免后续补录历史账单时因交易先于开户日期而触发 Beancount 校验冲突。")
                             .font(.caption2)
-                            .foregroundStyle(LedgerPalette.secondary)
+                            .foregroundStyle(BalancedPalette.secondary)
                     }
                 }
 
@@ -268,16 +268,16 @@ struct AddAccountView: View {
                             HStack {
                                 Text("底层路径:")
                                     .font(.caption.weight(.medium))
-                                    .foregroundStyle(LedgerPalette.secondary)
+                                    .foregroundStyle(BalancedPalette.secondary)
                                 Spacer()
                                 if isPathValid {
                                     Label("合规", systemImage: "checkmark.circle.fill")
                                         .font(.caption2)
-                                        .foregroundStyle(LedgerPalette.success)
+                                        .foregroundStyle(BalancedPalette.income)
                                 } else {
                                     Label("路径无效", systemImage: "exclamationmark.triangle.fill")
                                         .font(.caption2)
-                                        .foregroundStyle(LedgerPalette.risk)
+                                        .foregroundStyle(BalancedPalette.expense)
                                 }
                             }
 
@@ -292,12 +292,12 @@ struct AddAccountView: View {
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .padding(8)
-                            .background(LedgerPalette.panel, in: RoundedRectangle(cornerRadius: LedgerRadius.sm))
+                            .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRadius.sm))
 
                             HStack {
                                 Text("中文别名 (alias):")
                                     .font(.caption)
-                                    .foregroundStyle(LedgerPalette.secondary)
+                                    .foregroundStyle(BalancedPalette.secondary)
                                 Text(effectiveName.isEmpty ? String(localized: "（空）") : effectiveName)
                                     .font(.caption.weight(.semibold))
                             }
@@ -308,7 +308,7 @@ struct AddAccountView: View {
                                     manualAccountPath = ""
                                 }
                                 .font(.caption)
-                                .foregroundStyle(LedgerPalette.cobalt)
+                                .foregroundStyle(BalancedPalette.ink)
                             }
                         }
                         .padding(.vertical, 4)

@@ -89,7 +89,7 @@ extension View {
         if #available(iOS 26.0, *) {
             self
         } else {
-            toolbarBackground(TerminalPalette.page, for: .navigationBar)
+            toolbarBackground(BalancedPalette.page, for: .navigationBar)
                 .toolbarBackground(.visible, for: .navigationBar)
         }
     }

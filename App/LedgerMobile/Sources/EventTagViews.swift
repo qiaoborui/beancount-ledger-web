@@ -308,7 +308,7 @@ struct EventTagReportView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-        .background(LedgerPalette.canvas)
+        .background(BalancedPalette.page)
         .navigationTitle("#\(tag)")
         .terminalNativeChrome()
         .navigationBarTitleDisplayMode(.inline)
@@ -454,30 +454,30 @@ struct EventTagReportView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(session.isLocal ? "事件独立核算 · 全部时间" : "事件独立核算")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                     Text("#" + tag)
                         .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(LedgerPalette.ink)
+                        .foregroundStyle(BalancedPalette.ink)
                 }
                 Spacer()
                 Text("\(completeCount) 笔流水")
                     .accessibilityIdentifier("event-report-count")
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(LedgerPalette.cobalt)
+                    .foregroundStyle(BalancedPalette.ink)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
-                    .background(LedgerPalette.cobalt.opacity(0.12), in: RoundedRectangle(cornerRadius: LedgerRadius.sm))
+                    .background(BalancedPalette.ink.opacity(0.12), in: RoundedRectangle(cornerRadius: LedgerRadius.sm))
             }
 
             VStack(spacing: 4) {
                 Text("净支出金额")
                     .font(.system(size: 12))
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
                 AmountLabel(
                     minorUnits: report.netSpend,
                     currency: report.currency,
                     font: .system(size: 32, weight: .bold, design: .monospaced),
-                    color: LedgerPalette.expense
+                    color: BalancedPalette.expense
                 )
             }
             .frame(maxWidth: .infinity)
@@ -490,19 +490,19 @@ struct EventTagReportView: View {
                 metricColumn(
                     title: String(localized: "总支出"),
                     value: MoneyText.format(minorUnits: report.totalExpense, currency: report.currency),
-                    color: LedgerPalette.expense
+                    color: BalancedPalette.expense
                 )
                 Divider().frame(height: 30)
                 metricColumn(
                     title: String(localized: "收入 / 退款"),
                     value: MoneyText.format(minorUnits: report.totalIncome, currency: report.currency),
-                    color: LedgerPalette.income
+                    color: BalancedPalette.income
                 )
                 Divider().frame(height: 30)
                 metricColumn(
                     title: String(localized: "日均开销"),
                     value: MoneyText.format(minorUnits: report.dailyAverage, currency: report.currency),
-                    color: LedgerPalette.ink
+                    color: BalancedPalette.ink
                 )
             }
 
@@ -515,16 +515,16 @@ struct EventTagReportView: View {
                     Text("· 共 \(report.daysCount) 天")
                         .font(.system(size: 12))
                 }
-                .foregroundStyle(LedgerPalette.secondary)
+                .foregroundStyle(BalancedPalette.secondary)
                 .padding(.top, 2)
             }
         }
         .padding(16)
-        .background(LedgerPalette.panel)
+        .background(BalancedPalette.sunken)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                .stroke(LedgerPalette.cardBorder, lineWidth: 0.8)
+                .stroke(BalancedPalette.edge, lineWidth: 0.8)
         )
     }
 
@@ -532,7 +532,7 @@ struct EventTagReportView: View {
         VStack(spacing: 3) {
             Text(title)
                 .font(.system(size: 11))
-                .foregroundStyle(LedgerPalette.secondary)
+                .foregroundStyle(BalancedPalette.secondary)
             Text(value)
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
                 .foregroundStyle(color)
@@ -545,11 +545,11 @@ struct EventTagReportView: View {
             HStack {
                 Text("分类构成占比")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(LedgerPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                 Spacer()
                 Text("\(report.categoryBreakdown.count) 个分类")
                     .font(.system(size: 12))
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
             }
 
             VStack(spacing: 10) {
@@ -558,14 +558,14 @@ struct EventTagReportView: View {
                         HStack {
                             Text(cat.label)
                                 .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(LedgerPalette.ink)
+                                .foregroundStyle(BalancedPalette.ink)
                             Spacer()
                             Text(String(format: "%.1f%%", cat.percentage * 100))
                                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(LedgerPalette.secondary)
+                                .foregroundStyle(BalancedPalette.secondary)
                             Text(MoneyText.format(minorUnits: cat.amount, currency: report.currency))
                                 .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(LedgerPalette.ink)
+                                .foregroundStyle(BalancedPalette.ink)
                         }
 
                         GeometryReader { proxy in
@@ -574,7 +574,7 @@ struct EventTagReportView: View {
                                     .fill(Color(uiColor: .tertiarySystemFill))
                                     .frame(height: 6)
                                 RoundedRectangle(cornerRadius: LedgerRadius.sm)
-                                    .fill(LedgerPalette.cobalt)
+                                    .fill(BalancedPalette.ink)
                                     .frame(width: max(4, proxy.size.width * CGFloat(cat.percentage)), height: 6)
                             }
                         }
@@ -584,11 +584,11 @@ struct EventTagReportView: View {
             }
         }
         .padding(16)
-        .background(LedgerPalette.panel)
+        .background(BalancedPalette.sunken)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                .stroke(LedgerPalette.cardBorder, lineWidth: 0.8)
+                .stroke(BalancedPalette.edge, lineWidth: 0.8)
         )
     }
 
@@ -597,17 +597,17 @@ struct EventTagReportView: View {
             HStack {
                 Text("每日支出节奏")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(LedgerPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                 Spacer()
                 if let selectedDate = selectedDailyDate,
                    let point = report.dailySeries.first(where: { $0.date == selectedDate }) {
                     Text("\(formatShortDate(selectedDate)) · \(MoneyText.format(minorUnits: point.amount, currency: report.currency))")
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(LedgerPalette.cobalt)
+                        .foregroundStyle(BalancedPalette.ink)
                 } else {
                     Text("共 \(report.dailySeries.count) 天有消费")
                         .font(.system(size: 12))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
             }
 
@@ -631,7 +631,7 @@ struct EventTagReportView: View {
                         if let intVal = value.as(Double.self) {
                             Text("¥\(Int(intVal))")
                                 .font(.system(size: 10))
-                                .foregroundStyle(LedgerPalette.secondary)
+                                .foregroundStyle(BalancedPalette.secondary)
                         }
                     }
                 }
@@ -640,13 +640,13 @@ struct EventTagReportView: View {
                 let tickDates = xAxisLabels(for: report.dailySeries)
                 AxisMarks(values: tickDates) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                        .foregroundStyle(LedgerPalette.line)
-                    AxisTick().foregroundStyle(LedgerPalette.lineStrong)
+                        .foregroundStyle(BalancedPalette.rule)
+                    AxisTick().foregroundStyle(BalancedPalette.ruleStrong)
                     AxisValueLabel {
                         if let dateStr = value.as(String.self) {
                             Text(formatShortDate(dateStr))
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .foregroundStyle(LedgerPalette.secondary)
+                                .foregroundStyle(BalancedPalette.secondary)
                         }
                     }
                 }
@@ -671,11 +671,11 @@ struct EventTagReportView: View {
             }
         }
         .padding(16)
-        .background(LedgerPalette.panel)
+        .background(BalancedPalette.sunken)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                .stroke(LedgerPalette.cardBorder, lineWidth: 0.8)
+                .stroke(BalancedPalette.edge, lineWidth: 0.8)
         )
     }
 
@@ -711,7 +711,7 @@ struct EventTagReportView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("交易明细")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(LedgerPalette.ink)
+                .foregroundStyle(BalancedPalette.ink)
                 .padding(.horizontal, 4)
 
             VStack(spacing: 8) {
@@ -719,7 +719,7 @@ struct EventTagReportView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(TransactionDateHeaderFormatter.format(group.date))
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(LedgerPalette.secondary)
+                            .foregroundStyle(BalancedPalette.secondary)
                             .padding(.horizontal, 8)
                             .padding(.top, 4)
 
@@ -740,11 +740,11 @@ struct EventTagReportView: View {
                                 }
                             }
                         }
-                        .background(LedgerPalette.panel)
+                        .background(BalancedPalette.sunken)
                         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                                .stroke(LedgerPalette.cardBorder, lineWidth: 0.8)
+                                .stroke(BalancedPalette.edge, lineWidth: 0.8)
                         )
                     }
                 }
@@ -875,7 +875,7 @@ struct EventReportShareSheet: View {
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 46)
-                            .background(LedgerPalette.cobalt, in: RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
+                            .background(BalancedPalette.ink, in: RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
                         }
                         .buttonStyle(PressScaleButtonStyle())
 
@@ -887,7 +887,7 @@ struct EventReportShareSheet: View {
                                 Text(copiedFeedback ? "已复制文本明细" : (previewIsPartial ? "复制 Markdown 预览清单" : "复制 Markdown 文本清单"))
                             }
                             .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(LedgerPalette.ink)
+                            .foregroundStyle(BalancedPalette.ink)
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)
                             .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
@@ -898,7 +898,7 @@ struct EventReportShareSheet: View {
                     .padding(.bottom, 20)
                 }
             }
-            .background(LedgerPalette.canvas)
+            .background(BalancedPalette.page)
             .navigationTitle("事件核算单导出")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -974,26 +974,26 @@ struct EventReportShareCard: View {
                     HStack(spacing: 6) {
                         Image(systemName: "tag.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(LedgerPalette.cobalt)
+                            .foregroundStyle(BalancedPalette.ink)
                         Text("#" + report.tag)
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(LedgerPalette.ink)
+                            .foregroundStyle(BalancedPalette.ink)
                     }
                     Spacer()
                     Text("事件财务结算单")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
 
                 VStack(spacing: 4) {
                     Text("结算总支出")
                         .font(.system(size: 12))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                     AmountLabel(
                         minorUnits: report.netSpend,
                         currency: report.currency,
                         font: .system(size: 32, weight: .bold, design: .monospaced),
-                        color: LedgerPalette.expense
+                        color: BalancedPalette.expense
                     )
                 }
                 .padding(.vertical, 4)
@@ -1002,7 +1002,7 @@ struct EventReportShareCard: View {
                 if let s = report.startDate, let e = report.endDate {
                     Text(s == e ? s : String(localized: "\(s) 至 \(e) · 共 \(report.daysCount) 天 · 日均 \(MoneyText.format(minorUnits: report.dailyAverage, currency: report.currency))"))
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
             }
             .padding(18)
@@ -1018,20 +1018,20 @@ struct EventReportShareCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("分类构成")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
 
                     ForEach(Array(report.categoryBreakdown.prefix(5))) { cat in
                         HStack {
                             Text(cat.label)
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(LedgerPalette.ink)
+                                .foregroundStyle(BalancedPalette.ink)
                             Spacer()
                             Text(String(format: "%.1f%%", cat.percentage * 100))
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(LedgerPalette.secondary)
+                                .foregroundStyle(BalancedPalette.secondary)
                             Text(MoneyText.format(minorUnits: cat.amount, currency: report.currency))
                                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(LedgerPalette.ink)
+                                .foregroundStyle(BalancedPalette.ink)
                         }
                     }
                 }
@@ -1048,11 +1048,11 @@ struct EventReportShareCard: View {
                 HStack {
                     Text("精选流水")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                     Spacer()
                     Text("共 \(report.transactions.count) 笔")
                         .font(.system(size: 11))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
 
                 ForEach(Array(report.transactions.prefix(6))) { tx in
@@ -1061,11 +1061,11 @@ struct EventReportShareCard: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(p.title)
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(LedgerPalette.ink)
+                                .foregroundStyle(BalancedPalette.ink)
                                 .lineLimit(1)
                             Text(tx.date)
                                 .font(.system(size: 10))
-                                .foregroundStyle(LedgerPalette.secondary)
+                                .foregroundStyle(BalancedPalette.secondary)
                         }
                         Spacer()
                         AmountLabel(
@@ -1093,11 +1093,11 @@ struct EventReportShareCard: View {
                         Text("Beancount Ledger Web")
                             .font(.system(size: 10, weight: .medium))
                     }
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
                     Spacer()
                     Text(Date().formatted(.dateTime.year().month().day()))
                         .font(.system(size: 10))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 10)
@@ -1107,7 +1107,7 @@ struct EventReportShareCard: View {
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                .stroke(LedgerPalette.cardBorder, lineWidth: 1)
+                .stroke(BalancedPalette.edge, lineWidth: 1)
         )
 
     }

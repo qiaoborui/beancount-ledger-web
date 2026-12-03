@@ -23,17 +23,17 @@ struct InstitutionPickerSheet: View {
                             VStack(spacing: LedgerSpacing.md) {
                                 Image(systemName: "magnifyingglass")
                                     .font(.system(size: 36))
-                                    .foregroundStyle(LedgerPalette.secondary)
+                                    .foregroundStyle(BalancedPalette.secondary)
                                 Text("未找到匹配的预设机构")
                                     .font(.subheadline)
-                                    .foregroundStyle(LedgerPalette.secondary)
+                                    .foregroundStyle(BalancedPalette.secondary)
                                 if let onSelectCustom {
                                     Button("使用自定义名称") {
                                         dismiss()
                                         onSelectCustom()
                                     }
                                     .buttonStyle(.borderedProminent)
-                                    .tint(LedgerPalette.cobalt)
+                                    .tint(BalancedPalette.ink)
                                     .padding(.top, 4)
                                 }
                             }
@@ -58,24 +58,24 @@ struct InstitutionPickerSheet: View {
                                 HStack(spacing: LedgerSpacing.md) {
                                     ZStack {
                                         Circle()
-                                            .fill(LedgerPalette.cobalt.opacity(0.12))
+                                            .fill(BalancedPalette.ink.opacity(0.12))
                                             .frame(width: 36, height: 36)
                                         Image(systemName: "pencil.and.outline")
                                             .font(.system(size: 16, weight: .semibold))
-                                            .foregroundStyle(LedgerPalette.cobalt)
+                                            .foregroundStyle(BalancedPalette.ink)
                                     }
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("自定义机构或名称")
                                             .font(.callout.weight(.semibold))
-                                            .foregroundStyle(LedgerPalette.ink)
+                                            .foregroundStyle(BalancedPalette.ink)
                                         Text("输入任意机构、非标银行或特定卡号")
                                             .font(.caption2)
-                                            .foregroundStyle(LedgerPalette.secondary)
+                                            .foregroundStyle(BalancedPalette.secondary)
                                     }
                                     Spacer()
                                     Image(systemName: "chevron.right")
                                         .font(.caption.weight(.bold))
-                                        .foregroundStyle(LedgerPalette.secondary)
+                                        .foregroundStyle(BalancedPalette.secondary)
                                 }
                                 .padding(.vertical, 2)
                             }
@@ -127,10 +127,10 @@ struct InstitutionPickerSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name)
                         .font(.callout.weight(.medium))
-                        .foregroundStyle(LedgerPalette.ink)
+                        .foregroundStyle(BalancedPalette.ink)
                     Text(item.defaultAccount)
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
 
                 Spacer()
@@ -138,10 +138,10 @@ struct InstitutionPickerSheet: View {
                 if let curr = item.suggestedCurrency {
                     Text(curr)
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(LedgerPalette.cobalt)
+                        .foregroundStyle(BalancedPalette.ink)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(LedgerPalette.cobalt.opacity(0.1), in: RoundedRectangle(cornerRadius: LedgerRadius.sm))
+                        .background(BalancedPalette.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: LedgerRadius.sm))
                 }
 
                 Image(systemName: "chevron.right")

@@ -17,11 +17,11 @@ struct CurrencyAnalysisView: View {
                 content(ledger)
             } else {
                 ProgressView()
-                    .tint(LedgerPalette.cobalt)
+                    .tint(BalancedPalette.ink)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(LedgerPalette.canvas)
+        .background(BalancedPalette.page)
         .ledgerNavigation(String(localized: "货币与汇率"), isRoot: isRoot, showsTimeRange: true)
     }
 
@@ -34,8 +34,8 @@ struct CurrencyAnalysisView: View {
                 analysisContent(ledger: ledger, snapshot: snapshot)
             } else {
                 ProgressView("正在分析汇率…")
-                    .tint(LedgerPalette.cobalt)
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .tint(BalancedPalette.ink)
+                    .foregroundStyle(BalancedPalette.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -99,7 +99,7 @@ struct CurrencyAnalysisView: View {
                 if session.isValuationCurrencyLoading {
                     ProgressView()
                         .controlSize(.small)
-                        .tint(LedgerPalette.cobalt)
+                        .tint(BalancedPalette.ink)
                         .accessibilityLabel("正在切换估值货币")
                 }
             }
@@ -113,15 +113,15 @@ struct CurrencyAnalysisView: View {
                             } label: {
                                 Text(currency)
                                     .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                                    .foregroundStyle(currency == selected ? LedgerPalette.onBrand : LedgerPalette.warm)
+                                    .foregroundStyle(currency == selected ? BalancedPalette.page : BalancedPalette.ink)
                                     .padding(.horizontal, LedgerSpacing.lg)
                                     .frame(minHeight: 40)
-                                    .background(currency == selected ? LedgerPalette.cobalt : LedgerPalette.tag)
+                                    .background(currency == selected ? BalancedPalette.ink : BalancedPalette.sunken)
                                     .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
                                     .overlay {
                                         if currency != selected {
                                             RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous)
-                                                .stroke(LedgerPalette.line, lineWidth: 1)
+                                                .stroke(BalancedPalette.rule, lineWidth: 1)
                                         }
                                     }
                             }
@@ -142,7 +142,7 @@ struct CurrencyAnalysisView: View {
             }
         }
         .padding(LedgerSpacing.lg)
-        .background(LedgerPalette.panel)
+        .background(BalancedPalette.sunken)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
     }
 
@@ -150,20 +150,20 @@ struct CurrencyAnalysisView: View {
         HStack(alignment: .top, spacing: LedgerSpacing.md) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(LedgerPalette.gold)
+                .foregroundStyle(BalancedPalette.ink)
                 .frame(width: 20, height: 20)
             Text("有 \(count) 种货币缺少到 \(valuationCurrency) 的可用汇率，相关金额将无法完整估值。")
                 .font(.system(size: 12))
-                .foregroundStyle(LedgerPalette.olive)
+                .foregroundStyle(BalancedPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .padding(LedgerSpacing.lg)
-        .background(LedgerPalette.gold.opacity(0.10))
+        .background(BalancedPalette.ink.opacity(0.10))
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                .stroke(LedgerPalette.gold.opacity(0.38), lineWidth: 1)
+                .stroke(BalancedPalette.ink.opacity(0.38), lineWidth: 1)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("currency-missing-rate-warning")
@@ -207,7 +207,7 @@ private struct CurrencyRateCard: View {
             Text(row.currency)
                 .font(.system(size: 22, weight: .semibold).monospacedDigit())
                 .tracking(-0.3)
-                .foregroundStyle(LedgerPalette.ink)
+                .foregroundStyle(BalancedPalette.ink)
             CurrencyRateBadge(currency: row.currency, valuationCurrency: valuationCurrency, rate: row.rate)
         }
     }
@@ -217,7 +217,7 @@ private struct CurrencyRateCard: View {
             Text(CurrencyRateText.value(currency: row.currency, valuationCurrency: valuationCurrency, rate: row.rate))
                 .font(.system(size: regularLayout ? 20 : 19, weight: .semibold).monospacedDigit())
                 .tracking(-0.25)
-                .foregroundStyle(row.rate == nil ? LedgerPalette.risk : LedgerPalette.ink)
+                .foregroundStyle(row.rate == nil ? BalancedPalette.expense : BalancedPalette.ink)
                 .lineLimit(2)
                 .minimumScaleFactor(0.82)
             HStack(spacing: LedgerSpacing.sm) {
@@ -226,7 +226,7 @@ private struct CurrencyRateCard: View {
                 Text(row.rate?.source.title ?? String(localized: "无法估值"))
             }
             .font(.system(size: 11, weight: .medium).monospacedDigit())
-            .foregroundStyle(LedgerPalette.secondary)
+            .foregroundStyle(BalancedPalette.secondary)
         }
     }
 
@@ -234,7 +234,7 @@ private struct CurrencyRateCard: View {
         VStack(alignment: regularLayout ? .trailing : .leading, spacing: 3) {
             Text("最近变化")
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(LedgerPalette.secondary)
+                .foregroundStyle(BalancedPalette.secondary)
             Text(CurrencyRateText.change(row.recentChange))
                 .font(.system(size: 13, weight: .semibold).monospacedDigit())
                 .foregroundStyle(CurrencyRateText.changeColor(row.recentChange))
@@ -248,12 +248,12 @@ private struct CurrencyRateCard: View {
         } else {
             ZStack {
                 RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous)
-                    .fill(LedgerPalette.raised.opacity(0.45))
+                    .fill(BalancedPalette.sunken.opacity(0.45))
                 RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous)
-                    .stroke(LedgerPalette.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .stroke(BalancedPalette.ruleStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 Text("暂无趋势")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
             }
         }
     }
@@ -280,13 +280,13 @@ private struct CurrencyRateBadge: View {
     }
 
     private var foreground: Color {
-        if currency == valuationCurrency { return LedgerPalette.onBrand }
-        return rate == nil ? LedgerPalette.risk : LedgerPalette.olive
+        if currency == valuationCurrency { return BalancedPalette.page }
+        return rate == nil ? BalancedPalette.expense : BalancedPalette.secondary
     }
 
     private var background: Color {
-        if currency == valuationCurrency { return LedgerPalette.cobalt }
-        return rate == nil ? LedgerPalette.risk.opacity(0.10) : LedgerPalette.tag
+        if currency == valuationCurrency { return BalancedPalette.ink }
+        return rate == nil ? BalancedPalette.expense.opacity(0.10) : BalancedPalette.sunken
     }
 }
 
@@ -330,7 +330,7 @@ private struct CurrencySparkline: View {
                     let selectedPoint = points[selectedIndex]
                     let x = axis.position(at: selectedIndex)
                     RuleMark(x: .value("选中日期", x))
-                        .foregroundStyle(LedgerPalette.lineStrong)
+                        .foregroundStyle(BalancedPalette.ruleStrong)
                     PointMark(
                         x: .value("选中日期", x),
                         y: .value("选中汇率", selectedPoint.rate)
@@ -346,7 +346,7 @@ private struct CurrencySparkline: View {
                         if let position = value.as(Double.self) {
                             Text(axis.shortLabel(nearestTo: position))
                                 .font(.system(size: 8, weight: .medium).monospacedDigit())
-                                .foregroundStyle(LedgerPalette.secondary)
+                                .foregroundStyle(BalancedPalette.secondary)
                         }
                     }
                 }
@@ -363,21 +363,21 @@ private struct CurrencySparkline: View {
             if let selectedPoint {
                 Text("\(selectedPoint.date)  \(CurrencyRateText.number(selectedPoint.rate))")
                     .font(.system(size: 9, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(LedgerPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                     .padding(.horizontal, 7)
                     .frame(minHeight: 22)
-                    .background(LedgerPalette.panel.opacity(0.96))
+                    .background(BalancedPalette.sunken.opacity(0.96))
                     .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.xs, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: LedgerRadius.xs, style: .continuous)
-                            .stroke(LedgerPalette.line, lineWidth: 1)
+                            .stroke(BalancedPalette.rule, lineWidth: 1)
                     }
                     .padding(4)
                     .allowsHitTesting(false)
                     .accessibilityIdentifier("currency-chart-selection-\(currency)")
             }
         }
-        .background(LedgerPalette.raised.opacity(0.35))
+        .background(BalancedPalette.sunken.opacity(0.35))
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
         .accessibilityElement(children: .contain)
     }
@@ -433,10 +433,10 @@ private enum CurrencyRateText {
     }
 
     static func changeColor(_ value: Double?) -> Color {
-        guard let value else { return LedgerPalette.secondary }
-        if value > 0 { return LedgerPalette.income }
-        if value < 0 { return LedgerPalette.expense }
-        return LedgerPalette.secondary
+        guard let value else { return BalancedPalette.secondary }
+        if value > 0 { return BalancedPalette.income }
+        if value < 0 { return BalancedPalette.expense }
+        return BalancedPalette.secondary
     }
 
     static func accessibilityTrend(_ points: [CurrencyRatePoint]) -> String {

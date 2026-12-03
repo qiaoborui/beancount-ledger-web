@@ -44,7 +44,7 @@ struct LedgerReportView: View {
     var body: some View {
         content
             .background(BalancedPalette.page)
-            .terminalPageChrome(String(localized: "周报 / 月报"), isRoot: isRoot, showsSync: false, actions: AnyView(actions), balanced: true)
+            .terminalPageChrome(String(localized: "周报 / 月报"), isRoot: isRoot, showsSync: false, actions: AnyView(actions))
             .toolbar {
                 if let onClose {
                     ToolbarItem(placement: .cancellationAction) {

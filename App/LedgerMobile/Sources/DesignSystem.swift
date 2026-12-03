@@ -2,31 +2,8 @@ import Charts
 import SwiftUI
 import UIKit
 
-// Legacy view names share the approved terminal tokens while their public API
-// remains stable for editor, import, authentication and local-ledger surfaces.
-enum LedgerPalette {
-    static let canvas = TerminalPalette.page
-    static let panel = TerminalPalette.panel
-    static let raised = TerminalPalette.panel
-    static let tag = TerminalPalette.panel
-    static let ink = TerminalPalette.ink
-    static let warm = TerminalPalette.ink
-    static let olive = TerminalPalette.secondary
-    static let secondary = TerminalPalette.secondary
-    static let line = TerminalPalette.line
-    static let lineStrong = BalancedPalette.ruleStrong
-    static let cobalt = TerminalPalette.accent
-    static let cobaltLight = TerminalPalette.accent
-    static let income = TerminalPalette.positive
-    static let expense = TerminalPalette.negative
-    static let gold = TerminalPalette.accent
-    static let risk = TerminalPalette.negative
-    static let success = TerminalPalette.positive
-    static let onBrand = TerminalPalette.onAccent
-    /// Balanced reserves a border for *controls* only — `--edge`, never a card.
-    static let cardBorder = BalancedPalette.edge
-}
-
+// Shared layout, motion and legacy view helpers. Colours come from
+// `BalancedPalette` (BalancedDesignSystem.swift).
 enum LedgerSpacing {
     static let xs: CGFloat = 4
     static let sm: CGFloat = 8
@@ -274,9 +251,9 @@ struct LedgerBrandMark: View {
     private func mark(scale: CGFloat) -> some View {
         Image(systemName: "waveform.path.ecg")
             .font(.system(size: size * 0.46, weight: .medium))
-            .foregroundStyle(LedgerPalette.onBrand)
+            .foregroundStyle(BalancedPalette.page)
             .frame(width: size, height: size)
-            .background(LedgerPalette.cobalt)
+            .background(BalancedPalette.ink)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
             .scaleEffect(scale)
             .accessibilityHidden(true)
@@ -326,7 +303,7 @@ extension View {
             .listSectionSpacing(8)
             .contentMargins(.top, LedgerLayout.pageTopInset, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .background(LedgerPalette.canvas)
+            .background(BalancedPalette.page)
     }
 }
 
@@ -425,28 +402,6 @@ struct LedgerToolbarButton<Label: View>: View {
     }
 }
 
-struct LedgerPageContext: View {
-    let detail: String
-    var meta: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(detail)
-                .font(.system(.footnote, design: .default))
-                .foregroundStyle(LedgerPalette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if let meta {
-                Text(meta)
-                    .font(.system(.caption2, design: .default, weight: .medium).monospacedDigit())
-                    .foregroundStyle(LedgerPalette.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, LedgerSpacing.md)
-    }
-}
-
 /// Balanced has one grouping device — a sunken well, square corners, no
 /// border, no shadow. Cards are the thing this design language is defined
 /// against; `cornerRadius` is accepted for call-site compatibility and ignored.
@@ -470,22 +425,9 @@ struct LedgerCardModifier: ViewModifier {
     }
 }
 
-struct LedgerTactileCardModifier: ViewModifier {
-    var cornerRadius: CGFloat = 0
-    var padding: CGFloat = 14
-    func body(content: Content) -> some View {
-        content.padding(min(padding, 14))
-            .background(BalancedPalette.sunken)
-    }
-}
-
 extension View {
     func ledgerCard(cornerRadius: CGFloat = LedgerRadius.md, padding: CGFloat = LedgerSpacing.lg) -> some View {
         modifier(LedgerCardModifier(cornerRadius: cornerRadius, padding: padding))
-    }
-
-    func ledgerTactileCard(cornerRadius: CGFloat = LedgerRadius.lg, padding: CGFloat = LedgerSpacing.lg) -> some View {
-        modifier(LedgerTactileCardModifier(cornerRadius: cornerRadius, padding: padding))
     }
 }
 
@@ -498,12 +440,12 @@ struct SectionHeading: View {
             Text(title)
                 .font(.system(.subheadline, design: .default, weight: .semibold))
                 .tracking(-0.15)
-                .foregroundStyle(LedgerPalette.ink)
+                .foregroundStyle(BalancedPalette.ink)
             Spacer()
             if let detail {
                 Text(detail)
                     .font(.system(.caption2, design: .default, weight: .medium).monospacedDigit())
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
             }
         }
     }
@@ -518,7 +460,7 @@ struct AmountLabel: View {
     /// Plex Sans 450 ("Text") — proportional with tabular figures. Balanced
     /// reserves mono for account paths and beancount source only.
     var font: Font = BalancedWeight.text.font(size: 15, relativeTo: .subheadline)
-    var color: Color = LedgerPalette.ink
+    var color: Color = BalancedPalette.ink
     var displayMode: MoneyText.DisplayMode = .adaptive
     var showSign = false
 
@@ -567,9 +509,9 @@ enum LedgerStatusStyle {
 
     var color: Color {
         switch self {
-        case .pending: LedgerPalette.cobalt
-        case .confirmed: LedgerPalette.success
-        case .failure: LedgerPalette.risk
+        case .pending: BalancedPalette.ink
+        case .confirmed: BalancedPalette.income
+        case .failure: BalancedPalette.expense
         }
     }
 
@@ -594,18 +536,18 @@ struct StatusBanner: View {
                 .foregroundStyle(style.color)
             Text(message)
                 .font(.system(.caption, design: .default))
-                .foregroundStyle(LedgerPalette.warm)
+                .foregroundStyle(BalancedPalette.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.system(.caption2, design: .default, weight: .semibold))
                     .frame(width: 44, height: 44)
             }
-            .foregroundStyle(LedgerPalette.secondary)
+            .foregroundStyle(BalancedPalette.secondary)
             .accessibilityLabel("关闭提示")
         }
         .padding(LedgerSpacing.md)
-        .background(LedgerPalette.panel)
+        .background(BalancedPalette.sunken)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
@@ -655,21 +597,6 @@ enum LedgerFeedback {
     }
 }
 
-struct LedgerFrostedCardModifier: ViewModifier {
-    var cornerRadius: CGFloat = 0
-    var padding: CGFloat = 14
-    func body(content: Content) -> some View {
-        content.padding(min(padding, 14))
-            .background(BalancedPalette.sunken)
-    }
-}
-
-extension View {
-    func ledgerFrostedCard(cornerRadius: CGFloat = 16, padding: CGFloat = 14) -> some View {
-        modifier(LedgerFrostedCardModifier(cornerRadius: cornerRadius, padding: padding))
-    }
-}
-
 struct PressScaleButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -692,44 +619,6 @@ struct PressScaleButtonStyle: ButtonStyle {
     }
 }
 
-struct TactilePillButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
-
-    var backgroundColor: Color = LedgerPalette.cobalt
-    var foregroundColor: Color = LedgerPalette.onBrand
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(foregroundColor)
-            .padding(.horizontal, LedgerSpacing.lg)
-            .padding(.vertical, 10)
-            .background {
-                RoundedRectangle(cornerRadius: LedgerRadius.pill, style: .continuous)
-                    .fill(backgroundColor)
-
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: LedgerRadius.pill, style: .continuous)
-                    .strokeBorder(
-                        Color.white.opacity(colorScheme == .dark ? 0.2 : 0.4),
-                        lineWidth: 0.5
-                    )
-            }
-            .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? 0.96 : 1)
-            .animation(
-                reduceMotion ? nil : LedgerMotion.press,
-                value: configuration.isPressed
-            )
-            .onChange(of: configuration.isPressed) { _, isPressed in
-                if isPressed && !reduceMotion {
-                    LedgerFeedback.light()
-                }
-            }
-    }
-}
-
 struct PrimaryButtonLabel: View {
     let title: String
     let loading: Bool
@@ -741,102 +630,13 @@ struct PrimaryButtonLabel: View {
             .minimumScaleFactor(0.82)
             .padding(.horizontal, 16)
             .opacity(loading ? 0 : 1)
-            .overlay { if loading { ProgressView().tint(LedgerPalette.onBrand) } }
+            .overlay { if loading { ProgressView().tint(BalancedPalette.page) } }
             .accessibilityLabel(title)
             .accessibilityValue(loading ? "处理中" : "")
-        .foregroundStyle(LedgerPalette.onBrand)
+        .foregroundStyle(BalancedPalette.page)
         .frame(maxWidth: .infinity, minHeight: 48)
-        .background(LedgerPalette.cobalt)
+        .background(BalancedPalette.ink)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
-    }
-}
-
-struct LedgerSyncToolbarButton: View {
-    @EnvironmentObject private var session: LedgerSession
-    @State private var settingsPresented = false
-    @State private var failureMessage: String?
-    @State private var requested = false
-    @State private var initialStatus: LocalStorageSyncStatus?
-
-    private var presentation: LocalSyncPresentation {
-        LocalSyncPresentation(status: session.localSyncStatus ?? initialStatus,
-            hasGit: session.hasLocalRemoteSync,
-            busy: session.isStorageSyncBusy || requested,
-            automaticEnabled: session.localAutomaticSyncEnabled)
-    }
-
-    var body: some View {
-        LedgerToolbarButton(action: activate,
-            accessibilityLabel: session.isLocal ? presentation.title : String(localized: "刷新账本")) {
-            Image(systemName: indicatorSymbol)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(indicatorColor)
-                .symbolEffect(.pulse, isActive: presentation.indicator == .syncing)
-        }
-        .disabled(presentation.isBusy || session.phase != .ready)
-        .accessibilityIdentifier("ledger-sync-status")
-        .accessibilityHint(session.isLocal && presentation.action == .storageSettings
-            ? String(localized: "打开存储与同步设置") : String(localized: "立即同步账本"))
-        .sheet(isPresented: $settingsPresented) {
-            LedgerStorageSheet()
-            .ledgerPrivacyProtectedSheet()
-        }
-        .alert("同步未完成", isPresented: Binding(
-            get: { failureMessage != nil }, set: { if !$0 { failureMessage = nil } }
-        )) {
-            Button("存储与同步") { failureMessage = nil; settingsPresented = true }
-            Button("关闭", role: .cancel) { failureMessage = nil }
-        } message: { Text(failureMessage ?? "") }
-        .task(id: session.location) {
-            initialStatus = nil
-            failureMessage = nil
-            let location = session.location
-            let status = try? await session.localRepository?.storageStatus()
-            if !Task.isCancelled, location == session.location { initialStatus = status }
-        }
-    }
-
-    private var indicatorColor: Color {
-        guard session.isLocal else { return LedgerPalette.cobalt }
-        switch presentation.indicator {
-        case .local: return .secondary
-        case .syncing: return LedgerPalette.cobalt
-        case .synced: return LedgerPalette.success
-        case .pending: return LedgerPalette.gold
-        case .attention: return LedgerPalette.risk
-        }
-    }
-
-    private var indicatorSymbol: String {
-        guard session.isLocal else { return "arrow.clockwise" }
-        switch presentation.indicator {
-        case .local: return "internaldrive"
-        case .syncing: return "arrow.triangle.2.circlepath"
-        case .synced: return "checkmark.circle"
-        case .pending: return "arrow.up.circle"
-        case .attention: return "exclamationmark.circle"
-        }
-    }
-
-    private func activate() {
-        guard !presentation.isBusy, session.phase == .ready else { return }
-        if session.isLocal, presentation.action == .storageSettings {
-            settingsPresented = true
-            return
-        }
-        requested = true
-        let location = session.location
-        Task { @MainActor in
-            defer { requested = false }
-            do {
-                if session.isLocal { _ = try await session.synchronizeLocalStorage() }
-                else { await session.refresh() }
-            } catch is CancellationError {
-                return
-            } catch {
-                if session.location == location { failureMessage = error.localizedDescription }
-            }
-        }
     }
 }
 
@@ -877,7 +677,7 @@ struct EmptyLedgerState: View {
     var body: some View {
         ContentUnavailableView(title, systemImage: icon, description: Text(detail))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(LedgerPalette.canvas)
+            .background(BalancedPalette.page)
     }
 }
 
