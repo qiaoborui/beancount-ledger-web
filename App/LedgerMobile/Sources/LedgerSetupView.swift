@@ -244,6 +244,9 @@ struct LedgerSetupView: View {
             }
         }
         .padding(.horizontal, 16)
+        // A phone-width column on iPad, instead of cards across the screen.
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
     }
 
     /// The sample ledger the App carries (examples/preview-ledger): made-up
@@ -251,7 +254,7 @@ struct LedgerSetupView: View {
     static let sampleLedger = LedgerSampleLedger.bundled
 
     /// Adds the sample as an ordinary local ledger named 示例账本, moved
-    /// forward to end this month and checked like any imported folder, and
+    /// forward so its newest entry is today, checked like any imported folder, and
     /// opens it. It can be deleted like any other.
     private func openSample() {
         guard let folder = Self.sampleLedger else { return }
