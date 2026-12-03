@@ -1,7 +1,7 @@
 # 20261203-app-store-launch
 
 - Status: active
-- Last updated: 2026-12-04 00:40 (+08:00)
+- Last updated: 2026-12-04 01:30 (+08:00)
 - Plan: `docs/plans/20261203-app-store-launch.md`; relay: `docs/ai-relay.md`
 
 ## Goal
@@ -16,24 +16,25 @@ merge own PRs with admin bypass without waiting for review.
 
 ## Done (all merged to main)
 
-- #799 plan; #800 relay + builtin provider; #801 App builtin model + StoreKit 2
-  subscription; #802 AI consent + privacy manifests; #803 Linux on-demand
-  download; #804 release packaging passes LEDGER_AI_RELAY_URL; #805 relay
-  Postgres spend store; #806 free-session brake per address; #807 sample ledger.
-- This branch (`codex/app-store-docs`): `docs/app-store-submission.md`,
-  `docs/privacy-ios.md` (linked from the app), install id shown on the
-  subscription page.
+#799–#814; the plan's progress table lists each. In short: relay with
+StoreKit, Postgres, per-address brake and App Attest; App built-in model,
+StoreKit 2 subscription, AI consent, privacy manifests and policy, Linux
+on-demand download, sample ledger, simplified welcome page, English for every
+string, first store screenshots, quieter notification prompt.
 
 ## Remaining, in order
 
-1. Maintainer: everything in `docs/app-store-submission.md` (agreements,
-   name, subscription products, DeepSeek key, relay deploy, repo variable).
-2. App Attest on the relay's `/v1/session`.
-3. Welcome page as three entries and an 高级 section for BQL/files/Git;
-   first-steps checklist; optional anonymous funnel counts.
+1. Maintainer: `docs/app-store-submission.md` (agreements, name, subscription
+   products, DeepSeek key, relay deploy, `LEDGER_AI_RELAY_URL`, TestFlight).
+2. On a real device with the TestFlight build: confirm App Attest returns a
+   grant (relay logs), then set `RELAY_ATTEST_REQUIRED=true`.
+3. 13-inch iPad screenshots (`e2e/tests/store-screenshots.e2e.ts` with an iPad
+   simulator).
+4. Optional: first-steps checklist, opt-in funnel counts, Foundation Models for
+   quick entry.
 
 ## Validation
 
 Each PR body lists its local checks (Go tests, swift test, Xcode app tests in
 a clean worktree, simulator e2e). Not tested: real DeepSeek, real App Store
-purchases, a deployed relay.
+purchases, App Attest on a device, a deployed relay.
