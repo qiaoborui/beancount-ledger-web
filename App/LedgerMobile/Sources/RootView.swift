@@ -4,7 +4,6 @@ import UIKit
 struct RootView: View {
     @State private var showsLaunchAnimation = true
     @EnvironmentObject private var session: LedgerSession
-    @ObservedObject private var colorThemes = LedgerColorThemeStore.shared
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if DEBUG
@@ -65,12 +64,6 @@ struct RootView: View {
                 }
 
             }
-            // A new 配色方案 rebuilds the shell. Palette colours are dynamic
-            // UIColors, and SwiftUI does not resolve them again for a value
-            // they read outside the environment, so only a fresh tree repaints
-            // every page (LedgerColorThemeRenderingTests). Session state lives
-            // above, so the ledger and the selected tab carry over.
-            .id(colorThemes.theme)
             .accessibilityHidden(showsLaunchAnimation || coverVisible)
             .allowsHitTesting(!showsLaunchAnimation && !coverVisible)
 
@@ -469,7 +462,7 @@ private struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var moreDestination: LedgerDestination?
     /// The app has chosen the page a cold launch lands on; a shell rebuilt
-    /// after a lock, a size change or a new 配色方案 keeps the page it had.
+    /// after a lock or a size change keeps the page it had.
     @MainActor private static var launchHandled = false
 
     private var selection: Binding<LedgerDestination> {

@@ -1,9 +1,9 @@
 #if os(iOS)
 import SwiftUI
 
-/// 账本助手's colours. Its surfaces follow the 配色方案 like every other
-/// tab (暖纸, 纯净, 冷灰 and their night sets), since it sits beside 概览 in
-/// the same bar now; text keeps the system's label tones and FlowDown's
+/// 账本助手's colours. Its surfaces follow the app's tones like every other
+/// tab, since it sits beside 概览 in the same bar now; text keeps the
+/// system's label tones and FlowDown's
 /// teal accent stays for the few places that use it. Amounts and charts keep
 /// the ledger's direction colours, so money reads the same everywhere.
 ///

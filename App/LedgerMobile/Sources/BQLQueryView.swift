@@ -1106,7 +1106,7 @@ private struct BQLResultChart: View {
     }
 }
 
-/// The 配色方案's series colours.
+/// The app's series colours.
 private enum BQLChartColors {
     static func color(_ index: Int) -> Color {
         BalancedPalette.chartSeries(index)

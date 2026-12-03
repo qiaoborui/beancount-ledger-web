@@ -3,7 +3,6 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var session: LedgerSession
     @ObservedObject private var reminders = LedgerLocalReminders.shared
-    @ObservedObject private var colorThemes = LedgerColorThemeStore.shared
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var compactTabConfigurationPresented = false
     /// 启动时打开; read once, written through `LedgerLaunchPage.store`.
@@ -55,17 +54,6 @@ struct SettingsView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
             }
-
-            Section {
-                SettingsNavRow(icon: "paintpalette", title: String(localized: "配色方案"), value: colorThemes.theme.title) {
-                    LedgerColorThemePicker()
-                }
-                .accessibilityIdentifier("settings-color-theme")
-            } header: {
-                TerminalSectionLabel(text: String(localized: "外观")).listRowBackground(BalancedPalette.page)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-            }
-
             Section {
                 if session.isLocal {
                     Toggle(isOn: Binding(

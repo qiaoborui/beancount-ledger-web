@@ -79,6 +79,7 @@ See [DESIGN.md](DESIGN.md) for the shared navigation, typography, and privacy ru
   the resulting ledger on device.
 - Refresh data, hide amounts, lock sensitive access, and cover App Switcher
   snapshots while the app is inactive.
+- Follow the system light and dark appearance. There is no colour scheme picker.
 - Record a transaction from Shortcuts (「记一笔」) without opening the app, for
   Wallet, message, NFC or Back Tap automations and Siri. Settings → 快捷指令记账
   opts one on-device ledger in after Face ID or the passcode; the target stays
