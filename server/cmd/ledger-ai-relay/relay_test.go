@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -14,7 +15,10 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -278,7 +282,7 @@ func TestSpentAllowanceIsRefusedUntilNextMonth(t *testing.T) {
 	if response.StatusCode != http.StatusPaymentRequired || !strings.Contains(text, "quota_exceeded") {
 		t.Fatalf("spent allowance: %d %s", response.StatusCode, text)
 	}
-	h.relay.ledger.now = func() time.Time { return testNow.AddDate(0, 1, 0) }
+	h.relay.ledger.(*spendLedger).now = func() time.Time { return testNow.AddDate(0, 1, 0) }
 	if spent, _ := h.relay.ledger.spentBy("dev:device-0123456789abcdef"); spent != 0 {
 		t.Fatalf("next month starts at %d", spent)
 	}
@@ -352,5 +356,45 @@ func TestConfigurationIsRequired(t *testing.T) {
 			t.Fatalf("starts without %s", missing)
 		}
 		env[missing] = saved
+	}
+}
+
+// TestPostgresSpend runs against RELAY_TEST_DATABASE_URL when it is set,
+// e.g. a throwaway Postgres container.
+func TestPostgresSpend(t *testing.T) {
+	url := os.Getenv("RELAY_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("RELAY_TEST_DATABASE_URL is not set")
+	}
+	month := testNow
+	store, err := openPGSpend(context.Background(), url, func() time.Time { return month })
+	if err != nil {
+		t.Fatal(err)
+	}
+	subject := "dev:pg-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	if spent, err := store.spentBy(subject); err != nil || spent != 0 {
+		t.Fatalf("fresh subject: %d, %v", spent, err)
+	}
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Add(1)
+		go func() { defer wg.Done(); _ = store.charge(subject, 5) }()
+	}
+	wg.Wait()
+	if spent, _ := store.spentBy(subject); spent != 100 {
+		t.Fatalf("concurrent charges lost: %d", spent)
+	}
+	month = testNow.AddDate(0, 1, 0)
+	if spent, _ := store.spentBy(subject); spent != 0 {
+		t.Fatalf("next month starts at %d", spent)
+	}
+	// A second instance sees the same totals.
+	month = testNow
+	other, err := openPGSpend(context.Background(), url, func() time.Time { return month })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spent, _ := other.spentBy(subject); spent != 100 {
+		t.Fatalf("second instance sees %d", spent)
 	}
 }

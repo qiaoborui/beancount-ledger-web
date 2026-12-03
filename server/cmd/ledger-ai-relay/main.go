@@ -13,12 +13,16 @@
 //	RELAY_FREE_MONTHLY_USD  free tier's monthly upstream spend (0.20)
 //	RELAY_PRO_MONTHLY_USD   subscriber's monthly upstream spend (3.00)
 //	RELAY_SANDBOX           "true" to accept Sandbox/TestFlight transactions
-//	RELAY_DATA_DIR          where spend totals are kept (./relay-data)
+//	RELAY_DATABASE_URL      Postgres for spend totals; required to run more
+//	                        than one instance (Cloud Run). Unset: a file
+//	RELAY_DATA_DIR          where spend totals are kept without a database
+//	                        (./relay-data)
 //	PORT                    listen port (8080)
 //	DEEPSEEK_BASE_URL       upstream (https://api.deepseek.com)
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -65,8 +69,12 @@ func fromEnvironment(getenv func(string) string) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	ledger, err := openSpendLedger(envOr(getenv, "RELAY_DATA_DIR", "relay-data"), time.Now)
-	if err != nil {
+	var ledger spendStore
+	if url := strings.TrimSpace(getenv("RELAY_DATABASE_URL")); url != "" {
+		if ledger, err = openPGSpend(context.Background(), url, time.Now); err != nil {
+			return nil, fmt.Errorf("RELAY_DATABASE_URL: %w", err)
+		}
+	} else if ledger, err = openSpendLedger(envOr(getenv, "RELAY_DATA_DIR", "relay-data"), time.Now); err != nil {
 		return nil, err
 	}
 	var products []string

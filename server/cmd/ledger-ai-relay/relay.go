@@ -40,7 +40,7 @@ type price struct{ input, cachedInput, output float64 }
 type relay struct {
 	verifier    *verifier
 	tokens      tokens
-	ledger      *spendLedger
+	ledger      spendStore
 	upstream    string
 	upstreamKey string
 	client      *http.Client

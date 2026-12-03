@@ -40,8 +40,9 @@ GET /healthz
   `stream_options.include_usage` forced on for streams. No client header is
   forwarded. Upstream errors pass through unchanged and cost nothing.
 - **Privacy.** Request and response bodies are never logged or stored. The only
-  data kept is `spend-YYYY-MM.json` under `RELAY_DATA_DIR`: subject → micro-USD
-  spent that month. Subjects are `sub:<originalTransactionId>` or
+  data kept is subject → micro-USD spent that month: the `relay_spend` table
+  (month, subject, micros) when `RELAY_DATABASE_URL` is set, otherwise
+  `spend-YYYY-MM.json` under `RELAY_DATA_DIR`. Subjects are `sub:<originalTransactionId>` or
   `dev:<device id>`.
 - **Limits.** At most 3 requests in flight per subject; a request body of at
   most 16 MB.
@@ -57,7 +58,8 @@ GET /healthz
 | `RELAY_FREE_MONTHLY_USD` | `0.20` | placeholder until costs are measured |
 | `RELAY_PRO_MONTHLY_USD` | `3.00` | placeholder until costs are measured |
 | `RELAY_SANDBOX` | off | `true` for TestFlight and App Review builds |
-| `RELAY_DATA_DIR` | `relay-data` (`/data` in the image) | must be persistent |
+| `RELAY_DATABASE_URL` | none | Postgres for spend; required for more than one instance or an ephemeral disk (Cloud Run). The table is created on start |
+| `RELAY_DATA_DIR` | `relay-data` (`/data` in the image) | without a database; must be persistent |
 | `PORT` | `8080` | |
 | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | tests point it elsewhere |
 
@@ -72,8 +74,9 @@ docker run -p 8080:8080 -v relay-data:/data \
 
 ## Known limits (first version)
 
-- **One instance.** Spend lives in a local file. Running more than one replica
-  needs a shared store (Postgres or Redis) behind the same `spendLedger` calls.
+- **Spend without a database** lives in a local file: one instance on a
+  persistent disk only. Set `RELAY_DATABASE_URL` otherwise; each charge is one
+  atomic upsert, so instances never lose one.
 - **Free tier abuse.** The free tier trusts the device id the App sends, so a
   reinstall or a script gets a fresh allowance. App Attest (or DeviceCheck's
   two bits) should gate `/v1/session` before the free tier is generous.
@@ -83,4 +86,5 @@ docker run -p 8080:8080 -v relay-data:/data \
   allowance; each is charged in full.
 
 Tests: `go test ./cmd/ledger-ai-relay` (CI does not plan `server/cmd/`, so run
-them by hand).
+them by hand). `RELAY_TEST_DATABASE_URL` points `TestPostgresSpend` at a
+throwaway Postgres; without it that test is skipped.
