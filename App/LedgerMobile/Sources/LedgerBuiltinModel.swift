@@ -39,16 +39,21 @@ enum LedgerBuiltinModel {
     /// The JWS of the current subscription transaction, which the App's
     /// purchase store keeps; nil on the free tier. Set once at launch.
     @MainActor static var currentTransaction: () -> String? = { nil }
+    /// The grant an App Attest key earned from the relay, which keys the free
+    /// tier by that key; nil before attestation or where it is unavailable.
+    /// Set once at launch.
+    @MainActor static var currentGrant: () -> String? = { nil }
 
     /// The credential a turn sends as its API key.
     @MainActor static func credential(deviceID: String = LedgerBuiltinModel.deviceID()) -> String? {
         guard let relayURL else { return nil }
-        return credential(relay: relayURL, deviceID: deviceID, signedTransaction: currentTransaction())
+        return credential(relay: relayURL, deviceID: deviceID, signedTransaction: currentTransaction(), grant: currentGrant())
     }
 
-    static func credential(relay: String, deviceID: String, signedTransaction: String?) -> String {
+    static func credential(relay: String, deviceID: String, signedTransaction: String?, grant: String? = nil) -> String {
         var fields = ["relay": relay, "deviceId": deviceID]
         if let signedTransaction, !signedTransaction.isEmpty { fields["signedTransaction"] = signedTransaction }
+        if let grant, !grant.isEmpty { fields["grant"] = grant }
         let data = (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])) ?? Data()
         return String(decoding: data, as: UTF8.self)
     }
@@ -94,6 +99,7 @@ struct LedgerBuiltinAllowance: Decodable, Equatable, Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "deviceId": fields["deviceId"] ?? "", "signedTransaction": fields["signedTransaction"] ?? "",
+            "grant": fields["grant"] ?? "",
         ])
         let (body, response) = try await session.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {

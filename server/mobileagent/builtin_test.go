@@ -101,7 +101,7 @@ func TestBuiltInCredentialIsExchangedForACachedToken(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	credential, _ := json.Marshal(builtinCredential{Relay: server.URL + "/v1", DeviceID: "device-0123456789abcdef", SignedTransaction: "jws"})
+	credential, _ := json.Marshal(builtinCredential{Relay: server.URL + "/v1", DeviceID: "device-0123456789abcdef", SignedTransaction: "jws", Grant: "grant-1"})
 	for range 2 {
 		response := runTurnFor(t, map[string]any{"version": 1, "workspaceRoot": committedWorkspace(t), "provider": builtinProvider,
 			"model": "deepseek-flash", "apiKey": string(credential), "message": "hi"})
@@ -109,7 +109,7 @@ func TestBuiltInCredentialIsExchangedForACachedToken(t *testing.T) {
 			t.Fatalf("relay error not surfaced: %+v", response)
 		}
 	}
-	if sessions != 1 || sent["deviceId"] != "device-0123456789abcdef" || sent["signedTransaction"] != "jws" {
+	if sessions != 1 || sent["deviceId"] != "device-0123456789abcdef" || sent["signedTransaction"] != "jws" || sent["grant"] != "grant-1" {
 		t.Fatalf("sessions = %d, sent %v", sessions, sent)
 	}
 	if len(chats) != 2 || chats[0] != "Bearer tok-1" || chats[1] != "Bearer tok-1" {

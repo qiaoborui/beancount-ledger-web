@@ -24,6 +24,8 @@ final class LedgerBuiltinModelTests: XCTestCase {
         XCTAssertEqual(try decode(free), ["relay": "https://r/v1", "deviceId": "d"])
         let paid = LedgerBuiltinModel.credential(relay: "https://r/v1", deviceID: "d", signedTransaction: "a.b.c")
         XCTAssertEqual(try decode(paid), ["relay": "https://r/v1", "deviceId": "d", "signedTransaction": "a.b.c"])
+        let attested = LedgerBuiltinModel.credential(relay: "https://r/v1", deviceID: "d", signedTransaction: nil, grant: "g")
+        XCTAssertEqual(try decode(attested), ["relay": "https://r/v1", "deviceId": "d", "grant": "g"])
         // The native core tells a credential from a bare token by its brace.
         XCTAssertTrue(paid.hasPrefix("{"))
     }

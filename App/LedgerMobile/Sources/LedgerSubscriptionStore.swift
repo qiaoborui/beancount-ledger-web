@@ -32,7 +32,10 @@ final class LedgerSubscriptionStore: ObservableObject {
     /// renewal) and reads what the user owns.
     func start() {
         LedgerBuiltinModel.currentTransaction = { [weak self] in self?.signedTransaction }
+        LedgerBuiltinModel.currentGrant = { LedgerBuiltinAttestation.shared.grant }
         guard LedgerBuiltinModel.isAvailable, updates == nil else { return }
+        // Once per install: attest a key so the free tier follows it.
+        Task { await LedgerBuiltinAttestation.shared.prepare() }
         updates = Task { [weak self] in
             for await update in Transaction.updates {
                 if case let .verified(transaction) = update { await transaction.finish() }

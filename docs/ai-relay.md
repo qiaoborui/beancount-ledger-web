@@ -12,6 +12,7 @@ App (PiG loop, provider "builtin")
   └─ POST /v1/chat/completions  Bearer <token>, OpenAI wire format
        → api.deepseek.com/chat/completions with the relay's key
        ← streamed as received; the reported usage is charged
+GET /v1/attest/challenge        a one-time challenge for App Attest (5 minutes)
 GET /v1/usage                   the caller's tier, limit, spend, reset date
 GET /healthz
 ```
@@ -26,6 +27,19 @@ GET /healthz
   `RELAY_PRO_PRODUCTS` gets the pro tier, keyed by `originalTransactionId`, so
   it follows the subscriber across devices. Anything else gets the free tier,
   keyed by the device id the App sends. A JWS that does not verify is refused.
+- **App Attest.** Once per install the App attests a new key with
+  `DCAppAttestService` over a relay challenge and sends it to `/v1/session`.
+  The relay checks it as Apple describes (chain to Apple App Attestation Root
+  CA, nonce = SHA-256(authData ‖ SHA-256(challenge)), key id = SHA-256 of the
+  public key, app id hash for `RELAY_APP_ID`, counter 0, the production
+  environment unless `RELAY_ATTEST_DEVELOPMENT=true`, credential id) and
+  answers with a **grant**: a 180-day token for `att:<key id>`, signed with
+  its own derived secret so it never works as a chat token. The App keeps it
+  in the keychain and sends it with every session; the free tier is then keyed
+  by the attested key. Where App Attest is unavailable (simulator, some
+  devices) the App falls back to its device id, which
+  `RELAY_ATTEST_REQUIRED=true` refuses once real devices are confirmed to
+  attest.
 - **Allowance.** Each tier has a monthly upstream budget in USD
   (`RELAY_FREE_MONTHLY_USD`, `RELAY_PRO_MONTHLY_USD`), reset on the first of
   each month (UTC). Cost is computed from DeepSeek's reported usage at the
@@ -60,6 +74,10 @@ GET /healthz
 | `RELAY_SANDBOX` | off | `true` for TestFlight and App Review builds |
 | `RELAY_DATABASE_URL` | none | Postgres for spend; required for more than one instance or an ephemeral disk (Cloud Run). The table is created on start |
 | `RELAY_DATA_DIR` | `relay-data` (`/data` in the image) | without a database; must be persistent |
+| `RELAY_APP_ID` | `6YJVKL5GXV.com.qiaoborui.ledger` | team id and bundle id App Attest keys must belong to |
+| `RELAY_ATTEST` | on | `off` turns App Attest off |
+| `RELAY_ATTEST_DEVELOPMENT` | off | `true` also accepts keys from builds installed by Xcode |
+| `RELAY_ATTEST_REQUIRED` | off | `true` refuses free-tier sessions without an attested key; turn on after checking real devices attest |
 | `RELAY_FREE_SESSIONS_PER_IP` | `5` | new free-tier devices one address may open per hour; `0` turns it off |
 | `RELAY_TRUST_PROXY` | off | `true` behind a proxy that sets `X-Forwarded-For` (Cloud Run) |
 | `PORT` | `8080` | |
@@ -83,8 +101,10 @@ docker run -p 8080:8080 -v relay-data:/data \
   address may open free sessions for at most `RELAY_FREE_SESSIONS_PER_IP` new
   devices an hour (a device refreshing its token does not count; subscribers
   are never limited), kept per instance in memory. That slows a script but
-  does not stop one spread over many addresses: App Attest (or DeviceCheck's
-  two bits) should gate `/v1/session` before the free tier is generous.
+  does not stop one spread over many addresses. App Attest closes that once
+  `RELAY_ATTEST_REQUIRED=true`; until then attested installs are keyed by
+  their key and the rest by device id. A reinstall still attests a new key
+  (DeviceCheck's two bits would be the next step).
 - **Overspend.** Up to three requests per subject can run past the remaining
   allowance; each is charged in full.
 
