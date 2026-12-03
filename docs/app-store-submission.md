@@ -114,8 +114,8 @@ with the user's own storage.
 - [ ] Screenshots: a first 6.9" iPhone set in English and Chinese is in
       `App/LedgerMobile/Screenshots/20261204-app-store/` (sample ledger,
       clean status bar); `e2e/tests/store-screenshots.e2e.ts` retakes them.
-      Still needed: the 13" iPad set (same script with an iPad simulator as
-      `E2E_IOS_DEVICE`), and captions or frames if wanted.
+      The 13" iPad set (landscape) is in `ipad-13/` beside it. Still
+      needed: captions or frames if wanted.
 - [ ] Description, keywords, support URL, marketing URL (optional).
 - [ ] Age rating questionnaire (no objectionable content; unrestricted web
       access: no).

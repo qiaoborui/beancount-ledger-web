@@ -12,3 +12,9 @@ captions or frames before uploading if you want them.
 
 Known blemish: on the assistant page the scrolled-up question overlaps the
 title bar slightly (`05-assistant`).
+
+## iPad (`ipad-13/`)
+
+13-inch iPad Pro (M5) simulator, landscape, 2752 × 2064, the simulator's own
+language set to the screenshots' so the status bar's date matches. Same five
+pages.
