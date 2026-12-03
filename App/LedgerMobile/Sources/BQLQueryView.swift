@@ -8,7 +8,7 @@ struct BQLQueryView: View {
         VStack(spacing: 0) {
             BQLWorkbench()
         }
-        .background(LedgerPalette.canvas)
+        .background(BalancedPalette.page)
         .ledgerNavigation(String(localized: "BQL 查询"), isRoot: isRoot, showsTimeRange: true)
 
     }
@@ -126,17 +126,17 @@ private struct BQLWorkbench: View {
             HStack(spacing: LedgerSpacing.md) {
                 Image(systemName: "cylinder.split.1x2")
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(LedgerPalette.cobalt)
+                    .foregroundStyle(BalancedPalette.ink)
                     .frame(width: 34, height: 34)
-                    .background(LedgerPalette.tag)
+                    .background(BalancedPalette.sunken)
                     .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("查询编辑器")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(LedgerPalette.ink)
+                        .foregroundStyle(BalancedPalette.ink)
                     Text("\(statements.count) 条语句 · 最多 12,000 字符")
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
-                        .foregroundStyle(query.count > 12_000 ? LedgerPalette.risk : LedgerPalette.secondary)
+                        .foregroundStyle(query.count > 12_000 ? BalancedPalette.expense : BalancedPalette.secondary)
                 }
                 Spacer(minLength: 0)
                 Button {
@@ -144,7 +144,7 @@ private struct BQLWorkbench: View {
                 } label: {
                     HStack(spacing: LedgerSpacing.sm) {
                         if isRunning {
-                            ProgressView().tint(LedgerPalette.onBrand)
+                            ProgressView().tint(BalancedPalette.page)
                         } else {
                             Image(systemName: "play.fill")
                                 .font(.system(size: 11, weight: .semibold))
@@ -152,10 +152,10 @@ private struct BQLWorkbench: View {
                         Text(isRunning ? "运行中" : "全部运行")
                             .font(.system(size: 13, weight: .semibold))
                     }
-                    .foregroundStyle(LedgerPalette.onBrand)
+                    .foregroundStyle(BalancedPalette.page)
                     .padding(.horizontal, LedgerSpacing.lg)
                     .frame(minHeight: 40)
-                    .background(LedgerPalette.cobalt)
+                    .background(BalancedPalette.ink)
                     .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
                 }
                 .buttonStyle(PressScaleButtonStyle())
@@ -166,33 +166,33 @@ private struct BQLWorkbench: View {
             }
             .padding(LedgerSpacing.md)
 
-            Divider().overlay(LedgerPalette.line)
+            Divider().overlay(BalancedPalette.rule)
 
             TextEditor(text: $query)
                 .font(.system(size: 13, weight: .regular, design: .monospaced))
-                .foregroundStyle(LedgerPalette.ink)
+                .foregroundStyle(BalancedPalette.ink)
                 .scrollContentBackground(.hidden)
                 .padding(LedgerSpacing.sm)
                 .frame(minHeight: 196)
-                .background(LedgerPalette.raised.opacity(0.72))
+                .background(BalancedPalette.sunken.opacity(0.72))
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .accessibilityLabel("BQL 查询编辑器")
                 .accessibilityIdentifier("bql-editor")
 
-            Divider().overlay(LedgerPalette.line)
+            Divider().overlay(BalancedPalette.rule)
 
             HStack(alignment: .top, spacing: LedgerSpacing.sm) {
                 // The hint text already leads with "⌘"; a separate command
                 // glyph rendered it twice ("⌘ ⌘ Return").
                 Text("⌘ Return 运行全部语句。支持 AND / OR / NOT、IN、BETWEEN、正则、DISTINCT 与 HAVING。")
                     .font(.system(size: 10))
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(LedgerSpacing.md)
         }
-        .background(LedgerPalette.panel)
+        .background(BalancedPalette.sunken)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
     }
 
@@ -201,31 +201,31 @@ private struct BQLWorkbench: View {
             HStack(spacing: LedgerSpacing.sm) {
                 Image(systemName: "clock.arrow.circlepath")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(LedgerPalette.gold)
+                    .foregroundStyle(BalancedPalette.ink)
                 Text(history.isEmpty ? "示例查询" : "查询历史")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(LedgerPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                 Spacer(minLength: 0)
                 if !history.isEmpty {
                     Text("\(history.count)")
                         .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(LedgerPalette.cobalt)
+                        .foregroundStyle(BalancedPalette.ink)
                         .padding(.horizontal, LedgerSpacing.sm)
                         .frame(minHeight: 24)
-                        .background(LedgerPalette.tag)
+                        .background(BalancedPalette.sunken)
                         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm))
                 }
             }
             .padding(LedgerSpacing.md)
 
-            Divider().overlay(LedgerPalette.line)
+            Divider().overlay(BalancedPalette.rule)
 
             if historyLoading {
                 HStack(spacing: LedgerSpacing.sm) {
-                    ProgressView().tint(LedgerPalette.cobalt)
+                    ProgressView().tint(BalancedPalette.ink)
                     Text("正在加载查询历史")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
                 .padding(LedgerSpacing.lg)
             } else {
@@ -233,10 +233,10 @@ private struct BQLWorkbench: View {
                     HStack(alignment: .top, spacing: LedgerSpacing.sm) {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.system(size: 11))
-                            .foregroundStyle(LedgerPalette.risk)
+                            .foregroundStyle(BalancedPalette.expense)
                         Text(historyError)
                             .font(.system(size: 10))
-                            .foregroundStyle(LedgerPalette.warm)
+                            .foregroundStyle(BalancedPalette.ink)
                     }
                     .padding(LedgerSpacing.md)
                 }
@@ -246,21 +246,21 @@ private struct BQLWorkbench: View {
                         ForEach(BQLQueryExamples.all) { example in
                             exampleRow(example)
                             if example.id != BQLQueryExamples.all.last?.id {
-                                Divider().overlay(LedgerPalette.line).padding(.leading, LedgerSpacing.md)
+                                Divider().overlay(BalancedPalette.rule).padding(.leading, LedgerSpacing.md)
                             }
                         }
                     } else {
                         ForEach(history) { record in
                             historyRow(record)
                             if record.id != history.last?.id {
-                                Divider().overlay(LedgerPalette.line).padding(.leading, LedgerSpacing.md)
+                                Divider().overlay(BalancedPalette.rule).padding(.leading, LedgerSpacing.md)
                             }
                         }
                     }
                 }
             }
         }
-        .background(LedgerPalette.panel)
+        .background(BalancedPalette.sunken)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
     }
 
@@ -271,10 +271,10 @@ private struct BQLWorkbench: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(example.title)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(LedgerPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                 Text(example.query.replacingOccurrences(of: "\n", with: " "))
                     .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
                     .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -293,15 +293,15 @@ private struct BQLWorkbench: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(record.title)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(LedgerPalette.ink)
+                        .foregroundStyle(BalancedPalette.ink)
                         .lineLimit(1)
                     Text(record.query.replacingOccurrences(of: "\n", with: " "))
                         .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                         .lineLimit(2)
                     Text("\(BQLHistoryDateText.format(record.lastRunAt)) · \(record.runCount) 次")
                         .font(.system(size: 9, weight: .medium).monospacedDigit())
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -329,9 +329,9 @@ private struct BQLWorkbench: View {
             } label: {
                 Image(systemName: mutationRecordID == record.id ? "arrow.triangle.2.circlepath" : "ellipsis")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(LedgerPalette.cobalt)
+                    .foregroundStyle(BalancedPalette.ink)
                     .frame(width: 40, height: 40)
-                    .background(LedgerPalette.canvas)
+                    .background(BalancedPalette.page)
                     .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
             }
             .disabled(mutationRecordID == record.id || isRunning)
@@ -348,17 +348,17 @@ private struct BQLWorkbench: View {
                 HStack(spacing: LedgerSpacing.md) {
                     Image(systemName: "tablecells")
                         .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(LedgerPalette.cobalt)
+                        .foregroundStyle(BalancedPalette.ink)
                         .frame(width: 42, height: 42)
-                        .background(LedgerPalette.tag)
+                        .background(BalancedPalette.sunken)
                         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Text("等待查询结果")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(LedgerPalette.ink)
+                            .foregroundStyle(BalancedPalette.ink)
                         Text("运行 BQL 后，这里会显示表格或图表。")
                             .font(.system(size: 11))
-                            .foregroundStyle(LedgerPalette.secondary)
+                            .foregroundStyle(BalancedPalette.secondary)
                     }
                 }
                 .padding(LedgerSpacing.lg)
@@ -569,11 +569,11 @@ private struct BQLResultPanel: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("结果 \(index + 1)")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(LedgerPalette.ink)
+                        .foregroundStyle(BalancedPalette.ink)
                         .accessibilityIdentifier("bql-result-\(index + 1)")
                     Text(run.query.replacingOccurrences(of: "\n", with: " "))
                         .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                         .lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -582,22 +582,22 @@ private struct BQLResultPanel: View {
                     VStack(alignment: .trailing, spacing: LedgerSpacing.sm) {
                         Text("\(result.rowCount) 行 · \(result.valuationCurrency)")
                             .font(.system(size: 10, weight: .medium).monospacedDigit())
-                            .foregroundStyle(LedgerPalette.secondary)
+                            .foregroundStyle(BalancedPalette.secondary)
                         resultModeButtons
                     }
                 }
             }
             .padding(LedgerSpacing.md)
 
-            Divider().overlay(LedgerPalette.line)
+            Divider().overlay(BalancedPalette.rule)
 
             if let error = run.error {
                 HStack(alignment: .top, spacing: LedgerSpacing.sm) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(LedgerPalette.risk)
+                        .foregroundStyle(BalancedPalette.expense)
                     Text(error)
                         .font(.system(size: 12))
-                        .foregroundStyle(LedgerPalette.warm)
+                        .foregroundStyle(BalancedPalette.ink)
                         .textSelection(.enabled)
                 }
                 .padding(LedgerSpacing.lg)
@@ -609,10 +609,10 @@ private struct BQLResultPanel: View {
                 if result.rows.isEmpty {
                     HStack(spacing: LedgerSpacing.sm) {
                         Image(systemName: "tray")
-                            .foregroundStyle(LedgerPalette.cobalt)
+                            .foregroundStyle(BalancedPalette.ink)
                         Text("查询完成，没有返回行。")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(LedgerPalette.secondary)
+                            .foregroundStyle(BalancedPalette.secondary)
                     }
                     .padding(LedgerSpacing.lg)
                 } else if visibleView == .table {
@@ -622,15 +622,15 @@ private struct BQLResultPanel: View {
                 }
             } else {
                 HStack(spacing: LedgerSpacing.sm) {
-                    ProgressView().tint(LedgerPalette.cobalt)
+                    ProgressView().tint(BalancedPalette.ink)
                     Text("正在运行这条查询")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
                 .padding(LedgerSpacing.lg)
             }
         }
-        .background(LedgerPalette.panel)
+        .background(BalancedPalette.sunken)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
     }
 
@@ -643,9 +643,9 @@ private struct BQLResultPanel: View {
                 } label: {
                     Image(systemName: kind.systemImage)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(visibleView == kind ? LedgerPalette.onBrand : LedgerPalette.secondary)
+                        .foregroundStyle(visibleView == kind ? BalancedPalette.page : BalancedPalette.secondary)
                         .frame(width: 34, height: 30)
-                        .background(visibleView == kind ? LedgerPalette.cobalt : LedgerPalette.canvas)
+                        .background(visibleView == kind ? BalancedPalette.ink : BalancedPalette.page)
                 }
                 .buttonStyle(PressScaleButtonStyle())
                 .disabled(!enabled)
@@ -679,20 +679,20 @@ private struct BQLWarningList: View {
             ForEach(warnings, id: \.self) { warning in
                 HStack(alignment: .top, spacing: LedgerSpacing.sm) {
                     Circle()
-                        .fill(LedgerPalette.gold)
+                        .fill(BalancedPalette.ink)
                         .frame(width: 6, height: 6)
                         .padding(.top, 4)
                     Text(warning)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(LedgerPalette.warm)
+                        .foregroundStyle(BalancedPalette.ink)
                 }
             }
         }
         .padding(.horizontal, LedgerSpacing.md)
         .padding(.vertical, LedgerSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LedgerPalette.tag.opacity(0.62))
-        .overlay(alignment: .bottom) { Rectangle().fill(LedgerPalette.line).frame(height: 1) }
+        .background(BalancedPalette.sunken.opacity(0.62))
+        .overlay(alignment: .bottom) { Rectangle().fill(BalancedPalette.rule).frame(height: 1) }
     }
 }
 
@@ -740,15 +740,15 @@ private struct BQLResultTable: View {
                         }
                         .frame(height: 42)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(rowIndex.isMultiple(of: 2) ? LedgerPalette.panel : LedgerPalette.canvas.opacity(0.54))
-                        .overlay(alignment: .bottom) { Rectangle().fill(LedgerPalette.line).frame(height: 1) }
+                        .background(rowIndex.isMultiple(of: 2) ? BalancedPalette.sunken : BalancedPalette.page.opacity(0.54))
+                        .overlay(alignment: .bottom) { Rectangle().fill(BalancedPalette.rule).frame(height: 1) }
                     }
                 } header: {
                     HStack(spacing: 0) {
                         ForEach(result.columns.indices, id: \.self) { columnIndex in
                             Text(result.columns[columnIndex].name)
                                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(LedgerPalette.secondary)
+                                .foregroundStyle(BalancedPalette.secondary)
                                 .lineLimit(1)
                                 .padding(.horizontal, LedgerSpacing.md)
                                 .frame(
@@ -759,8 +759,8 @@ private struct BQLResultTable: View {
                     }
                     .frame(height: 36)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(LedgerPalette.tag)
-                    .overlay(alignment: .bottom) { Rectangle().fill(LedgerPalette.lineStrong).frame(height: 1) }
+                    .background(BalancedPalette.sunken)
+                    .overlay(alignment: .bottom) { Rectangle().fill(BalancedPalette.ruleStrong).frame(height: 1) }
                 }
             }
             .containerRelativeFrame(.horizontal, alignment: .leading) { availableWidth, _ in
@@ -792,7 +792,7 @@ private struct BQLCellText: View {
     var body: some View {
         Text(text)
             .font(.system(size: 11, weight: column.isNumeric ? .medium : .regular, design: .monospaced))
-            .foregroundStyle(LedgerPalette.ink)
+            .foregroundStyle(BalancedPalette.ink)
             .lineLimit(1)
             .truncationMode(.tail)
             .textSelection(.enabled)
@@ -883,10 +883,10 @@ private struct BQLResultChart: View {
             VStack(spacing: LedgerSpacing.sm) {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(LedgerPalette.cobalt)
+                    .foregroundStyle(BalancedPalette.ink)
                 Text("显示金额后可查看图表")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
             }
             .frame(maxWidth: .infinity, minHeight: 230)
             .accessibilityLabel("金额已隐藏")
@@ -918,7 +918,7 @@ private struct BQLResultChart: View {
 
                 if selectedID == item.id {
                     RuleMark(x: .value("选中项目", axis.position(at: index)))
-                        .foregroundStyle(LedgerPalette.lineStrong)
+                        .foregroundStyle(BalancedPalette.ruleStrong)
                 }
             }
             .chartXScale(domain: axis.domain)
@@ -943,7 +943,7 @@ private struct BQLResultChart: View {
 
                 if selectedID == item.id {
                     RuleMark(x: .value("选中项目", axis.position(at: index)))
-                        .foregroundStyle(LedgerPalette.lineStrong)
+                        .foregroundStyle(BalancedPalette.ruleStrong)
                 }
             }
             .chartXScale(domain: axis.domain)
@@ -1037,19 +1037,19 @@ private struct BQLResultChart: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(item.label)
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(LedgerPalette.secondary)
+                .foregroundStyle(BalancedPalette.secondary)
                 .lineLimit(1)
             Text(selectionValue(item.value))
                 .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                .foregroundStyle(LedgerPalette.ink)
+                .foregroundStyle(BalancedPalette.ink)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(LedgerPalette.panel.opacity(0.96))
+        .background(BalancedPalette.sunken.opacity(0.96))
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.xs, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: LedgerRadius.xs, style: .continuous)
-                .stroke(LedgerPalette.line, lineWidth: 1)
+                .stroke(BalancedPalette.rule, lineWidth: 1)
         }
         .allowsHitTesting(false)
         .accessibilityIdentifier("bql-chart-selection")
@@ -1066,15 +1066,15 @@ private struct BQLResultChart: View {
     private var chartXAxisMarks: some AxisContent {
         AxisMarks(position: .bottom, values: axis.tickPositions(maxCount: 5)) { value in
             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                .foregroundStyle(LedgerPalette.line)
-            AxisTick().foregroundStyle(LedgerPalette.lineStrong)
+                .foregroundStyle(BalancedPalette.rule)
+            AxisTick().foregroundStyle(BalancedPalette.ruleStrong)
             AxisValueLabel(collisionResolution: .disabled) {
                 if let position = value.as(Double.self),
                    let index = axis.nearestIndex(to: position),
                    visibleData.indices.contains(index) {
                     Text(compactAxisLabel(visibleData[index].label))
                         .font(.system(size: 9, weight: .medium).monospacedDigit())
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                         .lineLimit(1)
                         .frame(maxWidth: 58)
                 }
@@ -1094,19 +1094,19 @@ private struct BQLResultChart: View {
     private var chartAxisMarks: some AxisContent {
         AxisMarks(position: .leading) { value in
             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                .foregroundStyle(LedgerPalette.line)
+                .foregroundStyle(BalancedPalette.rule)
             AxisValueLabel {
                 if let number = value.as(Double.self) {
                     Text(BQLNumberText.compact(number))
                         .font(.system(size: 9, weight: .medium).monospacedDigit())
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
             }
         }
     }
 }
 
-/// The 配色方案's series colours.
+/// The app's series colours.
 private enum BQLChartColors {
     static func color(_ index: Int) -> Color {
         BalancedPalette.chartSeries(index)

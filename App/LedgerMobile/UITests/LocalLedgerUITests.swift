@@ -28,7 +28,9 @@ final class LocalLedgerUITests: XCTestCase {
         let overviewShown = app.buttons.matching(identifier: "ledger-tab-概览")
             .matching(NSPredicate(format: "selected == true")).firstMatch
         let agentLink = URL(string: "ledger://agent")!
-        let assistant = app.buttons["ledger-agent-more"].firstMatch
+        // Any element type: the more button is a SwiftUI `Menu`, which iOS
+        // does not always expose as a button.
+        let assistant = app.descendants(matching: .any)["ledger-agent-more"].firstMatch
         // Each mounted tab draws the icon bar, so the 助手 button can be
         // there more than once; the one that counts is selected.
         let agentTab = app.buttons.matching(identifier: "ledger-tab-助手")

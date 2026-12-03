@@ -11,7 +11,6 @@ struct LedgerMobileApp: App {
     private let quickActions = LedgerQuickActionCenter.shared
     #endif
     @State private var didStartSession = false
-    @ObservedObject private var colorThemes = LedgerColorThemeStore.shared
 
     init() {
         // Before anything reads the environment: `--env KEY=VALUE` from an
@@ -26,10 +25,6 @@ struct LedgerMobileApp: App {
         // Chinese and emoji fallback faces, loaded before the first reply.
         LedgerFontWarmup.start()
         #endif
-        // Opt-in measurement recording must exist before the first ledger work
-        // so a cold-start run is captured. Without `--ledger-perf-record` (and
-        // without a stored opt-in) this changes nothing.
-        LocalLedgerPerformanceRecording.configureLaunch()
         // Hands the assistant its bash tool; the machine itself boots on the
         // first command.
         LedgerLinuxMachine.install()
@@ -78,8 +73,6 @@ struct LedgerMobileApp: App {
                 // own appearance cannot be relied on from the test runner.
                 .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--ui-test-dark") ? .dark : nil)
                 .environmentObject(session)
-                // Names the 配色方案 in UIKit traits (see LedgerColorThemeStore).
-                .onAppear { colorThemes.applyToWindows() }
                 .task {
                     session.startLocalAutomaticSyncServices()
                     await session.updateActivity(

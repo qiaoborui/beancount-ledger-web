@@ -55,7 +55,7 @@ struct LedgerLaunchView: View {
 
     var body: some View {
         ZStack {
-            TerminalPalette.page.ignoresSafeArea()
+            BalancedPalette.page.ignoresSafeArea()
             // Tick only while the fold is actually moving. Unpaused, the
             // timeline re-rendered 60 times a second for as long as the view
             // stayed up, including behind Face ID while the scene was inactive.
@@ -166,11 +166,11 @@ struct LedgerLaunchBrand: View {
             VStack(spacing: 10) {
                 Text("Ledger")
                     .font(.system(size: 20, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(TerminalPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                     .opacity(title)
                     .offset(y: 8 * (1 - title))
                 Capsule()
-                    .fill(TerminalPalette.accent)
+                    .fill(BalancedPalette.ink)
                     .frame(width: 28 * rule, height: 2)
                     .frame(width: 28, height: 2)
             }

@@ -317,10 +317,10 @@ struct TransactionFilterBar: View {
             ForEach(TransactionKindFilter.allCases) { filter in
                 Button { kindFilter = filter } label: {
                     Text(filter.title).terminalFont(size: 13, weight: kindFilter == filter ? .semibold : .regular)
-                        .foregroundStyle(kindFilter == filter ? TerminalPalette.accent : TerminalPalette.secondary)
+                        .foregroundStyle(kindFilter == filter ? BalancedPalette.ink : BalancedPalette.secondary)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .overlay(alignment: .bottom) {
-                            if kindFilter == filter { Rectangle().fill(TerminalPalette.accent).frame(height: 2) }
+                            if kindFilter == filter { Rectangle().fill(BalancedPalette.ink).frame(height: 2) }
                         }
                 }.buttonStyle(.plain).accessibilityAddTraits(kindFilter == filter ? .isSelected : [])
             }
@@ -1164,8 +1164,8 @@ struct TransactionsView: View {
         transactionList
         .listStyle(.plain)
         .listSectionSpacing(0)
-        .tint(TerminalPalette.accent)
-        .terminalPageChrome(String(localized: "流水"), isRoot: isRoot, showsTimeRange: true, actions: AnyView(transactionActions), balanced: true)
+        .tint(BalancedPalette.ink)
+        .terminalPageChrome(String(localized: "流水"), isRoot: isRoot, showsTimeRange: true, actions: AnyView(transactionActions))
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await session.refresh() }
         .task(id: windowRequestKey) {
@@ -1204,7 +1204,7 @@ struct TransactionsView: View {
                 Button("事件与项目核算", systemImage: "tag") { eventTagListPresented = true }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 18)).frame(width: 44, height: 44)
-                    .foregroundStyle(TerminalPalette.accent)
+                    .foregroundStyle(BalancedPalette.ink)
             }
             .accessibilityLabel("流水操作")
             .accessibilityIdentifier("transaction-actions")
@@ -1419,14 +1419,14 @@ struct TransactionsView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: isSelected ? "checkmark.square.fill" : "square")
-                        .foregroundStyle(TerminalPalette.accent)
+                        .foregroundStyle(BalancedPalette.ink)
                         .accessibilityIdentifier("transaction-card-selection-\(transaction.source.line)")
                     BalancedLedgerTransactionRow(transaction: transaction, accountLabels: accountLabels,
                         accountCurrency: session.ledger?.valuationCurrency ?? "CNY")
                 }
             }
             .buttonStyle(.plain)
-            .listRowBackground(isSelected ? TerminalPalette.panel : TerminalPalette.page)
+            .listRowBackground(isSelected ? BalancedPalette.sunken : BalancedPalette.page)
             .accessibilityIdentifier("transaction-select-row-\(transaction.source.line)")
             .accessibilityValue(isSelected ? "已选择" : "未选择")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -1448,7 +1448,7 @@ struct TransactionsView: View {
             .buttonStyle(.plain)
             .navigationLinkIndicatorVisibility(.hidden)
             .accessibilityIdentifier("transaction-row-\(transaction.source.line)")
-            .listRowBackground(TerminalPalette.page)
+            .listRowBackground(BalancedPalette.page)
             .ledgerTransactionActions(transaction)
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 Button {
@@ -1457,7 +1457,7 @@ struct TransactionsView: View {
                 } label: {
                     Label("分享", systemImage: "square.and.arrow.up")
                 }
-                .tint(LedgerPalette.cobalt)
+                .tint(BalancedPalette.ink)
 
                 if session.isLocal {
                     Button {
@@ -1466,7 +1466,7 @@ struct TransactionsView: View {
                     } label: {
                         Label("再记一笔", systemImage: "plus.square.on.square")
                     }
-                    .tint(LedgerPalette.gold)
+                    .tint(BalancedPalette.ink)
                 }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -1496,7 +1496,7 @@ struct TransactionsView: View {
                 } label: {
                     Label("多选", systemImage: "checklist")
                 }
-                .tint(LedgerPalette.cobalt)
+                .tint(BalancedPalette.ink)
             }
         }
     }
@@ -2102,7 +2102,7 @@ private struct TransactionFilterSheet: View {
                 }
             }
         }
-        .tint(LedgerPalette.cobalt)
+        .tint(BalancedPalette.ink)
     }
 }
 
@@ -2120,7 +2120,7 @@ struct TransactionContextLine: View {
         layout {
             Text(category)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(LedgerPalette.olive)
+                .foregroundStyle(BalancedPalette.secondary)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .layoutPriority(1)
                 .accessibilityIdentifier("transaction-category-\(transaction.source.line)")
@@ -2192,7 +2192,7 @@ struct TransactionRow: View {
                 headingLayout {
                     Text(presentation.title)
                         .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(LedgerPalette.ink)
+                        .foregroundStyle(BalancedPalette.ink)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     AmountLabel(
@@ -2209,7 +2209,7 @@ struct TransactionRow: View {
                     if let selectionState {
                         Image(systemName: selectionState ? "checkmark.circle.fill" : "circle")
                             .font(.system(.title3, design: .default, weight: .semibold))
-                            .foregroundStyle(selectionState ? LedgerPalette.cobalt : LedgerPalette.secondary)
+                            .foregroundStyle(selectionState ? BalancedPalette.ink : BalancedPalette.secondary)
                             .frame(width: 28, height: 28)
                             .accessibilityIdentifier("transaction-card-selection-\(transaction.source.line)")
                     }
@@ -2233,9 +2233,9 @@ private struct TransactionMutationBadge: View {
 
     private var presentation: (title: String, image: String, color: Color) {
         switch phase {
-        case .pending: (String(localized: "正在验证并保存"), "clock.arrow.circlepath", LedgerPalette.cobalt)
-        case .confirmed: (String(localized: "已保存 · 正在更新"), "checkmark.circle", LedgerPalette.success)
-        case .failed: (String(localized: "未保存 · 已恢复"), "arrow.uturn.backward.circle", LedgerPalette.risk)
+        case .pending: (String(localized: "正在验证并保存"), "clock.arrow.circlepath", BalancedPalette.ink)
+        case .confirmed: (String(localized: "已保存 · 正在更新"), "checkmark.circle", BalancedPalette.income)
+        case .failed: (String(localized: "未保存 · 已恢复"), "arrow.uturn.backward.circle", BalancedPalette.expense)
         }
     }
 
@@ -2278,17 +2278,17 @@ private struct TransactionBatchActionBar: View {
         HStack(spacing: LedgerSpacing.sm) {
             Button(allSelected ? allSelectedTitle : String(localized: "全选")) { onToggleAll() }
                 .font(.system(.caption, design: .default, weight: .semibold))
-                .foregroundStyle(LedgerPalette.cobalt)
+                .foregroundStyle(BalancedPalette.ink)
                 .frame(minWidth: 44, minHeight: 40)
                 .disabled(!canToggleAll || totalCount == 0)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(isCounting ? "正在统计已选" : "已选 \(selectedCount) 笔")
                     .font(.system(.caption, design: .default, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(LedgerPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                 Text("当前可选 \(totalCount) 笔")
                     .font(.system(.caption2, design: .default).monospacedDigit())
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -2300,10 +2300,10 @@ private struct TransactionBatchActionBar: View {
                 }
             }
             .font(.system(.footnote, design: .default, weight: .semibold))
-            .foregroundStyle(selectedCount > 0 ? LedgerPalette.cobalt : LedgerPalette.secondary)
+            .foregroundStyle(selectedCount > 0 ? BalancedPalette.ink : BalancedPalette.secondary)
             .padding(.horizontal, 10)
             .frame(minHeight: 38)
-            .background(LedgerPalette.cobalt.opacity(selectedCount > 0 ? 0.12 : 0.06))
+            .background(BalancedPalette.ink.opacity(selectedCount > 0 ? 0.12 : 0.06))
             .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
             .disabled(selectedCount == 0)
             .accessibilityLabel("添加标签")
@@ -2320,10 +2320,10 @@ private struct TransactionBatchActionBar: View {
                 }
             } primaryAction: { onShare() }
             .font(.system(.footnote, design: .default, weight: .semibold))
-            .foregroundStyle(LedgerPalette.onBrand)
+            .foregroundStyle(BalancedPalette.page)
             .padding(.horizontal, 12)
             .frame(minHeight: 38)
-            .background(selectedCount > 0 ? LedgerPalette.cobalt : LedgerPalette.secondary.opacity(0.35))
+            .background(selectedCount > 0 ? BalancedPalette.ink : BalancedPalette.secondary.opacity(0.35))
             .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
             .disabled(selectedCount == 0)
             .accessibilityLabel("合并分享")
@@ -2460,7 +2460,7 @@ struct ReceiptDashedLine: View {
     var body: some View {
         Line()
             .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-            .foregroundStyle(LedgerPalette.line.opacity(0.7))
+            .foregroundStyle(BalancedPalette.rule.opacity(0.7))
             .frame(height: 1)
     }
 
@@ -2884,7 +2884,7 @@ struct TransactionDetailView: View {
                         .controlSize(.large)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(LedgerPalette.canvas)
+                .background(BalancedPalette.page)
             }
         }
         .navigationTitle("交易详情")
@@ -3285,9 +3285,9 @@ enum CookieEntryKind: String, CaseIterable, Identifiable {
 
     var themeColor: Color {
         switch self {
-        case .expense: LedgerPalette.expense
-        case .income: LedgerPalette.income
-        case .transfer: LedgerPalette.cobalt
+        case .expense: BalancedPalette.expense
+        case .income: BalancedPalette.income
+        case .transfer: BalancedPalette.ink
         }
     }
 }
@@ -5613,9 +5613,9 @@ func amountPrefix(_ kind: TransactionKind) -> String {
 
 func amountColor(_ kind: TransactionKind) -> Color {
     switch kind {
-    case .expense: return LedgerPalette.expense
-    case .income: return LedgerPalette.income
-    case .transfer: return LedgerPalette.gold
+    case .expense: return BalancedPalette.expense
+    case .income: return BalancedPalette.income
+    case .transfer: return BalancedPalette.ink
     }
 }
 

@@ -3,7 +3,6 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var session: LedgerSession
     @ObservedObject private var reminders = LedgerLocalReminders.shared
-    @ObservedObject private var colorThemes = LedgerColorThemeStore.shared
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var compactTabConfigurationPresented = false
     /// 启动时打开; read once, written through `LedgerLaunchPage.store`.
@@ -55,17 +54,6 @@ struct SettingsView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
             }
-
-            Section {
-                SettingsNavRow(icon: "paintpalette", title: String(localized: "配色方案"), value: colorThemes.theme.title) {
-                    LedgerColorThemePicker()
-                }
-                .accessibilityIdentifier("settings-color-theme")
-            } header: {
-                TerminalSectionLabel(text: String(localized: "外观")).listRowBackground(BalancedPalette.page)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-            }
-
             Section {
                 if session.isLocal {
                     Toggle(isOn: Binding(
@@ -166,11 +154,6 @@ struct SettingsView: View {
                         .accessibilityIdentifier("local-storage-settings")
                     SettingsNavRow(icon: "externaldrive", title: String(localized: "备份与恢复"), value: LedgerBackupFolder.current?.displayName ?? String(localized: "未设置")) { LocalLedgerBackupView() }
                         .accessibilityIdentifier("local-backup-settings")
-                    SettingsNavRow(icon: "waveform.path.ecg", title: String(localized: "性能录制"),
-                                   value: LocalLedgerPerformanceRecording.shared.isEnabled ? String(localized: "已开启") : String(localized: "未开启")) {
-                        LocalLedgerPerformanceRecordingView()
-                    }
-                    .accessibilityIdentifier("settings-performance-recording")
                 } header: { TerminalSectionLabel(text: String(localized: "本地账本")).listRowBackground(BalancedPalette.page)
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)) }
                 Section {
@@ -375,14 +358,14 @@ struct SettingsView: View {
     private var widgetRefreshStatusColor: Color {
         switch session.widgetRefreshStatus.phase {
         case .ready, .success:
-            LedgerPalette.success
+            BalancedPalette.income
         case .provisioning, .refreshing:
-            LedgerPalette.cobalt
+            BalancedPalette.ink
         case .waitingForBiometrics, .credentialUnavailable:
-            LedgerPalette.secondary
+            BalancedPalette.secondary
         case .authorizationRejected, .serverOutdated, .serverUnavailable,
              .invalidConfiguration, .invalidResponse, .networkUnavailable, .storageUnavailable:
-            LedgerPalette.risk
+            BalancedPalette.expense
         }
     }
 

@@ -79,6 +79,7 @@ See [DESIGN.md](DESIGN.md) for the shared navigation, typography, and privacy ru
   the resulting ledger on device.
 - Refresh data, hide amounts, lock sensitive access, and cover App Switcher
   snapshots while the app is inactive.
+- Follow the system light and dark appearance. There is no colour scheme picker.
 - Record a transaction from Shortcuts (「记一笔」) without opening the app, for
   Wallet, message, NFC or Back Tap automations and Siri. Settings → 快捷指令记账
   opts one on-device ledger in after Face ID or the passcode; the target stays
@@ -87,6 +88,9 @@ See [DESIGN.md](DESIGN.md) for the shared navigation, typography, and privacy ru
   matched on device from the merchant's history and keywords, falling back to
   `Expenses:Uncategorized`; an optional deduplication ID makes retries safe.
   Server ledgers are not written. The action returns only the written entry.
+- Draw every screen from one design system, Balanced: colours come only from
+  `BalancedPalette` (`Sources/BalancedDesignSystem.swift`); the older
+  `LedgerPalette` and `TerminalPalette` aliases are gone.
 - Keep financial typography stable by switching constrained amounts to compact
   `w`, `k`, `M`, `B`, and `亿` notation.
 - Confirm a saved transaction, bill import or assistant draft with the shared
@@ -134,10 +138,11 @@ See [DESIGN.md](DESIGN.md) for the shared navigation, typography, and privacy ru
 
 Financial writes retain preview, validation, and confirmation. Gmail automation,
 the hosted agent workspace, remote server authentication, and server
-administration are outside this local-only product. Every ledger read,
-validation, and write runs on the device; the ledger assistant calls the model
-provider the user configures. Snapshot backups to a user-chosen folder (normally in iCloud
-Drive) are described below.
+administration are outside this local-only product. Settings carries no
+performance-recording screen or other developer measurement tools. Every ledger
+read, validation, and write runs on the device; the ledger assistant calls the
+model provider the user configures. Snapshot backups to a user-chosen folder
+(normally in iCloud Drive) are described below.
 
 ## Backup and restore (iCloud Drive)
 

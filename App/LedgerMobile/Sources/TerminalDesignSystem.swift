@@ -1,28 +1,12 @@
 import SwiftUI
 
-/// Retargeted to the Balanced tokens (docs/design/ios-balanced) so every legacy
-/// page that still reaches for `TerminalPalette` inherits Balanced colour
-/// without a per-call-site rewrite. There is no accent colour in Balanced —
-/// `accent` maps to `ink`, the same tone as every other label.
-enum TerminalPalette {
-    static let onAccent = BalancedPalette.page
-    static let page = BalancedPalette.page
-    static let panel = BalancedPalette.sunken
-    static let ink = BalancedPalette.ink
-    static let secondary = BalancedPalette.secondary
-    static let line = BalancedPalette.rule
-    static let accent = BalancedPalette.ink
-    static let positive = BalancedPalette.income
-    static let negative = BalancedPalette.expense
-}
-
 /// Proportional Plex Sans with tabular figures — Balanced reserves mono for
 /// account paths and beancount source only, never amounts.
 struct TerminalAmount: View {
     @EnvironmentObject private var session: LedgerSession
     let minorUnits: Int
     let currency: String
-    var color: Color = TerminalPalette.ink
+    var color: Color = BalancedPalette.ink
     var size: CGFloat = 16
     var prefix: String = ""
     var showsCurrency = false
@@ -39,12 +23,10 @@ struct TerminalAmount: View {
 }
 
 struct TerminalRule: View {
-    var body: some View { Rectangle().fill(TerminalPalette.line).frame(height: 1) }
+    var body: some View { Rectangle().fill(BalancedPalette.rule).frame(height: 1) }
 }
 
 struct TerminalDateRangeButton: View {
-    /// Retained for call-site compatibility; Balanced is the only appearance now.
-    var balanced = false
     @EnvironmentObject private var session: LedgerSession
 
     var body: some View {
@@ -65,13 +47,6 @@ struct TerminalDateRangeButton: View {
     }
 }
 
-/// What tapping a page's title does, such as renaming the conversation it
-/// names.
-struct TerminalTitleAction {
-    let hint: String
-    let run: () -> Void
-}
-
 struct TerminalPageChrome: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -86,10 +61,6 @@ struct TerminalPageChrome: ViewModifier {
     var actions: AnyView? = nil
     var showsTimeRange = false
     var showsSync = true
-    /// Retained for call-site compatibility; Balanced is the only appearance now.
-    var balanced = false
-    /// Makes the compact bar's title a button, announced with `hint`.
-    var titleAction: TerminalTitleAction? = nil
     /// The bar draws no title. Only 账本助手 asks for this: its conversation
     /// names itself in the history sheet, and the page is a chat, so the bar
     /// carries two round buttons instead of a heading. Off by default, so
@@ -109,16 +80,6 @@ struct TerminalPageChrome: ViewModifier {
             .tracking(-0.085)
             .foregroundStyle(BalancedPalette.ink)
             .lineLimit(1)
-    }
-
-    @ViewBuilder private var titleText: some View {
-        if let titleAction {
-            Button(action: titleAction.run) { titleLabel.frame(minHeight: 44).contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .accessibilityHint(titleAction.hint)
-        } else {
-            titleLabel
-        }
     }
 
     private var showsSyncButton: Bool { showsSync && (!session.isLocal || session.hasLocalRemoteSync) }
@@ -245,14 +206,14 @@ struct TerminalPageChrome: ViewModifier {
                             }
                         } else if isRoot {
                             HStack(spacing: 8) {
-                                titleText
+                                titleLabel
                                 Spacer(minLength: 4)
                                 trailingCluster
                             }
                         } else {
                             BalancedPushedBarLayout(spacing: 8) {
                                 backButton
-                                titleText
+                                titleLabel
                                 trailingCluster.fixedSize()
                             }
                         }
@@ -393,7 +354,7 @@ private struct LedgerSubpageChrome: ViewModifier {
     func body(content: Content) -> some View {
         if barless {
             content
-                .terminalPageChrome(title, isRoot: false, showsSync: false, actions: actions, balanced: true)
+                .terminalPageChrome(title, isRoot: false, showsSync: false, actions: actions)
                 .environment(\.colorScheme, dark ? .dark : colorSchemeOutside)
         } else {
             content
@@ -418,8 +379,8 @@ extension View {
 }
 
 extension View {
-    func terminalPageChrome(_ title: String, compactTitle: String? = nil, isRoot: Bool = true, showsTimeRange: Bool = false, showsSync: Bool = true, actions: AnyView? = nil, balanced: Bool = false, titleAction: TerminalTitleAction? = nil, showsTitle: Bool = true, leadingActions: AnyView? = nil, centerTitle: AnyView? = nil) -> some View {
-        modifier(TerminalPageChrome(isRoot: isRoot, title: title, compactTitle: compactTitle, actions: actions, showsTimeRange: showsTimeRange, showsSync: showsSync, balanced: balanced, titleAction: titleAction, showsTitle: showsTitle, leadingActions: leadingActions, centerTitle: centerTitle))
+    func terminalPageChrome(_ title: String, compactTitle: String? = nil, isRoot: Bool = true, showsTimeRange: Bool = false, showsSync: Bool = true, actions: AnyView? = nil, showsTitle: Bool = true, leadingActions: AnyView? = nil, centerTitle: AnyView? = nil) -> some View {
+        modifier(TerminalPageChrome(isRoot: isRoot, title: title, compactTitle: compactTitle, actions: actions, showsTimeRange: showsTimeRange, showsSync: showsSync, showsTitle: showsTitle, leadingActions: leadingActions, centerTitle: centerTitle))
     }
 }
 
@@ -428,8 +389,6 @@ extension View {
 /// sync. Balanced carries that state as a small dot (`.iconbtn .dot`), not a
 /// colour change on the glyph itself.
 private struct TerminalSyncButton: View {
-    /// Retained for call-site compatibility; Balanced is the only appearance now.
-    var balanced = false
     @EnvironmentObject private var session: LedgerSession
     @State private var detailsPresented = false
 
@@ -492,40 +451,6 @@ private struct TerminalSyncButton: View {
     }
 }
 
-/// The native TabView retains each navigation stack; only its visual tab strip is replaced.
-struct TerminalTabBar: View {
-    let destinations: [LedgerDestination]
-    @Binding var selection: LedgerDestination
-
-    var body: some View {
-        VStack(spacing: 0) {
-            TerminalRule()
-            HStack(spacing: 8) {
-                ForEach(destinations) { destination in
-                    let selected = selection == destination || (selection == .search && destination == .settings)
-                    Button { selection = destination } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: destination == .settings ? "ellipsis" : destination.systemImage)
-                                .font(.system(size: 18, weight: .regular)).frame(height: 20)
-                            Text(destination == .transactions ? String(localized: "流水") : destination.compactTitle)
-                                .font(.system(size: 11, weight: selected ? .semibold : .regular))
-                            Rectangle().fill(selected ? TerminalPalette.accent : .clear).frame(width: 16, height: 2)
-                        }
-                        .foregroundStyle(selected ? TerminalPalette.ink : TerminalPalette.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("terminal-tab-" + destination.rawValue)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }.padding(.horizontal, 12).padding(.vertical, 7.5)
-        }.background(TerminalPalette.page)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("terminal-tab-bar")
-    }
-}
-
 private struct TerminalFont: ViewModifier {
     @ScaledMetric private var size: CGFloat
     var weight: Font.Weight
@@ -564,8 +489,8 @@ struct TerminalNativeChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
-            .background(TerminalPalette.page)
-            .tint(TerminalPalette.accent)
+            .background(BalancedPalette.page)
+            .tint(BalancedPalette.ink)
             .ledgerGlassNavigationBar()
             .ledgerSoftTopEdge()
             .toolbarColorScheme(nil, for: .navigationBar)

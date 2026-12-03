@@ -11,9 +11,9 @@ struct TerminalReportSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).terminalFont(size: 13, weight: .semibold)
-                    .foregroundStyle(TerminalPalette.accent)
+                    .foregroundStyle(BalancedPalette.ink)
                 Spacer(minLength: 8)
-                Text(detail).terminalFont(size: 11).foregroundStyle(TerminalPalette.secondary)
+                Text(detail).terminalFont(size: 11).foregroundStyle(BalancedPalette.secondary)
                     .multilineTextAlignment(.trailing)
             }
             .frame(minHeight: 44)
@@ -33,14 +33,14 @@ struct TerminalReportMetric: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).terminalFont(size: 13).foregroundStyle(TerminalPalette.secondary)
+            Text(title).terminalFont(size: 13).foregroundStyle(BalancedPalette.secondary)
             if let amount {
                 TerminalAmount(minorUnits: amount, currency: currency, size: 17)
             } else {
                 Text(value ?? String(localized: "暂无数据")).terminalFont(size: 17, weight: .medium, design: .monospaced)
-                    .foregroundStyle(TerminalPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
             }
-            Text(note).terminalFont(size: 11).foregroundStyle(TerminalPalette.secondary)
+            Text(note).terminalFont(size: 11).foregroundStyle(BalancedPalette.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8).padding(.vertical, 12)
@@ -53,9 +53,9 @@ struct TerminalReportGrid<Content: View>: View {
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 1),
             count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: 1) {
-            content.frame(maxHeight: .infinity, alignment: .topLeading).background(TerminalPalette.page)
+            content.frame(maxHeight: .infinity, alignment: .topLeading).background(BalancedPalette.page)
         }
-        .background(TerminalPalette.line)
+        .background(BalancedPalette.rule)
         .overlay(alignment: .top) { TerminalRule() }
         .overlay(alignment: .bottom) { TerminalRule() }
     }
@@ -72,16 +72,16 @@ struct TerminalReportRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).terminalFont(size: 14, weight: .medium).foregroundStyle(TerminalPalette.ink)
+                Text(title).terminalFont(size: 14, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 if !detail.isEmpty {
-                    Text(detail).terminalFont(size: 11).foregroundStyle(TerminalPalette.secondary)
+                    Text(detail).terminalFont(size: 11).foregroundStyle(BalancedPalette.secondary)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 4) {
                 TerminalAmount(minorUnits: amount, currency: currency, size: 13, showsCurrency: showsCurrency)
                 if !annotation.isEmpty {
                     Text(annotation).terminalFont(size: 11, design: .monospaced)
-                        .foregroundStyle(TerminalPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
             }
         }
@@ -102,11 +102,11 @@ private struct TerminalReportChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !session.amountsVisible {
-                Text("金额已隐藏").terminalFont(size: 12).foregroundStyle(TerminalPalette.secondary)
+                Text("金额已隐藏").terminalFont(size: 12).foregroundStyle(BalancedPalette.secondary)
                     .frame(maxWidth: .infinity, minHeight: 140)
             } else if points.isEmpty {
                 Text("所选范围暂无趋势数据").terminalFont(size: 12)
-                    .foregroundStyle(TerminalPalette.secondary).frame(minHeight: 100)
+                    .foregroundStyle(BalancedPalette.secondary).frame(minHeight: 100)
             } else {
                 Chart(points) { point in
                     if netOnly {
@@ -123,12 +123,12 @@ private struct TerminalReportChart: View {
                 }
                 .chartYAxis {
                     AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
-                        AxisGridLine().foregroundStyle(TerminalPalette.line)
+                        AxisGridLine().foregroundStyle(BalancedPalette.rule)
                         AxisValueLabel {
                             if let amount = value.as(Double.self) {
                                 Text(amount.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(LedgerLocale.current)))
                                     .font(.system(size: 10, design: .monospaced))
-                                    .foregroundStyle(TerminalPalette.secondary)
+                                    .foregroundStyle(BalancedPalette.secondary)
                             }
                         }
                     }
@@ -140,8 +140,8 @@ private struct TerminalReportChart: View {
                 .accessibilityIdentifier(netOnly ? "terminal-net-chart" : "terminal-cashflow-chart")
                 if !netOnly {
                     HStack(spacing: 16) {
-                        legend(String(localized: "收入"), color: TerminalPalette.ink)
-                        legend(String(localized: "支出"), color: TerminalPalette.accent)
+                        legend(String(localized: "收入"), color: BalancedPalette.ink)
+                        legend(String(localized: "支出"), color: BalancedPalette.ink)
                     }
                 }
                 DisclosureGroup("查看数据 · \(currency)", isExpanded: $showsData) {
@@ -151,7 +151,7 @@ private struct TerminalReportChart: View {
                             amount: netOnly ? point.net : point.income, currency: currency,
                             annotation: netOnly ? "" : MoneyText.format(minorUnits: point.expense, currency: currency))
                     }
-                }.terminalFont(size: 12).tint(TerminalPalette.accent)
+                }.terminalFont(size: 12).tint(BalancedPalette.ink)
             }
         }.padding(.vertical, 12)
     }
@@ -159,7 +159,7 @@ private struct TerminalReportChart: View {
     private func legend(_ label: String, color: Color) -> some View {
         HStack(spacing: 8) {
             Rectangle().fill(color).frame(width: 12, height: 4)
-            Text(label).terminalFont(size: 12).foregroundStyle(TerminalPalette.secondary)
+            Text(label).terminalFont(size: 12).foregroundStyle(BalancedPalette.secondary)
         }
     }
 }
@@ -673,23 +673,23 @@ struct TerminalInvestmentsReport: View {
                             if let market = holding.totalMarketValueCny {
                                 TerminalAmount(minorUnits: market, currency: "CNY", size: 14)
                             } else {
-                                Text("缺少估值").terminalFont(size: 12).foregroundStyle(TerminalPalette.accent)
+                                Text("缺少估值").terminalFont(size: 12).foregroundStyle(BalancedPalette.ink)
                             }
                         }
                         Text(holding.commodity + " · " + (session.amountsVisible ? holding.totalQuantity.formatted() : "••••") + String(localized: " · \(holding.accountCount) 个账户"))
-                            .terminalFont(size: 11, design: .monospaced).foregroundStyle(TerminalPalette.secondary)
+                            .terminalFont(size: 11, design: .monospaced).foregroundStyle(BalancedPalette.secondary)
                         if let cost = holding.totalCostValueCny {
                             HStack {
-                                Text("成本").terminalFont(size: 11).foregroundStyle(TerminalPalette.secondary)
+                                Text("成本").terminalFont(size: 11).foregroundStyle(BalancedPalette.secondary)
                                 TerminalAmount(minorUnits: cost, currency: "CNY", size: 12)
                                 Spacer()
                                 if let market = holding.totalMarketValueCny {
-                                    Text("浮动").terminalFont(size: 11).foregroundStyle(TerminalPalette.secondary)
-                                    TerminalAmount(minorUnits: market - cost, currency: "CNY", color: market >= cost ? TerminalPalette.positive : TerminalPalette.negative, size: 12)
+                                    Text("浮动").terminalFont(size: 11).foregroundStyle(BalancedPalette.secondary)
+                                    TerminalAmount(minorUnits: market - cost, currency: "CNY", color: market >= cost ? BalancedPalette.income : BalancedPalette.expense, size: 12)
                                 }
                             }
                         } else {
-                            Text("成本缺失").terminalFont(size: 11).foregroundStyle(TerminalPalette.secondary)
+                            Text("成本缺失").terminalFont(size: 11).foregroundStyle(BalancedPalette.secondary)
                         }
                     }.padding(.vertical, 12)
                     TerminalRule()
@@ -702,12 +702,12 @@ struct TerminalInvestmentsReport: View {
                             .terminalFont(size: 13, weight: .medium)
                         HStack {
                             Text(position.commodity + " · " + (session.amountsVisible ? position.quantity.formatted() : "••••"))
-                                .terminalFont(size: 11, design: .monospaced).foregroundStyle(TerminalPalette.secondary)
+                                .terminalFont(size: 11, design: .monospaced).foregroundStyle(BalancedPalette.secondary)
                             Spacer()
                             if let market = position.marketValueCny {
                                 TerminalAmount(minorUnits: market, currency: "CNY", size: 13)
                             } else {
-                                Text("缺少估值").terminalFont(size: 11).foregroundStyle(TerminalPalette.accent)
+                                Text("缺少估值").terminalFont(size: 11).foregroundStyle(BalancedPalette.ink)
                             }
                         }
                     }.padding(.vertical, 12)
@@ -715,7 +715,7 @@ struct TerminalInvestmentsReport: View {
                 }
                 if data.positions.isEmpty { Text("暂无账户持仓明细").terminalFont(size: 13).padding(.vertical, 24) }
             }
-        }.foregroundStyle(TerminalPalette.ink)
+        }.foregroundStyle(BalancedPalette.ink)
     }
 }
 

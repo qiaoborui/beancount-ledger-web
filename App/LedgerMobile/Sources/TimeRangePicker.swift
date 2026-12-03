@@ -156,8 +156,8 @@ private struct LedgerTimeRangeSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(TerminalPalette.page)
-            .tint(TerminalPalette.accent)
+            .background(BalancedPalette.page)
+            .tint(BalancedPalette.ink)
             .navigationTitle("时间范围")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -171,7 +171,7 @@ private struct LedgerTimeRangeSheet: View {
                 }
             }
         }
-        .tint(TerminalPalette.accent)
+        .tint(BalancedPalette.ink)
     }
 
     // MARK: - Month Grid View
@@ -196,7 +196,7 @@ private struct LedgerTimeRangeSheet: View {
 
                     Text(verbatim: String(localized: "\(selectedYear, format: .number.grouping(.never))年"))
                         .font(.system(.subheadline, design: .monospaced, weight: .bold))
-                        .foregroundStyle(LedgerPalette.ink)
+                        .foregroundStyle(BalancedPalette.ink)
 
                     Spacer()
 
@@ -272,7 +272,7 @@ private struct LedgerTimeRangeSheet: View {
 
                     Text(verbatim: String(localized: "\(selectedYear, format: .number.grouping(.never))年"))
                         .font(.system(.subheadline, design: .monospaced, weight: .bold))
-                        .foregroundStyle(LedgerPalette.ink)
+                        .foregroundStyle(BalancedPalette.ink)
 
                     Spacer()
 
@@ -386,10 +386,10 @@ private struct LedgerTimeRangeSheet: View {
                 HStack {
                     Image(systemName: "calendar.badge.clock")
                         .font(.system(size: 12))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                     Text("当前跨度：共 \(customDaysCount) 天")
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
                 .padding(.top, 2)
             }

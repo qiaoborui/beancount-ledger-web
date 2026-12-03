@@ -25,9 +25,8 @@ enum BalancedPalette {
     /// A selected row on the `sunken` ground.
     static let selected = Color(uiColor: .ledgerThemed(.selected))
 
-    // Chart marks follow the 配色方案 (`LedgerChartTokens`). Paper keeps the
-    // ink / income / expense marks; Pure and Slate bring brighter hues. Use
-    // these for data marks and their legend keys only, never for text.
+    // Chart marks take `LedgerChartTokens`. Use these for data marks and
+    // their legend keys only, never for text.
 
     /// A single-series mark: a balance line, a bar, the 留存 slab.
     static let chartAccent = Color(uiColor: .ledgerThemed(.chartAccent))
@@ -41,13 +40,11 @@ enum BalancedPalette {
 }
 
 extension UIColor {
-    /// A colour from the active 配色方案 (`LedgerColorTheme.active`), resolved
-    /// for the light or dark appearance each time it is drawn. Switching the
-    /// scheme takes effect on the next resolve; `LedgerColorThemeStore`
-    /// forces that across the app.
+    /// A colour from the app's tones (`LedgerTheme.tokens`), resolved for the
+    /// light or dark appearance each time it is drawn.
     static func ledgerThemed(_ token: LedgerThemeToken) -> UIColor {
         UIColor { traits in
-            let tokens = LedgerColorTheme.active.tokens(dark: traits.userInterfaceStyle == .dark)
+            let tokens = LedgerTheme.tokens(dark: traits.userInterfaceStyle == .dark)
             return UIColor(hex: UInt(tokens.value(token)))
         }
     }

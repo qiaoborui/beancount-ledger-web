@@ -18,14 +18,14 @@ struct BeanTransactionImportView: View {
                     HStack(spacing: LedgerSpacing.md) {
                         Image(systemName: "doc.text.fill")
                             .font(.title2)
-                            .foregroundStyle(LedgerPalette.cobalt)
+                            .foregroundStyle(BalancedPalette.ink)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(file.name)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(LedgerPalette.ink)
+                                .foregroundStyle(BalancedPalette.ink)
                             Text("\(file.data.count) 字节 · UTF-8 编码")
                                 .font(.caption2)
-                                .foregroundStyle(LedgerPalette.secondary)
+                                .foregroundStyle(BalancedPalette.secondary)
                         }
                     }
                     .padding(.vertical, 4)

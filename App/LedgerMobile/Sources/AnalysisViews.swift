@@ -72,19 +72,19 @@ struct LedgerAnalysisView: View {
                         EmptyLedgerState(icon: "exclamationmark.triangle", title: String(localized: "分析数据加载失败"), detail: errorMessage)
                         Button("重新加载") { reloadToken += 1 }
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(LedgerPalette.onBrand)
+                            .foregroundStyle(BalancedPalette.page)
                             .padding(.horizontal, LedgerSpacing.xl)
                             .frame(minHeight: 44)
-                            .background(LedgerPalette.cobalt)
+                            .background(BalancedPalette.ink)
                             .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
                             .buttonStyle(PressScaleButtonStyle())
                     }
                 } else {
                     VStack(spacing: LedgerSpacing.md) {
-                        ProgressView().tint(LedgerPalette.cobalt)
+                        ProgressView().tint(BalancedPalette.ink)
                         Text("正在整理\(kind.title)数据")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(LedgerPalette.secondary)
+                            .foregroundStyle(BalancedPalette.secondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -92,7 +92,7 @@ struct LedgerAnalysisView: View {
             .environment(\.ledgerChartRevealMemory, chartReveals)
         }
         .background(BalancedPalette.page)
-        .terminalPageChrome(kind.title, isRoot: isRoot, showsTimeRange: true, balanced: true)
+        .terminalPageChrome(kind.title, isRoot: isRoot, showsTimeRange: true)
         .task(id: requestKey) {
             await load(replacingContent: resource == nil)
         }
@@ -188,9 +188,9 @@ private struct IncomeExpenseAnalysisContent: View {
         VStack(spacing: LedgerSpacing.lg) {
             AnalysisMetricGrid(
                 metrics: [
-                    AnalysisMetric(String(localized: "期间结余"), amount: statement.netIncome, color: statement.netIncome >= 0 ? LedgerPalette.ink : LedgerPalette.expense),
-                    AnalysisMetric(String(localized: "收入"), amount: statement.totalIncome, color: LedgerPalette.income),
-                    AnalysisMetric(String(localized: "支出"), amount: statement.totalExpense, color: LedgerPalette.expense),
+                    AnalysisMetric(String(localized: "期间结余"), amount: statement.netIncome, color: statement.netIncome >= 0 ? BalancedPalette.ink : BalancedPalette.expense),
+                    AnalysisMetric(String(localized: "收入"), amount: statement.totalIncome, color: BalancedPalette.income),
+                    AnalysisMetric(String(localized: "支出"), amount: statement.totalExpense, color: BalancedPalette.expense),
                 ],
                 currency: statement.valuationCurrency,
                 onSelect: { idx in
@@ -242,17 +242,17 @@ private struct IncomeExpenseAnalysisContent: View {
                         HStack(spacing: 6) {
                             Image(systemName: "tag.fill")
                                 .font(.system(size: 13))
-                                .foregroundStyle(LedgerPalette.cobalt)
+                                .foregroundStyle(BalancedPalette.ink)
                             Text("事件与项目独立核算")
                                 .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(LedgerPalette.ink)
+                                .foregroundStyle(BalancedPalette.ink)
                         }
                         Spacer()
                         Button("全部 \(allSummaries.count) 个 →") {
                             eventTagListPresented = true
                         }
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(LedgerPalette.cobalt)
+                        .foregroundStyle(BalancedPalette.ink)
                     }
 
                     VStack(spacing: 8) {
@@ -264,25 +264,25 @@ private struct IncomeExpenseAnalysisContent: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("#" + summary.tag)
                                             .font(.system(size: 14, weight: .semibold))
-                                            .foregroundStyle(LedgerPalette.ink)
+                                            .foregroundStyle(BalancedPalette.ink)
                                         if let start = summary.startDate, let end = summary.endDate {
                                             Text(start == end ? start : "\(start) ~ \(end)")
                                                 .font(.system(size: 11))
-                                                .foregroundStyle(LedgerPalette.secondary)
+                                                .foregroundStyle(BalancedPalette.secondary)
                                         }
                                     }
                                     Spacer()
                                     VStack(alignment: .trailing, spacing: 2) {
                                         Text(MoneyText.format(minorUnits: summary.netSpend, currency: summary.currency))
                                             .font(.system(size: 14, weight: .bold, design: .monospaced))
-                                            .foregroundStyle(LedgerPalette.expense)
+                                            .foregroundStyle(BalancedPalette.expense)
                                         Text("\(summary.transactionCount) 笔")
                                             .font(.system(size: 11))
-                                            .foregroundStyle(LedgerPalette.secondary)
+                                            .foregroundStyle(BalancedPalette.secondary)
                                     }
                                     Image(systemName: "chevron.right")
                                         .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(LedgerPalette.secondary)
+                                        .foregroundStyle(BalancedPalette.secondary)
                                         .padding(.leading, 4)
                                 }
                                 .padding(12)
@@ -294,18 +294,18 @@ private struct IncomeExpenseAnalysisContent: View {
                     }
                 }
                 .padding(16)
-                .background(LedgerPalette.panel)
+                .background(BalancedPalette.sunken)
                 .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                        .stroke(LedgerPalette.cardBorder, lineWidth: 0.8)
+                        .stroke(BalancedPalette.edge, lineWidth: 0.8)
                 )
             }
 
             IncomeExpenseHighlights(statement: statement)
 
-            IncomeNodePanel(title: String(localized: "收入账户"), nodes: flattened(statement.income), currency: statement.valuationCurrency, color: LedgerPalette.income)
-            IncomeNodePanel(title: String(localized: "支出账户"), nodes: flattened(statement.expense), currency: statement.valuationCurrency, color: LedgerPalette.expense)
+            IncomeNodePanel(title: String(localized: "收入账户"), nodes: flattened(statement.income), currency: statement.valuationCurrency, color: BalancedPalette.income)
+            IncomeNodePanel(title: String(localized: "支出账户"), nodes: flattened(statement.expense), currency: statement.valuationCurrency, color: BalancedPalette.expense)
 
             if !dashboard.anomalies.isEmpty {
                 AnalysisListPanel(title: String(localized: "需要留意"), detail: String(localized: "按金额与历史模式识别")) {
@@ -319,7 +319,7 @@ private struct IncomeExpenseAnalysisContent: View {
                                 detail: "\(anomaly.date) · \(anomaly.account.split(separator: ":").last.map(String.init) ?? anomaly.account)",
                                 amount: anomaly.amount,
                                 currency: dashboard.currency,
-                                color: LedgerPalette.expense
+                                color: BalancedPalette.expense
                             )
                         }
                         .buttonStyle(.plain)
@@ -369,7 +369,7 @@ private struct IncomeExpenseHighlights: View {
                 title: String(localized: "热门商户"),
                 rows: statement.topPayees.prefix(5).map { ($0.payee, $0.amount, $0.txCount) },
                 currency: statement.valuationCurrency,
-                color: LedgerPalette.expense,
+                color: BalancedPalette.expense,
                 onSelect: { idx in
                     let payees = Array(statement.topPayees.prefix(5))
                     if idx < payees.count {
@@ -381,7 +381,7 @@ private struct IncomeExpenseHighlights: View {
                 title: String(localized: "支付账户"),
                 rows: statement.topPaymentAccounts.prefix(5).map { ($0.label, $0.amount, $0.txCount) },
                 currency: statement.valuationCurrency,
-                color: LedgerPalette.cobalt,
+                color: BalancedPalette.ink,
                 onSelect: { idx in
                     let accounts = Array(statement.topPaymentAccounts.prefix(5))
                     if idx < accounts.count {
@@ -400,7 +400,7 @@ private struct IncomeExpenseHighlights: View {
                             detail: String(localized: "\(unknown.txCount) 笔 · 占支出 \(percent(unknown.share))"),
                             amount: unknown.amount,
                             currency: statement.valuationCurrency,
-                            color: LedgerPalette.expense
+                            color: BalancedPalette.expense
                         )
                     }
                     .buttonStyle(.plain)
@@ -458,7 +458,7 @@ private struct CashflowTrendChart: View {
                         let point = points[selectedIndex]
                         let x = axis.position(at: selectedIndex)
                         RuleMark(x: .value("选中日期", x))
-                            .foregroundStyle(LedgerPalette.lineStrong)
+                            .foregroundStyle(BalancedPalette.ruleStrong)
                         PointMark(x: .value("选中收入", x), y: .value("收入", point.income))
                             .foregroundStyle(BalancedPalette.chartIncome)
                             .symbolSize(44)
@@ -493,13 +493,13 @@ private struct CashflowTrendChart: View {
     private func xAxisMarks(_ axis: LedgerChartAxis) -> some AxisContent {
         AxisMarks(position: .bottom, values: axis.tickPositions(maxCount: 5)) { value in
             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                .foregroundStyle(LedgerPalette.line)
-            AxisTick().foregroundStyle(LedgerPalette.lineStrong)
+                .foregroundStyle(BalancedPalette.rule)
+            AxisTick().foregroundStyle(BalancedPalette.ruleStrong)
             AxisValueLabel(collisionResolution: .disabled) {
                 if let position = value.as(Double.self) {
                     Text(axis.shortLabel(nearestTo: position))
                         .font(.system(size: 9, weight: .medium).monospacedDigit())
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
             }
         }
@@ -533,23 +533,23 @@ private struct CashflowSelectionLabel: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(point.month)
                 .font(.system(size: 9, weight: .semibold).monospacedDigit())
-                .foregroundStyle(LedgerPalette.secondary)
+                .foregroundStyle(BalancedPalette.secondary)
             HStack(spacing: 4) {
-                Circle().fill(LedgerPalette.income).frame(width: 6, height: 6)
-                AmountLabel(minorUnits: point.income, currency: currency, font: .system(size: 10, weight: .semibold), color: LedgerPalette.ink)
+                Circle().fill(BalancedPalette.income).frame(width: 6, height: 6)
+                AmountLabel(minorUnits: point.income, currency: currency, font: .system(size: 10, weight: .semibold), color: BalancedPalette.ink)
             }
             HStack(spacing: 4) {
-                Circle().fill(LedgerPalette.expense).frame(width: 6, height: 6)
-                AmountLabel(minorUnits: point.expense, currency: currency, font: .system(size: 10, weight: .semibold), color: LedgerPalette.ink)
+                Circle().fill(BalancedPalette.expense).frame(width: 6, height: 6)
+                AmountLabel(minorUnits: point.expense, currency: currency, font: .system(size: 10, weight: .semibold), color: BalancedPalette.ink)
             }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(LedgerPalette.panel.opacity(0.96))
+        .background(BalancedPalette.sunken.opacity(0.96))
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.xs, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: LedgerRadius.xs, style: .continuous)
-                .stroke(LedgerPalette.line, lineWidth: 1)
+                .stroke(BalancedPalette.rule, lineWidth: 1)
         }
         .allowsHitTesting(false)
         .accessibilityIdentifier("cashflow-chart-selection")
@@ -562,12 +562,12 @@ private struct InvestmentsAnalysisContent: View {
     var body: some View {
         VStack(spacing: LedgerSpacing.lg) {
             AnalysisMetricGrid(metrics: [
-                AnalysisMetric(String(localized: "持仓市值"), amount: data.totalMarketValueCny, color: LedgerPalette.gold),
+                AnalysisMetric(String(localized: "持仓市值"), amount: data.totalMarketValueCny, color: BalancedPalette.ink),
                 AnalysisMetric(
                     String(localized: "已实现收益"),
                     amount: data.realizedPnlCny,
                     placeholder: String(localized: "暂无记录"),
-                    color: (data.realizedPnlCny ?? 0) >= 0 ? LedgerPalette.income : LedgerPalette.expense
+                    color: (data.realizedPnlCny ?? 0) >= 0 ? BalancedPalette.income : BalancedPalette.expense
                 ),
             ], currency: "CNY")
 
@@ -670,12 +670,12 @@ private struct AnalysisMetricCell: View {
                 HStack {
                     Text(metric.title)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                     if onTap != nil {
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(LedgerPalette.secondary.opacity(0.6))
+                            .foregroundStyle(BalancedPalette.secondary.opacity(0.6))
                     }
                 }
                 if let amount = metric.amount {
@@ -692,7 +692,7 @@ private struct AnalysisMetricCell: View {
                 } else {
                     Text(metric.placeholder)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                         .lineLimit(1)
                 }
             }
@@ -718,7 +718,7 @@ private struct AnalysisChartPanel<Content: View>: View {
             content
         }
         .padding(LedgerSpacing.lg)
-        .background(LedgerPalette.panel)
+        .background(BalancedPalette.sunken)
         .overlay { Rectangle().stroke(BalancedPalette.rule, lineWidth: 1) }
     }
 }
@@ -732,7 +732,7 @@ private struct AnalysisListPanel<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeading(title: title, detail: detail)
                 .padding(LedgerSpacing.lg)
-            Divider().overlay(LedgerPalette.line)
+            Divider().overlay(BalancedPalette.rule)
             VStack(spacing: 0) { content }
         }
         .background(BalancedPalette.page)
@@ -750,15 +750,15 @@ private struct AnalysisAmountRow: View {
     var body: some View {
         HStack(spacing: LedgerSpacing.md) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(LedgerPalette.ink).lineLimit(1)
-                Text(detail).font(.system(size: 10)).foregroundStyle(LedgerPalette.secondary).lineLimit(1)
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                Text(detail).font(.system(size: 10)).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             AmountLabel(minorUnits: amount, currency: currency, font: .system(size: 13, weight: .semibold), color: color)
                 .lineLimit(1)
         }
         .padding(LedgerSpacing.lg)
-        .overlay(alignment: .bottom) { Rectangle().fill(LedgerPalette.line).frame(height: 1).padding(.leading, LedgerSpacing.lg) }
+        .overlay(alignment: .bottom) { Rectangle().fill(BalancedPalette.rule).frame(height: 1).padding(.leading, LedgerSpacing.lg) }
     }
 }
 
@@ -769,9 +769,9 @@ private struct InvestmentHoldingRow: View {
     private var performanceColor: Color {
         guard let market = holding.totalMarketValueCny,
               let cost = holding.totalCostValueCny else {
-            return LedgerPalette.gold
+            return BalancedPalette.ink
         }
-        return market - cost >= 0 ? LedgerPalette.income : LedgerPalette.expense
+        return market - cost >= 0 ? BalancedPalette.income : BalancedPalette.expense
     }
 
     private var secondaryAmount: (prefix: String, amount: Int, showSign: Bool)? {
@@ -790,11 +790,11 @@ private struct InvestmentHoldingRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(holding.commodityName.isEmpty ? holding.commodity : holding.commodityName)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(LedgerPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                     .lineLimit(2)
                 Text("\(holding.commodity) · \(quantityText) · \(holding.accountCount) 个账户")
                     .font(.system(size: 10))
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -811,7 +811,7 @@ private struct InvestmentHoldingRow: View {
                 } else {
                     Text("暂无估值")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
 
                 if let secondaryAmount {
@@ -820,20 +820,20 @@ private struct InvestmentHoldingRow: View {
                         currency: "CNY",
                         prefix: secondaryAmount.prefix,
                         font: .system(size: 9, weight: .medium),
-                        color: LedgerPalette.secondary,
+                        color: BalancedPalette.secondary,
                         showSign: secondaryAmount.showSign
                     )
                         .lineLimit(1)
                 } else if holding.totalCostValueCny == nil {
                     Text("成本缺失")
                         .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
             }
         }
         .padding(LedgerSpacing.lg)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(LedgerPalette.line).frame(height: 1).padding(.leading, LedgerSpacing.lg)
+            Rectangle().fill(BalancedPalette.rule).frame(height: 1).padding(.leading, LedgerSpacing.lg)
         }
     }
 }
@@ -848,7 +848,7 @@ private struct AnalysisChartLegend: View {
                     Circle().fill(item.1).frame(width: 7, height: 7)
                     Text(item.0)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
             }
         }
@@ -864,13 +864,13 @@ private struct AnalysisEmptyContent: View {
         VStack(spacing: LedgerSpacing.sm) {
             Image(systemName: icon)
                 .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(LedgerPalette.cobalt)
+                .foregroundStyle(BalancedPalette.ink)
             Text(message)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(LedgerPalette.secondary)
+                .foregroundStyle(BalancedPalette.secondary)
         }
         .frame(maxWidth: .infinity, minHeight: 160)
-        .background(LedgerPalette.canvas)
+        .background(BalancedPalette.page)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.xs, style: .continuous))
     }
 }
@@ -882,10 +882,10 @@ private struct AnalysisEmptyRow: View {
         HStack(spacing: LedgerSpacing.sm) {
             Image(systemName: "tray")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(LedgerPalette.cobalt)
+                .foregroundStyle(BalancedPalette.ink)
             Text(message)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(LedgerPalette.secondary)
+                .foregroundStyle(BalancedPalette.secondary)
             Spacer(minLength: 0)
         }
         .padding(LedgerSpacing.lg)
@@ -914,13 +914,13 @@ private struct RankedAmountPanel: View {
                     } label: {
                         VStack(spacing: 6) {
                             HStack {
-                                Text(row.0).font(.system(size: 12, weight: .medium)).foregroundStyle(LedgerPalette.ink).lineLimit(1)
+                                Text(row.0).font(.system(size: 12, weight: .medium)).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                                 Spacer()
                                 AmountLabel(minorUnits: row.1, currency: currency, font: .system(size: 11, weight: .semibold), color: color)
                                 if onSelect != nil {
                                     Image(systemName: "chevron.right")
                                         .font(.system(size: 9, weight: .semibold))
-                                        .foregroundStyle(LedgerPalette.secondary.opacity(0.4))
+                                        .foregroundStyle(BalancedPalette.secondary.opacity(0.4))
                                 }
                             }
                             ProgressView(value: Double(row.1), total: maximum).tint(color)
@@ -932,9 +932,9 @@ private struct RankedAmountPanel: View {
             }
         }
         .padding(LedgerSpacing.lg)
-        .background(LedgerPalette.panel)
+        .background(BalancedPalette.sunken)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous).stroke(LedgerPalette.line, lineWidth: 1) }
+        .overlay { RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 1) }
     }
 }
 
@@ -959,7 +959,7 @@ private struct IncomeNodePanel: View {
                         HStack(alignment: .top, spacing: LedgerSpacing.md) {
                             Text(node.label)
                                 .font(.system(size: node.depth == 0 ? 13 : 12, weight: node.depth == 0 ? .semibold : .regular))
-                                .foregroundStyle(node.depth == 0 ? LedgerPalette.ink : LedgerPalette.olive)
+                                .foregroundStyle(node.depth == 0 ? BalancedPalette.ink : BalancedPalette.secondary)
                                 .padding(.leading, min(CGFloat(node.depth), 3) * LedgerSpacing.md)
                                 .lineLimit(2)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -967,10 +967,10 @@ private struct IncomeNodePanel: View {
                                 .lineLimit(1)
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(LedgerPalette.secondary.opacity(0.4))
+                                .foregroundStyle(BalancedPalette.secondary.opacity(0.4))
                         }
                         .padding(LedgerSpacing.lg)
-                        .overlay(alignment: .bottom) { Rectangle().fill(LedgerPalette.line).frame(height: 1).padding(.leading, LedgerSpacing.lg) }
+                        .overlay(alignment: .bottom) { Rectangle().fill(BalancedPalette.rule).frame(height: 1).padding(.leading, LedgerSpacing.lg) }
                     }
                     .buttonStyle(.plain)
                 }
@@ -1100,12 +1100,12 @@ struct CookieCategoryDonutCard: View {
                         } label: {
                             Text(tab.title)
                                 .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
-                                .foregroundStyle(isSelected ? Color.white : LedgerPalette.ink)
+                                .foregroundStyle(isSelected ? Color.white : BalancedPalette.ink)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 5)
                                 .background(
                                     isSelected
-                                        ? (tab == .expense ? LedgerPalette.expense : LedgerPalette.income)
+                                        ? (tab == .expense ? BalancedPalette.expense : BalancedPalette.income)
                                         : Color(uiColor: .tertiarySystemFill),
                                     in: RoundedRectangle(cornerRadius: LedgerRadius.sm)
                                 )
@@ -1118,17 +1118,17 @@ struct CookieCategoryDonutCard: View {
 
                 Text(session.selectedRange.displayTitle)
                     .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
             }
 
             if slices.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "chart.pie")
                         .font(.system(size: 28))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                     Text("当前期间暂无\(selectedTab.title)记录")
                         .font(.system(size: 13))
-                        .foregroundStyle(LedgerPalette.secondary)
+                        .foregroundStyle(BalancedPalette.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 140)
             } else {
@@ -1150,19 +1150,19 @@ struct CookieCategoryDonutCard: View {
                     VStack(spacing: 3) {
                         Text(selectedTab == .expense ? "总支出" : "总收入")
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(LedgerPalette.secondary)
+                            .foregroundStyle(BalancedPalette.secondary)
 
                         AmountLabel(
                             minorUnits: activeTotal,
                             currency: currency,
                             font: .system(size: 18, weight: .bold, design: .monospaced),
-                            color: LedgerPalette.ink
+                            color: BalancedPalette.ink
                         )
                         .lineLimit(1)
 
                         Text("\(slices.count) 项占比")
                             .font(.system(size: 10))
-                            .foregroundStyle(LedgerPalette.secondary)
+                            .foregroundStyle(BalancedPalette.secondary)
                     }
                 }
 
@@ -1185,12 +1185,12 @@ struct CookieCategoryDonutCard: View {
                                     .frame(width: 8, height: 8)
                                 Text(slice.label)
                                     .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(LedgerPalette.ink)
+                                    .foregroundStyle(BalancedPalette.ink)
                                     .lineLimit(1)
                                 Spacer()
                                 Text(String(format: "%.1f%%", slice.percentage * 100))
                                     .font(.system(size: 11, weight: .semibold, design: .monospaced).monospacedDigit())
-                                    .foregroundStyle(LedgerPalette.secondary)
+                                    .foregroundStyle(BalancedPalette.secondary)
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
@@ -1227,13 +1227,13 @@ struct CookieCategoryDonutCard: View {
         .padding(16)
         .background {
             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                .fill(LedgerPalette.panel)
+                .fill(BalancedPalette.sunken)
 
         }
         .overlay {
             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
                 .stroke(
-                    LedgerPalette.cardBorder.opacity(colorScheme == .dark ? 0.35 : 0.5),
+                    BalancedPalette.edge.opacity(colorScheme == .dark ? 0.35 : 0.5),
                     lineWidth: 0.5
                 )
         }
@@ -1258,11 +1258,11 @@ struct CookieRankedCategoryPanel: View {
             HStack {
                 Text(title)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(LedgerPalette.ink)
+                    .foregroundStyle(BalancedPalette.ink)
                 Spacer()
                 Text("前 \(min(positiveItems.count, 8)) 项 · 点击查看流水")
                     .font(.system(size: 11.5))
-                    .foregroundStyle(LedgerPalette.secondary)
+                    .foregroundStyle(BalancedPalette.secondary)
             }
 
             if positiveItems.isEmpty {
@@ -1302,11 +1302,11 @@ struct CookieRankedCategoryPanel: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(visual.categoryLabel)
                                         .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(LedgerPalette.ink)
+                                        .foregroundStyle(BalancedPalette.ink)
                                         .lineLimit(1)
                                     Text("\(item.txCount) 笔")
                                         .font(.system(size: 11))
-                                        .foregroundStyle(LedgerPalette.secondary)
+                                        .foregroundStyle(BalancedPalette.secondary)
                                 }
 
                                 Spacer()
@@ -1317,16 +1317,16 @@ struct CookieRankedCategoryPanel: View {
                                         minorUnits: item.amount,
                                         currency: currency,
                                         font: .system(size: 14.5, weight: .semibold, design: .monospaced),
-                                        color: LedgerPalette.ink
+                                        color: BalancedPalette.ink
                                     )
                                     Text(String(format: "%.1f%%", pct * 100))
                                         .font(.system(size: 11, weight: .medium, design: .monospaced).monospacedDigit())
-                                        .foregroundStyle(LedgerPalette.secondary)
+                                        .foregroundStyle(BalancedPalette.secondary)
                                 }
 
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(LedgerPalette.secondary.opacity(0.5))
+                                    .foregroundStyle(BalancedPalette.secondary.opacity(0.5))
                             }
 
                             // Proportional progress track
@@ -1351,7 +1351,7 @@ struct CookieRankedCategoryPanel: View {
 
                     if index < min(items.count - 1, 7) {
                         Divider()
-                            .overlay(LedgerPalette.line.opacity(0.4))
+                            .overlay(BalancedPalette.rule.opacity(0.4))
                             .padding(.top, 2)
                     }
                 }
@@ -1360,13 +1360,13 @@ struct CookieRankedCategoryPanel: View {
         .padding(16)
         .background {
             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                .fill(LedgerPalette.panel)
+                .fill(BalancedPalette.sunken)
 
         }
         .overlay {
             RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
                 .stroke(
-                    LedgerPalette.cardBorder.opacity(colorScheme == .dark ? 0.35 : 0.5),
+                    BalancedPalette.edge.opacity(colorScheme == .dark ? 0.35 : 0.5),
                     lineWidth: 0.5
                 )
         }
@@ -1386,7 +1386,7 @@ struct CookieRankedCategoryPanel: View {
         case 0: return Color(red: 0.85, green: 0.55, blue: 0.05)
         case 1: return Color(red: 0.45, green: 0.50, blue: 0.58)
         case 2: return Color(red: 0.72, green: 0.45, blue: 0.25)
-        default: return LedgerPalette.secondary
+        default: return BalancedPalette.secondary
         }
     }
 }
