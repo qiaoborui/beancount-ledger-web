@@ -1,7 +1,7 @@
 # 20261203-app-store-launch
 
 - Status: active
-- Last updated: 2026-12-04 01:30 (+08:00)
+- Last updated: 2026-12-04 05:00 (+08:00)
 - Plan: `docs/plans/20261203-app-store-launch.md`; relay: `docs/ai-relay.md`
 
 ## Goal
@@ -16,7 +16,7 @@ merge own PRs with admin bypass without waiting for review.
 
 ## Done (all merged to main)
 
-#799–#814; the plan's progress table lists each. In short: relay with
+#799–#819 plus the final screenshots PR; the plan's progress table lists each. In short: relay with
 StoreKit, Postgres, per-address brake and App Attest; App built-in model,
 StoreKit 2 subscription, AI consent, privacy manifests and policy, Linux
 on-demand download, sample ledger, simplified welcome page, English for every
@@ -28,9 +28,7 @@ string, first store screenshots, quieter notification prompt.
    products, DeepSeek key, relay deploy, `LEDGER_AI_RELAY_URL`, TestFlight).
 2. On a real device with the TestFlight build: confirm App Attest returns a
    grant (relay logs), then set `RELAY_ATTEST_REQUIRED=true`.
-3. 13-inch iPad screenshots (`e2e/tests/store-screenshots.e2e.ts` with an iPad
-   simulator).
-4. Optional: first-steps checklist, opt-in funnel counts, Foundation Models for
+3. Optional: first-steps checklist, opt-in funnel counts, Foundation Models for
    quick entry.
 
 ## Validation
