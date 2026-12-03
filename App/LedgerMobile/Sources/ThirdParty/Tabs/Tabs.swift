@@ -161,8 +161,6 @@ private final class TabsController<Value: Hashable>: UIViewController {
     private var barContent = AnyView(EmptyView())
     /// The row the bar's bottom sits above; nil until it has been put.
     private var barRow: CGFloat?
-    /// The tab to select once this view is in a window; see `show`.
-    private var pendingSelection: Int?
 
     override func loadView() {
         let view = TabsRootView()
@@ -236,27 +234,8 @@ private final class TabsController<Value: Hashable>: UIViewController {
             }
         }
         guard self.tabs.tabs.indices.contains(selected) else { return }
-        // A cold launch straight onto a tab (`ledger://agent`, say) would
-        // select it while this view is not in a window yet. Its page was then
-        // drawn on screen with no accessible elements, so VoiceOver and UI
-        // tests read nothing on it (IOS-131). The selection waits for
-        // `viewDidAppear(_:)` instead.
-        guard view.window != nil else { pendingSelection = selected; return }
-        pendingSelection = nil
-        select(selected)
-    }
-
-    private func select(_ index: Int) {
-        guard #available(iOS 18.0, *), self.tabs.tabs.indices.contains(index) else { return }
-        let tab = self.tabs.tabs[index]
+        let tab = self.tabs.tabs[selected]
         if self.tabs.selectedTab !== tab { self.tabs.selectedTab = tab }
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        guard let pendingSelection else { return }
-        self.pendingSelection = nil
-        select(pendingSelection)
     }
 
     /// Pins the bar's row: the window's home indicator inset, not this view's
