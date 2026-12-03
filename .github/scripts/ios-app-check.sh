@@ -36,7 +36,19 @@
 # commit has more compiler warnings than .github/ios-warnings-baseline.json
 # allows; IOS_WARNINGS_RECORD=<file> writes this build's per-file counts there
 # (it discards Xcode's build state first, so every file is compiled).
+#
+# A Mac that builds other iOS projects too can provide a machine-wide build
+# lock, `mac-build-lock -- <command>` (override the path with MAC_BUILD_LOCK).
+# When it exists, the whole check runs under it, so the framework builds,
+# xcodebuild and the simulator tests queue behind the other projects' instead
+# of competing with them for the CPU.
 set -euo pipefail
+
+build_lock="${MAC_BUILD_LOCK:-$HOME/.local/bin/mac-build-lock}"
+if [[ -z "${LEDGER_BUILD_LOCKED:-}" && -x "$build_lock" ]]; then
+  export LEDGER_BUILD_LOCKED=1
+  exec "$build_lock" -- bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 mode="${1:-}"
 skipped_tests=()
