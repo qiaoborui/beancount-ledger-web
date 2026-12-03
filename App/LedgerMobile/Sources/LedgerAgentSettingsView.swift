@@ -345,11 +345,19 @@ private struct LedgerAgentAdvancedSettingsView: View {
 /// system takes on disk, and a reset for a system a command broke.
 private struct LedgerLinuxSettingsView: View {
     @State private var enabled = LedgerLinuxMachine.isEnabled
+    @ObservedObject private var installer = LedgerLinuxInstaller.shared
     @State private var usage: Int64?
     @State private var note: String?
 
     var body: some View {
         List {
+            if !installer.isInstalled {
+                Section {
+                    LedgerLinuxInstallCard()
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
             Section {
                 NavigationLink { LedgerLinuxTerminalScreen() } label: { Label("终端", systemImage: "terminal") }
                     .accessibilityIdentifier("ledger-linux-terminal")
@@ -375,7 +383,8 @@ private struct LedgerLinuxSettingsView: View {
                 }
                 Button("重置系统", role: .destructive) {
                     let deferred = LedgerLinuxMachine.shared.reset()
-                    note = deferred ? String(localized: "重新打开 App 后重置。") : String(localized: "已重置，下次使用时重新安装。")
+                    installer.refresh()
+                    note = deferred ? String(localized: "重新打开 App 后重置。") : String(localized: "已重置，需要时重新下载。")
                     Task { await refreshUsage() }
                 }
                 .accessibilityIdentifier("ledger-agent-linux-reset")
@@ -387,7 +396,7 @@ private struct LedgerLinuxSettingsView: View {
         .navigationTitle("内置 Linux")
         .terminalNativeChrome()
         .navigationBarTitleDisplayMode(.inline)
-        .task { await refreshUsage() }
+        .task(id: installer.isInstalled) { await refreshUsage() }
     }
 
     private func refreshUsage() async {

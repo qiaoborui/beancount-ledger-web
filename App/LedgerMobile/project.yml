@@ -44,12 +44,10 @@ targets:
     sources:
       - Sources
       - Resources
-      # The built-in Linux's root filesystem and the engine's licences, from
-      # scripts/build-linux-ios.sh. Optional so the widget scheme, which
+      # The built-in Linux engine's licences, from scripts/build-linux-ios.sh.
+      # The root filesystem is not bundled: the user downloads it on request
+      # (LedgerLinuxMachine.download). Optional so the widget scheme, which
       # builds no frameworks, can still generate the project.
-      - path: ../../server/.build/linux-ios/alpine-minirootfs.tar.gz
-        buildPhase: resources
-        optional: true
       - path: ../../server/.build/linux-ios/licenses
         type: folder
         buildPhase: resources

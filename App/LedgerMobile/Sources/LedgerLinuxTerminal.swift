@@ -212,6 +212,10 @@ struct LedgerLinuxTerminalScreen: View {
     @State private var restartToken = 0
 
     var body: some View {
+        LedgerLinuxInstallGate { terminal }
+    }
+
+    private var terminal: some View {
         LedgerLinuxTerminalWebView(error: $error, exitCode: $exitCode, restartToken: restartToken)
             .ignoresSafeArea(.container, edges: .bottom)
             .background(Color(red: 0.067, green: 0.071, blue: 0.078))

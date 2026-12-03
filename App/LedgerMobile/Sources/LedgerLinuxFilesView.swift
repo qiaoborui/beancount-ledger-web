@@ -45,6 +45,10 @@ struct LedgerLinuxFilesView: View {
     }
 
     var body: some View {
+        LedgerLinuxInstallGate { files }
+    }
+
+    private var files: some View {
         List {
             if let error {
                 Section { StatusBanner(message: error) { self.error = nil } }
