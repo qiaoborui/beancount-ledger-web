@@ -57,6 +57,17 @@ build_settings=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEA
   "LEDGER_BUNDLE_ID=$sidestore_bundle_id" "LEDGER_APP_GROUP=$sidestore_app_group"
   "CURRENT_PROJECT_VERSION=$build_number" "MARKETING_VERSION=$marketing_version")
 
+# 内置模型: the relay this build talks to (docs/ai-relay.md), from the
+# environment. Empty leaves the 内置 provider out of the build.
+relay_url="${LEDGER_AI_RELAY_URL:-}"
+if [[ -n "$relay_url" ]]; then
+  if [[ ! "$relay_url" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]]; then
+    echo "LEDGER_AI_RELAY_URL must be a plain https URL." >&2
+    exit 1
+  fi
+  build_settings+=("LEDGER_AI_RELAY_URL=$relay_url")
+fi
+
 # The Xcode project is generated and git-ignored: a clean checkout has none, and
 # a stale one misses source files added since it was generated.
 xcodegen generate --spec project.yml --quiet

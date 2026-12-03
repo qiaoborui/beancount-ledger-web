@@ -153,6 +153,17 @@ build_settings=(
 if [[ -n "$marketing_version" ]]; then
   build_settings+=("MARKETING_VERSION=${marketing_version}")
 fi
+
+# 内置模型: the relay this build talks to (docs/ai-relay.md), from the
+# environment. Empty leaves the 内置 provider out of the build.
+relay_url="${LEDGER_AI_RELAY_URL:-}"
+if [[ -n "$relay_url" ]]; then
+  if [[ ! "$relay_url" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]]; then
+    echo "LEDGER_AI_RELAY_URL must be a plain https URL." >&2
+    exit 1
+  fi
+  build_settings+=("LEDGER_AI_RELAY_URL=$relay_url")
+fi
 icloud_container="$(sed -n 's/^ *LEDGER_ICLOUD_CONTAINER: *\([A-Za-z0-9.]*\) *$/\1/p' "${project_dir}/project.yml" | head -n 1)"
 
 if [[ "$testflight" == 1 ]]; then
