@@ -15,33 +15,41 @@ final class LedgerSampleLedgerTests: XCTestCase {
         return formatter.date(from: text)!
     }
 
-    func testNewestMonthBecomesTodaysMonth() {
+    func testNewestEntryBecomesToday() {
         let ledger = "2026-01-01 open Assets:Cash CNY\n\n2026-07-31 * \"超市\"\n  Assets:Cash -1 CNY\n"
-        XCTAssertEqual(LedgerSampleLedger.monthsToShift([ledger], today: day("2026-12-04"), calendar: calendar), 5)
-        XCTAssertEqual(LedgerSampleLedger.monthsToShift([ledger], today: day("2026-07-02"), calendar: calendar), 0)
-        XCTAssertEqual(LedgerSampleLedger.monthsToShift([ledger], today: day("2026-03-02"), calendar: calendar), 0, "never moves back")
+        XCTAssertEqual(LedgerSampleLedger.daysToShift([ledger], today: day("2026-12-04"), calendar: calendar), 126)
+        XCTAssertEqual(LedgerSampleLedger.daysToShift([ledger], today: day("2026-07-31"), calendar: calendar), 0)
+        XCTAssertEqual(LedgerSampleLedger.daysToShift([ledger], today: day("2026-03-02"), calendar: calendar), 0, "never moves back")
     }
 
-    func testDatedLinesMoveAndMonthEndsClamp() {
+    func testDatedLinesMoveByTheSameDaysAndNothingElseChanges() {
         let ledger = """
         option "title" "示例"
         2026-01-31 open Assets:Cash CNY
         2026-07-31 * "超市" "2026-07-31 不动"
           Assets:Cash  -1 CNY
-        2026-08-31 balance Assets:Cash -1 CNY
+        2026-08-01 balance Assets:Cash -1 CNY
         """
-        let moved = LedgerSampleLedger.shifted(ledger, months: 1)
-        XCTAssertEqual(moved, """
+        XCTAssertEqual(LedgerSampleLedger.shifted(ledger, days: 126), """
         option "title" "示例"
-        2026-02-28 open Assets:Cash CNY
-        2026-08-31 * "超市" "2026-07-31 不动"
+        2026-06-06 open Assets:Cash CNY
+        2026-12-04 * "超市" "2026-07-31 不动"
           Assets:Cash  -1 CNY
-        2026-09-30 balance Assets:Cash -1 CNY
+        2026-12-05 balance Assets:Cash -1 CNY
         """)
-        XCTAssertTrue(LedgerSampleLedger.shifted("2026-11-15 price USD 7 CNY", months: 2).hasPrefix("2027-01-15 "))
+        // Across a leap day and a year end.
+        XCTAssertTrue(LedgerSampleLedger.shifted("2027-12-31 price USD 7 CNY", days: 60).hasPrefix("2028-02-29 "))
     }
 
-    func testPreparedCopyEndsThisMonthAndLeavesTheSourceAlone() throws {
+    func testDayNumbersRoundTrip() {
+        for (y, m, d) in [(1970, 1, 1), (2000, 2, 29), (2026, 12, 4), (2100, 3, 1)] {
+            let n = LedgerSampleLedger.dayNumber(year: y, month: m, day: d)
+            XCTAssertTrue(LedgerSampleLedger.civilDate(n) == (y, m, d), "\(y)-\(m)-\(d)")
+        }
+        XCTAssertEqual(LedgerSampleLedger.dayNumber(year: 1970, month: 1, day: 1), 0)
+    }
+
+    func testPreparedCopyEndsTodayAndLeavesTheSourceAlone() throws {
         let source = FileManager.default.temporaryDirectory.appendingPathComponent("sample-src-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: source.appendingPathComponent("transactions"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: source) }
@@ -49,8 +57,8 @@ final class LedgerSampleLedgerTests: XCTestCase {
         try "2026-07-31 * \"x\"\n".write(to: source.appendingPathComponent("transactions/07.bean"), atomically: true, encoding: .utf8)
         let copy = try LedgerSampleLedger.prepare(from: source, today: day("2026-12-04"), calendar: calendar)
         defer { try? FileManager.default.removeItem(at: copy) }
-        XCTAssertEqual(try String(contentsOf: copy.appendingPathComponent("transactions/07.bean"), encoding: .utf8), "2026-12-31 * \"x\"\n")
-        XCTAssertTrue(try String(contentsOf: copy.appendingPathComponent("main.bean"), encoding: .utf8).contains("2026-06-01 open"))
+        XCTAssertEqual(try String(contentsOf: copy.appendingPathComponent("transactions/07.bean"), encoding: .utf8), "2026-12-04 * \"x\"\n")
+        XCTAssertTrue(try String(contentsOf: copy.appendingPathComponent("main.bean"), encoding: .utf8).contains("2026-05-07 open"))
         XCTAssertEqual(try String(contentsOf: source.appendingPathComponent("transactions/07.bean"), encoding: .utf8), "2026-07-31 * \"x\"\n")
     }
 }
