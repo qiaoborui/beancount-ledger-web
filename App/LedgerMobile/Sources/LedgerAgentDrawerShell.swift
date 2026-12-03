@@ -3,6 +3,22 @@ import OSLog
 import SwiftUI
 import UIKit
 
+/// The tabs shell draws the phone's icon bar above every page, outside the
+/// assistant's, so the history drawer — which only moves the page it lives
+/// in — would leave the bar standing over the drawer. The bar hands itself
+/// here and takes the card's transform, in the drawer's own animation.
+@MainActor
+final class LedgerAgentPageCardChrome {
+    static let shared = LedgerAgentPageCardChrome()
+    /// nil on iPad and whenever the page is not a tab of the icon shell.
+    private(set) weak var tabBar: UIView?
+
+    func attach(tabBar: UIView?) { self.tabBar = tabBar }
+
+    /// A page that went away leaves its bar in place.
+    func restore() { tabBar?.transform = .identity }
+}
+
 /// The history drawer beside 账本助手, laid out and moved by UIKit the way
 /// FlowDown's `MainController` moves its sidebar.
 ///
@@ -65,6 +81,7 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
 
     static func dismantleUIViewController(_ controller: LedgerAgentDrawerController, coordinator: ()) {
         controller.cancelMotion()
+        LedgerAgentPageCardChrome.shared.restore()
     }
 }
 
@@ -487,6 +504,9 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
             veil.backgroundColor = .black
             veil.alpha = strength * min(1, max(0, progress))
         }
+        // The tabs shell draws the icon bar above this page; the bar belongs
+        // to the page, so it takes the card's transform in the same animation.
+        LedgerAgentPageCardChrome.shared.tabBar?.transform = card.transform
     }
 
     /// The card's shadow, faded on the card's spring rather than switched.

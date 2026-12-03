@@ -13,6 +13,9 @@
 // - Choosing a menu row selects its tab (`TabsMenu.pick`); letting go of a
 //   held tab no longer does, it closes the menu (see `TabsControl.finish`
 //   in TabsBar.swift).
+// - The bar hands its view to `LedgerAgentPageCardChrome` (in
+//   LedgerAgentDrawerShell.swift), the only place it can be reached from, so
+//   the assistant's history drawer moves the bar with its page (IOS-80).
 //
 // MIT License
 //
@@ -160,6 +163,9 @@ private final class TabsController<Value: Hashable>: UIViewController {
         shape.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         edgeArea.addSubview(shape)
         bar.view.backgroundColor = .clear
+        // The icon bar is the assistant page's chrome as well: its history
+        // drawer turns the page into a moving card, and the bar moves too.
+        LedgerAgentPageCardChrome.shared.attach(tabBar: bar.view)
         addChild(tabs)
         addChild(bar)
         for view in [tabs.view!, bar.view!] {

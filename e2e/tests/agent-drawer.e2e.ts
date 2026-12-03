@@ -1,0 +1,48 @@
+// IOS-80: the assistant's history drawer pushes its page into a card at the
+// right. The phone's icon bar is drawn by the tabs shell, outside that page,
+// and must move with the card instead of standing across the bottom over the
+// drawer.
+import { expect } from 'e2e';
+import { test } from '@e2e-dev/mobile';
+import { createEmptyLedger, openLocal } from './local.ts';
+import { tabLocator, tapTab } from './support.ts';
+
+test('the icon bar moves with the assistant page when its history drawer opens', async ({ device, screen }) => {
+  // The history button shows only with a model set up; nothing on the page
+  // asks the stand-in key's provider.
+  await openLocal(device, {
+    env: { LEDGER_TEST_AGENT_KEY: 'ui-test-key' },
+    args: ['-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'],
+  });
+  await createEmptyLedger(screen);
+  await tapTab(screen, '助手');
+
+  const history = screen.getByTestId('ledger-agent-history').or(screen.getByRole('button', '历史对话')).first();
+  await expect(history).toBeVisible({ timeout: 20_000 });
+
+  const viewport = await device.viewport();
+  const agentTab = tabLocator(screen, '助手');
+  const more = tabLocator(screen, '更多');
+  await expect(more).toBeInViewport();
+  const agentBefore = (await agentTab.boundingBox())!;
+  expect(agentBefore.x).toBeLessThan(viewport.width / 3);
+
+  await history.tap();
+  const list = screen.getByTestId('ledger-agent-history-list');
+  await expect(list).toBeVisible({ timeout: 10_000 });
+
+  // The page is a card pushed aside with 40pt left on screen; the bar went
+  // with it: the first tab now sits in that sliver at the right edge and
+  // 更多 has left the screen. Left in place, the bar would still be across
+  // the bottom of the drawer (IOS-80).
+  await expect.poll(async () => (await agentTab.boundingBox())?.x ?? -1, { timeout: 5_000 })
+    .toBeGreaterThanOrEqual(viewport.width - 45);
+  await expect(more).not.toBeInViewport();
+
+  // Closing brings the page, and the bar with it, back exactly.
+  await screen.getByTestId('ledger-agent-new').tap();
+  await expect(list).not.toBeVisible({ timeout: 10_000 });
+  await expect(more).toBeInViewport();
+  await expect.poll(async () => (await agentTab.boundingBox())?.x ?? Infinity, { timeout: 5_000 })
+    .toBeLessThanOrEqual(agentBefore.x + 2);
+});
