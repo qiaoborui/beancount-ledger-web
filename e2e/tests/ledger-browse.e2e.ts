@@ -4,9 +4,12 @@
 import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import {
+import { dismissOpenInAlert,
   BUNDLE, backButton, launchArguments, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapMenuItem, tapTab,
 } from './support.ts';
+
+// An alert an earlier test left up would block this file's launches.
+test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
 
 const overviewTitle = (screen: Screen) => screen.getByText('财务概览').first();
 const rangeButton = (screen: Screen) => screen.getByRole('button', /^选择时间范围/);
@@ -51,7 +54,7 @@ async function selectUSD(screen: Screen) {
   const cny = (await screen.getByTestId('valuation-currency-CNY').boundingBox())!;
   const y = cny.y + cny.height / 2;
   for (let i = 0; i < 3 && !(await usd.isVisible()); i++) {
-    await screen.swipe({ from: { x: 300, y }, to: { x: 120, y }, duration: 300 });
+    await screen.swipe({ from: { x: '75%', y }, to: { x: '30%', y }, duration: 300 });
   }
   await expect(usd).toBeVisible({ timeout: 3_000 });
   await usd.tap();
@@ -163,7 +166,7 @@ test('accessibility text size keeps the pages readable', async ({ device, screen
   await expect(heading).toBeVisible();
   const box = (await heading.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.x + box.width).toBeLessThanOrEqual((await device.viewport()).width);
   await expect(screen.getByTestId('ledger-sync-status')).toBeVisible();
   await expect(screen.getByRole('button', '隐藏金额')).toHaveCount(0);
   await expect(screen.getByRole('button', '显示金额')).toHaveCount(0);

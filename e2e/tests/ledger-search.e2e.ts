@@ -4,7 +4,10 @@
 import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import { BUNDLE, backButton, launchArguments, openAppLink, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+import { dismissOpenInAlert, BUNDLE, backButton, launchArguments, openAppLink, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+
+// An alert an earlier test left up would block this file's launches.
+test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
 
 const overviewTitle = (screen: Screen) => screen.getByText('财务概览').first();
 const searchField = (screen: Screen) => screen.getByRole('textbox', '搜索整个账本');
@@ -54,9 +57,16 @@ test('analysis native back and cached reentry', async ({ app, screen }) => {
   await entry.tap();
   await expect(screen.getByTestId('analysis-content-incomeExpense')).toBeVisible({ timeout: 10_000 });
   await expect(screen.getByTestId('balanced-cashflow-chart').first()).toBeAttached({ timeout: 5_000 });
-  // The native interactive pop starts at the left edge.
-  await screen.swipe({ from: { x: 2, y: '50%' }, to: { x: '90%', y: '50%' }, duration: 300 });
-  await expect(screen.getByTestId('more-list')).toBeVisible({ timeout: 5_000 });
+  // The native interactive pop starts at the very left edge (x 1; 0 is outside
+  // the usable area) and needs a deliberate drag: a 300 ms flick from x 2 did
+  // not start it on an iPhone 18 Pro. Start beside the summary cards, clear of
+  // the charts' own drag gestures, and try once more if the system missed it.
+  const moreList = screen.getByTestId('more-list');
+  for (let i = 0; i < 2; i++) {
+    await screen.swipe({ from: { x: 1, y: '25%' }, to: { x: '90%', y: '25%' }, duration: 600 });
+    if (await expect(moreList).toBeVisible({ timeout: 2_500 }).then(() => true, () => false)) break;
+  }
+  await expect(moreList).toBeVisible({ timeout: 5_000 });
   await entry.tap();
   await expect(screen.getByTestId('analysis-content-incomeExpense')).toBeVisible({ timeout: 5_000 });
   await expect(screen.getByText('正在整理收支分析数据')).toHaveCount(0);
@@ -66,7 +76,7 @@ test('widget day sheet opens details and returns to the original month', async (
   await launch(app, screen);
   const range = screen.getByTestId('navigation-time-range');
   await expect(range).toHaveAccessibleName(/2026年8月/);
-  await openAppLink(device, screen, 'ledger://transactions?date=2026-08-28');
+  await openAppLink(device, screen, 'ledger://transactions?date=2026-08-28', screen.getByText('2026-08-28 支出').first());
   await expect(screen.getByText('2026-08-28 支出').first()).toBeVisible({ timeout: 8_000 });
   await expect(row88(screen)).toBeVisible({ timeout: 5_000 });
   await row88(screen).tap();
@@ -79,10 +89,10 @@ test('widget day sheet opens details and returns to the original month', async (
   await expect(range).toHaveAccessibleName(/2026年8月/);
 });
 
-test('search and confirmed deletion', async ({ app, screen }) => {
+test('search and confirmed deletion', async ({ app, device, screen }) => {
   await launch(app, screen);
   await openTab(screen, '流水');
-  expect((await screen.getByRole('tab', '流水').boundingBox())!.y).toBeGreaterThan(844 * 0.65);
+  expect((await screen.getByRole('tab', '流水').boundingBox())!.y).toBeGreaterThan((await device.viewport()).height * 0.65);
   await expect(row88(screen)).toBeVisible({ timeout: 3_000 });
   await row88(screen).tap();
   await screen.getByTestId('transaction-delete').tap();
@@ -99,13 +109,13 @@ test('search and confirmed deletion', async ({ app, screen }) => {
 
 test('system deep links reach account, date and search', async ({ app, device, screen }) => {
   await launch(app, screen);
-  await openAppLink(device, screen, 'ledger://accounts?account=Assets%3ABank%3ADaily&currency=CNY');
+  await openAppLink(device, screen, 'ledger://accounts?account=Assets%3ABank%3ADaily&currency=CNY', screen.getByText('Assets:Bank:Daily').first());
   await expect(screen.getByText('Assets:Bank:Daily').first()).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByText('日常账户').first()).toBeVisible();
-  await openAppLink(device, screen, 'ledger://transactions?date=2026-08-28');
+  await openAppLink(device, screen, 'ledger://transactions?date=2026-08-28', row88(screen));
   await expect(row88(screen)).toBeVisible({ timeout: 5_000 });
   await expect(screen.getByTestId('transaction-row-82')).toHaveCount(0);
-  await openAppLink(device, screen, 'ledger://search?q=%E5%9F%8E%E5%B8%82');
+  await openAppLink(device, screen, 'ledger://search?q=%E5%9F%8E%E5%B8%82', searchField(screen));
   await expect(searchField(screen)).toBeVisible({ timeout: 5_000 });
   await expect(searchField(screen)).toHaveValue('城市');
   await expect(row88(screen)).toBeVisible({ timeout: 5_000 });
@@ -168,7 +178,7 @@ test('shared import inbox review cancellation keeps the file', async ({ device, 
     launchArguments: [...launchArguments('UICTContentSizeCategoryL'), '--safe-shared-import'],
   });
   await expect(overviewTitle(screen)).toBeVisible({ timeout: 15_000 });
-  await openAppLink(device, screen, 'ledger://imports');
+  await openAppLink(device, screen, 'ledger://imports', screen.getByTestId('shared-import-review-shared-preview.csv'));
   const item = screen.getByTestId('shared-import-review-shared-preview.csv');
   await expect(item).toBeVisible({ timeout: 5_000 });
   await item.tap();
@@ -229,7 +239,7 @@ test('import action surface', async ({ device, screen }) => {
   await expect(commit).toBeVisible({ timeout: 3_000 });
   await expect(commit).toBeEnabled();
   const box = (await commit.boundingBox())!;
-  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.x + box.width).toBeLessThanOrEqual((await device.viewport()).width);
 });
 
 test('account groups start collapsed and support search', async ({ app, screen }) => {

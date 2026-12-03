@@ -2,7 +2,10 @@
 import { expect } from 'e2e';
 import type { Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import { BUNDLE, launchArguments, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+import { dismissOpenInAlert, BUNDLE, launchArguments, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+
+// An alert an earlier test left up would block this file's launches.
+test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
 
 const date = (screen: Screen) => screen.getByTestId('navigation-time-range');
 // 支出环比 in 本期指标: one combined element whose label starts with its title.
@@ -54,7 +57,7 @@ test('accessibility overview still reaches date and transactions', async ({ devi
   const amount = (await screen.getByTestId('overview-monthly-net').boundingBox())!;
   expect(amount.x).toBeGreaterThanOrEqual(16);
   // Clear of both edges of the 390pt-wide simulator screen.
-  expect(amount.x + amount.width).toBeLessThanOrEqual(390 - 16);
+  expect(amount.x + amount.width).toBeLessThanOrEqual((await device.viewport()).width - 16);
   await date(screen).tap();
   await screen.getByRole('button', '取消').tap();
   await tapTab(screen, '流水');
@@ -74,7 +77,7 @@ test('privacy masks overview amounts and category percentages', async ({ app, sc
   await app.clearState();
 });
 
-test('flat navigation keeps search and overview reachable', async ({ app, screen }) => {
+test('flat navigation keeps search and overview reachable', { tags: ['smoke'] }, async ({ app, screen }) => {
   await app.open();
   await expect(date(screen)).toBeVisible({ timeout: 15_000 });
   await expect(screen.getByRole('tablist')).toBeVisible();
@@ -108,6 +111,9 @@ test('latest overview comparisons and management date scope', async ({ app, scre
   await expect(screen.getByText('支出 · 比较口径')).toBeVisible();
   await expect(screen.getByText('变化金额').first()).toBeVisible();
   await screen.getByRole('button', '完成').tap();
+  // The sheet is the app's only readable window while it closes; wait for it
+  // to go before tapping the tab bar, or the tap lands in its dismissal.
+  await expect(screen.getByText('支出 · 比较口径')).toHaveCount(0, { timeout: 4_000 });
   await tapTab(screen, '更多');
   await expect(screen.getByTestId('more-list')).toBeVisible();
   await expect(date(screen)).toBeHidden();

@@ -33,12 +33,14 @@ export async function tapTab(screen: Screen, name: string) {
 }
 
 /** Swipes until `locator` is on screen, at most `tries` times. */
-export async function swipeUntilVisible(screen: Screen, locator: Locator, direction: 'up' | 'down', tries = 4) {
-  // A drag along the middle of the screen: a direction-only swipe is too short
-  // to move some lists, and one that starts on a chart is taken by the chart.
+export async function swipeUntilVisible(screen: Screen, locator: Locator, direction: 'up' | 'down', tries = 4,
+  x: `${number}%` = '90%') {
+  // A long drag: a direction-only swipe is too short to move some lists. It
+  // runs near the right edge by default because one that starts on a chart is
+  // taken by the chart; a list with reorder handles there passes another `x`.
   const [from, to] = (direction === 'up' ? ['75%', '30%'] : ['30%', '75%']) as `${number}%`[];
   for (let i = 0; i < tries && !(await locator.isVisible()); i++) {
-    await screen.swipe({ from: { x: '90%', y: from }, to: { x: '90%', y: to }, duration: 250 });
+    await screen.swipe({ from: { x, y: from }, to: { x, y: to }, duration: 250 });
   }
 }
 
@@ -106,17 +108,44 @@ export const backButton = (screen: Screen): Locator =>
   screen.getByTestId('BackButton').or(screen.getByRole('button', '返回上一页'))
     .or(screen.getByRole('button', '返回')).first();
 
+/** The simulator's "在“Ledger”中打开？" alert, asked for a link the app did not open itself. */
+const openInAlert = (screen: Screen) => screen.getByRole('alert', /在“Ledger”中打开/);
+
 /**
- * Opens a `ledger://` link in the running app. The simulator asks
- * "在“Ledger”中打开？" for a link the app did not open itself; answer it.
+ * Opens a `ledger://` link in the running app and waits for `landed`, the
+ * page the link leads to. The simulator may ask "在“Ledger”中打开？" first,
+ * seconds after the link on a busy machine; it is answered whenever it shows.
+ * An alert left up survives relaunching the app and blocks every later test.
  */
-export async function openAppLink(device: { openLink(url: string): Promise<void> }, screen: Screen, url: string) {
+export async function openAppLink(device: { openLink(url: string): Promise<void> }, screen: Screen, url: string,
+  landed: Locator, timeout = 20_000) {
   await device.openLink(url);
-  const open = screen.getByRole('button', '打开');
-  const asked = await expect(open).toBeVisible({ timeout: 3_000 }).then(() => true, () => false);
-  if (asked) {
-    await open.tap();
-    await expect(open).toHaveCount(0);
+  const open = openInAlert(screen).getByRole('button', '打开');
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await open.isVisible()) await open.tap();
+    else if (await landed.isVisible()) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  await expect(landed).toBeVisible();
+}
+
+/**
+ * Cancels an "在“Ledger”中打开？" alert an earlier test left up: it outlives
+ * the app's relaunch. Every test file runs it before each test. With no
+ * session yet (the run's first launch) or no app running (an earlier test's
+ * app quit) there is nothing to read; the test's own launch follows, so pass
+ * rather than fail every later test for an earlier one's crash.
+ */
+export async function dismissOpenInAlert(screen: Screen) {
+  const alert = openInAlert(screen);
+  const shown = () => alert.isVisible().catch((error: unknown) => {
+    if (/No active session|is not running/.test(String(error))) return false;
+    throw error;
+  });
+  for (let i = 0; i < 3 && (await shown()); i++) {
+    await alert.getByRole('button', '取消').tap();
+    await expect(alert).toHaveCount(0, { timeout: 3_000 }).catch(() => undefined);
   }
 }
 
@@ -127,9 +156,11 @@ export async function openAppLink(device: { openLink(url: string): Promise<void>
  */
 export async function replaceText(field: Locator, text: string) {
   for (let i = 0; i < 3; i++) {
-    if (i > 0) await field.clear();
-    await field.fill(text);
-    if ((await field.inputValue()) === text) return;
+    if (i > 0) await field.clear().catch(() => undefined);
+    // fill checks what it typed and throws when a keystroke was lost, which a
+    // busy simulator does now and then; type it again instead.
+    const filled = await field.fill(text).then(() => true, () => false);
+    if (filled && (await field.inputValue()) === text) return;
   }
   await expect(field).toHaveValue(text);
 }

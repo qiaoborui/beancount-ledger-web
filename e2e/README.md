@@ -1,10 +1,17 @@
 # iOS e2e tests
 
 End-to-end tests of the iOS app with [e2e](https://github.com/e2e-inc/e2e)
-and its mobile engine (`@e2e-dev/mobile`), on an iPhone simulator. They are a
-trial alongside the XCUITest suite in `App/LedgerMobile/UITests/`, which stays
-the reference until this one has proven itself; CI runs neither on pull
-requests.
+and its mobile engine (`@e2e-dev/mobile`), on an iPhone simulator. They replaced the
+XCUITest classes listed below, which were deleted.
+
+CI's iOS e2e job runs them on the Mac runner. A pull request runs the test
+files it adds or changes, or every test when it changes a file they share
+(`tests/support.ts`, `tests/local.ts`, the config, the packages, `run-ios.sh`);
+`.github/scripts/e2e-select.sh` decides. A change to the app with no e2e
+change runs none, so add or update the test of the behaviour you change.
+Nightly and manual runs run every test; tests tagged `smoke` are the
+pre-release set (`npx e2e run --tag smoke`). On CI a failed test is retried
+once.
 
 | File | Ports | Ledger |
 |---|---|---|
@@ -17,7 +24,7 @@ requests.
 | `tests/local-surfaces.e2e.ts` | `TabMenuUITests`, `LocalSyncToolbarUITests`, `LocalOnlySurfaceUITests`, `ImportLayoutUITests` | local sandbox |
 | `tests/local-ledger.e2e.ts` | `LocalLedgerUITests` | local sandbox |
 
-Left in XCUITest: the iPad branches of these classes; the three
+Left in XCUITest (`App/LedgerMobile/UITests/`): the iPad branches of these classes; the three
 `LocalLedgerUITests` tests listed at the top of `tests/local-ledger.e2e.ts`
 (two cold-launch the app from a link, which e2e does without launch
 arguments, and one needs an iPad); and the screenshot classes
@@ -34,10 +41,13 @@ bash e2e/run-ios.sh tests/overview.e2e.ts   # one file
 bash e2e/run-ios.sh tests/overview.e2e.ts:42
 ```
 
-`run-ios.sh` builds the app for the newest iPhone simulator (Xcode's state is
-kept between runs), installs it afresh, installs the Node packages on first
-use, and runs `e2e run` with the arguments given. `E2E_IOS_APP` tests an app
-already built, `E2E_IOS_DEVICE` picks the simulator. The frameworks the app
+`run-ios.sh` builds the app for an iPhone 18 Pro simulator on the newest iOS
+runtime that has one (Xcode's state is kept between runs), installs it afresh,
+installs the Node packages on first use, and runs `e2e run` with the arguments
+given. The tests and CI's unit tests use that one model, so a layout that
+depends on the screen size behaves the same here and on CI; add the simulator
+in Xcode if it is missing. `E2E_IOS_APP` tests an app already built,
+`E2E_IOS_DEVICE` picks a simulator by UDID and `IOS_SIMULATOR_MODEL` by name. The frameworks the app
 links must be in `server/.build`; the script names the build script of a
 missing one.
 
@@ -74,7 +84,14 @@ every 150 ms instead of waiting for the app to go idle after each action.
   moves the button, and is lost; `tapUntil` in `tests/support.ts` taps until
   the change it should cause shows. A button under the keyboard takes the tap
   as a key: submit with `press('Enter')` or lower the keyboard first.
-- `ledger://` links: `openAppLink` answers the simulator's "在“Ledger”中打开？".
+- `ledger://` links: `openAppLink` waits for the page a link leads to and
+  answers the simulator's "在“Ledger”中打开？" whenever it shows, which can be
+  seconds late. Every file cancels one an earlier test left up before each
+  test. `run-ios.sh` uninstalls `com.qiaoborui.ledger.mobile`, another build
+  that would take the links.
+- Read sizes from `device.viewport()` and give gestures in percentages; the
+  simulator's model is fixed, but a number written for one screen still hides
+  what the test means.
 - Do not run these and XCUITest on the same simulator at once; both drive it.
 
 If a run fails with `Runner did not accept connection` or a device "owned by

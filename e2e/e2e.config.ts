@@ -22,4 +22,7 @@ export default {
   ],
   // One simulator: tests share it, and parallel clones were no faster on a laptop.
   workers: 1,
+  // CI's Mac is shared with the other iOS jobs; one retry there absorbs a
+  // tap lost to a slow frame. Locally a failure shows at once.
+  retries: process.env.CI ? 1 : 0,
 } satisfies E2EConfig;

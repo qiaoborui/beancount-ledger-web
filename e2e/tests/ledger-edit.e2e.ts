@@ -5,12 +5,16 @@
 import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import {
+import { dismissOpenInAlert,
   BUNDLE, backButton, launchArguments, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab, tapUntil,
 } from './support.ts';
 
+// An alert an earlier test left up would block this file's launches.
+test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
+
 type Device = {
   isKeyboardShown(): Promise<boolean>;
+  viewport(): Promise<{ width: number; height: number }>;
   openApp(app: string, options?: { relaunch?: boolean; launchArguments?: readonly string[] }): Promise<void>;
 };
 
@@ -67,7 +71,7 @@ async function revealAboveImportActions(screen: Screen, element: Locator) {
       if (box.y > safeTop && box.y + box.height < safeBottom) return;
       distance = Math.max(-150, Math.min(150, centre - (box.y + box.height / 2)));
     }
-    await screen.swipe({ from: { x: 375, y: centre }, to: { x: 375, y: centre + distance }, duration: 400 });
+    await screen.swipe({ from: { x: '96%', y: centre }, to: { x: '96%', y: centre + distance }, duration: 400 });
   }
   const box = (await element.boundingBox())!;
   expect(box.y).toBeGreaterThan(safeTop);
@@ -88,7 +92,7 @@ async function revealAboveEditorBar(device: Device, screen: Screen, element: Loc
     await expect.poll(() => device.isKeyboardShown(), { timeout: 2_000 }).toBe(false).catch(() => undefined);
   }
   const bar = screen.getByTestId('import-edit-save-next');
-  const safeBottom = ((await bar.isVisible()) ? (await bar.boundingBox())!.y : 844) - 12;
+  const safeBottom = ((await bar.isVisible()) ? (await bar.boundingBox())!.y : (await device.viewport()).height) - 12;
   for (let i = 0; i < 6; i++) {
     if (await element.isVisible()) {
       const box = (await element.boundingBox())!;
@@ -163,8 +167,10 @@ test('compact tab bar can add, reorder and open a destination', async ({ device,
   }
   expect(await top(accounts)).toBeLessThan(await top(transactions));
 
+  // Scroll down the middle: the reorder handles sit at the right edge, and a
+  // drag that starts on one moves a row instead of the list.
   const addIncomeExpense = screen.getByTestId('compact-tab-add-incomeExpense');
-  await swipeUntilVisible(screen, addIncomeExpense, 'up', 5);
+  await swipeUntilVisible(screen, addIncomeExpense, 'up', 5, '50%');
   await addIncomeExpense.tap();
   await expect(screen.getByText('已显示 3/3').first()).toBeVisible({ timeout: 3_000 });
   await screen.getByTestId('compact-tab-save').tap();
@@ -190,7 +196,7 @@ test('compact tab bar can add, reorder and open a destination', async ({ device,
   await screen.getByTestId('settings-compact-tabs').tap();
   await expect(screen.getByText('底部标签栏').first()).toBeVisible({ timeout: 5_000 });
   const reset = screen.getByTestId('compact-tab-reset');
-  await swipeUntilVisible(screen, reset, 'up', 5);
+  await swipeUntilVisible(screen, reset, 'up', 5, '50%');
   await reset.tap();
   await expect(screen.getByText('已显示 3/3').first()).toBeVisible({ timeout: 5_000 });
   await screen.getByTestId('compact-tab-save').tap();
@@ -206,10 +212,18 @@ test('import preview final row stays above the commit surface', async ({ device,
   await expect(screen.getByText('编辑交易').first()).toBeVisible({ timeout: 3_000 });
 });
 
-test('import preview selection and commit flow', async ({ device, screen }) => {
+/** The import preview of the safe import flow, with the given failures. */
+async function openImportPreview(device: Device, screen: Screen) {
   await launch(device, screen, ['--safe-import-flow', '--safe-import-block-index-baseline', '--safe-import-observe-commit',
     '--safe-import-fail-first-commit', '--safe-import-lose-success-response']);
   await openImports(screen);
+}
+
+const importCommit = (screen: Screen) => screen.getByTestId('import-commit');
+const importEdit = (screen: Screen) => screen.getByTestId('import-entry-edit-safe-import-1');
+
+test('import preview options, selection and batch tags', async ({ device, screen }) => {
+  await openImportPreview(device, screen);
 
   // Picking the file parses it straight away; channel options are under 解析选项.
   await screen.getByTestId('import-parse-options').tap();
@@ -221,7 +235,7 @@ test('import preview selection and commit flow', async ({ device, screen }) => {
   await screen.getByRole('button', '取消').first().tap();
   await expect(screen.getByTestId('import-provider-menu')).toHaveCount(0, { timeout: 3_000 });
 
-  const commit = screen.getByTestId('import-commit');
+  const commit = importCommit(screen);
   await expect(commit).toHaveAccessibleName('写入 2 条交易', { timeout: 3_000 });
   await expect(screen.getByTestId('import-preview-summary').first()).toBeAttached({ timeout: 3_000 });
   const toggle = screen.getByTestId('import-entry-toggle-safe-import-1');
@@ -249,7 +263,21 @@ test('import preview selection and commit flow', async ({ device, screen }) => {
   await expect(screen.getByText('批量修改')).toHaveCount(0, { timeout: 3_000 });
   await expect(screen.getByText('#dining #learning').first()).toBeVisible({ timeout: 3_000 });
 
-  const edit = screen.getByTestId('import-entry-edit-safe-import-1');
+  // The batch's tags join the entry's own.
+  const edit = importEdit(screen);
+  await revealAboveImportActions(screen, edit);
+  await edit.tap();
+  await expect(screen.getByText('编辑交易').first()).toBeVisible({ timeout: 3_000 });
+  const tags = screen.getByTestId('import-edit-tags');
+  await revealAboveEditorBar(device, screen, tags);
+  await expect(tags).toHaveValue('dining learning travel');
+});
+
+test('import preview edits are kept when the entry reopens', async ({ device, screen }) => {
+  await openImportPreview(device, screen);
+  await expect(importCommit(screen)).toHaveAccessibleName('写入 2 条交易', { timeout: 5_000 });
+
+  const edit = importEdit(screen);
   await revealAboveImportActions(screen, edit);
   await edit.tap();
   await expect(screen.getByText('编辑交易').first()).toBeVisible({ timeout: 3_000 });
@@ -265,7 +293,6 @@ test('import preview selection and commit flow', async ({ device, screen }) => {
   await replaceText(amount, '368.50');
   await keyboardDone.tap();
   await revealAboveEditorBar(device, screen, tags);
-  await expect(tags).toHaveValue('dining learning travel');
   await replaceText(tags, 'learning travel personal');
   await keyboardDone.tap();
   await expect(tags).toHaveValue('learning travel personal');
@@ -289,11 +316,29 @@ test('import preview selection and commit flow', async ({ device, screen }) => {
   await expect(screen.getByText('368.50 CNY').first()).toBeAttached();
   await screen.getByRole('button', '取消').first().tap();
   await expect(reviewTitle(screen)).toBeVisible({ timeout: 3_000 });
+});
+
+test('import commit keeps the edits after a failed write and confirms a lost response', async ({ device, screen }) => {
+  await openImportPreview(device, screen);
+  const commit = importCommit(screen);
+  await expect(commit).toHaveAccessibleName('写入 2 条交易', { timeout: 5_000 });
+  const edit = importEdit(screen);
+  await revealAboveImportActions(screen, edit);
+  await edit.tap();
+  await expect(screen.getByText('编辑交易').first()).toBeVisible({ timeout: 3_000 });
+  await replaceText(screen.getByTestId('import-edit-payee'), '新城市书房');
+  await screen.getByTestId('import-edit-keyboard-done').tap();
+  await screen.getByTestId('import-edit-save').tap();
+  await expect(screen.getByText('编辑交易')).toHaveCount(0, { timeout: 3_000 });
+  await expect(reviewTitle(screen)).toBeVisible({ timeout: 3_000 });
 
   await commit.tap();
   const confirmTitle = screen.getByText('确认写入账本？').first();
   await expect(confirmTitle).toBeVisible({ timeout: 3_000 });
-  const confirm = screen.getByRole('group', '确认写入账本？').getByRole('button', '写入 2 条交易');
+  // iOS reports a UIAlertController as `alert` on some simulator runtimes and
+  // as `group` on others; accept either so the same test runs on both.
+  const confirm = screen.getByRole('alert', '确认写入账本？').or(screen.getByRole('group', '确认写入账本？'))
+    .getByRole('button', '写入 2 条交易');
   await confirm.tap();
   // The first write fails: the button shows it is working, the entries lock,
   // then an error leaves the edits in place.
@@ -497,9 +542,12 @@ test('a time range refresh keeps the detail content visible', async ({ device, s
   await expect(screen.getByText('时间范围').first()).toBeVisible({ timeout: 3_000 });
   await screen.getByRole('tab', '本季度').tap();
   await screen.getByTestId('apply-time-range').tap();
-  // The page keeps its content while the new period loads.
-  const until = Date.now() + 1_000;
-  while (Date.now() < until) {
-    expect(await content.isVisible()).toBe(true);
-  }
+  // While the picker's sheet closes, iOS lists only the sheet's window, so the
+  // page below cannot be read (XCUITest's `exists` saw both windows). Wait for
+  // the new period, then check the page came back with its report instead of a
+  // loading placeholder: `load` keeps the cached report while it refetches.
+  await expect(screen.getByRole('button', /^选择时间范围，当前为2026年第3季度/).first())
+    .toBeVisible({ timeout: 4_000 });
+  await expect(content).toBeVisible({ timeout: 3_000 });
+  await expect(screen.getByText(/^正在整理收支分析数据$/)).toHaveCount(0);
 });

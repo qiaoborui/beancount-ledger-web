@@ -30,9 +30,6 @@ export const relaunch = (device: Device, launch: LocalLaunch) =>
 
 /** From the setup conversation of a fresh sandbox, opens its menu. */
 export async function revealLedgerSetupMenu(screen: Screen) {
-  // A failed run can leave the simulator's "open in Ledger" alert up.
-  const leftover = screen.getByRole('alert', /在“Ledger”中打开/);
-  if (await leftover.isVisible()) await screen.getByRole('button', '取消').first().tap();
   const more = screen.getByTestId('ledger-setup-more');
   await expect(more.or(screen.getByTestId('local-ledger-create')).first()).toBeVisible({ timeout: 15_000 });
   const create = screen.getByTestId('local-ledger-create');

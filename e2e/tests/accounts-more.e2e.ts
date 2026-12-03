@@ -2,7 +2,10 @@
 import { expect } from 'e2e';
 import type { Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import { BUNDLE, assertDateHeader, dismissSheet, launchArguments, swipeUntilVisible, tabLocator, tapMenuItem, tapTab } from './support.ts';
+import { dismissOpenInAlert, BUNDLE, assertDateHeader, dismissSheet, launchArguments, swipeUntilVisible, tabLocator, tapMenuItem, tapTab } from './support.ts';
+
+// An alert an earlier test left up would block this file's launches.
+test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
 
 test('accounts and more navigation', async ({ app, screen }) => {
   await app.open();
@@ -43,7 +46,7 @@ test('accounts and more navigation', async ({ app, screen }) => {
   await expect(searchField(screen)).toBeVisible();
 });
 
-test('accessibility keeps account filters and more reachable', async ({ device, screen }) => {
+test('accessibility keeps account filters and more reachable', { tags: ['smoke'] }, async ({ device, screen }) => {
   await device.openApp(BUNDLE, { relaunch: true, launchArguments: launchArguments('UICTContentSizeCategoryAccessibilityXXXL') });
   await expect(tabLocator(screen, '账户')).toBeVisible({ timeout: 15_000 });
   await tapTab(screen, '账户');
