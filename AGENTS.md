@@ -261,6 +261,10 @@ Other rules:
   rollback behavior intact.
 - Sensitive values must remain hidden until password or passkey unlock paths
   allow access.
+- The iOS app ships in Simplified Chinese and English. After adding or changing
+  UI strings, run `bash scripts/sync-ios-strings.sh` (command-line builds do
+  not update `Localizable.xcstrings`) and add the English for every string it
+  lists.
 - For UI work, follow the existing mobile-first product patterns in
   `web/src/components/ledger/` before adding new abstractions.
 - Keep changes narrowly scoped to the requested behavior.
