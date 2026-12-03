@@ -1,4 +1,5 @@
-// 内置模型: with the App's relay the assistant needs no API key. A stand-in
+// 内置模型: with the App's relay the assistant needs no API key, only the
+// user's consent to send the conversation. A stand-in
 // relay runs in this process on the Mac, which the simulator reaches at
 // 127.0.0.1; the debug build is pointed at it with LEDGER_TEST_AI_RELAY_URL.
 // It answers /v1/session with a token and streams one reply, so the test
@@ -59,13 +60,19 @@ test('AI 开账 runs on the built-in model with no API key', async ({ device, sc
   const relay = await startRelay();
   try {
     await openLocal(device, {
-      env: { LEDGER_TEST_AI_RELAY_URL: relay.url },
+      env: { LEDGER_TEST_AI_RELAY_URL: relay.url, LEDGER_TEST_ASK_AI_CONSENT: '1' },
       args: ['-ledger.agent.model-choice', choiceArgument({ provider: 'builtin', model: 'deepseek-flash' })],
     });
 
     await screen.getByTestId('local-ledger-open-ai-onboarding').tap();
-    // No 接上模型 card: the conversation starts at once and its first answer
-    // came through the relay.
+    // No 接上模型 card; first the consent, naming who receives the
+    // conversation (App Review 5.1.2(i)), and nothing is sent before it.
+    await expect(screen.getByTestId('ai-consent')).toBeVisible({ timeout: 15_000 });
+    await expect(screen.getByTestId('ai-onboarding-setup-model')).not.toBeVisible();
+    expect(relay.seen.chats).toHaveLength(0);
+    await screen.getByTestId('ai-consent-agree').tap();
+    // Agreeing starts the conversation; its first answer came through the
+    // relay.
     await expect(screen.getByText(REPLY)).toBeVisible({ timeout: 30_000 });
     await expect(screen.getByTestId('ai-onboarding-setup-model')).not.toBeVisible();
     expect(relay.seen.sessions).toBeGreaterThanOrEqual(1);

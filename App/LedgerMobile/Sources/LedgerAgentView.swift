@@ -277,6 +277,11 @@ private struct LedgerAgentChatScreen: View {
         Group {
             if settings.isReady {
                 chat
+            } else if settings.isConfigured {
+                ScrollView {
+                    LedgerAIConsentView { settingsModelOnly = true; settingsPresented = true }
+                        .padding(.top, 24)
+                }
             } else {
                 LedgerAgentIntro { settingsPresented = true }
             }
