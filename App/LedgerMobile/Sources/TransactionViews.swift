@@ -2403,6 +2403,14 @@ private struct TransactionTagEditorSheet: View {
                         .balancedMono(size: 15)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        // Tags are letters, digits, - and _ only; a pinyin
+                        // keyboard would only compose text they cannot hold.
+                        .keyboardType(.asciiCapable)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            guard !applying, !typedTags.isEmpty else { return }
+                            Task { await apply() }
+                        }
                         .foregroundStyle(BalancedPalette.ink)
                         .padding(.vertical, 10)
                         .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
@@ -2414,22 +2422,28 @@ private struct TransactionTagEditorSheet: View {
                             .foregroundStyle(BalancedPalette.expense)
                             .padding(.top, 8)
                     }
-
-                    HStack(spacing: 12) {
-                        Button("取消") { dismiss() }
-                            .buttonStyle(.balanced(.quiet))
-                            .disabled(applying)
-                        Button(applying ? "正在验证标签" : "应用 \(typedTags.count) 个标签") {
-                            Task { await apply() }
-                        }
-                        .buttonStyle(.balanced(.primary, disabled: applying || typedTags.isEmpty))
-                        .disabled(applying || typedTags.isEmpty)
-                        .accessibilityIdentifier("transaction-bulk-tag-apply")
-                    }
-                    .padding(.top, 24)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
+            }
+            // Pinned under the content and above the keyboard: inside the
+            // scroll view the keyboard covered 应用, and a tap there typed a
+            // letter into the tag instead.
+            .safeAreaInset(edge: .bottom) {
+                HStack(spacing: 12) {
+                    Button("取消") { dismiss() }
+                        .buttonStyle(.balanced(.quiet))
+                        .disabled(applying)
+                    Button(applying ? "正在验证标签" : "应用 \(typedTags.count) 个标签") {
+                        Task { await apply() }
+                    }
+                    .buttonStyle(.balanced(.primary, disabled: applying || typedTags.isEmpty))
+                    .disabled(applying || typedTags.isEmpty)
+                    .accessibilityIdentifier("transaction-bulk-tag-apply")
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(BalancedPalette.page)
             }
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
