@@ -44,6 +44,10 @@ targets:
     sources:
       - Sources
       - Resources
+      # 示例账本: the sample ledger the welcome page opens (made-up data).
+      - path: ../../examples/preview-ledger
+        type: folder
+        buildPhase: resources
       # The built-in Linux engine's licences, from scripts/build-linux-ios.sh.
       # The root filesystem is not bundled: the user downloads it on request
       # (LedgerLinuxMachine.download). Optional so the widget scheme, which
