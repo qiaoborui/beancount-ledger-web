@@ -2750,6 +2750,12 @@ private struct LedgerAgentListHost: View, Equatable {
         GeometryReader { proxy in
             LedgerAgentMessageList(rows: rows, insets: proxy.safeAreaInsets, running: running,
                                    model: model, onTap: onTap)
+                // The list draws to the top and bottom edges itself, but its
+                // sides keep to the safe area: on iPad the split view's
+                // sidebar floats over the page and only the safe area keeps
+                // the rows clear of it.
+                .padding(.leading, proxy.safeAreaInsets.leading)
+                .padding(.trailing, proxy.safeAreaInsets.trailing)
                 .ignoresSafeArea()
         }
     }

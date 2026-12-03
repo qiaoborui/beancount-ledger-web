@@ -1,10 +1,15 @@
 // App Store screenshots of the sample ledger in one language, taken only when
 // STORE_SHOTS_DIR is set; otherwise (CI, nightly) the test does nothing.
 //
-//   U=<6.9-inch iPhone simulator UDID>
+//   U=<6.9-inch iPhone or 13-inch iPad simulator UDID>
 //   xcrun simctl status_bar $U override --time 9:41 --batteryState charged --batteryLevel 100 \
 //     --wifiBars 3 --cellularBars 4
 //   E2E_IOS_DEVICE=$U STORE_LANG=en STORE_SHOTS_DIR=$PWD/shots bash e2e/run-ios.sh tests/store-screenshots.e2e.ts
+//
+// The status bar's date follows the simulator's own language, so set it to
+// the screenshots' language first (then reboot the simulator):
+//   xcrun simctl spawn $U defaults write -g AppleLanguages -array en
+// An iPad is shot in landscape.
 //
 // The assistant's answer comes from a stand-in relay in this process, so no
 // model or key is needed.
@@ -58,15 +63,24 @@ test(`store screenshots (${lang})`, async ({ device, screen }) => {
   await device.openApp(BUNDLE, { relaunch: true, launchArguments: ['--local-ui-testing', ...locale, '-ledger.agent.model-choice', choice,
     '-ledger.agent.assists', 'NO',
     '--env', `LEDGER_LOCAL_TEST_ID=${randomUUID().toUpperCase()}`, '--env', `LEDGER_TEST_AI_RELAY_URL=${relay}`] });
+  // On an iPad, landscape: the sidebar stands beside the page instead of
+  // covering it as it does in portrait.
+  const viewport = await device.viewport();
+  const tablet = Math.min(viewport.width, viewport.height) >= 700;
+  if (tablet) await device.setOrientation('landscape-left');
   await new Promise((r) => setTimeout(r, 2000));
   await dismissAlert(3_000);
   shot('01-welcome');
   await screen.getByTestId('local-ledger-open-sample').tap();
   await new Promise((r) => setTimeout(r, 4000));
   shot('02-overview');
-  await tapTab(screen, T.tx); await new Promise((r) => setTimeout(r, 2500)); shot('03-transactions');
-  await tapTab(screen, T.accounts); await new Promise((r) => setTimeout(r, 2500)); shot('04-accounts');
-  await tapTab(screen, T.assistant);
+  // iPhone: the tab bar; iPad: the sidebar, whose rows are sidebar-<page>.
+  const sidebar = await screen.getByTestId('ledger-sidebar').isVisible();
+  const go = async (tab: string, page: string) =>
+    sidebar ? screen.getByTestId(`sidebar-${page}`).tap() : tapTab(screen, tab);
+  await go(T.tx, 'transactions'); await new Promise((r) => setTimeout(r, 2500)); shot('03-transactions');
+  await go(T.accounts, 'accounts'); await new Promise((r) => setTimeout(r, 2500)); shot('04-accounts');
+  await go(T.assistant, 'agent');
   const suggestion = screen.getByRole('button', T.question).first();
   await expect(suggestion).toBeVisible({ timeout: 15_000 });
   await suggestion.tap();
@@ -74,5 +88,6 @@ test(`store screenshots (${lang})`, async ({ device, screen }) => {
   await dismissAlert(8_000);
   await new Promise((r) => setTimeout(r, 4000));
   shot('05-assistant');
+  if (tablet) await device.setOrientation('portrait');
   server.close();
 });
