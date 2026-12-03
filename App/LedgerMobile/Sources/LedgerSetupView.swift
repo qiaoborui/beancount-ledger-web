@@ -144,7 +144,7 @@ struct LedgerSetupView: View {
         case nil: ""
         case .scratch: String(localized: "新建账本")
         case .git: String(localized: "接入 Git 账本")
-        case .other: String(localized: "其他方式")
+        case .other: String(localized: "已有账本")
         }
     }
 
@@ -214,10 +214,12 @@ struct LedgerSetupView: View {
                 pathCard(.scratch, title: String(localized: "从零新建一本"),
                          detail: String(localized: "聊几句，按你用的卡、钱包和习惯搭好"), symbol: "plus", prominent: true)
                     .accessibilityIdentifier("local-ledger-open-ai-onboarding")
-                pathCard(.git, title: String(localized: "接入已有的 Git 账本"),
-                         detail: String(localized: "GitHub、Gitea 等仓库里的 Beancount 账本"),
-                         symbol: "arrow.triangle.branch", prominent: false)
-                    .accessibilityIdentifier("local-ledger-add-git")
+                // Everyone who already keeps a Beancount ledger, wherever it
+                // is: Git, iCloud, a folder, a backup.
+                pathCard(.other, title: String(localized: "我已有账本"),
+                         detail: String(localized: "Git、iCloud、文件夹或备份"),
+                         symbol: "tray.and.arrow.down", prominent: false)
+                    .accessibilityIdentifier("local-ledger-have-ledger")
             }
             .padding(.top, 24)
 
@@ -230,12 +232,6 @@ struct LedgerSetupView: View {
             .disabled(busy || Self.sampleLedger == nil)
             .padding(.top, 10)
             .accessibilityIdentifier("local-ledger-open-sample")
-            HStack(spacing: 6) {
-                chip(String(localized: "iCloud 里的账本")) { iCloudJoinPresented = true }
-                chip(String(localized: "本机文件夹")) { folderImportPresented = true }
-                chip(String(localized: "从备份恢复")) { importer = .backup }
-            }
-            .padding(.top, 14)
 
             Text("账本只存放在这台设备上。确认之前，不会创建或写入任何文件。")
                 .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
@@ -295,19 +291,6 @@ struct LedgerSetupView: View {
             .background(prominent ? BalancedPalette.ink : BalancedPalette.sunken,
                         in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
-    }
-
-    private func chip(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.ink)
-                .lineLimit(1)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 34)
-                .overlay(Capsule().stroke(BalancedPalette.ruleStrong, lineWidth: 0.5))
-                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(busy)
@@ -519,6 +502,10 @@ struct LedgerSetupView: View {
 
     private var otherCard: some View {
         VStack(alignment: .leading, spacing: 6) {
+            otherRow(String(localized: "Git 仓库"), String(localized: "GitHub、Gitea 等仓库里的 Beancount 账本"), "arrow.triangle.branch") {
+                switchTo(.git, said: String(localized: "Git 仓库"))
+            }
+            .accessibilityIdentifier("local-ledger-add-git")
             otherRow(String(localized: "iCloud 里的账本"), String(localized: "另一台设备已开启 iCloud 同步的账本"), "icloud") { iCloudJoinPresented = true }
             otherRow(String(localized: "本机文件夹"), String(localized: "已有 .bean 文件，直接接管"), "folder") { folderImportPresented = true }
             otherRow(String(localized: "从备份恢复"), String(localized: "选择 .ledgerbackup 文件"), "clock.arrow.circlepath") { importer = .backup }
@@ -1074,14 +1061,14 @@ struct LedgerSetupView: View {
         session.dismissError()
         lines = [Line(fromUser: true, text: said)]
         path = way
-        lines.append(Line(fromUser: false, text: Self.opening(for: way, modelReady: settings.isReady)))
+        lines.append(Line(fromUser: false, text: Self.opening(for: way, modelReady: settings.isConfigured)))
         if way == .scratch, settings.isReady { conversation.start(saying: said == Self.scratchTitle ? nil : said) }
     }
 
     /// Moves from the file ways to another way the user named in words.
     private func switchTo(_ way: LedgerSetupPath, said: String) {
         path = way
-        lines.append(Line(fromUser: false, text: Self.opening(for: way, modelReady: settings.isReady)))
+        lines.append(Line(fromUser: false, text: Self.opening(for: way, modelReady: settings.isConfigured)))
         if way == .scratch {
             firstWords = said
             if settings.isReady { conversation.start(saying: said) }
@@ -1096,7 +1083,7 @@ struct LedgerSetupView: View {
         case .git:
             String(localized: "好。把仓库地址发给我，或者直接填在下面。私有仓库还需要一个访问令牌，它只存进钥匙串，不会出现在对话里。")
         case .other:
-            String(localized: "可以从这几种方式里选：")
+            String(localized: "账本在哪里？选一种：")
         case .scratch:
             modelReady
                 ? String(localized: "好，我们从零开始。")

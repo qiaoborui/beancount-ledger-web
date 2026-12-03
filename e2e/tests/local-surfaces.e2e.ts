@@ -113,8 +113,9 @@ test('local privacy switch persists and updates lock controls', async ({ device,
 
 test('local settings and imports expose device features', async ({ device, screen }) => {
   await openLocal(device);
-  // With no ledger the app opens on the setup conversation; Git is one of its
-  // ways in and the file based ways are in its menu.
+  // With no ledger the app opens on the setup conversation; Git is one of the
+  // ways in under 我已有账本, and the file based ways are in its menu too.
+  await screen.getByTestId('local-ledger-have-ledger').tap();
   await expect(screen.getByTestId('local-ledger-add-git')).toBeVisible({ timeout: 15_000 });
   await screen.getByTestId('ledger-setup-more').tap();
   await expect(screen.getByTestId('local-ledger-create')).toBeVisible();
