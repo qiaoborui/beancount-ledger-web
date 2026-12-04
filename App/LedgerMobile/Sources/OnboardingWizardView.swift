@@ -29,16 +29,18 @@ struct OnboardingWizardView: View {
         var isLiability: Bool
     }
 
+    // Only the two wallets most bills come from start checked. Cards, 余额宝 and
+    // the rest are created from the import page when a bill first uses them.
     @State private var accountDrafts: [AccountDraft] = [
         // 移动支付
         AccountDraft(id: "wechat_lq", name: String(localized: "微信零钱"), account: "Assets:Wallet:WeChat:LingQian", icon: "message.fill", category: .wallet, isSelected: true, initialBalance: "", isLiability: false),
         AccountDraft(id: "alipay_bal", name: String(localized: "支付宝余额"), account: "Assets:Wallet:Alipay:Balance", icon: "creditcard.and.123", category: .wallet, isSelected: true, initialBalance: "", isLiability: false),
-        AccountDraft(id: "alipay_yeb", name: String(localized: "余额宝"), account: "Assets:Wallet:Alipay:YuEBao", icon: "chart.line.uptrend.xyaxis", category: .wallet, isSelected: true, initialBalance: "", isLiability: false),
+        AccountDraft(id: "alipay_yeb", name: String(localized: "余额宝"), account: "Assets:Wallet:Alipay:YuEBao", icon: "chart.line.uptrend.xyaxis", category: .wallet, isSelected: false, initialBalance: "", isLiability: false),
         AccountDraft(id: "wechat_lqt", name: String(localized: "微信零钱通"), account: "Assets:Wallet:WeChat:LingQianTong", icon: "arrow.triangle.swap", category: .wallet, isSelected: false, initialBalance: "", isLiability: false),
         AccountDraft(id: "wallet_unionpay", name: String(localized: "云闪付"), account: "Assets:Wallet:UnionPay", icon: "creditcard", category: .wallet, isSelected: false, initialBalance: "", isLiability: false),
 
         // 银行储蓄卡
-        AccountDraft(id: "bank_cmb", name: String(localized: "招商银行储蓄卡"), account: "Assets:Bank:CMB", icon: "building.columns", category: .bank, isSelected: true, initialBalance: "", isLiability: false),
+        AccountDraft(id: "bank_cmb", name: String(localized: "招商银行储蓄卡"), account: "Assets:Bank:CMB", icon: "building.columns", category: .bank, isSelected: false, initialBalance: "", isLiability: false),
         AccountDraft(id: "bank_icbc", name: String(localized: "工商银行储蓄卡"), account: "Assets:Bank:ICBC", icon: "building.columns", category: .bank, isSelected: false, initialBalance: "", isLiability: false),
         AccountDraft(id: "bank_ccb", name: String(localized: "建设银行储蓄卡"), account: "Assets:Bank:CCB", icon: "building.columns", category: .bank, isSelected: false, initialBalance: "", isLiability: false),
         AccountDraft(id: "bank_boc", name: String(localized: "中国银行储蓄卡"), account: "Assets:Bank:BOC", icon: "building.columns", category: .bank, isSelected: false, initialBalance: "", isLiability: false),
@@ -54,7 +56,7 @@ struct OnboardingWizardView: View {
         AccountDraft(id: "credit_meituan", name: String(localized: "美团月付"), account: "Liabilities:CreditCard:MeituanYuefu", icon: "fork.knife", category: .credit, isSelected: false, initialBalance: "", isLiability: true),
 
         // 现金
-        AccountDraft(id: "cash_cny", name: String(localized: "人民币现金"), account: "Assets:Cash:CNY", icon: "banknote", category: .cash, isSelected: true, initialBalance: "", isLiability: false)
+        AccountDraft(id: "cash_cny", name: String(localized: "人民币现金"), account: "Assets:Cash:CNY", icon: "banknote", category: .cash, isSelected: false, initialBalance: "", isLiability: false)
     ]
 
     // ── 分类选择状态（基于全面预设字典动态初始化）──

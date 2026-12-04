@@ -939,8 +939,11 @@ actor LocalLedgerRepository: LedgerRepository {
             operations: bodies.map { ("/api/ledger/append", $0) })
     }
 
-    func prepareImport(_ request: LedgerImportCommitRequest) async throws -> PreparedBookkeepingChange {
-        if LedgerCSVImportParser.isDeviceImportID(request.importID) { return try await prepareDeviceImport(request) }
+    func prepareImport(_ request: LedgerImportCommitRequest,
+                       additions: ImportAdditions = .init()) async throws -> PreparedBookkeepingChange {
+        if LedgerCSVImportParser.isDeviceImportID(request.importID) {
+            return try await prepareDeviceImport(request, additions: additions)
+        }
         guard let expected = importRevisionIDs[request.importID], let date = importPreviewDates[request.importID],
               Date().timeIntervalSince(date) < LocalLedgerWorkspace.importPreviewRetention else {
             throw LocalLedgerError.previewRequired
@@ -948,13 +951,21 @@ actor LocalLedgerRepository: LedgerRepository {
         // Archive-only imports deliberately have no transaction records.
         if !request.entries.isEmpty { try BookkeepingDraft.imported(request.entries).validate() }
         return try await prepare(draftRevision: UUID(), expected: expected,
-            operations: [("/api/ledger/imports/commit", try json(request))], importID: request.importID)
+            operations: try openingOperations(additions) + [("/api/ledger/imports/commit", try json(request))],
+            importID: request.importID, additions: additions)
+    }
+
+    /// The accounts an import opens go first, so the entries that follow book
+    /// to accounts the staged ledger already has.
+    private func openingOperations(_ additions: ImportAdditions) throws -> [(String, BQLCell)] {
+        try additions.openings.map { ("/api/ledger/accounts", try json($0)) }
     }
 
     /// A device-parsed import: the chosen entries are appended like manual
     /// records and the original bill is archived under its channel, in one
     /// validated change.
-    private func prepareDeviceImport(_ request: LedgerImportCommitRequest) async throws -> PreparedBookkeepingChange {
+    private func prepareDeviceImport(_ request: LedgerImportCommitRequest,
+                                     additions: ImportAdditions = .init()) async throws -> PreparedBookkeepingChange {
         guard let pending = deviceImports[request.importID], let expected = importRevisionIDs[request.importID],
               let date = importPreviewDates[request.importID],
               Date().timeIntervalSince(date) < LocalLedgerWorkspace.importPreviewRetention else {
@@ -971,8 +982,9 @@ actor LocalLedgerRepository: LedgerRepository {
         if let document { summary["documentFile"] = document }
         let result = LocalLedgerResponse(result: try JSONSerialization.data(withJSONObject: summary))
         return try await prepare(draftRevision: UUID(), expected: expected,
-            operations: records.map { ("/api/ledger/append", $0) }, importID: request.importID,
-            archive: document.map { ($0, pending.file.data) }, deviceResult: result)
+            operations: try openingOperations(additions) + records.map { ("/api/ledger/append", $0) },
+            importID: request.importID, archive: document.map { ($0, pending.file.data) }, deviceResult: result,
+            additions: additions)
     }
 
     func prepareBeanTransactions(_ text: String) async throws -> PreparedBookkeepingChange {
@@ -1007,7 +1019,8 @@ actor LocalLedgerRepository: LedgerRepository {
 
     private func prepare(draftRevision: UUID, expected: UUID, operations: [(String, BQLCell)],
                          importID: String? = nil, archive: (path: String, data: Data)? = nil,
-                         deviceResult: LocalLedgerResponse? = nil) async throws -> PreparedBookkeepingChange {
+                         deviceResult: LocalLedgerResponse? = nil,
+                         additions: ImportAdditions = .init()) async throws -> PreparedBookkeepingChange {
         let engine = engine, validator = validator, entrypoint = descriptor.entrypoint
         let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path
         let box = ResultBox()
@@ -1018,9 +1031,11 @@ actor LocalLedgerRepository: LedgerRepository {
             for (path, body) in operations {
                 let data = try await engine.response(.init(workspaceRoot: root.path, runtimeRoot: runtimeRoot,
                     entrypoint: entrypoint, method: "POST", path: path, body: body, staging: true))
-                if decodesImportResult { _ = try data.decode(LedgerImportCommitResult.self) }
+                // Only the import commit answers with an import result; the
+                // accounts opened before it answer like any other write.
+                if decodesImportResult, path == "/api/ledger/imports/commit" { _ = try data.decode(LedgerImportCommitResult.self) }
                 else { _ = try data.decode(BQLCell.self) }
-                await box.set(data)
+                if path != "/api/ledger/accounts" { await box.set(data) }
             }
             if let archive {
                 let target = root.appendingPathComponent(archive.path)
@@ -1029,6 +1044,7 @@ actor LocalLedgerRepository: LedgerRepository {
                 try archive.data.write(to: target, options: .withoutOverwriting)
             }
             if let deviceResult { await box.set(deviceResult) }
+            try Self.rememberRules(additions, in: root)
         }, validator: { root in try await validator(root, entrypoint) })
         let preview = PreparedBookkeepingChange(id: UUID(), ledgerID: descriptor.id,
             draftRevision: draftRevision, files: files, createdAt: Date())
@@ -1037,6 +1053,19 @@ actor LocalLedgerRepository: LedgerRepository {
         if preparedOperations.count >= 4 { preparedOperations.removeAll() }
         preparedOperations[preview.id] = .init(preview: preview, importID: importID, result: await box.data)
         return preview
+    }
+
+    /// Appends the remembered payment-method rules to the channel's
+    /// configuration. A ledger without that file is left alone: the converter
+    /// then uses the accounts the ledger has, and a file made here would need
+    /// defaults this import cannot know.
+    private static func rememberRules(_ additions: ImportAdditions, in root: URL) throws {
+        guard !additions.rules.isEmpty, let path = additions.configPath, let section = additions.configSection else { return }
+        let file = root.appendingPathComponent(path)
+        guard let data = try? Data(contentsOf: file), let content = String(data: data, encoding: .utf8),
+              let updated = ImportConfigRules.appending(additions.rules, section: section, to: content),
+              updated != content else { return }
+        try Data(updated.utf8).write(to: file, options: .atomic)
     }
 
     func discardPrepared(_ preview: PreparedBookkeepingChange) async {

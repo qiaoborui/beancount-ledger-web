@@ -21,6 +21,14 @@ struct NativeImportFlowView: View {
     @State private var bulkTagInput = ""
     @State private var bulkCategory = ""
     @State private var bulkFunding = ""
+    /// Display names of the accounts the person chose to create from the
+    /// payment-method list; they are opened only when the import is written.
+    @State private var fundingAliases: [String: String] = [:]
+    /// Payment methods the person mapped by hand, remembered with the import.
+    @State private var fundingMappings: [String: String] = [:]
+    @State private var rememberFundingMappings = true
+    @State private var fundingPickerMethod: String?
+    @State private var fundingPick = ""
     @State private var batchSheetPresented = false
     @State private var parseOptionsPresented = false
     @State private var parseOptionsApplied = false
@@ -563,6 +571,125 @@ struct NativeImportFlowView: View {
         return account.split(separator: ":").last.map(String.init) ?? account
     }
 
+    // MARK: 付款账户
+
+    /// The ledger's accounts that are open: the ones an import can book to
+    /// without creating anything.
+    private var openAccountSet: Set<String> {
+        Set((session.ledger?.accounts ?? []).filter(\.active).map(\.account))
+    }
+
+    /// Where each payment method in the bill books to. Wallets and cards the
+    /// ledger does not have are created here, with the import, instead of
+    /// being opened before any bill needs them.
+    @ViewBuilder
+    private func fundingSection(_ preview: LedgerImportPreview) -> some View {
+        let open = openAccountSet
+        let groups = ImportFundingMapping.groups(reviewedEntries)
+            .filter { $0.entryIDs.contains(where: includedEntryIDs.contains) }
+        if groups.contains(where: { ImportFundingMapping.needsAttention($0, open: open) }) || groups.count > 1 {
+            Section {
+                ForEach(groups) { group in fundingRow(group, provider: preview.provider, open: open) }
+                if canRememberFunding(preview), groups.contains(where: { !$0.method.isEmpty }) {
+                    Toggle("记住这些对应关系", isOn: $rememberFundingMappings)
+                        .balancedFont(size: 14.5)
+                        .accessibilityIdentifier("import-funding-remember")
+                }
+            } header: {
+                TerminalSectionLabel(text: String(localized: "付款账户")).listRowBackground(BalancedPalette.page)
+            } footer: {
+                Text("新建的账户在你写入账单时才会开立，放弃导入不会留下空账户。")
+                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+            }
+        }
+    }
+
+    private func canRememberFunding(_ preview: LedgerImportPreview) -> Bool {
+        guard session.localRepository != nil,
+              let kind = LedgerImportChannelRegistry.current.enabledChannel(preview.provider)?.setup?.template?.kind else { return false }
+        return kind == .alipay || kind == .wechat
+    }
+
+    private func fundingRow(_ group: ImportFundingGroup, provider: String, open: Set<String>) -> some View {
+        let attention = ImportFundingMapping.needsAttention(group, open: open)
+        let suggestion = ImportFundingMapping.suggestion(forMethod: group.method, provider: provider)
+        let existing = suggestion.flatMap { ImportFundingMapping.existingAccount(for: $0, open: open) }
+        let methodTitle = group.method.isEmpty ? String(localized: "未标注付款方式") : group.method
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(methodTitle).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                Text(fundingDetail(group, open: open))
+                    .balancedFont(size: 12.5)
+                    .foregroundStyle(attention ? BalancedPalette.secondary : BalancedPalette.meta)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            Menu {
+                if let suggestion, existing == nil {
+                    Button("新建「\(suggestion.alias)」") {
+                        chooseFunding(suggestion.account, alias: suggestion.alias, for: group)
+                    }
+                }
+                if let existing, existing != group.account {
+                    Button("使用「\(friendlyAccountLabel(existing))」") { chooseFunding(existing, alias: nil, for: group) }
+                }
+                Button("选择已有账户…") { fundingPickerMethod = group.method }
+            } label: {
+                Text(attention ? "指定" : "更改")
+                    .balancedFont(size: 14, weight: attention ? .semibold : .regular)
+                    .foregroundStyle(attention ? BalancedPalette.ink : BalancedPalette.meta)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("import-funding-menu-\(group.method)")
+        }
+        .frame(minHeight: 52)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("import-funding-row-\(group.method)")
+    }
+
+    private func fundingDetail(_ group: ImportFundingGroup, open: Set<String>) -> String {
+        let account = group.account
+        let label: String
+        if ImportReviewQueue.isMissingAccount(account) {
+            label = String(localized: "待指定账户")
+        } else if open.contains(account) {
+            label = friendlyAccountLabel(account)
+        } else {
+            let name = fundingAliases[account] ?? account.split(separator: ":").last.map(String.init) ?? account
+            label = String(localized: "\(name)（将新建）")
+        }
+        return String(localized: "\(group.count) 笔 · \(label)")
+    }
+
+    /// Books every entry of the group to `account`, creating it with the
+    /// import when the ledger lacks it.
+    private func chooseFunding(_ account: String, alias: String?, for group: ImportFundingGroup) {
+        if let alias { fundingAliases[account] = alias }
+        let result = ImportFundingMapping.applying(account: account, to: group, entries: reviewedEntries)
+        reviewedEntries = result.entries
+        if !group.method.isEmpty { fundingMappings[group.method] = account }
+        errorMessage = result.skipped == 0 ? nil
+            : String(localized: "\(result.skipped) 笔包含复杂分录，付款账户没有修改，请逐笔编辑。")
+        editedEntryStatus = String(localized: "已为 \(group.count - result.skipped) 笔交易设置付款账户")
+        editSaveFeedback &+= 1
+        persistDraft()
+    }
+
+    /// What this import writes besides its entries: the accounts it opens and
+    /// the payment-method rules it remembers.
+    private func fundingAdditions(preview: LedgerImportPreview, written: [LedgerImportEntry]) -> ImportAdditions {
+        var additions = ImportAdditions(openings: ImportFundingMapping.openings(
+            written: written, open: openAccountSet, aliases: fundingAliases))
+        if rememberFundingMappings, canRememberFunding(preview),
+           let template = LedgerImportChannelRegistry.current.enabledChannel(preview.provider)?.setup?.template {
+            additions.rules = ImportFundingMapping.remembered(mappings: fundingMappings, written: written)
+            additions.configPath = template.path
+            additions.configSection = template.kind == .alipay ? "alipay" : "wechat"
+        }
+        return additions
+    }
+
     private func previewView(_ preview: LedgerImportPreview) -> some View {
         let queue = ImportReviewQueue(entries: reviewedEntries, included: includedEntryIDs)
         let filter = reviewFilter ?? queue.defaultFilter
@@ -574,6 +701,7 @@ struct NativeImportFlowView: View {
             }
             previewSummary(preview)
             postDateFillSection(preview)
+            fundingSection(preview)
             reviewFilterBar(queue, selected: filter)
             entrySection(filter, ids: queue.ids(for: filter))
         }
@@ -585,6 +713,22 @@ struct NativeImportFlowView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             commitBar(preview)
+        }
+        .sheet(isPresented: Binding(get: { fundingPickerMethod != nil }, set: { if !$0 { fundingPickerMethod = nil } })) {
+            NavigationStack {
+                LedgerAccountPicker(title: String(localized: "选择付款账户"), accounts: bulkFundingChoices, selection: $fundingPick)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("取消") { fundingPickerMethod = nil } }
+                    }
+            }
+            .onChange(of: fundingPick) { _, account in
+                guard !account.isEmpty, let method = fundingPickerMethod else { return }
+                fundingPick = ""
+                fundingPickerMethod = nil
+                if let group = ImportFundingMapping.groups(reviewedEntries).first(where: { $0.method == method }) {
+                    chooseFunding(account, alias: nil, for: group)
+                }
+            }
         }
     }
 
@@ -1424,7 +1568,8 @@ struct NativeImportFlowView: View {
         defer { isCommitting = false }
         do {
             let prepared = try await repository.prepareImport(.init(importID: preview.importID,
-                provider: preview.provider, entries: entries, excludedPostDateFills: declinedPostDateFills(preview)))
+                provider: preview.provider, entries: entries, excludedPostDateFills: declinedPostDateFills(preview)),
+                additions: fundingAdditions(preview: preview, written: entries))
             guard !Task.isCancelled, session.phase == .ready, !session.privacyShielded,
                   session.currentLocalLedgerDescriptor?.id == repository.descriptor.id, selectedEntries == entries else {
                 await repository.discardPrepared(prepared); return
@@ -1446,6 +1591,14 @@ struct NativeImportFlowView: View {
     private func commit(preview: LedgerImportPreview, entries: [LedgerImportEntry]) async {
         defer { isCommitting = false }
         do {
+            // A server ledger has no staged change to open the accounts in, so
+            // they are opened just before the entries that need them.
+            if session.localRepository == nil {
+                for opening in fundingAdditions(preview: preview, written: entries).openings {
+                    try await session.addAccount(account: opening.account, alias: opening.alias,
+                                                 currency: opening.currency, date: opening.date)
+                }
+            }
             let result = try await session.commitImport(preview: preview, entries: entries,
                 excludedPostDateFills: declinedPostDateFills(preview) ?? [])
             guard !Task.isCancelled else { return }

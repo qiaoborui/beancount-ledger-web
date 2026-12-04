@@ -332,16 +332,16 @@
     },
     "%@ %lld / %lld" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$lld / %3$lld"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ %lld / %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$lld / %3$lld"
           }
         }
       }
@@ -459,16 +459,16 @@
     },
     "%@ · 已勾选 %lld / %lld 笔" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · 已勾选 %2$lld / %3$lld 笔"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · %lld / %lld selected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · 已勾选 %2$lld / %3$lld 笔"
           }
         }
       }
@@ -685,16 +685,16 @@
     },
     "%@ 提供的 %lld 个模型" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ 提供的 %2$lld 个模型"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ offers %lld models"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ 提供的 %2$lld 个模型"
           }
         }
       }
@@ -741,16 +741,16 @@
     },
     "%@ 欠 %@ %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ 欠 %2$@ %3$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ owes %@ %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ 欠 %2$@ %3$@"
           }
         }
       }
@@ -879,32 +879,32 @@
     },
     "%@年第%lld季度" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@年第%2$lld季度"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Q%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@年第%2$lld季度"
           }
         }
       }
     },
     "%@由本机解析：CSV 明细 %lld 条，生成 %lld 条。本机解析不做重复比对，请核对是否已记过。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@由本机解析：CSV 明细 %2$lld 条，生成 %3$lld 条。本机解析不做重复比对，请核对是否已记过。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ parsed on this device: %lld CSV rows, %lld entries generated. On-device parsing doesn't check for duplicates; check whether they were already recorded."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@由本机解析：CSV 明细 %2$lld 条，生成 %3$lld 条。本机解析不做重复比对，请核对是否已记过。"
           }
         }
       }
@@ -955,6 +955,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ bill"
+          }
+        }
+      }
+    },
+    "%@（将新建）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (will be created)"
           }
         }
       }
@@ -1207,16 +1217,16 @@
     },
     "%lld 个账户 · %lld 个分类 · %@ · %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld 个账户 · %2$lld 个分类 · %3$@ · %4$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld accounts · %lld categories · %@ · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld 个账户 · %2$lld 个分类 · %3$@ · %4$@"
           }
         }
       }
@@ -1451,16 +1461,16 @@
     },
     "%lld 次工具调用 · %@ 秒" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld 次工具调用 · %2$@ 秒"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld tool calls · %@ s"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld 次工具调用 · %2$@ 秒"
           }
         }
       }
@@ -1507,6 +1517,16 @@
         }
       }
     },
+    "%lld 笔 · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entries · %@"
+          }
+        }
+      }
+    },
     "%lld 笔 · 占支出 %@" : {
       "localizations" : {
         "en" : {
@@ -1533,6 +1553,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld entries have complex postings or account conflicts, so their funding account wasn't changed; edit them one by one."
+          }
+        }
+      }
+    },
+    "%lld 笔包含复杂分录，付款账户没有修改，请逐笔编辑。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entries have split postings, so their payment account was not changed. Edit them one by one."
           }
         }
       }
@@ -1690,16 +1720,16 @@
     },
     "%lld/%lld" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld/%2$lld"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld/%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld/%2$lld"
           }
         }
       }
@@ -2772,16 +2802,16 @@
     },
     "「%@」建好了：%lld 个账户、%lld 个分类，用 %@ 记账。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "「%1$@」建好了：%2$lld 个账户、%3$lld 个分类，用 %4$@ 记账。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” is ready: %lld accounts and %lld categories, in %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "「%1$@」建好了：%2$lld 个账户、%3$lld 个分类，用 %4$@ 记账。"
           }
         }
       }
@@ -2978,16 +3008,16 @@
     },
     "上下文已用 %lld%% · %@ / %@ tokens" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "上下文已用 %1$lld%% · %2$@ / %3$@ tokens"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Context %lld%% used · %@ / %@ tokens"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "上下文已用 %1$lld%% · %2$@ / %3$@ tokens"
           }
         }
       }
@@ -4964,32 +4994,32 @@
     },
     "余额：%@；%@。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "余额：%1$@；%2$@。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Balances: %@; %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "余额：%1$@；%2$@。"
           }
         }
       }
     },
     "作用于「%@」里已勾选的 %lld 笔。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "作用于「%1$@」里已勾选的 %2$lld 笔。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "In “%@”, applies to the %lld selected entries."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "作用于「%1$@」里已勾选的 %2$lld 笔。"
           }
         }
       }
@@ -5636,16 +5666,16 @@
     },
     "修改产物「%@」（id: %@）：" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "修改产物「%1$@」（id: %2$@）："
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Change artifact “%@” (id: %@):"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "修改产物「%1$@」（id: %2$@）："
           }
         }
       }
@@ -7342,16 +7372,16 @@
     },
     "分类定了，收入 %lld 个、支出 %lld 个" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "分类定了，收入 %1$lld 个、支出 %2$lld 个"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Categories set: %lld income, %lld expense"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "分类定了，收入 %1$lld 个、支出 %2$lld 个"
           }
         }
       }
@@ -11640,6 +11670,16 @@
         }
       }
     },
+    "已为 %lld 笔交易设置付款账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payment account set for %lld entries"
+          }
+        }
+      }
+    },
     "已为 %lld 笔交易设置分类" : {
       "localizations" : {
         "en" : {
@@ -12286,16 +12326,16 @@
     },
     "已经连上 %@ 上的仓库，第一次推送还没完成（%@），之后会自动重试，也可以在设置的「存储」里手动同步。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "已经连上 %1$@ 上的仓库，第一次推送还没完成（%2$@），之后会自动重试，也可以在设置的「存储」里手动同步。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connected to the repository on %@, but the first push hasn't finished (%@); it will retry by itself, or sync manually under Storage in Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "已经连上 %1$@ 上的仓库，第一次推送还没完成（%2$@），之后会自动重试，也可以在设置的「存储」里手动同步。"
           }
         }
       }
@@ -12936,16 +12976,16 @@
     },
     "底部标签不能是 %@；可以填 %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "底部标签不能是 %1$@；可以填 %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The tab bar can't hold %@; it can hold %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "底部标签不能是 %1$@；可以填 %2$@"
           }
         }
       }
@@ -12962,16 +13002,16 @@
     },
     "底部标签要 %lld 到 %lld 个" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "底部标签要 %1$lld 到 %2$lld 个"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The tab bar needs %lld to %lld tabs"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "底部标签要 %1$lld 到 %2$lld 个"
           }
         }
       }
@@ -14908,16 +14948,16 @@
     },
     "报告没有叫 %@ 的分区；要按顺序列出全部六项：%@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "报告没有叫 %1$@ 的分区；要按顺序列出全部六项：%2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The report has no section called %@; list all six in order: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "报告没有叫 %1$@ 的分区；要按顺序列出全部六项：%2$@"
           }
         }
       }
@@ -16064,16 +16104,16 @@
     },
     "收入 %lld · 支出 %lld" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "收入 %1$lld · 支出 %2$lld"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Income %lld · Expense %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "收入 %1$lld · 支出 %2$lld"
           }
         }
       }
@@ -16818,6 +16858,16 @@
         }
       }
     },
+    "新建「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create “%@”"
+          }
+        }
+      }
+    },
     "新建主题文件" : {
       "localizations" : {
         "en" : {
@@ -16894,6 +16944,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New tag"
+          }
+        }
+      }
+    },
+    "新建的账户在你写入账单时才会开立，放弃导入不会留下空账户。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New accounts are opened only when you write the bill, so abandoning the import leaves no empty accounts."
           }
         }
       }
@@ -17580,16 +17640,16 @@
     },
     "显示全部 %lld %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "显示全部 %1$lld %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show all %lld %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "显示全部 %1$lld %2$@"
           }
         }
       }
@@ -18050,6 +18110,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Change Backup Folder"
+          }
+        }
+      }
+    },
+    "更改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change"
           }
         }
       }
@@ -19300,6 +19370,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not asserted"
+          }
+        }
+      }
+    },
+    "未标注付款方式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No payment method"
           }
         }
       }
@@ -22616,16 +22696,16 @@
     },
     "没能连上 %@：%@。账本已经存在这台设备上，可以在设置的「存储」里再接 Git。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "没能连上 %1$@：%2$@。账本已经存在这台设备上，可以在设置的「存储」里再接 Git。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't connect to %@: %@. The ledger is already on this device; connect Git under Storage in Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "没能连上 %1$@：%2$@。账本已经存在这台设备上，可以在设置的「存储」里再接 Git。"
           }
         }
       }
@@ -23492,16 +23572,16 @@
     },
     "用 %@ 记账；账户：%@。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "用 %1$@ 记账；账户：%2$@。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "In %@; accounts: %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "用 %1$@ 记账；账户：%2$@。"
           }
         }
       }
@@ -23578,16 +23658,16 @@
     },
     "用最新的账本数据刷新产物「%@」（id: %@），结构不变。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "用最新的账本数据刷新产物「%1$@」（id: %2$@），结构不变。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refresh artifact “%@” (id: %@) with the latest ledger data, keeping its structure."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "用最新的账本数据刷新产物「%1$@」（id: %2$@），结构不变。"
           }
         }
       }
@@ -24264,48 +24344,48 @@
     },
     "第 %lld 步 · 这一步 %lld 秒" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "第 %1$lld 步 · 这一步 %2$lld 秒"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Step %lld · this step %lld s"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "第 %1$lld 步 · 这一步 %2$lld 秒"
           }
         }
       }
     },
     "第 %lld 版 · %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "第 %1$lld 版 · %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version %lld · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "第 %1$lld 版 · %2$@"
           }
         }
       }
     },
     "第 %lld 版，共 %lld 版 · %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "第 %1$lld 版，共 %2$lld 版 · %3$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version %lld of %lld · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "第 %1$lld 版，共 %2$lld 版 · %3$@"
           }
         }
       }
@@ -25896,6 +25976,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remembers your preferences and usual accounts, only on this device"
+          }
+        }
+      }
+    },
+    "记住这些对应关系" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remember these mappings"
           }
         }
       }
@@ -29990,6 +30080,16 @@
         }
       }
     },
+    "选择已有账户…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an existing account…"
+          }
+        }
+      }
+    },
     "选择支出分类" : {
       "localizations" : {
         "en" : {
@@ -31332,16 +31432,16 @@
     },
     "首页没有叫 %@ 的分区；可以填 %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "首页没有叫 %1$@ 的分区；可以填 %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home has no section called %@; it can hold %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "首页没有叫 %1$@ 的分区；可以填 %2$@"
           }
         }
       }
@@ -31518,16 +31618,16 @@
     },
     "（系统提示：上一轮回复里有 %lld 处没能画出来：%@。这些位置用户只看到原始 JSON 或被省略；对照 ledger-visuals 的写法修正，以后不要再这样写。）" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "（系统提示：上一轮回复里有 %1$lld 处没能画出来：%2$@。这些位置用户只看到原始 JSON 或被省略；对照 ledger-visuals 的写法修正，以后不要再这样写。）"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "(System note: %lld parts of the last reply could not be drawn: %@. The user saw raw JSON or nothing there; fix them following ledger-visuals and don't write them that way again.)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "（系统提示：上一轮回复里有 %1$lld 处没能画出来：%2$@。这些位置用户只看到原始 JSON 或被省略；对照 ledger-visuals 的写法修正，以后不要再这样写。）"
           }
         }
       }
@@ -31658,6 +31758,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", the rest by hand"
+          }
+        }
+      }
+    },
+    "指定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assign"
           }
         }
       }

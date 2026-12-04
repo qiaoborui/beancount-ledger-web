@@ -212,6 +212,20 @@ test('import preview final row stays above the commit surface', async ({ device,
   await expect(screen.getByText('编辑交易').first()).toBeVisible({ timeout: 3_000 });
 });
 
+test('import preview lists the payment methods and maps one to an account', async ({ device, screen }) => {
+  await launch(device, screen, ['--safe-import-flow']);
+  await openImports(screen);
+  // Each payment method in the bill is a row; a wallet or card the ledger lacks
+  // is created from here when the import is written.
+  await expect(screen.getByTestId('import-funding-row-零钱')).toBeVisible({ timeout: 5_000 });
+  await expect(screen.getByTestId('import-funding-row-银行卡')).toBeVisible({ timeout: 3_000 });
+  await screen.getByTestId('import-funding-menu-银行卡').tap();
+  const pick = screen.getByRole('button', '选择已有账户…').first();
+  await expect(pick).toBeVisible({ timeout: 3_000 });
+  await pick.tap();
+  await expect(screen.getByText('选择付款账户').first()).toBeVisible({ timeout: 3_000 });
+});
+
 /** The import preview of the safe import flow, with the given failures. */
 async function openImportPreview(device: Device, screen: Screen) {
   await launch(device, screen, ['--safe-import-flow', '--safe-import-block-index-baseline', '--safe-import-observe-commit',
