@@ -86,7 +86,7 @@ targets:
     info:
       path: Supporting/Info.plist
       properties:
-        CFBundleDisplayName: Ledger
+        CFBundleDisplayName: Bean Ledger
         # Must match the catalogs' source language. Xcode writes no zh-Hans
         # Localizable.strings (keys are the Chinese text), and iOS falls back to the
         # development region's table when one is missing; with `en` here the app
@@ -206,7 +206,7 @@ targets:
     info:
       path: WidgetExtension/Info.plist
       properties:
-        CFBundleDisplayName: Ledger Widgets
+        CFBundleDisplayName: Bean Ledger Widgets
         CFBundleDevelopmentRegion: zh-Hans
         CFBundleLocalizations: [zh-Hans, en]
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -252,7 +252,7 @@ targets:
     info:
       path: ShareExtension/Info.plist
       properties:
-        CFBundleDisplayName: Save to Ledger
+        CFBundleDisplayName: Save to Bean Ledger
         CFBundleDevelopmentRegion: zh-Hans
         CFBundleLocalizations: [zh-Hans, en]
         CFBundleShortVersionString: $(MARKETING_VERSION)

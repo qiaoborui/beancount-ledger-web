@@ -2125,6 +2125,9 @@
         }
       }
     },
+    "Bean Ledger" : {
+      "shouldTranslate" : false
+    },
     "Beancount Ledger" : {
       "shouldTranslate" : false
     },

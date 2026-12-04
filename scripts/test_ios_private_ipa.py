@@ -145,6 +145,16 @@ class TeamSigningTests(unittest.TestCase):
                     "com.apple.developer.icloud-services"):
             self.assertIn(f'"{key}"', script)
 
+    def test_app_attest_is_main_app_only_and_stripped_for_sidestore(self):
+        attest = "com.apple.developer.devicecheck.appattest-environment"
+        app = (ROOT / "App/LedgerMobile/Supporting/LedgerMobile.entitlements").read_text()
+        self.assertIn(f"<key>{attest}</key>\n    <string>production</string>", app)
+        for extension in ("WidgetExtension/LedgerWidgets.entitlements",
+                          "ShareExtension/LedgerShare.entitlements"):
+            self.assertNotIn("appattest", (ROOT / "App/LedgerMobile" / extension).read_text())
+        # A free Apple ID cannot provision App Attest either.
+        self.assertIn(f'"{attest}"', SCRIPT.read_text())
+
     def test_testflight_needs_the_api_key_before_building(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("ASC_")}
         result = subprocess.run(["bash", str(TEAM_SCRIPT), "--testflight"],
