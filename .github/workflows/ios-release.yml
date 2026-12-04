@@ -1,7 +1,8 @@
 name: iOS release
 
 # Pushing a release tag v<MAJOR>.<MINOR>.<PATCH> builds the ad-hoc signed IPA on
-# the owner's Mac runner, uploads it to the v<version> release of
+# the owner's release Mac runner (label ledger-ios-release, see
+# docs/ios-ci-runners.md), uploads it to the v<version> release of
 # qiaoborui/beancount-ledger-releases and adds that version to
 # sidestore/source.json there. The build, upload and source update are done by
 # the shared reusable workflow in TetheraHQ/tethera-releases.
@@ -56,7 +57,7 @@ jobs:
     with:
       app-name: Ledger
       bundle-id: com.qiaoborui.ledger.mobile
-      runner-labels: '["self-hosted", "macOS", "ARM64", "ledger-ios"]'
+      runner-labels: '["self-hosted", "macOS", "ARM64", "ledger-ios-release"]'
       # One step: `source` keeps the DEVELOPER_DIR picked by select-xcode.sh for
       # build-ios-ipa.sh. The script needs a new output directory, so it gets a
       # subdirectory of OUTPUT_DIR and leaves the IPA, its .sha256 and
@@ -92,7 +93,7 @@ jobs:
   testflight:
     name: Upload to TestFlight
     if: github.repository == 'qiaoborui/beancount-ledger-web' && vars.TESTFLIGHT_UPLOAD == 'true'
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: [self-hosted, macOS, ARM64, ledger-ios-release]
     timeout-minutes: 60
     permissions:
       contents: read
