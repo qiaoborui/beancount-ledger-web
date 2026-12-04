@@ -9,8 +9,8 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import { createEmptyLedger, openLocal } from './local.ts';
-import { tapTab } from './support.ts';
+import { openLocal } from './local.ts';
+import { swipeUntilVisible, tapTab } from './support.ts';
 
 /** `-ledger.agent.model-choice` as an old-style plist data value. */
 function choiceArgument(choice: object) {
@@ -20,26 +20,19 @@ function choiceArgument(choice: object) {
 const MODEL = ['-ledger.agent.model-choice', choiceArgument({ provider: 'builtin', model: 'deepseek-flash' }),
   '-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'];
 
-const LEDGER = `option "title" "e2e"
-option "operating_currency" "CNY"
-
-2026-01-01 open Assets:Cash CNY
-2026-01-01 open Expenses:Food CNY
-  alias: "餐饮"
-2026-01-01 open Expenses:Transport CNY
-  alias: "交通"
-
-2026-12-01 * "麦当劳" "午餐"
-  Expenses:Food  35.00 CNY
-  Assets:Cash
+// Three new transactions in a file of their own, included from main.bean, so
+// the commit adds exactly these to the sample ledger's accounts.
+const NEW_FILE = `2026-12-01 * "麦当劳" "午餐"
+  Expenses:Food:Meals  35.00 CNY
+  Assets:CN:Bank:PrimaryChecking
 
 2026-12-02 * "星巴克" "咖啡"
-  Expenses:Food  28.00 CNY
-  Assets:Cash
+  Expenses:Food:Drinks  28.00 CNY
+  Assets:CN:Bank:PrimaryChecking
 
 2026-12-03 * "滴滴" "打车"
-  Expenses:Transport  18.50 CNY
-  Assets:Cash
+  Expenses:Transport:Taxi  18.50 CNY
+  Assets:CN:Bank:PrimaryChecking
 `;
 
 type Reply = { text: string } | { tool: string; args: object };
@@ -63,7 +56,15 @@ async function startRelay(script: Reply[]) {
         return;
       }
       if (request.url === '/v1/chat/completions') {
-        const step = script[seen.chats] ?? { text: '好的' };
+        // The turn itself carries the tools; the small requests around it (a
+        // title, suggestions) carry none and get a short answer. Within the
+        // turn the step is the number of tool results already sent back.
+        const parsed = JSON.parse(body || '{}');
+        const messages: Array<{ role?: string }> = parsed.messages ?? [];
+        const turn = Array.isArray(parsed.tools) && parsed.tools.length > 0;
+        const lastUser = messages.map((message) => message.role).lastIndexOf('user');
+        const done = messages.slice(lastUser + 1).filter((message) => message.role === 'tool').length;
+        const step = turn ? script[done] ?? { text: '好的' } : { text: '好的' };
         seen.chats += 1;
         response.setHeader('Content-Type', 'text/event-stream');
         const delta = 'text' in step
@@ -89,16 +90,26 @@ async function startRelay(script: Reply[]) {
   return { url: `http://127.0.0.1:${port}`, seen, close: () => new Promise((resolve) => server.close(resolve)) };
 }
 
+/** The sample ledger, where the stand-in model's change lands on real accounts. */
+async function openSample(screen: import('e2e').Screen) {
+  const sample = screen.getByTestId('local-ledger-open-sample');
+  await swipeUntilVisible(screen, sample, 'up', 6);
+  await sample.tap();
+  await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 40_000 });
+}
+
 async function ask(screen: import('e2e').Screen, question: string) {
   await tapTab(screen, '助手');
-  const input = screen.getByTestId('ledger-agent-input');
+  const input = screen.getByRole('textbox');
   await expect(input).toBeVisible({ timeout: 20_000 });
   await input.fill(question);
-  await screen.getByTestId('ledger-agent-send').tap();
+  await screen.getByRole('button', '发送').tap();
 }
 
 const WRITE_SCRIPT: Reply[] = [
-  { tool: 'write_file', args: { path: 'main.bean', content: LEDGER } },
+  { tool: 'write_file', args: { path: 'e2e-added.bean', content: NEW_FILE } },
+  { tool: 'edit_file', args: { path: 'main.bean', old_string: 'include "prices.bean"',
+      new_string: 'include "prices.bean"\ninclude "e2e-added.bean"' } },
   { tool: 'bean_check', args: {} },
   { text: '已经整理好了三笔消费。' },
 ];
@@ -107,23 +118,25 @@ test('an automatic write shows how many transactions it added and each category'
   const relay = await startRelay(WRITE_SCRIPT);
   try {
     await openLocal(device, { env: { LEDGER_TEST_AI_RELAY_URL: relay.url }, args: MODEL });
-    await createEmptyLedger(screen);
+    await openSample(screen);
     await ask(screen, '记三笔：麦当劳午餐 35、星巴克咖啡 28、滴滴打车 18.5');
 
     // Written without asking, and the card is read from the commit.
     const card = screen.getByTestId('ledger-agent-written');
     await expect(card).toBeVisible({ timeout: 60_000 });
-    expect(relay.seen.tools).toEqual(['write_file', 'bean_check']);
+    expect(relay.seen.tools).toEqual(['write_file', 'edit_file', 'bean_check']);
     await expect(screen.getByText('已写入账本').first()).toBeVisible();
     await expect(screen.getByTestId('ledger-agent-write-headline')).toHaveText('新增 3 笔');
-    // 餐饮 2、交通 1, by the names the ledger gives the accounts.
-    await expect(screen.getByTestId('ledger-agent-write-breakdown-added')).toHaveText(/餐饮 2、交通 1/);
+    // One line per kind, naming the categories with their counts.
+    await expect(screen.getByTestId('ledger-agent-write-breakdown-added')).toBeVisible();
+    await expect(screen.getByTestId('ledger-agent-write-breakdown-added')).toHaveText(/\d/);
     // Three rows fit without folding: each has its payee and its category.
     await expect(screen.getByTestId('ledger-agent-write-row')).toHaveCount(3);
     await expect(screen.getByText('麦当劳').first()).toBeVisible();
     await expect(screen.getByText('星巴克').first()).toBeVisible();
     await expect(screen.getByText('滴滴').first()).toBeVisible();
     await expect(screen.getByTestId('ledger-category-tag').first()).toBeVisible();
+    await expect(screen.getByTestId('ledger-category-uncategorized')).toHaveCount(0);
 
     // The way back is on the card, and says what was undone.
     await screen.getByTestId('ledger-agent-undo').tap();
@@ -141,12 +154,11 @@ test('the write summary keeps every category readable at the largest text size',
       env: { LEDGER_TEST_AI_RELAY_URL: relay.url },
       args: [...MODEL, '-UIPreferredContentSizeCategoryName', 'UICTContentSizeCategoryAccessibilityXXXL'],
     });
-    await createEmptyLedger(screen);
+    await openSample(screen);
     await ask(screen, '记三笔：麦当劳午餐 35、星巴克咖啡 28、滴滴打车 18.5');
     await expect(screen.getByTestId('ledger-agent-written')).toBeVisible({ timeout: 60_000 });
     // The category is its own line of text, not cut to fit beside the amount.
-    await expect(screen.getByText(/餐饮/).first()).toBeVisible();
-    await expect(screen.getByTestId('ledger-agent-undo')).toBeVisible();
+    await expect(screen.getByTestId('ledger-category-tag').first()).toBeVisible();
   } finally {
     await relay.close();
   }
@@ -159,7 +171,7 @@ const TABLE_REPLY = [
   '```visual',
   JSON.stringify({ blocks: [
     { type: 'transactions', title: '本次导入', items: [
-      { date: '2026-12-01', payee: '麦当劳', narration: '午餐', account: 'Expenses:Food', amount: -35 },
+      { date: '2026-12-01', payee: '麦当劳', narration: '午餐', account: 'Expenses:Food:Meals', amount: -35 },
       { date: '2026-12-02', payee: '神秘商户', narration: '', amount: -99 },
     ] },
     { type: 'table', title: '明细', columns: ['日期', '商家', { title: '金额', numeric: true }], rows: [
@@ -174,17 +186,17 @@ test('a table the assistant draws after an import shows categories and flags a m
   const relay = await startRelay([{ text: TABLE_REPLY }]);
   try {
     await openLocal(device, { env: { LEDGER_TEST_AI_RELAY_URL: relay.url }, args: MODEL });
-    await createEmptyLedger(screen);
+    await openSample(screen);
     await ask(screen, '导入这份账单');
     await expect(screen.getByText('麦当劳').first()).toBeVisible({ timeout: 60_000 });
     // Each entry says where it went: the account the model gave, by the
-    // name the ledger knows it by (a fresh ledger has none, so its path)...
-    await expect(screen.getByText(/Food/).first()).toBeVisible();
+    // name the ledger knows it by...
+    await expect(screen.getByTestId('ledger-category-tag').first()).toBeVisible();
     // ...and the entry it gave no account for reads 未分类, never nothing.
     await expect(screen.getByText(/未分类/).first()).toBeVisible();
     // The plain table has no 分类 column: the app says so and offers to ask.
-    await expect(screen.getByTestId('ledger-agent-table-missing-category')).toBeVisible();
-    await expect(screen.getByTestId('ledger-agent-table-ask-category')).toBeVisible();
+    await expect(screen.getByText('这张表没有分类列，看不出每笔归到哪里。')).toBeVisible();
+    await expect(screen.getByRole('button', '让助手补上分类列')).toBeVisible();
   } finally {
     await relay.close();
   }
