@@ -26,11 +26,11 @@ final class TransactionShareTextStreamTests: XCTestCase {
 
     func testGoldenSingleAndMultipleLayout() throws {
         let single = TransactionShareTextFormatter.format(transactions: [row(1)], currency: "CNY")
-        XCTAssertTrue(single.hasPrefix("【Ledger 记账凭证】\n类型：支出\n金额：-¥1.25\n时间：2026-09-23"))
-        XCTAssertTrue(single.contains("标签：#synthetic\n----------------------------\n由 Beancount Ledger 生成"))
+        XCTAssertTrue(single.hasPrefix("【Bean Ledger 记账凭证】\n类型：支出\n金额：-¥1.25\n时间：2026-09-23"))
+        XCTAssertTrue(single.contains("标签：#synthetic\n----------------------------\n由 Bean Ledger 生成"))
         let multiple = TransactionShareTextFormatter.format(transactions: [row(2, date: "2026-09-22"), row(1)], currency: "CNY")
         XCTAssertEqual(multiple, """
-        【Ledger 流水明细】
+        【Bean Ledger 流水明细】
         时间：2026-09-22 ~ 2026-09-23（共 2 笔）
         ----------------------------
         [2026-09-23]
@@ -39,7 +39,7 @@ final class TransactionShareTextStreamTests: XCTestCase {
         [2026-09-22]
           · Synthetic  -¥1.25 · 测试 · note · Cash
         ----------------------------
-        由 Beancount Ledger 生成
+        由 Bean Ledger 生成
         """)
     }
 

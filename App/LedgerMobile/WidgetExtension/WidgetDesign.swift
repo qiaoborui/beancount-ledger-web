@@ -108,7 +108,7 @@ struct LedgerWidgetUnavailableView: View {
 
     private var line: String {
         switch reason {
-        case .refresh: String(localized: "打开 Ledger 刷新")
+        case .refresh: String(localized: "打开 Bean Ledger 刷新")
         case let .message(text, _): text
         }
     }

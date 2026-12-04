@@ -135,12 +135,12 @@
         }
       }
     },
-    "待导入收件箱已满，请先在 Ledger 中核对或移除文件": {
+    "待导入收件箱已满，请先在 Bean Ledger 中核对或移除文件": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The import inbox is full. Review or remove files in Ledger first"
+            "value": "The import inbox is full. Review or remove files in Bean Ledger first"
           }
         }
       }
@@ -155,12 +155,12 @@
         }
       }
     },
-    "打开 Ledger，账本助手会在新对话里带上这些文件。": {
+    "打开 Bean Ledger，账本助手会在新对话里带上这些文件。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Ledger: the assistant starts a new conversation with these files."
+            "value": "Open Bean Ledger: the assistant starts a new conversation with these files."
           }
         }
       }
@@ -175,12 +175,12 @@
         }
       }
     },
-    "文件将保存在 Ledger 的待导入收件箱。": {
+    "文件将保存在 Bean Ledger 的待导入收件箱。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file will be saved to Ledger's import inbox."
+            "value": "The file will be saved to Bean Ledger's import inbox."
           }
         }
       }
@@ -285,12 +285,12 @@
         }
       }
     },
-    "请打开 Ledger，在「导入」的待导入收件箱中核对并提交。": {
+    "请打开 Bean Ledger，在「导入」的待导入收件箱中核对并提交。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Ledger and review and submit it from the import inbox under Import."
+            "value": "Open Bean Ledger and review and submit it from the import inbox under Import."
           }
         }
       }

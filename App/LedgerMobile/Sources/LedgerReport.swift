@@ -665,8 +665,8 @@ struct LedgerReportReceipt: Equatable, Sendable {
             }
             if !lines.isEmpty { blocks.append(Block(section: section, lines: lines)) }
         }
-        let title = data.period.kind == .month ? String(localized: "Ledger 月报")
-            : data.period.kind == .week ? String(localized: "Ledger 周报") : String(localized: "Ledger 收支报告")
+        let title = data.period.kind == .month ? String(localized: "Bean Ledger 月报")
+            : data.period.kind == .week ? String(localized: "Bean Ledger 周报") : String(localized: "Bean Ledger 收支报告")
         return LedgerReportReceipt(title: title, periodLabel: periodLabel, blocks: blocks,
             footer: String(localized: "生成于 \(generatedAt)"))
     }

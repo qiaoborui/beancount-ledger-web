@@ -28,7 +28,7 @@ struct ExpenseLockScreenWidgetView: View {
                let expense = entry.period.currentExpense(in: snapshot, now: entry.date) {
                 content(expense)
             } else {
-                Text("打开 Ledger 刷新").font(LedgerWidgetFont.text(11)).lineLimit(2)
+                Text("打开 Bean Ledger 刷新").font(LedgerWidgetFont.text(11)).lineLimit(2)
                     .multilineTextAlignment(resolvedFamily == .accessoryCircular ? .center : .leading)
             }
         }.widgetURL(URL(string: "ledger://overview"))
