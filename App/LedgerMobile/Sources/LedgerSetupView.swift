@@ -62,6 +62,7 @@ struct LedgerSetupView: View {
     // Other ways
     @State private var importer: Importer?
     @State private var settingsPresented = false
+    @State private var unlockPresented = false
     @State private var wizardPresented = false
     @State private var folderImportPresented = false
     @State private var iCloudJoinPresented = false
@@ -104,6 +105,9 @@ struct LedgerSetupView: View {
         .sheet(isPresented: $settingsPresented) {
             // No ledger yet, so only the model and key page applies.
             NavigationStack { LedgerAgentSettingsView(modelOnly: true) }.ledgerPrivacyProtectedSheet()
+        }
+        .sheet(isPresented: $unlockPresented) {
+            NavigationStack { LedgerAssistantUnlockView(showsDone: true) }.ledgerPrivacyProtectedSheet()
         }
         .sheet(isPresented: $wizardPresented) { OnboardingWizardView() }
         .sheet(isPresented: $folderImportPresented) { LocalLedgerSetupView(importing: true) }
@@ -312,6 +316,8 @@ struct LedgerSetupView: View {
         case .scratch:
             if settings.isReady || conversation.hasStarted {
                 aiThread
+            } else if settings.isLocked {
+                lockedCard
             } else if settings.isConfigured {
                 LedgerAIConsentView(onChangeModel: { settingsPresented = true }, onDecline: { wizardPresented = true })
             } else {
@@ -547,6 +553,32 @@ struct LedgerSetupView: View {
 
     // MARK: Model
 
+    /// The assistant needs a purchase for this provider: the way to it, and
+    /// the form wizard, which costs nothing.
+    private var lockedCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            cardHeader(String(localized: "解锁助手"))
+            Text(LedgerBuiltinModel.isAvailable
+                 ? String(localized: "试用额度已用完，或你选的是自己的 API Key。买断或订阅后可以继续用助手开账，也可以用表单向导，不收费。")
+                 : String(localized: "助手需要买断或订阅。你也可以用表单向导开账，不收费。"))
+                .balancedFont(size: 12)
+                .foregroundStyle(BalancedPalette.meta)
+                .padding(.horizontal, 4)
+            Button("查看购买方案") { unlockPresented = true }
+                .buttonStyle(.balanced(.primary))
+                .accessibilityIdentifier("ai-onboarding-unlock")
+            if case .trial = settings.access, settings.catalog.provider(LedgerBuiltinModel.provider) != nil {
+                Button("改用内置模型试用") { settings.select(provider: LedgerBuiltinModel.provider) }
+                    .buttonStyle(.balanced(.outline))
+                    .accessibilityIdentifier("ai-onboarding-use-builtin")
+            }
+            Button("不用 AI，用表单向导") { wizardPresented = true }.buttonStyle(.balanced(.quiet))
+                .accessibilityIdentifier("ai-onboarding-skip")
+        }
+        .ledgerCard(padding: 12)
+        .padding(.horizontal, 16)
+    }
+
     private var modelCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             cardHeader(String(localized: "接上模型"), lock: String(localized: "只存钥匙串"))
@@ -689,12 +721,15 @@ struct LedgerSetupView: View {
                 Text(detail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.secondary).lineLimit(4)
             }
             HStack(spacing: 10) {
-                if case .notConfigured = error {
+                if case .locked = error {
+                    Button("查看购买方案") { unlockPresented = true }.buttonStyle(.balanced())
+                    Button("不用 AI，用表单向导") { wizardPresented = true }.buttonStyle(.balanced(.quiet))
+                } else if case .notConfigured = error {
                     Button("设置模型") { settingsPresented = true }.buttonStyle(.balanced())
                 } else if case .quotaExceeded = error {
                     // The free allowance ran out mid-setup: subscribe, or
                     // finish with the form.
-                    Button("查看额度与订阅") { settingsPresented = true }.buttonStyle(.balanced())
+                    Button("查看额度与订阅") { unlockPresented = true }.buttonStyle(.balanced())
                     Button("不用 AI，用表单向导") { wizardPresented = true }.buttonStyle(.balanced(.quiet))
                 } else {
                     Button("重试") { conversation.retry() }.buttonStyle(.balanced())

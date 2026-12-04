@@ -11,7 +11,7 @@ test('the icon bar moves with the assistant page when its history drawer opens',
   // The history button shows only with a model set up; nothing on the page
   // asks the stand-in key's provider.
   await openLocal(device, {
-    env: { LEDGER_TEST_AGENT_KEY: 'ui-test-key' },
+    env: { LEDGER_TEST_AGENT_KEY: 'ui-test-key', LEDGER_TEST_ASSISTANT_ACCESS: 'lifetime' },
     args: ['-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'],
   });
   await createEmptyLedger(screen);

@@ -51,6 +51,11 @@ struct MoreView: View {
             VStack(alignment: .leading, spacing: 0) {
                 settingsCard
                     .padding(.top, 6)
+                // The assistant is the one paid feature; its page stays in
+                // reach whatever the layout below hides.
+                LedgerAssistantEntryLink(prominent: true)
+                    .padding(.top, 10)
+                    .disabled(editing)
                 pinnedHeader
                 pinnedGrid(pinned)
                 ForEach(LedgerMoreEntry.Group.allCases, id: \.self) { group in

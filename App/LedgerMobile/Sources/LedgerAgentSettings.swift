@@ -5,10 +5,18 @@ import SwiftUI
 /// enter the ledger repository, a backup or Git sync.
 @MainActor
 final class LedgerAgentSettings: ObservableObject {
-    static let shared = LedgerAgentSettings()
+    static let shared: LedgerAgentSettings = {
+        let settings = LedgerAgentSettings()
+        settings.access = LedgerAssistantAccess.current
+        return settings
+    }()
     nonisolated static let keychainService = "com.qiaoborui.ledger.agent"
     @Published private(set) var choice: LedgerAgentModelChoice
     @Published private(set) var hasKey: Bool
+    /// What the user has bought of the assistant (`LedgerAssistantStore`
+    /// keeps it current). Every turn and every ready check reads it, so a key
+    /// saved on a device that has not unlocked the assistant stays unused.
+    @Published private(set) var access: LedgerAssistantAccess = .checking
     /// The effort the user picked. It is kept across models; each turn uses
     /// the nearest level the current model supports.
     @Published private(set) var thinking: LedgerAgentThinking
@@ -402,8 +410,19 @@ final class LedgerAgentSettings: ObservableObject {
 
     /// A key is saved and the choice names a callable model.
     var isReady: Bool { isConfigured && hasAIConsent }
-    /// A key is saved and the choice names a callable model, consent aside.
-    var isConfigured: Bool { hasKey && choice.isComplete }
+    /// A key is saved and the choice names a callable model, consent aside,
+    /// and the assistant may use this provider.
+    var isConfigured: Bool { hasKey && choice.isComplete && !isLocked }
+
+    /// The purchase the assistant needs for the chosen provider is missing:
+    /// the user's own key (or endpoint) before a purchase, or the built-in
+    /// model once its trial allowance is spent.
+    var isLocked: Bool { !access.allows(provider: choice.provider) }
+
+    func updateAccess(_ access: LedgerAssistantAccess) {
+        guard access != self.access else { return }
+        self.access = access
+    }
 
     // MARK: Consent to send data to the model
 
@@ -500,6 +519,7 @@ final class LedgerAgentSettings: ObservableObject {
 
     /// The key for the current provider, read at the start of each turn.
     func apiKey() throws -> String {
+        guard !isLocked else { throw LedgerAgentError.locked }
         guard let key = try key(for: choice.provider) else { throw LedgerAgentError.notConfigured }
         return key
     }

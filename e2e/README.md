@@ -25,6 +25,8 @@ once.
 | `tests/local-ledger.e2e.ts` | `LocalLedgerUITests` | local sandbox |
 | `tests/agent-drawer.e2e.ts` | — (IOS-80; no XCUITest class) | local sandbox |
 | `tests/agent-write-summary.e2e.ts` | — (no XCUITest class) | local sandbox, stand-in relay |
+| `tests/assistant-unlock.e2e.ts` | — (no XCUITest class) | local sandbox; debug hook `LEDGER_TEST_ASSISTANT_ACCESS=lifetime\|subscribed` unlocks the assistant |
+| `tests/builtin-model.e2e.ts` | — (no XCUITest class) | local sandbox, stand-in relay |
 
 Left in XCUITest (`App/LedgerMobile/UITests/`): the iPad branches of these classes; the three
 `LocalLedgerUITests` tests listed at the top of `tests/local-ledger.e2e.ts`

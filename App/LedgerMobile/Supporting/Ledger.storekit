@@ -1,54 +1,67 @@
 {
   "identifier" : "6C1E0E57-5D1A-4C0B-9B7E-2D4A8F0C1A11",
   "nonRenewingSubscriptions" : [],
-  "products" : [],
+  "products" : [
+    {
+      "displayPrice" : "68.00",
+      "familyShareable" : false,
+      "internalID" : "21000004",
+      "localizations" : [
+        { "description" : "One purchase unlocks the assistant and your own API keys, for good", "displayName" : "BeanPilot Assistant Lifetime", "locale" : "en_US" },
+        { "description" : "一次付费，永久解锁助手，可用自己的 API Key", "displayName" : "助手买断", "locale" : "zh_Hans" }
+      ],
+      "productID" : "com.qiaoborui.ledger.assistant.lifetime",
+      "referenceName" : "Assistant Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
   "settings" : {
     "_applicationInternalID" : "",
     "_developerTeamID" : "6YJVKL5GXV",
     "_failTransactionsEnabled" : false,
     "_locale" : "zh_CN",
-    "_storefront" : "USA",
+    "_storefront" : "CHN",
     "_storeKitErrors" : []
   },
   "subscriptionGroups" : [
     {
       "id" : "21000001",
       "localizations" : [],
-      "name" : "BeanPilot Pro",
+      "name" : "BeanPilot Assistant",
       "subscriptions" : [
         {
           "adHocOffers" : [],
           "codeOffers" : [],
-          "displayPrice" : "2.99",
+          "displayPrice" : "12.00",
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "21000002",
           "introductoryOffer" : null,
           "localizations" : [
-            { "description" : "More built-in AI each month", "displayName" : "BeanPilot Pro Monthly", "locale" : "en_US" },
-            { "description" : "每月更多内置模型额度", "displayName" : "BeanPilot Pro 月付", "locale" : "zh_Hans" }
+            { "description" : "Unlocks the assistant and your own API keys, plus more built-in AI each month", "displayName" : "BeanPilot Assistant Monthly", "locale" : "en_US" },
+            { "description" : "解锁助手和自己的 API Key，每月更多内置模型额度", "displayName" : "助手订阅 月付", "locale" : "zh_Hans" }
           ],
           "productID" : "com.qiaoborui.ledger.pro.monthly",
           "recurringSubscriptionPeriod" : "P1M",
-          "referenceName" : "Pro Monthly",
+          "referenceName" : "Assistant Monthly",
           "subscriptionGroupID" : "21000001",
           "type" : "RecurringSubscription"
         },
         {
           "adHocOffers" : [],
           "codeOffers" : [],
-          "displayPrice" : "24.99",
+          "displayPrice" : "98.00",
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "21000003",
           "introductoryOffer" : null,
           "localizations" : [
-            { "description" : "More built-in AI each month", "displayName" : "BeanPilot Pro Yearly", "locale" : "en_US" },
-            { "description" : "每月更多内置模型额度，按年付", "displayName" : "BeanPilot Pro 年付", "locale" : "zh_Hans" }
+            { "description" : "Unlocks the assistant and your own API keys, plus more built-in AI each month, billed yearly", "displayName" : "BeanPilot Assistant Yearly", "locale" : "en_US" },
+            { "description" : "解锁助手和自己的 API Key，每月更多内置模型额度，按年付", "displayName" : "助手订阅 年付", "locale" : "zh_Hans" }
           ],
           "productID" : "com.qiaoborui.ledger.pro.yearly",
           "recurringSubscriptionPeriod" : "P1Y",
-          "referenceName" : "Pro Yearly",
+          "referenceName" : "Assistant Yearly",
           "subscriptionGroupID" : "21000001",
           "type" : "RecurringSubscription"
         }

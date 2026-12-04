@@ -30,7 +30,8 @@ private struct LedgerAgentSettingsRoot: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                modelCard.padding(.top, 6)
+                LedgerAssistantEntryLink().padding(.top, 6)
+                modelCard.padding(.top, 14)
                 LedgerCardLabel(text: String(localized: "写入账本"))
                 writePolicyChoices
                 LedgerCardLabel(text: String(localized: "对话显示"))
@@ -122,7 +123,8 @@ private struct LedgerAgentSettingsRoot: View {
     }
 
     private var modelDetail: String {
-        settings.isConfigured ? settings.providerTitle : settings.providerTitle + " · " + String(localized: "未完成设置")
+        if settings.isLocked { return settings.providerTitle + " · " + String(localized: "未解锁") }
+        return settings.isConfigured ? settings.providerTitle : settings.providerTitle + " · " + String(localized: "未完成设置")
     }
 
     /// 写入账本: each choice says what it means, so none needs a footer.
@@ -283,12 +285,20 @@ private struct LedgerAgentModelSettingsView: View {
                 LedgerCardLabel(text: String(localized: "服务商"))
                 providerChips
                 if settings.usesBuiltinService {
-                    LedgerSubscriptionView()
+                    LedgerCardLabel(text: String(localized: "内置模型"))
+                    LedgerAssistantEntryLink()
                 } else {
                     LedgerCardLabel(text: String(localized: "模型"))
                     if settings.choice.isCustom { customCard } else { modelCard }
                     LedgerCardLabel(text: String(localized: "密钥"))
                     keyCard
+                    if settings.isLocked {
+                        LedgerCardLabel(text: String(localized: "解锁"))
+                        LedgerAssistantEntryLink()
+                        Text("自己的 API Key 需要买断或订阅后才能使用。已保存的 Key 会保留在本机，解锁后直接可用。")
+                            .agentSettingsNote()
+                            .accessibilityIdentifier("ledger-agent-key-locked")
+                    }
                 }
                 LedgerCardLabel(text: String(localized: "收藏的模型"),
                                 trailing: settings.favorites.isEmpty ? nil : String(localized: "长按调整或删除"))
@@ -317,7 +327,9 @@ private struct LedgerAgentModelSettingsView: View {
                 Text(settings.providerTitle).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            LedgerStatusPill(text: settings.isConfigured ? String(localized: "可以使用") : String(localized: "未完成设置"), on: settings.isConfigured)
+            LedgerStatusPill(text: settings.isLocked ? String(localized: "未解锁")
+                                : settings.isConfigured ? String(localized: "可以使用") : String(localized: "未完成设置"),
+                             on: settings.isConfigured)
         }
         .padding(16)
         .ledgerCardSurface(cornerRadius: 24)

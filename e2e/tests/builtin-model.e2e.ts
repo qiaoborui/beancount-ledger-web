@@ -9,8 +9,8 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import { openLocal } from './local.ts';
-import { tapTab } from './support.ts';
+import { createEmptyLedger, openLocal } from './local.ts';
+import { swipeUntilVisible, tapTab } from './support.ts';
 
 const REPLY = '内置模型已接通，先说说你常用哪些卡？';
 
@@ -85,14 +85,20 @@ test('AI 开账 runs on the built-in model with no API key', async ({ device, sc
     expect(relay.seen.sessions).toBeGreaterThanOrEqual(1);
     expect(relay.seen.chats[0]).toBe('Bearer e2e-token');
 
-    // 模型与密钥 shows the allowance and the subscription in place of a key.
+    // 模型与密钥 shows the way to the one purchase page in place of a key;
+    // the page shows the allowance and the install id.
     await screen.getByTestId('ledger-setup-more').tap();
     await screen.getByTestId('ledger-setup-model-settings').tap();
-    await expect(screen.getByTestId('subscription-restore')).toBeVisible({ timeout: 10_000 });
-    await expect(screen.getByTestId('subscription-allowance')).toBeVisible({ timeout: 10_000 });
-    // The install id the privacy policy tells a user to quote is on the page.
-    await expect(screen.getByTestId('subscription-install-id')).toBeVisible();
     await expect(screen.getByTestId('ledger-agent-api-key')).not.toBeVisible();
+    await expect(screen.getByTestId('assistant-entry')).toBeVisible({ timeout: 10_000 });
+    await expect(screen.getByText(/^试用中/).first()).toBeVisible();
+    await screen.getByTestId('assistant-entry').tap();
+    await expect(screen.getByTestId('assistant-unlock-page')).toBeVisible({ timeout: 10_000 });
+    await swipeUntilVisible(screen, screen.getByTestId('assistant-allowance'), 'up', 8);
+    await expect(screen.getByTestId('assistant-allowance')).toBeVisible({ timeout: 10_000 });
+    // The install id the privacy policy tells a user to quote is on the page.
+    await swipeUntilVisible(screen, screen.getByTestId('assistant-install-id'), 'up', 6);
+    await expect(screen.getByTestId('assistant-install-id')).toBeVisible();
   } finally {
     await relay.close();
   }
@@ -111,7 +117,9 @@ test('a spent allowance during AI setup offers the subscription', async ({ devic
     // The relay's JSON is not shown; what to do is.
     await expect(screen.getByText(/quota_exceeded/)).toHaveCount(0);
     await screen.getByRole('button', '查看额度与订阅').tap();
-    await expect(screen.getByTestId('subscription-restore')).toBeVisible({ timeout: 10_000 });
+    await expect(screen.getByTestId('assistant-unlock-page')).toBeVisible({ timeout: 10_000 });
+    await swipeUntilVisible(screen, screen.getByTestId('assistant-restore'), 'up', 8);
+    await expect(screen.getByTestId('assistant-restore')).toBeVisible();
   } finally {
     await relay.close();
   }
@@ -138,6 +146,27 @@ test('a quick answer is not interrupted by the notification prompt', async ({ de
     // came at once, so no system prompt covers it.
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     await expect(screen.getByRole('button', '不允许')).toHaveCount(0);
+  } finally {
+    await relay.close();
+  }
+});
+
+test('an own key needs a purchase, and the trial can go back to the built-in model', async ({ device, screen }) => {
+  const relay = await startRelay();
+  try {
+    await openLocal(device, {
+      env: { LEDGER_TEST_AI_RELAY_URL: relay.url, LEDGER_TEST_AGENT_KEY: 'ui-test-key' },
+      args: ['-ledger.agent.model-choice', choiceArgument({ provider: 'anthropic', model: 'claude-sonnet-4-5' }),
+        '-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'],
+    });
+    await createEmptyLedger(screen);
+    await tapTab(screen, '助手');
+    // Nothing bought: the saved key stays unused, and the trial's way back is offered.
+    await expect(screen.getByTestId('ledger-agent-locked-message')).toBeVisible({ timeout: 20_000 });
+    await expect(screen.getByRole('button', '查看购买方案')).toBeVisible();
+    await screen.getByRole('button', '改用内置模型试用').tap();
+    await expect(screen.getByTestId('ledger-agent-locked-message')).toBeHidden({ timeout: 10_000 });
+    expect(relay.seen.chats).toHaveLength(0);
   } finally {
     await relay.close();
   }

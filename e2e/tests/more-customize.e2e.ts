@@ -69,7 +69,7 @@ test('更多 pins, hides and resets its entries', async ({ app, screen }) => {
 
 test('助手设置 changes the write policy and steps display in place', async ({ device, screen }) => {
   await openLocal(device, {
-    env: { LEDGER_TEST_AGENT_KEY: 'ui-test-key' },
+    env: { LEDGER_TEST_AGENT_KEY: 'ui-test-key', LEDGER_TEST_ASSISTANT_ACCESS: 'lifetime' },
     args: ['-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'],
   });
   await createEmptyLedger(screen);

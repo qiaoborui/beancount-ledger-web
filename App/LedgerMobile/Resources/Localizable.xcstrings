@@ -2175,6 +2175,16 @@
     "BeanPilot" : {
       "shouldTranslate" : false
     },
+    "BeanPilot 助手" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BeanPilot Assistant"
+          }
+        }
+      }
+    },
     "BeanPilot 周报" : {
       "localizations" : {
         "en" : {
@@ -2955,6 +2965,16 @@
         }
       }
     },
+    "一次付费" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One-time purchase"
+          }
+        }
+      }
+    },
     "一次最多为 %lld 笔交易添加标签。" : {
       "localizations" : {
         "en" : {
@@ -3237,6 +3257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resets on the 1st of next month. A subscription raises the monthly allowance, or switch to your own API key in Settings."
+          }
+        }
+      }
+    },
+    "下个月 1 日重置；订阅可以提高每月额度，买断或订阅后也可以用自己的 API Key。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resets on the 1st of next month. A subscription raises the monthly allowance, and once you have bought the lifetime unlock or subscribed you can use your own API key."
           }
         }
       }
@@ -3737,6 +3767,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Books"
+          }
+        }
+      }
+    },
+    "买断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lifetime"
+          }
+        }
+      }
+    },
+    "买断或订阅后使用助手和自己的 API Key；其它功能一直免费。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy the lifetime unlock or subscribe to use the assistant and your own API key. Everything else stays free."
+          }
+        }
+      }
+    },
+    "买断或订阅后使用助手，也可以用自己的 API Key。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy the lifetime unlock or subscribe to use the assistant, with your own API key if you like."
+          }
+        }
+      }
+    },
+    "买断或订阅后，可以使用助手和自己的 API Key。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy the lifetime unlock or subscribe to use the assistant and your own API key."
+          }
+        }
+      }
+    },
+    "买断：解锁助手和自己的 API Key" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lifetime: unlocks the assistant and your own API key"
           }
         }
       }
@@ -6130,6 +6210,16 @@
         }
       }
     },
+    "免费" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free"
+          }
+        }
+      }
+    },
     "免费额度" : {
       "localizations" : {
         "en" : {
@@ -6947,6 +7037,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The built-in model service can't be reached right now"
+          }
+        }
+      }
+    },
+    "内置模型由 DeepSeek 提供，不用填 API Key。对话经 App 的服务转发给 DeepSeek，服务只记录用量，不保存对话内容。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The built-in model is provided by DeepSeek and needs no API key. Conversations are relayed to DeepSeek through the app's service, which records usage only and does not keep conversations."
+          }
+        }
+      }
+    },
+    "内置模型还剩 %lld%% 的试用额度。自己的 API Key 需要买断或订阅。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%% of the built-in model's trial allowance is left. Your own API key needs the lifetime unlock or a subscription."
+          }
+        }
+      }
+    },
+    "内置模型额度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in model allowance"
           }
         }
       }
@@ -8172,6 +8292,16 @@
         }
       }
     },
+    "助手、自己的 API Key 和每月内置模型额度已解锁。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The assistant, your own API key and the monthly built-in model allowance are unlocked."
+          }
+        }
+      }
+    },
     "助手会忘掉记下的所有偏好和习惯，之后再从对话里重新学。同步后其他设备和云端也会清空。" : {
       "localizations" : {
         "en" : {
@@ -8202,12 +8332,32 @@
         }
       }
     },
+    "助手和自己的 API Key 已解锁，永久有效。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The assistant and your own API key are unlocked for good."
+          }
+        }
+      }
+    },
     "助手在对话里自己记下的偏好和习惯。MEMORY.md 只放每次都用得上的规则，超过约 3 KB 时助手会把成块的细节挪进下面的记忆文件。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preferences and habits the assistant noted itself. MEMORY.md holds only rules that apply every time; past about 3 KB the assistant moves blocks of detail into the memory files below."
+          }
+        }
+      }
+    },
+    "助手未解锁" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assistant locked"
           }
         }
       }
@@ -8242,6 +8392,36 @@
         }
       }
     },
+    "助手试用：少量内置模型额度，用完为止" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assistant trial: a small built-in model allowance, until it runs out"
+          }
+        }
+      }
+    },
+    "助手还没有解锁" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The assistant is not unlocked"
+          }
+        }
+      }
+    },
+    "助手需要买断或订阅。你也可以用表单向导开账，不收费。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The assistant needs the lifetime unlock or a subscription. You can also set up with the form wizard, which is free."
+          }
+        }
+      }
+    },
     "劳务咨询" : {
       "localizations" : {
         "en" : {
@@ -8268,6 +8448,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Include %@"
+          }
+        }
+      }
+    },
+    "包含什么" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's included"
           }
         }
       }
@@ -9002,6 +9192,16 @@
         }
       }
     },
+    "可以用自己的 API Key，自选服务商和模型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use your own API key, with the provider and model you choose"
+          }
+        }
+      }
+    },
     "可以直接贴仓库链接" : {
       "localizations" : {
         "en" : {
@@ -9028,6 +9228,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ask the assistant to keep fixing it, or discard the draft."
+          }
+        }
+      }
+    },
+    "可以试用内置模型。自己的 API Key 需要买断或订阅。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can try the built-in model. Your own API key needs the lifetime unlock or a subscription."
           }
         }
       }
@@ -12080,6 +12290,16 @@
         }
       }
     },
+    "已买断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lifetime unlocked"
+          }
+        }
+      }
+    },
     "已从 %lld 笔交易移除标签" : {
       "localizations" : {
         "en" : {
@@ -12759,6 +12979,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Smart matching done · %lld filled in"
+          }
+        }
+      }
+    },
+    "已解锁" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked"
           }
         }
       }
@@ -16985,6 +17215,16 @@
         }
       }
     },
+    "改用内置模型试用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try the built-in model instead"
+          }
+        }
+      }
+    },
     "改用本机存储" : {
       "localizations" : {
         "en" : {
@@ -18631,6 +18871,26 @@
         }
       }
     },
+    "暂时没有可购买的商品。网络不通，或商品还没在 App Store 上架时会这样，请稍后重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is available to buy right now. This happens when the network is down or the products are not on the App Store yet. Try again later."
+          }
+        }
+      }
+    },
+    "暂时读不到价格，请检查网络后重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prices can't be loaded right now. Check your connection and try again."
+          }
+        }
+      }
+    },
     "暂时读不到订阅价格，请稍后再试。" : {
       "localizations" : {
         "en" : {
@@ -19037,6 +19297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "month"
+          }
+        }
+      }
+    },
+    "月付或年付" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly or yearly"
           }
         }
       }
@@ -20039,6 +20309,16 @@
         }
       }
     },
+    "未解锁" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked"
+          }
+        }
+      }
+    },
     "未计入缺少汇率的 %@" : {
       "localizations" : {
         "en" : {
@@ -20981,6 +21261,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Review the ledger structure"
+          }
+        }
+      }
+    },
+    "查看购买方案" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See purchase options"
           }
         }
       }
@@ -22388,6 +22678,26 @@
         }
       }
     },
+    "正在确认…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
+          }
+        }
+      }
+    },
+    "正在确认购买状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking your purchases"
+          }
+        }
+      }
+    },
     "正在统计事件与项目…" : {
       "localizations" : {
         "en" : {
@@ -22961,6 +23271,16 @@
         }
       }
     },
+    "每月更多的内置模型额度（DeepSeek），不用填 Key" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More built-in model allowance each month (DeepSeek), no key needed"
+          }
+        }
+      }
+    },
     "每次改动都要你点「写入账本」才写入。" : {
       "localizations" : {
         "en" : {
@@ -23058,6 +23378,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utilities & property"
+          }
+        }
+      }
+    },
+    "永久" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forever"
           }
         }
       }
@@ -24585,6 +24915,16 @@
         }
       }
     },
+    "确认中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking"
+          }
+        }
+      }
+    },
     "确认交易" : {
       "localizations" : {
         "en" : {
@@ -24893,6 +25233,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Later"
+          }
+        }
+      }
+    },
+    "稍等一下。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One moment."
           }
         }
       }
@@ -26283,6 +26633,26 @@
         }
       }
     },
+    "自己的 API Key 需要买断或订阅。你也可以改用内置模型，用试用额度继续。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own API key needs the lifetime unlock or a subscription. You can switch to the built-in model and continue on the trial allowance."
+          }
+        }
+      }
+    },
+    "自己的 API Key 需要买断或订阅后才能使用。已保存的 Key 会保留在本机，解锁后直接可用。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own API key can only be used after the lifetime unlock or a subscription. A saved key stays on this device and works as soon as you unlock."
+          }
+        }
+      }
+    },
     "自建机构" : {
       "localizations" : {
         "en" : {
@@ -26593,6 +26963,56 @@
         }
       }
     },
+    "解锁" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock"
+          }
+        }
+      }
+    },
+    "解锁 AI 助手" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocks the AI assistant"
+          }
+        }
+      }
+    },
+    "解锁 AI 助手，也可以用自己的 API Key" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocks the AI assistant, with your own API key too"
+          }
+        }
+      }
+    },
+    "解锁 BeanPilot 助手" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock the BeanPilot assistant"
+          }
+        }
+      }
+    },
+    "解锁助手" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock the assistant"
+          }
+        }
+      }
+    },
     "解锁账本后查看报告" : {
       "localizations" : {
         "en" : {
@@ -26643,6 +27063,16 @@
         }
       }
     },
+    "订阅按月或按年自动续期：到期前 24 小时内从 Apple 账户扣款，可随时在 App Store 账户设置里取消。买断只付一次，之后一直可以使用助手和自己的 API Key。除助手外，App 的所有功能永远免费，不受购买影响。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscriptions renew automatically every month or year: your Apple Account is charged within 24 hours before the period ends, and you can cancel any time in your App Store account settings. The lifetime unlock is paid once and keeps the assistant and your own API key available for good. Apart from the assistant, every feature of the app is free forever and is not affected by purchases."
+          }
+        }
+      }
+    },
     "订阅提高每月的内置模型额度。到期前 24 小时内自动续期并从 Apple 账户扣款，可随时在 App Store 账户设置里取消。也可以在上面换成自己的服务商和 API Key，不用订阅。" : {
       "localizations" : {
         "en" : {
@@ -26653,12 +27083,52 @@
         }
       }
     },
+    "订阅用户不用再买断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribers don't need the lifetime unlock"
+          }
+        }
+      }
+    },
+    "订阅至 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribed until %@"
+          }
+        }
+      }
+    },
+    "订阅至 %@。助手、自己的 API Key 和每月内置模型额度已解锁。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribed until %@. The assistant, your own API key and the monthly built-in model allowance are unlocked."
+          }
+        }
+      }
+    },
     "订阅额度" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subscription allowance"
+          }
+        }
+      }
+    },
+    "订阅：再加每月内置模型额度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription: adds a monthly built-in model allowance"
           }
         }
       }
@@ -26819,6 +27289,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entry"
+          }
+        }
+      }
+    },
+    "记账、报表、导入、分类、账户、同步等全部功能，永远免费" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookkeeping, reports, imports, categories, accounts, sync and everything else: free forever"
+          }
+        }
+      }
+    },
+    "记账、报表、导入、分类、账户和同步一直免费" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookkeeping, reports, imports, categories, accounts and sync stay free"
           }
         }
       }
@@ -27081,6 +27571,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diagnostics"
+          }
+        }
+      }
+    },
+    "试用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trial"
+          }
+        }
+      }
+    },
+    "试用中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On trial"
+          }
+        }
+      }
+    },
+    "试用中 · 剩余 %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On trial · %lld%% left"
+          }
+        }
+      }
+    },
+    "试用额度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trial allowance"
+          }
+        }
+      }
+    },
+    "试用额度已用完。买断或订阅后继续使用助手，也可以用自己的 API Key。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The trial allowance is used up. Buy the lifetime unlock or subscribe to keep using the assistant, with your own API key if you like."
+          }
+        }
+      }
+    },
+    "试用额度已用完。买断或订阅后继续使用助手；其它功能一直免费。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The trial allowance is used up. Buy the lifetime unlock or subscribe to keep using the assistant. Everything else stays free."
+          }
+        }
+      }
+    },
+    "试用额度已用完，或你选的是自己的 API Key。买断或订阅后可以继续用助手开账，也可以用表单向导，不收费。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The trial allowance is used up, or you picked your own API key. Buy the lifetime unlock or subscribe to keep setting up with the assistant, or use the form wizard for free."
           }
         }
       }
@@ -29048,6 +29608,16 @@
         }
       }
     },
+    "购买" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchase"
+          }
+        }
+      }
+    },
     "购买正在等待批准，批准后会自动生效。" : {
       "localizations" : {
         "en" : {
@@ -30180,6 +30750,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This Apple Account has no subscription to restore."
+          }
+        }
+      }
+    },
+    "这个 Apple 账户没有可恢复的购买。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Apple Account has no purchases to restore."
           }
         }
       }
