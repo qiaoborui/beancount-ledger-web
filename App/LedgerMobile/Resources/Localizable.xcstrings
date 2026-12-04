@@ -949,6 +949,16 @@
         }
       }
     },
+    "%@（将新建）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (will be created)"
+          }
+        }
+      }
+    },
     "%@，%@" : {
       "localizations" : {
         "en" : {
@@ -1503,6 +1513,16 @@
         }
       }
     },
+    "%lld 笔 · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entries · %@"
+          }
+        }
+      }
+    },
     "%lld 笔 · 占支出 %@" : {
       "localizations" : {
         "en" : {
@@ -1529,6 +1549,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld entries have complex postings or account conflicts, so their funding account wasn't changed; edit them one by one."
+          }
+        }
+      }
+    },
+    "%lld 笔包含复杂分录，付款账户没有修改，请逐笔编辑。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entries have split postings, so their payment account was not changed. Edit them one by one."
           }
         }
       }
@@ -11674,6 +11704,16 @@
         }
       }
     },
+    "已为 %lld 笔交易设置付款账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payment account set for %lld entries"
+          }
+        }
+      }
+    },
     "已为 %lld 笔交易设置分类" : {
       "localizations" : {
         "en" : {
@@ -16881,6 +16921,16 @@
         }
       }
     },
+    "新建「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create “%@”"
+          }
+        }
+      }
+    },
     "新建主题文件" : {
       "localizations" : {
         "en" : {
@@ -16957,6 +17007,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New tag"
+          }
+        }
+      }
+    },
+    "新建的账户在你写入账单时才会开立，放弃导入不会留下空账户。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New accounts are opened only when you write the bill, so abandoning the import leaves no empty accounts."
           }
         }
       }
@@ -18131,6 +18191,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Change Backup Folder"
+          }
+        }
+      }
+    },
+    "更改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change"
           }
         }
       }
@@ -19387,6 +19457,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not asserted"
+          }
+        }
+      }
+    },
+    "未标注付款方式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No payment method"
           }
         }
       }
@@ -26015,6 +26095,16 @@
         }
       }
     },
+    "记住这些对应关系" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remember these mappings"
+          }
+        }
+      }
+    },
     "记忆" : {
       "localizations" : {
         "en" : {
@@ -30141,6 +30231,16 @@
         }
       }
     },
+    "选择已有账户…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an existing account…"
+          }
+        }
+      }
+    },
     "选择支出分类" : {
       "localizations" : {
         "en" : {
@@ -31814,6 +31914,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", the rest by hand"
+          }
+        }
+      }
+    },
+    "指定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assign"
           }
         }
       }
