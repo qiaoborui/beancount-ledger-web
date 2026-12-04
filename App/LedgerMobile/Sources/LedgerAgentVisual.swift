@@ -570,6 +570,26 @@ struct LedgerAgentVisual: Equatable, Sendable {
         /// Whether to sum numeric columns over the rows shown.
         var totals: Bool = false
 
+        /// The table lists transactions: a date column and an amount column.
+        var listsTransactions: Bool {
+            let titles = columns.map { $0.title.lowercased() }
+            let hasDate = titles.contains { title in ["日期", "时间", "date"].contains { title.contains($0) } }
+            let hasAmount = titles.contains { title in ["金额", "amount", "支出", "收入"].contains { title.contains($0) } }
+            return hasDate && hasAmount
+        }
+
+        /// A column that says what each row was booked to.
+        var hasCategoryColumn: Bool {
+            columns.contains { column in
+                let title = column.title.lowercased()
+                return ["分类", "类别", "类目", "科目", "category"].contains { title.contains($0) }
+            }
+        }
+
+        /// A list of transactions that does not say where each one went; the
+        /// view points it out and offers to ask for the column.
+        var lacksCategoryColumn: Bool { listsTransactions && !hasCategoryColumn }
+
         static let maximumColumns = 6
         static let maximumRows = 200
         static let maximumChildren = 50

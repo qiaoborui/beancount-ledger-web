@@ -51,6 +51,7 @@ type reconcileInput struct {
 	InValues           []string   `json:"inValues"`
 	OutValues          []string   `json:"outValues"`
 	DescriptionColumns []string   `json:"descriptionColumns"`
+	CategoryColumn     string     `json:"categoryColumn"`
 	AmountSign         string     `json:"amountSign"`
 	Rows               []inlineV1 `json:"rows"`
 	Accounts           []string   `json:"accounts"`
@@ -64,6 +65,7 @@ type inlineV1 struct {
 	Date        string          `json:"date"`
 	Amount      json.RawMessage `json:"amount"`
 	Description string          `json:"description"`
+	Category    string          `json:"category"`
 }
 
 // statementRow is one money movement of the statement, signed as a change
@@ -73,6 +75,9 @@ type statementRow struct {
 	date        time.Time
 	cents       int
 	description string
+	// category is what the statement itself calls the row (Alipay's 交易分类,
+	// say); it is a hint for the category, not an account.
+	category string
 }
 
 type skippedRow struct {
@@ -111,7 +116,7 @@ func (a *attachments) statementRows(input reconcileInput) ([]statementRow, []ski
 			if input.AmountSign == "expense_positive" {
 				cents = -cents
 			}
-			rows = append(rows, statementRow{row: index + 1, date: date, cents: cents, description: raw.Description})
+			rows = append(rows, statementRow{row: index + 1, date: date, cents: cents, description: raw.Description, category: strings.TrimSpace(raw.Category)})
 		}
 		return rows, skipped, map[string]any{"source": "rows"}, nil
 	}
@@ -181,6 +186,14 @@ func (a *attachments) statementRows(input reconcileInput) ([]statementRow, []ski
 		}
 		descriptionColumns = append(descriptionColumns, column)
 	}
+	// The statement's own category column, named or found by its header.
+	categoryColumn, err := resolve(input.CategoryColumn, "categoryColumn", false)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if categoryColumn < 0 {
+		categoryColumn = findCategoryColumn(header)
+	}
 	inValues, outValues := input.InValues, input.OutValues
 	if len(inValues) == 0 {
 		inValues = defaultInValues
@@ -246,7 +259,8 @@ func (a *attachments) statementRows(input reconcileInput) ([]statementRow, []ski
 				parts = append(parts, value)
 			}
 		}
-		rows = append(rows, statementRow{row: number, date: date, cents: cents, description: strings.Join(parts, " ")})
+		rows = append(rows, statementRow{row: number, date: date, cents: cents, description: strings.Join(parts, " "),
+			category: strings.TrimSpace(cell(row, categoryColumn))})
 	}
 	mapping := map[string]any{"source": "attachment", "id": input.ID, "sheet": sheet.name, "headerRow": headerRow, "dateColumn": cell(header, dateColumn)}
 	if amountColumn >= 0 {
@@ -255,7 +269,25 @@ func (a *attachments) statementRows(input reconcileInput) ([]statementRow, []ski
 	if directionColumn >= 0 {
 		mapping["directionColumn"] = cell(header, directionColumn)
 	}
+	if categoryColumn >= 0 {
+		mapping["categoryColumn"] = cell(header, categoryColumn)
+	}
 	return rows, skipped, mapping, nil
+}
+
+// categoryHeaderWords name a statement column that classifies each row.
+// 交易类型 is not one: it says how the money moved, not what it was for.
+var categoryHeaderWords = []string{"交易分类", "商品类别", "消费类别", "类别", "分类", "category"}
+
+func findCategoryColumn(header []string) int {
+	for _, word := range categoryHeaderWords {
+		for index, name := range header {
+			if strings.Contains(strings.ToLower(strings.TrimSpace(name)), word) {
+				return index
+			}
+		}
+	}
+	return -1
 }
 
 func detectHeaderRow(rows [][]string) int {
@@ -632,6 +664,18 @@ func reconcile(a *attachments, ledger postingSource, raw []byte) (any, error) {
 		}
 		postings = append(postings, ledgerPosting{posting, date})
 	}
+	// Earlier transactions of the same accounts say which category a
+	// similar row went to before. Best effort: a read that fails or is too
+	// broad leaves the rows without a suggestion, never fails the check.
+	history := append([]ledgerPosting(nil), postings...)
+	if earlier, err := ledger.Postings(startDate.AddDate(0, 0, -categoryHistoryDays).Format(time.DateOnly),
+		startDate.AddDate(0, 0, -tolerance).Format(time.DateOnly), input.Accounts); err == nil {
+		for _, posting := range earlier {
+			if date, err := time.Parse(time.DateOnly, posting.Date); err == nil {
+				history = append(history, ledgerPosting{posting, date})
+			}
+		}
+	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].date.Before(rows[j].date) })
 	sort.SliceStable(postings, func(i, j int) bool { return postings[i].date.Before(postings[j].date) })
 	matched, mismatched, missing, extra := match(rows, postings, tolerance)
@@ -666,10 +710,32 @@ func reconcile(a *attachments, ledger postingSource, raw []byte) (any, error) {
 	listedRow := func(row statementRow) map[string]any {
 		return map[string]any{"row": row.row, "date": row.date.Format(time.DateOnly), "amount": money(row.cents), "description": clip(row.description, 60)}
 	}
+	// A row the ledger lacks is a transaction the person may want written, so
+	// it carries the category to book it to: what the ledger did with
+	// similar rows, and what the statement itself calls it. With neither it
+	// is flagged, so the answer shows it as uncategorized instead of leaving
+	// the column out.
+	listedMissing := func(row statementRow) map[string]any {
+		entry := listedRow(row)
+		if row.category != "" {
+			entry["statementCategory"] = clip(row.category, 30)
+		}
+		if account, count := suggestCategory(row, history); account != "" {
+			entry["suggestedCategory"] = account
+			entry["suggestedBasis"] = fmt.Sprintf("账本里 %d 笔相似交易记在这个分类", count)
+		} else {
+			entry["needsCategory"] = true
+		}
+		return entry
+	}
 	listedPosting := func(posting ledgerPosting) map[string]any {
-		return map[string]any{"date": posting.Date, "amount": money(posting.Amount), "currency": posting.Currency,
+		entry := map[string]any{"date": posting.Date, "amount": money(posting.Amount), "currency": posting.Currency,
 			"account": posting.Account, "payee": clip(posting.Payee, 40), "narration": clip(posting.Narration, 60),
 			"source": fmt.Sprintf("%s:%d", posting.File, posting.Line)}
+		if posting.Category != "" {
+			entry["category"] = posting.Category
+		}
+		return entry
 	}
 	truncated := false
 	var missingList, extraList, mismatchList []map[string]any
@@ -678,7 +744,7 @@ func reconcile(a *attachments, ledger postingSource, raw []byte) (any, error) {
 			truncated = true
 			break
 		}
-		missingList = append(missingList, listedRow(row))
+		missingList = append(missingList, listedMissing(row))
 	}
 	for _, posting := range extra {
 		if len(extraList) == maxReconcileListed {
@@ -717,6 +783,42 @@ func reconcile(a *attachments, ledger postingSource, raw []byte) (any, error) {
 		}
 	}
 	return result, nil
+}
+
+// categoryHistoryDays is how far back earlier transactions are read to
+// suggest categories.
+const categoryHistoryDays = 365
+
+// suggestCategory picks the category the ledger gave to the transactions most
+// like the row, by how much of their text they share. The count is how many
+// similar transactions voted for it; "" when none is similar.
+func suggestCategory(row statementRow, history []ledgerPosting) (string, int) {
+	if strings.TrimSpace(row.description) == "" {
+		return "", 0
+	}
+	type vote struct{ score, count int }
+	votes := map[string]*vote{}
+	for _, posting := range history {
+		if posting.Category == "" || (posting.Amount < 0) != (row.cents < 0) {
+			continue
+		}
+		score := similarity(row.description, posting.Payee+" "+posting.Narration)
+		if score == 0 {
+			continue
+		}
+		if votes[posting.Category] == nil {
+			votes[posting.Category] = &vote{}
+		}
+		votes[posting.Category].score += score
+		votes[posting.Category].count++
+	}
+	best, bestVote := "", vote{}
+	for account, v := range votes {
+		if v.score > bestVote.score || (v.score == bestVote.score && account < best) {
+			best, bestVote = account, *v
+		}
+	}
+	return best, bestVote.count
 }
 
 func orEmpty(list []map[string]any) []map[string]any {

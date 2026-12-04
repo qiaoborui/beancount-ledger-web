@@ -103,7 +103,7 @@ private struct LedgerAgentVisualBlockContent: View {
         case let .stats(stats): LedgerAgentStatsView(stats: stats, unit: unit)
         case let .chart(chart): LedgerAgentChartView(chart: chart, fallbackUnit: unit)
         case let .ranking(ranking): LedgerAgentRankingView(ranking: ranking, unit: ranking.unit ?? unit)
-        case let .table(table): LedgerAgentTableView(table: table)
+        case let .table(table): LedgerAgentTableView(table: table, onAsk: onAsk)
         case let .compare(compare): LedgerAgentCompareView(compare: compare, unit: compare.unit ?? unit)
         case let .tabs(tabs): LedgerAgentTabsView(tabs: tabs, unit: unit, onAsk: onAsk)
         case let .actions(actions): LedgerAgentActionsView(actions: actions, onAsk: onAsk)
@@ -792,6 +792,7 @@ private struct LedgerAgentExpandButton: View {
 /// A table whose headers sort and whose rows expand or open a page.
 private struct LedgerAgentTableView: View {
     let table: LedgerAgentVisual.Table
+    var onAsk: (String) -> Void = { _ in }
     @State private var sort: (column: Int, ascending: Bool)?
     @State private var open: Set<Int> = []
     @State private var expanded = false
@@ -838,7 +839,25 @@ private struct LedgerAgentTableView: View {
             if rows.count > LedgerAgentVisual.Table.collapsedRows {
                 LedgerAgentExpandButton(expanded: $expanded, count: rows.count, noun: String(localized: "行"))
             }
+            if table.lacksCategoryColumn { missingCategoryNote }
         }
+    }
+
+    /// A transaction table without a category column: the reply is the
+    /// model's, so the app says what is missing and asks for it in one tap.
+    private var missingCategoryNote: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label("这张表没有分类列，看不出每笔归到哪里。", systemImage: "questionmark.circle")
+                .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.expense)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("让助手补上分类列") {
+                onAsk(String(localized: "请给上面的交易表格补上「分类」列：每笔写明归入的分类，还没有分类的写「未分类」。"))
+            }
+            .buttonStyle(.balanced(.quiet))
+            .accessibilityIdentifier("ledger-agent-table-ask-category")
+        }
+        .padding(.top, 4)
+        .accessibilityIdentifier("ledger-agent-table-missing-category")
     }
 
     private var chips: some View {
@@ -2014,6 +2033,7 @@ private struct LedgerAgentTransactionsView: View {
     let unit: String?
     @State private var expanded = false
     @Environment(\.ledgerAgentStyle) private var style
+    @Environment(\.ledgerAccountLabels) private var accountLabels
 
     var body: some View {
         let shown = expanded ? list.items : Array(list.items.prefix(LedgerAgentVisual.Transactions.collapsedItems))
@@ -2032,34 +2052,30 @@ private struct LedgerAgentTransactionsView: View {
         }
     }
 
+    /// A row names what the entry was booked to as a category tag, never
+    /// left out: an entry the model gave no account for reads 未分类, so a list
+    /// of imported transactions always shows where each one went.
     private func row(_ item: LedgerAgentVisual.Transactions.Item) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+        let title = [item.payee, item.narration].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        let amount = (item.amount > 0 ? "+" : "") + LedgerAgentVisual.amount(item.amount, unit: item.currency ?? unit)
+        return HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol(item.account))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(LedgerAgentPalette.secondary)
                 .frame(width: 30, height: 30)
                 .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: [item.payee, item.narration].compactMap { $0 }.joined(separator: " · "))
-                    .balancedFont(size: 14).foregroundStyle(LedgerAgentPalette.ink).lineLimit(1)
-                let meta = ([item.account.map(Self.shortAccount)].compactMap { $0 } + item.tags.map { "#" + $0 }).joined(separator: "  ")
-                if !meta.isEmpty, style.variant != "compact" {
-                    Text(verbatim: meta).balancedFont(size: 11.5).foregroundStyle(LedgerAgentPalette.meta).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 8)
-            Text(verbatim: (item.amount > 0 ? "+" : "") + LedgerAgentVisual.amount(item.amount, unit: item.currency ?? unit))
-                .balancedFont(size: 14).monospacedDigit()
-                .foregroundStyle(item.amount > 0 ? LedgerAgentPalette.income : LedgerAgentPalette.ink)
+                .accessibilityHidden(true)
+            LedgerTransactionLine(
+                title: title.isEmpty ? String(localized: "未命名交易") : title,
+                subtitle: item.tags.isEmpty ? nil : item.tags.map { "#" + $0 }.joined(separator: " "),
+                amount: amount, isIncome: item.amount > 0,
+                category: LedgerCategoryLabel(account: item.account, labels: accountLabels),
+                showsAmountSign: false)
         }
         .padding(.vertical, 7)
         .overlay(alignment: .bottom) { LedgerAgentPalette.rule.frame(height: 1) }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// The last two parts of an account, which say what it is.
-    private static func shortAccount(_ account: String) -> String {
-        account.split(separator: ":").suffix(2).joined(separator: ":")
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ledger-agent-visual-transaction")
     }
 
     private func symbol(_ account: String?) -> String {

@@ -606,6 +606,9 @@ struct LedgerAgentWriteRecord: Codable, Equatable, Sendable {
     let files: [String]
     let writtenAt: Date
     var undoneAt: Date? = nil
+    /// What the written commit did to the transactions, read from the commit
+    /// itself; nil for writes from older builds and when it could not be read.
+    var summary: LedgerAgentChangeSummary? = nil
 }
 
 /// One visible message. Tool reads hang off the assistant reply they led to.
@@ -1385,6 +1388,9 @@ struct LedgerAgentEditor: Sendable {
     /// The generations a reviewed change was written on and made, once
     /// `write` committed it; nil when it is not known.
     var written: @Sendable (LedgerAgentReview) async -> (parent: UUID, revision: UUID)? = { _ in nil }
+    /// What the commit from `parent` to `revision` did to the transactions of
+    /// `files`, read from the two committed trees; nil when it cannot be read.
+    var summarize: @Sendable (_ parent: UUID, _ revision: UUID, _ files: [String]) async -> LedgerAgentChangeSummary? = { _, _, _ in nil }
     /// Reverses a written change on top of the current ledger, as a new
     /// validated commit. Throws `.conflict` when later commits changed the
     /// same lines.
@@ -2455,6 +2461,9 @@ final class LedgerAgentConversation: ObservableObject {
             do {
                 let next = try await editor.write(review, draft)
                 let revisions = await editor.written(review)
+                let summary = if let revisions {
+                    await editor.summarize(revisions.parent, revisions.revision, review.files.map(\.path))
+                } else { nil as LedgerAgentChangeSummary? }
                 guard let self, self.epoch == epoch else { return await editor.close(next) }
                 self.draft = next
                 self.pending = nil
@@ -2462,7 +2471,7 @@ final class LedgerAgentConversation: ObservableObject {
                 if let revisions, let index = self.messages.lastIndex(where: { $0.role == .assistant }) {
                     self.messages[index].write = LedgerAgentWriteRecord(
                         parent: revisions.parent, revision: revisions.revision,
-                        files: review.files.map(\.path), writtenAt: Date())
+                        files: review.files.map(\.path), writtenAt: Date(), summary: summary)
                 }
                 self.note = String(localized: "（系统提示：上一轮的草稿改动已写入账本，草稿与账本现在一致。）")
                 self.onSettled?(self)
@@ -3621,6 +3630,7 @@ extension LedgerAgentEditor {
             close: { await repository.closeAgentDraft($0) },
             rebase: { try await repository.rebaseAgentDraft($0) },
             written: { await repository.agentWrite(for: $0) },
+            summarize: { await repository.agentChangeSummary(parent: $0, revision: $1, files: $2) },
             undo: { try await repository.undoAgentWrite($0) })
     }
 }

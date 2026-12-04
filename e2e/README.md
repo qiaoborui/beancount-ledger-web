@@ -24,6 +24,7 @@ once.
 | `tests/local-surfaces.e2e.ts` | `TabMenuUITests`, `LocalSyncToolbarUITests`, `LocalOnlySurfaceUITests`, `ImportLayoutUITests` | local sandbox |
 | `tests/local-ledger.e2e.ts` | `LocalLedgerUITests` | local sandbox |
 | `tests/agent-drawer.e2e.ts` | — (IOS-80; no XCUITest class) | local sandbox |
+| `tests/agent-write-summary.e2e.ts` | — (no XCUITest class) | local sandbox, stand-in relay |
 
 Left in XCUITest (`App/LedgerMobile/UITests/`): the iPad branches of these classes; the three
 `LocalLedgerUITests` tests listed at the top of `tests/local-ledger.e2e.ts`

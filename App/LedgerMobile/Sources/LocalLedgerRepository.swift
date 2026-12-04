@@ -1609,6 +1609,24 @@ actor LocalLedgerRepository: LedgerRepository {
         agentWrites.removeValue(forKey: review.id)
     }
 
+    /// What the commit from `parent` to `revision` did to the transactions of
+    /// `files`: their text in the two committed trees, read by the embedded
+    /// parser. Only ledger text is read; a file too large for the parser is
+    /// counted as skipped.
+    func agentChangeSummary(parent: UUID, revision: UUID, files: [String]) async -> LedgerAgentChangeSummary? {
+        guard let before = try? await workspace.committedTree(revisionID: parent),
+              let after = try? await workspace.committedTree(revisionID: revision) else { return nil }
+        let texts = files.filter(LedgerAgentChangeSummary.readsAsLedgerText).map { path in
+            LedgerAgentChangeSummary.FileText(path: path, before: Self.text(of: path, in: before), after: Self.text(of: path, in: after))
+        }
+        return await Task.detached(priority: .utility) { LedgerAgentChangeSummary.summarize(texts) }.value
+    }
+
+    private static func text(of path: String, in tree: URL) -> String? {
+        guard let data = try? Data(contentsOf: tree.appendingPathComponent(path)) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
     /// Reverses one written Agent change on top of the current ledger, as a
     /// new validated commit: the change from `parent` to `revision` is
     /// replayed backwards with the same three-way merge a draft uses, so
