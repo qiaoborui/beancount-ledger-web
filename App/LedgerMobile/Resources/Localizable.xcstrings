@@ -6401,7 +6401,18 @@
         }
       }
     },
+    "共 %lld 个%@，按一级科目分组。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld %@, grouped by top-level account."
+          }
+        }
+      }
+    },
     "共 %lld 个%@，按一级科目分组。加号新增。" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23794,6 +23805,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clear All Filters"
+          }
+        }
+      }
+    },
+    "清除搜索" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear search"
           }
         }
       }

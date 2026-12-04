@@ -98,6 +98,18 @@ finished:
   new order (VoiceOver: 前移 / 后移), hides a page from the list, and
   恢复默认布局 resets all of it; 完成 sits beside 常用 and at the bottom. The
   layout is kept on the device.
+- 更多 › 分类管理 lists the ledger's 支出分类 or 收入分类 (a two-way switch) on
+  rounded cards like 更多, one card per first-level subject headed by its name
+  (the preset's Chinese name when it is a known subject) and count. Each row
+  shows the category's symbol (its preset's, else the subject's, else a tag),
+  its name and its Beancount path; a closed category is dimmed and tagged
+  已停用. A search field matches name, path and alias, and says how many
+  categories match; with none the page shows an empty state (with 新建分类
+  unless a search is active). 新建分类, from the plus or the empty state, is a
+  card sheet: kind, 上级科目 (a menu), a preset 子分类 or 自定义 name, the
+  `open` directive it will write with a path check, and an editable Beancount
+  path under 高级. The rows open nothing and have no edit, archive or reorder
+  action; a category is opened, not renamed or closed, from the app.
 - iPad uses `NavigationSplitView`; the sidebar lists every destination and keeps
   its visibility across selection changes. It is drawn like the phone's tab
   bar: grey icons, the selected row's symbol filled in ink on the bar's
