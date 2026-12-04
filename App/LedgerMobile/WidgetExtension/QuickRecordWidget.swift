@@ -90,7 +90,7 @@ struct QuickRecordWidgetView: View {
     }
 
     private var refresh: some View {
-        Text("打开 Ledger 刷新").font(LedgerWidgetFont.text(10)).foregroundStyle(tone.meta).lineLimit(1)
+        Text("打开 Bean Ledger 刷新").font(LedgerWidgetFont.text(10)).foregroundStyle(tone.meta).lineLimit(1)
     }
 
     /// The big "+", filled in full colour and outlined on tinted Home Screens.

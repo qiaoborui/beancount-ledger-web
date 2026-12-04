@@ -175,12 +175,12 @@
         }
       }
     },
-    "Ledger 账户" : {
+    "Bean Ledger 账户" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ledger Account"
+            "value" : "Bean Ledger Account"
           }
         }
       }
@@ -495,32 +495,32 @@
         }
       }
     },
-    "打开 Ledger 刷新" : {
+    "打开 Bean Ledger 刷新" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Ledger to refresh"
+            "value" : "Open Bean Ledger to refresh"
           }
         }
       }
     },
-    "打开 Ledger 的记账表单。" : {
+    "打开 Bean Ledger 的记账表单。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Ledger's entry form."
+            "value" : "Open Bean Ledger's entry form."
           }
         }
       }
     },
-    "打开 Ledger 的账本助手。" : {
+    "打开 Bean Ledger 的账本助手。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open the ledger assistant in Ledger."
+            "value" : "Open the ledger assistant in Bean Ledger."
           }
         }
       }

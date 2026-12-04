@@ -345,7 +345,7 @@ struct ServerConfigurationView: View {
                     .disabled(session.serverInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-            .navigationTitle("欢迎使用 Ledger")
+            .navigationTitle("欢迎使用 Bean Ledger")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)

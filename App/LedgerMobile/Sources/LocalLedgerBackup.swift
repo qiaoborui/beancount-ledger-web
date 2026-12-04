@@ -41,7 +41,7 @@ enum LedgerBackupError: LocalizedError, Equatable {
         case .folderNotConfigured: String(localized: "请先选择备份文件夹")
         case .folderUnavailable: String(localized: "无法访问备份文件夹，请重新选择。若位于 iCloud 云盘，请确认已登录 iCloud 并开启 iCloud 云盘。")
         case .iCloudUnavailable: String(localized: "现在用不了 iCloud：请在“设置”里登录 Apple 账户，并允许本 App 使用 iCloud 云盘。")
-        case .notABackup: String(localized: "这不是 Ledger 账本备份文件")
+        case .notABackup: String(localized: "这不是 Bean Ledger 账本备份文件")
         case let .unsupportedVersion(version): String(localized: "备份格式版本 \(version) 需要更新的 App 才能恢复")
         case let .corrupt(detail): String(localized: "备份文件已损坏或不完整：\(detail)")
         case let .entrypointMissing(path): String(localized: "备份中没有当前账本的入口文件 \(path)，请改为恢复为新账本")

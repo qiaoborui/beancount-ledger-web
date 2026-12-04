@@ -70,7 +70,7 @@ private enum LedgerShortcutEntityLookup {
 
 struct RecordLedgerTransactionIntent: AppIntent {
     static let title: LocalizedStringResource = "记一笔"
-    static let description = IntentDescription("在本机 Ledger 账本中直接记一笔交易，不打开 App。记录会标记为待核对（!），出现在「待整理」中。需先在 Ledger 设置中为一个本机账本开启「快捷指令记账」。")
+    static let description = IntentDescription("在本机账本中直接记一笔交易，不打开 App。记录会标记为待核对（!），出现在「待整理」中。需先在 Bean Ledger 设置中为一个本机账本开启「快捷指令记账」。")
     static let openAppWhenRun = false
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .background }

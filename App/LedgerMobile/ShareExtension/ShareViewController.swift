@@ -267,11 +267,11 @@ final class ShareViewController: UIViewController, UITextFieldDelegate {
         switch purpose {
         case .agent:
             title = saved > 0 ? String(localized: "已发给账本助手") : String(localized: "未能发给账本助手")
-            if saved > 0 { lines.append(String(localized: "打开 Ledger，账本助手会在新对话里带上这些文件。")) }
+            if saved > 0 { lines.append(String(localized: "打开 Bean Ledger，账本助手会在新对话里带上这些文件。")) }
         case .imports:
             title = saved > 0 ? String(localized: "已保存 \(saved) 个账单文件") : String(localized: "未能保存账单")
             if saved > 0 {
-                lines.append(String(localized: "请打开 Ledger，在「导入」的待导入收件箱中核对并提交。"))
+                lines.append(String(localized: "请打开 Bean Ledger，在「导入」的待导入收件箱中核对并提交。"))
                 lines.append(String(localized: "也可以在账本助手里点 ＋，从待导入收件箱选它来对账。"))
             }
         }

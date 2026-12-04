@@ -31,8 +31,8 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
 
         var message: String {
             switch self {
-            case .microphoneDenied: String(localized: "没有麦克风权限，请在系统设置里允许 Ledger 使用麦克风")
-            case .speechDenied: String(localized: "没有语音识别权限，请在系统设置里允许 Ledger 使用语音识别")
+            case .microphoneDenied: String(localized: "没有麦克风权限，请在系统设置里允许 Bean Ledger 使用麦克风")
+            case .speechDenied: String(localized: "没有语音识别权限，请在系统设置里允许 Bean Ledger 使用语音识别")
             case .unavailable: String(localized: "这台设备暂时无法识别语音")
             case .engine: String(localized: "无法开始录音，请稍后再试")
             case .interrupted: String(localized: "语音识别反复中断，已经识别出的文字已保留")

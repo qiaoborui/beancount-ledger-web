@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 struct LedgerAccountEntity: AppEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Ledger 账户")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Bean Ledger 账户")
     static let defaultQuery = LedgerAccountEntityQuery()
 
     let id: String
