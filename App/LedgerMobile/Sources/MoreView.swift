@@ -51,7 +51,7 @@ struct MoreView: View {
             VStack(alignment: .leading, spacing: 0) {
                 settingsCard
                     .padding(.top, 6)
-                LedgerCardLabel(text: String(localized: "常用"), trailing: editing ? String(localized: "拖动排序 · 点 − 移出") : nil)
+                pinnedHeader
                 pinnedGrid(pinned)
                 ForEach(LedgerMoreEntry.Group.allCases, id: \.self) { group in
                     let rows = layout.listed(group, available: available, includingHidden: editing)
@@ -72,26 +72,42 @@ struct MoreView: View {
         .tint(BalancedPalette.ink)
         .font(.subheadline)
         .accessibilityIdentifier("more-list")
-        .terminalPageChrome(String(localized: "更多"), isRoot: true, actions: AnyView(editButton))
+        .terminalPageChrome(String(localized: "更多"), isRoot: true)
         .navigationDestination(item: overflowRoute) { destination in
             LedgerDestinationView(destination: destination)
         }
         .onChange(of: session.primaryDestinationID, initial: true) { _, _ in restoreOverflowRoute() }
     }
 
-    private var editButton: some View {
-        Button {
-            withAnimation(.snappy(duration: 0.25)) { editing.toggle() }
-        } label: {
-            Text(editing ? "完成" : "编辑")
-                .balancedFont(size: 14, weight: .semibold)
-                .foregroundStyle(editing ? BalancedPalette.page : BalancedPalette.ink)
-                .padding(.horizontal, 14)
-                .frame(height: 32)
-                .background(editing ? BalancedPalette.ink : BalancedPalette.sunken, in: Capsule())
+    /// 常用's heading; while editing it says how and carries a 完成 within reach
+    /// of the tiles, since the page's own 编辑 / 完成 is at the bottom.
+    private var pinnedHeader: some View {
+        HStack(alignment: .center) {
+            Text("常用").balancedFont(size: 12.5, weight: .medium).tracking(0.375)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if editing {
+                Text("拖动排序 · 点 − 移出").balancedFont(size: 12)
+                Button { setEditing(false) } label: {
+                    Text("完成").balancedFont(size: 12.5, weight: .semibold)
+                        .foregroundStyle(BalancedPalette.page)
+                        .padding(.horizontal, 10).frame(height: 24)
+                        .background(BalancedPalette.ink, in: Capsule())
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("more-edit-done")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("more-edit")
+        .foregroundStyle(BalancedPalette.meta)
+        .padding(.horizontal, 6)
+        .padding(.top, editing ? 8 : 20)
+        .padding(.bottom, editing ? 0 : 8)
+        .frame(minHeight: editing ? 52 : nil)
+    }
+
+    private func setEditing(_ on: Bool) {
+        withAnimation(.snappy(duration: 0.25)) { editing = on }
     }
 
     /// 设置, fixed at the top: the ledger's initial, the page, and which ledger.
@@ -251,24 +267,46 @@ struct MoreView: View {
         }
     }
 
+    /// The page's last line: 编辑 (saying how many entries are hidden), or,
+    /// while editing, 恢复默认布局 beside 完成.
     @ViewBuilder private func footer(hiddenCount: Int) -> some View {
         if editing {
-            Button("恢复默认布局") { update { $0 = .standard } }
-                .balancedFont(size: 13)
-                .foregroundStyle(BalancedPalette.meta)
-                .underline()
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .padding(.top, 12)
+            HStack(spacing: 10) {
+                Button { update { $0 = .standard } } label: {
+                    Text("恢复默认布局").balancedFont(size: 14, weight: .medium)
+                        .foregroundStyle(BalancedPalette.ink)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(LedgerCardPalette.well, in: Capsule())
+                }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("more-reset-layout")
-        } else if hiddenCount > 0 {
-            Button { withAnimation(.snappy(duration: 0.25)) { editing = true } } label: {
-                Text("已隐藏 \(hiddenCount) 项 · ") + Text("编辑").underline().foregroundColor(BalancedPalette.ink)
+                Button { setEditing(false) } label: {
+                    Text("完成").balancedFont(size: 14, weight: .semibold)
+                        .foregroundStyle(BalancedPalette.page)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(BalancedPalette.ink, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("more-edit")
             }
-            .balancedFont(size: 12)
-            .foregroundStyle(BalancedPalette.meta)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(.top, 8)
-            .accessibilityIdentifier("more-hidden-footer")
+            .padding(.top, 20)
+        } else {
+            Button { setEditing(true) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "slider.horizontal.3").font(.system(size: 13, weight: .medium))
+                    Text("编辑页面").balancedFont(size: 14)
+                    if hiddenCount > 0 {
+                        Text("· 已隐藏 \(hiddenCount) 项").balancedFont(size: 14)
+                            .accessibilityIdentifier("more-hidden-count")
+                    }
+                }
+                .foregroundStyle(BalancedPalette.meta)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 14)
+            .accessibilityIdentifier("more-edit")
         }
     }
 

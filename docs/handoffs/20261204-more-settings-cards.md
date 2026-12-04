@@ -1,7 +1,7 @@
 # 20261204-more-settings-cards
 
 - Status: active
-- Last updated: 2026-12-04 17:35 +08:00
+- Last updated: 2026-12-04 18:30 +08:00
 - Branch: `codex/more-settings-cards`
 - PR: https://github.com/qiaoborui/beancount-ledger-web/pull/828 (draft)
 
@@ -23,12 +23,19 @@ reorder, hide, restore default); 周报 / 月报 is no longer a full-width item.
 - Existing accessibility identifiers (`more-*`, `ledger-agent-*`,
   `ai-consent-revoke`) are kept on tiles and rows.
 
+Follow-up (maintainer): 模型与密钥 redesigned in the same card style (current
+model card, provider chips, model card, key card, favorites card; the
+built-in model's allowance and subscription as cards). 更多's 编辑 moved from
+the top bar to the page's last line, with 完成 also beside 常用 while editing.
+Run only the new e2e file for this work, not the whole suite.
+
 ## Changes
 
 - `Sources/LedgerMoreLayout.swift` (portable model) + `Tests/LedgerMoreLayoutTests.swift`.
 - `Sources/LedgerCardSurfaces.swift`: shared card primitives.
 - `Sources/MoreView.swift`: new page with edit mode.
-- `Sources/LedgerAgentSettingsView.swift`: new root; sub-pages unchanged.
+- `Sources/LedgerAgentSettingsView.swift`: new root and 模型与密钥; other sub-pages unchanged.
+- `Sources/LedgerSubscriptionView.swift`: allowance and subscription as cards.
 - `e2e/tests/more-customize.e2e.ts`: new e2e (`SHOTS_DIR` saves screenshots).
 - `Package.swift`, `Localizable.xcstrings` (English added).
 

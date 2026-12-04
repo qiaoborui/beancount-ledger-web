@@ -8,7 +8,7 @@ import { expect } from 'e2e';
 import type { Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { createEmptyLedger, openLocal } from './local.ts';
-import { dismissOpenInAlert, scrollClearOfTabBar, swipeUntilVisible, tapMenuItem, tapTab } from './support.ts';
+import { dismissOpenInAlert, scrollClearOfTabBar, swipeUntilVisible, tapMenuItem, tapTab, tapUntil } from './support.ts';
 
 const shotsDir = process.env.SHOTS_DIR ?? '';
 const shot = (name: string) => {
@@ -35,31 +35,35 @@ test('更多 pins, hides and resets its entries', async ({ app, screen }) => {
   await expect(screen.getByTestId('more-imports')).toBeVisible();
   shot('more');
 
-  await screen.getByTestId('more-edit').tap();
-  await expect(screen.getByTestId('more-unpin-incomeExpense')).toBeVisible({ timeout: 3_000 });
+  // 编辑 is the page's last line.
+  await tapMore(screen, 'more-edit');
+  await swipeUntilVisible(screen, screen.getByTestId('more-unpin-incomeExpense'), 'down', 6);
   await tapMore(screen, 'more-pin-categories');
   await tapMore(screen, 'more-unpin-categories', 'down');
   await tapMore(screen, 'more-pin-categories');
   await expect(screen.getByTestId('more-unpin-categories')).toHaveCount(1);
   await tapMore(screen, 'more-hide-query');
   await expect(screen.getByTestId('more-pin-query')).toHaveCount(0);
+  await swipeUntilVisible(screen, screen.getByTestId('more-settings'), 'down', 6);
   shot('more-editing');
 
-  await swipeUntilVisible(screen, screen.getByTestId('more-edit'), 'down', 6);
-  await screen.getByTestId('more-edit').tap();
-  await expect(screen.getByTestId('more-unpin-incomeExpense')).toHaveCount(0);
+  // 完成 beside 常用 ends editing; the bottom line now counts the hidden entry.
+  // A tap while the swipe still scrolls only stops the page.
+  await tapUntil(screen.getByTestId('more-edit-done'), async () => (await screen.getByTestId('more-unpin-incomeExpense').count()) === 0);
   await expect(screen.getByTestId('more-query')).toHaveCount(0);
-  const footer = screen.getByTestId('more-hidden-footer');
-  await scrollClearOfTabBar(screen, footer, 6);
-  await footer.tap();
+  const hidden = screen.getByTestId('more-hidden-count');
+  await swipeUntilVisible(screen, hidden, 'up', 6);
+  await scrollClearOfTabBar(screen, hidden, 3);
+  shot('more-bottom');
+  await tapMore(screen, 'more-edit');
 
   // 恢复默认布局 puts 查询 back and 分类管理 back in its list.
   await tapMore(screen, 'more-reset-layout');
   await expect(screen.getByTestId('more-unpin-categories')).toHaveCount(0);
-  await swipeUntilVisible(screen, screen.getByTestId('more-edit'), 'down', 6);
-  await screen.getByTestId('more-edit').tap();
-  await expect(screen.getByTestId('more-hidden-footer')).toHaveCount(0);
-  await tapMore(screen, 'more-query');
+  await tapMore(screen, 'more-edit');
+  await expect(screen.getByTestId('more-reset-layout')).toHaveCount(0);
+  await expect(screen.getByTestId('more-hidden-count')).toHaveCount(0);
+  await tapMore(screen, 'more-query', 'down');
   await expect(screen.getByTestId('more-list')).toBeHidden({ timeout: 5_000 });
 });
 
@@ -96,4 +100,15 @@ test('助手设置 changes the write policy and steps display in place', async (
   await swipeUntilVisible(screen, advanced, 'up', 6);
   shot('agent-settings-bottom');
   await expect(screen.getByTestId('ledger-agent-skills')).toBeVisible();
+
+  // 模型与密钥: the model in use, the providers as chips, the key on a card.
+  const model = screen.getByTestId('ledger-agent-settings-model');
+  await swipeUntilVisible(screen, model, 'down', 6);
+  await model.tap();
+  await expect(screen.getByTestId('ledger-agent-current-model')).toBeVisible({ timeout: 5_000 });
+  await expect(screen.getByTestId('ledger-agent-provider')).toBeVisible();
+  await expect(screen.getByTestId('ledger-agent-api-key')).toBeVisible();
+  shot('model-settings');
+  await swipeUntilVisible(screen, screen.getByText('收藏的模型'), 'up', 4);
+  shot('model-settings-bottom');
 });

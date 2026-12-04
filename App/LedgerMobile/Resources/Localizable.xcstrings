@@ -2705,6 +2705,16 @@
         }
       }
     },
+    "· 已隐藏 %lld 项" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· %lld hidden"
+          }
+        }
+      }
+    },
     "· 记账凭证" : {
       "localizations" : {
         "en" : {
@@ -8773,6 +8783,16 @@
         }
       }
     },
+    "可以使用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready"
+          }
+        }
+      }
+    },
     "可以同步" : {
       "localizations" : {
         "en" : {
@@ -11891,6 +11911,16 @@
         }
       }
     },
+    "已保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
+          }
+        }
+      }
+    },
     "已保存 · 正在更新" : {
       "localizations" : {
         "en" : {
@@ -11907,6 +11937,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved on device"
+          }
+        }
+      }
+    },
+    "已保存在本机钥匙串" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved in this device’s Keychain"
           }
         }
       }
@@ -18521,6 +18561,16 @@
         }
       }
     },
+    "最多 %lld 个，各自用对应服务商的 Key。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to %lld, each using its provider’s key."
+          }
+        }
+      }
+    },
     "最多 50 个标签" : {
       "localizations" : {
         "en" : {
@@ -24943,6 +24993,16 @@
         }
       }
     },
+    "管理" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage"
+          }
+        }
+      }
+    },
     "管理查询 %@" : {
       "localizations" : {
         "en" : {
@@ -25000,6 +25060,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Type: %@"
+          }
+        }
+      }
+    },
+    "粘贴 API Key" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste API key"
           }
         }
       }
@@ -25432,6 +25502,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit Ledger"
+          }
+        }
+      }
+    },
+    "编辑页面" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit page"
           }
         }
       }
@@ -29580,6 +29660,16 @@
         }
       }
     },
+    "还没有保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not saved yet"
+          }
+        }
+      }
+    },
     "还没有内容。回答问题后，账户和分类会出现在这里。" : {
       "localizations" : {
         "en" : {
@@ -31445,6 +31535,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The image and text include only the first %lld of %lld transactions. Use “Export Full Markdown File” for the complete list."
+          }
+        }
+      }
+    },
+    "长按调整或删除" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Long-press to reorder or remove"
           }
         }
       }
