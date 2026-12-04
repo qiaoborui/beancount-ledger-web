@@ -42,6 +42,13 @@ struct LedgerSubscriptionView: View {
                             try? await AppStore.showManageSubscriptions(in: scene)
                         }
                     }
+                } else if store.products.isEmpty, store.productsLoaded {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("暂时没有可订阅的商品。网络不通，或商品还没在 App Store 上架时会这样，请稍后重试。")
+                            .font(.caption).foregroundStyle(BalancedPalette.meta)
+                        Button("重试") { Task { await store.retryProducts() } }
+                            .accessibilityIdentifier("subscription-retry")
+                    }
                 } else if store.products.isEmpty {
                     ProgressView().frame(maxWidth: .infinity)
                 } else {

@@ -17964,6 +17964,16 @@
         }
       }
     },
+    "暂时没有可订阅的商品。网络不通，或商品还没在 App Store 上架时会这样，请稍后重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No subscriptions are available right now. This happens when the network is down or the products are not on the App Store yet. Try again later."
+          }
+        }
+      }
+    },
     "暂时读不到订阅价格，请稍后再试。" : {
       "localizations" : {
         "en" : {
