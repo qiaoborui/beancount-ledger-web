@@ -2270,7 +2270,6 @@
       }
     },
     "Fixture ready" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2538,7 +2537,6 @@
       }
     },
     "drawn" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2676,7 +2674,6 @@
       }
     },
     "privacy-redacted" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3228,6 +3225,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pull to refresh and reload the ledger."
+          }
+        }
+      }
+    },
+    "下次提问前会先问你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You'll be asked before your next question"
           }
         }
       }
@@ -4628,6 +4635,16 @@
         }
       }
     },
+    "从常用移出%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@ from Favorites"
+          }
+        }
+      }
+    },
     "从支付宝或微信导出账单，用系统分享发到 BeanPilot，或在下面选择文件。账单会先生成预览，核对后才写入。" : {
       "localizations" : {
         "en" : {
@@ -4924,6 +4941,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Balance"
+          }
+        }
+      }
+    },
+    "余额与对账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balances and reconciliation"
           }
         }
       }
@@ -6210,6 +6237,16 @@
         }
       }
     },
+    "全部流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All transactions"
+          }
+        }
+      }
+    },
     "全部自动写入" : {
       "localizations" : {
         "en" : {
@@ -6907,6 +6944,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Total written"
+          }
+        }
+      }
+    },
+    "写在账本 skills/ 里，随 Git 同步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kept in the ledger's skills/, synced with Git"
           }
         }
       }
@@ -7618,6 +7665,16 @@
         }
       }
     },
+    "删掉 App 也能找回" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kept even if you delete the app"
+          }
+        }
+      }
+    },
     "删除" : {
       "localizations" : {
         "en" : {
@@ -7868,6 +7925,16 @@
         }
       }
     },
+    "前移" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move earlier"
+          }
+        }
+      }
+    },
     "剩 %@" : {
       "localizations" : {
         "en" : {
@@ -7994,6 +8061,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preferences and habits the assistant noted itself. MEMORY.md holds only rules that apply every time; past about 3 KB the assistant moves blocks of detail into the memory files below."
+          }
+        }
+      }
+    },
+    "助手记住的偏好" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferences the assistant remembers"
           }
         }
       }
@@ -8428,6 +8505,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sends conversations to"
+          }
+        }
+      }
+    },
+    "发送对话给 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send conversations to %@"
           }
         }
       }
@@ -9209,6 +9296,16 @@
         }
       }
     },
+    "后移" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move later"
+          }
+        }
+      }
+    },
     "向你提问" : {
       "localizations" : {
         "en" : {
@@ -9709,6 +9806,26 @@
         }
       }
     },
+    "回顾、预测下一句、给对话起名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recaps, next-line predictions and chat titles"
+          }
+        }
+      }
+    },
+    "固定%@到常用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add %@ to Favorites"
+          }
+        }
+      }
+    },
     "国有商业银行" : {
       "localizations" : {
         "en" : {
@@ -9786,6 +9903,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create or choose a folder in iCloud Drive, one per ledger. On your other devices, choose “Join a Ledger from iCloud Drive” in the library and pick the same folder. If two devices change the same file, you choose which version to keep here."
+          }
+        }
+      }
+    },
+    "在下面的列表里点 + 固定到这里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap + in the list below to add entries here"
           }
         }
       }
@@ -10926,6 +11053,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conversations go only to the service you choose. The key never appears in the conversation and doesn't sync with the ledger."
+          }
+        }
+      }
+    },
+    "对话显示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversation display"
           }
         }
       }
@@ -12610,6 +12747,16 @@
         }
       }
     },
+    "已隐藏 %lld 项 · " : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld hidden · "
+          }
+        }
+      }
+    },
     "已验证并保存，正在更新账本。" : {
       "localizations" : {
         "en" : {
@@ -12789,6 +12936,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Help me adjust the home page"
+          }
+        }
+      }
+    },
+    "常用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorites"
           }
         }
       }
@@ -14114,6 +14271,16 @@
         }
       }
     },
+    "恢复默认布局" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore default layout"
+          }
+        }
+      }
+    },
     "想在账本中搜索什么？" : {
       "localizations" : {
         "en" : {
@@ -15169,6 +15336,16 @@
         }
       }
     },
+    "拖动排序 · 点 − 移出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag to reorder · tap − to remove"
+          }
+        }
+      }
+    },
     "招商永隆银行(香港)" : {
       "localizations" : {
         "en" : {
@@ -15249,6 +15426,16 @@
         }
       }
     },
+    "持仓与收益" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holdings and returns"
+          }
+        }
+      }
+    },
     "持仓市值" : {
       "localizations" : {
         "en" : {
@@ -15275,6 +15462,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Holdings cost"
+          }
+        }
+      }
+    },
+    "指定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assign"
           }
         }
       }
@@ -15560,6 +15757,16 @@
         }
       }
     },
+    "推荐" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommended"
+          }
+        }
+      }
+    },
     "推荐使用账本起始生效 (1970-01-01)，避免后续补录历史账单时因交易先于开户日期而触发 Beancount 校验冲突。" : {
       "localizations" : {
         "en" : {
@@ -15796,6 +16003,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search banks, wallets, pinyin, or codes (e.g. CMB)"
+          }
+        }
+      }
+    },
+    "撤回" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw"
+          }
+        }
+      }
+    },
+    "撤回后再次同意前不会发送任何内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once withdrawn, nothing is sent until you agree again"
           }
         }
       }
@@ -16215,6 +16442,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Income, expenses, cash flow, and category insights"
+          }
+        }
+      }
+    },
+    "收入、支出与留存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income, spending and savings"
           }
         }
       }
@@ -17485,7 +17722,6 @@
       }
     },
     "日常账户" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17691,6 +17927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Display"
+          }
+        }
+      }
+    },
+    "显示%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show %@"
           }
         }
       }
@@ -19387,6 +19633,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not installed"
+          }
+        }
+      }
+    },
+    "未完成设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setup incomplete"
           }
         }
       }
@@ -22879,7 +23135,6 @@
       }
     },
     "测试分页账本" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22890,7 +23145,6 @@
       }
     },
     "测试待整理入口" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24325,6 +24579,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Blank"
+          }
+        }
+      }
+    },
+    "空白对话里的「试试」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The \"Try\" prompts in an empty chat"
           }
         }
       }
@@ -26055,6 +26319,16 @@
         }
       }
     },
+    "让助手运行脚本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the assistant run scripts"
+          }
+        }
+      }
+    },
     "记一笔" : {
       "localizations" : {
         "en" : {
@@ -26965,6 +27239,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unreadable skills"
+          }
+        }
+      }
+    },
+    "读写账本、查询、计算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read and write the ledger, query, calculate"
           }
         }
       }
@@ -28463,6 +28747,16 @@
         }
       }
     },
+    "资产与本月收支" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assets and this month's cash flow"
+          }
+        }
+      }
+    },
     "资产与负债" : {
       "localizations" : {
         "en" : {
@@ -29306,6 +29600,16 @@
         }
       }
     },
+    "还没有同意发送对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending conversations not yet allowed"
+          }
+        }
+      }
+    },
     "还没有同意发送对话。下次提问前会先问你。" : {
       "localizations" : {
         "en" : {
@@ -29372,6 +29676,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No transactions are ready yet. Handle the ones awaiting confirmation first."
+          }
+        }
+      }
+    },
+    "还没有常用入口，点「编辑」固定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No favorites yet. Tap Edit to add some"
           }
         }
       }
@@ -31682,6 +31996,16 @@
         }
       }
     },
+    "高级设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced settings"
+          }
+        }
+      }
+    },
     "高级：Beancount 规范设置" : {
       "localizations" : {
         "en" : {
@@ -31914,16 +32238,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", the rest by hand"
-          }
-        }
-      }
-    },
-    "指定" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assign"
           }
         }
       }

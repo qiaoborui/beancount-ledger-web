@@ -28,123 +28,234 @@ private struct LedgerAgentSettingsRoot: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    LedgerAgentModelSettingsView()
-                } label: {
-                    LabeledContent("模型") {
-                        AgentSettingsValue(text: settings.providerTitle + " · " + settings.modelTitle)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                modelCard.padding(.top, 6)
+                LedgerCardLabel(text: String(localized: "写入账本"))
+                writePolicyChoices
+                LedgerCardLabel(text: String(localized: "对话显示"))
+                LedgerCard(padding: 12) {
+                    LedgerCardSegments(options: LedgerAgentStepsDisplay.allCases, selection: $stepsDisplay, title: \.title,
+                                       identifier: { "ledger-agent-steps-\($0.rawValue)" })
+                    Text(stepsDisplay.detail).agentSettingsNote()
                 }
-                .accessibilityIdentifier("ledger-agent-settings-model")
-                NavigationLink {
-                    LedgerAgentThinkingPicker()
-                } label: {
-                    LabeledContent("思考强度") { AgentSettingsValue(text: settings.effectiveThinking.title) }
-                }
-                .accessibilityIdentifier("ledger-agent-thinking")
-            } header: { Text("模型") }
-            Section {
-                if settings.hasAIConsent {
-                    LabeledContent("发送对话给") { AgentSettingsValue(text: settings.consentRecipient) }
-                    Button("撤回授权", role: .destructive) { settings.revokeAIConsent() }
-                        .accessibilityIdentifier("ai-consent-revoke")
-                } else {
-                    Text("还没有同意发送对话。下次提问前会先问你。").foregroundStyle(BalancedPalette.meta)
-                }
-            } header: { Text("数据授权") } footer: {
-                Text("撤回后，助手在你再次同意前不会把任何内容发给模型。")
-            }
-            // 权限: the one choice that decides how much the assistant may do
-            // without asking, so it says what the choice means right under it.
-            Section {
-                Picker(selection: Binding(get: { settings.writePolicy }, set: { settings.setWritePolicy($0) })) {
-                    ForEach(LedgerAgentWritePolicy.allCases) { policy in
-                        Text(policy == .tiered ? String(localized: "自动写入（推荐）") : policy.title).tag(policy)
-                    }
-                } label: {
-                    Text("写入账本")
-                }
-                .pickerStyle(.menu)
-                .accessibilityIdentifier("ledger-agent-write-policy")
-            } header: { Text("权限") } footer: {
-                Text(settings.writePolicy.detail)
-            }
-            Section {
-                Picker(selection: $stepsDisplay) {
-                    ForEach(LedgerAgentStepsDisplay.allCases) { Text($0.title).tag($0) }
-                } label: {
-                    Text("思考与工具")
-                }
-                .pickerStyle(.menu)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("ledger-agent-steps-display")
-            } header: { Text("显示") } footer: {
-                Text(stepsDisplay.detail)
-            }
-            Section {
-                NavigationLink {
-                    LedgerAgentMemoryView()
-                } label: {
-                    LabeledContent("记忆") {
-                        AgentSettingsValue(text: settings.usesMemory ? String(localized: "已开启") : String(localized: "已关闭"))
-                    }
+                LedgerCardLabel(text: String(localized: "记忆与记录"))
+                memoryTiles
+                LedgerCardLabel(text: String(localized: "建议"))
+                LedgerCard {
+                    toggleRow("wand.and.stars", String(localized: "智能建议"), String(localized: "回顾、预测下一句、给对话起名"),
+                              isOn: Binding(get: { settings.assists }, set: { settings.setAssists($0) }), identifier: "ledger-agent-assists")
+                    toggleRow("bubble.left", String(localized: "推荐问题"), String(localized: "空白对话里的「试试」"),
+                              isOn: Binding(get: { settings.suggestions }, set: { settings.setSuggestions($0) }), identifier: "ledger-agent-suggestions")
                 }
-                .accessibilityIdentifier("ledger-agent-memory")
-                NavigationLink {
-                    LedgerAgentSyncView()
-                } label: {
-                    LabeledContent("iCloud 同步") {
-                        AgentSettingsValue(text: sync.isOn ? String(localized: "已开启") : String(localized: "已关闭"))
+                LedgerCardLabel(text: String(localized: "能力"))
+                capabilities
+                LedgerCardLabel(text: String(localized: "数据授权"))
+                consentCard
+                NavigationLink { LedgerAgentAdvancedSettingsView() } label: {
+                    HStack(spacing: 6) {
+                        Text("高级设置").balancedFont(size: 14)
+                        LedgerCardChevron()
                     }
+                    .foregroundStyle(BalancedPalette.meta)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .accessibilityIdentifier("ledger-agent-sync")
-            } header: { Text("记忆与记录") } footer: {
-                Text("聊天记录和记忆默认只在本机，开启同步后删掉 App 也能找回。")
+                .buttonStyle(.plain)
+                .navigationLinkIndicatorVisibility(.hidden)
+                .padding(.top, 14)
+                .accessibilityIdentifier("ledger-agent-advanced")
             }
-            Section {
-                Toggle("智能建议", isOn: Binding(get: { settings.assists }, set: { settings.setAssists($0) }))
-                    .accessibilityIdentifier("ledger-agent-assists")
-                Toggle("推荐问题", isOn: Binding(get: { settings.suggestions }, set: { settings.setSuggestions($0) }))
-                    .accessibilityIdentifier("ledger-agent-suggestions")
-            } header: { Text("建议") } footer: {
-                Text("智能建议用不带思考的小请求写回顾、预测下一句并给对话起名；推荐问题只控制空态里的「试试」。")
-            }
-            Section {
-                NavigationLink {
-                    LedgerAgentSkillsView()
-                } label: {
-                    LabeledContent("技能") {
-                        if let text = skillsValue { AgentSettingsValue(text: text) }
-                    }
-                }
-                .accessibilityIdentifier("ledger-agent-skills")
-                NavigationLink("可用工具") { LedgerAgentToolsView() }
-                if LedgerLinuxMachine.engineAvailable {
-                    NavigationLink {
-                        LedgerLinuxSettingsView()
-                    } label: {
-                        LabeledContent("内置 Linux") {
-                            AgentSettingsValue(text: LedgerLinuxMachine.isEnabled ? String(localized: "已开启") : String(localized: "已关闭"))
-                        }
-                    }
-                    .accessibilityIdentifier("ledger-agent-linux")
-                }
-            } header: { Text("能力") } footer: {
-                Text("技能是助手按需加载的说明，写在账本的 skills/ 里，随 Git 同步。")
-            }
-            Section {
-                NavigationLink("高级") { LedgerAgentAdvancedSettingsView() }
-            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
         }
         .font(.subheadline)
         .navigationTitle("助手设置")
         .terminalNativeChrome()
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
+        .accessibilityIdentifier("ledger-agent-settings-list")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
         }
+    }
+
+    /// The model, which opens 模型与密钥, and its thinking effort right under it.
+    private var modelCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            NavigationLink { LedgerAgentModelSettingsView() } label: {
+                HStack(spacing: 12) {
+                    LedgerIconWell(systemImage: "sparkles", size: 44, inverted: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(settings.modelTitle).balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                        Text(modelDetail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    LedgerCardChevron()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-settings-model")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("思考强度").foregroundStyle(BalancedPalette.meta)
+                    Spacer(minLength: 8)
+                    if let hint = settings.effectiveThinking.hint {
+                        Text(hint).foregroundStyle(BalancedPalette.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                    }
+                }
+                .balancedFont(size: 12.5)
+                .padding(.horizontal, 2)
+                LedgerCardSegments(options: settings.supportedThinking,
+                                   selection: Binding(get: { settings.effectiveThinking }, set: { settings.select(thinking: $0) }),
+                                   title: \.title, identifier: { "ledger-agent-thinking-\($0.rawValue)" })
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("ledger-agent-thinking")
+        }
+        .padding(16)
+        .ledgerCardSurface(cornerRadius: 24)
+    }
+
+    private var modelDetail: String {
+        settings.isConfigured ? settings.providerTitle : settings.providerTitle + " · " + String(localized: "未完成设置")
+    }
+
+    /// 写入账本: each choice says what it means, so none needs a footer.
+    private var writePolicyChoices: some View {
+        VStack(spacing: 8) {
+            ForEach(LedgerAgentWritePolicy.allCases) { policy in
+                let selected = settings.writePolicy == policy
+                Button { withAnimation(.easeOut(duration: 0.15)) { settings.setWritePolicy(policy) } } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        ZStack {
+                            Circle().fill(selected ? BalancedPalette.ink : LedgerCardPalette.well)
+                            if selected { Circle().fill(BalancedPalette.page).frame(width: 8, height: 8) }
+                        }
+                        .frame(width: 20, height: 20)
+                        .padding(.top, 1)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text(policy.title).balancedFont(size: 15, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                                if policy == .tiered { LedgerStatusPill(text: String(localized: "推荐"), on: true) }
+                            }
+                            Text(policy.detail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(14)
+                    .ledgerCardSurface(cornerRadius: 18)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(selected ? BalancedPalette.ink : .clear, lineWidth: 2)
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("ledger-agent-write-policy-\(policy.rawValue)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ledger-agent-write-policy")
+    }
+
+    private var memoryTiles: some View {
+        let on = String(localized: "已开启"), off = String(localized: "已关闭")
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
+            NavigationLink { LedgerAgentMemoryView() } label: {
+                LedgerCardTile(systemImage: "brain", title: String(localized: "记忆"), detail: String(localized: "助手记住的偏好")) {
+                    LedgerStatusPill(text: settings.usesMemory ? on : off, on: settings.usesMemory)
+                }
+            }
+            .buttonStyle(LedgerCardPressStyle(cornerRadius: 20, pressedFill: LedgerCardPalette.pressed.opacity(0.5)))
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-memory")
+            NavigationLink { LedgerAgentSyncView() } label: {
+                LedgerCardTile(systemImage: "icloud", title: String(localized: "iCloud 同步"), detail: String(localized: "删掉 App 也能找回")) {
+                    LedgerStatusPill(text: sync.isOn ? on : off, on: sync.isOn)
+                }
+            }
+            .buttonStyle(LedgerCardPressStyle(cornerRadius: 20, pressedFill: LedgerCardPalette.pressed.opacity(0.5)))
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-sync")
+        }
+    }
+
+    private func toggleRow(_ icon: String, _ title: String, _ detail: String, isOn: Binding<Bool>, identifier: String) -> some View {
+        LedgerCardRow(systemImage: icon, title: title, detail: detail) {
+            Toggle(title, isOn: isOn).labelsHidden().tint(BalancedPalette.ink)
+                .accessibilityIdentifier(identifier)
+        }
+    }
+
+    private var capabilities: some View {
+        LedgerCard {
+            NavigationLink { LedgerAgentSkillsView() } label: {
+                LedgerCardRow(systemImage: "book.closed", title: String(localized: "技能"),
+                              detail: String(localized: "写在账本 skills/ 里，随 Git 同步")) {
+                    if let text = skillsValue { Text(text).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta).lineLimit(1) }
+                    LedgerCardChevron()
+                }
+            }
+            .buttonStyle(LedgerCardPressStyle())
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-skills")
+            NavigationLink { LedgerAgentToolsView() } label: {
+                LedgerCardRow(systemImage: "wrench.and.screwdriver", title: String(localized: "可用工具"),
+                              detail: String(localized: "读写账本、查询、计算"))
+            }
+            .buttonStyle(LedgerCardPressStyle())
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-tools")
+            if LedgerLinuxMachine.engineAvailable {
+                let linuxOn = LedgerLinuxMachine.isEnabled
+                NavigationLink { LedgerLinuxSettingsView() } label: {
+                    LedgerCardRow(systemImage: "terminal", title: String(localized: "内置 Linux"), detail: String(localized: "让助手运行脚本")) {
+                        LedgerStatusPill(text: linuxOn ? String(localized: "已开启") : String(localized: "已关闭"), on: linuxOn)
+                        LedgerCardChevron()
+                    }
+                }
+                .buttonStyle(LedgerCardPressStyle())
+                .navigationLinkIndicatorVisibility(.hidden)
+                .accessibilityIdentifier("ledger-agent-linux")
+            }
+        }
+    }
+
+    /// Who the conversation goes to, and the way to take that back.
+    private var consentCard: some View {
+        HStack(spacing: 12) {
+            LedgerIconWell(systemImage: "checkmark.shield")
+            VStack(alignment: .leading, spacing: 2) {
+                if settings.hasAIConsent {
+                    Text("发送对话给 \(settings.consentRecipient)").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                    Text("撤回后再次同意前不会发送任何内容").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                } else {
+                    Text("还没有同意发送对话").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                    Text("下次提问前会先问你").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if settings.hasAIConsent {
+                Button("撤回", role: .destructive) { settings.revokeAIConsent() }
+                    .balancedFont(size: 13, weight: .medium)
+                    .foregroundStyle(BalancedPalette.expense)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background(BalancedPalette.expense.opacity(0.1), in: Capsule())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("撤回授权")
+                    .accessibilityIdentifier("ai-consent-revoke")
+            }
+        }
+        .padding(14)
+        .ledgerCardSurface(cornerRadius: 20)
     }
 
     /// What the 技能 row says on the right. The catalog itself takes a read of
@@ -401,6 +512,16 @@ private struct LedgerLinuxSettingsView: View {
 
     private func refreshUsage() async {
         usage = await Task.detached { LedgerLinuxMachine.shared.diskUsage() }.value
+    }
+}
+
+@MainActor private extension Text {
+    /// The line under a card's control that says what the choice means.
+    func agentSettingsNote() -> some View {
+        balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
