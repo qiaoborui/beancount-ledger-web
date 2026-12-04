@@ -1,0 +1,30 @@
+# iOS CI runners
+
+The iOS jobs run on self-hosted Mac runners. GitHub has no runner priority: a job
+goes to any idle runner whose labels include all of the job's `runs-on` labels,
+and which one is not specified. Control placement with labels instead.
+
+| Label | Jobs | Runners |
+|---|---|---|
+| `ledger-ios` | every iOS job in `ci.yml` | the always-on Mac and any laptop a maintainer switches on |
+| `ledger-ios-release` | the IPA build and the TestFlight upload in `ios-release.yml` | the always-on Mac only |
+
+Release jobs sign, hold secrets and must not stop halfway, so they never run on a
+laptop that can sleep or be switched off. Do not add `ledger-ios-release` to a
+laptop.
+
+## Adding a laptop runner
+
+Register it with the label `ledger-ios` only, in its own directory, and do not run
+`./svc.sh install`: it should not start at login.
+
+```bash
+./config.sh --url https://github.com/<owner>/<repo> --token <registration token> \
+  --name <hostname> --labels ledger-ios --unattended
+./run.sh    # start; Ctrl+C to stop
+```
+
+A runner that is off simply leaves its jobs to the other one. Each machine keeps
+its own `ledger-ci-cache` (DerivedData, the LedgerCore and Beancount frameworks),
+so the first job on a laptop builds cold. Keep the same Xcode as the always-on
+Mac, since `select-xcode.sh` picks the newest one installed.

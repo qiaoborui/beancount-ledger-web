@@ -38,8 +38,8 @@ deleted.
 - `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `App/LedgerMobile/project.yml` are local
   development values. Packaging overrides them; never edit them for a release.
 - The tag push runs `.github/workflows/ios-release.yml`. It calls the shared reusable workflow
-  in `TetheraHQ/tethera-releases` (pinned by SHA) on the self-hosted Mac runner (label
-  `ledger-ios`). That workflow runs `scripts/build-ios-ipa.sh`, checks the IPA (tag matches the
+  in `TetheraHQ/tethera-releases` (pinned by SHA) on the self-hosted release Mac runner (label
+  `ledger-ios-release`, only the Mac Studio carries it). That workflow runs `scripts/build-ios-ipa.sh`, checks the IPA (tag matches the
   version, bundle names are ASCII), creates the `v<version>` release of
   `qiaoborui/beancount-ledger-releases`, uploads the IPA, marks the release Latest, and only then
   adds the version to `sidestore/source.json` there.

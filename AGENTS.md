@@ -349,8 +349,9 @@ Mac, so open work in progress as a draft and mark it ready when it should be
 merged. `Gate` is the required status check: it
 passes only when every planned job succeeded and every other job was skipped.
 When a new directory needs CI, add it to the planner and its test in the same
-change. The iOS jobs run on the self-hosted Mac runner, one at a time, and
-select their Xcode through `.github/scripts/select-xcode.sh`. A new push to a
+change. The iOS jobs run on the self-hosted Mac runners (label `ledger-ios`, one
+job at a time per runner; release jobs use `ledger-ios-release`, see
+`docs/ios-ci-runners.md`), and select their Xcode through `.github/scripts/select-xcode.sh`. A new push to a
 pull request cancels the run of the previous push. The iOS jobs keep their build
 products on the runner, in `ledger-ci-cache` beside the workspace: SwiftPM's
 build directory, Xcode's DerivedData per scheme, and the LedgerCore and Beancount
