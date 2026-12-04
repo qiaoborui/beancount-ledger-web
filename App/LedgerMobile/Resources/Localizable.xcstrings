@@ -1087,6 +1087,28 @@
         }
       }
     },
+    "%lld 个文件" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld 个文件的改动等你确认后写入账本" : {
       "localizations" : {
         "en" : {
@@ -4795,6 +4817,16 @@
         }
       }
     },
+    "价格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prices"
+          }
+        }
+      }
+    },
     "任意文字" : {
       "localizations" : {
         "en" : {
@@ -4991,6 +5023,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yu'e Bao"
+          }
+        }
+      }
+    },
+    "余额断言" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance assertions"
           }
         }
       }
@@ -5703,6 +5745,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Credit accounts"
+          }
+        }
+      }
+    },
+    "修改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edited"
+          }
+        }
+      }
+    },
+    "修改 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Edited %lld transaction"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Edited %lld transactions"
+                }
+              }
+            }
           }
         }
       }
@@ -6454,6 +6528,16 @@
         }
       }
     },
+    "关户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closed accounts"
+          }
+        }
+      }
+    },
     "关掉后助手不读也不更新记忆，下面的内容仍然保留。" : {
       "localizations" : {
         "en" : {
@@ -6611,6 +6695,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Other income"
+          }
+        }
+      }
+    },
+    "其他条目" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other entries"
           }
         }
       }
@@ -7525,6 +7619,16 @@
         }
       }
     },
+    "分类：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category: %@"
+          }
+        }
+      }
+    },
     "分组、排序、自定义统计" : {
       "localizations" : {
         "en" : {
@@ -7691,6 +7795,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete"
+          }
+        }
+      }
+    },
+    "删除 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removed %lld transaction"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removed %lld transactions"
+                }
+              }
+            }
           }
         }
       }
@@ -8399,6 +8525,16 @@
         }
       }
     },
+    "原来：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was: %@"
+          }
+        }
+      }
+    },
     "去向" : {
       "localizations" : {
         "en" : {
@@ -8718,6 +8854,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Also filled post dates on %lld existing transactions."
+          }
+        }
+      }
+    },
+    "另有 %lld 笔没有列出" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more transaction not listed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more transactions not listed"
+                }
+              }
+            }
           }
         }
       }
@@ -9081,6 +9239,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transactions on the same day with the same amount are excluded by default"
+          }
+        }
+      }
+    },
+    "同时改动：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also changed: %@"
           }
         }
       }
@@ -12034,7 +12202,6 @@
       }
     },
     "已写入账本" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12354,6 +12521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings change undone · %@"
+          }
+        }
+      }
+    },
+    "已撤销这次写入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This write was undone"
           }
         }
       }
@@ -13391,6 +13568,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start date"
+          }
+        }
+      }
+    },
+    "开户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opened accounts"
           }
         }
       }
@@ -15105,6 +15292,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Send this question to the assistant"
+          }
+        }
+      }
+    },
+    "把这次写入改回去" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put this write back"
           }
         }
       }
@@ -17178,6 +17375,38 @@
         }
       }
     },
+    "新增" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added"
+          }
+        }
+      }
+    },
+    "新增 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld transaction"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld transactions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "新增交易" : {
       "localizations" : {
         "en" : {
@@ -18923,6 +19152,28 @@
         }
       }
     },
+    "有 %lld 个文件太大，没有逐笔统计" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file is too large to count transaction by transaction"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files are too large to count transaction by transaction"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "有 %lld 个文件这次没有同步，稍后会再试。" : {
       "localizations" : {
         "en" : {
@@ -20496,6 +20747,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "View %@"
+          }
+        }
+      }
+    },
+    "查看 %lld 笔明细" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld transaction"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show all %lld transactions"
+                }
+              }
+            }
           }
         }
       }
@@ -26399,6 +26672,16 @@
         }
       }
     },
+    "让助手补上分类列" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask the assistant to add a category column"
+          }
+        }
+      }
+    },
     "让助手运行脚本" : {
       "localizations" : {
         "en" : {
@@ -27159,6 +27442,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Please wait. The save result appears when done"
+          }
+        }
+      }
+    },
+    "请给上面的交易表格补上「分类」列：每笔写明归入的分类，还没有分类的写「未分类」。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please add a \"Category\" column to the transactions table above: show the category each one goes to, and write \"Uncategorized\" where there is none yet."
           }
         }
       }
@@ -30107,6 +30400,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This email doesn't have a preview to review yet. Try again later."
+          }
+        }
+      }
+    },
+    "这张表没有分类列，看不出每笔归到哪里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This table has no category column, so you can't tell where each one went."
           }
         }
       }

@@ -1451,6 +1451,44 @@ final class LedgerAgentTests: XCTestCase {
     }
 
     @MainActor
+    func testWrittenChangeCarriesTheSummaryOfWhatTheCommitDid() async throws {
+        let ledger = FakeDraftLedger()
+        let summary = LedgerAgentChangeSummaryTests.fiveExpenses
+        await ledger.serve(summary: summary)
+        let conversation = LedgerAgentConversation()
+        conversation.editor = ledger.editor
+        conversation.send("记 5 笔") { _, _, _ in .init(ok: true, reply: "改动已准备好。", edited: true) }
+        try await waitUntilIdle(conversation)
+        conversation.write()
+        for _ in 0..<200 where conversation.messages.last?.write == nil { try await Task.sleep(nanoseconds: 5_000_000) }
+        let reply = try XCTUnwrap(conversation.messages.last)
+        XCTAssertEqual(reply.write?.summary, summary)
+        // The summary is saved with the conversation, so it is still there
+        // after the app restarts.
+        let saved = try XCTUnwrap(conversation.saved())
+        let decoded = try JSONDecoder().decode(LedgerAgentSavedConversation.self, from: JSONEncoder().encode(saved))
+        XCTAssertEqual(LedgerAgentConversation(restoring: decoded).messages.last?.write?.summary, summary)
+        // Undoing keeps it, so the card can still say what was undone.
+        conversation.undo(reply)
+        for _ in 0..<200 where conversation.messages.last?.write?.undoneAt == nil { try await Task.sleep(nanoseconds: 5_000_000) }
+        XCTAssertNotNil(conversation.messages.last?.write?.undoneAt)
+        XCTAssertEqual(conversation.messages.last?.write?.summary, summary)
+    }
+
+    @MainActor
+    func testWrittenChangeWithoutASummaryStillRecordsTheWrite() async throws {
+        let ledger = FakeDraftLedger()
+        let conversation = LedgerAgentConversation()
+        conversation.editor = ledger.editor
+        conversation.send("午饭改成 26") { _, _, _ in .init(ok: true, reply: "改动已准备好。", edited: true) }
+        try await waitUntilIdle(conversation)
+        conversation.write()
+        for _ in 0..<200 where conversation.messages.last?.write == nil { try await Task.sleep(nanoseconds: 5_000_000) }
+        XCTAssertEqual(conversation.messages.last?.write?.files, ["main.bean"])
+        XCTAssertNil(conversation.messages.last?.write?.summary)
+    }
+
+    @MainActor
     func testWrittenChangeIsRecordedAndCanBeUndone() async throws {
         let ledger = FakeDraftLedger()
         let conversation = LedgerAgentConversation()
@@ -1589,6 +1627,8 @@ final class LedgerAgentTests: XCTestCase {
         /// The files the next review reports; nil means one small bean edit.
         private var served: [LedgerAgentFileDiff]?
         func serve(files: [LedgerAgentFileDiff]) { served = files }
+        private var summary: LedgerAgentChangeSummary?
+        func serve(summary: LedgerAgentChangeSummary?) { self.summary = summary }
         func failUndo(with error: LedgerAgentEditError) { undoError = error }
         private var dropped: [String] = []
         func failReview(with error: LedgerAgentEditError) { reviewError = error }
@@ -1603,6 +1643,7 @@ final class LedgerAgentTests: XCTestCase {
                 close: { _ in await self.close() },
                 rebase: { await self.rebase($0) },
                 written: { _ in (UUID(), UUID()) },
+                summarize: { _, _, _ in await self.summary },
                 undo: { _ in try await self.undo() })
         }
 

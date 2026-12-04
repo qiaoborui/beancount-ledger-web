@@ -35,6 +35,20 @@ func TestLocalAgentSystemPromptDoesNotClaimAWrite(t *testing.T) {
 	}
 }
 
+// A list of transactions the assistant shows after an import or a write must
+// say where each one went: the prompt asks for the category in every
+// transaction list, and tells the model what to write when there is none.
+func TestLocalAgentSystemPromptAsksForACategoryInTransactionLists(t *testing.T) {
+	for _, canEdit := range []bool{false, true} {
+		prompt := LocalAgentSystemPrompt(canEdit)
+		for _, want := range []string{"导入账单、记账后列出交易必须带分类", "没写 account 的显示为「未分类」", "加一列「分类」"} {
+			if !strings.Contains(prompt, want) {
+				t.Fatalf("canEdit=%v: prompt lost %q", canEdit, want)
+			}
+		}
+	}
+}
+
 // The visual example is shown to the model as JSON to copy, so it must be
 // valid JSON (the app's tests decode the same file) and stay in the prompt.
 func TestLocalAgentSystemPromptVisualExampleIsValidJSON(t *testing.T) {

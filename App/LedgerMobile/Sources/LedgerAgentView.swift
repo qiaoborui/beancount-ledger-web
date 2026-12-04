@@ -683,7 +683,7 @@ private struct LedgerAgentChatScreen: View {
                                         canUndoSettings: conversation.canUndoAppSettings(message),
                                         canStart: canStartVersion, canBranch: conversation.canBranch,
                                         version: versions.index, versions: versions.count,
-                                        shares: session.amountsVisible)
+                                        shares: session.amountsVisible, labels: accountLabelsVersion)
                 rows.append(.init(id: message.id.uuidString, token: token) { answer(message) })
             }
         }
@@ -750,6 +750,9 @@ private struct LedgerAgentChatScreen: View {
         let undoingSettings, canUndoSettings, canStart, canBranch: Bool
         let version, versions: Int
         let shares: Bool
+        /// The category names the answer's cards show, so a rename or a new
+        /// category redraws them.
+        let labels: Int
     }
 
     private struct ChangeToken: Equatable {
@@ -780,7 +783,7 @@ private struct LedgerAgentChatScreen: View {
         LedgerAgentListHost(
             inputs: .init(revision: conversationRevision.value(of: conversation), editing: editing,
                           canStart: canStartVersion, busyElsewhere: sessions.busyElsewhere,
-                          shares: session.amountsVisible, crash: crashReport),
+                          shares: session.amountsVisible, crash: crashReport, labels: accountLabelsVersion),
             running: conversation.isRunning, model: listModel, rows: { listRows },
             onTap: {
                 // A touch on the conversation lets go of a row held open for
@@ -838,6 +841,14 @@ private struct LedgerAgentChatScreen: View {
         .overlay { if dropTargeted { dropHint } }
     }
 
+    private var accountLabels: [String: String] {
+        TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
+    }
+
+    private var accountLabelsVersion: Int {
+        TransactionCategoryPresentation.labelsVersion(accountLabels)
+    }
+
     private func answer(_ message: LedgerAgentMessage) -> some View {
         let asksNow = message.id == conversation.messages.last?.id && !conversation.isRunning && !sessions.busyElsewhere
         let undoFailure = conversation.undoFailure?.message == message.id ? conversation.undoFailure?.text : nil
@@ -859,6 +870,7 @@ private struct LedgerAgentChatScreen: View {
                 onUndo: { undo(message) },
                 onUndoSettings: { conversation.undoAppSettings(message) })
                 .equatable()
+                .environment(\.ledgerAccountLabels, accountLabels)
             // No context menu over the answer: a long press there selects
             // its text, tool sources and errors, as everywhere else.
             answerActions(message)
@@ -2226,29 +2238,7 @@ private struct LedgerAgentAnswer: View, Equatable {
 
     /// What was written after this reply, with the way back.
     private func writeRow(_ write: LedgerAgentWriteRecord) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                if write.undoneAt != nil {
-                    Label(String(localized: "已撤销这次写入 · \(write.files.count) 个文件"), systemImage: "arrow.uturn.backward")
-                        .balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
-                } else {
-                    Label(String(localized: "已写入账本 · \(write.files.count) 个文件"), systemImage: "checkmark")
-                        .balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
-                    Spacer(minLength: 8)
-                    Button(action: onUndo) {
-                        if undoing { ProgressView().controlSize(.small) } else { Text("撤销") }
-                    }
-                    .buttonStyle(.balanced(.quiet))
-                    .disabled(!canUndo)
-                    .accessibilityIdentifier("ledger-agent-undo")
-                }
-            }
-            if let undoFailure {
-                Text(undoFailure).balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.expense)
-                    .textSelection(.enabled)
-            }
-        }
-        .accessibilityIdentifier("ledger-agent-written")
+        LedgerAgentWriteCard(write: write, undoing: undoing, canUndo: canUndo, undoFailure: undoFailure, onUndo: onUndo)
     }
 
     private var tools: some View {
@@ -2731,6 +2721,7 @@ private struct LedgerAgentListHost: View, Equatable {
         let editing: UUID?
         let canStart, busyElsewhere, shares: Bool
         let crash: String?
+        let labels: Int
     }
 
     let inputs: Inputs

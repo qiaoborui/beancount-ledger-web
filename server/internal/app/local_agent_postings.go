@@ -18,6 +18,9 @@ type LocalAgentPosting struct {
 	Currency string
 	File     string
 	Line     int
+	// Category is the Expenses or Income account the transaction was booked
+	// to; empty when it has none, or more than one.
+	Category string
 }
 
 // maxLocalAgentPostings bounds one reconciliation read, so a broad account
@@ -44,6 +47,7 @@ func (s *LocalAgentSession) Postings(start, end string, accounts []string) ([]Lo
 	prefix := s.root + string(filepath.Separator)
 	var postings []LocalAgentPosting
 	for _, transaction := range result.Transactions {
+		category := transactionCategory(transaction.Postings)
 		for _, posting := range transaction.Postings {
 			if !accountMatches(posting.Account, accounts) {
 				continue
@@ -55,6 +59,7 @@ func (s *LocalAgentSession) Postings(start, end string, accounts []string) ([]Lo
 				Date: transaction.Date, Payee: transaction.Payee, Narration: transaction.Narration,
 				Account: posting.Account, Amount: posting.Amount, Currency: posting.Currency,
 				File: strings.TrimPrefix(transaction.Source.File, prefix), Line: transaction.Source.Line,
+				Category: category,
 			})
 		}
 	}
@@ -69,4 +74,20 @@ func accountMatches(account string, accounts []string) bool {
 		}
 	}
 	return false
+}
+
+// transactionCategory is the one Expenses or Income account of a
+// transaction, the category a person would name it by.
+func transactionCategory(postings []Posting) string {
+	category := ""
+	for _, posting := range postings {
+		if !strings.HasPrefix(posting.Account, "Expenses:") && !strings.HasPrefix(posting.Account, "Income:") {
+			continue
+		}
+		if category != "" && category != posting.Account {
+			return ""
+		}
+		category = posting.Account
+	}
+	return category
 }

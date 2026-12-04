@@ -892,7 +892,7 @@ struct NativeImportFlowView: View {
                     ImportEntryReviewRow(
                         entry: entry,
                         included: includedEntryIDs.contains(entry.id),
-                        categoryLabel: friendlyAccountLabel(entry.categoryAccount),
+                        category: LedgerCategoryLabel(account: entry.categoryAccount, labels: categoryLabels),
                         attention: attentionText(for: entry),
                         onToggle: { toggle(entry.id) },
                         onEdit: { editingEntry = entry }
@@ -905,6 +905,10 @@ struct NativeImportFlowView: View {
                 .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
                 .padding(.top, 8)
         }
+    }
+
+    private var categoryLabels: [String: String] {
+        TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
     }
 
     private func emptyFilterText(_ filter: ImportReviewFilter) -> String {
@@ -2008,7 +2012,7 @@ struct ImportEditorPosition: Equatable {
 private struct ImportEntryReviewRow: View {
     let entry: LedgerImportEntry
     let included: Bool
-    let categoryLabel: String
+    let category: LedgerCategoryLabel
     let attention: String?
     let onToggle: () -> Void
     let onEdit: () -> Void
@@ -2051,15 +2055,12 @@ private struct ImportEntryReviewRow: View {
                             Text(metaText)
                                 .balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                                 .lineLimit(1)
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text("→ " + (ImportReviewQueue.isMissingAccount(entry.categoryAccount) ? String(localized: "未选择分类") : categoryLabel))
-                                    .balancedMono(size: 12)
-                                    .foregroundStyle(attention == nil ? BalancedPalette.secondary : BalancedPalette.ink)
-                                    .lineLimit(1)
-                                if let tags = entry.tags, !tags.isEmpty {
-                                    Text(tags.prefix(2).map { "#\($0)" }.joined(separator: " "))
-                                        .balancedFont(size: 11).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                                }
+                            // Wraps with the text size instead of cutting the
+                            // category off; a missing one is outlined.
+                            LedgerCategoryTag(label: category, identifier: "import-entry-category-\(entry.id)")
+                            if let tags = entry.tags, !tags.isEmpty {
+                                Text(tags.prefix(2).map { "#\($0)" }.joined(separator: " "))
+                                    .balancedFont(size: 11).foregroundStyle(BalancedPalette.meta).lineLimit(1)
                             }
                             if let hint = entry.duplicateHint {
                                 Text(hint.summary)
