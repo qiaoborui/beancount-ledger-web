@@ -91,6 +91,13 @@ finished:
   Liquid Glass lens, which lifts with the menu, and the panel is glass; before
   iOS 26 the pill springs from icon to icon and the panel is the regular
   material.
+- 更多 lists every page not in the bar on rounded cards (no row rules), under
+  a fixed 设置 card. Its 常用 section holds pinned pages as tiles (收支, 投资,
+  导入 and 搜索 by default). 编辑页面, the page's last line (with how many
+  pages are hidden), pins a page to 常用, removes it, drags the tiles into a
+  new order (VoiceOver: 前移 / 后移), hides a page from the list, and
+  恢复默认布局 resets all of it; 完成 sits beside 常用 and at the bottom. The
+  layout is kept on the device.
 - iPad uses `NavigationSplitView`; the sidebar lists every destination and keeps
   its visibility across selection changes. It is drawn like the phone's tab
   bar: grey icons, the selected row's symbol filled in ink on the bar's

@@ -28,123 +28,234 @@ private struct LedgerAgentSettingsRoot: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    LedgerAgentModelSettingsView()
-                } label: {
-                    LabeledContent("模型") {
-                        AgentSettingsValue(text: settings.providerTitle + " · " + settings.modelTitle)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                modelCard.padding(.top, 6)
+                LedgerCardLabel(text: String(localized: "写入账本"))
+                writePolicyChoices
+                LedgerCardLabel(text: String(localized: "对话显示"))
+                LedgerCard(padding: 12) {
+                    LedgerCardSegments(options: LedgerAgentStepsDisplay.allCases, selection: $stepsDisplay, title: \.title,
+                                       identifier: { "ledger-agent-steps-\($0.rawValue)" })
+                    Text(stepsDisplay.detail).agentSettingsNote()
                 }
-                .accessibilityIdentifier("ledger-agent-settings-model")
-                NavigationLink {
-                    LedgerAgentThinkingPicker()
-                } label: {
-                    LabeledContent("思考强度") { AgentSettingsValue(text: settings.effectiveThinking.title) }
-                }
-                .accessibilityIdentifier("ledger-agent-thinking")
-            } header: { Text("模型") }
-            Section {
-                if settings.hasAIConsent {
-                    LabeledContent("发送对话给") { AgentSettingsValue(text: settings.consentRecipient) }
-                    Button("撤回授权", role: .destructive) { settings.revokeAIConsent() }
-                        .accessibilityIdentifier("ai-consent-revoke")
-                } else {
-                    Text("还没有同意发送对话。下次提问前会先问你。").foregroundStyle(BalancedPalette.meta)
-                }
-            } header: { Text("数据授权") } footer: {
-                Text("撤回后，助手在你再次同意前不会把任何内容发给模型。")
-            }
-            // 权限: the one choice that decides how much the assistant may do
-            // without asking, so it says what the choice means right under it.
-            Section {
-                Picker(selection: Binding(get: { settings.writePolicy }, set: { settings.setWritePolicy($0) })) {
-                    ForEach(LedgerAgentWritePolicy.allCases) { policy in
-                        Text(policy == .tiered ? String(localized: "自动写入（推荐）") : policy.title).tag(policy)
-                    }
-                } label: {
-                    Text("写入账本")
-                }
-                .pickerStyle(.menu)
-                .accessibilityIdentifier("ledger-agent-write-policy")
-            } header: { Text("权限") } footer: {
-                Text(settings.writePolicy.detail)
-            }
-            Section {
-                Picker(selection: $stepsDisplay) {
-                    ForEach(LedgerAgentStepsDisplay.allCases) { Text($0.title).tag($0) }
-                } label: {
-                    Text("思考与工具")
-                }
-                .pickerStyle(.menu)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("ledger-agent-steps-display")
-            } header: { Text("显示") } footer: {
-                Text(stepsDisplay.detail)
-            }
-            Section {
-                NavigationLink {
-                    LedgerAgentMemoryView()
-                } label: {
-                    LabeledContent("记忆") {
-                        AgentSettingsValue(text: settings.usesMemory ? String(localized: "已开启") : String(localized: "已关闭"))
-                    }
+                LedgerCardLabel(text: String(localized: "记忆与记录"))
+                memoryTiles
+                LedgerCardLabel(text: String(localized: "建议"))
+                LedgerCard {
+                    toggleRow("wand.and.stars", String(localized: "智能建议"), String(localized: "回顾、预测下一句、给对话起名"),
+                              isOn: Binding(get: { settings.assists }, set: { settings.setAssists($0) }), identifier: "ledger-agent-assists")
+                    toggleRow("bubble.left", String(localized: "推荐问题"), String(localized: "空白对话里的「试试」"),
+                              isOn: Binding(get: { settings.suggestions }, set: { settings.setSuggestions($0) }), identifier: "ledger-agent-suggestions")
                 }
-                .accessibilityIdentifier("ledger-agent-memory")
-                NavigationLink {
-                    LedgerAgentSyncView()
-                } label: {
-                    LabeledContent("iCloud 同步") {
-                        AgentSettingsValue(text: sync.isOn ? String(localized: "已开启") : String(localized: "已关闭"))
+                LedgerCardLabel(text: String(localized: "能力"))
+                capabilities
+                LedgerCardLabel(text: String(localized: "数据授权"))
+                consentCard
+                NavigationLink { LedgerAgentAdvancedSettingsView() } label: {
+                    HStack(spacing: 6) {
+                        Text("高级设置").balancedFont(size: 14)
+                        LedgerCardChevron()
                     }
+                    .foregroundStyle(BalancedPalette.meta)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .accessibilityIdentifier("ledger-agent-sync")
-            } header: { Text("记忆与记录") } footer: {
-                Text("聊天记录和记忆默认只在本机，开启同步后删掉 App 也能找回。")
+                .buttonStyle(.plain)
+                .navigationLinkIndicatorVisibility(.hidden)
+                .padding(.top, 14)
+                .accessibilityIdentifier("ledger-agent-advanced")
             }
-            Section {
-                Toggle("智能建议", isOn: Binding(get: { settings.assists }, set: { settings.setAssists($0) }))
-                    .accessibilityIdentifier("ledger-agent-assists")
-                Toggle("推荐问题", isOn: Binding(get: { settings.suggestions }, set: { settings.setSuggestions($0) }))
-                    .accessibilityIdentifier("ledger-agent-suggestions")
-            } header: { Text("建议") } footer: {
-                Text("智能建议用不带思考的小请求写回顾、预测下一句并给对话起名；推荐问题只控制空态里的「试试」。")
-            }
-            Section {
-                NavigationLink {
-                    LedgerAgentSkillsView()
-                } label: {
-                    LabeledContent("技能") {
-                        if let text = skillsValue { AgentSettingsValue(text: text) }
-                    }
-                }
-                .accessibilityIdentifier("ledger-agent-skills")
-                NavigationLink("可用工具") { LedgerAgentToolsView() }
-                if LedgerLinuxMachine.engineAvailable {
-                    NavigationLink {
-                        LedgerLinuxSettingsView()
-                    } label: {
-                        LabeledContent("内置 Linux") {
-                            AgentSettingsValue(text: LedgerLinuxMachine.isEnabled ? String(localized: "已开启") : String(localized: "已关闭"))
-                        }
-                    }
-                    .accessibilityIdentifier("ledger-agent-linux")
-                }
-            } header: { Text("能力") } footer: {
-                Text("技能是助手按需加载的说明，写在账本的 skills/ 里，随 Git 同步。")
-            }
-            Section {
-                NavigationLink("高级") { LedgerAgentAdvancedSettingsView() }
-            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
         }
         .font(.subheadline)
         .navigationTitle("助手设置")
         .terminalNativeChrome()
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
+        .accessibilityIdentifier("ledger-agent-settings-list")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
         }
+    }
+
+    /// The model, which opens 模型与密钥, and its thinking effort right under it.
+    private var modelCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            NavigationLink { LedgerAgentModelSettingsView() } label: {
+                HStack(spacing: 12) {
+                    LedgerIconWell(systemImage: "sparkles", size: 44, inverted: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(settings.modelTitle).balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                        Text(modelDetail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    LedgerCardChevron()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-settings-model")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("思考强度").foregroundStyle(BalancedPalette.meta)
+                    Spacer(minLength: 8)
+                    if let hint = settings.effectiveThinking.hint {
+                        Text(hint).foregroundStyle(BalancedPalette.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                    }
+                }
+                .balancedFont(size: 12.5)
+                .padding(.horizontal, 2)
+                LedgerCardSegments(options: settings.supportedThinking,
+                                   selection: Binding(get: { settings.effectiveThinking }, set: { settings.select(thinking: $0) }),
+                                   title: \.title, identifier: { "ledger-agent-thinking-\($0.rawValue)" })
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("ledger-agent-thinking")
+        }
+        .padding(16)
+        .ledgerCardSurface(cornerRadius: 24)
+    }
+
+    private var modelDetail: String {
+        settings.isConfigured ? settings.providerTitle : settings.providerTitle + " · " + String(localized: "未完成设置")
+    }
+
+    /// 写入账本: each choice says what it means, so none needs a footer.
+    private var writePolicyChoices: some View {
+        VStack(spacing: 8) {
+            ForEach(LedgerAgentWritePolicy.allCases) { policy in
+                let selected = settings.writePolicy == policy
+                Button { withAnimation(.easeOut(duration: 0.15)) { settings.setWritePolicy(policy) } } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        ZStack {
+                            Circle().fill(selected ? BalancedPalette.ink : LedgerCardPalette.well)
+                            if selected { Circle().fill(BalancedPalette.page).frame(width: 8, height: 8) }
+                        }
+                        .frame(width: 20, height: 20)
+                        .padding(.top, 1)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text(policy.title).balancedFont(size: 15, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                                if policy == .tiered { LedgerStatusPill(text: String(localized: "推荐"), on: true) }
+                            }
+                            Text(policy.detail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(14)
+                    .ledgerCardSurface(cornerRadius: 18)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(selected ? BalancedPalette.ink : .clear, lineWidth: 2)
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("ledger-agent-write-policy-\(policy.rawValue)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ledger-agent-write-policy")
+    }
+
+    private var memoryTiles: some View {
+        let on = String(localized: "已开启"), off = String(localized: "已关闭")
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
+            NavigationLink { LedgerAgentMemoryView() } label: {
+                LedgerCardTile(systemImage: "brain", title: String(localized: "记忆"), detail: String(localized: "助手记住的偏好")) {
+                    LedgerStatusPill(text: settings.usesMemory ? on : off, on: settings.usesMemory)
+                }
+            }
+            .buttonStyle(LedgerCardPressStyle(cornerRadius: 20, pressedFill: LedgerCardPalette.pressed.opacity(0.5)))
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-memory")
+            NavigationLink { LedgerAgentSyncView() } label: {
+                LedgerCardTile(systemImage: "icloud", title: String(localized: "iCloud 同步"), detail: String(localized: "删掉 App 也能找回")) {
+                    LedgerStatusPill(text: sync.isOn ? on : off, on: sync.isOn)
+                }
+            }
+            .buttonStyle(LedgerCardPressStyle(cornerRadius: 20, pressedFill: LedgerCardPalette.pressed.opacity(0.5)))
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-sync")
+        }
+    }
+
+    private func toggleRow(_ icon: String, _ title: String, _ detail: String, isOn: Binding<Bool>, identifier: String) -> some View {
+        LedgerCardRow(systemImage: icon, title: title, detail: detail) {
+            Toggle(title, isOn: isOn).labelsHidden().tint(BalancedPalette.ink)
+                .accessibilityIdentifier(identifier)
+        }
+    }
+
+    private var capabilities: some View {
+        LedgerCard {
+            NavigationLink { LedgerAgentSkillsView() } label: {
+                LedgerCardRow(systemImage: "book.closed", title: String(localized: "技能"),
+                              detail: String(localized: "写在账本 skills/ 里，随 Git 同步")) {
+                    if let text = skillsValue { Text(text).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta).lineLimit(1) }
+                    LedgerCardChevron()
+                }
+            }
+            .buttonStyle(LedgerCardPressStyle())
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-skills")
+            NavigationLink { LedgerAgentToolsView() } label: {
+                LedgerCardRow(systemImage: "wrench.and.screwdriver", title: String(localized: "可用工具"),
+                              detail: String(localized: "读写账本、查询、计算"))
+            }
+            .buttonStyle(LedgerCardPressStyle())
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-tools")
+            if LedgerLinuxMachine.engineAvailable {
+                let linuxOn = LedgerLinuxMachine.isEnabled
+                NavigationLink { LedgerLinuxSettingsView() } label: {
+                    LedgerCardRow(systemImage: "terminal", title: String(localized: "内置 Linux"), detail: String(localized: "让助手运行脚本")) {
+                        LedgerStatusPill(text: linuxOn ? String(localized: "已开启") : String(localized: "已关闭"), on: linuxOn)
+                        LedgerCardChevron()
+                    }
+                }
+                .buttonStyle(LedgerCardPressStyle())
+                .navigationLinkIndicatorVisibility(.hidden)
+                .accessibilityIdentifier("ledger-agent-linux")
+            }
+        }
+    }
+
+    /// Who the conversation goes to, and the way to take that back.
+    private var consentCard: some View {
+        HStack(spacing: 12) {
+            LedgerIconWell(systemImage: "checkmark.shield")
+            VStack(alignment: .leading, spacing: 2) {
+                if settings.hasAIConsent {
+                    Text("发送对话给 \(settings.consentRecipient)").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                    Text("撤回后再次同意前不会发送任何内容").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                } else {
+                    Text("还没有同意发送对话").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                    Text("下次提问前会先问你").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if settings.hasAIConsent {
+                Button("撤回", role: .destructive) { settings.revokeAIConsent() }
+                    .balancedFont(size: 13, weight: .medium)
+                    .foregroundStyle(BalancedPalette.expense)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background(BalancedPalette.expense.opacity(0.1), in: Capsule())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("撤回授权")
+                    .accessibilityIdentifier("ai-consent-revoke")
+            }
+        }
+        .padding(14)
+        .ledgerCardSurface(cornerRadius: 20)
     }
 
     /// What the 技能 row says on the right. The catalog itself takes a read of
@@ -165,104 +276,26 @@ private struct LedgerAgentModelSettingsView: View {
     @State private var error: String?
 
     var body: some View {
-        List {
-            if let error { Section { StatusBanner(message: error) { self.error = nil } } }
-            Section {
-                Picker("服务商", selection: Binding(get: { settings.choice.provider }, set: { settings.select(provider: $0) })) {
-                    ForEach(settings.catalog.providers) { provider in Text(provider.title).tag(provider.id) }
-                }
-                .accessibilityIdentifier("ledger-agent-provider")
-                if settings.choice.isCustom {
-                    Picker("接口协议", selection: Binding(get: { settings.choice.custom?.api ?? .openAICompletions },
-                                                      set: { settings.setCustom(api: $0) })) {
-                        ForEach(LedgerAgentModelChoice.CustomEndpoint.API.allCases) { api in Text(api.title).tag(api) }
-                    }
-                    .accessibilityIdentifier("ledger-agent-custom-api")
-                    TextField("Base URL", text: Binding(get: { settings.choice.custom?.baseURL ?? "" },
-                                                        set: { settings.setCustom(baseURL: $0) }),
-                              prompt: Text(verbatim: "https://api.example.com/v1"))
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .balancedMono(size: 13)
-                        .accessibilityIdentifier("ledger-agent-custom-url")
-                    TextField("模型 ID", text: Binding(get: { settings.choice.model }, set: { settings.select(model: $0) }))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .balancedMono(size: 13)
-                        .accessibilityIdentifier("ledger-agent-custom-model")
-                    if settings.hasKey, settings.choice.custom?.isValid == true {
-                        NavigationLink("从服务拉取模型列表") { LedgerAgentModelPicker() }
-                            .accessibilityIdentifier("ledger-agent-custom-list")
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let error { StatusBanner(message: error) { self.error = nil }.padding(.top, 6) }
+                currentCard.padding(.top, 6)
+                LedgerCardLabel(text: String(localized: "服务商"))
+                providerChips
+                if settings.usesBuiltinService {
+                    LedgerSubscriptionView()
                 } else {
-                    NavigationLink {
-                        LedgerAgentModelPicker()
-                    } label: {
-                        LabeledContent("模型") {
-                            AgentSettingsValue(text: settings.modelTitle)
-                        }
-                    }
-                    .accessibilityIdentifier("ledger-agent-model")
+                    LedgerCardLabel(text: String(localized: "模型"))
+                    if settings.choice.isCustom { customCard } else { modelCard }
+                    LedgerCardLabel(text: String(localized: "密钥"))
+                    keyCard
                 }
-            } header: { Text("模型") } footer: {
-                if settings.choice.isCustom {
-                    let invalid = !(settings.choice.custom?.baseURL ?? "").isEmpty && settings.choice.custom?.isValid != true
-                    Text(invalid ? "Base URL 需要是 http(s) 地址，不能带账号密码或查询参数。"
-                                 : "兼容这三种协议的服务都可以用，比如自建网关、OneAPI、Ollama、vLLM。Base URL 填到 /v1 为止，Anthropic 协议也一样。模型需要支持工具调用。")
-                }
+                LedgerCardLabel(text: String(localized: "收藏的模型"),
+                                trailing: settings.favorites.isEmpty ? nil : String(localized: "长按调整或删除"))
+                favoritesCard
             }
-            Section {
-                if settings.favorites.isEmpty {
-                    Text("在模型列表里点星标收藏，聊天页就能一键切换。")
-                        .foregroundStyle(BalancedPalette.meta)
-                }
-                ForEach(settings.favorites) { favorite in
-                    Button { settings.select(favorite: favorite) } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(favorite.title).foregroundStyle(BalancedPalette.ink)
-                                Text(verbatim: settings.providerTitle(for: favorite.choice.provider) + " · " + favorite.choice.model)
-                                    .balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                            if favorite.id == LedgerAgentSettings.identity(settings.choice) {
-                                Image(systemName: "checkmark").foregroundStyle(BalancedPalette.ink)
-                            }
-                        }
-                    }
-                }
-                .onDelete { settings.removeFavorites(at: $0) }
-                .onMove { settings.moveFavorites(from: $0, to: $1) }
-            } header: { Text("收藏的模型") } footer: {
-                if !settings.favorites.isEmpty { Text("左滑删除。最多 \(LedgerAgentSettings.favoriteLimit) 个，各自用对应服务商的 Key。") }
-            }
-            if settings.usesBuiltinService {
-                LedgerSubscriptionView()
-            } else {
-                Section {
-                    if settings.hasKey { Label("\(settings.providerTitle) API Key 已保存在本机", systemImage: "key.fill") }
-                    SecureField(settings.hasKey ? "替换 API Key" : "\(settings.providerTitle) API Key", text: $key)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("ledger-agent-api-key")
-                    Button("保存 API Key") {
-                        do { try settings.saveKey(key); key = ""; error = nil }
-                        catch { self.error = error.localizedDescription }
-                    }
-                    .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("ledger-agent-save-key")
-                    if settings.hasKey {
-                        Button("删除 Key", role: .destructive) {
-                            do { try settings.removeKey(); key = ""; error = nil }
-                            catch { self.error = error.localizedDescription }
-                        }
-                    }
-                } header: { Text("密钥") } footer: {
-                    Text("每个服务商的 Key 分开存放在本机钥匙串，不随账本导出、备份或 Git 同步。调用费用记在你的模型账户上。")
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
         }
         .font(.subheadline)
         .navigationTitle("模型与密钥")
@@ -273,6 +306,237 @@ private struct LedgerAgentModelSettingsView: View {
             ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
         }
         .onDisappear { key = "" }
+    }
+
+    /// The model answering now, and whether it is ready to.
+    private var currentCard: some View {
+        HStack(spacing: 12) {
+            LedgerIconWell(systemImage: "sparkles", size: 44, inverted: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(settings.modelTitle).balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                Text(settings.providerTitle).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            LedgerStatusPill(text: settings.isConfigured ? String(localized: "可以使用") : String(localized: "未完成设置"), on: settings.isConfigured)
+        }
+        .padding(16)
+        .ledgerCardSurface(cornerRadius: 24)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("ledger-agent-current-model")
+    }
+
+    /// Every provider as a chip; the chosen one is filled with ink.
+    private var providerChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(settings.catalog.providers) { provider in
+                    let selected = provider.id == settings.choice.provider
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) { settings.select(provider: provider.id) }
+                    } label: {
+                        Text(provider.title)
+                            .balancedFont(size: 14, weight: selected ? .semibold : .medium)
+                            .foregroundStyle(selected ? BalancedPalette.page : BalancedPalette.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 36)
+                            .background {
+                                if selected {
+                                    Capsule().fill(BalancedPalette.ink)
+                                } else {
+                                    Capsule().fill(LedgerCardPalette.surface)
+                                        .shadow(color: .black.opacity(0.04), radius: 4, y: 2)
+                                }
+                            }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("ledger-agent-provider-\(provider.id)")
+                }
+            }
+            .padding(.vertical, 4)
+            .padding(.horizontal, 16)
+        }
+        .padding(.horizontal, -16)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ledger-agent-provider")
+    }
+
+    private var modelCard: some View {
+        LedgerCard {
+            NavigationLink { LedgerAgentModelPicker() } label: {
+                LedgerCardRow(systemImage: "cpu", title: settings.modelTitle, detail: settings.choice.model)
+            }
+            .buttonStyle(LedgerCardPressStyle())
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("ledger-agent-model")
+        }
+    }
+
+    /// A custom endpoint: its protocol, base URL and model id.
+    private var customCard: some View {
+        let invalid = !(settings.choice.custom?.baseURL ?? "").isEmpty && settings.choice.custom?.isValid != true
+        return LedgerCard(padding: 12) {
+            LedgerCardSegments(options: LedgerAgentModelChoice.CustomEndpoint.API.allCases,
+                               selection: Binding(get: { settings.choice.custom?.api ?? .openAICompletions },
+                                                  set: { settings.setCustom(api: $0) }),
+                               title: \.shortTitle, identifier: { "ledger-agent-custom-api-\($0.rawValue)" })
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("ledger-agent-custom-api")
+            AgentSettingsField(title: "Base URL") {
+                TextField("Base URL", text: Binding(get: { settings.choice.custom?.baseURL ?? "" },
+                                                    set: { settings.setCustom(baseURL: $0) }),
+                          prompt: Text(verbatim: "https://api.example.com/v1"))
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .balancedMono(size: 13)
+                    .accessibilityIdentifier("ledger-agent-custom-url")
+            }
+            .padding(.top, 8)
+            AgentSettingsField(title: String(localized: "模型 ID")) {
+                TextField("模型 ID", text: Binding(get: { settings.choice.model }, set: { settings.select(model: $0) }))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .balancedMono(size: 13)
+                    .accessibilityIdentifier("ledger-agent-custom-model")
+            }
+            if settings.hasKey, settings.choice.custom?.isValid == true {
+                NavigationLink { LedgerAgentModelPicker() } label: {
+                    LedgerCardRow(systemImage: "list.bullet", title: String(localized: "从服务拉取模型列表"))
+                }
+                .buttonStyle(LedgerCardPressStyle())
+                .navigationLinkIndicatorVisibility(.hidden)
+                .accessibilityIdentifier("ledger-agent-custom-list")
+            }
+            Text(invalid ? "Base URL 需要是 http(s) 地址，不能带账号密码或查询参数。"
+                         : "兼容这三种协议的服务都可以用，比如自建网关、OneAPI、Ollama、vLLM。Base URL 填到 /v1 为止，Anthropic 协议也一样。模型需要支持工具调用。")
+                .agentSettingsNote(invalid ? BalancedPalette.expense : BalancedPalette.meta)
+        }
+    }
+
+    /// The provider's key: whether one is saved, a field to set or replace
+    /// it, and the way to remove it.
+    private var keyCard: some View {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        return LedgerCard(padding: 12) {
+            HStack(spacing: 12) {
+                LedgerIconWell(systemImage: settings.hasKey ? "key.fill" : "key")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(settings.providerTitle) API Key").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                    Text(settings.hasKey ? "已保存在本机钥匙串" : "还没有保存").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                LedgerStatusPill(text: settings.hasKey ? String(localized: "已保存") : String(localized: "未设置"), on: settings.hasKey)
+            }
+            .padding(.horizontal, 2)
+            AgentSettingsField(title: nil) {
+                SecureField(settings.hasKey ? "替换 API Key" : "粘贴 API Key", text: $key)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("ledger-agent-api-key")
+            }
+            .padding(.top, 8)
+            HStack(spacing: 8) {
+                Button {
+                    do { try settings.saveKey(key); key = ""; error = nil }
+                    catch { self.error = error.localizedDescription }
+                } label: {
+                    Text("保存 API Key").balancedFont(size: 14, weight: .semibold)
+                        .foregroundStyle(trimmed.isEmpty ? BalancedPalette.meta : BalancedPalette.page)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(trimmed.isEmpty ? LedgerCardPalette.well : BalancedPalette.ink, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(trimmed.isEmpty)
+                .accessibilityIdentifier("ledger-agent-save-key")
+                if settings.hasKey {
+                    Button(role: .destructive) {
+                        do { try settings.removeKey(); key = ""; error = nil }
+                        catch { self.error = error.localizedDescription }
+                    } label: {
+                        Text("删除 Key").balancedFont(size: 14, weight: .medium)
+                            .foregroundStyle(BalancedPalette.expense)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 40)
+                            .background(BalancedPalette.expense.opacity(0.1), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ledger-agent-remove-key")
+                }
+            }
+            .padding(.top, 10)
+            Text("每个服务商的 Key 分开存放在本机钥匙串，不随账本导出、备份或 Git 同步。调用费用记在你的模型账户上。")
+                .agentSettingsNote()
+        }
+    }
+
+    /// Starred models; a tap switches to one, a long press moves or removes it.
+    @ViewBuilder private var favoritesCard: some View {
+        if settings.favorites.isEmpty {
+            Text("在模型列表里点星标收藏，聊天页就能一键切换。")
+                .balancedFont(size: 13)
+                .foregroundStyle(BalancedPalette.meta)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        } else {
+            LedgerCard {
+                ForEach(Array(settings.favorites.enumerated()), id: \.element.id) { index, favorite in
+                    let current = favorite.id == LedgerAgentSettings.identity(settings.choice)
+                    Button { settings.select(favorite: favorite) } label: {
+                        LedgerCardRow(systemImage: current ? "star.fill" : "star", title: favorite.title,
+                                      detail: settings.providerTitle(for: favorite.choice.provider) + " · " + favorite.choice.model) {
+                            if current {
+                                Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(BalancedPalette.ink)
+                            }
+                        }
+                    }
+                    .buttonStyle(LedgerCardPressStyle())
+                    .accessibilityAddTraits(current ? .isSelected : [])
+                    .contextMenu {
+                        if index > 0 {
+                            Button { settings.moveFavorites(from: [index], to: index - 1) } label: { Label("前移", systemImage: "arrow.up") }
+                        }
+                        if index < settings.favorites.count - 1 {
+                            Button { settings.moveFavorites(from: [index], to: index + 2) } label: { Label("后移", systemImage: "arrow.down") }
+                        }
+                        Button(role: .destructive) { settings.removeFavorites(at: [index]) } label: { Label("删除", systemImage: "trash") }
+                    }
+                }
+                Text("最多 \(LedgerAgentSettings.favoriteLimit) 个，各自用对应服务商的 Key。").agentSettingsNote()
+            }
+        }
+    }
+}
+
+/// A text field on a well inside a card, with an optional caption above.
+private struct AgentSettingsField<Field: View>: View {
+    let title: String?
+    @ViewBuilder var field: Field
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let title {
+                Text(title).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
+            }
+            field
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+    }
+}
+
+private extension LedgerAgentModelChoice.CustomEndpoint.API {
+    /// The protocol's name short enough for a three-way segment.
+    var shortTitle: String {
+        switch self {
+        case .openAICompletions: "Chat"
+        case .openAIResponses: "Responses"
+        case .anthropicMessages: "Anthropic"
+        }
     }
 }
 
@@ -401,6 +665,16 @@ private struct LedgerLinuxSettingsView: View {
 
     private func refreshUsage() async {
         usage = await Task.detached { LedgerLinuxMachine.shared.diskUsage() }.value
+    }
+}
+
+@MainActor private extension Text {
+    /// The line under a card's control that says what the choice means.
+    func agentSettingsNote(_ color: Color = BalancedPalette.meta) -> some View {
+        balancedFont(size: 12).foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
