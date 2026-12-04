@@ -99,15 +99,6 @@ case "$mode" in
       fi
       only_tests+=("$test_target/$item")
     done
-    if [[ ${#only_tests[@]} -eq 0 ]]; then
-      # They generate screenshots rather than check behaviour; name them in
-      # UI_TESTS_ONLY to run them.
-      skipped_tests=(
-        LedgerMobileUITests/BalancedScreenshotTests
-        LedgerMobileUITests/BalancedStreamAScreenshotTests
-        LedgerMobileUITests/AssistantScreenshotTests
-      )
-    fi
     ;;
   e2e)
     scheme=LedgerMobile

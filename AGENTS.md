@@ -379,16 +379,13 @@ placeholder cards). Before a release, run
 empty to run every e2e test.
 
 The XCUITest classes left in `App/LedgerMobile/UITests/` cover what e2e
-cannot: iPad layouts, cold launches from a link into the test sandbox, and the
-screenshot generators. They are flaky under load, so pull requests only
-compile them; nightly runs them, and a manual run with `ui_tests` checked
-(`gh workflow run ci.yml --ref <branch> -f ui_tests=true`). A run skips
-`BalancedScreenshotTests`, `BalancedStreamAScreenshotTests` and
-`AssistantScreenshotTests`, which capture screenshots instead of checking
-behaviour; name a class in `ui_tests_only` to run it, and the run's
-`ui-screenshots` artifact carries the PNGs it wrote. `ui_tests_only` narrows a
-run to the classes or `Class/testMethod` entries it lists, separated by spaces
-or commas and without the target prefix.
+cannot: iPad layouts and cold launches from a link into the test sandbox. They
+are flaky under load, so pull requests only compile them; nightly runs them,
+and a manual run with `ui_tests` checked
+(`gh workflow run ci.yml --ref <branch> -f ui_tests=true`). `ui_tests_only`
+narrows a run to the classes or `Class/testMethod` entries it lists, separated
+by spaces or commas and without the target prefix. Store screenshots come from
+the e2e test `store-screenshots` (`e2e/tests/store-screenshots.e2e.ts`).
 
 When an integration-level behavior depends on hosted infrastructure, GitHub API
 ledger storage, the Postgres read model, or hosted runtime configuration, prefer

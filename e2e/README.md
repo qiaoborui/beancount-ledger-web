@@ -28,9 +28,8 @@ once.
 Left in XCUITest (`App/LedgerMobile/UITests/`): the iPad branches of these classes; the three
 `LocalLedgerUITests` tests listed at the top of `tests/local-ledger.e2e.ts`
 (two cold-launch the app from a link, which e2e does without launch
-arguments, and one needs an iPad); and the screenshot classes
-(`BalancedScreenshotTests`, `BalancedStreamAScreenshotTests`,
-`AssistantScreenshotTests`), which check no behaviour.
+arguments, and one needs an iPad). The XCUITest screenshot generators are gone:
+store screenshots come from `tests/store-screenshots.e2e.ts`.
 
 ## Run
 
