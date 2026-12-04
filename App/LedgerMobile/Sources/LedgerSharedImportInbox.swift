@@ -74,7 +74,7 @@ struct LedgerSharedImportInbox: Sendable {
             case .unsupported: String(localized: "支持 CSV、Excel、PDF、邮件、HTML 和 ZIP 账单")
             case .empty: String(localized: "账单文件为空")
             case .tooLarge: String(localized: "单个账单文件最多 10MB")
-            case .full: String(localized: "待导入收件箱已满，请先在 Bean Ledger 中核对或移除文件")
+            case .full: String(localized: "待导入收件箱已满，请先在 BeanPilot 中核对或移除文件")
             case .missing: String(localized: "该待导入文件已被移除，请重新分享")
             case .agentUnsupported: String(localized: "账本助手支持 CSV、Excel、PDF、HTML、文本和图片")
             case .agentTooLarge: String(localized: "单个文件最多 25MB")

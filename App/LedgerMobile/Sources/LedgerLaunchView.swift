@@ -164,7 +164,7 @@ struct LedgerLaunchBrand: View {
                 .scaleEffect(motion?.scale ?? 1)
                 .offset(motion?.offset ?? .zero)
             VStack(spacing: 10) {
-                Text("Bean Ledger")
+                Text("BeanPilot")
                     .font(.system(size: 20, weight: .semibold, design: .monospaced))
                     .foregroundStyle(BalancedPalette.ink)
                     .opacity(title)

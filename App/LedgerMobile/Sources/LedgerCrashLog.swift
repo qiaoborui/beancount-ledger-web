@@ -196,7 +196,7 @@ final class LedgerCrashLog {
                                    appVersion: String, build: String,
                                    breadcrumbs: [LedgerCrashBreadcrumb]) -> String {
         var lines = [
-            String(localized: "Bean Ledger 崩溃日志"),
+            String(localized: "BeanPilot 崩溃日志"),
             String(localized: "标题: \(title)"),
             String(localized: "时间: \(isoTimestamp(date))"),
             String(localized: "App: \(appVersion) (\(build))"),

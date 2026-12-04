@@ -34,9 +34,9 @@ enum LedgerShortcutRecordingError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .notEnabled: String(localized: "请先在 Bean Ledger 设置中为一个本机账本开启「快捷指令记账」。")
+        case .notEnabled: String(localized: "请先在 BeanPilot 设置中为一个本机账本开启「快捷指令记账」。")
         case .remoteUnsupported: String(localized: "快捷指令记账目前仅支持本机账本。")
-        case .noLedger: String(localized: "找不到开启了快捷指令记账的账本，请在 Bean Ledger 中重新开启。")
+        case .noLedger: String(localized: "找不到开启了快捷指令记账的账本，请在 BeanPilot 中重新开启。")
         case .invalidAmount: String(localized: "金额必须大于 0。")
         case let .invalidCurrency(code): String(localized: "币种代码无效：\(code)")
         case let .invalidTags(message): message

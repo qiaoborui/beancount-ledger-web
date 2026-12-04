@@ -7,13 +7,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bean Ledger"
+            "value" : "BeanPilot"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bean Ledger"
+            "value" : "BeanPilot"
           }
         }
       }
@@ -60,6 +60,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 Face ID 解锁受保护的账本金额和财务数据。"
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Privacy - Microphone Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "用语音向账本助手提问或记账，录音只用于转成文字，不会保存。"
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "comment" : "Privacy - Speech Recognition Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "把你说的话转成文字，放进账本助手的输入框。"
           }
         }
       }

@@ -7,13 +7,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bean Ledger Widgets"
+            "value" : "BeanPilot Widgets"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bean Ledger 小组件"
+            "value" : "BeanPilot 小组件"
           }
         }
       }

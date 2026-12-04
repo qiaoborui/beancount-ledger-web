@@ -345,7 +345,7 @@ struct ServerConfigurationView: View {
                     .disabled(session.serverInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-            .navigationTitle("欢迎使用 Bean Ledger")
+            .navigationTitle("欢迎使用 BeanPilot")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
@@ -757,7 +757,7 @@ private struct LedgerRegularShell: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             LedgerSidebar(selection: selection, pill: $pill) { selection = $0 }
             .accessibilityIdentifier("ledger-sidebar")
-            .navigationTitle("Bean Ledger")
+            .navigationTitle("BeanPilot")
             .modifier(LedgerSidebarChrome())
             .navigationBarTitleDisplayMode(.inline)
             .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)

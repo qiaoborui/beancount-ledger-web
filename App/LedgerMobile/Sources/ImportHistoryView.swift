@@ -147,7 +147,7 @@ struct ImportHistoryView: View {
             }
             Button("取消", role: .cancel) { sharedItemToRemove = nil }
         } message: { _ in
-            Text("仅移除 Bean Ledger 中的待导入副本，原始文件保留。")
+            Text("仅移除 BeanPilot 中的待导入副本，原始文件保留。")
         }
         .onChange(of: session.sharedImportRevision) { _, _ in Task { await loadSharedInbox() } }
         .task {
@@ -342,7 +342,7 @@ struct ImportHistoryView: View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
                 Text("还没有导入过账单").balancedFont(size: 15, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                Text("从支付宝或微信导出账单，用系统分享发到 Bean Ledger，或在下面选择文件。账单会先生成预览，核对后才写入。")
+                Text("从支付宝或微信导出账单，用系统分享发到 BeanPilot，或在下面选择文件。账单会先生成预览，核对后才写入。")
                     .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }

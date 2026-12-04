@@ -194,7 +194,7 @@ struct LedgerAgentControl: ControlWidget {
             }
         }
         .displayName("问账本助手")
-        .description("打开 Bean Ledger 的账本助手。")
+        .description("打开 BeanPilot 的账本助手。")
     }
 }
 
@@ -207,7 +207,7 @@ struct LedgerRecordControl: ControlWidget {
             }
         }
         .displayName("记一笔")
-        .description("打开 Bean Ledger 的记账表单。")
+        .description("打开 BeanPilot 的记账表单。")
     }
 }
 #endif

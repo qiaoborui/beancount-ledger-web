@@ -14,23 +14,26 @@ mainland China waits for ICP and generative-AI filing.
 
 ## 2. Name
 
-Decided: **Bean Ledger** (home-screen name, in English and Chinese; the widgets
-and the share extension are "Bean Ledger Widgets" and "Save to Bean Ledger").
-"Ledger" alone would not pass trademark review (hardware wallet brand).
+Decided: **BeanPilot** (home-screen name, in English and Chinese; the widgets
+and the share extension are "BeanPilot Widgets" and "Save to BeanPilot").
+It replaces "Bean Ledger", which App Store Connect refused in English: a US app
+already holds that exact name, and a Finance app "BeanLedger" for Beancount sits
+next to it. "Ledger" alone would not pass trademark review (hardware wallet
+brand).
 
-- [ ] Reserve **Bean Ledger** as the App name in App Store Connect (30
-      characters at most; the store name can differ from the home-screen name).
-      If it is taken, add a suffix there (for example "Bean Ledger: AI
-      Bookkeeping") and keep the short name on the device.
-- [ ] Check the trademark register for "Bean Ledger" in the storefronts you sell
-      in.
-- The subtitle (30 characters) can say "AI double-entry bookkeeping".
-- Still to do in code: the Chinese UI text and English strings that say "Ledger"
-  where they mean the App (about 30 strings, for example 欢迎使用 Ledger).
+- Store names in App Store Connect: 中文 "BeanPilot：AI 自动记账", English
+  "BeanPilot: AI Bookkeeping" (30 characters at most; the store name can differ
+  from the home-screen name). Both were accepted when written. Nothing named
+  "BeanPilot" was found on the US or China App Store.
+- [ ] Check the trademark register for "BeanPilot" in the storefronts you sell
+      in. BEANBOT, LLC holds a registration for accounting software; it is a
+      different word, but it shares the "Bean" start in the same field.
+- The subtitle (30 characters) says what the agent does: 说一句话，助手替你记账 /
+  "Tell the agent, it books it".
 
 ## 3. Subscriptions
 
-- [ ] Subscription group **Bean Ledger Pro** with two auto-renewable products whose
+- [ ] Subscription group **BeanPilot Pro** with two auto-renewable products whose
       ids are exactly the App's: `com.qiaoborui.ledger.pro.monthly` (1 month)
       and `com.qiaoborui.ledger.pro.yearly` (1 year). Display name and
       description in English and Chinese (the local `Supporting/Ledger.storekit`
@@ -99,7 +102,7 @@ with the user's own storage.
 
 ## 8. Review notes (paste into App Review Information)
 
-> Bean Ledger is a double-entry bookkeeping app. Everything is stored on the
+> BeanPilot is a double-entry bookkeeping app. Everything is stored on the
 > device. To see it without entering data, tap **先看看示例账本 / Try the
 > sample ledger** on the first screen.
 >
