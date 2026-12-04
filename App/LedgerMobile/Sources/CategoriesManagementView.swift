@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// 分类管理: the ledger's expense or income categories on rounded cards, one
+/// card per first-level subject, the way 更多 and 助手设置 set their rows.
 struct CategoriesManagementView: View {
     @EnvironmentObject private var session: LedgerSession
     @State private var selectedKind: CategoryKind = .expense
@@ -11,166 +13,117 @@ struct CategoriesManagementView: View {
     }
 
     private var matchingAccounts: [LedgerAccount] {
-        guard let accounts = session.ledger?.accounts else { return [] }
-        let prefix = selectedKind.rawValue + ":"
-        let filtered = accounts.filter { $0.account.hasPrefix(prefix) }
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return filtered }
-        return filtered.filter {
-            $0.label.localizedCaseInsensitiveContains(query)
-                || $0.account.localizedCaseInsensitiveContains(query)
-                || ($0.alias?.localizedCaseInsensitiveContains(query) ?? false)
-        }
-    }
-
-    private var groupedAccounts: [(section: String, rows: [LedgerAccount])] {
-        let prefix = selectedKind.rawValue + ":"
-        var dict: [String: [LedgerAccount]] = [:]
-        for acct in matchingAccounts {
-            let remainder = acct.account.dropFirst(prefix.count)
-            let topPart = String(remainder.split(separator: ":").first ?? "Other")
-            dict[topPart, default: []].append(acct)
-        }
-        return dict.keys.sorted().map { key in
-            (section: key, rows: dict[key]?.sorted(by: { $0.account < $1.account }) ?? [])
-        }
+        LedgerCategoryList.accounts(session.ledger?.accounts ?? [], kind: selectedKind, query: searchText)
     }
 
     var body: some View {
-        List {
-            Section {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
-                    TextField("搜索分类名称或路径", text: $searchText)
-                        .balancedFont(size: 15)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityIdentifier("category-search")
+        let matching = matchingAccounts
+        let groups = LedgerCategoryList.groups(matching, kind: selectedKind)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                searchField
+                    .padding(.top, 6)
+                LedgerCard(padding: 12) {
+                    LedgerCardSegments(options: CategoryKind.allCases, selection: $selectedKind, title: \.title,
+                                       identifier: { "category-kind-\($0.rawValue)" })
                 }
-                .frame(minHeight: 40)
-                .padding(.horizontal, 12)
-                .background(BalancedPalette.sunken)
-            }
-            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 2, trailing: 20))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+                .padding(.top, 12)
 
-            Section {
-                CategoryKindSeg(selected: $selectedKind)
-            }
-            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 0, trailing: 20))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-
-            if !matchingAccounts.isEmpty {
-                Section {
+                if groups.isEmpty {
+                    emptyState
+                } else {
                     // Rows have no swipe or tap action; do not promise one here.
                     Text(isSearching
-                        ? "找到 \(matchingAccounts.count) 个匹配的\(selectedKind.title)。"
-                        : "共 \(matchingAccounts.count) 个\(selectedKind.title)，按一级科目分组。加号新增。")
+                        ? "找到 \(matching.count) 个匹配的\(selectedKind.title)。"
+                        : "共 \(matching.count) 个\(selectedKind.title)，按一级科目分组。")
                         .balancedFont(size: 12.5)
                         .foregroundStyle(BalancedPalette.meta)
-                }
-                .listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 0, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
-
-            if groupedAccounts.isEmpty {
-                Section {
-                    VStack(spacing: 6) {
-                        Image(systemName: "tag.slash").font(.system(size: 22)).foregroundStyle(BalancedPalette.meta)
-                        Text("暂无分类").balancedFont(size: 16, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                        Text(isSearching ? "未找到匹配的分类。" : "点击右上角 + 添加新分类。")
-                            .balancedFont(size: 13.5)
-                            .foregroundStyle(BalancedPalette.meta)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 56)
-                }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            } else {
-                ForEach(groupedAccounts, id: \.section) { group in
-                    Section {
-                        // A row, not a `header:` closure: native section headers
-                        // in a plain list keep their own system inset instead of
-                        // the 20pt column every row uses, so the label would sit
-                        // a few points left of the rows beneath it. Rendering it
-                        // as a row with the same `listRowInsets` guarantees the
-                        // same left edge by construction.
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(group.section)
-                                .balancedFont(size: 12.5, weight: .medium)
-                                .tracking(0.375)
-                                .foregroundStyle(BalancedPalette.meta)
-                            Spacer()
-                            Text("\(group.rows.count)")
-                                .balancedFont(size: 12.5)
-                                .foregroundStyle(BalancedPalette.meta)
-                        }
-                        .frame(minHeight: 28, alignment: .bottom)
-                        .listRowInsets(EdgeInsets(top: 20, leading: 20, bottom: 6, trailing: 20))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-
-                        ForEach(group.rows, id: \.account) { acct in
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(acct.label)
-                                        .balancedFont(size: 15, weight: .text)
-                                        .foregroundStyle(acct.active ? BalancedPalette.ink : BalancedPalette.meta)
-                                    Text(acct.account).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
-                                }
-                                Spacer(minLength: 8)
-                                // No chevron: the row has no destination to open.
-                                if !acct.active {
-                                    BalancedTag(text: String(localized: "已停用"), kind: .neutral)
-                                }
-                            }
-                            .frame(minHeight: 44)
-                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
-                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
+                        .padding(.horizontal, 6)
+                        .padding(.top, 14)
+                        .accessibilityIdentifier("category-summary")
+                    ForEach(groups) { group in
+                        LedgerCardLabel(text: LedgerCategoryList.title(forSection: group.section, kind: selectedKind),
+                                        trailing: "\(group.rows.count)")
+                        LedgerCard {
+                            ForEach(group.rows, id: \.account) { account in row(account) }
                         }
                     }
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
         }
-        .ledgerReadingList()
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(BalancedPalette.page)
+        .tint(BalancedPalette.ink)
+        .accessibilityIdentifier("categories-list")
         .terminalPageChrome(String(localized: "分类管理"), isRoot: false, actions: AnyView(
             Button { showingAddCategory = true } label: {
                 Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44)
                     .foregroundStyle(BalancedPalette.ink)
-            }.accessibilityLabel("新建分类")
+            }
+            .accessibilityLabel("新建分类")
+            .accessibilityIdentifier("category-add")
         ))
         .sheet(isPresented: $showingAddCategory) {
             AddCategoryView(initialKind: selectedKind)
                 .ledgerPrivacyProtectedSheet()
         }
     }
-}
 
-/// `.seg` — a full-width two-item mark with a shared `--rule` baseline.
-struct CategoryKindSeg: View {
-    @Binding var selected: CategoryKind
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(CategoryKind.allCases) { kind in
-                Button {
-                    LedgerFeedback.selection()
-                    selected = kind
-                } label: {
-                    BalancedMark(title: kind.title, selected: selected == kind, size: 14)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
+                .accessibilityHidden(true)
+            TextField("搜索分类名称或路径", text: $searchText)
+                .balancedFont(size: 15)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .accessibilityIdentifier("category-search")
+            if !searchText.isEmpty {
+                Button { searchText = "" } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 15)).foregroundStyle(BalancedPalette.edge)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(selected == kind ? .isSelected : [])
+                .accessibilityLabel("清除搜索")
             }
         }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .padding(.leading, 14)
+        .padding(.trailing, searchText.isEmpty ? 14 : 0)
+        .frame(minHeight: 44)
+        .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// A category: its symbol, name, and path; a closed one is dimmed and tagged.
+    private func row(_ account: LedgerAccount) -> some View {
+        // No chevron: the row has no destination to open.
+        LedgerCardRow(systemImage: LedgerCategoryList.icon(forAccount: account.account, kind: selectedKind),
+                      title: account.label, detail: account.account, dimmed: !account.active) {
+            if !account.active { LedgerStatusPill(text: String(localized: "已停用")) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("category-row-\(account.account)")
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 4) {
+            BalancedEmptyState(
+                glyph: "tag.slash",
+                title: String(localized: "暂无分类"),
+                detail: isSearching ? String(localized: "未找到匹配的分类。") : String(localized: "点击右上角 + 添加新分类。"))
+            if !isSearching {
+                Button { showingAddCategory = true } label: {
+                    Text("新建分类").balancedFont(size: 14, weight: .semibold)
+                        .foregroundStyle(BalancedPalette.page)
+                        .padding(.horizontal, 20)
+                        .frame(minHeight: 44)
+                        .background(BalancedPalette.ink, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("category-empty-add")
+            }
+        }
+        .padding(.bottom, 24)
     }
 }

@@ -70,188 +70,169 @@ struct AddCategoryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if let errorMessage {
-                    Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let errorMessage {
                         StatusBanner(message: errorMessage) {
                             self.errorMessage = nil
                         }
+                        .padding(.bottom, 8)
                     }
-                }
 
-                // ── 1. 支出 / 收入 ──
-                Section {
-                    CategoryKindSeg(selected: $selectedKind)
-                        .onChange(of: selectedKind) { _, newKind in
-                            if let firstSection = CategoryPresets.sections(for: newKind).first {
-                                selectedSection = firstSection
-                                selectedItem = firstSection.items.first
+                    // ── 1. 支出 / 收入 ──
+                    LedgerCard(padding: 12) {
+                        LedgerCardSegments(options: CategoryKind.allCases, selection: $selectedKind, title: \.title,
+                                           identifier: { "category-add-kind-\($0.rawValue)" })
+                    }
+                    .padding(.top, 6)
+
+                    // ── 2. 一级大类 ──
+                    LedgerCardLabel(text: String(localized: "上级科目"))
+                    LedgerCard {
+                        Menu {
+                            ForEach(availableSections) { sec in
+                                Button(sec.name) {
+                                    selectedSection = sec
+                                    selectedItem = sec.items.first
+                                    isCustom = false
+                                    isCustomPathEdited = false
+                                }
+                            }
+                        } label: {
+                            LedgerCardRow(systemImage: selectedSection.icon, title: selectedSection.name,
+                                          detail: selectedSection.rootAccount)
+                        }
+                        .buttonStyle(LedgerCardPressStyle())
+                        .accessibilityIdentifier("category-add-parent")
+                    }
+
+                    // ── 3. 二级子分类选择 / 自定义 ──
+                    LedgerCardLabel(text: String(localized: "子分类"))
+                    LedgerCard {
+                        ForEach(selectedSection.items) { item in
+                            let isSelected = !isCustom && selectedItem?.id == item.id
+                            Button {
+                                LedgerFeedback.selection()
+                                selectedItem = item
                                 isCustom = false
                                 isCustomPathEdited = false
+                            } label: {
+                                LedgerCardRow(systemImage: item.icon, title: item.name) { selectionMark(isSelected) }
                             }
+                            .buttonStyle(LedgerCardPressStyle())
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
+                            .accessibilityIdentifier("category-add-item-\(item.id)")
                         }
-                }
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
 
-                // ── 2. 一级大类 ──
-                Section {
-                    Menu {
-                        ForEach(availableSections) { sec in
-                            Button(sec.name) {
-                                selectedSection = sec
-                                selectedItem = sec.items.first
-                                isCustom = false
-                                isCustomPathEdited = false
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(selectedSection.name).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                Text(selectedSection.rootAccount).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(BalancedPalette.edge)
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                } header: { TerminalSectionLabel(text: String(localized: "上级科目")).listRowBackground(BalancedPalette.page) }
-
-                // ── 3. 二级子分类选择 / 自定义 ──
-                Section {
-                    ForEach(selectedSection.items) { item in
-                        let isSelected = !isCustom && selectedItem?.id == item.id
                         Button {
                             LedgerFeedback.selection()
-                            selectedItem = item
-                            isCustom = false
+                            isCustom = true
+                            selectedItem = nil
                             isCustomPathEdited = false
                         } label: {
-                            HStack {
-                                Text(item.name).balancedFont(size: 15, weight: isSelected ? .medium : .regular)
-                                    .foregroundStyle(isSelected ? BalancedPalette.ink : BalancedPalette.secondary)
-                                Spacer()
-                                if isSelected {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 13, weight: .semibold))
+                            LedgerCardRow(systemImage: "square.and.pencil", title: String(localized: "自定义")) { selectionMark(isCustom) }
+                        }
+                        .buttonStyle(LedgerCardPressStyle())
+                        .accessibilityAddTraits(isCustom ? .isSelected : [])
+                        .accessibilityIdentifier("category-add-custom")
+
+                        if isCustom {
+                            TextField("输入自定义分类名称（例如：私教课）", text: $customName)
+                                .balancedFont(size: 15)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .onChange(of: customName) { _, _ in
+                                    isCustomPathEdited = false
+                                }
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 44)
+                                .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 4)
+                                .accessibilityIdentifier("category-add-name")
+                        }
+                    }
+
+                    // ── 4. 将创建 ──
+                    LedgerCardLabel(text: String(localized: "将创建"))
+                    LedgerCard(padding: 14) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(verbatim: openDirectivePreview)
+                                .balancedMono(size: 11.5)
+                                .foregroundStyle(BalancedPalette.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("category-add-preview")
+                            HStack(spacing: 6) {
+                                Image(systemName: isPathValid ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(isPathValid ? BalancedPalette.income : BalancedPalette.expense)
+                                    .accessibilityHidden(true)
+                                Text(isPathValid ? "路径合规" : "路径无效")
+                                    .balancedFont(size: 12.5)
+                                    .foregroundStyle(BalancedPalette.meta)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    // ── 5. 高级设置 ──
+                    LedgerCard(padding: 14) {
+                        DisclosureGroup("高级：Beancount 路径规范", isExpanded: $showAdvanced) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                TextField("Beancount 路径", text: Binding(
+                                    get: { calculatedPath },
+                                    set: { newValue in
+                                        manualCategoryPath = newValue
+                                        isCustomPathEdited = true
+                                    }
+                                ))
+                                .balancedMono(size: 12.5)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 44)
+                                .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                                HStack {
+                                    Text("分类中文名 (alias):")
+                                        .balancedFont(size: 12)
+                                        .foregroundStyle(BalancedPalette.meta)
+                                    Text(effectiveName.isEmpty ? String(localized: "（空）") : effectiveName)
+                                        .balancedFont(size: 12, weight: .medium)
                                         .foregroundStyle(BalancedPalette.ink)
                                 }
-                            }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    }
 
-                    Button {
-                        LedgerFeedback.selection()
-                        isCustom = true
-                        selectedItem = nil
-                        isCustomPathEdited = false
-                    } label: {
-                        HStack {
-                            Text("自定义").balancedFont(size: 15, weight: isCustom ? .medium : .regular)
-                                .foregroundStyle(isCustom ? BalancedPalette.ink : BalancedPalette.secondary)
-                            Spacer()
-                            if isCustom {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 13, weight: .semibold))
+                                if isCustomPathEdited {
+                                    Button("恢复自动生成路径") {
+                                        isCustomPathEdited = false
+                                        manualCategoryPath = ""
+                                    }
+                                    .balancedFont(size: 12.5)
                                     .foregroundStyle(BalancedPalette.ink)
+                                    .frame(minHeight: 44)
+                                }
                             }
+                            .padding(.top, 10)
                         }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-
-                    if isCustom {
-                        TextField("输入自定义分类名称（例如：私教课）", text: $customName)
-                            .balancedFont(size: 15)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .onChange(of: customName) { _, _ in
-                                isCustomPathEdited = false
-                            }
-                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                    }
-                } header: { TerminalSectionLabel(text: String(localized: "子分类")).listRowBackground(BalancedPalette.page) }
-
-                // ── 4. 将创建 ──
-                Section {
-                    Text(verbatim: openDirectivePreview)
-                        .balancedMono(size: 11.5)
+                        .balancedFont(size: 14)
                         .foregroundStyle(BalancedPalette.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .balancedBand()
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    HStack(spacing: 6) {
-                        Image(systemName: isPathValid ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                            .font(.system(size: 12))
-                            .foregroundStyle(isPathValid ? BalancedPalette.income : BalancedPalette.expense)
-                        Text(isPathValid ? "路径合规" : "路径无效")
-                            .balancedFont(size: 12.5)
-                            .foregroundStyle(BalancedPalette.meta)
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                } header: { TerminalSectionLabel(text: String(localized: "将创建")).listRowBackground(BalancedPalette.page) }
-
-                // ── 5. 高级设置 ──
-                Section {
-                    DisclosureGroup("高级：Beancount 路径规范", isExpanded: $showAdvanced) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            TextField("Beancount 路径", text: Binding(
-                                get: { calculatedPath },
-                                set: { newValue in
-                                    manualCategoryPath = newValue
-                                    isCustomPathEdited = true
-                                }
-                            ))
-                            .balancedMono(size: 12.5)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-
-                            HStack {
-                                Text("分类中文名 (alias):")
-                                    .balancedFont(size: 12)
-                                    .foregroundStyle(BalancedPalette.meta)
-                                Text(effectiveName.isEmpty ? String(localized: "（空）") : effectiveName)
-                                    .balancedFont(size: 12, weight: .medium)
-                                    .foregroundStyle(BalancedPalette.ink)
-                            }
-
-                            if isCustomPathEdited {
-                                Button("恢复自动生成路径") {
-                                    isCustomPathEdited = false
-                                    manualCategoryPath = ""
-                                }
-                                .balancedFont(size: 12.5)
-                                .foregroundStyle(BalancedPalette.ink)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .balancedFont(size: 14)
-                    .foregroundStyle(BalancedPalette.secondary)
+                    .padding(.top, 14)
                 }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
+            }
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .background(BalancedPalette.page)
+            .tint(BalancedPalette.ink)
+            .onChange(of: selectedKind) { _, newKind in
+                if let firstSection = CategoryPresets.sections(for: newKind).first {
+                    selectedSection = firstSection
+                    selectedItem = firstSection.items.first
+                    isCustom = false
+                    isCustomPathEdited = false
+                }
             }
             .navigationTitle("新建分类")
             .terminalNativeChrome()
@@ -267,6 +248,7 @@ struct AddCategoryView: View {
                     }
                     .disabled(!canSubmit)
                     .fontWeight(.semibold)
+                    .accessibilityIdentifier("category-add-save")
                 }
             }
             .onAppear {
@@ -276,6 +258,16 @@ struct AddCategoryView: View {
                     selectedItem = firstSec.items.first
                 }
             }
+        }
+    }
+
+    /// A row's trailing check, shown on the chosen one.
+    @ViewBuilder private func selectionMark(_ selected: Bool) -> some View {
+        if selected {
+            Image(systemName: "checkmark")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(BalancedPalette.ink)
+                .accessibilityHidden(true)
         }
     }
 
