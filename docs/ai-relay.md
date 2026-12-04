@@ -83,6 +83,13 @@ GET /healthz
 | `PORT` | `8080` | |
 | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | tests point it elsewhere |
 
+The App also sells a one-time 买断 (`com.qiaoborui.ledger.assistant.lifetime`)
+that unlocks the assistant with the user's own API key. It is not a pro
+product: leave it out of `RELAY_PRO_PRODUCTS`, and the App never sends its
+transaction here, so a 买断 gets the free allowance only; the monthly pro
+allowance belongs to the subscriptions. The free allowance doubles as the
+trial for users who bought nothing.
+
 App Review tests with sandbox purchases, so the relay that review reaches must
 run with `RELAY_SANDBOX=true`.
 

@@ -185,6 +185,9 @@ private struct LedgerAgentChatScreen: View {
     /// Opens 模型与密钥 alone (the allowance and subscription) instead of the
     /// whole settings list.
     @State private var settingsModelOnly = false
+    /// The purchase page: opened from the locked page, a spent allowance and
+    /// a turn that the lock stopped.
+    @State private var unlockPresented = false
     /// A Beancount draft from an answer, validated and waiting for 写入.
     @State private var draftPreview: PreparedBookkeepingChange?
     @State private var draftPreviewError: String?
@@ -275,7 +278,9 @@ private struct LedgerAgentChatScreen: View {
     // type checker sees a few short modifier chains instead of one long one.
     private var page: some View {
         Group {
-            if settings.isReady {
+            if settings.isLocked {
+                LedgerAssistantLockedView { unlockPresented = true }
+            } else if settings.isReady {
                 chat
             } else if settings.isConfigured {
                 ScrollView {
@@ -313,6 +318,11 @@ private struct LedgerAgentChatScreen: View {
             NavigationStack { LedgerAgentSettingsView(modelOnly: settingsModelOnly) }
                 .ledgerPrivacyProtectedSheet()
         }
+        .sheet(isPresented: $unlockPresented) {
+            NavigationStack { LedgerAssistantUnlockView(showsDone: true) }
+                .ledgerPrivacyProtectedSheet()
+        }
+        .task { await LedgerAssistantStore.shared.refreshAllowanceIfStale() }
         // The context meter and compaction need the model's window, which only
         // the provider's list gives for most models; read it once, quietly.
         // Keyed on the saved key too: a key saved after the endpoint and model
@@ -1223,11 +1233,14 @@ private struct LedgerAgentChatScreen: View {
                 .textSelection(.enabled)
             HStack(spacing: 10) {
                 if case .quotaExceeded = error {
-                    Button("查看额度与订阅") { settingsModelOnly = true; settingsPresented = true }.buttonStyle(.balanced(.outline))
+                    Button("查看额度与订阅") { unlockPresented = true }.buttonStyle(.balanced(.outline))
+                        .accessibilityIdentifier("ledger-agent-subscribe")
+                } else if error == .locked {
+                    Button("查看购买方案") { unlockPresented = true }.buttonStyle(.balanced(.outline))
                         .accessibilityIdentifier("ledger-agent-subscribe")
                 } else if case .invalidKey = error {
                     Button(LedgerAgentSettings.shared.usesBuiltinService ? String(localized: "查看订阅") : String(localized: "去更新 Key")) {
-                        settingsPresented = true
+                        if LedgerAgentSettings.shared.usesBuiltinService { unlockPresented = true } else { settingsPresented = true }
                     }
                     .buttonStyle(.balanced(.outline))
                 } else if error == .notConfigured {
@@ -1244,8 +1257,9 @@ private struct LedgerAgentChatScreen: View {
     private func failureDetail(_ error: LedgerAgentError) -> String {
         let reason = switch error {
         case .notConfigured: String(localized: "还没有为当前服务商保存 API Key。")
+        case .locked: String(localized: "买断或订阅后，可以使用助手和自己的 API Key。")
         case let .invalidKey(message): String(localized: "API Key 无效或已过期。") + " " + message
-        case .quotaExceeded: String(localized: "下个月 1 日重置；订阅可以提高每月额度，也可以在设置里换成自己的 API Key。")
+        case .quotaExceeded: String(localized: "下个月 1 日重置；订阅可以提高每月额度，买断或订阅后也可以用自己的 API Key。")
         case let .failed(message): message
         case .interrupted:
             (LedgerAgentBackgroundRun.shared.interruptionCause.map { $0 + String(localized: "。") } ?? "")
@@ -1965,7 +1979,8 @@ private struct LedgerAgentChatScreen: View {
         guard let repository = session.localRepository, !session.privacyShielded else { return nil }
         let key: String
         do { key = try settings.apiKey() } catch {
-            settingsPresented = true
+            // A lock opens the purchase page; a missing key, the settings.
+            if error as? LedgerAgentError == .locked { unlockPresented = true } else { settingsPresented = true }
             return nil
         }
         let choice = settings.choice, thinking = settings.effectiveThinking, usesMemory = settings.usesMemory

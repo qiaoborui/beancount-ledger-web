@@ -117,6 +117,7 @@ final class LocalLedgerUITests: XCTestCase {
         app.launchEnvironment["LEDGER_TEST_DRAWER_PRELOAD_DELAY"] = "4"
         // The history button shows only with a model set up.
         app.launchEnvironment["LEDGER_TEST_AGENT_KEY"] = "ui-test-key"
+        app.launchEnvironment["LEDGER_TEST_ASSISTANT_ACCESS"] = "lifetime"
         // Nothing on the page asks the model, which the stand-in key cannot reach.
         app.launchArguments += ["-ledger.agent.suggestions", "NO", "-ledger.agent.assists", "NO",
                                 "-ledger.agent.memory", "NO"]
@@ -182,6 +183,7 @@ final class LocalLedgerUITests: XCTestCase {
         app.terminate()
         // The history button shows only with a model set up.
         app.launchEnvironment["LEDGER_TEST_AGENT_KEY"] = "ui-test-key"
+        app.launchEnvironment["LEDGER_TEST_ASSISTANT_ACCESS"] = "lifetime"
         app.launchArguments += ["-ledger.agent.suggestions", "NO", "-ledger.agent.assists", "NO",
                                 "-ledger.agent.memory", "NO"]
         app.launch()

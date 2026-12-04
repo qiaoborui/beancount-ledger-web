@@ -980,6 +980,9 @@ struct LedgerAgentTurnResponse: Decodable, Sendable {
 
 enum LedgerAgentError: LocalizedError, Equatable {
     case notConfigured
+    /// The assistant is not unlocked for this provider: the user's own key
+    /// needs a purchase, and so does the built-in model once the trial is spent.
+    case locked
     case invalidKey(String)
     /// The 内置 service's monthly allowance is spent (the relay's 402).
     case quotaExceeded(String)
@@ -990,6 +993,7 @@ enum LedgerAgentError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .notConfigured: String(localized: "请先设置模型与 API Key")
+        case .locked: String(localized: "助手还没有解锁")
         case .invalidKey: String(localized: "API Key 无效或已过期")
         case .quotaExceeded: String(localized: "本月的内置模型额度已用完")
         case let .failed(message): message
@@ -1001,8 +1005,9 @@ enum LedgerAgentError: LocalizedError, Equatable {
     var detail: String? {
         switch self {
         case .notConfigured, .interrupted: nil
+        case .locked: String(localized: "买断或订阅后，可以使用助手和自己的 API Key。")
         // The relay's 402 body is JSON; say what to do instead.
-        case .quotaExceeded: String(localized: "下个月 1 日重置；订阅可以提高每月额度，也可以在设置里换成自己的 API Key。")
+        case .quotaExceeded: String(localized: "下个月 1 日重置；订阅可以提高每月额度，买断或订阅后也可以用自己的 API Key。")
         case let .invalidKey(message), let .failed(message): message
         }
     }
@@ -1011,7 +1016,7 @@ enum LedgerAgentError: LocalizedError, Equatable {
     /// failure this is, so the user knows whether a retry will help.
     var headline: String {
         switch self {
-        case .notConfigured, .interrupted: return localizedDescription
+        case .notConfigured, .locked, .interrupted: return localizedDescription
         case .invalidKey: return String(localized: "API Key 无效或已过期")
         case .quotaExceeded: return String(localized: "本月的内置模型额度已用完")
         case let .failed(message):
