@@ -15,6 +15,10 @@ final class LedgerSubscriptionStore: ObservableObject {
     nonisolated static let productIDs = ["com.qiaoborui.ledger.pro.monthly", "com.qiaoborui.ledger.pro.yearly"]
 
     @Published private(set) var products: [Product] = []
+    /// A load of the products has finished, found or not. Without it an empty
+    /// list (nothing for sale yet, or a store that answered with none) reads as
+    /// a load still going, and the page spins for good.
+    @Published private(set) var productsLoaded = false
     /// The JWS of the newest current subscription transaction; nil when the
     /// user is not subscribed.
     @Published private(set) var signedTransaction: String?
@@ -53,6 +57,14 @@ final class LedgerSubscriptionStore: ObservableObject {
         } catch {
             self.error = String(localized: "暂时读不到订阅价格，请稍后再试。")
         }
+        productsLoaded = true
+    }
+
+    /// 重试 on the page that found nothing to sell.
+    func retryProducts() async {
+        productsLoaded = false
+        error = nil
+        await loadProducts()
     }
 
     /// Reads the current subscription from StoreKit.
