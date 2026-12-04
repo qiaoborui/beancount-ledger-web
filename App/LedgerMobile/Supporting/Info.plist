@@ -11,7 +11,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh-Hans</string>
 	<key>CFBundleDisplayName</key>
-	<string>Bean Ledger</string>
+	<string>BeanPilot</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

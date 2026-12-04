@@ -95,6 +95,7 @@
         }
       }
     },
+    "%lld 步" : {},
     "%lld 笔 · 日均 %@" : {
       "localizations" : {
         "en" : {
@@ -175,12 +176,12 @@
         }
       }
     },
-    "Bean Ledger 账户" : {
+    "BeanPilot 账户" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bean Ledger Account"
+            "value" : "BeanPilot Account"
           }
         }
       }
@@ -495,32 +496,32 @@
         }
       }
     },
-    "打开 Bean Ledger 刷新" : {
+    "打开 BeanPilot 刷新" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Bean Ledger to refresh"
+            "value" : "Open BeanPilot to refresh"
           }
         }
       }
     },
-    "打开 Bean Ledger 的记账表单。" : {
+    "打开 BeanPilot 的记账表单。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Bean Ledger's entry form."
+            "value" : "Open BeanPilot's entry form."
           }
         }
       }
     },
-    "打开 Bean Ledger 的账本助手。" : {
+    "打开 BeanPilot 的账本助手。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open the ledger assistant in Bean Ledger."
+            "value" : "Open the ledger assistant in BeanPilot."
           }
         }
       }
@@ -1111,6 +1112,7 @@
         }
       }
     },
+    "草稿改好了，等你确认" : {},
     "覆盖日期指账单截止日，不代表同步状态。" : {
       "localizations" : {
         "en" : {
@@ -1181,6 +1183,12 @@
         }
       }
     },
+    "账本" : {},
+    "账本助手" : {},
+    "账本助手已回答" : {},
+    "账本助手正在处理" : {},
+    "账本助手没能完成" : {},
+    "账本助手被中断" : {},
     "货币" : {
       "localizations" : {
         "en" : {
@@ -1202,6 +1210,7 @@
       }
     },
     "资产分析" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

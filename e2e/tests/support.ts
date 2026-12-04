@@ -108,12 +108,12 @@ export const backButton = (screen: Screen): Locator =>
   screen.getByTestId('BackButton').or(screen.getByRole('button', '返回上一页'))
     .or(screen.getByRole('button', '返回')).first();
 
-/** The simulator's "在“Bean Ledger”中打开？" alert, asked for a link the app did not open itself. */
-const openInAlert = (screen: Screen) => screen.getByRole('alert', /在“Bean Ledger”中打开/);
+/** The simulator's "在“BeanPilot”中打开？" alert, asked for a link the app did not open itself. */
+const openInAlert = (screen: Screen) => screen.getByRole('alert', /在“BeanPilot”中打开/);
 
 /**
  * Opens a `ledger://` link in the running app and waits for `landed`, the
- * page the link leads to. The simulator may ask "在“Bean Ledger”中打开？" first,
+ * page the link leads to. The simulator may ask "在“BeanPilot”中打开？" first,
  * seconds after the link on a busy machine; it is answered whenever it shows.
  * An alert left up survives relaunching the app and blocks every later test.
  */
@@ -131,7 +131,7 @@ export async function openAppLink(device: { openLink(url: string): Promise<void>
 }
 
 /**
- * Cancels an "在“Bean Ledger”中打开？" alert an earlier test left up: it outlives
+ * Cancels an "在“BeanPilot”中打开？" alert an earlier test left up: it outlives
  * the app's relaunch. Every test file runs it before each test. With no
  * session yet (the run's first launch) or no app running (an earlier test's
  * app quit) there is nothing to read; the test's own launch follows, so pass

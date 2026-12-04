@@ -420,7 +420,7 @@ struct CombinedTransactionStatementCard: View {
 
             Spacer()
 
-            Text("Bean Ledger")
+            Text("BeanPilot")
                 .balancedMono(size: 10.5)
                 .foregroundStyle(BalancedPalette.meta)
         }

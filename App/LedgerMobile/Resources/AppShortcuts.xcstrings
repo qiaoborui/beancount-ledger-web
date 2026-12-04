@@ -42,31 +42,62 @@
       }
     },
     "打开 ${applicationName} 的 ${page}" : {
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Open ${page} in ${applicationName}"
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "打开 ${applicationName} 的 ${page}",
+              "在 ${applicationName} 查看 ${page}"
+            ]
           }
         }
       }
     },
     "搜索 ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Search ${applicationName}"
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "搜索 ${applicationName}",
+              "在 ${applicationName} 搜索账本"
+            ]
           }
         }
       }
     },
     "用 ${applicationName} 记一笔" : {
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Record a transaction in ${applicationName}"
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "用 ${applicationName} 记一笔",
+              "在 ${applicationName} 记一笔",
+              "${applicationName} 记账"
+            ]
           }
         }
       }
@@ -82,11 +113,21 @@
       }
     },
     "问 ${applicationName} 账本助手" : {
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Ask ${applicationName} assistant"
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "问 ${applicationName} 账本助手",
+              "用 ${applicationName} 问账本助手"
+            ]
           }
         }
       }

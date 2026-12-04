@@ -7,13 +7,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save to Bean Ledger"
+            "value" : "Save to BeanPilot"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "存入 Bean Ledger"
+            "value" : "存入 BeanPilot"
           }
         }
       }

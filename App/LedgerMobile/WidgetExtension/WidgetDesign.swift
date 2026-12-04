@@ -93,7 +93,7 @@ struct LedgerWidgetUnavailableView: View {
     var body: some View {
         let tone = LedgerWidgetTone(renderingMode)
         VStack(alignment: .leading, spacing: 4) {
-            LedgerWidgetHeader(title: "Bean Ledger", detail: title)
+            LedgerWidgetHeader(title: "BeanPilot", detail: title)
             Spacer(minLength: 0)
             Text(line).font(LedgerWidgetFont.text(12)).foregroundStyle(tone.ink)
                 .lineLimit(2)
@@ -108,7 +108,7 @@ struct LedgerWidgetUnavailableView: View {
 
     private var line: String {
         switch reason {
-        case .refresh: String(localized: "打开 Bean Ledger 刷新")
+        case .refresh: String(localized: "打开 BeanPilot 刷新")
         case let .message(text, _): text
         }
     }

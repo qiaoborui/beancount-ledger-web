@@ -12,7 +12,7 @@ enum LedgerShortcutPage: String, AppEnum {
 
 struct OpenLedgerPageIntent: AppIntent {
     static let title: LocalizedStringResource = "打开账本页面"
-    static let description = IntentDescription("打开 Bean Ledger 的指定页面。受保护的账本仍需在 App 中解锁。")
+    static let description = IntentDescription("打开 BeanPilot 的指定页面。受保护的账本仍需在 App 中解锁。")
     static let openAppWhenRun = true
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground(.immediate) }
@@ -34,7 +34,7 @@ struct OpenLedgerPageIntent: AppIntent {
 
 struct SearchLedgerIntent: AppIntent {
     static let title: LocalizedStringResource = "搜索账本"
-    static let description = IntentDescription("在 Bean Ledger 中搜索流水、账户、标签和文件。结果仅在解锁后的 App 中显示。")
+    static let description = IntentDescription("在 BeanPilot 中搜索流水、账户、标签和文件。结果仅在解锁后的 App 中显示。")
     static let openAppWhenRun = true
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground(.immediate) }
@@ -53,7 +53,7 @@ struct SearchLedgerIntent: AppIntent {
 
 struct AskLedgerAgentIntent: AppIntent {
     static let title: LocalizedStringResource = "问账本助手"
-    static let description = IntentDescription("打开 Bean Ledger 的账本助手，用新对话问一个问题，比如「这个月花了多少」或「记一笔午饭 35」。受保护的账本仍需在 App 中解锁；改账前仍会先给你确认。")
+    static let description = IntentDescription("打开 BeanPilot 的账本助手，用新对话问一个问题，比如「这个月花了多少」或「记一笔午饭 35」。受保护的账本仍需在 App 中解锁；改账前仍会先给你确认。")
     static let openAppWhenRun = true
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground(.immediate) }
@@ -87,7 +87,7 @@ enum LedgerShortcutNavigation {
 
     enum NavigationError: Error, LocalizedError {
         case unavailable
-        var errorDescription: String? { String(localized: "暂时无法打开 Bean Ledger，请稍后重试。") }
+        var errorDescription: String? { String(localized: "暂时无法打开 BeanPilot，请稍后重试。") }
     }
 }
 
