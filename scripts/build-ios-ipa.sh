@@ -116,9 +116,11 @@ with open(sys.argv[1], "rb") as source:
     entitlements = plistlib.load(source)
 entitlements.pop("keychain-access-groups", None)
 # SideStore cannot provision iCloud; the app falls back to a picked folder.
+# Nor App Attest: the built-in model then keys its free allowance by device id.
 for key in ("com.apple.developer.icloud-container-identifiers",
             "com.apple.developer.ubiquity-container-identifiers",
-            "com.apple.developer.icloud-services"):
+            "com.apple.developer.icloud-services",
+            "com.apple.developer.devicecheck.appattest-environment"):
     entitlements.pop(key, None)
 # The committed files name the group through a build setting; an unsigned
 # archive never expands it.

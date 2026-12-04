@@ -757,7 +757,7 @@ private struct LedgerRegularShell: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             LedgerSidebar(selection: selection, pill: $pill) { selection = $0 }
             .accessibilityIdentifier("ledger-sidebar")
-            .navigationTitle("Ledger")
+            .navigationTitle("Bean Ledger")
             .modifier(LedgerSidebarChrome())
             .navigationBarTitleDisplayMode(.inline)
             .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)

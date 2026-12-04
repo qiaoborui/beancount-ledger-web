@@ -93,7 +93,7 @@ struct LedgerWidgetUnavailableView: View {
     var body: some View {
         let tone = LedgerWidgetTone(renderingMode)
         VStack(alignment: .leading, spacing: 4) {
-            LedgerWidgetHeader(title: "Ledger", detail: title)
+            LedgerWidgetHeader(title: "Bean Ledger", detail: title)
             Spacer(minLength: 0)
             Text(line).font(LedgerWidgetFont.text(12)).foregroundStyle(tone.ink)
                 .lineLimit(2)

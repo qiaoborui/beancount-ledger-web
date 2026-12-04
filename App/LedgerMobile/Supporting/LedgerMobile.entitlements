@@ -25,5 +25,10 @@
     <array>
         <string>CloudDocuments</string>
     </array>
+    <!-- App Attest keeps the built-in model's free allowance on real installs of
+         this App (LedgerBuiltinAttestation). TestFlight and App Store builds use
+         the production environment whatever this says. SideStore builds strip it. -->
+    <key>com.apple.developer.devicecheck.appattest-environment</key>
+    <string>production</string>
 </dict>
 </plist>

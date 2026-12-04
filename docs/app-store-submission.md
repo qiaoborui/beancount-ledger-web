@@ -14,16 +14,23 @@ mainland China waits for ICP and generative-AI filing.
 
 ## 2. Name
 
-"Ledger" alone will not pass trademark review (hardware wallet brand) and is
-probably taken. Pick a name that is free on the store and as a trademark, then
-change `CFBundleDisplayName` (project.yml, InfoPlist.xcstrings) in one PR.
-Candidates to check: *Bean Ledger*, *Plain Ledger*, *Ledgerly AI*,
-*复式记账 · Bean*, *Kakeibo Ledger*. The subtitle (30 characters) can say
-"AI double-entry bookkeeping".
+Decided: **Bean Ledger** (home-screen name, in English and Chinese; the widgets
+and the share extension are "Bean Ledger Widgets" and "Save to Bean Ledger").
+"Ledger" alone would not pass trademark review (hardware wallet brand).
+
+- [ ] Reserve **Bean Ledger** as the App name in App Store Connect (30
+      characters at most; the store name can differ from the home-screen name).
+      If it is taken, add a suffix there (for example "Bean Ledger: AI
+      Bookkeeping") and keep the short name on the device.
+- [ ] Check the trademark register for "Bean Ledger" in the storefronts you sell
+      in.
+- The subtitle (30 characters) can say "AI double-entry bookkeeping".
+- Still to do in code: the Chinese UI text and English strings that say "Ledger"
+  where they mean the App (about 30 strings, for example 欢迎使用 Ledger).
 
 ## 3. Subscriptions
 
-- [ ] Subscription group **Ledger Pro** with two auto-renewable products whose
+- [ ] Subscription group **Bean Ledger Pro** with two auto-renewable products whose
       ids are exactly the App's: `com.qiaoborui.ledger.pro.monthly` (1 month)
       and `com.qiaoborui.ledger.pro.yearly` (1 year). Display name and
       description in English and Chinese (the local `Supporting/Ledger.storekit`
@@ -92,7 +99,7 @@ with the user's own storage.
 
 ## 8. Review notes (paste into App Review Information)
 
-> Ledger is a double-entry bookkeeping app. Everything is stored on the
+> Bean Ledger is a double-entry bookkeeping app. Everything is stored on the
 > device. To see it without entering data, tap **先看看示例账本 / Try the
 > sample ledger** on the first screen.
 >

@@ -14,7 +14,7 @@
     {
       "id" : "21000001",
       "localizations" : [],
-      "name" : "Ledger Pro",
+      "name" : "Bean Ledger Pro",
       "subscriptions" : [
         {
           "adHocOffers" : [],
@@ -25,8 +25,8 @@
           "internalID" : "21000002",
           "introductoryOffer" : null,
           "localizations" : [
-            { "description" : "More built-in AI each month", "displayName" : "Ledger Pro Monthly", "locale" : "en_US" },
-            { "description" : "每月更多内置模型额度", "displayName" : "Ledger Pro 月付", "locale" : "zh_Hans" }
+            { "description" : "More built-in AI each month", "displayName" : "Bean Ledger Pro Monthly", "locale" : "en_US" },
+            { "description" : "每月更多内置模型额度", "displayName" : "Bean Ledger Pro 月付", "locale" : "zh_Hans" }
           ],
           "productID" : "com.qiaoborui.ledger.pro.monthly",
           "recurringSubscriptionPeriod" : "P1M",
@@ -43,8 +43,8 @@
           "internalID" : "21000003",
           "introductoryOffer" : null,
           "localizations" : [
-            { "description" : "More built-in AI each month", "displayName" : "Ledger Pro Yearly", "locale" : "en_US" },
-            { "description" : "每月更多内置模型额度，按年付", "displayName" : "Ledger Pro 年付", "locale" : "zh_Hans" }
+            { "description" : "More built-in AI each month", "displayName" : "Bean Ledger Pro Yearly", "locale" : "en_US" },
+            { "description" : "每月更多内置模型额度，按年付", "displayName" : "Bean Ledger Pro 年付", "locale" : "zh_Hans" }
           ],
           "productID" : "com.qiaoborui.ledger.pro.yearly",
           "recurringSubscriptionPeriod" : "P1Y",
