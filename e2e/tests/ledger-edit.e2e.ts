@@ -435,7 +435,10 @@ test('transaction editing and bulk tagging', async ({ device, screen }) => {
   // The save shows its progress at once (the button turns into a status) and
   // takes the slow write's second.
   await expect(save).toHaveAccessibleName('正在验证并保存', { timeout: 1_500 });
-  await expect(screen.getByText('编辑交易 (高级)')).toHaveCount(0, { timeout: 4_000 });
+  // The write is validated by the embedded Beancount runtime, which takes
+  // several seconds on a busy CI Mac (the editor closed after 4 to 6 s there);
+  // 10 s still catches a save that hangs.
+  await expect(screen.getByText('编辑交易 (高级)')).toHaveCount(0, { timeout: 10_000 });
   await expect(screen.getByText('新城市书房').first()).toBeVisible({ timeout: 3_000 });
   expect(Date.now() - editStarted).toBeGreaterThanOrEqual(900);
   // Tags are buttons labelled "#travel" in the detail sheet.
