@@ -3,6 +3,7 @@
 - Status: active
 - Last updated: 2026-12-04 17:35 +08:00
 - Branch: `codex/more-settings-cards`
+- PR: https://github.com/qiaoborui/beancount-ledger-web/pull/828 (draft)
 
 ## Goal
 
