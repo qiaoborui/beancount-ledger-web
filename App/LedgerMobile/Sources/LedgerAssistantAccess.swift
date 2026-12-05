@@ -32,23 +32,25 @@ enum LedgerAssistantAccess: Equatable, Sendable {
     /// assistant is open to everyone (their own key included, the way it was
     /// before the purchase), and no screen shows a purchase entry, a lock or
     /// a button that opens the purchase page. The purchase page, the products
-    /// and `LedgerAssistantStore` stay, so turning it on restores the paid
-    /// assistant. It is off for now: the Paid Apps Agreement is not in effect
-    /// yet, so the App Store cannot sell the products. The relay's free
-    /// allowance on the built-in model is unchanged either way.
+    /// and `LedgerAssistantStore` stay either way. The relay's free allowance
+    /// on the built-in model is unchanged.
     ///
-    /// Debug simulator builds turn it on with `LEDGER_TEST_PURCHASES=1`, so the
-    /// tests of the purchase keep running while it is off.
+    /// Debug simulator builds force it with `LEDGER_TEST_PURCHASES=1` (on) or
+    /// `=0` (off), so the tests of both states keep running.
     static var purchasesEnabled: Bool {
         #if DEBUG && targetEnvironment(simulator)
-        if ProcessInfo.processInfo.environment["LEDGER_TEST_PURCHASES"] == "1" { return true }
+        switch ProcessInfo.processInfo.environment["LEDGER_TEST_PURCHASES"] {
+        case "1": return true
+        case "0": return false
+        default: break
+        }
         #endif
         return purchasesSwitch
     }
 
-    /// Set to true when the Paid Apps Agreement is in effect and the products
-    /// are ready for sale.
-    private static let purchasesSwitch = false
+    /// On: the purchase is live. It was off from v0.2.6 while the Paid Apps
+    /// Agreement was not in effect.
+    private static let purchasesSwitch = true
 
     static let lifetimeProductID = "com.qiaoborui.ledger.assistant.lifetime"
     /// Monthly then yearly. The relay's RELAY_PRO_PRODUCTS must list the same ids.
