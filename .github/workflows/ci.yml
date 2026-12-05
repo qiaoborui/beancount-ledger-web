@@ -280,7 +280,7 @@ jobs:
           else
             nice -n 10 swift build --build-tests --scratch-path "$scratch" -j "$build_jobs"
           fi
-          nice -n 10 swift test --skip-build --scratch-path "$scratch"
+          nice -n 10 swift test --parallel --num-workers "$build_jobs" --skip-build --scratch-path "$scratch"
       # `swift test` builds for macOS, where `canImport(UIKit)` is false, so an
       # iOS-only compile error (SwiftUI `Font`, a missing import) passes there
       # and only fails the IPA build. Cross-compiling for the device SDK catches

@@ -139,6 +139,9 @@ final class LedgerSession: ObservableObject {
     /// any follow-up refresh each reload the ledger; only the last one needs the
     /// five reports. Internal so tests can shorten it.
     static var localWidgetPublishDebounceNanoseconds: UInt64 = 2_500_000_000
+    /// Default timing for automatic local Git synchronization. Internal so
+    /// tests can shorten the save debounce without waiting two real seconds.
+    static var localAutoSyncTiming = LocalLedgerAutoSyncCoordinator.Timing()
     private var analysisPrefetchTask: Task<Void, Never>?
     private var analysisInFlight: [AnalysisCacheKey: Task<LedgerAnalysisResource, Error>] = [:]
     @Published private(set) var localOverviewCategoriesError: String?
@@ -1540,7 +1543,7 @@ final class LedgerSession: ObservableObject {
     /// Production opts in explicitly; fixture sessions never start network work.
     func startLocalAutomaticSyncServices() {
         guard automaticLocalSyncServicesEnabled, localSyncCoordinator == nil else { return }
-        localSyncCoordinator = LocalLedgerAutoSyncCoordinator { [weak self] in
+        localSyncCoordinator = LocalLedgerAutoSyncCoordinator(timing: Self.localAutoSyncTiming) { [weak self] in
             guard let self else { return .paused }
             return await self.runAutomaticLocalSync(background: false)
         }
@@ -4354,8 +4357,8 @@ final class LedgerSession: ObservableObject {
 
     /// Fast enough to feel immediate for a short index, capped so a stalled one
     /// does not keep the radio busy.
-    private static let importIndexPollInitialInterval = Duration.milliseconds(500)
-    private static let importIndexPollMaximumInterval = Duration.seconds(8)
+    static var importIndexPollInitialInterval = Duration.milliseconds(500)
+    static var importIndexPollMaximumInterval = Duration.seconds(8)
 
     private func beginImportIndexPolling(
         providerLabel: String,
