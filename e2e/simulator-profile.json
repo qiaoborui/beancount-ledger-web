@@ -1,0 +1,4 @@
+{
+  "name": "ledger-ci",
+  "except": ["store"]
+}

@@ -12,6 +12,7 @@
 #   E2E_IOS_DEVICE  the simulator's UDID; default the newest iPhone simulator
 #   E2E_IOS_CACHE   Xcode's build state, kept between runs; default one
 #                   directory per checkout under ~/Library/Caches/ledger-e2e
+#   SIMSLIM=0       leave the simulator stock instead of slimming it
 #
 # The app links the LedgerCore, Beancount runtime and Linux frameworks from
 # server/.build; build them first with the scripts the error message names.
@@ -54,6 +55,8 @@ print(best[1])
 ')"
 fi
 echo "Simulator: $device"
+# Switch off the background services the app never needs (no-op without simslim).
+bash "$repo_root/.github/scripts/slim-simulator.sh" "$device"
 xcrun simctl bootstatus "$device" -b >/dev/null
 
 app="${E2E_IOS_APP:-}"
