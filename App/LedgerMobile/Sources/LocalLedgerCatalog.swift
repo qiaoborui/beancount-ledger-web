@@ -29,13 +29,23 @@ public struct OnboardingAccountSelection: Codable, Equatable, Sendable {
     public let currency: String
     public let initialBalance: String?
     public let isLiability: Bool
+    /// The last four digits of a bank or credit card, which Alipay and WeChat
+    /// bills name a card by.
+    public let tail: String
+    /// The wallets this card is linked to (`alipay`, `wechat`); nil when the
+    /// person was not asked, which leaves the import configurations on their
+    /// default of the first card of each kind.
+    public let payVia: [String]?
 
-    public init(name: String, account: String, currency: String = "CNY", initialBalance: String? = nil, isLiability: Bool = false) {
+    public init(name: String, account: String, currency: String = "CNY", initialBalance: String? = nil, isLiability: Bool = false,
+                tail: String = "", payVia: [String]? = nil) {
         self.name = name
         self.account = account
         self.currency = currency
         self.initialBalance = initialBalance
         self.isLiability = isLiability
+        self.tail = tail
+        self.payVia = payVia
     }
 }
 
@@ -509,7 +519,9 @@ actor LocalLedgerCatalog {
             }
         }
 
-        let importAccounts = effectiveAccounts.map { LedgerImportTemplates.Account(account: $0.account, currency: $0.currency) }
+        let importAccounts = effectiveAccounts.map {
+            LedgerImportTemplates.Account(account: $0.account, currency: $0.currency, name: $0.name, tail: $0.tail, payVia: $0.payVia)
+        }
         for config in LedgerImportTemplates.configs(channels: importChannels, currency: currency, accounts: importAccounts,
                                                     categories: effectiveCategories.map(\.account)) {
             files.append(LedgerFile(path: config.path, content: config.content))

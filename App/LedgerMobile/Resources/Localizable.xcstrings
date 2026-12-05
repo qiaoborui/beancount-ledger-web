@@ -882,6 +882,16 @@
         }
       }
     },
+    "%@没有绑银行卡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is not linked to any card"
+          }
+        }
+      }
+    },
     "%@由本机解析：CSV 明细 %lld 条，生成 %lld 条。本机解析不做重复比对，请核对是否已记过。" : {
       "localizations" : {
         "en" : {
@@ -904,6 +914,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changes to %@ were saved to this preview"
+          }
+        }
+      }
+    },
+    "%@的账单导入规则也备好了，把账单文件发给我就能导入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import rules for %@ are ready too. Send me a statement file and I can import it."
+          }
+        }
+      }
+    },
+    "%@绑了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is linked to "
+          }
+        }
+      }
+    },
+    "%@绑了哪些卡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cards linked to %@"
           }
         }
       }
@@ -955,6 +995,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ (will be created)"
+          }
+        }
+      }
+    },
+    "%@（尾号 %@）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (ending %@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@（尾号 %2$@）"
           }
         }
       }
@@ -1934,6 +1990,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3M"
+          }
+        }
+      }
+    },
+    "4 位数字" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 digits"
           }
         }
       }
@@ -3451,6 +3517,16 @@
         }
       }
     },
+    "不要的点掉，缺的补上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untick what you don't need, add what's missing"
+          }
+        }
+      }
+    },
     "不选就是都手动记" : {
       "localizations" : {
         "en" : {
@@ -3767,6 +3843,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Or just describe your situation"
+          }
+        }
+      }
+    },
+    "也可以直接跟我说" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or just tell me"
           }
         }
       }
@@ -9454,6 +9540,16 @@
         }
       }
     },
+    "同一类有几张卡，填尾号才分得清" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Several cards of one kind: add the last digits to tell them apart"
+          }
+        }
+      }
+    },
     "同意并继续" : {
       "localizations" : {
         "en" : {
@@ -10021,6 +10117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Period"
+          }
+        }
+      }
+    },
+    "和另一张分开，填一下" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell it from the other one"
           }
         }
       }
@@ -10926,6 +11032,16 @@
         }
       }
     },
+    "大概数就行，不确定留空" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rough number is fine; leave it blank if unsure"
+          }
+        }
+      }
+    },
     "大类" : {
       "localizations" : {
         "en" : {
@@ -11082,6 +11198,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kept in the Git repository %@; the token is saved in the keychain."
+          }
+        }
+      }
+    },
+    "存哪都行，之后能改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any is fine; you can change it later"
           }
         }
       }
@@ -11666,6 +11792,16 @@
         }
       }
     },
+    "导入规则我来帮你备好" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'll set up the import rules for you"
+          }
+        }
+      }
+    },
     "导入记录加载失败" : {
       "localizations" : {
         "en" : {
@@ -12025,6 +12161,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Try an account name or full path."
+          }
+        }
+      }
+    },
+    "尾号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ending"
           }
         }
       }
@@ -12936,6 +13082,16 @@
         }
       }
     },
+    "已经按你的账户勾好了。勾上的会在建账时备好导入规则，之后把账单文件发给助手就行；还有别的来源就补上。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticked from your accounts. The ticked ones get import rules when the ledger is created, so later you can just send the assistant a statement file. Add any other source."
+          }
+        }
+      }
+    },
     "已经推到 %@ 上的仓库，之后记的账会自动同步。" : {
       "localizations" : {
         "en" : {
@@ -12968,6 +13124,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "已经连上 %1$@ 上的仓库，第一次推送还没完成（%2$@），之后会自动重试，也可以在设置的「存储」里手动同步。"
+          }
+        }
+      }
+    },
+    "已绑 %lld 张卡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld card(s) linked"
           }
         }
       }
@@ -13334,6 +13500,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tagged #%@"
+          }
+        }
+      }
+    },
+    "帮我导入%@的账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me import my %@ statement"
           }
         }
       }
@@ -14869,6 +15045,16 @@
         }
       }
     },
+    "我想想…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let me think…"
+          }
+        }
+      }
+    },
     "我有已有账本？导入文件夹或从 Git 添加" : {
       "localizations" : {
         "en" : {
@@ -16111,6 +16297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sort by this column"
+          }
+        }
+      }
+    },
+    "按这些账户已经预选了账单导入：%@。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Based on these accounts I've preselected statement imports: %@."
           }
         }
       }
@@ -17896,6 +18092,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plan ready: review, then create"
+          }
+        }
+      }
+    },
+    "方案齐了，可以建账啦" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All set, ready to create the ledger"
           }
         }
       }
@@ -23492,6 +23698,16 @@
         }
       }
     },
+    "没接上，再试一次吧" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't connect, try again"
+          }
+        }
+      }
+    },
     "没有写入：" : {
       "localizations" : {
         "en" : {
@@ -23744,6 +23960,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "没能连上 %1$@：%2$@。账本已经存在这台设备上，可以在设置的「存储」里再接 Git。"
+          }
+        }
+      }
+    },
+    "没问题的话就建账吧" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If it looks right, create the ledger"
           }
         }
       }
@@ -24266,6 +24492,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Games"
+          }
+        }
+      }
+    },
+    "点一下，告诉我哪张卡绑了哪个钱包" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to say which card is linked to which wallet"
+          }
+        }
+      }
+    },
+    "点一点就行，缺的稍后补" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just tap; add what is missing later"
           }
         }
       }
@@ -27233,6 +27479,16 @@
         }
       }
     },
+    "记下了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        }
+      }
+    },
     "记住你的偏好和常用账户，只存在本机" : {
       "localizations" : {
         "en" : {
@@ -28571,6 +28827,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Archived statement file"
+          }
+        }
+      }
+    },
+    "账单按“招商银行储蓄卡(1234)”这样认卡，对上了才会自动记到对的账户。同一家银行有两张卡，就填尾号。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statements name a card like \"China Merchants Bank debit card (1234)\"; once it matches, entries go to the right account on their own. Two cards from one bank? Add the last four digits."
           }
         }
       }
@@ -31285,6 +31551,16 @@
         }
       }
     },
+    "选一个，或者直接告诉我" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick one, or just tell me"
+          }
+        }
+      }
+    },
     "选一天" : {
       "localizations" : {
         "en" : {
@@ -33272,6 +33548,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", the rest by hand"
+          }
+        }
+      }
+    },
+    "；" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "; "
           }
         }
       }

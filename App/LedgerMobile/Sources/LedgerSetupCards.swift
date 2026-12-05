@@ -53,9 +53,10 @@ private struct LedgerToggleChip: View {
     let on: Bool
     var adds = false
     let action: () -> Void
+    @Environment(\.ledgerOnboardingPoke) private var poke
 
     var body: some View {
-        Button(action: action) {
+        Button(action: { poke(); action() }) {
             HStack(spacing: 5) {
                 if on {
                     Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
@@ -74,8 +75,20 @@ private struct LedgerToggleChip: View {
             }
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LedgerChipPressStyle())
+        .sensoryFeedback(.selection, trigger: on)
+        .animation(.spring(duration: 0.3, bounce: 0.3), value: on)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// A chip dips a little under the finger and springs back, so a tap is felt
+/// before the card reflows.
+private struct LedgerChipPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.spring(duration: 0.22, bounce: 0.3), value: configuration.isPressed)
     }
 }
 
@@ -158,8 +171,12 @@ private struct LedgerAccountsCard: View {
                     }
                 }
             }
-            if !picked.isEmpty { pickedList }
             ForEach(Self.sections, id: \.self) { kind in presetSection(kind) }
+            // Below the chips, not above them: a pick adds a row here, and
+            // above the chips it would push the very chip being tapped down.
+            if !picked.isEmpty {
+                pickedList.transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+            }
             customRow
             LedgerCardFooter(hint: picked.contains { !$0.isLiability }
                              ? String(localized: "已选 \(picked.count) 个")
@@ -172,6 +189,7 @@ private struct LedgerAccountsCard: View {
             }
         }
         .ledgerCard(padding: 12)
+        .animation(.spring(duration: 0.34, bounce: 0.15), value: picked)
         .onAppear {
             guard !seeded else { return }
             seeded = true
@@ -437,6 +455,10 @@ private struct LedgerCategoriesCard: View {
     typealias Item = LedgerOnboardingCard.Suggestion
 
     @State private var chosen: [Item] = []
+    /// The categories that are not built in (the assistant's own, its
+    /// suggestions, what the user typed). They keep their chip when
+    /// unticked, so a tap off can be undone.
+    @State private var extras: [Item] = []
     @State private var expanded: Set<String> = []
     @State private var customName = ""
     @State private var customIncome = false
@@ -468,8 +490,13 @@ private struct LedgerCategoriesCard: View {
             }
         }
         .ledgerCard(padding: 12)
+        .animation(.spring(duration: 0.3, bounce: 0.12), value: chosen)
         .onAppear(perform: seed)
     }
+
+    private static let presetPaths: Set<String> = Set(CategoryPresets.sections.flatMap { section in
+        section.items.map { LedgerOnboardingCard.path(section, $0) }
+    })
 
     private func seed() {
         guard !seeded else { return }
@@ -477,6 +504,12 @@ private struct LedgerCategoriesCard: View {
         let fromDraft = draft.expenseCategories.map { Item(kind: "expense", name: $0.name, account: $0.account) }
             + draft.incomeCategories.map { Item(kind: "income", name: $0.name, account: $0.account) }
         chosen = fromDraft.isEmpty ? LedgerOnboardingCard.defaultCategories : fromDraft
+        var own = chosen.filter { !Self.presetPaths.contains($0.account) }
+        for item in card.suggested where !own.contains(where: { $0.account == item.account }) && !chosenPaths.contains(item.account)
+            && !Self.presetPaths.contains(item.account) {
+            own.append(item)
+        }
+        extras = own
         let paths = Set(chosen.map(\.account))
         expanded = Set(CategoryPresets.sections.filter { section in
             section.items.contains { paths.contains(LedgerOnboardingCard.path(section, $0)) }
@@ -486,23 +519,18 @@ private struct LedgerCategoriesCard: View {
     @ViewBuilder
     private func side(income: Bool) -> some View {
         let kind: CategoryKind = income ? .income : .expense
-        let presetPaths = Set(CategoryPresets.sections(for: kind).flatMap { section in
-            section.items.map { LedgerOnboardingCard.path(section, $0) }
-        })
-        // Picked or suggested ones that are not built in: the assistant's
-        // own or typed by the user.
-        let own = chosen.filter { $0.isIncome == income && !presetPaths.contains($0.account) }
-        let suggested = card.suggested.filter { $0.isIncome == income && !chosenPaths.contains($0.account) && !presetPaths.contains($0.account) }
+        // Not built in: the assistant's own or typed by the user, kept in
+        // place whether ticked or not.
+        let own = extras.filter { $0.isIncome == income }
         VStack(alignment: .leading, spacing: 8) {
             Text(income ? String(localized: "收入 \(incomeCount)") : String(localized: "支出 \(expenseCount)"))
                 .balancedFont(size: 13, weight: .medium).foregroundStyle(BalancedPalette.ink).padding(.horizontal, 4)
-            if !own.isEmpty || !suggested.isEmpty {
+                .contentTransition(.numericText())
+            if !own.isEmpty {
                 LedgerSetupFlow(spacing: 6) {
                     ForEach(own) { item in
-                        LedgerToggleChip(title: item.name, on: true) { toggle(item) }
-                    }
-                    ForEach(suggested) { item in
-                        LedgerToggleChip(title: item.name, on: false, adds: true) { toggle(item) }
+                        let on = chosenPaths.contains(item.account)
+                        LedgerToggleChip(title: item.name, on: on, adds: !on) { toggle(item) }
                     }
                 }
             }
@@ -596,10 +624,12 @@ private struct LedgerCategoriesCard: View {
     }
 
     private func addCustom() {
-        let taken = chosenPaths.union((draft.incomeCategories + draft.expenseCategories).map(\.account))
+        let taken = chosenPaths.union(extras.map(\.account)).union((draft.incomeCategories + draft.expenseCategories).map(\.account))
         guard let category = LedgerOnboardingDraft.customCategory(name: customName, income: customIncome, taken: taken),
-              !chosen.contains(where: { $0.name == category.name }) else { return }
-        chosen.append(Item(kind: customIncome ? "income" : "expense", name: category.name, account: category.account))
+              !(chosen + extras).contains(where: { $0.isIncome == customIncome && $0.name == category.name }) else { return }
+        let item = Item(kind: customIncome ? "income" : "expense", name: category.name, account: category.account)
+        chosen.append(item)
+        extras.append(item)
         customName = ""
     }
 }
@@ -733,36 +763,198 @@ private struct LedgerStorageCard: View {
 
 // MARK: Imports
 
+/// Which bills come in, and for the wallets, which cards they are linked to:
+/// an Alipay or WeChat bill names the card that paid (招商银行储蓄卡(1234)),
+/// so the import rules can only put it on the right account if they know
+/// which cards the person linked and, for two cards of a bank, their tails.
 private struct LedgerImportsCard: View {
     let draft: LedgerOnboardingDraft
     let onSubmit: (LedgerOnboardingCardAnswer) -> Void
 
     @State private var channels: Set<String> = []
+    @State private var links: [String: Set<String>] = [:]
+    @State private var tails: [String: String] = [:]
     @State private var seeded = false
+    @FocusState private var focusedTail: String?
+
+    private var wallets: [String] { LedgerOnboardingDraft.wallets.filter(channels.contains) }
+    private var cards: [LedgerOnboardingDraft.Account] { draft.cards }
+    private var asksAboutCards: Bool { !wallets.isEmpty && !cards.isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             LedgerCardTitle(title: String(localized: "平时导入哪些账单"),
-                            detail: String(localized: "选了的会先备好导入规则，到时把账单文件发给助手就行。"))
+                            detail: draft.importChannels.contains { $0 != LedgerImportChannelRegistry.manual }
+                                ? String(localized: "已经按你的账户勾好了。勾上的会在建账时备好导入规则，之后把账单文件发给助手就行；还有别的来源就补上。")
+                                : String(localized: "选了的会先备好导入规则，到时把账单文件发给助手就行。"))
             LedgerSetupFlow(spacing: 6) {
                 ForEach(LedgerOnboardingDraft.channels, id: \.self) { channel in
                     LedgerToggleChip(title: LedgerOnboardingDraft.channelTitle(channel), on: channels.contains(channel)) {
-                        if channels.contains(channel) { channels.remove(channel) } else { channels.insert(channel) }
+                        toggle(channel)
                     }
                 }
             }
-            LedgerCardFooter(hint: channels.isEmpty ? String(localized: "不选就是都手动记") : String(localized: "已选 \(channels.count) 项")) {
-                Button("好了") { onSubmit(.imports(LedgerOnboardingDraft.channels.filter(channels.contains))) }
+            if asksAboutCards {
+                cardsSection
+                    .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.97, anchor: .top)),
+                                            removal: .opacity))
+            }
+            LedgerCardFooter(hint: hint) {
+                Button("好了") { onSubmit(.imports(LedgerOnboardingDraft.channels.filter(channels.contains), cards: asksAboutCards ? answer : nil)) }
                     .buttonStyle(.balanced(.primary))
                     .fixedSize()
                     .accessibilityIdentifier("ai-onboarding-card-done")
             }
         }
         .ledgerCard(padding: 12)
+        .animation(.spring(duration: 0.4, bounce: 0.2), value: asksAboutCards)
+        .animation(.spring(duration: 0.3, bounce: 0.25), value: links)
         .onAppear {
             guard !seeded else { return }
             seeded = true
             channels = Set(draft.importChannels)
+            for card in draft.cards {
+                links[card.account] = Set(card.payVia)
+                if !card.tail.isEmpty { tails[card.account] = card.tail }
+            }
+            if !draft.cardsBound { preselect(wallets) }
         }
+    }
+
+    private var hint: String {
+        if asksAboutCards {
+            return linkedCount == 0
+                ? String(localized: "点一下，告诉我哪张卡绑了哪个钱包")
+                : ambiguous.isEmpty ? String(localized: "已绑 \(linkedCount) 张卡") : String(localized: "同一类有几张卡，填尾号才分得清")
+        }
+        return channels.isEmpty ? String(localized: "不选就是都手动记") : String(localized: "已选 \(channels.count) 项")
+    }
+
+    private var linkedCount: Int { cards.filter { !(links[$0.account] ?? []).isEmpty }.count }
+
+    /// Cards that share a kind with another linked card and have no tail: the
+    /// bill could mean either, so the tail field asks for attention.
+    private var ambiguous: Set<String> {
+        var result = Set<String>()
+        for group in [cards.filter { !$0.isLiability }, cards.filter(\.isLiability)] {
+            let linked = group.filter { !(links[$0.account] ?? []).isEmpty }
+            guard linked.count > 1 else { continue }
+            for card in linked where (tails[card.account] ?? "").count != 4 { result.insert(card.account) }
+        }
+        return result
+    }
+
+    private var answer: [String: LedgerOnboardingCardAnswer.CardLink] {
+        Dictionary(uniqueKeysWithValues: cards.map { card in
+            let tail = (tails[card.account] ?? "")
+            return (card.account, .init(payVia: LedgerOnboardingDraft.wallets.filter { (links[card.account] ?? []).contains($0) },
+                                        tail: tail.count == 4 ? tail : ""))
+        })
+    }
+
+    private func toggle(_ channel: String) {
+        if channels.contains(channel) {
+            channels.remove(channel)
+            for key in links.keys { links[key]?.remove(channel) }
+        } else {
+            channels.insert(channel)
+            if LedgerOnboardingDraft.wallets.contains(channel) { preselect([channel]) }
+        }
+    }
+
+    /// A kind with a single card is linked to the wallet by default: there is
+    /// nothing to tell apart, and the person can still untick it.
+    private func preselect(_ picked: [String]) {
+        for group in [cards.filter { !$0.isLiability }, cards.filter(\.isLiability)] where group.count == 1 {
+            for wallet in picked { links[group[0].account, default: []].insert(wallet) }
+        }
+    }
+
+    private var cardsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "link").font(.system(size: 12, weight: .semibold))
+                    .symbolEffect(.bounce, value: wallets)
+                Text("\(wallets.map(LedgerOnboardingDraft.channelTitle).joined(separator: String(localized: "、")))绑了哪些卡")
+                    .balancedFont(size: 13, weight: .medium)
+            }
+            .foregroundStyle(BalancedPalette.ink)
+            .padding(.horizontal, 4)
+            Text("账单按“招商银行储蓄卡(1234)”这样认卡，对上了才会自动记到对的账户。同一家银行有两张卡，就填尾号。")
+                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineSpacing(2).padding(.horizontal, 4)
+            VStack(spacing: 0) {
+                ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                    if index > 0 { Divider().overlay(BalancedPalette.rule).padding(.leading, 14) }
+                    cardRow(card)
+                }
+            }
+            .ledgerInsetWell()
+        }
+    }
+
+    private func cardRow(_ card: LedgerOnboardingDraft.Account) -> some View {
+        let linked = links[card.account] ?? []
+        let needsTail = ambiguous.contains(card.account)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(card.name).balancedFont(size: 14.5).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                    Text(LedgerOnboardingDraft.kindTitle(card.kind)).balancedFont(size: 11).foregroundStyle(BalancedPalette.meta)
+                }
+                Spacer(minLength: 6)
+                ForEach(wallets, id: \.self) { wallet in
+                    LedgerToggleChip(title: LedgerOnboardingDraft.channelTitle(wallet), on: linked.contains(wallet)) {
+                        if linked.contains(wallet) { links[card.account, default: []].remove(wallet) }
+                        else { links[card.account, default: []].insert(wallet) }
+                    }
+                    .accessibilityIdentifier("ai-onboarding-link-\(card.account)-\(wallet)")
+                }
+            }
+            if !linked.isEmpty {
+                HStack(spacing: 8) {
+                    Text("尾号").balancedFont(size: 12).foregroundStyle(needsTail ? BalancedPalette.ink : BalancedPalette.meta)
+                    TextField("4 位数字", text: Binding(get: { tails[card.account] ?? "" },
+                                                        set: { tails[card.account] = String($0.filter(\.isNumber).prefix(4)) }))
+                        .keyboardType(.numberPad)
+                        .balancedMono(size: 14)
+                        .focused($focusedTail, equals: card.account)
+                        .accessibilityIdentifier("ai-onboarding-tail-\(card.account)")
+                        .frame(maxWidth: 90)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 30)
+                        .background(Capsule().fill(BalancedPalette.page))
+                        .overlay {
+                            Capsule().stroke(needsTail ? BalancedPalette.ink : BalancedPalette.rule, lineWidth: needsTail ? 1.2 : 0.5)
+                        }
+                        .modifier(LedgerNudge(active: needsTail))
+                    Text(needsTail ? String(localized: "和另一张分开，填一下") : String(localized: "可不填"))
+                        .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    Spacer(minLength: 0)
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .animation(.spring(duration: 0.32, bounce: 0.2), value: linked.isEmpty)
+    }
+}
+
+/// A small sideways shake, once, when something needs the person's eye.
+private struct LedgerNudge: ViewModifier {
+    let active: Bool
+    @State private var shakes = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: shakes % 2 == 1 ? 3 : 0)
+            .animation(.spring(duration: 0.12, bounce: 0.6), value: shakes)
+            .onChange(of: active) { _, now in
+                guard now else { return }
+                Task { @MainActor in
+                    for _ in 0..<4 { shakes += 1; try? await Task.sleep(for: .milliseconds(90)) }
+                    shakes = 0
+                }
+            }
     }
 }

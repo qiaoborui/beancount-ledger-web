@@ -53,6 +53,10 @@ struct LedgerSetupView: View {
     // From scratch
     @State private var picked: Set<String> = []
     @State private var planPresented = false
+    /// 豆豆's reactions: chip taps so far, and a step that just landed.
+    @State private var pokes = 0
+    @State private var cheer: String?
+    @State private var cheerTask: Task<Void, Never>?
     @State private var creating = false
     /// The token and username for a from-scratch ledger stored in Git: kept
     /// on the page until 创建账本 puts them in the keychain.
@@ -76,27 +80,62 @@ struct LedgerSetupView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 16) {
+                    // Not lazy: the thread is short, and lazily estimated row
+                    // heights make the scroll position jump when a tall card
+                    // is replaced by a short bubble.
+                    VStack(alignment: .leading, spacing: 16) {
                         if path == nil { welcome } else { thread }
                         Color.clear.frame(height: 1).id("bottom")
                     }
                     .padding(.vertical, 16)
+                    .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.messages.count)
+                    .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.isRunning)
+                    .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.state.canCreate)
+                    .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.error == nil)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if aiStarted { progress.padding(.horizontal, 12).padding(.bottom, 6) }
+                    if aiStarted {
+                        VStack(spacing: 12) {
+                            // Centred in the bar, between the two buttons: the badge
+                            // rides up into the bar's own row and its pill hangs below.
+                            LedgerOnboardingCompanion(mood: mascotMood, caption: mascotCaption, pokes: pokes,
+                                                      compact: composerFocused) { pokes += 1 }
+                                .padding(.top, composerFocused ? -42 : -60)
+                            progress.padding(.horizontal, 12)
+                        }
+                        .padding(.bottom, 10)
+                        // The thread scrolls under 豆豆; a fade of the page's own
+                        // colour keeps its words from running through the bubble.
+                        .background(alignment: .top) {
+                            LinearGradient(stops: [.init(color: BalancedPalette.page, location: 0),
+                                                   .init(color: BalancedPalette.page, location: 0.7),
+                                                   .init(color: BalancedPalette.page.opacity(0), location: 1)],
+                                           startPoint: .top, endPoint: .bottom)
+                                .padding(.top, -140)
+                                .allowsHitTesting(false)
+                        }
+                        .animation(.spring(duration: 0.4, bounce: 0.2), value: composerFocused)
+                    }
+                }
+                .environment(\.ledgerOnboardingPoke, { pokes += 1 })
+                .onChange(of: conversation.state.canCreate) { _, ready in
+                    if ready { celebrate(String(localized: "方案齐了，可以建账啦"), seconds: 3) }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) { composer }
                 .onChange(of: lines.count) { _, _ in scrollDown(proxy) }
                 .onChange(of: conversation.messages.count) { _, _ in
                     picked = []
-                    scrollDown(proxy)
+                    scrollToLatest(proxy)
+                }
+                .onChange(of: conversation.isRunning) { _, running in
+                    if !running { scrollToLatest(proxy) }
                 }
                 .onChange(of: conversation.live.text) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
                 .onChange(of: session.isLocalOperationBusy) { _, _ in scrollDown(proxy) }
             }
             .background(BalancedPalette.page)
-            .navigationTitle(title)
+            .navigationTitle(aiStarted ? "" : title)
             .navigationBarTitleDisplayMode(.inline)
             .terminalNativeChrome()
             .toolbar { toolbar }
@@ -341,6 +380,8 @@ struct LedgerSetupView: View {
                 .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.bubble, style: .continuous))
         }
         .padding(.horizontal, 16)
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 18)).combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)),
+                                removal: .opacity))
     }
 
     private func reply(_ text: String) -> some View {
@@ -677,25 +718,30 @@ struct LedgerSetupView: View {
     }
 
     private func answer(_ message: LedgerOnboardingConversation.Message) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let pending = message.id == conversation.messages.last?.id
+        return VStack(alignment: .leading, spacing: 10) {
             if !message.text.isEmpty {
                 LedgerAgentStreamingReply(text: message.text, streaming: false) { send($0) }
                     .padding(.horizontal, 20)
             }
-            if let ask = message.ask, message.id == conversation.messages.last?.id, conversation.pendingAsk != nil {
+            if let ask = message.ask, pending, conversation.pendingAsk != nil {
                 LedgerAskCard(ask: ask, picked: $picked, identifier: "ai-onboarding-choice", disabled: creating) { send($0) }
                     .padding(.horizontal, 16)
             }
-            if let card = message.card, message.id == conversation.messages.last?.id, conversation.pendingCard != nil {
+            if let card = message.card, pending, conversation.pendingCard != nil {
                 LedgerOnboardingCardView(card: card, draft: plan, gitToken: $storageToken, gitUser: $storageUser,
                                          disabled: creating) { answer in
                     composerFocused = false
                     conversation.submit(answer)
+                    celebrate(String(localized: "记下了"), seconds: 1.0)
                 }
-                .id(message.id)
                 .padding(.horizontal, 16)
+                .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             }
         }
+        .id("message-\(message.id)")
+        .transition(.opacity.combined(with: .offset(y: 14)))
+        .animation(.spring(duration: 0.4, bounce: 0.1), value: pending)
     }
 
     private var running: some View {
@@ -704,14 +750,17 @@ struct LedgerSetupView: View {
                 LedgerAgentStreamingReply(text: conversation.live.text, reveals: true)
             }
             HStack(spacing: 10) {
-                ProgressView().controlSize(.small).tint(BalancedPalette.meta)
+                LedgerThinkingDots()
                 Text(conversation.status ?? String(localized: "正在思考"))
                     .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                    .contentTransition(.opacity)
+                    .animation(.easeOut(duration: 0.2), value: conversation.status)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("ai-onboarding-running")
         }
         .padding(.horizontal, 20)
+        .transition(.opacity.combined(with: .offset(y: 10)))
     }
 
     private func failure(_ error: LedgerAgentError) -> some View {
@@ -745,6 +794,7 @@ struct LedgerSetupView: View {
         }
         .ledgerCard(padding: 14)
         .padding(.horizontal, 16)
+        .transition(.opacity.combined(with: .offset(y: 12)))
         .accessibilityIdentifier("ai-onboarding-error")
     }
 
@@ -768,6 +818,7 @@ struct LedgerSetupView: View {
         }
         .ledgerCard(padding: 12)
         .padding(.horizontal, 16)
+        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)).combined(with: .offset(y: 12)))
     }
 
     private var planSummary: String {
@@ -789,14 +840,18 @@ struct LedgerSetupView: View {
                         .balancedFont(size: 12)
                         .foregroundStyle(item.isDone ? BalancedPalette.ink : BalancedPalette.meta)
                         .lineLimit(1)
+                        .contentTransition(.numericText())
                         .padding(.horizontal, 9)
                         .frame(minHeight: 26)
                         .background(Capsule().fill(item.isDone ? BalancedPalette.meta.opacity(0.14) : .clear))
+                        .scaleEffect(item.isDone ? 1 : 0.97)
+                        .animation(.spring(duration: 0.45, bounce: 0.4), value: item.count)
                 }
                 Spacer(minLength: 4)
                 Image(systemName: state.canCreate ? "checkmark.circle.fill" : "chevron.down")
                     .font(.system(size: state.canCreate ? 15 : 11, weight: .semibold))
                     .foregroundStyle(state.canCreate ? BalancedPalette.income : BalancedPalette.meta)
+                    .symbolEffect(.bounce, value: state.canCreate)
                     .padding(.trailing, 6)
             }
             .padding(5)
@@ -807,6 +862,33 @@ struct LedgerSetupView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(state.canCreate ? String(localized: "方案已就绪，查看账本结构") : state.coverage.summary)
         .accessibilityIdentifier("ai-onboarding-progress")
+    }
+
+    // MARK: 豆豆
+
+    private var mascotMood: LedgerMascotState {
+        if conversation.error != nil { return .error }
+        if cheer != nil { return .success }
+        if conversation.isRunning { return conversation.live.running.isEmpty ? .thinking : .tool }
+        return .idle
+    }
+
+    private var mascotCaption: String {
+        if conversation.error != nil { return String(localized: "没接上，再试一次吧") }
+        if let cheer { return cheer }
+        if conversation.isRunning { return conversation.status ?? String(localized: "我想想…") }
+        return conversation.idleCaption(canCreate: conversation.state.canCreate)
+    }
+
+    /// A short cheer: it hops and opens its flower, says `text`, then settles.
+    private func celebrate(_ text: String, seconds: Double) {
+        cheerTask?.cancel()
+        cheer = text
+        cheerTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            cheer = nil
+        }
     }
 
     private var planIsEmpty: Bool {
@@ -1156,6 +1238,48 @@ struct LedgerSetupView: View {
 
     private func scrollDown(_ proxy: ScrollViewProxy) {
         withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
+    }
+
+    /// Follows the conversation. A new reply that ends on a card or choices
+    /// is brought in from its top, so the line above the card is read first
+    /// and a tall card is not entered at its foot; anything else (the user's
+    /// own line, a reply, the thinking row) goes to the bottom. It is done
+    /// again once the layout has settled, because a card leaving or arriving
+    /// changes the content height under the first scroll.
+    private func scrollToLatest(_ proxy: ScrollViewProxy) {
+        let last = conversation.messages.last
+        let fromTop = last.map { $0.role == .assistant && ($0.card != nil || $0.ask != nil) } ?? false
+        let move = {
+            if fromTop, let last {
+                proxy.scrollTo("message-\(last.id)", anchor: .top)
+            } else {
+                proxy.scrollTo("bottom", anchor: .bottom)
+            }
+        }
+        withAnimation(.spring(duration: 0.45, bounce: 0.05)) { move() }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(480))
+            move()
+        }
+    }
+}
+
+/// Three dots that rise in turn: the assistant is working on it.
+private struct LedgerThinkingDots: View {
+    @State private var phase = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<3, id: \.self) { index in
+                Circle().fill(BalancedPalette.meta).frame(width: 6, height: 6)
+                    .offset(y: phase ? -3 : 2)
+                    .opacity(phase ? 1 : 0.4)
+                    .animation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true).delay(Double(index) * 0.16), value: phase)
+            }
+        }
+        .frame(width: 30, height: 14)
+        .onAppear { phase = true }
+        .accessibilityHidden(true)
     }
 }
 

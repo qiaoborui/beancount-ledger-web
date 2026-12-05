@@ -354,6 +354,35 @@ func TestOnboardingDraftRejectsUnknownStorageChannelsAndCredentials(t *testing.T
 	if err := ok.validate(onboardingToday); err != nil {
 		t.Fatal(err)
 	}
+	// The setup card offers iCloud too, so a draft the app sends with it is valid.
+	icloud := defaultOnboardingDraft()
+	icloud.Storage = "icloud"
+	if err := icloud.validate(onboardingToday); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOnboardingAccountsKeepCardTailAndWalletLinks(t *testing.T) {
+	base := defaultOnboardingDraft()
+	card := onboardingAccountV1{Kind: "bank_card", Name: "招商银行", Account: "Assets:Bank:CMB", Tail: "1234", PayVia: []string{"alipay", "wechat"}}
+	base.Accounts = []onboardingAccountV1{card}
+	if err := base.validate(onboardingToday); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []onboardingAccountV1{
+		{Kind: "bank_card", Name: "招商银行", Account: "Assets:Bank:CMB", Tail: "12a4"},
+		{Kind: "bank_card", Name: "招商银行", Account: "Assets:Bank:CMB", Tail: "123"},
+		{Kind: "bank_card", Name: "招商银行", Account: "Assets:Bank:CMB", PayVia: []string{"paypal"}},
+		{Kind: "bank_card", Name: "招商银行", Account: "Assets:Bank:CMB", PayVia: []string{"alipay", "alipay"}},
+		{Kind: "cash", Name: "现金", Account: "Assets:Cash:CNY", Tail: "1234"},
+		{Kind: "digital_wallet", Name: "支付宝", Account: "Assets:Wallet:Alipay", PayVia: []string{"wechat"}},
+	} {
+		draft := defaultOnboardingDraft()
+		draft.Accounts = []onboardingAccountV1{bad}
+		if err := draft.validate(onboardingToday); err == nil {
+			t.Fatalf("account %+v should be rejected", bad)
+		}
+	}
 }
 
 // The setup opens on the accounts card and the categories card needs no
