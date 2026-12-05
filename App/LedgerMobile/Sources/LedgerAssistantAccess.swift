@@ -28,6 +28,28 @@ enum LedgerAssistantAccess: Equatable, Sendable {
     /// after it (settings read it once, then follow `updateAccess`).
     @MainActor static var current: LedgerAssistantAccess = .checking
 
+    /// The master switch of the purchase. Off, nobody is asked to buy: the
+    /// assistant is open to everyone (their own key included, the way it was
+    /// before the purchase), and no screen shows a purchase entry, a lock or
+    /// a button that opens the purchase page. The purchase page, the products
+    /// and `LedgerAssistantStore` stay, so turning it on restores the paid
+    /// assistant. It is off for now: the Paid Apps Agreement is not in effect
+    /// yet, so the App Store cannot sell the products. The relay's free
+    /// allowance on the built-in model is unchanged either way.
+    ///
+    /// Debug simulator builds turn it on with `LEDGER_TEST_PURCHASES=1`, so the
+    /// tests of the purchase keep running while it is off.
+    static var purchasesEnabled: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["LEDGER_TEST_PURCHASES"] == "1" { return true }
+        #endif
+        return purchasesSwitch
+    }
+
+    /// Set to true when the Paid Apps Agreement is in effect and the products
+    /// are ready for sale.
+    private static let purchasesSwitch = false
+
     static let lifetimeProductID = "com.qiaoborui.ledger.assistant.lifetime"
     /// Monthly then yearly. The relay's RELAY_PRO_PRODUCTS must list the same ids.
     static let subscriptionProductIDs = ["com.qiaoborui.ledger.pro.monthly", "com.qiaoborui.ledger.pro.yearly"]
@@ -60,10 +82,13 @@ enum LedgerAssistantAccess: Equatable, Sendable {
     ///     (`.distantFuture` when it has none), nil when not subscribed.
     ///   - builtinAvailable: the build has a relay, so the free allowance exists.
     ///   - allowance: what the relay last said; nil when unknown.
+    ///   - purchasesEnabled: the master switch; off, nothing is locked, so a
+    ///     user who owns nothing gets the open state too.
     static func resolve(loaded: Bool, ownsLifetime: Bool, subscriptionExpires: Date?,
-                        builtinAvailable: Bool, allowance: LedgerBuiltinAllowance?) -> LedgerAssistantAccess {
+                        builtinAvailable: Bool, allowance: LedgerBuiltinAllowance?,
+                        purchasesEnabled: Bool = LedgerAssistantAccess.purchasesEnabled) -> LedgerAssistantAccess {
         if let expires = subscriptionExpires { return .subscribed(expires: expires < .distantFuture ? expires : nil) }
-        if ownsLifetime { return .lifetime }
+        if ownsLifetime || !purchasesEnabled { return .lifetime }
         guard loaded else { return .checking }
         guard builtinAvailable else { return .locked }
         if let allowance, allowance.remaining <= 0 { return .locked }

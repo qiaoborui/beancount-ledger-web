@@ -1232,17 +1232,26 @@ private struct LedgerAgentChatScreen: View {
             Text(failureDetail(error)).balancedFont(size: 13.5).foregroundStyle(LedgerAgentPalette.secondary)
                 .textSelection(.enabled)
             HStack(spacing: 10) {
+                // With the purchase switched off no button leads to it: the
+                // error says what happened and 重试 is all there is.
                 if case .quotaExceeded = error {
-                    Button("查看额度与订阅") { unlockPresented = true }.buttonStyle(.balanced(.outline))
-                        .accessibilityIdentifier("ledger-agent-subscribe")
-                } else if error == .locked {
-                    Button("查看购买方案") { unlockPresented = true }.buttonStyle(.balanced(.outline))
-                        .accessibilityIdentifier("ledger-agent-subscribe")
-                } else if case .invalidKey = error {
-                    Button(LedgerAgentSettings.shared.usesBuiltinService ? String(localized: "查看订阅") : String(localized: "去更新 Key")) {
-                        if LedgerAgentSettings.shared.usesBuiltinService { unlockPresented = true } else { settingsPresented = true }
+                    if LedgerAssistantAccess.purchasesEnabled {
+                        Button("查看额度与订阅") { unlockPresented = true }.buttonStyle(.balanced(.outline))
+                            .accessibilityIdentifier("ledger-agent-subscribe")
                     }
-                    .buttonStyle(.balanced(.outline))
+                } else if error == .locked {
+                    if LedgerAssistantAccess.purchasesEnabled {
+                        Button("查看购买方案") { unlockPresented = true }.buttonStyle(.balanced(.outline))
+                            .accessibilityIdentifier("ledger-agent-subscribe")
+                    }
+                } else if case .invalidKey = error {
+                    if LedgerAgentSettings.shared.usesBuiltinService {
+                        if LedgerAssistantAccess.purchasesEnabled {
+                            Button("查看订阅") { unlockPresented = true }.buttonStyle(.balanced(.outline))
+                        }
+                    } else {
+                        Button("去更新 Key") { settingsPresented = true }.buttonStyle(.balanced(.outline))
+                    }
                 } else if error == .notConfigured {
                     Button("设置模型与 Key") { settingsPresented = true }.buttonStyle(.balanced(.outline))
                 }
@@ -1259,7 +1268,7 @@ private struct LedgerAgentChatScreen: View {
         case .notConfigured: String(localized: "还没有为当前服务商保存 API Key。")
         case .locked: String(localized: "买断或订阅后，可以使用助手和自己的 API Key。")
         case let .invalidKey(message): String(localized: "API Key 无效或已过期。") + " " + message
-        case .quotaExceeded: String(localized: "下个月 1 日重置；订阅可以提高每月额度，买断或订阅后也可以用自己的 API Key。")
+        case .quotaExceeded: LedgerAgentError.quotaExceededAdvice
         case let .failed(message): message
         case .interrupted:
             (LedgerAgentBackgroundRun.shared.interruptionCause.map { $0 + String(localized: "。") } ?? "")

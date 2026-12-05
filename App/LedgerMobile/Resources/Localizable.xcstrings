@@ -3251,6 +3251,16 @@
         }
       }
     },
+    "下个月 1 日重置；也可以在设置里改用自己的 API Key。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resets on the 1st of next month. You can also switch to your own API key in Settings."
+          }
+        }
+      }
+    },
     "下个月 1 日重置；订阅可以提高每月额度，也可以在设置里换成自己的 API Key。" : {
       "localizations" : {
         "en" : {
