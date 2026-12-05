@@ -2721,6 +2721,15 @@ final class LedgerSessionTests: XCTestCase {
         let session = LedgerSession(api: api, defaults: defaults)
         await session.resume()
 
+        let previousInitial = LedgerSession.importIndexPollInitialInterval
+        let previousMaximum = LedgerSession.importIndexPollMaximumInterval
+        LedgerSession.importIndexPollInitialInterval = .milliseconds(25)
+        LedgerSession.importIndexPollMaximumInterval = .milliseconds(400)
+        defer {
+            LedgerSession.importIndexPollInitialInterval = previousInitial
+            LedgerSession.importIndexPollMaximumInterval = previousMaximum
+        }
+
         session.startImportIndexTracking(
             result: LedgerImportCommitResult(
                 ok: true,
@@ -2738,13 +2747,14 @@ final class LedgerSessionTests: XCTestCase {
             baselineGitSHA: "old-index-revision"
         )
 
-        // Backoff is 0.5, 1, 2, 4, 8 ... so six seconds covers four polls.
-        // The old fixed one-second cadence would issue six in the same window.
-        try await Task.sleep(for: .seconds(6))
+        // Scaled 20x from production (0.5, 1, 2, 4, 8 s over 6 s): backoff is
+        // 25, 50, 100, 200 ms so 300 ms covers at most four polls, while a
+        // fixed 50 ms cadence would issue about six.
+        try await Task.sleep(for: .milliseconds(300))
         let calls = await api.indexInfoCallCount()
         XCTAssertGreaterThan(calls, 0, "polling still starts immediately")
         XCTAssertLessThanOrEqual(calls, 4,
-            "a fixed one-second cadence would issue about six requests in six seconds")
+            "a fixed cadence would issue about six requests in the same window")
 
         await session.lock()
     }
