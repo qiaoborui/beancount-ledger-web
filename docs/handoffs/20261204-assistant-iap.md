@@ -1,6 +1,6 @@
 # 20261204-assistant-iap
 
-- Status: active (purchase switched off for now, see Update)
+- Status: active (purchase back on, see Update 2)
 - Last updated: 2026-12-05 +08:00
 - Branch: `codex/assistant-unlock-iap`
 
@@ -56,3 +56,12 @@ simulator builds turn it on with `LEDGER_TEST_PURCHASES=1`
 To bring the purchase back: when the Paid Apps Agreement is in effect and the
 three products are submitted, set `purchasesSwitch` in `LedgerAssistantAccess`
 to `true`, then release.
+
+## Update 2 2026-12-05: purchase back on
+
+TestFlight showed 试用中 right after a purchase and 恢复购买 found nothing:
+the entitlement list StoreKit gives was still empty. `LedgerAssistantStore` now
+also counts the transaction just bought and each product's latest transaction,
+and says so when a purchase failed Apple's check (PR 835). `purchasesSwitch` is
+`true` again, released as v0.2.7. Debug simulator builds force the switch with
+`LEDGER_TEST_PURCHASES=1` or `=0`; `assistant-open.e2e.ts` uses `0`.

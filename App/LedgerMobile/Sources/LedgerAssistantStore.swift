@@ -26,6 +26,9 @@ final class LedgerAssistantStore: ObservableObject {
     @Published private(set) var signedTransaction: String?
     @Published private(set) var expiresAt: Date?
     @Published private(set) var ownsLifetime = false
+    /// Purchases StoreKit listed that failed Apple's signature check at the
+    /// last read; they are not trusted, but 恢复购买 can say they exist.
+    private(set) var unverifiedPurchases = 0
     @Published private(set) var allowance: LedgerBuiltinAllowance?
     /// What gates read; settings follow it through `LedgerAgentSettings.updateAccess`.
     @Published private(set) var access: LedgerAssistantAccess = .checking
@@ -90,7 +93,9 @@ final class LedgerAssistantStore: ObservableObject {
     }
 
     /// Reads what the user owns from StoreKit.
-    func refreshEntitlements() async {
+    /// - Parameter just: a transaction that was just verified (a purchase),
+    ///   counted even when StoreKit's entitlement list has not caught up yet.
+    func refreshEntitlements(including just: VerificationResult<StoreKit.Transaction>? = nil) async {
         #if DEBUG && targetEnvironment(simulator)
         // UI tests of what an unlocked assistant shows: no purchase to make.
         if let forced = ProcessInfo.processInfo.environment["LEDGER_TEST_ASSISTANT_ACCESS"] {
@@ -106,14 +111,15 @@ final class LedgerAssistantStore: ObservableObject {
         var newest: (jws: String, expires: Date)?
         var lifetime = false
         let now = Date()
-        for await entitlement in Transaction.currentEntitlements {
-            guard case let .verified(transaction) = entitlement else { continue }
+        let found = await Self.ownedTransactions(including: just)
+        unverifiedPurchases = found.unverified
+        for (jws, transaction) in found.verified {
             let purchase = LedgerAssistantPurchase(productID: transaction.productID, expirationDate: transaction.expirationDate,
                                                    revocationDate: transaction.revocationDate)
             switch LedgerAssistantEntitlement.of(purchase, now: now) {
             case .lifetime: lifetime = true
             case let .subscription(expires):
-                if newest.map({ expires > $0.expires }) ?? true { newest = (entitlement.jwsRepresentation, expires) }
+                if newest.map({ expires > $0.expires }) ?? true { newest = (jws, expires) }
             case nil: break
             }
         }
@@ -123,6 +129,32 @@ final class LedgerAssistantStore: ObservableObject {
         entitlementsLoaded = true
         publishAccess()
         await refreshAllowance()
+    }
+
+    /// The assistant's transactions StoreKit knows of. `currentEntitlements`
+    /// is the record, but right after a purchase or a restore (TestFlight's
+    /// sandbox especially) it can still be empty, so the newest transaction of
+    /// each product and the one just bought are read too; `LedgerAssistantEntitlement`
+    /// decides which of them still count. Results that fail Apple's signature
+    /// check are never trusted, only counted so the page can say why.
+    private static func ownedTransactions(including just: VerificationResult<StoreKit.Transaction>?)
+        async -> (verified: [(jws: String, transaction: StoreKit.Transaction)], unverified: Int) {
+        var verified: [(String, StoreKit.Transaction)] = []
+        var unverified = 0
+        func add(_ result: VerificationResult<StoreKit.Transaction>?) {
+            guard let result else { return }
+            switch result {
+            case let .verified(transaction):
+                if !verified.contains(where: { $0.1.id == transaction.id }) {
+                    verified.append((result.jwsRepresentation, transaction))
+                }
+            case .unverified: unverified += 1
+            }
+        }
+        add(just)
+        for await entitlement in Transaction.currentEntitlements { add(entitlement) }
+        for id in productIDs { add(await Transaction.latest(for: id)) }
+        return (verified, unverified)
     }
 
     /// Asks the relay how much of this month's allowance is left.
@@ -163,7 +195,8 @@ final class LedgerAssistantStore: ObservableObject {
                     return
                 }
                 await transaction.finish()
-                await refreshEntitlements()
+                await refreshEntitlements(including: verification)
+                if !access.isPaid { error = String(localized: "购买已完成，但还没有生效。请点「恢复购买」，或重启 App 后再看。") }
             case .pending:
                 error = String(localized: "购买正在等待批准，批准后会自动生效。")
             case .userCancelled:
@@ -183,7 +216,11 @@ final class LedgerAssistantStore: ObservableObject {
         do {
             try await AppStore.sync()
             await refreshEntitlements()
-            if !access.isPaid { error = String(localized: "这个 Apple 账户没有可恢复的购买。") }
+            if !access.isPaid {
+                error = unverifiedPurchases > 0
+                    ? String(localized: "找到了购买记录，但没有通过 App Store 的验证。请检查设备的日期和时间是否自动设置，然后重试。")
+                    : String(localized: "这个 Apple 账户没有可恢复的购买。")
+            }
         } catch {
             self.error = error.localizedDescription
         }

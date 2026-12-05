@@ -25,8 +25,8 @@ once.
 | `tests/local-ledger.e2e.ts` | `LocalLedgerUITests` | local sandbox |
 | `tests/agent-drawer.e2e.ts` | — (IOS-80; no XCUITest class) | local sandbox |
 | `tests/agent-write-summary.e2e.ts` | — (no XCUITest class) | local sandbox, stand-in relay |
-| `tests/assistant-unlock.e2e.ts` | — (no XCUITest class) | local sandbox; debug hook `LEDGER_TEST_ASSISTANT_ACCESS=lifetime\|subscribed` unlocks the assistant; `LEDGER_TEST_PURCHASES=1` turns the (currently off) purchase on |
-| `tests/assistant-open.e2e.ts` | — (no XCUITest class) | local sandbox; the purchase switched off as shipped: the assistant is open, no purchase entry |
+| `tests/assistant-unlock.e2e.ts` | — (no XCUITest class) | local sandbox; debug hook `LEDGER_TEST_ASSISTANT_ACCESS=lifetime\|subscribed` unlocks the assistant; `LEDGER_TEST_PURCHASES=1` forces the purchase on |
+| `tests/assistant-open.e2e.ts` | — (no XCUITest class) | local sandbox; the purchase forced off (`LEDGER_TEST_PURCHASES=0`): the assistant is open, no purchase entry |
 | `tests/builtin-model.e2e.ts` | — (no XCUITest class) | local sandbox, stand-in relay |
 
 Left in XCUITest (`App/LedgerMobile/UITests/`): the iPad branches of these classes; the three
