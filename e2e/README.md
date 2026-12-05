@@ -54,6 +54,15 @@ in Xcode if it is missing. `E2E_IOS_APP` tests an app already built,
 links must be in `server/.build`; the script names the build script of a
 missing one.
 
+With [simslim](https://github.com/MobAI-App/simslim) installed
+(`brew install mobai-app/tap/simslim`), `run-ios.sh` and CI's iOS jobs first
+switch off the simulator's background services the app never needs (Siri,
+Spotlight, iCloud, widgets, photo analysis…), which takes an iPhone simulator
+from about 2.5 GB to 0.7 GB. `simulator-profile.json` lists what stays on:
+`store`, for StoreKit. The first run on a simulator reboots it once; later runs
+only check it. `SIMSLIM=0` skips this, and `simslim off <udid>` restores a
+simulator. Without simslim the simulator is used as it is.
+
 `npm run typecheck` in `e2e/` checks the tests' types.
 
 ## Why

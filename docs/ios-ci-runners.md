@@ -28,3 +28,17 @@ A runner that is off simply leaves its jobs to the other one. Each machine keeps
 its own `ledger-ci-cache` (DerivedData, the LedgerCore and Beancount frameworks),
 so the first job on a laptop builds cold. Keep the same Xcode as the always-on
 Mac, since `select-xcode.sh` picks the newest one installed.
+
+## Slim simulators
+
+Install [simslim](https://github.com/MobAI-App/simslim) on every runner:
+
+```bash
+brew install mobai-app/tap/simslim
+```
+
+`.github/scripts/slim-simulator.sh` then switches off the simulator's background
+services the app does not need before each iOS job, with the profile in
+`e2e/simulator-profile.json`, so the simulator uses about 0.7 GB instead of 2.5
+GB. A runner without simslim keeps a stock simulator and the jobs still pass.
+

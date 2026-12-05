@@ -231,6 +231,9 @@ if not best:
 print(best[1])
 ')"
 echo "Simulator: $simulator"
+# Switch off the simulator's background services the app never needs, so the
+# tests share the Mac with less (no-op without simslim; see the script).
+bash "$repo_root/.github/scripts/slim-simulator.sh" "$simulator"
 
 if [[ "$mode" == ui-tests ]]; then
   # The app keeps its layout preferences (compact tab bar, hidden amounts,
