@@ -14,7 +14,7 @@ import { swipeUntilVisible, tapTab } from './support.ts';
 
 // The purchase is switched off in the shipped build for now
 // (LedgerAssistantAccess.purchasesEnabled); these tests turn it on.
-const PURCHASES = { LEDGER_TEST_PURCHASES: '1' };
+const PURCHASES = { LEDGER_TEST_PURCHASES: '1', LEDGER_TEST_ASSISTANT_CACHE: 'none' };
 const REPLY = '内置模型已接通，先说说你常用哪些卡？';
 
 /** `-ledger.agent.model-choice` as an old-style plist data value. */

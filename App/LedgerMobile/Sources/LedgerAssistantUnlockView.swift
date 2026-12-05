@@ -52,8 +52,11 @@ struct LedgerAssistantUnlockView: View {
             }
         }
         .task {
-            await store.loadProducts()
-            await store.refreshAllowance()
+            // The prices and the allowance come from two servers; neither
+            // waits for the other.
+            async let products: Void = store.loadProducts()
+            async let allowance: Void = store.refreshAllowance()
+            _ = await (products, allowance)
         }
     }
 
@@ -136,9 +139,19 @@ struct LedgerAssistantUnlockView: View {
         LedgerCard(padding: 12) {
             productsContent
             Button { Task { await store.restore() } } label: {
-                Text("恢复购买").balancedFont(size: 14, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(LedgerCardPalette.well, in: Capsule())
+                Group {
+                    if store.restoring {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("正在恢复…")
+                        }
+                    } else {
+                        Text("恢复购买")
+                    }
+                }
+                .balancedFont(size: 14, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(LedgerCardPalette.well, in: Capsule())
             }
             .buttonStyle(.plain)
             .disabled(store.loading)
@@ -226,6 +239,9 @@ struct LedgerAssistantUnlockView: View {
     private func productTrailing(_ product: Product, owned: Bool) -> some View {
         if owned {
             LedgerStatusPill(text: String(localized: "已买断"), on: true)
+        } else if store.purchasingID == product.id {
+            ProgressView().frame(minWidth: 44, minHeight: 32)
+                .accessibilityIdentifier("assistant-purchasing-\(product.id)")
         } else {
             Text(Self.priceText(product)).balancedFont(size: 13, weight: .semibold)
                 .foregroundStyle(BalancedPalette.page)
