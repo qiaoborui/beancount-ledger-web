@@ -22,7 +22,7 @@ const shot = (name: string) => {
 };
 
 const LARGE_TEXT = ['-UIPreferredContentSizeCategoryName', 'UICTContentSizeCategoryAccessibilityXXXL'];
-const PURCHASES = { LEDGER_TEST_PURCHASES: '1' };
+const PURCHASES = { LEDGER_TEST_PURCHASES: '1', LEDGER_TEST_ASSISTANT_CACHE: 'none' };
 const OFF = ['-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'];
 
 test.beforeEach(({ screen }) => dismissOpenInAlert(screen));

@@ -26,6 +26,7 @@ once.
 | `tests/agent-drawer.e2e.ts` | — (IOS-80; no XCUITest class) | local sandbox |
 | `tests/agent-write-summary.e2e.ts` | — (no XCUITest class) | local sandbox, stand-in relay |
 | `tests/assistant-unlock.e2e.ts` | — (no XCUITest class) | local sandbox; debug hook `LEDGER_TEST_ASSISTANT_ACCESS=lifetime\|subscribed` unlocks the assistant; `LEDGER_TEST_PURCHASES=1` forces the purchase on |
+| `tests/assistant-entitlement.e2e.ts` | — (no XCUITest class) | local sandbox; `LEDGER_TEST_ASSISTANT_CACHE=lifetime\|subscribed` plays a purchase the device remembers while StoreKit answers nothing: no 试用 or lock after a relaunch |
 | `tests/assistant-open.e2e.ts` | — (no XCUITest class) | local sandbox; the purchase forced off (`LEDGER_TEST_PURCHASES=0`): the assistant is open, no purchase entry |
 | `tests/builtin-model.e2e.ts` | — (no XCUITest class) | local sandbox, stand-in relay |
 

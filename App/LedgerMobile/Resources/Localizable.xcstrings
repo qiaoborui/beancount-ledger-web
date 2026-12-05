@@ -22683,6 +22683,16 @@
         }
       }
     },
+    "正在恢复…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restoring…"
+          }
+        }
+      }
+    },
     "正在打开账本" : {
       "localizations" : {
         "en" : {
