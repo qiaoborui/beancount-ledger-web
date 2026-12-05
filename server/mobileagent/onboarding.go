@@ -46,8 +46,8 @@ type onboardingDraftV1 struct {
 	Accounts          []onboardingAccountV1  `json:"accounts"`
 	IncomeCategories  []onboardingCategoryV1 `json:"incomeCategories"`
 	ExpenseCategories []onboardingCategoryV1 `json:"expenseCategories"`
-	// Storage is where the ledger lives: "device" or "git"; empty is not
-	// decided yet, which creates it on the device.
+	// Storage is where the ledger lives: "device", "icloud" or "git"; empty
+	// is not decided yet, which creates it on the device.
 	Storage string `json:"storage,omitempty"`
 	// Remote is the empty Git repository a "git" ledger is pushed to. Its
 	// token never travels here; the app keeps it in its card.
@@ -55,11 +55,16 @@ type onboardingDraftV1 struct {
 	// ImportChannels are where the user's bills come from, by import
 	// provider id; "manual" is keeping the books by hand.
 	ImportChannels []string `json:"importChannels,omitempty"`
+	// CardsBound is set once the user was asked which bank cards their
+	// Alipay and WeChat are linked to. Until then an import configuration
+	// falls back to the first card of each kind; after it, only the cards
+	// they named are written.
+	CardsBound bool `json:"cardsBound,omitempty"`
 }
 
 // onboardingStorages and onboardingChannels are the values the setup cards
 // offer; the app renders their titles.
-var onboardingStorages = map[string]bool{"device": true, "git": true}
+var onboardingStorages = map[string]bool{"device": true, "icloud": true, "git": true}
 
 var onboardingChannels = []string{"alipay", "wechat", "cmb-checking", "cmb", "ccb-credit", "hsbchk-credit", "meituan", "manual"}
 
@@ -76,6 +81,11 @@ type onboardingAccountV1 struct {
 	// OpeningBalance is a plain non-negative decimal, or empty; for a
 	// liability it is the amount owed.
 	OpeningBalance string `json:"openingBalance"`
+	// Tail is the last four digits of a bank or credit card; Alipay and
+	// WeChat bills name a card by it, so it tells two cards of one bank apart.
+	Tail string `json:"tail,omitempty"`
+	// PayVia are the wallets this card is linked to: "alipay", "wechat".
+	PayVia []string `json:"payVia,omitempty"`
 }
 
 type onboardingCategoryV1 struct {
@@ -95,6 +105,12 @@ var onboardingKinds = map[string]string{
 	"other_debt":     "Liabilities:Other",
 }
 
+// onboardingCardKinds are the kinds a wallet can be linked to.
+var onboardingCardKinds = map[string]bool{"bank_card": true, "savings": true, "credit_card": true}
+
+// onboardingWallets are the channels a card is linked to, as bills name them.
+var onboardingWallets = []string{"alipay", "wechat"}
+
 var onboardingKindOrder = []string{"cash", "bank_card", "digital_wallet", "savings", "investment", "credit_card", "consumer_loan", "other_debt"}
 
 var (
@@ -102,6 +118,7 @@ var (
 	// Beancount currencies end in a letter or digit.
 	onboardingCurrency = regexp.MustCompile(`^[A-Z]([A-Z0-9._-]{0,22}[A-Z0-9])?$`)
 	onboardingAmount   = regexp.MustCompile(`^[0-9]{1,13}(\.[0-9]{1,2})?$`)
+	onboardingTail     = regexp.MustCompile(`^[0-9]{4}$`)
 )
 
 func defaultOnboardingDraft() onboardingDraftV1 {
@@ -138,7 +155,7 @@ func (draft onboardingDraftV1) validate(today time.Time) error {
 		}
 	}
 	if draft.Storage != "" && !onboardingStorages[draft.Storage] {
-		return fmt.Errorf("storage %q must be device or git", draft.Storage)
+		return fmt.Errorf("storage %q must be device, icloud or git", draft.Storage)
 	}
 	if draft.Remote != "" && (!strings.HasPrefix(draft.Remote, "https://") || len(draft.Remote) > 300 || hasUnsafeRune(draft.Remote) || strings.ContainsAny(draft.Remote, " @")) {
 		return errors.New("remote must be an https:// repository address without credentials")
@@ -234,6 +251,19 @@ func (item onboardingAccountV1) validate() error {
 	}
 	if item.OpeningBalance != "" && !onboardingAmount.MatchString(item.OpeningBalance) {
 		return fmt.Errorf("openingBalance %q must be a non-negative amount with at most two decimals", item.OpeningBalance)
+	}
+	if item.Tail != "" && !onboardingTail.MatchString(item.Tail) {
+		return fmt.Errorf("tail %q must be the last four digits of the card", item.Tail)
+	}
+	if (item.Tail != "" || len(item.PayVia) > 0) && !onboardingCardKinds[item.Kind] {
+		return fmt.Errorf("tail and payVia only apply to a bank card or credit card, not %s", item.Kind)
+	}
+	seen := map[string]bool{}
+	for _, wallet := range item.PayVia {
+		if !slices.Contains(onboardingWallets, wallet) || seen[wallet] {
+			return fmt.Errorf("payVia %q must be alipay or wechat, each once", wallet)
+		}
+		seen[wallet] = true
 	}
 	return nil
 }
@@ -456,7 +486,7 @@ func (s *onboardingSession) tools() []agent.AgentTool {
 				"title":     map[string]any{"type": "string", "description": "账本名称，如 我的生活账本"},
 				"currency":  map[string]any{"type": "string", "description": "记账本位币代码，如 CNY、USD"},
 				"startDate": map[string]any{"type": "string", "description": "期初余额的日期 YYYY-MM-DD；不传则为创建当天"},
-				"storage":   map[string]any{"type": "string", "enum": []string{"device", "git"}, "description": "账本放在哪：device 只在这台设备，git 推到一个 Git 仓库（地址和令牌由用户在卡片里填）"},
+				"storage":   map[string]any{"type": "string", "enum": []string{"device", "icloud", "git"}, "description": "账本放在哪：device 只在这台设备，icloud 存进 iCloud 在同一个 Apple 账户的设备间同步，git 推到一个 Git 仓库（地址和令牌由用户在卡片里填）"},
 				"importChannels": map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": onboardingChannels},
 					"description": "账单从哪里导入：alipay 支付宝，wechat 微信，cmb-checking 招行储蓄卡，cmb 招行信用卡，ccb-credit 建行信用卡，hsbchk-credit 汇丰香港信用卡，meituan 美团，manual 只手动记"},
 			},
@@ -499,11 +529,15 @@ func (s *onboardingSession) tools() []agent.AgentTool {
 				"account":        map[string]any{"type": "string", "description": "kind 对应根路径下的英文路径，如 Assets:Bank:CMB、Liabilities:CreditCard:CMB"},
 				"currency":       map[string]any{"type": "string", "description": "账户币种；与账本本位币相同时可以不传"},
 				"openingBalance": map[string]any{"type": "string", "description": "现在的余额（待还款项填现在欠多少），不带符号的数字；用户没说就不传"},
+				"tail":           map[string]any{"type": "string", "description": "银行卡或信用卡的尾号四位数字；用户没说就不传"},
+				"payVia":         map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": onboardingWallets}, "description": "这张卡绑定了哪些钱包：alipay 支付宝、wechat 微信；只用于银行卡、信用卡；用户没说就不传"},
 			},
 			run: func(params json.RawMessage) (string, error) {
 				var input struct {
 					Kind, Name, Account, Currency string
 					OpeningBalance                json.RawMessage
+					Tail                          *string
+					PayVia                        *[]string
 				}
 				if err := json.Unmarshal(params, &input); err != nil {
 					return "", err
@@ -515,8 +549,25 @@ func (s *onboardingSession) tools() []agent.AgentTool {
 				item := onboardingAccountV1{Kind: input.Kind, Name: strings.TrimSpace(input.Name), Account: strings.TrimSpace(input.Account),
 					Currency: strings.ToUpper(strings.TrimSpace(input.Currency)), OpeningBalance: balance}
 				return s.change(func(draft *onboardingDraftV1) error {
+					if input.Tail != nil {
+						item.Tail = strings.TrimSpace(*input.Tail)
+					}
+					if input.PayVia != nil {
+						item.PayVia = append([]string(nil), (*input.PayVia)...)
+					}
+					if input.Tail != nil || input.PayVia != nil {
+						draft.CardsBound = true
+					}
 					for index, current := range draft.Accounts {
 						if current.Name == item.Name {
+							// What the user filled in on a card survives an update
+							// that does not mention it.
+							if input.Tail == nil {
+								item.Tail = current.Tail
+							}
+							if input.PayVia == nil {
+								item.PayVia = current.PayVia
+							}
 							draft.Accounts[index] = item
 							return nil
 						}
@@ -670,7 +721,7 @@ func onboardingSystemPrompt(today time.Time) string {
 - 待还款项：信用卡、花呗、白条、消费贷、房贷、车贷、欠别人的钱，各自现在欠多少。没有就不用记。
 - 收入分类和支出分类：按他的生活来，不是照抄一份通用清单。
 
-- 账本放在哪：只在这台设备，或推到一个 Git 仓库（用户自己建一个空仓库）。
+- 账本放在哪：只在这台设备、存进 iCloud（同一个 Apple 账户的设备自动同步），或推到一个 Git 仓库（用户自己建一个空仓库）。
 - 账单从哪里导入：支付宝、微信、银行、美团，或者只手动记。
 
 ## 主动给选项，用卡片代替一项项追问
@@ -679,7 +730,8 @@ func onboardingSystemPrompt(today time.Time) string {
 2. categories：收支分类。卡片内置了全部常见分类；按他的情况先用 replace_categories 写入你推荐的一组（学生、自由职业、有娃、养宠、有房贷等各不相同），内置之外值得一提的放进 suggested。
 3. balances：一次问全部余额（可带小数）和从哪天开始记，不要一个个用文字问金额。
 4. storage：账本放在哪。
-5. imports：账单从哪里导入；他之前已经说过用哪些渠道的，直接用 set_ledger_profile 记下 importChannels，不必再展示。
+5. imports：账单从哪里导入。他选了微信、支付宝、招行/建行/汇丰信用卡等账户时，App 已经按账户把对应渠道预选进草案的 importChannels（看草案），导入规则会在建账时一并备好——这时主动告诉他“你用了支付宝和微信，我顺手把它们的账单导入规则备好了，以后直接把账单文件发给我就能导入”，再展示 imports 卡片，prompt 写成“已经按你的账户勾好了，还有别的账单来源就补上”，让他确认或补充。他话里提到了渠道也用 set_ledger_profile 记下 importChannels。他从没用过这些账户、只手动记，就不用展示。
+   导入规则要和具体的卡对上：支付宝、微信的账单按“招商银行储蓄卡(1234)”这样的名字认卡，所以 imports 卡片勾了支付宝或微信后，会接着问“绑了哪几张卡、尾号是多少”（草案里的 payVia 和 tail）。同一家银行有两张卡时一定要问尾号。他在话里说了，就用 upsert_account 记下 payVia（alipay、wechat）和 tail，不用再展示卡片。卡片 prompt 里提一句这是为了让账单自动记到对的卡上。
 卡片上方的 prompt 要具体，带一两个例子，如“你平时用哪些卡和钱包？像招行卡、支付宝、花呗这种，点上就行，没有的可以自己加”。同一种卡片一般只展示一次；用户之后想改，按他说的直接改草案。
 
 ## 完成标准
@@ -735,7 +787,7 @@ func (*onboardingCardTool) Schema() ai.ToolSchema {
 			"accounts 是资金账户卡（先选记账货币，再从内置的常见银行卡、电子钱包、信用卡、现金、投资、贷款里点选，每个账户可改币种，也能自定义添加；草案里已有的账户会预先选中）；" +
 			"balances 是期初余额卡（草案里每个账户一个金额框，可带两位小数，每行可改币种，加期初日期），要先有账户再用；" +
 			"categories 是分类卡（内置全部常见收支分类，按分组折叠，可多选和自定义；草案里的分类预先勾上，草案为空时 App 预先勾一组常用的；suggested 是内置之外你想推荐的）；" +
-			"storage 问账本放在哪（只在这台设备或 Git 仓库）；imports 问账单从哪里导入。" +
+			"storage 问账本放在哪（只在这台设备、iCloud 或 Git 仓库）；imports 问账单从哪里导入，勾了支付宝或微信后还会问它们绑了哪几张银行卡、信用卡和尾号。" +
 			"调用后这一轮立即结束；用户填完后 App 会直接改好草案，并把结果作为下一条消息发来。每种卡片一般只用一次。",
 		Parameters: objectParameters(map[string]any{
 			"kind":   map[string]any{"type": "string", "enum": onboardingCards},

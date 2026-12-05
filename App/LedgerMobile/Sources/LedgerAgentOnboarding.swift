@@ -14,9 +14,38 @@ struct LedgerOnboardingDraft: Codable, Equatable, Sendable {
         /// A plain non-negative decimal, or empty; for a liability, the
         /// amount owed.
         var openingBalance = ""
+        /// The last four digits of a bank or credit card; bills name a card
+        /// by them.
+        var tail = ""
+        /// The wallets (`alipay`, `wechat`) this card is linked to.
+        var payVia: [String] = []
+
+        init(kind: String, name: String, account: String, currency: String = "", openingBalance: String = "",
+             tail: String = "", payVia: [String] = []) {
+            self.kind = kind
+            self.name = name
+            self.account = account
+            self.currency = currency
+            self.openingBalance = openingBalance
+            self.tail = tail
+            self.payVia = payVia
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            kind = try container.decode(String.self, forKey: .kind)
+            name = try container.decode(String.self, forKey: .name)
+            account = try container.decode(String.self, forKey: .account)
+            currency = try container.decodeIfPresent(String.self, forKey: .currency) ?? ""
+            openingBalance = try container.decodeIfPresent(String.self, forKey: .openingBalance) ?? ""
+            tail = try container.decodeIfPresent(String.self, forKey: .tail) ?? ""
+            payVia = try container.decodeIfPresent([String].self, forKey: .payVia) ?? []
+        }
 
         var id: String { account }
         var isLiability: Bool { account.hasPrefix("Liabilities:") }
+        /// A card a wallet can be linked to.
+        var isCard: Bool { ["bank_card", "savings", "credit_card"].contains(kind) }
     }
 
     struct Category: Codable, Equatable, Sendable, Identifiable {
@@ -46,6 +75,10 @@ struct LedgerOnboardingDraft: Codable, Equatable, Sendable {
     /// The bills the user means to import, by import provider id; `manual`
     /// is keeping the books by hand. Empty until asked.
     var importChannels: [String] = []
+    /// Set once the user was asked which cards their Alipay and WeChat are
+    /// linked to; before that the import configurations use the first card
+    /// of each kind.
+    var cardsBound = false
 
     init() {}
 
@@ -60,7 +93,17 @@ struct LedgerOnboardingDraft: Codable, Equatable, Sendable {
         storage = try container.decodeIfPresent(String.self, forKey: .storage) ?? ""
         remote = try container.decodeIfPresent(String.self, forKey: .remote) ?? ""
         importChannels = try container.decodeIfPresent([String].self, forKey: .importChannels) ?? []
+        cardsBound = try container.decodeIfPresent(Bool.self, forKey: .cardsBound) ?? false
     }
+
+    /// The wallets whose bills name a card: the ones a card can be linked to.
+    static let wallets = ["alipay", "wechat"]
+
+    /// The cards to ask about, in the draft's order.
+    var cards: [Account] { accounts.filter(\.isCard) }
+
+    /// The wallet channels picked on the imports card.
+    var walletChannels: [String] { Self.wallets.filter(importChannels.contains) }
 
     /// The import channels the imports card offers, in its order: the
     /// registry's setup channels, then `manual`.
@@ -68,6 +111,35 @@ struct LedgerOnboardingDraft: Codable, Equatable, Sendable {
 
     static func channelTitle(_ channel: String) -> String {
         LedgerImportChannelRegistry.current.setupTitle(channel)
+    }
+
+    /// The import channels the accounts imply, in the imports card's order:
+    /// a wallet or card the app has a bill format for means that bill will be
+    /// imported, so its configuration is worth writing up front.
+    static func impliedChannels(for accounts: [Account],
+                                registry: LedgerImportChannelRegistry = .current) -> [String] {
+        func has(_ marks: [String], under root: String = "") -> Bool {
+            accounts.contains { account in
+                account.account.hasPrefix(root) && marks.contains { account.account.localizedCaseInsensitiveContains($0) }
+            }
+        }
+        return registry.setupChannels.compactMap { channel in
+            guard let template = channel.setup?.template else { return nil }
+            let hit: Bool
+            switch template.kind {
+            case .alipay: hit = has(["Alipay", "Huabei"])
+            case .wechat: hit = has(["WeChat"])
+            case .meituan: hit = has(["Meituan"])
+            case .statement: hit = !template.accountMarks.isEmpty && has(template.accountMarks, under: template.accountRoot)
+            }
+            return hit ? channel.id : nil
+        }
+    }
+
+    /// The channels' names for a sentence, without `manual`.
+    static func channelNames(_ channels: [String]) -> String {
+        channels.filter { $0 != LedgerImportChannelRegistry.manual }.map(channelTitle)
+            .joined(separator: String(localized: "、"))
     }
 
     var isGitStorage: Bool { storage == "git" && !remote.isEmpty }
@@ -175,7 +247,8 @@ struct LedgerOnboardingDraft: Codable, Equatable, Sendable {
             OnboardingAccountSelection(name: $0.name, account: $0.account,
                                        currency: $0.currency.isEmpty ? currency : $0.currency,
                                        initialBalance: $0.openingBalance.isEmpty ? nil : $0.openingBalance,
-                                       isLiability: $0.isLiability)
+                                       isLiability: $0.isLiability, tail: $0.tail,
+                                       payVia: cardsBound && $0.isCard ? $0.payVia : nil)
         }
     }
 
@@ -268,7 +341,15 @@ enum LedgerOnboardingCardAnswer: Equatable, Sendable {
     case categories(kept: Set<String>, added: [LedgerOnboardingCard.Suggestion])
     /// `device`, `icloud`, or `git` with the repository address.
     case storage(String, remote: String)
-    case imports([String])
+    /// The channels picked and, when they include a wallet, the cards each
+    /// is linked to by account path; nil when the person was not asked.
+    case imports([String], cards: [String: CardLink]? = nil)
+
+    /// What the person said about one card: its wallets and last four digits.
+    struct CardLink: Equatable, Sendable {
+        var payVia: [String] = []
+        var tail = ""
+    }
 
     /// A plain non-negative amount with at most two decimals, or empty.
     /// Reads what a keyboard in any region types: a decimal comma
@@ -317,7 +398,18 @@ enum LedgerOnboardingCardAnswer: Equatable, Sendable {
                 account.currency.isEmpty ? account.name : "\(account.name)（\(account.currency)）"
             }
             let body = names.isEmpty ? String(localized: "先不加") : names.joined(separator: separator)
-            return (next, String(localized: "用 \(currency) 记账；账户：\(body)。"))
+            // A wallet or card with a bill format: its import configuration
+            // is prepared up front, and the imports card starts ticked.
+            let implied = LedgerOnboardingDraft.impliedChannels(for: next.accounts)
+            let fresh = implied.filter { !draft.importChannels.contains($0) }
+            if !fresh.isEmpty {
+                next.importChannels = LedgerOnboardingDraft.channels.filter { Set(draft.importChannels + fresh).contains($0) }
+            }
+            var summary = String(localized: "用 \(currency) 记账；账户：\(body)。")
+            if !fresh.isEmpty {
+                summary += String(localized: "按这些账户已经预选了账单导入：\(LedgerOnboardingDraft.channelNames(fresh))。")
+            }
+            return (next, summary)
         case let .balances(amounts, startDate, currencies):
             var parts: [String] = []
             for index in next.accounts.indices {
@@ -354,13 +446,29 @@ enum LedgerOnboardingCardAnswer: Equatable, Sendable {
             case "icloud": return (next, String(localized: "存进 iCloud，同一个 Apple 账户的设备自动同步，助手的聊天记录和记忆也一起同步。"))
             default: return (next, String(localized: "账本先只存在这台设备上。"))
             }
-        case let .imports(channels):
+        case let .imports(channels, cards):
             let ordered = LedgerOnboardingDraft.channels.filter(channels.contains)
             next.importChannels = ordered
             let names = ordered.filter { $0 != "manual" }.map(LedgerOnboardingDraft.channelTitle)
             if names.isEmpty { return (next, String(localized: "平时都手动记账，不导入账单。")) }
             let manual = ordered.contains("manual") ? String(localized: "，其余手动记") : ""
-            return (next, String(localized: "平时会导入：") + names.joined(separator: separator) + manual + String(localized: "。"))
+            var summary = String(localized: "平时会导入：") + names.joined(separator: separator) + manual + String(localized: "。")
+            guard let cards, !next.walletChannels.isEmpty else { return (next, summary) }
+            next.cardsBound = true
+            for index in next.accounts.indices where next.accounts[index].isCard {
+                let link = cards[next.accounts[index].account] ?? .init()
+                next.accounts[index].payVia = LedgerOnboardingDraft.wallets.filter { next.importChannels.contains($0) && link.payVia.contains($0) }
+                next.accounts[index].tail = link.tail
+            }
+            let lines = next.walletChannels.map { wallet -> String in
+                let bound = next.cards.filter { $0.payVia.contains(wallet) }.map { card in
+                    card.tail.isEmpty ? card.name : String(localized: "\(card.name)（尾号 \(card.tail)）")
+                }
+                let title = LedgerOnboardingDraft.channelTitle(wallet)
+                return bound.isEmpty ? String(localized: "\(title)没有绑银行卡") : String(localized: "\(title)绑了") + bound.joined(separator: separator)
+            }
+            summary += lines.joined(separator: String(localized: "；")) + String(localized: "。")
+            return (next, summary)
         }
     }
 }
@@ -477,10 +585,16 @@ struct LedgerAgentOpening: Identifiable, Equatable, Sendable {
     init(draft: LedgerOnboardingDraft, storageNote: String? = nil) {
         let accounts = draft.accounts.count
         let categories = draft.incomeCategories.count + draft.expenseCategories.count
+        let imports = LedgerOnboardingDraft.channelNames(draft.importChannels)
         text = String(localized: "「\(draft.title)」建好了：\(accounts) 个账户、\(categories) 个分类，用 \(draft.currency) 记账。")
+            + (imports.isEmpty ? "" : "\n\n" + String(localized: "\(imports)的账单导入规则也备好了，把账单文件发给我就能导入。"))
             + (storageNote.map { "\n\n" + $0 } ?? "")
             + "\n\n" + String(localized: "接下来想做什么？点一个，也可以直接说。")
-        steps = Self.nextSteps
+        var steps = Self.nextSteps
+        if let first = draft.importChannels.first(where: { $0 != LedgerImportChannelRegistry.manual }) {
+            steps[0] = String(localized: "帮我导入\(LedgerOnboardingDraft.channelTitle(first))的账单")
+        }
+        self.steps = steps
     }
 }
 

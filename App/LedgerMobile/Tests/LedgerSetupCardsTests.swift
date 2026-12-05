@@ -43,6 +43,36 @@ final class LedgerSetupCardsTests: XCTestCase {
         XCTAssertEqual(LedgerOnboardingDraft.channelTitle("manual"), "手动记账")
     }
 
+    func testPickingWalletsAndCardsPreselectsTheirBillImports() throws {
+        let wallet = LedgerOnboardingDraft.Account(kind: "digital_wallet", name: "支付宝余额", account: "Assets:Wallet:Alipay:Balance")
+        let wechat = LedgerOnboardingDraft.Account(kind: "digital_wallet", name: "微信零钱", account: "Assets:Wallet:WeChat:LingQian")
+        let cmbCredit = LedgerOnboardingDraft.Account(kind: "credit_card", name: "招行信用卡", account: "Liabilities:CreditCard:CMB")
+        let cash = LedgerOnboardingDraft.Account(kind: "cash", name: "现金", account: "Assets:Cash:CNY")
+        XCTAssertEqual(LedgerOnboardingDraft.impliedChannels(for: [cash]), [])
+        XCTAssertEqual(LedgerOnboardingDraft.impliedChannels(for: [cmbCredit, wechat, wallet, cash]), ["alipay", "wechat", "cmb"])
+
+        var start = LedgerOnboardingDraft()
+        start.importChannels = ["manual"]
+        let (draft, summary) = LedgerOnboardingCardAnswer.accounts(currency: "CNY", [wallet, wechat]).applied(to: start)
+        XCTAssertEqual(draft.importChannels, ["alipay", "wechat", "manual"], "what the user already chose is kept")
+        XCTAssertTrue(summary.contains("支付宝、微信支付"))
+
+        // Nothing new to imply: the summary stays about the accounts.
+        let (again, quiet) = LedgerOnboardingCardAnswer.accounts(currency: "CNY", [wallet]).applied(to: draft)
+        XCTAssertEqual(again.importChannels, draft.importChannels)
+        XCTAssertFalse(quiet.contains("预选"))
+    }
+
+    func testTheGreetingSaysWhichImportRulesAreReady() throws {
+        var draft = LedgerOnboardingDraft()
+        draft.importChannels = ["wechat", "manual"]
+        let opening = LedgerAgentOpening(draft: draft)
+        XCTAssertTrue(opening.text.contains("微信支付的账单导入规则也备好了"))
+        XCTAssertEqual(opening.steps.first, "帮我导入微信支付的账单")
+        XCTAssertEqual(opening.steps.count, 4)
+        XCTAssertEqual(LedgerAgentOpening(draft: LedgerOnboardingDraft()).steps, LedgerAgentOpening.nextSteps)
+    }
+
     func testACardDecodesAndAnUnknownOneIsDropped() throws {
         let response = try JSONDecoder().decode(LedgerAgentTurnResponse.self, from: Data(#"""
         {"ok":true,"reply":"挑一下分类。","toolCalls":[],
@@ -171,6 +201,83 @@ final class LedgerSetupCardsTests: XCTestCase {
         XCTAssertTrue(configs[2].content.contains("defaultCashAccount: Liabilities:CreditCard:HSBC"))
         XCTAssertTrue(configs[2].content.contains("defaultCurrency: HKD"))
         XCTAssertTrue(configs[3].content.contains("defaultCashAccount: Assets:Bank:CMB"))
+    }
+
+    func testWalletRulesFollowTheCardsThePersonLinked() throws {
+        let accounts = [
+            LedgerImportTemplates.Account(account: "Assets:Wallet:Alipay:Balance", currency: "CNY"),
+            LedgerImportTemplates.Account(account: "Assets:Bank:CMB", currency: "CNY", name: "招商银行", tail: "1234", payVia: ["alipay", "wechat"]),
+            LedgerImportTemplates.Account(account: "Assets:Bank:CCB", currency: "CNY", name: "建设银行", tail: "", payVia: ["wechat"]),
+            LedgerImportTemplates.Account(account: "Assets:Bank:ICBC", currency: "CNY", name: "工行储蓄卡", tail: "", payVia: []),
+            LedgerImportTemplates.Account(account: "Liabilities:CreditCard:CMB", currency: "CNY", name: "招行信用卡", tail: "9876", payVia: ["alipay"]),
+        ]
+        let configs = LedgerImportTemplates.configs(channels: ["alipay", "wechat"], currency: "CNY", accounts: accounts, categories: [])
+        let alipay = configs[0].content
+        // A tail is matched by itself, ahead of the kind-wide fallback.
+        XCTAssertTrue(alipay.contains("method: (1234)\n      methodAccount: Assets:Bank:CMB"))
+        XCTAssertTrue(alipay.contains("method: (9876)\n      methodAccount: Liabilities:CreditCard:CMB"))
+        XCTAssertTrue(alipay.contains("method: 信用卡\n      methodAccount: Liabilities:CreditCard:CMB"))
+        XCTAssertLessThan(try XCTUnwrap(alipay.range(of: "(1234)")).lowerBound, try XCTUnwrap(alipay.range(of: "method: 储蓄卡")).lowerBound)
+        // Alipay never got the card it was not linked to.
+        XCTAssertFalse(alipay.contains("Assets:Bank:CCB"))
+        XCTAssertFalse(alipay.contains("Assets:Bank:ICBC"))
+        let wechat = configs[1].content
+        XCTAssertTrue(wechat.contains("methodAccount: Assets:Bank:CMB"))
+        // No tail: the bank's name and a bracket, the way WeChat writes a card.
+        XCTAssertTrue(wechat.contains("method: 建设银行(\n      methodAccount: Assets:Bank:CCB"))
+        XCTAssertFalse(wechat.contains("Liabilities:CreditCard:CMB"))
+        XCTAssertFalse(wechat.contains("Assets:Bank:ICBC"))
+    }
+
+    func testWithoutAskingTheFirstCardOfEachKindStaysTheDefault() {
+        let accounts = [
+            LedgerImportTemplates.Account(account: "Assets:Bank:CMB", currency: "CNY", name: "招商银行"),
+            LedgerImportTemplates.Account(account: "Assets:Bank:CCB", currency: "CNY", name: "建设银行"),
+        ]
+        let alipay = LedgerImportTemplates.configs(channels: ["alipay"], currency: "CNY", accounts: accounts, categories: [])[0].content
+        XCTAssertTrue(alipay.contains("method: 储蓄卡\n      methodAccount: Assets:Bank:CMB"))
+        XCTAssertFalse(alipay.contains("Assets:Bank:CCB"))
+    }
+
+    func testBillBankNamesTheBankTheWayBillsDo() {
+        XCTAssertEqual(LedgerImportTemplates.billBank("招行信用卡"), "招商银行")
+        XCTAssertEqual(LedgerImportTemplates.billBank("建行"), "建设银行")
+        XCTAssertEqual(LedgerImportTemplates.billBank("招商银行"), "招商银行")
+        XCTAssertEqual(LedgerImportTemplates.billBank("中国建设银行"), "建设银行")
+        XCTAssertEqual(LedgerImportTemplates.billBank("中国银行"), "中国银行")
+        XCTAssertNil(LedgerImportTemplates.billBank("卡"))
+    }
+
+    func testTheImportsAnswerLinksCardsToWalletsAndKeepsTails() throws {
+        var draft = try Self.draft()
+        draft.accounts = [
+            .init(kind: "bank_card", name: "招行卡", account: "Assets:Bank:CMB"),
+            .init(kind: "credit_card", name: "建行信用卡", account: "Liabilities:CreditCard:CCB"),
+            .init(kind: "cash", name: "现金", account: "Assets:Cash:CNY"),
+        ]
+        let answer = LedgerOnboardingCardAnswer.imports(["wechat", "alipay"], cards: [
+            "Assets:Bank:CMB": .init(payVia: ["alipay", "wechat"], tail: "1234"),
+            "Liabilities:CreditCard:CCB": .init(payVia: ["alipay"], tail: ""),
+        ])
+        let (next, summary) = answer.applied(to: draft)
+        XCTAssertTrue(next.cardsBound)
+        XCTAssertEqual(next.accounts[0].payVia, ["alipay", "wechat"])
+        XCTAssertEqual(next.accounts[0].tail, "1234")
+        XCTAssertEqual(next.accounts[1].payVia, ["alipay"])
+        XCTAssertEqual(next.accounts[2].payVia, [], "cash is not a card a wallet links to")
+        XCTAssertTrue(summary.contains("招行卡（尾号 1234）"), summary)
+        XCTAssertTrue(summary.contains("微信支付绑了招行卡"), summary)
+        // The wallet the person unticked takes its links away.
+        let (dropped, _) = LedgerOnboardingCardAnswer.imports(["alipay"], cards: ["Assets:Bank:CMB": .init(payVia: ["alipay", "wechat"], tail: "1234")])
+            .applied(to: next)
+        XCTAssertEqual(dropped.accounts[0].payVia, ["alipay"])
+        // Without a wallet nobody was asked.
+        let (manual, _) = LedgerOnboardingCardAnswer.imports(["manual"], cards: [:]).applied(to: draft)
+        XCTAssertFalse(manual.cardsBound)
+        // What was linked reaches the ledger as the account's payVia.
+        XCTAssertEqual(next.accountSelections.first?.payVia, ["alipay", "wechat"])
+        XCTAssertEqual(next.accountSelections.first?.tail, "1234")
+        XCTAssertNil(draft.accountSelections.first?.payVia)
     }
 
     func testCategoriesKeepRemoveAndAdd() throws {

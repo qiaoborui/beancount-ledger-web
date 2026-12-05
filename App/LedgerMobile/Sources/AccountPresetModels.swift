@@ -582,10 +582,71 @@ public enum LedgerImportTemplates {
     public struct Account: Equatable, Sendable {
         public let account: String
         public let currency: String
-        public init(account: String, currency: String) {
+        /// What the person calls the account; names the bank in a rule.
+        public let name: String
+        /// The last four digits of a card, as a bill writes them.
+        public let tail: String
+        /// The wallets the card is linked to; nil means not asked.
+        public let payVia: [String]?
+        public init(account: String, currency: String, name: String = "", tail: String = "", payVia: [String]? = nil) {
             self.account = account
             self.currency = currency
+            self.name = name
+            self.tail = tail
+            self.payVia = payVia
         }
+
+        /// A card a wallet can be linked to, and whether it is a credit card.
+        var isCard: Bool { isDebitCard || isCreditCard }
+        var isDebitCard: Bool { account.hasPrefix("Assets:Bank") || account.hasPrefix("Assets:Savings") }
+        var isCreditCard: Bool { account.hasPrefix("Liabilities:CreditCard") }
+    }
+
+    /// One rule per card linked to a wallet, so a bill's payment method lands
+    /// on the right account. A card with a tail is matched by it (`(1234)`
+    /// appears in both Alipay's and WeChat's wording), the rest by the bank's
+    /// name and kind. The most specific rules come first, because the first
+    /// rule that matches wins. nil when the person was never asked, which
+    /// keeps the older "first card of each kind" rules.
+    static func cardRules(wallet: String, accounts: [Account]) -> [(method: String, account: String)]? {
+        let cards = accounts.filter(\.isCard)
+        guard cards.contains(where: { $0.payVia != nil }) else { return nil }
+        let linked = cards.filter { $0.payVia?.contains(wallet) == true }
+        var tailed: [(method: String, account: String)] = []
+        var credit: [(method: String, account: String)] = []
+        var debit: [(method: String, account: String)] = []
+        for card in linked {
+            if !card.tail.isEmpty {
+                tailed.append(("(\(card.tail))", card.account))
+            } else if let bank = billBank(card.name) {
+                if card.isCreditCard {
+                    credit.append(("\(bank)信用卡", card.account))
+                } else {
+                    debit.append((wallet == "wechat" ? "\(bank)(" : "\(bank)储蓄卡", card.account))
+                }
+            }
+        }
+        var rules = tailed + credit + debit
+        // Whatever else a bill names falls to the first linked card of its kind.
+        if let card = linked.first(where: \.isCreditCard) { rules.append(("信用卡", card.account)) }
+        if let card = linked.first(where: \.isDebitCard) { rules.append(("储蓄卡", card.account)) }
+        return rules
+    }
+
+    private static let bankAliases: [(short: String, full: String)] = [
+        ("招行", "招商银行"), ("建行", "建设银行"), ("工行", "工商银行"), ("中行", "中国银行"), ("农行", "农业银行"),
+        ("交行", "交通银行"), ("邮储", "邮政储蓄银行"), ("浦发", "浦发银行"), ("中信", "中信银行"), ("广发", "广发银行"),
+        ("平安", "平安银行"), ("民生", "民生银行"), ("兴业", "兴业银行"), ("光大", "光大银行"), ("华夏", "华夏银行"),
+    ]
+
+    /// The bank's name as a bill writes it: 招行信用卡 → 招商银行, 中国建设银行 → 建设银行.
+    static func billBank(_ name: String) -> String? {
+        var text = name
+        for word in ["信用卡", "储蓄卡", "借记卡", "卡"] { text = text.replacingOccurrences(of: word, with: "") }
+        text = text.trimmingCharacters(in: .whitespaces)
+        if let alias = bankAliases.first(where: { text.hasPrefix($0.short) && !text.contains("银行") }) { return alias.full }
+        if text.hasPrefix("中国"), text != "中国银行", text.count > 4 { text.removeFirst(2) }
+        return text.count >= 2 ? text : nil
     }
 
     /// The configuration files for the chosen channels (`manual` has none),
@@ -620,12 +681,14 @@ public enum LedgerImportTemplates {
                     currency: currency, walletAccount: first("Assets:Wallet", containing: ["Alipay:Balance", "Alipay"])?.account,
                     bankAccount: bank?.account, creditAccount: credit?.account, categories: categories,
                     yuebaoAccount: paths.first { $0.contains("YuEBao") },
-                    huabeiAccount: paths.first { $0.hasPrefix("Liabilities:") && $0.contains("Huabei") })))
+                    huabeiAccount: paths.first { $0.hasPrefix("Liabilities:") && $0.contains("Huabei") },
+                    cardRules: cardRules(wallet: "alipay", accounts: accounts))))
             case .wechat:
                 files.append((template.path, generateWechatConfig(
                     currency: currency, walletAccount: first("Assets:Wallet", containing: ["WeChat:LingQian", "WeChat"])?.account,
                     bankAccount: bank?.account, creditAccount: credit?.account, categories: categories,
-                    lingqiantongAccount: paths.first { $0.contains("LingQianTong") })))
+                    lingqiantongAccount: paths.first { $0.contains("LingQianTong") },
+                    cardRules: cardRules(wallet: "wechat", accounts: accounts))))
             case .statement:
                 // An asset statement books money in as income; a card's
                 // refunds go back against spending.
@@ -683,7 +746,8 @@ public enum LedgerImportTemplates {
         creditAccount: String? = nil,
         categories: [String] = [],
         yuebaoAccount: String? = nil,
-        huabeiAccount: String? = nil
+        huabeiAccount: String? = nil,
+        cardRules: [(method: String, account: String)]? = nil
     ) -> String {
         let food = pick(categories, ["Expenses:Food"])
         let shop = pick(categories, ["Expenses:Shopping"])
@@ -706,8 +770,12 @@ public enum LedgerImportTemplates {
         method("余额", walletAccount, fullMatch: true)
         method("余额宝", yuebaoAccount, fullMatch: true)
         method("花呗", huabeiAccount)
-        method("信用卡", creditAccount)
-        method("储蓄卡", bankAccount)
+        if let cardRules {
+            for rule in cardRules { method(rule.method, rule.account) }
+        } else {
+            method("信用卡", creditAccount)
+            method("储蓄卡", bankAccount)
+        }
         for (category, account) in [("餐饮美食", food), ("日用百货", shop), ("交通出行", transport), ("文化休闲", fun),
                                     ("医疗健康", health), ("生活服务", home)] {
             lines += ["    - category: \(category)", "      targetAccount: \(account)"]
@@ -725,7 +793,8 @@ public enum LedgerImportTemplates {
         bankAccount: String? = nil,
         creditAccount: String? = nil,
         categories: [String] = [],
-        lingqiantongAccount: String? = nil
+        lingqiantongAccount: String? = nil,
+        cardRules: [(method: String, account: String)]? = nil
     ) -> String {
         let food = pick(categories, ["Expenses:Food"])
         let shop = pick(categories, ["Expenses:Shopping"])
@@ -747,8 +816,12 @@ public enum LedgerImportTemplates {
         }
         method("零钱", walletAccount, fullMatch: true)
         method("零钱通", lingqiantongAccount, fullMatch: true)
-        method("信用卡", creditAccount)
-        method("储蓄卡", bankAccount)
+        if let cardRules {
+            for rule in cardRules { method(rule.method, rule.account) }
+        } else {
+            method("信用卡", creditAccount)
+            method("储蓄卡", bankAccount)
+        }
         method("/", walletAccount)
         for (peers, account) in [("外卖,美团,饿了么", food), ("咖啡,星巴克,瑞幸", food), ("超市,便利店,生鲜,水果", shop),
                                  ("滴滴,打车,网约车", transport), ("地铁,公交,乘车码", transport), ("药房,医院,健康", health),
