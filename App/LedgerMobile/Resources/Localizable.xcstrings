@@ -15467,6 +15467,16 @@
         }
       }
     },
+    "找到了购买记录，但没有通过 App Store 的验证。请检查设备的日期和时间是否自动设置，然后重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A purchase was found, but it did not pass App Store verification. Check that the device's date and time are set automatically, then try again."
+          }
+        }
+      }
+    },
     "技能" : {
       "localizations" : {
         "en" : {
@@ -29624,6 +29634,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purchase"
+          }
+        }
+      }
+    },
+    "购买已完成，但还没有生效。请点「恢复购买」，或重启 App 后再看。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The purchase went through but has not taken effect yet. Tap Restore Purchases, or restart the app and check again."
           }
         }
       }
