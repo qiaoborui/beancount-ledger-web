@@ -16,8 +16,13 @@
 # returns it to stock and the next run slims it again. `simslim off <udid>`
 # restores it by hand.
 #
-# Never fails the caller: without simslim (`brew install mobai-app/tap/simslim`)
-# or with SIMSLIM=0 it does nothing, and a failed slim leaves a stock simulator.
+# simslim itself: on CI every runner builds the pinned version below with
+# `go install` (Go is already there for LedgerCore) into its ledger-ci-cache,
+# once, so a new runner needs no setup and all runners run the same version.
+# Locally the one on PATH is used (`brew install mobai-app/tap/simslim`).
+#
+# Never fails the caller: without simslim (and no Go to build it) or with
+# SIMSLIM=0 it does nothing, and a failed slim leaves a stock simulator.
 set -uo pipefail
 
 device="${1:?usage: slim-simulator.sh <udid>}"
@@ -27,6 +32,18 @@ export PATH="/opt/homebrew/bin:$PATH"
 
 if [[ "${SIMSLIM:-1}" == 0 ]]; then
   exit 0
+fi
+simslim_version=v0.14.0
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  cache_root="${LEDGER_CI_CACHE:-${RUNNER_WORKSPACE:+$RUNNER_WORKSPACE/ledger-ci-cache}}"
+  bin_dir="${cache_root:-${RUNNER_TEMP:-/tmp}}/tools/simslim-$simslim_version"
+  if [[ ! -x "$bin_dir/simslim" ]] && command -v go >/dev/null; then
+    echo "slim-simulator: building simslim $simslim_version into $bin_dir"
+    GOBIN="$bin_dir" GOFLAGS=-mod=mod go install \
+      "github.com/mobai-app/simslim/cmd/simslim@$simslim_version" \
+      || echo "slim-simulator: could not build simslim" >&2
+  fi
+  export PATH="$bin_dir:$PATH"
 fi
 if ! command -v simslim >/dev/null; then
   echo "slim-simulator: simslim is not installed; using a stock simulator (brew install mobai-app/tap/simslim)"

@@ -31,14 +31,12 @@ Mac, since `select-xcode.sh` picks the newest one installed.
 
 ## Slim simulators
 
-Install [simslim](https://github.com/MobAI-App/simslim) on every runner:
-
-```bash
-brew install mobai-app/tap/simslim
-```
-
-`.github/scripts/slim-simulator.sh` then switches off the simulator's background
-services the app does not need before each iOS job, with the profile in
+Before each iOS job, `.github/scripts/slim-simulator.sh` uses
+[simslim](https://github.com/MobAI-App/simslim) to switch off the simulator's
+background services the app does not need, with the profile in
 `e2e/simulator-profile.json`, so the simulator uses about 0.7 GB instead of 2.5
-GB. A runner without simslim keeps a stock simulator and the jobs still pass.
-
+GB. Runners need no setup: the script builds the pinned simslim version with
+`go install` into `ledger-ci-cache/tools/` the first time a runner needs it (a
+few seconds), and reuses it after that. To move to a new simslim, change
+`simslim_version` in the script. If the build fails, the job keeps a stock
+simulator and still passes.

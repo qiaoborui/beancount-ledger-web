@@ -61,7 +61,8 @@ Spotlight, iCloud, widgets, photo analysis…), which takes an iPhone simulator
 from about 2.5 GB to 0.7 GB. `simulator-profile.json` lists what stays on:
 `store`, for StoreKit. The first run on a simulator reboots it once; later runs
 only check it. `SIMSLIM=0` skips this, and `simslim off <udid>` restores a
-simulator. Without simslim the simulator is used as it is.
+simulator. Locally, without simslim the simulator is used as it is; CI's runners
+build the pinned version themselves (`docs/ios-ci-runners.md`).
 
 `npm run typecheck` in `e2e/` checks the tests' types.
 
