@@ -17,9 +17,43 @@ final class LedgerAssistantAccessTests: XCTestCase {
     }
 
     private func resolve(loaded: Bool = true, lifetime: Bool = false, subscription: Date? = nil, builtin: Bool = true,
-                         allowance: LedgerBuiltinAllowance? = nil) -> LedgerAssistantAccess {
+                         allowance: LedgerBuiltinAllowance? = nil, purchases: Bool = true) -> LedgerAssistantAccess {
         .resolve(loaded: loaded, ownsLifetime: lifetime, subscriptionExpires: subscription,
-                 builtinAvailable: builtin, allowance: allowance)
+                 builtinAvailable: builtin, allowance: allowance, purchasesEnabled: purchases)
+    }
+
+    // MARK: The master switch
+
+    func testSwitchedOffNobodyIsLocked() {
+        let spent = allowance(spent: 0.5)
+        for builtin in [true, false] {
+            for allowance in [nil, spent] {
+                let access = resolve(builtin: builtin, allowance: allowance, purchases: false)
+                XCTAssertEqual(access, .lifetime)
+                XCTAssertTrue(access.allows(provider: "anthropic"), "an own key works without a purchase")
+                XCTAssertTrue(access.allows(provider: LedgerBuiltinModel.provider))
+            }
+        }
+        // A subscription keeps what it is: its allowance still goes to the relay.
+        let expires = now.addingTimeInterval(60)
+        XCTAssertEqual(resolve(subscription: expires, purchases: false), .subscribed(expires: expires))
+    }
+
+    @MainActor
+    func testSwitchedOffTheSettingsAreNeverLocked() throws {
+        let suite = "LedgerAssistantAccessTests-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = LedgerAgentSettings(defaults: defaults, catalog: .fallback,
+                                           keyStore: { .init(service: suite, account: $0) })
+        settings.select(provider: "anthropic")
+        settings.updateAccess(resolve(allowance: allowance(spent: 0.5), purchases: false))
+        XCTAssertFalse(settings.isLocked)
+        do { _ = try settings.apiKey() } catch { XCTAssertNotEqual(error as? LedgerAgentError, .locked) }
+    }
+
+    func testSwitchedOnTheTrialStillLocks() {
+        XCTAssertEqual(resolve(allowance: allowance(spent: 0.5), purchases: true), .locked)
     }
 
     // MARK: What a purchase is worth

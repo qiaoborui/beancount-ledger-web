@@ -1,7 +1,7 @@
 # 20261204-assistant-iap
 
-- Status: active
-- Last updated: 2026-12-04 21:30 +08:00
+- Status: active (purchase switched off for now, see Update)
+- Last updated: 2026-12-05 +08:00
 - Branch: `codex/assistant-unlock-iap`
 
 ## Goal
@@ -39,3 +39,20 @@ that use `LEDGER_TEST_AGENT_KEY` set it.
   with its price, localizations, review screenshot and notes; update the
   subscriptions' names and descriptions for the new benefits.
 - Release needed once merged: 重做内购，助手改为付费解锁.
+
+## Update 2026-12-05: purchase switched off (temporary)
+
+The Paid Apps Agreement is not in effect yet, so the App Store cannot sell the
+products. `LedgerAssistantAccess.purchasesEnabled` (a Swift constant, `false`)
+is the master switch. Off: the assistant is open to everyone (own key included,
+as before the purchase) and every purchase entry is hidden (更多 card, locked
+page, unlock card, 助手设置 entries, the buttons to the purchase page after a
+spent allowance). The purchase page, the products, `LedgerAssistantStore` and
+the tests are kept; the relay's free allowance logic is unchanged. Debug
+simulator builds turn it on with `LEDGER_TEST_PURCHASES=1`
+(`assistant-unlock.e2e.ts` and `builtin-model.e2e.ts` set it);
+`assistant-open.e2e.ts` and `LedgerAssistantAccessTests` cover the switch off.
+
+To bring the purchase back: when the Paid Apps Agreement is in effect and the
+three products are submitted, set `purchasesSwitch` in `LedgerAssistantAccess`
+to `true`, then release.

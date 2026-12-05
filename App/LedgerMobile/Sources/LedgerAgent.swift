@@ -1007,9 +1007,18 @@ enum LedgerAgentError: LocalizedError, Equatable {
         case .notConfigured, .interrupted: nil
         case .locked: String(localized: "买断或订阅后，可以使用助手和自己的 API Key。")
         // The relay's 402 body is JSON; say what to do instead.
-        case .quotaExceeded: String(localized: "下个月 1 日重置；订阅可以提高每月额度，买断或订阅后也可以用自己的 API Key。")
+        case .quotaExceeded: Self.quotaExceededAdvice
         case let .invalidKey(message), let .failed(message): message
         }
+    }
+
+    /// What to do when the built-in allowance is spent. With the purchase
+    /// switched off (`LedgerAssistantAccess.purchasesEnabled`) there is
+    /// nothing to buy, so the way out is the user's own key.
+    static var quotaExceededAdvice: String {
+        LedgerAssistantAccess.purchasesEnabled
+            ? String(localized: "下个月 1 日重置；订阅可以提高每月额度，买断或订阅后也可以用自己的 API Key。")
+            : String(localized: "下个月 1 日重置；也可以在设置里改用自己的 API Key。")
     }
 
     /// The one-line headline above the provider's words: what kind of

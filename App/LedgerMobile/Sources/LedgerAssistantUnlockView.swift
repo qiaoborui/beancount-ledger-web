@@ -394,6 +394,11 @@ struct LedgerAssistantEntryLink: View {
     @ObservedObject private var store = LedgerAssistantStore.shared
 
     var body: some View {
+        // The purchase is switched off: no entrance to it anywhere.
+        if LedgerAssistantAccess.purchasesEnabled { link }
+    }
+
+    private var link: some View {
         NavigationLink { LedgerAssistantUnlockView() } label: {
             if prominent {
                 HStack(spacing: 14) {

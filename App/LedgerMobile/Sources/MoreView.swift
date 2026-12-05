@@ -52,10 +52,13 @@ struct MoreView: View {
                 settingsCard
                     .padding(.top, 6)
                 // The assistant is the one paid feature; its page stays in
-                // reach whatever the layout below hides.
-                LedgerAssistantEntryLink(prominent: true)
-                    .padding(.top, 10)
-                    .disabled(editing)
+                // reach whatever the layout below hides. Not while the
+                // purchase is switched off.
+                if LedgerAssistantAccess.purchasesEnabled {
+                    LedgerAssistantEntryLink(prominent: true)
+                        .padding(.top, 10)
+                        .disabled(editing)
+                }
                 pinnedHeader
                 pinnedGrid(pinned)
                 ForEach(LedgerMoreEntry.Group.allCases, id: \.self) { group in

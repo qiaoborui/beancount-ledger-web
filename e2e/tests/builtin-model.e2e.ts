@@ -12,6 +12,9 @@ import { test } from '@e2e-dev/mobile';
 import { createEmptyLedger, openLocal } from './local.ts';
 import { swipeUntilVisible, tapTab } from './support.ts';
 
+// The purchase is switched off in the shipped build for now
+// (LedgerAssistantAccess.purchasesEnabled); these tests turn it on.
+const PURCHASES = { LEDGER_TEST_PURCHASES: '1' };
 const REPLY = '内置模型已接通，先说说你常用哪些卡？';
 
 /** `-ledger.agent.model-choice` as an old-style plist data value. */
@@ -67,7 +70,7 @@ test('AI 开账 runs on the built-in model with no API key', async ({ device, sc
   const relay = await startRelay();
   try {
     await openLocal(device, {
-      env: { LEDGER_TEST_AI_RELAY_URL: relay.url, LEDGER_TEST_ASK_AI_CONSENT: '1' },
+      env: { ...PURCHASES, LEDGER_TEST_AI_RELAY_URL: relay.url, LEDGER_TEST_ASK_AI_CONSENT: '1' },
       args: ['-ledger.agent.model-choice', choiceArgument({ provider: 'builtin', model: 'deepseek-flash' })],
     });
 
@@ -108,7 +111,7 @@ test('a spent allowance during AI setup offers the subscription', async ({ devic
   const relay = await startRelay({ spent: true });
   try {
     await openLocal(device, {
-      env: { LEDGER_TEST_AI_RELAY_URL: relay.url },
+      env: { ...PURCHASES, LEDGER_TEST_AI_RELAY_URL: relay.url },
       args: ['-ledger.agent.model-choice', choiceArgument({ provider: 'builtin', model: 'deepseek-flash' })],
     });
     await screen.getByTestId('local-ledger-open-ai-onboarding').tap();
@@ -155,7 +158,7 @@ test('an own key needs a purchase, and the trial can go back to the built-in mod
   const relay = await startRelay();
   try {
     await openLocal(device, {
-      env: { LEDGER_TEST_AI_RELAY_URL: relay.url, LEDGER_TEST_AGENT_KEY: 'ui-test-key' },
+      env: { ...PURCHASES, LEDGER_TEST_AI_RELAY_URL: relay.url, LEDGER_TEST_AGENT_KEY: 'ui-test-key' },
       args: ['-ledger.agent.model-choice', choiceArgument({ provider: 'anthropic', model: 'claude-sonnet-4-5' }),
         '-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'],
     });

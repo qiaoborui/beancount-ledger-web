@@ -30,8 +30,12 @@ private struct LedgerAgentSettingsRoot: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                LedgerAssistantEntryLink().padding(.top, 6)
-                modelCard.padding(.top, 14)
+                if LedgerAssistantAccess.purchasesEnabled {
+                    LedgerAssistantEntryLink().padding(.top, 6)
+                    modelCard.padding(.top, 14)
+                } else {
+                    modelCard.padding(.top, 6)
+                }
                 LedgerCardLabel(text: String(localized: "写入账本"))
                 writePolicyChoices
                 LedgerCardLabel(text: String(localized: "对话显示"))
@@ -285,8 +289,10 @@ private struct LedgerAgentModelSettingsView: View {
                 LedgerCardLabel(text: String(localized: "服务商"))
                 providerChips
                 if settings.usesBuiltinService {
-                    LedgerCardLabel(text: String(localized: "内置模型"))
-                    LedgerAssistantEntryLink()
+                    if LedgerAssistantAccess.purchasesEnabled {
+                        LedgerCardLabel(text: String(localized: "内置模型"))
+                        LedgerAssistantEntryLink()
+                    }
                 } else {
                     LedgerCardLabel(text: String(localized: "模型"))
                     if settings.choice.isCustom { customCard } else { modelCard }

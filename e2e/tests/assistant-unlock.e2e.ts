@@ -3,6 +3,10 @@
 // largest text size. A simulator install has no StoreKit configuration, so
 // the products may not load: the page must then say so and offer 重试, not
 // spin. (Xcode runs use Supporting/Ledger.storekit and show the prices.)
+//
+// The purchase is switched off in the shipped build for now
+// (LedgerAssistantAccess.purchasesEnabled), so these tests turn it on with
+// LEDGER_TEST_PURCHASES; assistant-open.e2e.ts covers the build as shipped.
 import { execFileSync } from 'node:child_process';
 import { expect } from 'e2e';
 import type { Screen } from 'e2e';
@@ -18,6 +22,7 @@ const shot = (name: string) => {
 };
 
 const LARGE_TEXT = ['-UIPreferredContentSizeCategoryName', 'UICTContentSizeCategoryAccessibilityXXXL'];
+const PURCHASES = { LEDGER_TEST_PURCHASES: '1' };
 const OFF = ['-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'];
 
 test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
@@ -55,7 +60,7 @@ async function expectWholePage(screen: Screen, name: string) {
 test('a locked assistant shows the guide, and it opens the purchase page', async ({ device, screen }) => {
   // The stand-in key stays unused: this build has no built-in model and
   // nothing is bought, so the key cannot run a turn.
-  await openLocal(device, { env: { LEDGER_TEST_AGENT_KEY: 'ui-test-key' }, args: OFF });
+  await openLocal(device, { env: { ...PURCHASES, LEDGER_TEST_AGENT_KEY: 'ui-test-key' }, args: OFF });
   await createEmptyLedger(screen);
   await tapTab(screen, '助手');
 
@@ -78,7 +83,7 @@ test('a locked assistant shows the guide, and it opens the purchase page', async
 });
 
 test('更多 keeps the purchase page in reach, also at the largest text size', async ({ device, screen }) => {
-  await openLocal(device, { args: [...OFF, ...LARGE_TEXT] });
+  await openLocal(device, { env: PURCHASES, args: [...OFF, ...LARGE_TEXT] });
   await createEmptyLedger(screen);
   await tapTab(screen, '更多');
   await expect(screen.getByTestId('more-list')).toBeVisible({ timeout: 15_000 });
@@ -94,7 +99,7 @@ test('更多 keeps the purchase page in reach, also at the largest text size', a
 
 test('a lifetime purchase opens the assistant and shows on 更多', async ({ device, screen }) => {
   await openLocal(device, {
-    env: { LEDGER_TEST_AGENT_KEY: 'ui-test-key', LEDGER_TEST_ASSISTANT_ACCESS: 'lifetime' }, args: OFF,
+    env: { ...PURCHASES, LEDGER_TEST_AGENT_KEY: 'ui-test-key', LEDGER_TEST_ASSISTANT_ACCESS: 'lifetime' }, args: OFF,
   });
   await createEmptyLedger(screen);
   await tapTab(screen, '助手');
