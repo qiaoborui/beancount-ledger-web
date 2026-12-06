@@ -14,8 +14,13 @@ final class LocalLedgerAutomaticSyncSessionTests: XCTestCase {
         // The local widget debounce has its own test. Elsewhere it only stretches
         // how long publication assertions wait on a loaded simulator.
         let previous = LedgerSession.localWidgetPublishDebounceNanoseconds
+        let previousAutoSyncTiming = LedgerSession.localAutoSyncTiming
         LedgerSession.localWidgetPublishDebounceNanoseconds = 50_000_000
-        addTeardownBlock { @MainActor in LedgerSession.localWidgetPublishDebounceNanoseconds = previous }
+        LedgerSession.localAutoSyncTiming.debounce = .milliseconds(30)
+        addTeardownBlock { @MainActor in
+            LedgerSession.localWidgetPublishDebounceNanoseconds = previous
+            LedgerSession.localAutoSyncTiming = previousAutoSyncTiming
+        }
     }
 
     private actor Gate {

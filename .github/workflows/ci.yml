@@ -331,6 +331,9 @@ jobs:
         run: bash .github/scripts/select-xcode.sh
       # The checkout cleans App/LedgerMobile/.build, so SwiftPM builds into a
       # directory beside the workspace and only recompiles what changed.
+      # Compilation runs under the machine-wide build lock (when present),
+      # lowered priority and bounded jobs so the shared Mac stays responsive;
+      # executing the tests runs outside the lock.
       - name: Test portable Swift package
         working-directory: App/LedgerMobile
         run: |
@@ -338,7 +341,14 @@ jobs:
           if [[ "$IOS_CI_CLEAN" == true ]]; then
             rm -rf "$scratch"
           fi
-          swift test --scratch-path "$scratch"
+          build_lock="${MAC_BUILD_LOCK:-$HOME/.local/bin/mac-build-lock}"
+          build_jobs="${IOS_BUILD_JOBS:-6}"
+          if [[ -x "$build_lock" ]]; then
+            "$build_lock" -- nice -n 10 swift build --build-tests --scratch-path "$scratch" -j "$build_jobs"
+          else
+            nice -n 10 swift build --build-tests --scratch-path "$scratch" -j "$build_jobs"
+          fi
+          nice -n 10 swift test --parallel --num-workers "$build_jobs" --skip-build --scratch-path "$scratch"
       # `swift test` builds for macOS, where `canImport(UIKit)` is false, so an
       # iOS-only compile error (SwiftUI `Font`, a missing import) passes there
       # and only fails the IPA build. Cross-compiling for the device SDK catches
@@ -346,9 +356,19 @@ jobs:
       - name: Build for the iOS SDK
         working-directory: App/LedgerMobile
         run: |
-          swift build --scratch-path "$RUNNER_WORKSPACE/ledger-ci-cache/swiftpm" \
-            --triple arm64-apple-ios17.0 \
+          build_lock="${MAC_BUILD_LOCK:-$HOME/.local/bin/mac-build-lock}"
+          build_jobs="${IOS_BUILD_JOBS:-6}"
+          cmd=(
+            nice -n 10 swift build --scratch-path "$RUNNER_WORKSPACE/ledger-ci-cache/swiftpm"
+            -j "$build_jobs"
+            --triple arm64-apple-ios17.0
             --sdk "$(xcrun --sdk iphoneos --show-sdk-path)"
+          )
+          if [[ -x "$build_lock" ]]; then
+            "$build_lock" -- "${cmd[@]}"
+          else
+            "${cmd[@]}"
+          fi
 
   # The Swift package leaves out the app's UI layer, widgets and share
   # extension, so iOS core never compiles them. These jobs build the Xcode

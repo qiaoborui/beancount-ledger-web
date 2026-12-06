@@ -51,13 +51,15 @@ set -euo pipefail
 export USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}"
 
 build_lock="${MAC_BUILD_LOCK:-$HOME/.local/bin/mac-build-lock}"
-# Runs a compile step under the build lock when there is one. A caller that
-# already holds it sets LEDGER_BUILD_LOCKED, and the step runs directly.
+build_jobs="${IOS_BUILD_JOBS:-6}"
+# Runs a compile step under the build lock (when there is one) and lowered CPU
+# priority so the shared Mac stays responsive. A caller that already holds the
+# lock sets LEDGER_BUILD_LOCKED, and the step runs directly.
 locked() {
   if [[ -z "${LEDGER_BUILD_LOCKED:-}" && -x "$build_lock" ]]; then
-    LEDGER_BUILD_LOCKED=1 "$build_lock" -- "$@"
+    LEDGER_BUILD_LOCKED=1 "$build_lock" -- nice -n 10 "$@"
   else
-    "$@"
+    nice -n 10 "$@"
   fi
 }
 
@@ -259,6 +261,7 @@ common=(
   -scheme "$scheme"
   -destination "platform=iOS Simulator,id=$simulator"
   -derivedDataPath "$derived_data"
+  -jobs "$build_jobs"
   CODE_SIGNING_ALLOWED=NO
 )
 
@@ -338,7 +341,8 @@ test_log="$work_dir/test.log"
 if [[ -n "${UI_SCREENSHOT_DIR:-}" ]]; then
   export TEST_RUNNER_UI_SCREENSHOT_DIR="$UI_SCREENSHOT_DIR"
 fi
-xcodebuild test-without-building "${common[@]}" \
+nice -n 10 xcodebuild test-without-building "${common[@]}" \
+  -parallel-testing-enabled NO \
   "${only_args[@]}" \
   ${skip_args[@]+"${skip_args[@]}"} \
   -resultBundlePath "$work_dir/Tests.xcresult" > "$test_log" 2>&1 || true
