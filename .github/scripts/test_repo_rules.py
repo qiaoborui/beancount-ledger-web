@@ -48,6 +48,12 @@ class IOSStringTests(unittest.TestCase):
         self.assertEqual(rules.ui_literals(swift), ["保存", "取消", "账户", "换行\n文本"])
 
 
+class EnvExampleTests(unittest.TestCase):
+    def test_reads_every_env_helper(self):
+        text = 'a := env("A_ONE", "x")\nb := envInt("B_TWO", 3)\nc := os.Getenv("C_THREE")\nd := "NOT_ENV"\n'
+        self.assertEqual(rules.env_vars(text), {"A_ONE", "B_TWO", "C_THREE"})
+
+
 class AppVersionTests(unittest.TestCase):
     def test_reads_both_keys(self):
         text = 'settings:\n  base:\n    CURRENT_PROJECT_VERSION: "61"\n    MARKETING_VERSION: "1.4.2"\n'

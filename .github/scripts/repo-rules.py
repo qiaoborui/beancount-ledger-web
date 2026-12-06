@@ -11,6 +11,8 @@ Each check replaces an instruction an agent had to read and remember:
                 catalog, so `scripts/sync-ios-strings.sh` was run (literals the
                 compiler never extracts are listed in the baseline, which only
                 shrinks)
+  env-examples  an environment variable the server newly reads in config.go is in
+                .env.example and .env.selfhost.example (needs --base)
   app-version   MARKETING_VERSION and CURRENT_PROJECT_VERSION in project.yml
                 are unchanged: a release tag declares the version (needs --base)
 
@@ -31,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Files an agent loads as instructions. Paths they cite must exist.
 INSTRUCTION_FILES = ["AGENTS.md", "docs/agents/README.md", ".agents/skills/ios-release/SKILL.md"]
-AGENTS_MD_BUDGET = 6000  # bytes; grow it only for a rule no check can enforce
+AGENTS_MD_BUDGET = 1000  # bytes; the 2026-12-06 ablation found no longer text earned its context
 
 HANDOFF_DIR = "docs/handoffs"
 HANDOFF_STATUS = re.compile(r"(status|状态)\W{0,6}[^\n]{0,20}?\b(active|blocked|completed)", re.I)
@@ -44,6 +46,10 @@ UI_LITERAL = re.compile(
     r'\b(?:Text|Button|Label|Toggle|Section|Menu|navigationTitle|LocalizedStringKey|String\(localized:)'
     r'\s*\(?\s*"((?:[^"\\]|\\.)*)"')
 CJK = re.compile(r"[一-鿿]")
+
+SERVER_CONFIG = "server/internal/app/config.go"
+ENV_EXAMPLES = (".env.example", ".env.selfhost.example")
+ENV_READ = re.compile(r'\b(?:env[A-Za-z]*|os\.Getenv|os\.LookupEnv)\("([A-Z][A-Z0-9_]+)"')
 
 PROJECT_YML = "App/LedgerMobile/project.yml"
 VERSION_KEYS = ("MARKETING_VERSION", "CURRENT_PROJECT_VERSION")
@@ -149,6 +155,28 @@ def check_ios_strings() -> list[str]:
     return problems
 
 
+def env_vars(text: str) -> set[str]:
+    return set(ENV_READ.findall(text))
+
+
+def check_env_examples(base: str | None) -> list[str]:
+    path = ROOT / SERVER_CONFIG
+    if not base or not path.exists():
+        return []
+    try:
+        before = env_vars(git("show", f"{base}:{SERVER_CONFIG}"))
+    except subprocess.CalledProcessError:
+        before = set()
+    problems = []
+    for name in sorted(env_vars(path.read_text(encoding="utf-8")) - before):
+        for example in ENV_EXAMPLES:
+            target = ROOT / example
+            if target.exists() and name not in target.read_text(encoding="utf-8"):
+                problems.append(f"{example}: the server now reads {name} ({SERVER_CONFIG}); "
+                                "document it here with a safe example value")
+    return problems
+
+
 def version_values(text: str) -> dict[str, str]:
     return {key: m.group(1) for key in VERSION_KEYS
             if (m := re.search(rf"^\s*{key}:\s*\"?([^\"\n]*)\"?", text, re.M))}
@@ -178,6 +206,7 @@ def main(argv: list[str]) -> int:
         "handoffs": check_handoffs,
         "ios-english": check_ios_english,
         "ios-strings": check_ios_strings,
+        "env-examples": lambda: check_env_examples(args.base),
         "app-version": lambda: check_app_version(args.base),
     }
     problems = []
