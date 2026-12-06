@@ -68,18 +68,32 @@ export async function tapMenuItem(item: Locator) {
 }
 
 /**
- * Swipes until `locator` is on screen and wholly above the bottom tab bar: a
- * row half under the bar is visible, but a tap at its centre lands on the bar.
+ * The status bar and a page's navigation bar at the top of the screen, in
+ * points; about the same on every iPhone with a Dynamic Island.
+ */
+const TOP_BARS = 100;
+
+/**
+ * Swipes until `locator` is on screen, wholly above the bottom tab bar and
+ * below the status bar: a row half under either is visible, but a tap at its
+ * centre lands on the bar, and one on the status bar scrolls the page back to
+ * the top. At the largest text sizes rows are tall enough for a swipe to
+ * carry one past the bottom bar and under the top.
  */
 export async function scrollClearOfTabBar(screen: Screen, locator: Locator, tries = 5) {
   const bar = tabBar(screen);
   for (let i = 0; i <= tries; i++) {
+    let down = false;
     if (await locator.isVisible()) {
       const box = (await locator.boundingBox())!;
       const barBox = (await bar.isVisible()) ? await bar.boundingBox() : null;
-      if (!barBox || box.y + box.height <= barBox.y) return;
+      down = box.y < TOP_BARS;
+      if (!down && (!barBox || box.y + box.height <= barBox.y)) return;
     }
-    if (i < tries) await screen.swipe({ from: { x: '90%', y: '70%' }, to: { x: '90%', y: '40%' }, duration: 250 });
+    if (i < tries) {
+      const [from, to] = (down ? ['40%', '60%'] : ['70%', '40%']) as `${number}%`[];
+      await screen.swipe({ from: { x: '90%', y: from }, to: { x: '90%', y: to }, duration: 250 });
+    }
   }
 }
 
