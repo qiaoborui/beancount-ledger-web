@@ -77,6 +77,7 @@ jobs:
       ios_ui: ${{ steps.changes.outputs.ios_ui }}
       ios_runtime: ${{ steps.changes.outputs.ios_runtime }}
       release: ${{ steps.changes.outputs.release }}
+      mac_runner: ${{ steps.mac.outputs.labels }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,6 +85,40 @@ jobs:
 
       - name: Test the area planner
         run: python3 .github/scripts/test_plan_components.py
+
+      # GitHub has no runner priority, so the plan picks the Mac: the
+      # maintainer's own Mac (label ledger-ios-local) whenever it is online,
+      # otherwise any ledger-ios runner. Reading runner status needs a token
+      # with the repository's Administration read permission; without it, or
+      # with the variable MAC_RUNNER_PREFERENCE=any, every Mac qualifies as
+      # before. See docs/ios-ci-runners.md.
+      - name: Pick the Mac runner
+        id: mac
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          PREFERENCE: ${{ vars.MAC_RUNNER_PREFERENCE }}
+        run: |
+          any='["self-hosted","macOS","ARM64","ledger-ios"]'
+          own='["self-hosted","macOS","ARM64","ledger-ios-local"]'
+          labels="$any"
+          if [[ "$PREFERENCE" == "any" ]]; then
+            reason="MAC_RUNNER_PREFERENCE=any"
+          elif [[ -z "$GH_TOKEN" ]]; then
+            reason="RUNNER_STATUS_TOKEN is not set"
+          elif online="$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" \
+              --jq '[.runners[] | select(.status == "online" and any(.labels[]; .name == "ledger-ios-local"))] | length')"; then
+            if (( online > 0 )); then
+              labels="$own"
+              reason="the ledger-ios-local runner is online"
+            else
+              reason="no ledger-ios-local runner is online"
+            fi
+          else
+            reason="reading runner status failed"
+          fi
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+          echo "::notice::Mac jobs run on $labels ($reason)"
+          echo "- Mac runner: \`$labels\` ($reason)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Detect changed areas
         id: changes
@@ -251,7 +286,7 @@ jobs:
     if: ${{ needs.plan.outputs.ios == 'true' }}
     # `swift test` needs a full Xcode; the self-hosted Mac is the only runner
     # with one, and it is the machine the IPA is built on.
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: ${{ fromJSON(needs.plan.outputs.mac_runner) }}
     timeout-minutes: 30
     steps:
       # Self-hosted runners keep the workspace between jobs, so never leave the
@@ -290,7 +325,7 @@ jobs:
     name: iOS app
     needs: plan
     if: ${{ needs.plan.outputs.ios_app == 'true' }}
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: ${{ fromJSON(needs.plan.outputs.mac_runner) }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -325,7 +360,7 @@ jobs:
     name: iOS widgets
     needs: plan
     if: ${{ needs.plan.outputs.ios_widgets == 'true' }}
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: ${{ fromJSON(needs.plan.outputs.mac_runner) }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -364,7 +399,7 @@ jobs:
     name: iOS e2e
     needs: plan
     if: ${{ needs.plan.outputs.ios_e2e == 'true' }}
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: ${{ fromJSON(needs.plan.outputs.mac_runner) }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -419,7 +454,7 @@ jobs:
     name: iOS UI tests
     needs: plan
     if: ${{ needs.plan.outputs.ios_ui == 'true' }}
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: ${{ fromJSON(needs.plan.outputs.mac_runner) }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

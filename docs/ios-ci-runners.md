@@ -6,8 +6,24 @@ and which one is not specified. Control placement with labels instead.
 
 | Label | Jobs | Runners |
 |---|---|---|
-| `ledger-ios` | every iOS job in `ci.yml` | the always-on Mac and any laptop a maintainer switches on |
+| `ledger-ios` | every iOS job in `ci.yml` when the maintainer's Mac is off | the always-on Mac and any laptop a maintainer switches on |
+| `ledger-ios-local` | every iOS job in `ci.yml` while that runner is online | the maintainer's own Mac only |
 | `ledger-ios-release` | the IPA build and the TestFlight upload in `ios-release.yml` | the always-on Mac only |
+
+## Preferring the maintainer's Mac
+
+`ci.yml`'s plan job picks the runner. While a runner labelled
+`ledger-ios-local` is online, every iOS job of that run goes to it (one at a
+time, on its warm cache); otherwise they go to any `ledger-ios` runner. The
+choice appears as a notice and in the plan summary.
+
+- Reading runner status needs the secret `RUNNER_STATUS_TOKEN`: a fine-grained
+  token for this repository with **Administration: read-only** and nothing
+  else. Without it the plan falls back to `ledger-ios`, as before.
+- Set the repository variable `MAC_RUNNER_PREFERENCE=any` to stop preferring
+  the maintainer's Mac without removing the label.
+- The pick happens when the run starts. If the Mac goes offline after that, its
+  queued jobs wait for it: re-run the workflow, which picks again.
 
 Release jobs sign, hold secrets and must not stop halfway, so they never run on a
 laptop that can sleep or be switched off. Do not add `ledger-ios-release` to a
