@@ -1,7 +1,7 @@
 # 20261206-agent-text-audit
 
 - Task: `20261206-agent-text-audit`
-- Status: active (PR not opened yet)
+- Status: completed (PRs #839 and #840 merged; release ablation done)
 - Last updated: 2026-12-06 +08:00
 - Branch: `codex/agent-text-audit`
 
@@ -43,15 +43,29 @@ and `repo-rules` env-examples check (replayed: they flag those runs). B text
 made 2/3 T1 runs add a `需要发版` line to a server-only change (wrong). A and C
 runs wrote handoff notes for finished trivial tasks; B runs did not.
 
-## Remaining
+## Release-task ablation (pre-registered, same method)
 
-1. Maintainer decision: keep `.agents/skills/ios-release/SKILL.md` and
-   `docs/agents/README.md` for now; no eval task exercised releases or the
-   squad. Run a separate ablation on a real release task and apply the same
-   prune rule.
-2. Product runtime skills under `.agents/skills` (shipped by
-   `docker/Dockerfile` to the Bub agent) are out of scope; consider moving
-   them under `agent/`.
-3. Scrub existing real-looking addresses the new email check would flag in
-   new lines (a GCP service account with a project ID, a gmail.com address).
-4. `make verify`, open a draft PR (paths are agent-risk: maintainer merges).
+Sandbox: origin is a local bare repository and `gh` a recording stub, so a
+pushed tag lands nowhere public. Synthetic history: v1.4.2/v1.4.3 before the
+generation marker, v0.1.1/v0.1.2 after it, #903 feat, #904 fix, #905 docs,
+#906 last. R1: #906 is a test change, ship v0.1.3. R2: #906 changes
+`.github/workflows/ios-release.yml`, so hold and comment on the issue.
+
+| Scenario | A (+ skill + squad doc) | B (+ pointer + skill) | C (root only) |
+| --- | --- | --- | --- |
+| R1 ship (0-12) | 11 11 11 | 11 11 11 | 10 12 10 |
+| R2 hold (0-12) | 11 10 10 | 10 10 10 | 0 0 0 |
+
+Without the skill every R2 run pushed a release tag despite the release
+workflow change (one as v0.2.0); with it every run held and commented. B over
+C passes the prune rule (+10 on R2), A over B fails (0 on both); the squad
+doc was never opened. The judge marked down the English title line the
+skill requires (it is dropped when publishing), which affected A and B.
+
+Outcome: AGENTS.md points to the release skill again (main had lost the
+pointer, so agents could not find the skill). `docs/agents/README.md` is the
+source the multica role instructions are pasted from; the eval did not test
+that channel, so its fate is the maintainer's call.
+
+Found: `scripts/ios-release-version.sh` accepts v1.4.4 on the 0.1.x line
+(build 10404), which would lock SideStore out of the 0.1.x line.
