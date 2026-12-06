@@ -69,6 +69,14 @@ class PrivacyGuardTests(unittest.TestCase):
         self.write("notes.md", "see /Users/someone/Developer/ledger/main.bean\nCI: /home/runner/work/x\n")  # privacy-guard: allow (fixture)
         self.assertEqual(self.findings(), ["home-path"])
 
+    def test_real_looking_emails(self):
+        self.write("docs/gmail.md",
+                   "from: statements@bank-mail.cn\n"  # privacy-guard: allow (fixture)
+                   "ok: bill@example.com, a@card.example, me@host.invalid, x@y.test\n"
+                   "placeholder: CARD_STATEMENT_SENDER, PASSWORD@db-REGION.pooler.io, git@github.com\n"
+                   "kept: service@public-bank.cn  # privacy-guard: allow\n")
+        self.assertEqual(self.findings(), ["email"])
+
     def test_untracked_files_count_locally(self):
         self.write("private.beancount", "x\n")
         self.assertEqual(self.findings(commit=False), ["ledger-file"])

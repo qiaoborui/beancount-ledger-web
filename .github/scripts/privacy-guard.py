@@ -39,6 +39,10 @@ ALLOWED_ROOTS = ("examples/",)
 ALLOW_MARK = "privacy-guard: allow"
 CARD = re.compile(r"(?<![0-9.])[0-9]{16,19}(?![0-9])")
 HOME = re.compile(r"/(?:Users|home)/([A-Za-z0-9._-]+)/")
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
+# Reserved or obviously invented domains, and services whose addresses are not personal.
+PLACEHOLDER_DOMAIN = re.compile(r"(^|\.)(example[a-z0-9-]*|test|invalid|localhost)(\.|$)|[A-Z_]")
+PUBLIC_DOMAINS = ("github.com", "noreply.github.com", "users.noreply.github.com", "anthropic.com")
 GENERIC_HOMES = {"runner", "user", "ubuntu", "you", "me", "name", "username", "USER", "example", "xxx"}
 
 
@@ -84,6 +88,11 @@ def line_findings(path: str, number: int, text: str, check_home: bool) -> list[t
         for match in HOME.finditer(text):
             if match.group(1) not in GENERIC_HOMES:
                 found.append((path, number, f"home-path: {match.group()} names a personal machine; use a relative path"))
+        for match in EMAIL.finditer(text):
+            domain = match.group(1)
+            if not PLACEHOLDER_DOMAIN.search(domain) and domain.lower() not in PUBLIC_DOMAINS:
+                found.append((path, number, f"email: {match.group()} is a real-looking address; "
+                              "use an example.com address or a placeholder such as CARD_STATEMENT_SENDER"))
     return found
 
 

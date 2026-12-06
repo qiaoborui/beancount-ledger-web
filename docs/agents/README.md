@@ -61,8 +61,7 @@ instructions are the first paragraph of this file plus the table above.
 > green, enable auto-merge (squash): `gh pr merge N --auto --squash`. Do not
 > enable it for a PR that `.github/scripts/agent-risk.py` flags; tell the
 > maintainer instead. Release only when the maintainer's own message says 发版:
-> follow `.agents/skills/ios-release/SKILL.md` and "Cutting a release" in
-> AGENTS.md (the tag is the version: +PATCH unless the maintainer asks for
+> follow `.agents/skills/ios-release/SKILL.md` (the tag is the version: +PATCH unless the maintainer asks for
 > more; the annotated tag carries the Chinese release notes), tag the current
 > `main` commit and push the tag, then watch `ios-release.yml` and re-run only
 > its failed jobs once if it fails. Report each merged PR and each release to

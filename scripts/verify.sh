@@ -51,6 +51,12 @@ fi
 
 if on repo; then
   run "privacy guard tests" python3 .github/scripts/test_privacy_guard.py
+  run "repository rules tests" python3 .github/scripts/test_repo_rules.py
+  if [[ "${1:-}" == "--all" ]]; then
+    run "repository rules" python3 .github/scripts/repo-rules.py
+  else
+    run "repository rules" python3 .github/scripts/repo-rules.py --base "$base"
+  fi
   if [[ "${1:-}" == "--all" ]]; then
     run "privacy guard" python3 .github/scripts/privacy-guard.py --all
   else
