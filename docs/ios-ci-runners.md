@@ -6,12 +6,26 @@ and which one is not specified. Control placement with labels instead.
 
 | Label | Jobs | Runners |
 |---|---|---|
-| `ledger-ios` | every iOS job in `ci.yml` | the always-on Mac and any laptop a maintainer switches on |
+| `ledger-ios` | every iOS job in `ci.yml` when the maintainer's Mac is off | the always-on Mac and any laptop a maintainer switches on |
+| `ledger-ios-local` | every iOS job in `ci.yml` while that runner is online | the maintainer's own Mac only |
 | `ledger-ios-release` | the IPA build and the TestFlight upload in `ios-release.yml` | the always-on Mac only |
 
-Release jobs sign, hold secrets and must not stop halfway, so they never run on a
-laptop that can sleep or be switched off. Do not add `ledger-ios-release` to a
-laptop.
+## Preferring the maintainer's Mac
+
+`ci.yml` asks the maintainer's Mac first. The `mac_probe` job, a single `echo`,
+waits for the `ledger-ios-local` runner while `mac_pick` watches the run's jobs
+for up to 45 seconds with the workflow's own token. If the probe starts, the
+Mac is online and idle, and every iOS job of the run goes to it, one at a time
+on its warm cache. Otherwise (the Mac is off, asleep or busy) they go to any
+`ledger-ios` runner. The choice appears as a notice and in the job summary. No
+extra token or setting is needed.
+
+- A probe the Mac never picks up stays queued until the Mac comes back (it
+  then runs the `echo`) or the run is cancelled. `Gate` does not wait for it.
+- Set the repository variable `MAC_RUNNER_PREFERENCE=any` to skip the probe
+  and let any `ledger-ios` runner take the jobs.
+- "Re-run failed jobs" keeps the earlier choice. If that Mac is now off,
+  re-run all jobs so the probe runs again.
 
 ## Adding a laptop runner
 

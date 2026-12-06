@@ -135,6 +135,62 @@ jobs:
             jq -r 'to_entries[] | "- \(.key): `\(.value)`"' <<< "$plan_json"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # GitHub has no runner priority, so the iOS jobs prefer the maintainer's Mac
+  # (label ledger-ios-local) by asking it first: a one-step probe job waits for
+  # that runner, and mac_pick watches this run's jobs for up to 45 seconds. A
+  # probe that starts means the Mac is online and idle, and every iOS job of
+  # the run goes to it; otherwise they go to any ledger-ios runner. A probe
+  # left queued (the Mac is off) runs whenever the Mac comes back, or is
+  # cancelled with the run; Gate does not wait for it. The repository variable
+  # MAC_RUNNER_PREFERENCE=any skips the probe. See docs/ios-ci-runners.md.
+  mac_probe:
+    name: Probe the maintainer's Mac
+    needs: plan
+    if: ${{ vars.MAC_RUNNER_PREFERENCE != 'any' && (needs.plan.outputs.ios == 'true' || needs.plan.outputs.ios_app == 'true' || needs.plan.outputs.ios_widgets == 'true' || needs.plan.outputs.ios_e2e == 'true' || needs.plan.outputs.ios_ui == 'true') }}
+    runs-on: [self-hosted, macOS, ARM64, ledger-ios-local]
+    timeout-minutes: 2
+    steps:
+      - run: echo "the maintainer's Mac is online"
+
+  mac_pick:
+    name: Pick the Mac runner
+    needs: plan
+    if: ${{ needs.plan.outputs.ios == 'true' || needs.plan.outputs.ios_app == 'true' || needs.plan.outputs.ios_widgets == 'true' || needs.plan.outputs.ios_e2e == 'true' || needs.plan.outputs.ios_ui == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      labels: ${{ steps.pick.outputs.labels }}
+    steps:
+      - name: Wait for the probe
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFERENCE: ${{ vars.MAC_RUNNER_PREFERENCE }}
+          PROBE: Probe the maintainer's Mac
+        run: |
+          any='["self-hosted","macOS","ARM64","ledger-ios"]'
+          own='["self-hosted","macOS","ARM64","ledger-ios-local"]'
+          labels="$any"
+          reason="the maintainer's Mac did not pick up the probe within 45 seconds"
+          if [[ "$PREFERENCE" == "any" ]]; then
+            reason="MAC_RUNNER_PREFERENCE=any"
+          else
+            for _ in $(seq 1 9); do
+              status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+                --jq '.jobs[] | select(.name == env.PROBE) | .status' || true)"
+              if [[ "$status" == "in_progress" || "$status" == "completed" ]]; then
+                labels="$own"
+                reason="the maintainer's Mac picked up the probe"
+                break
+              fi
+              sleep 5
+            done
+          fi
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+          echo "::notice::Mac jobs run on $labels ($reason)"
+          echo "- Mac runner: \`$labels\` ($reason)" >> "$GITHUB_STEP_SUMMARY"
+
   repo:
     name: Repository guards
     needs: plan
@@ -247,11 +303,11 @@ jobs:
 
   ios:
     name: iOS core
-    needs: plan
+    needs: [plan, mac_pick]
     if: ${{ needs.plan.outputs.ios == 'true' }}
     # `swift test` needs a full Xcode; the self-hosted Mac is the only runner
     # with one, and it is the machine the IPA is built on.
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: ${{ fromJSON(needs.mac_pick.outputs.labels) }}
     timeout-minutes: 30
     steps:
       # Self-hosted runners keep the workspace between jobs, so never leave the
@@ -288,9 +344,9 @@ jobs:
   # behind each other rather than run in parallel.
   ios_app:
     name: iOS app
-    needs: plan
+    needs: [plan, mac_pick]
     if: ${{ needs.plan.outputs.ios_app == 'true' }}
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: ${{ fromJSON(needs.mac_pick.outputs.labels) }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -323,9 +379,9 @@ jobs:
 
   ios_widgets:
     name: iOS widgets
-    needs: plan
+    needs: [plan, mac_pick]
     if: ${{ needs.plan.outputs.ios_widgets == 'true' }}
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: ${{ fromJSON(needs.mac_pick.outputs.labels) }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -362,9 +418,9 @@ jobs:
   # manual runs run every test, or what e2e_only names.
   ios_e2e:
     name: iOS e2e
-    needs: plan
+    needs: [plan, mac_pick]
     if: ${{ needs.plan.outputs.ios_e2e == 'true' }}
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: ${{ fromJSON(needs.mac_pick.outputs.labels) }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -417,9 +473,9 @@ jobs:
 
   ios_ui:
     name: iOS UI tests
-    needs: plan
+    needs: [plan, mac_pick]
     if: ${{ needs.plan.outputs.ios_ui == 'true' }}
-    runs-on: [self-hosted, macOS, ARM64, ledger-ios]
+    runs-on: ${{ fromJSON(needs.mac_pick.outputs.labels) }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
