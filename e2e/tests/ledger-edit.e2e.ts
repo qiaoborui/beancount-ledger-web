@@ -307,6 +307,12 @@ test('import preview edits are kept when the entry reopens', async ({ device, sc
   await replaceText(amount, '368.50');
   await keyboardDone.tap();
   await revealAboveEditorBar(device, screen, tags);
+  // Focus first and let the keyboard settle: the field switches to the ASCII
+  // keyboard and the 跳过 / 保存，下一条 bar rises with it, and typing while
+  // they still move was lost or failed in the engine, each try costing 10-25 s.
+  await tags.tap();
+  await expect.poll(() => device.isKeyboardShown(), { timeout: 5_000 }).toBe(true);
+  await expect(tags).toBeFocused();
   await replaceText(tags, 'learning travel personal');
   await keyboardDone.tap();
   await expect(tags).toHaveValue('learning travel personal');
