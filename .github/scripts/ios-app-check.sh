@@ -46,6 +46,10 @@
 # e2e run would stall the other project's builds and releases for as long.
 set -euo pipefail
 
+# A runner started outside a login shell (a launcher app, launchd) may have no
+# USER, and xcodegen exits with "Couldn't find current username" without it.
+export USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}"
+
 build_lock="${MAC_BUILD_LOCK:-$HOME/.local/bin/mac-build-lock}"
 # Runs a compile step under the build lock when there is one. A caller that
 # already holds it sets LEDGER_BUILD_LOCKED, and the step runs directly.
