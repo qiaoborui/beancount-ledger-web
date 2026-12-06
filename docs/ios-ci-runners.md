@@ -42,3 +42,15 @@ A runner that is off simply leaves its jobs to the other one. Each machine keeps
 its own `ledger-ci-cache` (DerivedData, the LedgerCore and Beancount frameworks),
 so the first job on a laptop builds cold. Keep the same Xcode as the always-on
 Mac, since `select-xcode.sh` picks the newest one installed.
+
+## Slim simulators
+
+Before each iOS job, `.github/scripts/slim-simulator.sh` uses
+[simslim](https://github.com/MobAI-App/simslim) to switch off the simulator's
+background services the app does not need, with the profile in
+`e2e/simulator-profile.json`, so the simulator uses about 0.7 GB instead of 2.5
+GB. Runners need no setup: the script builds the pinned simslim version with
+`go install` into `ledger-ci-cache/tools/` the first time a runner needs it (a
+few seconds), and reuses it after that. To move to a new simslim, change
+`simslim_version` in the script. If the build fails, the job keeps a stock
+simulator and still passes.
