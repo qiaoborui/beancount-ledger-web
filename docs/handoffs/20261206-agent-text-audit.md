@@ -1,7 +1,7 @@
 # 20261206-agent-text-audit
 
 - Task: `20261206-agent-text-audit`
-- Status: active (awaiting maintainer decision on the two on-demand runbooks; PR not opened)
+- Status: active (PR not opened yet)
 - Last updated: 2026-12-06 +08:00
 - Branch: `codex/agent-text-audit`
 
@@ -45,9 +45,10 @@ runs wrote handoff notes for finished trivial tasks; B runs did not.
 
 ## Remaining
 
-1. Maintainer: keep or delete `.agents/skills/ios-release/SKILL.md` and
-   `docs/agents/README.md` (the prune rule fails them, but no eval task
-   exercised releases or the squad).
+1. Maintainer decision: keep `.agents/skills/ios-release/SKILL.md` and
+   `docs/agents/README.md` for now; no eval task exercised releases or the
+   squad. Run a separate ablation on a real release task and apply the same
+   prune rule.
 2. Product runtime skills under `.agents/skills` (shipped by
    `docker/Dockerfile` to the Bub agent) are out of scope; consider moving
    them under `agent/`.
