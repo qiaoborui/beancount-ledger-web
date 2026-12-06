@@ -657,11 +657,12 @@ private struct LedgerAgentArtifactTilePress: ButtonStyle {
     }
 }
 
-/// The artifact's page drawn at half size and clipped to the card's window;
-/// an HTML page, which would need a web view per card, shows its mark.
+/// The artifact's page drawn at half size, blurred, and clipped to the card's
+/// window; an HTML page, which would need a web view per card, shows its mark.
 private struct LedgerAgentArtifactPreview: View {
     let spec: LedgerAgentArtifactSpec?
     private static let scale: CGFloat = 0.5
+    private static let blurRadius: CGFloat = 8
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -673,6 +674,9 @@ private struct LedgerAgentArtifactPreview: View {
                         .frame(width: proxy.size.width / Self.scale, alignment: .topLeading)
                         .scaleEffect(Self.scale, anchor: .topLeading)
                 }
+                // The list is browsed in the open; amounts in the preview stay
+                // unreadable, the layout still recognisable.
+                .blur(radius: Self.blurRadius, opaque: true)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             } else {
