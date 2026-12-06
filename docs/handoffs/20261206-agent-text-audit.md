@@ -63,9 +63,10 @@ doc was never opened. The judge marked down the English title line the
 skill requires (it is dropped when publishing), which affected A and B.
 
 Outcome: AGENTS.md points to the release skill again (main had lost the
-pointer, so agents could not find the skill). `docs/agents/README.md` is the
-source the multica role instructions are pasted from; the eval did not test
-that channel, so its fate is the maintainer's call.
+pointer, so agents could not find the skill). `docs/agents/README.md` stays
+(maintainer decision): it is the source the multica role instructions are
+pasted from, a channel the eval did not test. The maintainer chose not to
+add release guards for now.
 
 Found: `scripts/ios-release-version.sh` accepts v1.4.4 on the 0.1.x line
 (build 10404), which would lock SideStore out of the 0.1.x line.
