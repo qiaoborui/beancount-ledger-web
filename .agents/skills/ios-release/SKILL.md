@@ -13,8 +13,8 @@ alwaysAllow:
 # iOS Release Skill
 
 Use this skill when the maintainer asks to ship the iOS app: 发版, 发个版本, 打 tag 发布,
-release, publish to SideStore. The rules behind it are in the "iOS App Version" section of
-`AGENTS.md`; this file is the step-by-step runbook.
+release, publish to SideStore. This file holds the release rules and the step-by-step runbook;
+`scripts/ios-release-version.sh` enforces the tag and build-number rules.
 
 Pushing a release tag **publishes immediately**: the IPA becomes publicly downloadable and
 every phone with the SideStore source sees the update. Do it only when the maintainer asked
@@ -116,8 +116,8 @@ tag: post the version and the notes in the issue that asked for the release, @ t
 and stop.
 
 **The `main` commit to tag has a green `Gate`.** A pull-request check tested that PR's tree,
-not `main`, so use a `ci.yml` run whose head SHA is the commit. The pre-release manual run from
-Validation in `AGENTS.md` is that run; a green nightly run on `main` counts too:
+not `main`, so use a `ci.yml` run whose head SHA is the commit. The pre-release smoke run below is
+that run; a green nightly run on `main` counts too:
 
 ```bash
 sha="$(git rev-parse origin/main)"
@@ -230,6 +230,10 @@ Read the failing step first: `gh run view <run-id> --log-failed | tail -80`.
   - "build X is not above build Y of V" or "build X of A is not below build Y of the newer B":
     the derived build collides with a listed build (for example a hand-set legacy build).
     Report it instead of retagging blindly.
+- **TestFlight upload failed** (`testflight` job, runs when the variable `TESTFLIGHT_UPLOAD` is
+  `true`): `gh run rerun <run-id> --failed` on the tag's run; no new tag. It signs in the cloud
+  with the `ASC_*` secrets, so a local-signing `errSecInternalComponent` means the job was
+  changed to sign on the runner, whose login keychain is locked.
 - **Cancelled run**: cancelled by hand, or by GitHub when a newer tag's run is queued while this
   one is still pending (the job's concurrency group keeps one pending run). If it stopped before
   Publish, nothing was published; rerun it if its tag is still the newest, otherwise skip the

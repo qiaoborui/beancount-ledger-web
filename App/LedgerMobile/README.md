@@ -399,7 +399,7 @@ when packaging or re-signing; they must receive valid signatures with the app.
 ### Private packaging
 
 Releases are packaged by `.github/workflows/ios-release.yml` when a release tag
-is pushed (see the iOS App Version section of `AGENTS.md`); the same script
+is pushed (see `.agents/skills/ios-release/SKILL.md`); the same script
 also runs on the Mac by hand. HEAD must carry the newest `v<X.Y.Z>` tag: the app
 gets that version and the build number `MAJOR*10000 + MINOR*100 + PATCH`,
 overriding the development values in `project.yml`. The script builds the embedded Go and Beancount frameworks, archives the app, and signs

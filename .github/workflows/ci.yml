@@ -208,6 +208,18 @@ jobs:
         run: python3 .github/scripts/test_privacy_guard.py
       - name: Test the squad's risky-path list
         run: python3 .github/scripts/test_agent_risk.py
+      - name: Test the repository rules
+        run: python3 .github/scripts/test_repo_rules.py
+      - name: Repository rules
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            python3 .github/scripts/repo-rules.py
+          else
+            python3 .github/scripts/repo-rules.py --base "$BASE_SHA"
+          fi
       - name: Private-ledger guard
         env:
           EVENT_NAME: ${{ github.event_name }}
