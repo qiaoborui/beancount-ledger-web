@@ -24,6 +24,7 @@ once.
 | `tests/local-surfaces.e2e.ts` | `TabMenuUITests`, `LocalSyncToolbarUITests`, `LocalOnlySurfaceUITests`, `ImportLayoutUITests` | local sandbox |
 | `tests/local-ledger.e2e.ts` | `LocalLedgerUITests` | local sandbox |
 | `tests/agent-drawer.e2e.ts` | — (IOS-80; no XCUITest class) | local sandbox |
+| `tests/agent-drawer-cold-start.e2e.ts` | — (no XCUITest class) | local sandbox; debug hook `LEDGER_TEST_LAUNCH_REDACTION=<seconds>` hands the history drawer `.privacy` for that long, as SwiftUI can after a cold launch |
 | `tests/agent-write-summary.e2e.ts` | — (no XCUITest class) | local sandbox, stand-in relay |
 | `tests/assistant-unlock.e2e.ts` | — (no XCUITest class) | local sandbox; debug hook `LEDGER_TEST_ASSISTANT_ACCESS=lifetime\|subscribed` unlocks the assistant; `LEDGER_TEST_PURCHASES=1` forces the purchase on |
 | `tests/assistant-entitlement.e2e.ts` | — (no XCUITest class) | local sandbox; `LEDGER_TEST_ASSISTANT_CACHE=lifetime\|subscribed` plays a purchase the device remembers while StoreKit answers nothing: no 试用 or lock after a relaunch |

@@ -42,7 +42,7 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
         let window = UIWindow(windowScene: scene)
         let controller = LedgerAgentDrawerController()
         let probe = Probe()
-        controller.updateDrawer(key: 0, look: .init(active: true, redaction: 0)) { _ in AnyView(Color.gray) }
+        controller.updateDrawer(key: 0, look: .init(active: true, redaction: 0)) { _, _ in AnyView(Color.gray) }
         controller.setPage(AnyView(Page(probe: probe)))
         controller.edgeOpens = true
         window.rootViewController = controller
@@ -76,7 +76,7 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
         var drawn: [Bool] = []
         func hand(active: Bool) {
             let look = LedgerAgentDrawerLook(active: active, redaction: active ? 0 : RedactionReasons.privacy.rawValue)
-            controller.updateDrawer(key: 0, look: look) { _ in
+            controller.updateDrawer(key: 0, look: look) { _, _ in
                 drawn.append(active)
                 return AnyView(Color.gray)
             }

@@ -49,6 +49,9 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
     /// Read here so a change of either updates the controller.
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.redactionReasons) private var redactionReasons
+    #if DEBUG && targetEnvironment(simulator)
+    @ObservedObject private var testRedaction = LedgerAgentTestLaunchRedaction.shared
+    #endif
 
     func makeUIViewController(context: Context) -> LedgerAgentDrawerController {
         let controller = LedgerAgentDrawerController()
@@ -60,7 +63,10 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
         state.controller = controller
         // The drawer's hosting controller starts an environment of its own:
         // hand it this one, with everything the app put in it.
-        let environment = context.environment
+        var environment = context.environment
+        #if DEBUG && targetEnvironment(simulator)
+        if testRedaction.held { environment.redactionReasons.insert(.privacy) }
+        #endif
         controller.pushes = environment.horizontalSizeClass != .regular
         controller.reduceMotion = environment.accessibilityReduceMotion
         controller.edgeOpens = edgeOpens
@@ -76,9 +82,16 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
         // the launch cover), the drawer is drawn privacy-redacted; how it
         // looks is part of what it is drawn from, so it is drawn again once
         // the app is in front.
-        let look = LedgerAgentDrawerLook(active: scenePhase == .active, redaction: redactionReasons.rawValue)
-        controller.updateDrawer(key: drawerKey, look: look) { closings in
-            AnyView(drawer(closings).environment(\.self, environment))
+        let look = LedgerAgentDrawerLook(active: scenePhase == .active, redaction: environment.redactionReasons.rawValue)
+        controller.updateDrawer(key: drawerKey, look: look) { closings, redaction in
+            // Redacted as the drawer's own hosting controller is, not as this
+            // copy says. SwiftUI draws privacy-sensitive content twice, as it
+            // is and redacted, and can update this view from the redacted
+            // pass with the app in front: the copy then carried `.privacy`,
+            // both of the drawer's drawings were redacted, and a drawer
+            // opened then (often right after a cold launch) was a skeleton,
+            // every row a grey block.
+            AnyView(drawer(closings).environment(\.redactionReasons, redaction).environment(\.self, environment))
         }
     }
 
@@ -171,7 +184,7 @@ struct LedgerAgentDrawerLook: Equatable {
 /// it closed, the app came to the front; never for an open or a close.
 @MainActor
 private final class LedgerAgentDrawerFeed: ObservableObject {
-    var make: (Int) -> AnyView = { _ in AnyView(EmptyView()) }
+    var make: (Int, RedactionReasons) -> AnyView = { _, _ in AnyView(EmptyView()) }
     var key: AnyHashable?
     @Published var closings = 0
     @Published var insets = EdgeInsets()
@@ -179,11 +192,35 @@ private final class LedgerAgentDrawerFeed: ObservableObject {
 
 private struct LedgerAgentDrawerHostView: View {
     @ObservedObject var feed: LedgerAgentDrawerFeed
+    /// This hosting controller's own: SwiftUI's, for each of its drawings.
+    @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
-        feed.make(feed.closings).safeAreaPadding(feed.insets)
+        feed.make(feed.closings, redaction).safeAreaPadding(feed.insets)
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+/// `LEDGER_TEST_LAUNCH_REDACTION=<seconds>`: the environment the drawer is
+/// handed carries `.privacy` for that long after the page first shows, as
+/// SwiftUI can hand it with the app in front, so a UI test opens the drawer
+/// while it does.
+@MainActor
+final class LedgerAgentTestLaunchRedaction: ObservableObject {
+    static let shared = LedgerAgentTestLaunchRedaction()
+    @Published private(set) var held: Bool
+
+    private init() {
+        let hold = ProcessInfo.processInfo.environment["LEDGER_TEST_LAUNCH_REDACTION"].flatMap(TimeInterval.init)
+        held = hold != nil
+        guard let hold else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(hold))
+            self?.held = false
+        }
+    }
+}
+#endif
 
 private struct LedgerChromeDrawsOwnBarKey: EnvironmentKey {
     static let defaultValue = false
@@ -396,7 +433,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     /// that is now: when `key` changed, or when `look` changed with the
     /// drawer all the way in. A drawer that is out keeps what it shows (a
     /// search being typed in it) and is drawn again when it closes.
-    func updateDrawer(key: AnyHashable, look: LedgerAgentDrawerLook, make: @escaping (Int) -> AnyView) {
+    func updateDrawer(key: AnyHashable, look: LedgerAgentDrawerLook, make: @escaping (Int, RedactionReasons) -> AnyView) {
         drawerFeed.make = make
         let cameToFront = look.active && latestLook?.active == false
         latestLook = look
