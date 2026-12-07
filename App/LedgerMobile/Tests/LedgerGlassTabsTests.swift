@@ -39,4 +39,37 @@ final class LedgerGlassTabsTests: XCTestCase {
         XCTAssertEqual(first, LedgerGlassTabs.items(bar))
         XCTAssertEqual(first.map(\.title), Self.five.map(\.barTitle))
     }
+
+    func testEachTabOffersItsOwnActionAboveRecordAndSearch() {
+        let bar = model(Self.five)
+        let global: [LedgerTabMenuItem] = [.link(.record), .link(.search)]
+        XCTAssertEqual(bar.menu(.agent), [[.newConversation], global])
+        XCTAssertEqual(bar.menu(.overview), [[.report], global])
+        XCTAssertEqual(bar.menu(.transactions), [[.link(.imports)], global])
+        XCTAssertEqual(bar.menu(.accounts), [global])
+    }
+
+    func testTransactionsLeavesImportToItsOwnTab() {
+        let bar = model([.agent, .transactions, .imports, .settings])
+        XCTAssertEqual(bar.menu(.transactions), [[.link(.record), .link(.search)]])
+    }
+
+    func testMoreListsThePagesNotInTheBar() {
+        let groups = model(Self.five).menu(.settings)
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertEqual(groups.first, [.link(.incomeExpense), .link(.investments), .link(.query), .link(.imports)])
+    }
+
+    func testEveryMenuRowOpensAParsedLinkOrStartsAConversation() throws {
+        let bar = model(Self.five)
+        for destination in Self.five {
+            for item in bar.menu(destination).flatMap({ $0 }) {
+                if let url = item.url {
+                    XCTAssertNotNil(LedgerExternalRoute.parse(url), url.absoluteString)
+                } else {
+                    XCTAssertEqual(item, .newConversation)
+                }
+            }
+        }
+    }
 }

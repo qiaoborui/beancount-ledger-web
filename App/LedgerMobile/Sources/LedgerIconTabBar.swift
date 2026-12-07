@@ -47,26 +47,75 @@ struct LedgerIconTabs<Content: View>: View {
                 .environment(\.ledgerIconTabBar, model)
                 .environment(\.ledgerTabSelected, destination == model.selection)
         }
-        let links = model.shortcuts(destination)
-        guard !links.isEmpty else { return tab }
-        let open = model.open
-        // What a held tab offers: 记一笔 and 搜索, or for 更多 the pages
-        // that are not in the bar.
+        let groups = model.menu(destination)
+        guard !groups.isEmpty else { return tab }
+        let perform = model.perform
+        // What a held tab offers: the page's own actions first, then 记一笔
+        // and 搜索, or for 更多 the pages that are not in the bar.
         return tab.contextMenu {
-            ForEach(links, id: \.self) { link in
-                Button {
-                    open(link.url)
-                } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: link.systemImage)
-                            .font(.system(size: 17, weight: .regular))
-                            .frame(width: 24)
-                        Text(link.title).balancedFont(size: 16)
-                    }
-                    .foregroundStyle(BalancedPalette.ink)
+            ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                if index > 0 {
+                    Divider().padding(.horizontal, 22).padding(.vertical, 4)
                 }
-                .accessibilityIdentifier("ledger-tab-menu-\(link.rawValue)")
+                ForEach(group, id: \.self) { item in
+                    Button {
+                        perform(item)
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: item.systemImage)
+                                .font(.system(size: 17, weight: .regular))
+                                .frame(width: 24)
+                            Text(item.title).balancedFont(size: 16)
+                        }
+                        .foregroundStyle(BalancedPalette.ink)
+                    }
+                    .accessibilityIdentifier("ledger-tab-menu-\(item.identifier)")
+                }
             }
+        }
+    }
+}
+
+/// A row of a held tab's menu.
+enum LedgerTabMenuItem: Hashable {
+    /// A `ledger://` link, as the widget and the icon menu open it.
+    case link(LedgerQuickLink)
+    /// 账本助手's 新对话.
+    case newConversation
+    /// 周报 / 月报 over the current page, the latest week first.
+    case report
+
+    var title: String {
+        switch self {
+        case let .link(link): link.title
+        case .newConversation: String(localized: "新对话")
+        case .report: String(localized: "周报 / 月报")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case let .link(link): link.systemImage
+        case .newConversation: "square.and.pencil"
+        case .report: "doc.text"
+        }
+    }
+
+    /// The row's accessibility identifier, after `ledger-tab-menu-`.
+    var identifier: String {
+        switch self {
+        case let .link(link): link.rawValue
+        case .newConversation: "new-conversation"
+        case .report: "report"
+        }
+    }
+
+    /// The link the row opens; nil for an action the shell runs itself.
+    var url: URL? {
+        switch self {
+        case let .link(link): link.url
+        case .newConversation: nil
+        case .report: URL(string: "ledger://report")!
         }
     }
 }
@@ -113,7 +162,7 @@ enum LedgerGlassTabs {
         model.destinations.map { destination in
             var item = icons[destination] ?? icon(destination)
             icons[destination] = item
-            item.hasMenu = !model.shortcuts(destination).isEmpty
+            item.hasMenu = !model.menu(destination).isEmpty
             return item
         }
     }
@@ -142,19 +191,31 @@ struct LedgerIconTabBarModel: Equatable {
     var destinations: [LedgerDestination]
     var selection: LedgerDestination
     var select: @MainActor (LedgerDestination) -> Void
-    /// Opens a shortcut's `ledger://` link, as the widget and the icon menu do.
-    var open: @MainActor (URL) -> Void = { _ in }
+    /// Runs a row of a held tab's menu. A row selects its tab first
+    /// (`TabsMenu.pick`), so the action lands on that tab's page.
+    var perform: @MainActor (LedgerTabMenuItem) -> Void = { _ in }
 
-    /// What a long press on a tab offers. 更多 lists the pages that are not
-    /// in the bar; every other tab offers 记一笔 and 搜索, the two things
-    /// worth reaching from anywhere.
-    func shortcuts(_ destination: LedgerDestination) -> [LedgerQuickLink] {
+    /// What a long press on a tab offers, in groups a divider separates.
+    /// 更多 lists the pages that are not in the bar. Every other tab offers
+    /// its page's own action, if it has one, above 记一笔 and 搜索, the two
+    /// things worth reaching from anywhere.
+    func menu(_ destination: LedgerDestination) -> [[LedgerTabMenuItem]] {
         if destination == .settings {
-            return LedgerDestination.allCases
+            let pages = LedgerDestination.allCases
                 .filter { !destinations.contains($0) && $0 != .search }
                 .compactMap { LedgerQuickLink(rawValue: $0.rawValue) }
+                .map(LedgerTabMenuItem.link)
+            return pages.isEmpty ? [] : [pages]
         }
-        return [.record, .search]
+        let global: [LedgerTabMenuItem] = [.link(.record), .link(.search)]
+        let own: [LedgerTabMenuItem] = switch destination {
+        case .agent: [.newConversation]
+        case .overview, .incomeExpense: [.report]
+        // Bills come in through 导入; offered here unless it is a tab of its own.
+        case .transactions: destinations.contains(.imports) ? [] : [.link(.imports)]
+        default: []
+        }
+        return own.isEmpty ? [global] : [own, global]
     }
 
     /// What the bar shows. The shell builds a new model, with a new closure,

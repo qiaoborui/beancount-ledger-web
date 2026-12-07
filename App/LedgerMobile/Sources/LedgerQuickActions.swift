@@ -9,11 +9,20 @@ import UIKit
 final class LedgerQuickActionCenter: ObservableObject {
     static let shared = LedgerQuickActionCenter()
 
-    /// The icon menu shows at most four items above the system ones.
+    /// The icon menu shows at most four items above the system ones: these
+    /// three, and 演示模式 last.
     static let menu: [LedgerQuickLink] = [.agent, .record, .search]
 
     /// A link from the icon menu that the app has not opened yet.
     @Published var pending: URL?
+
+    /// 演示模式 from the icon menu, not yet acted on: true to enter, false
+    /// to leave. Handed to the session rather than a link, as entering
+    /// needs no unlock and leaving asks for it itself.
+    @Published var pendingDemo: Bool?
+
+    static let enterDemoType = "com.qiaoborui.ledger.mobile.demo.enter"
+    static let exitDemoType = "com.qiaoborui.ledger.mobile.demo.exit"
 
     /// The launch came from a link to 账本助手 (问助手 on a widget, the icon
     /// menu's item). SwiftUI hands the link itself over only after the first
@@ -27,8 +36,11 @@ final class LedgerQuickActionCenter: ObservableObject {
 
     /// Dynamic rather than Info.plist items, so the titles follow the app's
     /// language from `String(localized:)`.
-    func installShortcutItems() {
-        UIApplication.shared.shortcutItems = Self.menu.map { link in
+    /// `inDemo` swaps 演示模式 for 退出演示模式 while the demo is open, so
+    /// whoever was shown it can leave from the Home Screen too. A build
+    /// without the demo ledger offers neither.
+    func installShortcutItems(inDemo: Bool) {
+        var items = Self.menu.map { link in
             UIApplicationShortcutItem(
                 type: link.shortcutType,
                 localizedTitle: link.title,
@@ -37,12 +49,27 @@ final class LedgerQuickActionCenter: ObservableObject {
                 userInfo: nil
             )
         }
+        if LedgerDemoMode.bundled != nil {
+            items.append(UIApplicationShortcutItem(
+                type: inDemo ? Self.exitDemoType : Self.enterDemoType,
+                localizedTitle: inDemo ? String(localized: "退出演示模式") : String(localized: "演示模式"),
+                localizedSubtitle: inDemo ? nil : String(localized: "用虚构的账本和 AI 记录展示全部功能"),
+                icon: UIApplicationShortcutIcon(systemImageName: "theatermasks"),
+                userInfo: nil
+            ))
+        }
+        UIApplication.shared.shortcutItems = items
     }
 
     @discardableResult
     func handle(_ item: UIApplicationShortcutItem) -> Bool {
-        guard let link = LedgerQuickLink(shortcutType: item.type) else { return false }
-        pending = link.url
+        switch item.type {
+        case Self.enterDemoType: pendingDemo = true
+        case Self.exitDemoType: pendingDemo = false
+        default:
+            guard let link = LedgerQuickLink(shortcutType: item.type) else { return false }
+            pending = link.url
+        }
         return true
     }
 }
