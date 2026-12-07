@@ -784,6 +784,16 @@
         }
       }
     },
+    "%@ 等" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ and more"
+          }
+        }
+      }
+    },
     "%@ 等 %lld 个调用" : {
       "localizations" : {
         "en" : {
@@ -1021,6 +1031,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, %@"
+          }
+        }
+      }
+    },
+    "%@，%lld 次" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@，%2$lld 次"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$lld times"
           }
         }
       }
@@ -8318,6 +8344,16 @@
         }
       }
     },
+    "前面还有 %lld 步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld earlier steps"
+          }
+        }
+      }
+    },
     "剩 %@" : {
       "localizations" : {
         "en" : {
@@ -8918,6 +8954,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deduplication ID"
+          }
+        }
+      }
+    },
+    "参数" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arguments"
           }
         }
       }
@@ -14741,16 +14787,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thought for %lld s"
-          }
-        }
-      }
-    },
-    "思考只显示最新一行，点开看全文；工具调用照常显示。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thinking shows only its latest line; tap to read it all. Tool calls show as usual."
           }
         }
       }
@@ -26255,6 +26291,16 @@
         }
       }
     },
+    "结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Result"
+          }
+        }
+      }
+    },
     "结果 %lld" : {
       "localizations" : {
         "en" : {
@@ -31561,6 +31607,16 @@
         }
       }
     },
+    "进行中只显示最近几步，连续的同类调用合成一行；答完收成一行标题。思考只显示第一行，点开看全文。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While it works, only the latest steps show, with repeated calls of one tool on one line; once it answers, each round folds to its title. Thoughts show their first line; tap to read the rest."
+          }
+        }
+      }
+    },
     "连接" : {
       "localizations" : {
         "en" : {
@@ -32835,6 +32891,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bank statement · PDF / archive · ZIP"
+          }
+        }
+      }
+    },
+    "错误" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error"
           }
         }
       }

@@ -53,6 +53,8 @@ struct LedgerAgentLiveTimeline: View {
     let since: Date
     /// When the stream last sent anything.
     let quietSince: Date
+    /// Where 豆豆 stands at the live edge; nil draws the turn without it.
+    var mascots: LedgerAgentMascotDock? = nil
     /// The page is following the reply.
     var following = false
     /// The tallest the streamed turn has been.
@@ -112,12 +114,14 @@ struct LedgerAgentLiveTimeline: View {
             let slow = context.date.timeIntervalSince(quietSince) >= Self.slowAfter
             // Both hints are laid out and one is shown, so the longer slow
             // hint wrapping cannot grow the page and then shrink it.
-            VStack(alignment: .leading, spacing: 4) {
-                // 豆豆 at the live edge, under what is written so far, as
-                // Claude keeps its mark under a streaming reply: thinking
-                // while the model writes, the magnifier while a tool runs.
-                LedgerMascotView(state: turn.running.isEmpty ? .thinking : .tool, size: 40)
-                    .padding(.leading, -6)
+            // 豆豆 at the start of the hint, at the live edge: thinking while
+            // the model writes, the magnifier while a tool runs.
+            HStack(alignment: .center, spacing: 6) {
+                if let mascots {
+                    LedgerAgentMascotSlot(dock: mascots, place: .live,
+                                          state: turn.running.isEmpty ? .thinking : .tool)
+                        .padding(.leading, -5)
+                }
                 ZStack(alignment: .topLeading) {
                     Text(Self.leaveHint).opacity(slow ? 0 : 1)
                     Text(Self.slowHint).opacity(slow ? 1 : 0)
@@ -164,7 +168,60 @@ struct LedgerAgentRoundView: View, Equatable {
     @State private var toggled = false
     @Environment(\.ledgerAgentFollowPause) private var followPause
 
-    private var collapsed: Bool { (display == .folded) != toggled }
+    @State private var showsEarlier = false
+
+    /// Folded, a round is its title. The standard setting folds a round once
+    /// it is done, so a long look-up leaves the answer near its question.
+    private var collapsed: Bool {
+        let folds = display == .folded || (display == .thoughtsFolded && !isActive)
+        return folds != toggled
+    }
+
+    /// The rail's rows: runs of the same call merged (unless everything is
+    /// to be shown), then only the latest few, the rest behind one row.
+    private var shownItems: [LedgerAgentRailItem] {
+        let full = display == .expanded
+        let items = full ? indices.map(LedgerAgentRailItem.step) : LedgerAgentRailItem.merged(indices, steps: steps)
+        let hidden = items.count - LedgerAgentRailItem.latest
+        guard !full, !showsEarlier, hidden >= 2 else { return items }
+        return [.earlier(hidden)] + items.suffix(LedgerAgentRailItem.latest)
+    }
+
+    private func earlierRow(_ count: Int) -> some View {
+        Button {
+            followPause?.pause()
+            withLedgerAnimation(LedgerMotion.disclose) { showsEarlier = true }
+        } label: {
+            HStack(spacing: LedgerAgentRail.gap) {
+                Image(systemName: "ellipsis").font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(LedgerAgentPalette.meta)
+                    .frame(width: LedgerAgentRail.node, height: LedgerAgentRail.line)
+                    .background(LedgerAgentPalette.page)
+                    .accessibilityHidden(true)
+                HStack(spacing: 4) {
+                    Text("前面还有 \(count) 步").balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(LedgerAgentPalette.meta)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: LedgerAgentRail.line, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("ledger-agent-earlier-steps")
+    }
+
+    /// The distinct glyphs of the round's tools, at most four, in order.
+    private var symbols: [String] {
+        var seen: [String] = []
+        for index in indices {
+            guard let symbol = steps[index].call?.symbol, !seen.contains(symbol) else { continue }
+            seen.append(symbol)
+            if seen.count == 4 { break }
+        }
+        return seen
+    }
 
     private var title: String {
         LedgerAgentRound.title(steps, indices, isActive: isActive,
@@ -172,36 +229,144 @@ struct LedgerAgentRoundView: View, Equatable {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
             Button {
                 followPause?.pause()
                 withLedgerAnimation(LedgerMotion.disclose) { toggled.toggle() }
             } label: {
-                Text(title).balancedFont(size: 15).foregroundStyle(LedgerAgentPalette.meta)
-                    .lineLimit(1).truncationMode(.tail)
-                    // `正在思考…` settling into `思考了 2 秒` crossfades.
-                    .contentTransition(.opacity)
-                    .ledgerAnimation(.easeInOut(duration: 0.25), value: title)
-                    .modifier(LedgerAgentShimmer(active: isActive))
-                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                    .contentShape(Rectangle())
+                HStack(spacing: 6) {
+                    Text(title).balancedFont(size: 15).foregroundStyle(LedgerAgentPalette.meta)
+                        .lineLimit(1).truncationMode(.tail)
+                        // `正在思考…` settling into `思考了 2 秒` crossfades.
+                        .contentTransition(.opacity)
+                        .ledgerAnimation(.easeInOut(duration: 0.25), value: title)
+                        .modifier(LedgerAgentShimmer(active: isActive))
+                    // Folded, the round still says what it looked at: the
+                    // glyphs of the tools it used, overlapped.
+                    if collapsed, !symbols.isEmpty {
+                        HStack(spacing: -4) {
+                            ForEach(symbols, id: \.self) { symbol in
+                                LedgerAgentToolGlyph(symbol: symbol, side: 15)
+                            }
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(title)
             .accessibilityValue(collapsed ? "已收起" : "已展开")
             .accessibilityIdentifier("ledger-agent-process")
-            if !collapsed {
-                ForEach(indices, id: \.self) { index in
-                    Group {
-                        if let call = steps[index].call {
-                            LedgerAgentToolRow(call: call, isRunning: running.contains(index), compact: true)
-                        } else {
-                            LedgerAgentThought(step: steps[index], reveals: reveals, folded: display != .expanded)
+            LedgerAgentFold(open: !collapsed) {
+                // The round's steps hang on one rail, in order: a thought is
+                // a hollow dot, a tool call its glyph, so what it thought and
+                // what it looked up read apart at a glance.
+                // Each step draws its own piece of the rail, so the line moves
+                // with its rows as a step opens, folds or fades in; one line
+                // behind them all animated apart from them and bounced.
+                let items = shownItems
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(items) { item in
+                        Group {
+                            switch item {
+                            case let .step(index):
+                                if let call = steps[index].call {
+                                    LedgerAgentToolRow(call: call, isRunning: running.contains(index))
+                                } else {
+                                    HStack(alignment: .top, spacing: LedgerAgentRail.gap) {
+                                        LedgerAgentRail.dot(active: isActive && index == indices.last)
+                                        LedgerAgentThought(step: steps[index], reveals: reveals,
+                                                           folded: display != .expanded)
+                                    }
+                                }
+                            case let .group(members):
+                                LedgerAgentToolGroupRow(calls: members.compactMap { steps[$0].call },
+                                                        isRunning: members.contains { running.contains($0) })
+                            case let .earlier(count):
+                                earlierRow(count)
+                            }
                         }
+                        .padding(.vertical, 1)
+                        .background(alignment: .topLeading) {
+                            LedgerAgentRail.segment(first: item.id == items.first?.id, last: item.id == items.last?.id)
+                        }
+                        .modifier(LedgerAgentFadeIn(active: reveals))
                     }
-                    .modifier(LedgerAgentFadeIn(active: reveals))
                 }
+                .padding(.top, 6)
             }
+        }
+    }
+}
+
+/// Opens and folds like a drawer: its content stays laid out at full height
+/// and a clip grows or shrinks over it, so nothing crossfades and nothing
+/// below slides through text that is still fading. Folded, it keeps the
+/// height of `folded` (nothing by default) and shows the content's top, or
+/// its bottom when `fromBottom`, which is how a thought keeps its latest line.
+struct LedgerAgentFold<Content: View, Folded: View>: View {
+    let open: Bool
+    var fromBottom = false
+    let folded: Folded
+    let content: Content
+
+    init(open: Bool, fromBottom: Bool = false, @ViewBuilder folded: () -> Folded,
+         @ViewBuilder content: () -> Content) {
+        self.open = open
+        self.fromBottom = fromBottom
+        self.folded = folded()
+        self.content = content()
+    }
+
+    var body: some View {
+        LedgerAgentFoldLayout(progress: open ? 1 : 0, fromBottom: fromBottom) {
+            folded.hidden()
+            content
+        }
+        .clipped()
+        // A folded drawer's content is out of sight, so out of reach too; a
+        // thought's tap to open is on the row around it.
+        .allowsHitTesting(open)
+        .accessibilityHidden(!open)
+    }
+}
+
+extension LedgerAgentFold where Folded == EmptyView {
+    init(open: Bool, @ViewBuilder content: () -> Content) {
+        self.init(open: open, folded: { EmptyView() }, content: content)
+    }
+}
+
+/// The fold's height, animated between the folded size (its first subview,
+/// when it has two) and the content's full height (its last).
+struct LedgerAgentFoldLayout: Layout {
+    var progress: CGFloat
+    var fromBottom: Bool
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.last else { return .zero }
+        let width = proposal.width
+        let full = content.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        let folded = subviews.count > 1 ? subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height : 0
+        let height = folded + (max(full.height, folded) - folded) * min(max(progress, 0), 1)
+        return CGSize(width: width ?? full.width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let content = subviews.last else { return }
+        let full = content.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        let y = fromBottom ? bounds.maxY - full.height : bounds.minY
+        content.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
+                      proposal: ProposedViewSize(width: bounds.width, height: full.height))
+        if subviews.count > 1 {
+            subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
         }
     }
 }
@@ -242,33 +407,42 @@ struct LedgerAgentThought: View {
         let text = step.redacted ? String(localized: "（模型的思考内容已加密）")
             : step.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty {
-            if folded && !open {
-                Button {
-                    followPause?.pause()
-                    withLedgerAnimation(LedgerMotion.disclose) { open = true }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(LedgerAgentRound.lastLine(text)).balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
-                            .lineLimit(1).truncationMode(.tail)
-                            .contentTransition(.opacity)
-                            .ledgerAnimation(.easeInOut(duration: 0.25), value: LedgerAgentRound.lastLine(text))
-                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(LedgerAgentPalette.meta)
+            let full = Text(text).balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
+                .lineSpacing(3)
+                .textSelection(.enabled)
+                .modifier(LedgerAgentRevealText(text: text, active: reveals && !folded))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if folded {
+                // Folded, the whole thought sits under a one-line clip; opened,
+                // the clip grows down and its first line stays put. One text
+                // in both, so opening never crossfades two. While the model
+                // is still writing it, the clip keeps to its latest line.
+                HStack(alignment: .top, spacing: 4) {
+                    LedgerAgentFold(open: open, fromBottom: reveals) {
+                        Text(verbatim: "A").balancedFont(size: 13)
+                    } content: {
+                        full
                     }
-                    .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
-                    .contentShape(Rectangle())
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(LedgerAgentPalette.meta)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                        .frame(height: 17)
+                        .accessibilityHidden(true)
                 }
-                .buttonStyle(.plain)
+                .padding(.vertical, 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    followPause?.pause()
+                    withLedgerAnimation(LedgerMotion.disclose) { open.toggle() }
+                }
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(text)
-                .accessibilityHint("展开思考")
+                .accessibilityHint(open ? "收起思考" : "展开思考")
+                .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("ledger-agent-thinking")
             } else {
-                Text(text).balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
-                    .lineSpacing(3)
-                    .textSelection(.enabled)
-                    .modifier(LedgerAgentRevealText(text: text, active: reveals && !folded))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("ledger-agent-thinking")
+                full.accessibilityIdentifier("ledger-agent-thinking")
             }
         }
     }
@@ -379,98 +553,301 @@ private struct LedgerAgentRevealRenderer: TextRenderer {
     }
 }
 
-/// One tool call in an opened process line: whether it is running, done or
-/// failed, how long it took, and the first lines of what came back (the
-/// error when it failed). Tapped, it adds what it was asked and the result
-/// in full, as far as the call kept it.
-struct LedgerAgentToolRow: View {
-    let call: LedgerAgentToolCall
+/// A row on a round's rail: one step, a run of the same call merged, or the
+/// earlier steps behind one row.
+enum LedgerAgentRailItem: Identifiable, Equatable {
+    case step(Int)
+    case group([Int])
+    case earlier(Int)
+
+    /// How many rows a long round shows before the rest go behind 前面还有.
+    static let latest = 4
+    /// A run this long of one call, none failed, is one row.
+    static let mergesFrom = 3
+
+    var id: String {
+        switch self {
+        case let .step(index): "s\(index)"
+        case let .group(members): "s\(members.first ?? 0)"
+        case .earlier: "earlier"
+        }
+    }
+
+    /// Steps in order, with each run of `mergesFrom` or more calls of one
+    /// tool, none failed, merged. A thought between them breaks the run, and
+    /// so does a failure, which keeps its own row and its red.
+    static func merged(_ indices: [Int], steps: [LedgerAgentStepRecord]) -> [Self] {
+        var items: [Self] = []
+        var run: [Int] = []
+        func flush() {
+            if run.count >= mergesFrom {
+                items.append(.group(run))
+            } else {
+                items.append(contentsOf: run.map(Self.step))
+            }
+            run = []
+        }
+        for index in indices {
+            guard let call = steps[index].call, !call.isError else {
+                flush()
+                items.append(.step(index))
+                continue
+            }
+            if let first = run.first, steps[first].call?.name != call.name { flush() }
+            run.append(index)
+        }
+        flush()
+        return items
+    }
+}
+
+/// A run of one call merged on the rail: 读取文件 × 5, the first one's subject
+/// and 等, their time together. Opened, each call on its own line.
+struct LedgerAgentToolGroupRow: View {
+    let calls: [LedgerAgentToolCall]
     var isRunning = false
-    /// One dim line under a round's title, as FlowDown lists a call: no
-    /// status mark, time or result until it is opened, and only a failure
-    /// or a stop said beside it.
-    var compact = false
     @State private var open = false
     @Environment(\.ledgerAgentFollowPause) private var followPause
 
-    /// Result lines shown before the row is opened.
-    private static let closedLines = 3
+    var body: some View {
+        if let first = calls.first {
+            HStack(alignment: .top, spacing: LedgerAgentRail.gap) {
+                LedgerAgentToolGlyph(symbol: first.symbol,
+                                     tint: isRunning ? LedgerAgentPalette.ink : LedgerAgentPalette.secondary)
+                    .frame(height: LedgerAgentRail.line)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Button {
+                        followPause?.pause()
+                        withLedgerAnimation(LedgerMotion.disclose) { open.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            HStack(spacing: 6) {
+                                (Text(first.label).fontWeight(.semibold).foregroundColor(LedgerAgentPalette.ink)
+                                    + Text(verbatim: " × \(calls.count)").foregroundColor(LedgerAgentPalette.meta))
+                                    .balancedFont(size: 13)
+                                    .lineLimit(1)
+                                    .layoutPriority(1)
+                                if let about = first.detail {
+                                    Text("\(about) 等").balancedMono(size: 11).foregroundStyle(LedgerAgentPalette.meta)
+                                        .lineLimit(1).truncationMode(.middle)
+                                }
+                            }
+                            .modifier(LedgerAgentShimmer(active: isRunning))
+                            Spacer(minLength: 4)
+                            if isRunning {
+                                ProgressView().controlSize(.mini).tint(LedgerAgentPalette.meta)
+                            } else if let total = Self.total(calls) {
+                                Text(total).balancedMono(size: 10.5).foregroundStyle(LedgerAgentPalette.meta.opacity(0.75))
+                            }
+                        }
+                        .frame(minHeight: LedgerAgentRail.line)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(String(localized: "\(first.label)，\(calls.count) 次"))
+                    .accessibilityValue(open ? "已展开" : "已收起")
+                    .accessibilityIdentifier("ledger-agent-tool-group")
+                    LedgerAgentFold(open: open) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            ForEach(Array(calls.enumerated()), id: \.offset) { _, call in
+                                HStack(spacing: 6) {
+                                    Text(call.detail ?? call.label).balancedMono(size: 11)
+                                        .foregroundStyle(LedgerAgentPalette.secondary)
+                                        .lineLimit(1).truncationMode(.middle)
+                                    Spacer(minLength: 4)
+                                    if let time = LedgerAgentToolRow.duration(call) {
+                                        Text(time).balancedMono(size: 10.5)
+                                            .foregroundStyle(LedgerAgentPalette.meta.opacity(0.75))
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.top, 3).padding(.bottom, 4)
+                    }
+                }
+            }
+        }
+    }
+
+    private static func total(_ calls: [LedgerAgentToolCall]) -> String? {
+        let milliseconds = calls.compactMap(\.durationMs).reduce(0, +)
+        guard milliseconds > 0 else { return nil }
+        return LedgerAgentToolRow.duration(milliseconds: milliseconds)
+    }
+}
+
+/// The rail a round's steps hang on: a column for each step's node, the line
+/// through their centres, and the gap to the step.
+enum LedgerAgentRail {
+    /// The node column's width, and a tool glyph's side.
+    static let node: CGFloat = 16
+    /// A step's first line.
+    static let line: CGFloat = 22
+    static let gap: CGFloat = 8
+
+    /// A step's piece of the line: from its node's centre (the first step) or
+    /// its top, to its node's centre (the last step) or its bottom.
+    @ViewBuilder static func segment(first: Bool, last: Bool) -> some View {
+        if !(first && last) {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: first ? 1 + line / 2 : 0)
+                if last {
+                    Rectangle().fill(LedgerAgentPalette.rule).frame(width: 1, height: 1 + line / 2)
+                } else {
+                    Rectangle().fill(LedgerAgentPalette.rule).frame(width: 1).frame(maxHeight: .infinity)
+                }
+            }
+            .frame(width: node)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// A thought's node: a small hollow dot, darker while it is being written.
+    static func dot(active: Bool) -> some View {
+        Circle()
+            .strokeBorder(active ? LedgerAgentPalette.ink : LedgerAgentPalette.edge, lineWidth: 1.2)
+            .background(Circle().fill(LedgerAgentPalette.page))
+            .frame(width: 6, height: 6)
+            .frame(width: node, height: line)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A tool's glyph: its kind's symbol in a small rounded square.
+struct LedgerAgentToolGlyph: View {
+    let symbol: String
+    var side: CGFloat = LedgerAgentRail.node
+    var tint: Color = LedgerAgentPalette.secondary
+    var fill: Color = LedgerAgentPalette.sunken
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: side * 0.53, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: side, height: side)
+            .background(RoundedRectangle(cornerRadius: side * 0.28, style: .continuous).fill(fill))
+            // A ring of page around it, so the rail and its neighbours stop short.
+            .padding(1.5)
+            .background(RoundedRectangle(cornerRadius: side * 0.28 + 1.5, style: .continuous).fill(LedgerAgentPalette.page))
+            .padding(-1.5)
+    }
+}
+
+/// A tool call on a round's rail: its glyph, what it did in the ink, what it
+/// was about in mono, and its state on the right (a spinner, its time, 失败,
+/// 已停止). A failure shows its error's first line at once; a tap opens the
+/// arguments and the start of the result.
+struct LedgerAgentToolRow: View {
+    let call: LedgerAgentToolCall
+    var isRunning = false
+    @State private var open = false
+    @Environment(\.ledgerAgentFollowPause) private var followPause
 
     var body: some View {
         let details = !isRunning && Self.hasDetails(call)
-        VStack(alignment: .leading, spacing: 4) {
-            Button {
-                followPause?.pause()
-                withLedgerAnimation(LedgerMotion.disclose) { open.toggle() }
-            } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        if !compact { status.frame(width: 14) }
-                        Text(call.title).balancedFont(size: compact ? 13 : 13.5)
-                            .foregroundStyle(compact ? LedgerAgentPalette.meta : LedgerAgentPalette.secondary)
-                            .lineLimit(open ? nil : compact ? 1 : 2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if call.interrupted == true {
-                            Text("已停止").balancedMono(size: 11).foregroundStyle(LedgerAgentPalette.meta)
-                        } else if compact, !open {
-                            if call.isError {
-                                Text("失败").balancedMono(size: 11).foregroundStyle(LedgerAgentPalette.expense)
+        let failed = call.isError && call.interrupted != true
+        HStack(alignment: .top, spacing: LedgerAgentRail.gap) {
+            LedgerAgentToolGlyph(symbol: call.symbol,
+                                 tint: failed ? LedgerAgentPalette.expense
+                                     : isRunning ? LedgerAgentPalette.ink : LedgerAgentPalette.secondary,
+                                 fill: failed ? LedgerAgentPalette.expense.opacity(0.14) : LedgerAgentPalette.sunken)
+                .frame(height: LedgerAgentRail.line)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    followPause?.pause()
+                    withLedgerAnimation(LedgerMotion.disclose) { open.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        // A call under way shimmers like 正在思考, its name
+                        // and what it is about together.
+                        HStack(spacing: 6) {
+                            Text(call.label).balancedFont(size: 13, weight: .semibold)
+                                .foregroundStyle(failed ? LedgerAgentPalette.expense : LedgerAgentPalette.ink)
+                                .lineLimit(1)
+                                .layoutPriority(1)
+                            if let about = Self.about(call) {
+                                Text(about).balancedMono(size: 11).foregroundStyle(LedgerAgentPalette.meta)
+                                    .lineLimit(1).truncationMode(.tail)
                             }
-                        } else if let duration = Self.duration(call) {
-                            Text(duration).balancedMono(size: 11).foregroundStyle(LedgerAgentPalette.meta)
-                        } else if call.isError {
-                            Text("失败").balancedMono(size: 11).foregroundStyle(LedgerAgentPalette.expense)
                         }
+                        .modifier(LedgerAgentShimmer(active: isRunning))
+                        Spacer(minLength: 4)
+                        status(failed: failed)
                     }
-                    .frame(minHeight: compact ? 24 : 28)
-                    if !compact, !open, !isRunning, let result = Self.result(call) {
-                        Text(result.text).balancedMono(size: 11)
-                            .foregroundStyle(result.isError ? LedgerAgentPalette.expense : LedgerAgentPalette.meta)
-                            .lineLimit(Self.closedLines)
+                    .frame(minHeight: LedgerAgentRail.line)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!details)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Self.accessibilityLabel(call, isRunning: isRunning))
+                .accessibilityValue(details ? (open ? "已展开" : "已收起") : "")
+                .accessibilityIdentifier("ledger-agent-tools")
+                if failed, let error = Self.nonEmpty(call.errorText) {
+                    LedgerAgentFold(open: !(open && details)) {
+                        Text(error).balancedMono(size: 10.5).foregroundStyle(LedgerAgentPalette.expense)
+                            .lineLimit(1).truncationMode(.tail)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.leading, 22)
+                            .padding(.horizontal, 8).padding(.vertical, 5)
+                            .background(LedgerAgentPalette.expense.opacity(0.08),
+                                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .padding(.top, 5)
                     }
                 }
-                .contentShape(Rectangle())
+                if details {
+                    LedgerAgentFold(open: open) { self.details.padding(.top, 5) }
+                }
             }
-            .buttonStyle(.plain)
-            .disabled(!details)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Self.accessibilityLabel(call, isRunning: isRunning))
-            .accessibilityValue(details ? (open ? "已展开" : "已收起") : "")
-            .accessibilityIdentifier("ledger-agent-tools")
-            if open, details { self.details }
         }
-        .padding(.vertical, compact ? 0 : 6)
     }
 
-    @ViewBuilder private var status: some View {
+    @ViewBuilder private func status(failed: Bool) -> some View {
         if isRunning {
             ProgressView().controlSize(.mini).tint(LedgerAgentPalette.meta)
         } else if call.interrupted == true {
-            Image(systemName: "minus").font(.system(size: 10, weight: .semibold)).foregroundStyle(LedgerAgentPalette.meta)
-        } else if call.isError {
-            Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(LedgerAgentPalette.expense)
-        } else {
-            Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(LedgerAgentPalette.meta)
+            Text("已停止").balancedMono(size: 10.5).foregroundStyle(LedgerAgentPalette.meta)
+        } else if failed {
+            Text("失败").balancedFont(size: 11, weight: .semibold).foregroundStyle(LedgerAgentPalette.expense)
+        } else if let duration = Self.duration(call) {
+            Text(duration).balancedMono(size: 10.5).foregroundStyle(LedgerAgentPalette.meta.opacity(0.75))
         }
+    }
+
+    /// What the call was about, on its line: the range, term or path, else
+    /// the first line of its BQL.
+    private static func about(_ call: LedgerAgentToolCall) -> String? {
+        if let detail = call.detail { return detail }
+        guard let source = nonEmpty(call.source) else { return nil }
+        return source.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let source = call.source ?? call.argumentsText {
-                Text(source).balancedMono(size: 11.5).foregroundStyle(LedgerAgentPalette.secondary)
-                    .textSelection(.enabled)
+                card(title: call.source == nil ? "参数" : "查询", text: source, isError: false)
             }
             if let result = Self.result(call) {
-                Text(result.text).balancedMono(size: 11)
-                    .foregroundStyle(result.isError ? LedgerAgentPalette.expense : LedgerAgentPalette.meta)
-                    .textSelection(.enabled)
+                card(title: result.isError ? "错误" : "结果", text: result.text, isError: result.isError)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, compact ? 0 : 22)
         .padding(.bottom, 4)
+    }
+
+    private func card(title: LocalizedStringKey, text: String, isError: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).balancedFont(size: 10.5, weight: .semibold).foregroundStyle(LedgerAgentPalette.meta)
+            Text(text).balancedMono(size: 11)
+                .foregroundStyle(isError ? LedgerAgentPalette.expense : LedgerAgentPalette.secondary)
+                .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 9).padding(.vertical, 7)
+        .background(isError ? LedgerAgentPalette.expense.opacity(0.08) : LedgerAgentPalette.sunken,
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     /// What came back: the error for a failed call, else the start of the
@@ -485,8 +862,12 @@ struct LedgerAgentToolRow: View {
         call.source != nil || call.argumentsText != nil || nonEmpty(call.preview) != nil || nonEmpty(call.errorText) != nil
     }
 
-    private static func duration(_ call: LedgerAgentToolCall) -> String? {
+    static func duration(_ call: LedgerAgentToolCall) -> String? {
         guard let milliseconds = call.durationMs, milliseconds > 0 else { return nil }
+        return duration(milliseconds: milliseconds)
+    }
+
+    static func duration(milliseconds: Int) -> String {
         if milliseconds < 1000 { return String(localized: "\(milliseconds) 毫秒") }
         let seconds = (Double(milliseconds) / 1000).formatted(.number.precision(.fractionLength(1)))
         return String(localized: "\(seconds) 秒")

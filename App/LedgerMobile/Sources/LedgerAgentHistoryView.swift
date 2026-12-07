@@ -121,7 +121,7 @@ struct LedgerAgentHistoryView: View {
                 .transition(.opacity)
             } else {
                 Text("账本助手")
-                    .font(BalancedReading.font(.regular, size: 24, relativeTo: .title))
+                    .font(BalancedReading.font(.regular, size: 20, relativeTo: .title2))
                     .foregroundStyle(LedgerAgentPalette.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -156,9 +156,9 @@ struct LedgerAgentHistoryView: View {
             .accessibilityIdentifier(searching ? "ledger-agent-history-search-close" : "ledger-agent-new")
         }
         .animation(.easeInOut(duration: 0.18), value: searching)
-        // Claude's sidebar sets its title on the line of the page's round
-        // buttons, a little further out than the rows.
-        .padding(.leading, 18)
+        // The title starts on the rows' line: the glyphs of the places below
+        // and 已置顶 / 最近, so the drawer reads down one edge.
+        .padding(.leading, 24)
         .padding(.trailing, 16)
         .padding(.top, 4)
         .padding(.bottom, 12)

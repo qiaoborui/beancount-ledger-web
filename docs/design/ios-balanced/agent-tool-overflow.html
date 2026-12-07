@@ -1,0 +1,313 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>工具调用太多时</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=Noto+Serif+SC:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: a design memo. The problem (today's rows), two answers side by side,
+   the recommended one in its states (running, failed, opened, folded), the
+   icon set, then the recommendation and the code map. */
+:root {
+  --bg: #F3F0EA; --fg: #14100C; --fg-2: #453E36; --fg-3: #6F675A; --line: rgba(20,16,12,.13);
+  --pick: #0D5346; --chip: rgba(20,16,12,.06); --tile: #FBFAF8;
+  --serif: "Source Serif 4", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --sans: -apple-system, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Noto Sans SC", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E0D0C; --fg: #F6F3EE; --fg-2: #C4BCB0; --fg-3: #9A9086; --line: rgba(246,243,238,.13);
+  --pick: #4FBFAB; --chip: rgba(246,243,238,.08); --tile: #1B1918; color-scheme: dark; } }
+.sch { --p-page:#FBFAF8; --p-sunken:#F1EFE9; --p-ink:#14100C; --p-sec:#453E36; --p-meta:#6F675A; --p-faint:#A39B8E; --p-rule:#E2DED4; --p-card:#FFFFFF; --p-out:#96401F; --p-err:#B3261E; --p-tool:#EDE9E1; --p-bezel:#1d1a17;
+  --p-glass: rgba(251,250,248,.72); --p-glass-edge: rgba(255,255,255,.85); --p-glass-hi: rgba(255,255,255,.9); --p-shadow: 0 8px 22px -10px rgba(20,16,12,.32), 0 1px 2px rgba(20,16,12,.08); }
+.sch.dk { --p-page:#121110; --p-sunken:#1B1918; --p-ink:#F6F3EE; --p-sec:#C4BCB0; --p-meta:#9A9086; --p-faint:#6B635A; --p-rule:#2B2825; --p-card:#1B1918; --p-out:#CF7A52; --p-err:#F2867D; --p-tool:#262321; --p-bezel:#2e2b28;
+  --p-glass: rgba(43,40,37,.66); --p-glass-edge: rgba(255,255,255,.14); --p-glass-hi: rgba(255,255,255,.12); --p-shadow: 0 10px 26px -10px rgba(0,0,0,.7); }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.6; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 80px; }
+main { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(30px, 5vw, 44px); line-height: 1.15; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-family: var(--serif); font-weight: 500; font-size: 26px; margin: 0 0 6px; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+p { margin: 0; }
+.lede { max-width: 70ch; color: var(--fg-2); font-size: 16px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--fg-3); font-weight: 600; margin-bottom: 8px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 99px; background: var(--chip); color: var(--fg-2); vertical-align: middle; margin-left: 8px; font-family: var(--sans); }
+.tag.rec { background: color-mix(in srgb, var(--pick) 16%, transparent); color: var(--pick); }
+code { font-family: var(--mono); font-size: .86em; background: var(--chip); padding: 1px 5px; border-radius: 5px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; font-size: 13px; color: var(--fg-3); }
+.toolbar button { font: inherit; font-size: 13px; color: var(--fg); background: var(--chip); border: 0; border-radius: 99px; padding: 5px 12px; cursor: pointer; }
+.toolbar button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.toolbar button:focus-visible { outline: 2px solid var(--pick); outline-offset: 2px; }
+
+.row { display: flex; gap: 28px; flex-wrap: wrap; justify-content: center; margin-top: 22px; }
+.cell { width: 290px; display: flex; flex-direction: column; gap: 12px; }
+.cap { font-size: 13.5px; color: var(--fg-2); line-height: 1.55; }
+.cap b { color: var(--fg); font-weight: 600; display: block; font-size: 15px; margin-bottom: 2px; }
+
+/* phone */
+.phone { position: relative; width: 290px; height: 620px; border-radius: 46px; background: var(--p-page); color: var(--p-ink);
+  border: 7px solid var(--p-bezel); overflow: hidden; font-family: var(--sans); font-size: 13px; line-height: 1.45; box-shadow: 0 20px 40px -24px rgba(0,0,0,.45); }
+.status { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0 30px; font-size: 12px; font-weight: 600; z-index: 9; background: var(--p-page); }
+.status i { width: 74px; height: 21px; border-radius: 12px; background: #000; position: absolute; left: 50%; top: 9px; transform: translateX(-50%); }
+.topbar { position: absolute; top: 42px; left: 12px; right: 12px; height: 36px; display: flex; justify-content: space-between; align-items: center; z-index: 8; }
+.cbtn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--p-glass); border: .5px solid var(--p-glass-edge); box-shadow: inset 0 1px 0 var(--p-glass-hi), var(--p-shadow); }
+.ttl { font-size: 12.5px; font-weight: 600; }
+svg.i { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.scroll { position: absolute; top: 86px; left: 0; right: 0; bottom: 70px; padding: 0 15px; overflow: hidden; display: flex; flex-direction: column; gap: 11px; }
+.composer { position: absolute; left: 10px; right: 10px; bottom: 20px; height: 40px; border-radius: 20px; display: flex; align-items: center; padding: 0 5px 0 14px; color: var(--p-meta); font-size: 11.5px;
+  background: var(--p-glass); border: .5px solid var(--p-glass-edge); box-shadow: inset 0 1px 0 var(--p-glass-hi), var(--p-shadow); z-index: 6; }
+.composer span { flex: 1; }
+.composer .send { width: 30px; height: 30px; border-radius: 50%; background: var(--p-ink); display: grid; place-items: center; color: var(--p-page); }
+.composer .send i { width: 9px; height: 9px; border-radius: 2px; background: var(--p-page); display: block; }
+.homebar { position: absolute; left: 50%; bottom: 6px; width: 96px; height: 4px; border-radius: 3px; background: var(--p-ink); opacity: .8; transform: translateX(-50%); z-index: 9; }
+.fade { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; z-index: 5; background: linear-gradient(to bottom, color-mix(in srgb, var(--p-page) 0%, transparent), var(--p-page) 45%); }
+
+.q { align-self: flex-end; background: var(--p-sunken); border-radius: 16px; padding: 7px 11px; max-width: 82%; font-size: 12px; }
+.a { font-family: var(--serif); font-size: 12.5px; line-height: 1.6; color: var(--p-ink); }
+.a .num { font-family: var(--sans); font-variant-numeric: tabular-nums; font-weight: 600; }
+.acts { display: flex; align-items: center; gap: 14px; color: var(--p-meta); margin-left: -2px; }
+.acts .m { width: 22px; height: 22px; margin-right: -6px; }
+.meta { font-size: 10.5px; color: var(--p-meta); }
+
+/* round title */
+.rt { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--p-meta); }
+.rt svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2; }
+.shim { background: linear-gradient(90deg, var(--p-meta) 30%, var(--p-ink) 50%, var(--p-meta) 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shim 1.8s linear infinite; }
+@keyframes shim { from { background-position: 120% 0 } to { background-position: -120% 0 } }
+
+/* today */
+.old { display: flex; flex-direction: column; gap: 4px; }
+.old div { font-size: 11px; color: var(--p-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* shared: a tool's glyph */
+.tg { width: 20px; height: 20px; border-radius: 6px; background: var(--p-tool); display: grid; place-items: center; color: var(--p-sec); flex: none; }
+.tg svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tg.err { background: color-mix(in srgb, var(--p-err) 14%, transparent); color: var(--p-err); }
+.tg.run { color: var(--p-ink); }
+.tn { font-size: 11.5px; font-weight: 600; color: var(--p-ink); white-space: nowrap; }
+.ta { font-family: var(--mono); font-size: 10px; color: var(--p-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.ts { font-family: var(--mono); font-size: 9.5px; color: var(--p-faint); white-space: nowrap; flex: none; }
+.ts.err { color: var(--p-err); font-family: var(--sans); font-weight: 600; }
+.spin { width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid var(--p-rule); border-top-color: var(--p-ink); animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.thought { font-size: 11px; line-height: 1.55; color: var(--p-meta); }
+.thought.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* A: calls in a card, thoughts as quotes */
+.A { display: flex; flex-direction: column; gap: 7px; }
+.A .quote { border-left: 2px solid var(--p-rule); padding-left: 9px; }
+.A .card { background: var(--p-card); border: .5px solid var(--p-rule); border-radius: 13px; overflow: hidden; }
+.A .call { display: flex; align-items: center; gap: 7px; padding: 6px 9px; min-width: 0; }
+.A .call + .call { border-top: .5px solid var(--p-rule); }
+
+/* B: one rail, thoughts as dots, calls as glyphs */
+.B { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.B::before { content: ""; position: absolute; left: 9.5px; top: 10px; bottom: 10px; width: 1px; background: var(--p-rule); }
+.B .st { position: relative; display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 3px 0; }
+.B .node { width: 20px; display: grid; place-items: center; flex: none; padding-top: 0; z-index: 1; }
+.B .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--p-page); border: 1.4px solid var(--p-faint); margin-top: 5px; }
+.B .dot.run { border-color: var(--p-ink); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.35); } }
+.B .body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.B .line { display: flex; align-items: center; gap: 6px; min-height: 20px; min-width: 0; }
+.B .tg { box-shadow: 0 0 0 3px var(--p-page); }
+.B .detail { background: var(--p-sunken); border-radius: 9px; padding: 7px 9px; font-family: var(--mono); font-size: 9.5px; line-height: 1.55; color: var(--p-sec); white-space: pre-wrap; word-break: break-all; }
+.B .detail b { display: block; font-family: var(--sans); font-size: 9.5px; color: var(--p-meta); font-weight: 600; margin-bottom: 2px; }
+.B .detail.err { color: var(--p-err); background: color-mix(in srgb, var(--p-err) 8%, var(--p-page)); }
+.B .group { font-size: 10.5px; color: var(--p-meta); display: flex; align-items: center; gap: 4px; min-height: 20px; }
+.stack { display: inline-flex; }
+.stack .tg { width: 18px; height: 18px; border-radius: 5px; box-shadow: 0 0 0 2px var(--p-page); }
+.stack .tg + .tg { margin-left: -5px; }
+.stack .tg svg { width: 10px; height: 10px; }
+.live { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--p-meta); }
+.live .m { width: 24px; height: 24px; margin-left: -3px; }
+
+/* icon set */
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 20px; }
+.ic { background: var(--tile); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ic .tg { width: 30px; height: 30px; border-radius: 9px; }
+.ic .tg svg { width: 17px; height: 17px; }
+.ic b { font-size: 13px; display: block; }
+.ic span { font-size: 11.5px; color: var(--fg-3); line-height: 1.35; display: block; overflow-wrap: anywhere; }
+.ic > div { min-width: 0; }
+
+.spec { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 22px; }
+.spec div { background: var(--tile); border-radius: 18px; padding: 12px 14px; min-width: 0; }
+.spec b { display: block; font-size: 13.5px; margin-bottom: 2px; }
+.spec span { font-size: 13px; color: var(--fg-2); }
+.verdict { border-top: 2px solid var(--fg); padding-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 34px; }
+.verdict > div { min-width: 0; }
+.verdict p { color: var(--fg-2); font-size: 14.5px; }
+.verdict p + p { margin-top: 8px; }
+.tblwrap { overflow-x: auto; margin-top: 14px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 13.5px; }
+th { text-align: left; font-weight: 600; font-size: 12px; color: var(--fg-3); padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
+td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--fg-2); }
+td:first-child { color: var(--fg); width: 27%; }
+@media (prefers-reduced-motion: reduce) { .shim, .spin, .dot.run { animation: none !important; } .shim { color: var(--p-meta); } }
+/* as built: 16pt glyphs, a 16pt node column */
+.B::before { display: none; }
+.B .node, .B .tg { width: 16px; }
+.B .tg { height: 16px; border-radius: 4.5px; }
+.B .tg svg { width: 9px; height: 9px; }
+.B .st { position: relative; }
+.B .st:not(:last-child)::after { content: ""; position: absolute; left: 7.5px; top: 12px; bottom: -12px; width: 1px; background: var(--p-rule); z-index: 0; }
+.B .node { position: relative; z-index: 1; }
+.B .more { font-size: 11px; color: var(--p-meta); display: flex; align-items: center; gap: 4px; }
+.B .more svg { width: 9px; height: 9px; stroke: currentColor; fill: none; stroke-width: 2; flex: none; }
+.B .more { white-space: nowrap; }
+.B .more b { font-weight: 600; color: var(--p-sec); }
+.B .ell { width: 16px; height: 16px; display: grid; place-items: center; color: var(--p-faint); font-size: 10px; letter-spacing: -.5px; background: var(--p-page); }
+.B .sub { margin-top: 2px; display: flex; flex-direction: column; gap: 1px; }
+.B .sub div { font-family: var(--mono); font-size: 9.5px; color: var(--p-meta); display: flex; justify-content: space-between; }
+.hl { outline: 1.5px dashed color-mix(in srgb, var(--pick) 70%, transparent); outline-offset: 2px; border-radius: 6px; }
+.thought .chev { display: inline-block; margin-left: 3px; opacity: .8; }
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">账本助手 · 设计稿</div>
+    <h1>工具调用太多时，不刷屏</h1>
+    <p class="lede">一轮查账十几次的时候，现在每一步都一直挂在屏幕上，回答被推出好几屏。这里给三种收法：只露最近几步（A）、把连着的同类调用合成一行（B），以及两者一起用。下面的内容都是虚构的。</p>
+    <div class="toolbar" role="group" aria-label="外观">
+      <button type="button" data-dk="0" aria-pressed="true">日间</button>
+      <button type="button" data-dk="1" aria-pressed="false">夜间</button>
+    </div>
+  </header>
+
+  <section>
+    <div class="eyebrow">进行中</div>
+    <h2>它在查的时候</h2>
+    <div class="row" id="live"></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">答完以后</div>
+    <h2>回答出来之后</h2>
+    <div class="row" id="done"></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">规则</div>
+    <h2>推荐 A + B<span class="tag rec">推荐</span></h2>
+    <div class="spec">
+      <div><b>进行中只露最近 4 步</b><span>更早的步骤收成线顶上的一行“前面还有 N 步”，点开全部列出。少于 6 步时不收，免得为藏一两步多出一行。</span></div>
+      <div><b>答完自动收起</b><span>标准模式下，一轮答完就收成标题“思考了 9 秒 · 查了 12 次账”，后面叠着用过的工具图标，回答直接接在下面。点标题展开，展开后同样先露最近 4 步。</span></div>
+      <div><b>连着 3 次以上的同类调用合成一行</b><span>比如连读 5 个文件，合成“读取文件 × 5”，参数位置写第一个和“等”，用时是总和；点开列出每个文件和各自用时。中间夹了思考就不合。</span></div>
+      <div><b>设置照旧</b><span>“全部展开”的人不收也不合并，什么都看得到；“全部收起”照旧只有标题。只改默认的“收起思考”这一档。</span></div>
+    </div>
+  </section>
+</main>
+
+<script src="mascot/mascots.js"></script>
+<script>
+(function () {
+  let DARK = false;
+  const P = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
+  const G = {
+    summary: P('<path d="M5 19V11M12 19V5M19 19v-6"/>'),
+    search: P('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'),
+    bql: P('<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>'),
+    file: P('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>'),
+    check: P('<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="m9 12 2 2 4-4"/>'),
+  };
+  const mascot = (state, px) => Mascot.svg('bean', { state, px, dark: DARK, anim: true, small: px < 30 && state !== 'success' });
+  const tg = (k) => `<span class="tg">${G[k]}</span>`;
+  const phone = inner => `<div class="phone sch${DARK ? ' dk' : ''}">
+    <div class="status"><span>9:41</span><i></i><span>●●● ▮</span></div>
+    <div class="topbar"><div class="cbtn"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M9 5v14"/></svg></div><div class="ttl">秋季三个月的花销</div><div class="cbtn"><svg class="i" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></div></div>
+    <div class="scroll">${inner}</div><div class="fade"></div>
+    <div class="composer"><span>问问账本…</span><div class="send"><i></i></div></div><div class="homebar"></div></div>`;
+  const cell = (ph, cap) => `<div class="cell">${ph}<p class="cap">${cap}</p></div>`;
+  const chev = open => `<svg viewBox="0 0 10 10" style="transform:rotate(${open ? 0 : -90}deg)"><path d="M2 3.5 5 6.5 8 3.5"/></svg>`;
+  const TITLE = (t, open, live, icons) => `<div class="rt"><span class="${live ? 'shim' : ''}">${t}</span>${icons ? `<span class="stack" style="margin-left:4px">${icons.map(tg).join('')}</span>` : ''}${chev(open)}</div>`;
+  const Q = '<div class="q">九到十一月一共花了多少？</div>';
+  const ANSWER = `<div class="a">九到十一月一共支出 <span class="num">18,240.50</span> 元，十月最多，主要是一笔 4,800 元的机票。餐饮三个月都在 2,100 元上下。</div>
+    <div class="meta">12 次查账 · 31.6 秒</div>
+    <div class="acts"><span class="m">${mascot('idle', 22)}</span>${['M8 4h10v13H8zM5 7v13h10', 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5', 'M12 3v12M7 8l5-5 5 5M5 14v6h14v-6'].map(d => `<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="${d}"/></svg>`).join('')}</div>`;
+
+  const T = x => ({ t: 'thought', x });
+  const C = (k, n, a, s) => ({ t: 'call', k, n, a, s });
+  const STEPS = [
+    T('先看三个月的汇总，再找出大额的几笔。'),
+    C('summary', '汇总', '09-01 至 12-01', '0.2 秒'),
+    T('账本按月分文件，逐个读一下确认没有漏记。'),
+    C('file', '列出文件', '**/*.bean', '0.1 秒'),
+    C('file', '读取文件', 'main.bean', '0.1 秒'),
+    C('file', '读取文件', '2026/09.bean', '0.1 秒'),
+    C('file', '读取文件', '2026/10.bean', '0.1 秒'),
+    C('file', '读取文件', '2026/11.bean', '0.1 秒'),
+    C('file', '读取文件', 'imports/alipay.yaml', '0.1 秒'),
+    T('十月偏高，搜一下大额支出。'),
+    C('search', '搜索流水', '> 1000 CNY', '0.3 秒'),
+    C('search', '搜索流水', '机票', '0.2 秒'),
+    C('bql', 'BQL 查询', 'SELECT month, sum(position)…', '0.4 秒'),
+    C('check', '校验账本', 'bean check', '0.6 秒'),
+    T('数字对上了，整理回答。'),
+  ];
+  const step = (s, o = {}) => {
+    if (s.t === 'more') return `<div class="st${o.hl ? '' : ''}"><span class="node"><span class="ell">•••</span></span><div class="body"><div class="line more ${o.hl ? 'hl' : ''}">前面还有 <b>${s.n}</b> 步 ${chev(false)}</div></div></div>`;
+    if (s.t === 'thought') return `<div class="st"><span class="node"><span class="dot${o.run ? ' run' : ''}"></span></span><div class="body"><div class="thought one">${o.run ? `<span class="shim">${s.x}</span>` : s.x}</div></div></div>`;
+    const state = o.run ? '<span class="spin"></span>' : `<span class="ts">${s.s}</span>`;
+    const name = s.count ? `${s.n} <span style="font-weight:500;color:var(--p-meta)">× ${s.count}</span>` : s.n;
+    const line = `<span class="tn">${name}</span><span class="ta">${s.a}</span>`;
+    return `<div class="st"><span class="node">${tg(s.k)}</span><div class="body"><div class="line ${o.hl ? 'hl' : ''}">${o.run ? `<span class="shim" style="display:flex;gap:6px;min-width:0">${line}</span>` : line}${state}</div>${o.sub || ''}</div></div>`;
+  };
+  const rail = (list, opts = {}) => `<div class="B">${list.map((s, i) => step(s, opts[i] || {})).join('')}</div>`;
+  // B: three or more same calls in a row become one
+  const merge = list => {
+    const out = [];
+    for (let i = 0; i < list.length;) {
+      let j = i;
+      while (j < list.length && list[j].t === 'call' && list[i].t === 'call' && list[j].n === list[i].n) j++;
+      if (j - i >= 3) {
+        const run = list.slice(i, j);
+        const ms = run.reduce((a, s) => a + parseFloat(s.s), 0);
+        out.push({ ...run[0], a: run[0].a + ' 等', s: ms.toFixed(1) + ' 秒', count: run.length, run });
+        i = j;
+      } else { out.push(list[i]); i++; }
+    }
+    return out;
+  };
+  const tail = (list, n = 4) => list.length - n >= 2 ? [{ t: 'more', n: list.length - n }, ...list.slice(-n)] : list;
+  const live = STEPS.slice(0, 13);
+  const runOpt = list => ({ [list.length - 1]: { run: true } });
+  const footer = `<div class="live"><span class="m">${mascot('tool', 24)}</span>可以离开这一页或切到后台，答完会通知你</div>`;
+
+  function draw() {
+    const now = live;
+    const a = tail(live);
+    const b = merge(live);
+    const ab = tail(merge(live));
+    document.getElementById('live').innerHTML =
+      cell(phone(Q + TITLE('正在查账…', true, true) + rail(now, runOpt(now)) + footer),
+        '<b>现在</b>十三步全挂着，一屏装不下，最新那步要往下找。') +
+      cell(phone(Q + TITLE('正在查账…', true, true) + rail(a, { ...runOpt(a), 0: { hl: true } }) + footer),
+        '<b>A · 只露最近 4 步</b>更早的收成一行“前面还有 9 步”，屏幕上永远是它正在做的那几步。') +
+      cell(phone(Q + TITLE('正在查账…', true, true) + rail(b, { ...runOpt(b), 4: { hl: true } }) + footer),
+        '<b>B · 同类合并</b>连读 5 个文件合成“读取文件 × 5”。短了一截，但查得多时还是会长。') +
+      cell(phone(Q + TITLE('正在查账…', true, true) + rail(ab, { ...runOpt(ab), 0: { hl: true } }) + footer),
+        '<b>A + B<span class="tag rec">推荐</span></b>先合并再只露最近 4 步：“前面还有”藏的是合并后的步数，点开也不长。');
+    const all = merge(STEPS);
+    const opened = all.map(s => s.count ? { ...s, open: true } : s);
+    const subOf = s => `<div class="sub">${s.run.map(r => `<div><span>${r.a}</span><span>${r.s}</span></div>`).join('')}</div>`;
+    const openOpts = {}; opened.forEach((s, i) => { if (s.count) openOpts[i] = { sub: subOf(s), hl: true }; });
+    document.getElementById('done').innerHTML =
+      cell(phone(Q + TITLE('思考了 9 秒 · 查了 12 次账', false, false, ['summary', 'file', 'search', 'bql']) + ANSWER),
+        '<b>答完自动收起</b>只剩一行标题和叠着的工具图标，回答紧跟在下面。') +
+      cell(phone(Q + TITLE('思考了 9 秒 · 查了 12 次账', true) + rail(tail(all), { 0: { hl: true } }) + ANSWER),
+        '<b>点标题展开</b>先露最近 4 步，顶上一行“前面还有 N 步”。') +
+      cell(phone(Q + TITLE('思考了 9 秒 · 查了 12 次账', true) + rail(opened, openOpts) + ANSWER),
+        '<b>点“前面还有”</b>全部列出；合并的那行点开，逐个列出文件和各自用时。');
+  }
+  document.querySelectorAll('[data-dk]').forEach(btn => btn.onclick = () => {
+    DARK = btn.dataset.dk === '1';
+    document.querySelectorAll('[data-dk]').forEach(x => x.setAttribute('aria-pressed', x === btn));
+    draw();
+  });
+  draw();
+})();
+</script>

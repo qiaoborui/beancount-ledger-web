@@ -1,0 +1,345 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>思考与工具调用</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=Noto+Serif+SC:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: a design memo. The problem (today's rows), two answers side by side,
+   the recommended one in its states (running, failed, opened, folded), the
+   icon set, then the recommendation and the code map. */
+:root {
+  --bg: #F3F0EA; --fg: #14100C; --fg-2: #453E36; --fg-3: #6F675A; --line: rgba(20,16,12,.13);
+  --pick: #0D5346; --chip: rgba(20,16,12,.06); --tile: #FBFAF8;
+  --serif: "Source Serif 4", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --sans: -apple-system, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Noto Sans SC", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E0D0C; --fg: #F6F3EE; --fg-2: #C4BCB0; --fg-3: #9A9086; --line: rgba(246,243,238,.13);
+  --pick: #4FBFAB; --chip: rgba(246,243,238,.08); --tile: #1B1918; color-scheme: dark; } }
+.sch { --p-page:#FBFAF8; --p-sunken:#F1EFE9; --p-ink:#14100C; --p-sec:#453E36; --p-meta:#6F675A; --p-faint:#A39B8E; --p-rule:#E2DED4; --p-card:#FFFFFF; --p-out:#96401F; --p-err:#B3261E; --p-tool:#EDE9E1; --p-bezel:#1d1a17;
+  --p-glass: rgba(251,250,248,.72); --p-glass-edge: rgba(255,255,255,.85); --p-glass-hi: rgba(255,255,255,.9); --p-shadow: 0 8px 22px -10px rgba(20,16,12,.32), 0 1px 2px rgba(20,16,12,.08); }
+.sch.dk { --p-page:#121110; --p-sunken:#1B1918; --p-ink:#F6F3EE; --p-sec:#C4BCB0; --p-meta:#9A9086; --p-faint:#6B635A; --p-rule:#2B2825; --p-card:#1B1918; --p-out:#CF7A52; --p-err:#F2867D; --p-tool:#262321; --p-bezel:#2e2b28;
+  --p-glass: rgba(43,40,37,.66); --p-glass-edge: rgba(255,255,255,.14); --p-glass-hi: rgba(255,255,255,.12); --p-shadow: 0 10px 26px -10px rgba(0,0,0,.7); }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.6; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 80px; }
+main { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(30px, 5vw, 44px); line-height: 1.15; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-family: var(--serif); font-weight: 500; font-size: 26px; margin: 0 0 6px; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+p { margin: 0; }
+.lede { max-width: 70ch; color: var(--fg-2); font-size: 16px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--fg-3); font-weight: 600; margin-bottom: 8px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 99px; background: var(--chip); color: var(--fg-2); vertical-align: middle; margin-left: 8px; font-family: var(--sans); }
+.tag.rec { background: color-mix(in srgb, var(--pick) 16%, transparent); color: var(--pick); }
+code { font-family: var(--mono); font-size: .86em; background: var(--chip); padding: 1px 5px; border-radius: 5px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; font-size: 13px; color: var(--fg-3); }
+.toolbar button { font: inherit; font-size: 13px; color: var(--fg); background: var(--chip); border: 0; border-radius: 99px; padding: 5px 12px; cursor: pointer; }
+.toolbar button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.toolbar button:focus-visible { outline: 2px solid var(--pick); outline-offset: 2px; }
+
+.row { display: flex; gap: 28px; flex-wrap: wrap; justify-content: center; margin-top: 22px; }
+.cell { width: 290px; display: flex; flex-direction: column; gap: 12px; }
+.cap { font-size: 13.5px; color: var(--fg-2); line-height: 1.55; }
+.cap b { color: var(--fg); font-weight: 600; display: block; font-size: 15px; margin-bottom: 2px; }
+
+/* phone */
+.phone { position: relative; width: 290px; height: 620px; border-radius: 46px; background: var(--p-page); color: var(--p-ink);
+  border: 7px solid var(--p-bezel); overflow: hidden; font-family: var(--sans); font-size: 13px; line-height: 1.45; box-shadow: 0 20px 40px -24px rgba(0,0,0,.45); }
+.status { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0 30px; font-size: 12px; font-weight: 600; z-index: 9; background: var(--p-page); }
+.status i { width: 74px; height: 21px; border-radius: 12px; background: #000; position: absolute; left: 50%; top: 9px; transform: translateX(-50%); }
+.topbar { position: absolute; top: 42px; left: 12px; right: 12px; height: 36px; display: flex; justify-content: space-between; align-items: center; z-index: 8; }
+.cbtn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--p-glass); border: .5px solid var(--p-glass-edge); box-shadow: inset 0 1px 0 var(--p-glass-hi), var(--p-shadow); }
+.ttl { font-size: 12.5px; font-weight: 600; }
+svg.i { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.scroll { position: absolute; top: 86px; left: 0; right: 0; bottom: 70px; padding: 0 15px; overflow: hidden; display: flex; flex-direction: column; gap: 11px; }
+.composer { position: absolute; left: 10px; right: 10px; bottom: 20px; height: 40px; border-radius: 20px; display: flex; align-items: center; padding: 0 5px 0 14px; color: var(--p-meta); font-size: 11.5px;
+  background: var(--p-glass); border: .5px solid var(--p-glass-edge); box-shadow: inset 0 1px 0 var(--p-glass-hi), var(--p-shadow); z-index: 6; }
+.composer span { flex: 1; }
+.composer .send { width: 30px; height: 30px; border-radius: 50%; background: var(--p-ink); display: grid; place-items: center; color: var(--p-page); }
+.composer .send i { width: 9px; height: 9px; border-radius: 2px; background: var(--p-page); display: block; }
+.homebar { position: absolute; left: 50%; bottom: 6px; width: 96px; height: 4px; border-radius: 3px; background: var(--p-ink); opacity: .8; transform: translateX(-50%); z-index: 9; }
+.fade { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; z-index: 5; background: linear-gradient(to bottom, color-mix(in srgb, var(--p-page) 0%, transparent), var(--p-page) 45%); }
+
+.q { align-self: flex-end; background: var(--p-sunken); border-radius: 16px; padding: 7px 11px; max-width: 82%; font-size: 12px; }
+.a { font-family: var(--serif); font-size: 12.5px; line-height: 1.6; color: var(--p-ink); }
+.a .num { font-family: var(--sans); font-variant-numeric: tabular-nums; font-weight: 600; }
+.acts { display: flex; align-items: center; gap: 14px; color: var(--p-meta); margin-left: -2px; }
+.acts .m { width: 22px; height: 22px; margin-right: -6px; }
+.meta { font-size: 10.5px; color: var(--p-meta); }
+
+/* round title */
+.rt { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--p-meta); }
+.rt svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2; }
+.shim { background: linear-gradient(90deg, var(--p-meta) 30%, var(--p-ink) 50%, var(--p-meta) 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shim 1.8s linear infinite; }
+@keyframes shim { from { background-position: 120% 0 } to { background-position: -120% 0 } }
+
+/* today */
+.old { display: flex; flex-direction: column; gap: 4px; }
+.old div { font-size: 11px; color: var(--p-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* shared: a tool's glyph */
+.tg { width: 20px; height: 20px; border-radius: 6px; background: var(--p-tool); display: grid; place-items: center; color: var(--p-sec); flex: none; }
+.tg svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tg.err { background: color-mix(in srgb, var(--p-err) 14%, transparent); color: var(--p-err); }
+.tg.run { color: var(--p-ink); }
+.tn { font-size: 11.5px; font-weight: 600; color: var(--p-ink); white-space: nowrap; }
+.ta { font-family: var(--mono); font-size: 10px; color: var(--p-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.ts { font-family: var(--mono); font-size: 9.5px; color: var(--p-faint); white-space: nowrap; flex: none; }
+.ts.err { color: var(--p-err); font-family: var(--sans); font-weight: 600; }
+.spin { width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid var(--p-rule); border-top-color: var(--p-ink); animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.thought { font-size: 11px; line-height: 1.55; color: var(--p-meta); }
+.thought.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* A: calls in a card, thoughts as quotes */
+.A { display: flex; flex-direction: column; gap: 7px; }
+.A .quote { border-left: 2px solid var(--p-rule); padding-left: 9px; }
+.A .card { background: var(--p-card); border: .5px solid var(--p-rule); border-radius: 13px; overflow: hidden; }
+.A .call { display: flex; align-items: center; gap: 7px; padding: 6px 9px; min-width: 0; }
+.A .call + .call { border-top: .5px solid var(--p-rule); }
+
+/* B: one rail, thoughts as dots, calls as glyphs */
+.B { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.B::before { content: ""; position: absolute; left: 9.5px; top: 10px; bottom: 10px; width: 1px; background: var(--p-rule); }
+.B .st { position: relative; display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 3px 0; }
+.B .node { width: 20px; display: grid; place-items: center; flex: none; padding-top: 0; z-index: 1; }
+.B .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--p-page); border: 1.4px solid var(--p-faint); margin-top: 5px; }
+.B .dot.run { border-color: var(--p-ink); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.35); } }
+.B .body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.B .line { display: flex; align-items: center; gap: 6px; min-height: 20px; min-width: 0; }
+.B .tg { box-shadow: 0 0 0 3px var(--p-page); }
+.B .detail { background: var(--p-sunken); border-radius: 9px; padding: 7px 9px; font-family: var(--mono); font-size: 9.5px; line-height: 1.55; color: var(--p-sec); white-space: pre-wrap; word-break: break-all; }
+.B .detail b { display: block; font-family: var(--sans); font-size: 9.5px; color: var(--p-meta); font-weight: 600; margin-bottom: 2px; }
+.B .detail.err { color: var(--p-err); background: color-mix(in srgb, var(--p-err) 8%, var(--p-page)); }
+.B .group { font-size: 10.5px; color: var(--p-meta); display: flex; align-items: center; gap: 4px; min-height: 20px; }
+.stack { display: inline-flex; }
+.stack .tg { width: 18px; height: 18px; border-radius: 5px; box-shadow: 0 0 0 2px var(--p-page); }
+.stack .tg + .tg { margin-left: -5px; }
+.stack .tg svg { width: 10px; height: 10px; }
+.live { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--p-meta); }
+.live .m { width: 24px; height: 24px; margin-left: -3px; }
+
+/* icon set */
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 20px; }
+.ic { background: var(--tile); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ic .tg { width: 30px; height: 30px; border-radius: 9px; }
+.ic .tg svg { width: 17px; height: 17px; }
+.ic b { font-size: 13px; display: block; }
+.ic span { font-size: 11.5px; color: var(--fg-3); line-height: 1.35; display: block; overflow-wrap: anywhere; }
+.ic > div { min-width: 0; }
+
+.spec { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 22px; }
+.spec div { background: var(--tile); border-radius: 18px; padding: 12px 14px; min-width: 0; }
+.spec b { display: block; font-size: 13.5px; margin-bottom: 2px; }
+.spec span { font-size: 13px; color: var(--fg-2); }
+.verdict { border-top: 2px solid var(--fg); padding-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 34px; }
+.verdict > div { min-width: 0; }
+.verdict p { color: var(--fg-2); font-size: 14.5px; }
+.verdict p + p { margin-top: 8px; }
+.tblwrap { overflow-x: auto; margin-top: 14px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 13.5px; }
+th { text-align: left; font-weight: 600; font-size: 12px; color: var(--fg-3); padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
+td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--fg-2); }
+td:first-child { color: var(--fg); width: 27%; }
+@media (prefers-reduced-motion: reduce) { .shim, .spin, .dot.run { animation: none !important; } .shim { color: var(--p-meta); } }
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">账本助手 · 设计稿</div>
+    <h1>思考和查账，一眼分开</h1>
+    <p class="lede">现在一轮里的思考和工具调用都是同一种灰色单行字：“The user asks…”和“汇总 · 12-01 至 12-08”长得一样，读不出哪句是它在想、哪句是它真的去查了账，也看不出哪一步还在跑、哪一步失败了。这份稿子给工具调用一个自己的样子。下面的内容都是虚构的。</p>
+    <div class="toolbar" role="group" aria-label="外观">
+      <button type="button" data-dk="0" aria-pressed="true">日间</button>
+      <button type="button" data-dk="1" aria-pressed="false">夜间</button>
+    </div>
+  </header>
+
+  <section>
+    <div class="eyebrow">对比</div>
+    <h2>同一轮，三种画法</h2>
+    <div class="row" id="compare"></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">B 方案的各种状态</div>
+    <h2>跑着、失败、点开、收起</h2>
+    <div class="row" id="states"></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">规则</div>
+    <h2>思考是点，查账是图标</h2>
+    <div class="spec">
+      <div><b>一条竖线串起这一轮</b><span>每一步挂在线上，从上往下就是它做事的顺序。线只在一轮里面，轮与轮之间是正文，不连起来。</span></div>
+      <div><b>思考：空心小点 + 灰字</b><span>默认只露最新一行，点开看全文。正在想的那一点会轻轻跳，文字照旧逐字写出。</span></div>
+      <div><b>查账：图标 + 名字 + 参数</b><span>图标按工具分类（下面一节），名字用正文色加粗，参数用等宽小字，右边是用时。比思考重一级，扫一眼就能数出查了几次。</span></div>
+      <div><b>状态在右边</b><span>跑着：转圈，小豆同时拿着放大镜。完成：用时。失败：图标和“失败”变红，自动展开错误的第一行。停止：“已停止”。</span></div>
+      <div><b>点开一次调用</b><span>下面出现灰底小卡：上面是参数（BQL 原文、搜索词、文件路径），下面是结果的前几行。再点收起。</span></div>
+      <div><b>整轮收起</b><span>标题“思考了 7 秒 · 查了 5 次账”后面叠着这轮用过的工具图标（最多 4 个），收起时也知道查了什么。</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">图标</div>
+    <h2>按工具分成九类</h2>
+    <p class="lede" style="font-size:15px">三十多个工具不必一个一个画，按用户能理解的动作归类。实现时用 SF Symbols，名字写在每格下面。</p>
+    <div class="icons" id="icons"></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">建议</div>
+    <div class="verdict">
+      <div>
+        <h2>推荐 B：一条步骤线<span class="tag rec">推荐</span></h2>
+        <p>思考和查账用形状区分（点和图标），不靠颜色，夜间和色弱也分得开。竖线把一轮串成“先想、再查、又想、再查”的顺序，正好是用户想知道的“它是怎么得出这个数的”。</p>
+        <p>它不加底色和边框。回答里本来就有账目卡片和图表卡片，A 方案再加一种卡片，查账过程会和结果抢视线。</p>
+      </div>
+      <div>
+        <h3>A 什么时候更好</h3>
+        <p>如果一轮里经常连着调十几次工具，A 把它们收进一张卡更省地方。可以在 B 里借用这一点：连续 4 次以上的同类调用（比如反复“读取文件”）合成一行“读取了 6 个文件”，点开再列出来。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">实现时改哪里（选定后再做）</div>
+    <h2>代码改动位置</h2>
+    <div class="tblwrap">
+      <table>
+        <thead><tr><th>位置</th><th>现在</th><th>换成</th></tr></thead>
+        <tbody>
+          <tr><td><code>LedgerAgentTimelineView.swift</code> · <code>LedgerAgentRoundView</code></td><td>标题下面一列同样式的行</td><td>展开时画竖线（一层 <code>overlay</code>，从第一个节点中心到最后一个），每步左边 20pt 的节点列。标题收起时后面叠工具图标。</td></tr>
+          <tr><td><code>LedgerAgentThought</code></td><td>13pt 灰字，折叠时一行</td><td>前面加空心点节点；正在写的那条点在跳。文字样式不变。</td></tr>
+          <tr><td><code>LedgerAgentToolRow</code>（compact）</td><td>一行灰字 <code>call.title</code>，失败时右边“失败”</td><td>图标块 + 工具名（加粗）+ 参数（等宽）+ 右侧状态（转圈 / 用时 / 失败 / 已停止）。<code>title</code> 拆成名字和参数两段。点开的 <code>details</code> 改成灰底小卡。</td></tr>
+          <tr><td><code>LedgerAgent.swift</code> · <code>LedgerAgentToolCall</code></td><td>只有 <code>title</code></td><td>新增 <code>kind</code>（九类）和 <code>symbol</code>，以及拆开的 <code>label</code> / <code>detail</code>，<code>title</code> 保留给无障碍和复制。</td></tr>
+          <tr><td>步骤显示设置（<code>LedgerAgentStepsDisplay</code>）</td><td>标准 / 收起 / 展开</td><td>不变。收起档也显示叠起来的图标。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script src="mascot/mascots.js"></script>
+<script>
+(function () {
+  let DARK = false;
+  const P = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
+  // SF Symbol stand-ins
+  const G = {
+    summary: P('<path d="M5 19V11M12 19V5M19 19v-6"/>'),
+    search: P('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'),
+    bql: P('<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>'),
+    accounts: P('<path d="M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18M12 3l9 5H3z"/>'),
+    file: P('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>'),
+    edit: P('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
+    check: P('<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="m9 12 2 2 4-4"/>'),
+    attach: P('<path d="M20 11 12 19a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/>'),
+    memory: P('<path d="M6 3h12v18l-6-4-6 4z"/>'),
+    chevron: '<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg>',
+  };
+  const ICONS = [
+    ['summary', '汇总与趋势', '汇总、月度趋势', 'chart.bar'],
+    ['search', '搜索流水', '搜索流水、搜索文件', 'magnifyingglass'],
+    ['bql', 'BQL 查询', '查询、校验、能力', 'chevron.left.forwardslash.chevron.right'],
+    ['accounts', '账户与分类', '账户、整理分类、设置账本', 'building.columns'],
+    ['file', '读文件', '列出、读取、草稿改动', 'doc.text'],
+    ['edit', '写和改', '写入草稿、修改、移动、删除', 'pencil'],
+    ['check', '校验账本', 'bean check', 'checkmark.shield'],
+    ['attach', '附件与对账', '附件、图片、对账', 'paperclip'],
+    ['memory', '记忆与历史', '记忆、历史对话、产物', 'bookmark'],
+  ];
+
+  const mascot = (state, px) => Mascot.svg('bean', { state, px, dark: DARK, anim: true, small: px < 30 && state !== 'success' });
+  const tg = (k, cls = '') => `<span class="tg ${cls}">${G[k]}</span>`;
+  const phone = (inner, title = '十二月为什么没有账') => `<div class="phone sch${DARK ? ' dk' : ''}">
+    <div class="status"><span>9:41</span><i></i><span>●●● ▮</span></div>
+    <div class="topbar"><div class="cbtn"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M9 5v14"/></svg></div><div class="ttl">${title}</div><div class="cbtn"><svg class="i" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></div></div>
+    <div class="scroll">${inner}</div>
+    <div class="fade"></div>
+    <div class="composer"><span>问问账本…</span><div class="send"><i></i></div></div>
+    <div class="homebar"></div></div>`;
+  const cell = (ph, cap) => `<div class="cell">${ph}<p class="cap">${cap}</p></div>`;
+
+  const Q = '<div class="q">十二月怎么一笔账都没记？</div>';
+  const TITLE = (t, open = true, live = false, extra = '') => `<div class="rt"><span class="${live ? 'shim' : ''}">${t}</span>${extra}<svg viewBox="0 0 10 10" style="transform:rotate(${open ? 0 : -90}deg)"><path d="M2 3.5 5 6.5 8 3.5"/></svg></div>`;
+  const ANSWER = `<div class="a">账本里 12 月和 11 月都是 <span class="num">0</span> 笔，整个账本目前只有开户记录，还没有记过流水。想补的话，把支付宝或微信账单发给我，我来导入。</div>
+    <div class="meta">5 次查账 · 18.4 秒</div>
+    <div class="acts"><span class="m">${mascot('idle', 22)}</span>${['M8 4h10v13H8zM5 7v13h10', 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5', 'M12 3v12M7 8l5-5 5 5M5 14v6h14v-6'].map(d => `<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="${d}"/></svg>`).join('')}</div>`;
+
+  const STEPS = [
+    { t: 'thought', x: '先看 12 月的汇总，确认是不是真的没有交易。' },
+    { t: 'call', k: 'summary', n: '汇总', a: '12-01 至 12-08', s: '0.2 秒' },
+    { t: 'call', k: 'summary', n: '汇总', a: '11-01 至 12-01', s: '0.2 秒' },
+    { t: 'thought', x: '两个月都是 0，可能整个账本就是空的。读一下主文件。' },
+    { t: 'call', k: 'file', n: '列出文件', a: '**/*.bean', s: '0.1 秒' },
+    { t: 'call', k: 'file', n: '读取文件', a: 'main.bean', s: '0.1 秒' },
+    { t: 'call', k: 'search', n: '搜索流水', a: '"*"', s: '0.3 秒' },
+  ];
+
+  // today: every step one dim line
+  const today = () => phone(`${Q}${TITLE('思考了 9 秒 · 读取了账本 5 次')}
+    <div class="old">${STEPS.map(s => `<div>${s.t === 'thought' ? s.x : s.n + ' · ' + s.a}</div>`).join('')}</div>${ANSWER}`);
+
+  // A
+  const A = () => {
+    let out = '', group = [];
+    const flush = () => { if (group.length) { out += `<div class="card">${group.map(c => `<div class="call">${tg(c.k)}<span class="tn">${c.n}</span><span class="ta">${c.a}</span><span class="ts">${c.s}</span></div>`).join('')}</div>`; group = []; } };
+    for (const s of STEPS) { if (s.t === 'call') group.push(s); else { flush(); out += `<div class="quote thought">${s.x}</div>`; } }
+    flush();
+    return phone(`${Q}${TITLE('思考了 9 秒 · 查了 5 次账')}<div class="A">${out}</div>${ANSWER}`);
+  };
+
+  // B
+  const bStep = (s, o = {}) => {
+    if (s.t === 'thought') return `<div class="st"><span class="node"><span class="dot${o.run ? ' run' : ''}"></span></span><div class="body"><div class="thought${o.full ? '' : ' one'}">${o.run ? `<span class="shim">${s.x}</span>` : s.x}</div></div></div>`;
+    const state = o.run ? '<span class="spin"></span>' : o.err ? '<span class="ts err">失败</span>' : `<span class="ts">${s.s}</span>`;
+    return `<div class="st"><span class="node">${tg(s.k, o.err ? 'err' : o.run ? 'run' : '')}</span><div class="body"><div class="line"><span class="tn" ${o.err ? 'style="color:var(--p-err)"' : ''}>${s.n}</span><span class="ta">${s.a}</span>${state}</div>${o.detail || ''}</div></div>`;
+  };
+  const B = (steps, opts = {}) => `<div class="B">${steps.map((s, i) => bStep(s, (opts[i] || {}))).join('')}</div>`;
+  const bDone = () => phone(`${Q}${TITLE('思考了 9 秒 · 查了 5 次账')}${B(STEPS)}${ANSWER}`);
+
+  const bRunning = () => phone(`${Q}${TITLE('正在查账…', true, true)}
+    ${B(STEPS.slice(0, 5), { 4: { run: true } })}
+    <div class="live"><span class="m">${mascot('tool', 24)}</span>可以离开这一页或切到后台，答完会通知你</div>`);
+
+  const FAIL = { t: 'call', k: 'search', n: '搜索流水', a: 'NOT account = "Equity:Opening-Balances"', s: '' };
+  const bFailed = () => phone(`${Q}${TITLE('思考了 12 秒 · 查了 6 次账')}
+    ${B([STEPS[3], STEPS[5], FAIL, { t: 'thought', x: '查询写法不被支持，换个简单的搜索再试。' }, STEPS[6]],
+      { 2: { err: true, detail: '<div class="detail err">不支持的字段 "equity"</div>' } })}
+    ${ANSWER}`);
+
+  const bOpened = () => phone(`${Q}${TITLE('思考了 9 秒 · 查了 5 次账')}
+    ${B([STEPS[0], { t: 'call', k: 'bql', n: 'BQL 查询', a: 'SELECT month, sum(position)…', s: '0.4 秒' }, STEPS[3]],
+      { 0: { full: true }, 1: { detail: '<div class="detail"><b>查询</b>SELECT month, sum(position)\nWHERE account ~ "^Expenses"\nGROUP BY month</div><div class="detail"><b>结果 · 前 3 行</b>2026-10   0.00 CNY\n2026-11   0.00 CNY\n2026-12   0.00 CNY</div>' } })}
+    ${ANSWER}`);
+
+  const bFolded = () => phone(`${Q}${TITLE('思考了 9 秒 · 查了 5 次账', false, false, `<span class="stack" style="margin-left:4px">${tg('summary')}${tg('file')}${tg('search')}</span>`)}${ANSWER}`);
+
+  function draw() {
+    document.getElementById('compare').innerHTML =
+      cell(today(), '<b>现在</b>思考和查账一样是灰色单行，第一眼分不出哪行是“想”、哪行是“查”。') +
+      cell(A(), '<b>A · 查账收进卡片</b>连续的调用放进一张白卡，每行一个图标；思考是左边带细线的引文。') +
+      cell(bDone(), '<b>B · 一条步骤线<span class="tag rec">推荐</span></b>一轮挂在一条竖线上：思考是空心小点，查账是图标块，顺序和区别一起看清。');
+    document.getElementById('states').innerHTML =
+      cell(bRunning(), '<b>跑着</b>标题闪“正在查账…”，当前调用右边转圈，图标变深；底部小豆拿着放大镜。') +
+      cell(bFailed(), '<b>失败</b>图标和名字变红，错误第一行直接露出来，不用点开；后面的思考和重试照常接上。') +
+      cell(bOpened(), '<b>点开</b>点一次调用，下面出现灰底小卡：查询原文和结果的前几行，都可以选中复制。') +
+      cell(bFolded(), '<b>整轮收起</b>只剩标题，后面叠着这轮用过的工具图标，回答直接接上。');
+    document.getElementById('icons').innerHTML = ICONS.map(([k, n, d, sf]) =>
+      `<div class="ic sch${DARK ? ' dk' : ''}" style="background:var(--tile)">${tg(k)}<div><b>${n}</b><span>${d}</span><span style="font-family:var(--mono);font-size:10.5px">${sf}</span></div></div>`).join('');
+  }
+  document.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => {
+    DARK = b.dataset.dk === '1';
+    document.querySelectorAll('[data-dk]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    draw();
+  });
+  draw();
+})();
+</script>
