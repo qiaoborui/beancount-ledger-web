@@ -53,13 +53,15 @@ struct LedgerAgentHistoryView: View {
                 } else if groups.isEmpty {
                     note("没有匹配的对话。")
                 }
-                if !pinned.isEmpty {
-                    sectionTitle("已置顶")
-                    ForEach(pinned) { item in entry(item) }
-                }
-                if !recent.isEmpty {
-                    sectionTitle("最近")
-                    ForEach(recent) { item in entry(item) }
+                // One ForEach for both sections: a conversation pinned or
+                // unpinned keeps its identity and slides to its new place,
+                // where two lists of rows removed it from one and faded it
+                // into the other.
+                ForEach(LedgerAgentHistoryRow.rows(pinned: pinned, recent: recent)) { row in
+                    switch row {
+                    case .title(let kind): sectionTitle(kind == .pinned ? "已置顶" : "最近")
+                    case .conversation(let item): entry(item)
+                    }
                 }
                 if !sessions.saved.isEmpty {
                     note("对话跟着账本存在本机，不进 Git 同步、备份或导出。置顶的对话不会因为数量太多被自动清理。")
@@ -217,38 +219,72 @@ struct LedgerAgentHistoryView: View {
             // and the drawer closes over it after: building it during the
             // slide dropped a tenth of a second of the close.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { close() }
-        } label: { row(item) }
+        } label: {
+            row(item)
+                // The conversation on screen sits on a rounded pill, as
+                // FlowDown's, drawn by the row itself so that the pill, the
+                // row and the long press's preview are one shape: drawn as
+                // the list row's background it was a pill inside a cell, and
+                // the preview lifted the whole cell around it.
+                .padding(.horizontal, 10)
+                // An unselected row is filled with the drawer's own colour:
+                // invisible in the list, and a solid pill when a long press
+                // lifts it.
+                .background(
+                    Self.pill.fill(item.id == sessions.current.id ? LedgerAgentPalette.selected : LedgerAgentPalette.page)
+                )
+                .contentShape(.contextMenuPreview, Self.pill)
+                .contentShape(.interaction, Self.pill)
+        }
         .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 0, leading: 22, bottom: 0, trailing: 22))
+        .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
         .listRowSeparator(.hidden)
-        // The conversation on screen sits on a sunken block, inset 14pt
-        // from the drawer's edges like Claude's selected row.
-        // The selected row: a rounded pill, as FlowDown's.
-        .listRowBackground(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(item.id == sessions.current.id ? LedgerAgentPalette.selected : Color.clear)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 1)
-        )
+        .listRowBackground(Color.clear)
         .accessibilityAddTraits(item.id == sessions.current.id ? .isSelected : [])
         .contextMenu { menu(item) }
         // Only from the left: a drag to the left closes the drawer, and
         // deleting is in the menu a long press opens.
         .swipeActions(edge: .leading) {
-            Button { sessions.setPinned(item.id, item.pinnedAt == nil) } label: { pinLabel(item) }
+            Button { togglePin(item, afterMenu: false) } label: { pinLabel(item) }
                 .tint(LedgerAgentPalette.secondary)
+        }
+    }
+
+    private static let pill = RoundedRectangle(cornerRadius: 16, style: .continuous)
+
+    /// How the rows move when one is pinned, unpinned or deleted.
+    private static let rowMotion = Animation.spring(response: 0.42, dampingFraction: 0.86)
+
+    /// Waits for the long press's menu to finish going away before the list
+    /// changes: changed under it, the lifted row flew back to the place
+    /// where another row now stood, and the removed one vanished from there.
+    private func afterMenuCloses(_ change: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            withAnimation(Self.rowMotion) { change() }
+        }
+    }
+
+    private func togglePin(_ item: LedgerAgentSavedConversation, afterMenu: Bool) {
+        let change = { sessions.setPinned(item.id, item.pinnedAt == nil) }
+        if afterMenu {
+            afterMenuCloses(change)
+        } else {
+            // The swipe's button folds away first.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                withAnimation(Self.rowMotion) { change() }
+            }
         }
     }
 
     @ViewBuilder private func menu(_ item: LedgerAgentSavedConversation) -> some View {
         Button { renaming = .init(id: item.id, shown: item.title) } label: { Label("重命名", systemImage: "pencil") }
-        Button { sessions.setPinned(item.id, item.pinnedAt == nil) } label: { pinLabel(item) }
+        Button { togglePin(item, afterMenu: true) } label: { pinLabel(item) }
         if sharesText {
             ShareLink(item: item.plainTextExport()) { Label("分享", systemImage: "square.and.arrow.up") }
         }
         if !isRunning(item.id) {
             Divider()
-            Button(role: .destructive) { sessions.delete(item.id) } label: { Label("删除", systemImage: "trash") }
+            Button(role: .destructive) { afterMenuCloses { sessions.delete(item.id) } } label: { Label("删除", systemImage: "trash") }
         }
     }
 
@@ -333,6 +369,30 @@ struct LedgerAgentHistoryView: View {
         .padding(.horizontal, 20)
         .padding(.top, 12)
         .padding(.bottom, 4)
+    }
+}
+
+/// A row of the history list below its places: a section's title or a
+/// conversation, keyed so that a conversation keeps its key in either
+/// section.
+enum LedgerAgentHistoryRow: Identifiable {
+    enum Section { case pinned, recent }
+
+    case title(Section)
+    case conversation(LedgerAgentSavedConversation)
+
+    var id: String {
+        switch self {
+        case .title(let section): "title-\(section)"
+        case .conversation(let item): item.id.uuidString
+        }
+    }
+
+    static func rows(pinned: [LedgerAgentSavedConversation], recent: [LedgerAgentSavedConversation]) -> [Self] {
+        var rows: [Self] = []
+        if !pinned.isEmpty { rows.append(.title(.pinned)); rows += pinned.map(Self.conversation) }
+        if !recent.isEmpty { rows.append(.title(.recent)); rows += recent.map(Self.conversation) }
+        return rows
     }
 }
 
