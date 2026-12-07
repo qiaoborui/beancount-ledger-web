@@ -662,7 +662,7 @@ private struct LedgerAgentArtifactTilePress: ButtonStyle {
 private struct LedgerAgentArtifactPreview: View {
     let spec: LedgerAgentArtifactSpec?
     private static let scale: CGFloat = 0.5
-    private static let blurRadius: CGFloat = 8
+    private static let blurRadius: CGFloat = 5
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -674,8 +674,12 @@ private struct LedgerAgentArtifactPreview: View {
                         .frame(width: proxy.size.width / Self.scale, alignment: .topLeading)
                         .scaleEffect(Self.scale, anchor: .topLeading)
                 }
-                // The list is browsed in the open; amounts in the preview stay
-                // unreadable, the layout still recognisable.
+                // The list is browsed in the open: blurred, the amounts can't
+                // be read but the page is still recognisable. The page colour
+                // under it keeps an opaque blur from darkening the gaps, and
+                // flattening it first keeps the blur steady while scrolling.
+                .background(LedgerAgentPalette.page)
+                .drawingGroup()
                 .blur(radius: Self.blurRadius, opaque: true)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
