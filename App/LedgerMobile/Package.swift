@@ -24,7 +24,6 @@ let package = Package(
                 "LedgerRecordIntents.swift",
                 "AnalysisViews.swift",
                 "BQLQueryView.swift",
-                "CurrencyAnalysisView.swift",
                 "DesignSystem.swift",
                 "LedgerGlass.swift",
                 "ImportHistoryView.swift",

@@ -10,7 +10,7 @@ import WidgetKit
 /// app asks for Face ID before the action runs.
 enum QuickActionWidgetTarget: String, AppEnum {
     case agent, record, search, overview, transactions, accounts, imports
-    case incomeExpense, investments, currencies, query
+    case incomeExpense, investments, query
 
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "快捷入口")
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
@@ -23,7 +23,6 @@ enum QuickActionWidgetTarget: String, AppEnum {
         .imports: DisplayRepresentation(title: "导入", image: .init(systemName: "tray.and.arrow.down")),
         .incomeExpense: DisplayRepresentation(title: "收支", image: .init(systemName: "chart.bar.xaxis")),
         .investments: DisplayRepresentation(title: "投资", image: .init(systemName: "chart.pie")),
-        .currencies: DisplayRepresentation(title: "货币", image: .init(systemName: "coloncurrencysign")),
         .query: DisplayRepresentation(title: "查询", image: .init(systemName: "cylinder.split.1x2")),
     ]
 

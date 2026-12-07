@@ -4,7 +4,6 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
     case overview
     case incomeExpense
     case investments
-    case currencies
     case query
     case agent
     case imports
@@ -23,7 +22,6 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
         case .overview: String(localized: "财务概览")
         case .incomeExpense: String(localized: "收支分析")
         case .investments: String(localized: "投资")
-        case .currencies: String(localized: "货币与汇率")
         case .query: String(localized: "查询")
         case .agent: String(localized: "账本助手")
         case .imports: String(localized: "导入")
@@ -39,7 +37,6 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
         case .overview: String(localized: "概览")
         case .incomeExpense: String(localized: "收支")
         case .investments: String(localized: "投资")
-        case .currencies: String(localized: "货币")
         case .query: String(localized: "查询")
         case .agent: String(localized: "助手")
         case .imports: String(localized: "导入")
@@ -55,7 +52,6 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
         case .overview: "house"
         case .incomeExpense: "chart.bar.xaxis"
         case .investments: "chart.pie"
-        case .currencies: "coloncurrencysign"
         case .query: "cylinder.split.1x2"
         case .agent: "bubble.left.and.text.bubble.right"
         case .imports: "tray.and.arrow.down"

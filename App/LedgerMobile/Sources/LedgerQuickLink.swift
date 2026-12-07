@@ -15,7 +15,6 @@ enum LedgerQuickLink: String, CaseIterable, Sendable {
     case imports
     case incomeExpense
     case investments
-    case currencies
     case query
 
     var url: URL {
@@ -27,7 +26,7 @@ enum LedgerQuickLink: String, CaseIterable, Sendable {
         case .transactions: URL(string: "ledger://transactions")!
         case .accounts: URL(string: "ledger://accounts")!
         case .imports: URL(string: "ledger://imports")!
-        case .incomeExpense, .investments, .currencies, .query:
+        case .incomeExpense, .investments, .query:
             URL(string: "ledger://page?name=" + rawValue)!
         }
     }
@@ -43,7 +42,6 @@ enum LedgerQuickLink: String, CaseIterable, Sendable {
         case .imports: String(localized: "导入")
         case .incomeExpense: String(localized: "收支")
         case .investments: String(localized: "投资")
-        case .currencies: String(localized: "货币")
         case .query: String(localized: "查询")
         }
     }
@@ -67,7 +65,6 @@ enum LedgerQuickLink: String, CaseIterable, Sendable {
         case .imports: "tray.and.arrow.down"
         case .incomeExpense: "chart.bar.xaxis"
         case .investments: "chart.pie"
-        case .currencies: "coloncurrencysign"
         case .query: "cylinder.split.1x2"
         }
     }

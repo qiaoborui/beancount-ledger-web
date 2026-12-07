@@ -36,7 +36,7 @@ struct LedgerSidebar: View {
         [
             RowGroup(id: 0, title: "账本", rows: [.overview, .transactions, .accounts]),
             RowGroup(id: 1, title: "财务分析", rows: [.incomeExpense, .investments]),
-            RowGroup(id: 2, title: "工具", rows: [.search, .imports, .currencies, .query, .agent]),
+            RowGroup(id: 2, title: "工具", rows: [.search, .imports, .query, .agent]),
             RowGroup(id: 3, title: nil, rows: [.settings]),
         ]
     }

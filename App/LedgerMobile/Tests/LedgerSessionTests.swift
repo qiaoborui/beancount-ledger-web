@@ -520,7 +520,7 @@ final class LedgerSessionTests: XCTestCase {
 
         XCTAssertEqual(session.compactTabDestinations, [.imports, .query, .accounts])
 
-        session.setCompactTabDestinations([.accounts, .overview, .incomeExpense, .currencies, .imports])
+        session.setCompactTabDestinations([.accounts, .overview, .incomeExpense, .query, .imports])
 
         XCTAssertEqual(session.compactTabDestinations, [.accounts, .overview, .incomeExpense])
         XCTAssertEqual(
