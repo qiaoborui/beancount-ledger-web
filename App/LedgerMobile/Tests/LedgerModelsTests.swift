@@ -525,7 +525,7 @@ final class LedgerModelsTests: XCTestCase {
         )
     }
 
-    func testCurrencyAnalysisMatchesWebDirectInverseBridgeAndMissingRates() {
+    func testCurrencyRatesResolveDirectInverseBridgeAndMissingPairs() {
         let prices = [
             LedgerPrice(date: "2026-07-31", currency: "USD", amount: 720, quoteCurrency: "CNY"),
             LedgerPrice(date: "2026-08-29", currency: "USD", amount: 713, quoteCurrency: "CNY"),
@@ -546,21 +546,6 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertEqual(bridge?.source, .bridge)
         XCTAssertEqual(bridge?.rate ?? 0, 7.76 / 7.13, accuracy: 0.000_001)
         XCTAssertNil(CurrencyAnalysis.latestRate(currency: "GBP", targetCurrency: "USD", prices: prices))
-
-        let history = CurrencyAnalysis.rateHistory(currency: "EUR", targetCurrency: "USD", prices: prices)
-        XCTAssertEqual(history.map(\.date), ["2026-07-31", "2026-08-29"])
-        XCTAssertEqual(history.last?.rate ?? 0, 7.76 / 7.13, accuracy: 0.000_001)
-
-        let universe = CurrencyAnalysis.currencyUniverse(
-            commodities: ["CNY", "USD", "EUR", "GBP", "QQQ"],
-            prices: prices,
-            balances: [],
-            accounts: [],
-            valuationCurrency: "USD"
-        )
-        XCTAssertEqual(universe.first, "USD")
-        XCTAssertTrue(universe.contains("GBP"))
-        XCTAssertFalse(universe.contains("QQQ"))
     }
 
     func testCurrencyRatesUseExactPriceDecimalAndSkipZeroDirectPrices() throws {
@@ -587,8 +572,6 @@ final class LedgerModelsTests: XCTestCase {
         let krw = CurrencyAnalysis.latestRate(currency: "KRW", targetCurrency: "CNY", prices: prices)
         XCTAssertEqual(krw?.source, .inverse)
         XCTAssertEqual(krw?.rate ?? 0, 1 / 0.19, accuracy: 1e-9)
-        let history = CurrencyAnalysis.rateHistory(currency: "JPY", targetCurrency: "CNY", prices: prices)
-        XCTAssertEqual(history.last?.rate ?? 0, 0.0478, accuracy: 1e-12)
     }
 
     /// Mirrors TestLocalOverviewCategoriesValueForeignPostings and the server's
@@ -618,42 +601,6 @@ final class LedgerModelsTests: XCTestCase {
                        ["start": "2026-09-01", "end": "2026-10-01", "valuationCurrency": "USD"])
         XCTAssertEqual(LocalLedgerRepository.overviewQuery(start: "2026-09-01", end: "2026-10-01", valuationCurrency: nil),
                        ["start": "2026-09-01", "end": "2026-10-01"])
-    }
-
-    func testCurrencyHistorySamplesLedgerPriceDatesAndBoundsSeriesToNinetyPoints() {
-        var prices = (1...200).map { index in
-            LedgerPrice(
-                date: String(format: "2026-%03d", index),
-                currency: "QQQ",
-                amount: 40_000 + index,
-                quoteCurrency: "USD"
-            )
-        }
-        prices.append(contentsOf: [
-            LedgerPrice(date: "2025-07-31", currency: "USD", amount: 720, quoteCurrency: "CNY"),
-            LedgerPrice(date: "2025-07-31", currency: "EUR", amount: 780, quoteCurrency: "CNY"),
-            LedgerPrice(date: "2025-08-31", currency: "USD", amount: 713, quoteCurrency: "CNY"),
-            LedgerPrice(date: "2025-08-31", currency: "EUR", amount: 776, quoteCurrency: "CNY"),
-        ])
-
-        let bridgeHistory = CurrencyAnalysis.rateHistory(
-            currency: "EUR",
-            targetCurrency: "USD",
-            prices: prices
-        )
-        XCTAssertEqual(bridgeHistory.count, 90)
-        XCTAssertEqual(bridgeHistory.first?.date, "2026-111")
-        XCTAssertEqual(bridgeHistory.last?.date, "2026-200")
-        XCTAssertEqual(bridgeHistory.first?.rate ?? 0, 7.76 / 7.13, accuracy: 0.000_001)
-        XCTAssertEqual(bridgeHistory.last?.rate ?? 0, 7.76 / 7.13, accuracy: 0.000_001)
-
-        let baseHistory = CurrencyAnalysis.rateHistory(
-            currency: "USD",
-            targetCurrency: "USD",
-            prices: prices
-        )
-        XCTAssertEqual(baseHistory.count, 90)
-        XCTAssertEqual(baseHistory.last?.date, "2026-200")
     }
 
     func testTransactionIdentityIncludesSourceLocationForDuplicateHashes() throws {

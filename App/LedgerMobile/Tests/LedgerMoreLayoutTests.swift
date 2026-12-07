@@ -14,11 +14,11 @@ final class LedgerMoreLayoutTests: XCTestCase {
     func testStorageRoundTripsAndSkipsUnknownEntries() {
         var layout = LedgerMoreLayout.standard
         layout.pin(.query)
-        layout.toggleHidden(.currencies)
+        layout.toggleHidden(.categories)
         XCTAssertEqual(LedgerMoreLayout(storage: layout.storage), layout)
-        // An entry a later version dropped is skipped, an empty pin list kept.
-        XCTAssertEqual(LedgerMoreLayout(storage: "query,gone|gone,currencies"),
-                       LedgerMoreLayout(pinned: [.query], hidden: [.currencies]))
+        // An entry a later version dropped (货币 went away) is skipped, an empty pin list kept.
+        XCTAssertEqual(LedgerMoreLayout(storage: "query,currencies|currencies,categories"),
+                       LedgerMoreLayout(pinned: [.query], hidden: [.categories]))
         XCTAssertEqual(LedgerMoreLayout(storage: "|").pinned, [])
     }
 
@@ -33,7 +33,7 @@ final class LedgerMoreLayoutTests: XCTestCase {
         var layout = LedgerMoreLayout.standard
         layout.toggleHidden(.imports)
         XCTAssertFalse(layout.isPinned(.imports))
-        XCTAssertEqual(layout.listed(.tools, available: everything, includingHidden: false), [.search, .categories, .currencies, .query].filter { !layout.isPinned($0) })
+        XCTAssertEqual(layout.listed(.tools, available: everything, includingHidden: false), [.search, .categories, .query].filter { !layout.isPinned($0) })
         XCTAssertTrue(layout.listed(.tools, available: everything, includingHidden: true).contains(.imports))
         layout.pin(.imports)
         XCTAssertFalse(layout.isHidden(.imports))

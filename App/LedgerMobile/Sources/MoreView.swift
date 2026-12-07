@@ -263,7 +263,7 @@ struct MoreView: View {
         case .linuxFiles:
             NavigationLink { LedgerLinuxFilesView(path: "/root").environment(\.ledgerBarlessPush, true) } label: { label() }
                 .navigationLinkIndicatorVisibility(.hidden)
-        case .overview, .transactions, .accounts, .search, .imports, .currencies, .query:
+        case .overview, .transactions, .accounts, .search, .imports, .query:
             let destination = entry.overflowDestination
             Button {
                 // Push the row directly. The session value only mirrors the
@@ -370,7 +370,6 @@ private extension LedgerMoreEntry {
         case .investments: .investments
         case .search: .search
         case .imports: .imports
-        case .currencies: .currencies
         case .query: .query
         case .reports, .categories, .linuxTerminal, .linuxFiles: .settings
         }
@@ -387,7 +386,6 @@ private extension LedgerMoreEntry {
         case .search: String(localized: "搜索")
         case .categories: String(localized: "分类管理")
         case .imports: String(localized: "导入")
-        case .currencies: String(localized: "货币")
         case .query: String(localized: "查询")
         case .linuxTerminal: String(localized: "终端")
         case .linuxFiles: String(localized: "Linux 文件")
@@ -405,7 +403,6 @@ private extension LedgerMoreEntry {
         case .search: String(localized: "交易、账户、标签与文件")
         case .categories: String(localized: "查看与新增收支分类")
         case .imports: String(localized: "账单导入与归档")
-        case .currencies: String(localized: "估值货币与汇率")
         case .query: String(localized: "查询与历史")
         case .linuxTerminal: String(localized: "内置 Alpine Linux")
         case .linuxFiles: String(localized: "浏览、导入和导出内置 Linux 里的文件")

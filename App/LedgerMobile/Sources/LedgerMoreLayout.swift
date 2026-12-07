@@ -4,7 +4,7 @@ import Foundation
 enum LedgerMoreEntry: String, CaseIterable, Identifiable, Sendable {
     case overview, transactions, accounts
     case incomeExpense, investments, reports
-    case search, categories, imports, currencies, query
+    case search, categories, imports, query
     case linuxTerminal, linuxFiles
 
     var id: String { rawValue }
@@ -17,7 +17,7 @@ enum LedgerMoreEntry: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .overview, .transactions, .accounts: .ledger
         case .incomeExpense, .investments, .reports: .analysis
-        case .search, .categories, .imports, .currencies, .query: .tools
+        case .search, .categories, .imports, .query: .tools
         case .linuxTerminal, .linuxFiles: .linux
         }
     }
