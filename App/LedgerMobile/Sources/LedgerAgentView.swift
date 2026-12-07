@@ -29,6 +29,9 @@ struct LedgerAgentView: View {
     @ObservedObject private var settings = LedgerAgentSettings.shared
     /// The history drawer, moved by UIKit (`LedgerAgentDrawerShell`).
     @StateObject private var drawer = LedgerAgentDrawerState()
+    /// 豆豆, the one on this page: it outlives a conversation's screen, so
+    /// 新对话 can send it back over the greeting.
+    @StateObject private var mascots = LedgerAgentMascotDock()
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// iPad's full and wide widths, where the split view's sidebar holds the
@@ -89,8 +92,11 @@ struct LedgerAgentView: View {
     }
 
     private var chatPage: some View {
-        LedgerAgentChatScreen(isRoot: isRoot, onClose: onClose, conversation: sessions.current, drawer: drawer)
+        LedgerAgentChatScreen(isRoot: isRoot, onClose: onClose, conversation: sessions.current, drawer: drawer,
+                              mascots: mascots)
             .id(sessions.current.id)
+            // 豆豆 in the air between the greeting and a reply's side.
+            .overlay { LedgerAgentMascotFlightLayer(dock: mascots) }
             // Capsule buttons and round cards, to sit with the glass bars.
             .balancedRoundedControls()
     }
@@ -175,6 +181,8 @@ private struct LedgerAgentChatScreen: View {
     @ObservedObject var conversation: LedgerAgentConversation
     /// Not observed: opening and closing the drawer redraws nothing here.
     let drawer: LedgerAgentDrawerState
+    /// Not observed either: only the places 豆豆 stands redraw when it moves.
+    let mascots: LedgerAgentMascotDock
     @EnvironmentObject private var session: LedgerSession
     @ObservedObject private var settings = LedgerAgentSettings.shared
     @ObservedObject private var sessions = LedgerAgentSessions.shared
@@ -569,7 +577,10 @@ private struct LedgerAgentChatScreen: View {
             // FlowDown's title menu: a new conversation first, then what is
             // done to this one.
             if !conversationIsFresh {
-                Button { sessions.startNew() } label: { Label("新对话", systemImage: "square.and.pencil") }
+                Button {
+                    mascots.holdPlace()
+                    sessions.startNew()
+                } label: { Label("新对话", systemImage: "square.and.pencil") }
                     .accessibilityIdentifier("ledger-agent-new")
                 Section {
                     Button { retitle() } label: {
@@ -739,7 +750,7 @@ private struct LedgerAgentChatScreen: View {
             let step = conversation.step
             rows.append(.init(id: "live", token: LiveToken(since: since, step: step)) {
                 LedgerAgentLiveSlot(feed: conversation.liveFeed, conversation: conversation,
-                                    step: step, since: since)
+                                    step: step, since: since, mascots: mascots)
             })
         case let .failed(error, question):
             rows.append(.init(id: "failure", token: FailureToken(error: error, question: question)) {
@@ -814,6 +825,9 @@ private struct LedgerAgentChatScreen: View {
         }
         .onChange(of: conversation.pending) { _, _ in listModel.follow() }
         .onChange(of: conversation.recap) { _, _ in listModel.follow() }
+        .onChange(of: mascotHome, initial: true) { _, place in
+            mascots.settle(place, greetingHidden: keyboardInset.keyboard > 0)
+        }
         .onChange(of: conversation.phase) { _, phase in
             if case let .failed(_, question) = phase, draft.isEmpty { draft = question }
             // A question just sent follows its reply again.
@@ -853,6 +867,17 @@ private struct LedgerAgentChatScreen: View {
         .overlay { if dropTargeted { dropHint } }
     }
 
+    /// Where 豆豆 stands: over the greeting on the empty page, then beside
+    /// the running turn, the failure, or the latest reply.
+    private var mascotHome: LedgerAgentMascotPlace? {
+        if conversation.messages.isEmpty && !conversation.isRunning { return .greeting }
+        switch conversation.phase {
+        case .running: return .live
+        case .failed: return .failure
+        case .idle: return conversation.messages.last(where: { $0.role == .assistant }).map { .answer($0.id) }
+        }
+    }
+
     private var accountLabels: [String: String] {
         TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
     }
@@ -886,9 +911,6 @@ private struct LedgerAgentChatScreen: View {
             // No context menu over the answer: a long press there selects
             // its text, tool sources and errors, as everywhere else.
             answerActions(message)
-            if message.id == conversation.messages.last?.id && !conversation.isRunning {
-                LedgerAgentDoneMascot()
-            }
         }
     }
 
@@ -897,7 +919,18 @@ private struct LedgerAgentChatScreen: View {
     /// offers the reply without its Markdown.
     private func answerActions(_ message: LedgerAgentMessage) -> some View {
         let versions = conversation.versions(of: message.id)
+        // 豆豆 stands at the start of the latest reply's row, in room the row
+        // has anyway; the row gives it back when the next question is sent.
+        let latest = message.id == conversation.messages.last?.id
         return HStack(spacing: 0) {
+            if latest {
+                LedgerAgentAnswerMascot(dock: mascots, id: message.id)
+                    // The row starts 12pt left of the text for its buttons'
+                    // touch area; the body, narrower than its square, lines
+                    // up with the text.
+                    .padding(.leading, 7)
+                    .transition(.opacity)
+            }
             if !message.text.isEmpty {
                 Menu {
                     Button { copy(LedgerAgentReplyText.plainText(message.text)) } label: {
@@ -932,6 +965,7 @@ private struct LedgerAgentChatScreen: View {
         }
         .buttonStyle(.plain)
         .padding(.leading, -12)
+        .animation(.easeOut(duration: 0.25), value: latest)
         .accessibilityIdentifier("ledger-agent-answer-actions")
     }
 
@@ -1139,7 +1173,7 @@ private struct LedgerAgentChatScreen: View {
             // that back. A fixed size: it is a character, not
             // text, and a centred column keeps it over the greeting at any
             // type size. Tapping it gets a hop.
-            LedgerMascotView(state: mascotCheer ? .success : .idle, size: 96)
+            LedgerAgentMascotSlot(dock: mascots, place: .greeting, state: mascotCheer ? .success : .idle, size: 96)
                 .contentShape(Rectangle())
                 .onTapGesture { cheerMascot() }
                 // Where the launch cover's mark lands (`LedgerLaunchHandoff`).
@@ -1228,8 +1262,9 @@ private struct LedgerAgentChatScreen: View {
 
     private func failure(_ error: LedgerAgentError, question: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                LedgerMascotView(state: .error, size: 36)
+            HStack(spacing: 6) {
+                LedgerAgentMascotSlot(dock: mascots, place: .failure, state: .error)
+                    .padding(.leading, -5)
                 Text(error.headline)
                     .balancedFont(size: 15, weight: .medium).foregroundStyle(LedgerAgentPalette.expense)
             }
@@ -2170,13 +2205,16 @@ private struct LedgerAgentLiveSlot: View {
     let conversation: LedgerAgentConversation
     let step: LedgerAgentStep?
     let since: Date
+    let mascots: LedgerAgentMascotDock
 
     var body: some View {
         let stepSince = conversation.stepSince ?? since
-        if let live = feed.turn, !live.isEmpty || live.compacting {
-            LedgerAgentLiveTimeline(turn: live, since: since, quietSince: stepSince)
+        let live = feed.turn.flatMap { !$0.isEmpty || $0.compacting ? $0 : nil }
+        if let live {
+            LedgerAgentLiveTimeline(turn: live, since: since, quietSince: stepSince, mascots: mascots)
         } else {
-            LedgerAgentRunning(step: step, steps: conversation.stepCount, since: since, stepSince: stepSince)
+            LedgerAgentRunning(step: step, steps: conversation.stepCount, since: since, stepSince: stepSince,
+                               mascots: mascots)
         }
     }
 }
@@ -2652,15 +2690,17 @@ private struct LedgerAgentRunning: View {
     let steps: Int
     let since: Date
     let stepSince: Date
+    let mascots: LedgerAgentMascotDock
 
     /// A step quiet this long gets the hint.
     private static let slowAfter = LedgerAgentLiveTimeline.slowAfter
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            LedgerMascotView(state: .thinking, size: 40)
-                .padding(.leading, -6)
-                .padding(.top, -6)
+        HStack(alignment: .top, spacing: 6) {
+            // 豆豆 at the start of the status line, thinking.
+            LedgerAgentMascotSlot(dock: mascots, place: .live, state: .thinking)
+                .padding(.leading, -5)
+                .padding(.top, -4)
             TimelineView(.periodic(from: since, by: 1)) { context in
                 let elapsed = Int(context.date.timeIntervalSince(since).rounded(.down))
                 let quiet = context.date.timeIntervalSince(stepSince)
@@ -2687,22 +2727,6 @@ private struct LedgerAgentRunning: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("ledger-agent-running")
-    }
-}
-
-/// 豆豆 under the latest answer, as Claude leaves its mark under its last
-/// reply: one hop and a flower when the answer lands, then it waits.
-private struct LedgerAgentDoneMascot: View {
-    @State private var cheering = true
-
-    var body: some View {
-        LedgerMascotView(state: cheering ? .success : .idle, size: 40)
-            .padding(.leading, -6)
-            .task {
-                try? await Task.sleep(for: .seconds(1.8))
-                cheering = false
-            }
-            .accessibilityHidden(true)
     }
 }
 

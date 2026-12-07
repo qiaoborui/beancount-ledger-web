@@ -96,6 +96,7 @@ let package = Package(
                 "PerfProbeTests.swift",
                 "TransactionReceiptRenderingTests.swift",
                 "LedgerMarkTests.swift",
+                "LedgerAgentMascotDockTests.swift",
                 "LedgerAgentDrawerShellTests.swift",
                 "LedgerGlassTabsTests.swift",
                 "LedgerSidebarTests.swift",

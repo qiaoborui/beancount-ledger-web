@@ -1,0 +1,653 @@
+<meta charset="utf-8">
+<title>小豆的落点</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=Noto+Serif+SC:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: a design memo. Two playing phones (side avatar, top status), then the flight broken
+   into ghosts, then the top capsule's five states, then the recommendation and the code map. */
+:root {
+  --bg: #F3F0EA; --fg: #14100C; --fg-2: #453E36; --fg-3: #6F675A; --line: rgba(20,16,12,.13);
+  --pick: #0D5346; --chip: rgba(20,16,12,.06); --tile: #FBFAF8;
+  --serif: "Source Serif 4", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --sans: -apple-system, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Noto Sans SC", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E0D0C; --fg: #F6F3EE; --fg-2: #C4BCB0; --fg-3: #9A9086; --line: rgba(246,243,238,.13);
+  --pick: #4FBFAB; --chip: rgba(246,243,238,.08); --tile: #1B1918; color-scheme: dark; } }
+
+.sch { --p-page:#FBFAF8; --p-sunken:#F1EFE9; --p-ink:#14100C; --p-sec:#453E36; --p-meta:#6F675A; --p-rule:#E2DED4; --p-card:#FFFFFF; --p-out:#96401F;
+  --p-glass: rgba(251,250,248,.72); --p-glass-edge: rgba(255,255,255,.85); --p-glass-hi: rgba(255,255,255,.9); --p-shadow: 0 8px 22px -10px rgba(20,16,12,.32), 0 1px 2px rgba(20,16,12,.08); --p-bezel:#1d1a17; }
+.sch.dk { --p-page:#121110; --p-sunken:#1B1918; --p-ink:#F6F3EE; --p-sec:#C4BCB0; --p-meta:#9A9086; --p-rule:#2B2825; --p-card:#1B1918; --p-out:#CF7A52;
+  --p-glass: rgba(43,40,37,.66); --p-glass-edge: rgba(255,255,255,.14); --p-glass-hi: rgba(255,255,255,.12); --p-shadow: 0 10px 26px -10px rgba(0,0,0,.7); --p-bezel:#2e2b28; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.6; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 80px; }
+main { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(30px, 5vw, 44px); line-height: 1.15; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-family: var(--serif); font-weight: 500; font-size: 26px; margin: 0 0 6px; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+p { margin: 0; }
+.lede { max-width: 70ch; color: var(--fg-2); font-size: 16px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--fg-3); font-weight: 600; margin-bottom: 8px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 99px; background: var(--chip); color: var(--fg-2); vertical-align: middle; margin-left: 8px; font-family: var(--sans); }
+.tag.rec { background: color-mix(in srgb, var(--pick) 16%, transparent); color: var(--pick); }
+.muted { color: var(--fg-3); font-size: 13px; }
+code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .86em; background: var(--chip); padding: 1px 5px; border-radius: 5px; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; font-size: 13px; color: var(--fg-3); }
+.toolbar button { font: inherit; font-size: 13px; color: var(--fg); background: var(--chip); border: 0; border-radius: 99px; padding: 5px 12px; cursor: pointer; }
+.toolbar button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.toolbar button:focus-visible { outline: 2px solid var(--pick); outline-offset: 2px; }
+.toolbar .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+
+/* the two players */
+.duo { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; margin-top: 22px; }
+.cell { width: 262px; display: flex; flex-direction: column; gap: 12px; }
+.cap { font-size: 13.5px; color: var(--fg-2); line-height: 1.55; }
+.cap b { color: var(--fg); font-weight: 600; display: block; font-size: 15px; margin-bottom: 2px; }
+.beat { font-size: 12px; color: var(--fg-3); font-variant-numeric: tabular-nums; min-height: 1.6em; }
+.beat b { color: var(--pick); font-weight: 600; }
+
+/* phone */
+.phone { position: relative; width: 262px; height: 566px; border-radius: 44px; background: var(--p-page); color: var(--p-ink);
+  border: 7px solid var(--p-bezel); overflow: hidden; font-family: var(--sans); font-size: 13px; line-height: 1.45; flex: none; box-shadow: 0 20px 40px -24px rgba(0,0,0,.45); }
+.status { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 6px 24px 0 28px; font-size: 12px; font-weight: 600; z-index: 9; }
+.status i { width: 70px; height: 20px; border-radius: 12px; background: #000; position: absolute; left: 50%; top: 9px; transform: translateX(-50%); }
+.status span:last-child { letter-spacing: 1px; font-size: 10px; }
+.g { background: var(--p-glass); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+  border: .5px solid var(--p-glass-edge); box-shadow: inset 0 1px 0 var(--p-glass-hi), var(--p-shadow); }
+.topbar { position: absolute; top: 44px; left: 12px; right: 12px; height: 36px; display: flex; justify-content: space-between; align-items: center; z-index: 7; }
+.cbtn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--p-ink); transition: transform .2s; }
+.cbtn.press { transform: scale(.86); }
+svg.i { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ttl { font-size: 12.5px; font-weight: 600; }
+
+/* B: the title becomes a capsule that holds 豆豆 and the step */
+.dock { position: absolute; left: 50%; top: 0; height: 36px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+  padding: 0 12px 0 12px; border-radius: 18px; white-space: nowrap; border: .5px solid transparent; background: transparent; box-shadow: none;
+  transition: padding .32s cubic-bezier(.3,.7,.3,1), background .25s, box-shadow .25s, border-color .25s; }
+.dock.on { padding-left: 4px; background: var(--p-glass); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+  border-color: var(--p-glass-edge); box-shadow: inset 0 1px 0 var(--p-glass-hi), var(--p-shadow); }
+.dock-slot { width: 0; height: 28px; flex: none; transition: width .32s cubic-bezier(.3,.7,.3,1); }
+.dock.on .dock-slot { width: 28px; }
+.dock-label { font-size: 12.5px; font-weight: 600; display: inline-block; overflow: hidden; transition: opacity .14s, transform .14s, width .32s cubic-bezier(.3,.7,.3,1); }
+.dock-label.out { opacity: 0; transform: translateY(-4px); }
+.dock-label.run { font-weight: 500; color: var(--p-sec); }
+
+/* empty page */
+.empty { position: absolute; left: 0; right: 0; top: 196px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 18px; text-align: center; transition: opacity .18s, transform .26s cubic-bezier(.3,.7,.3,1); }
+.empty.gone { opacity: 0; pointer-events: none; }
+.hero-slot { width: 64px; height: 64px; margin-bottom: 2px; }
+.greet { font-family: var(--serif); font-size: 25px; color: var(--p-ink); }
+.sub { font-size: 12px; color: var(--p-meta); }
+.pill { background: var(--p-sunken); border-radius: 99px; padding: 6px 12px; font-size: 11.5px; margin-top: 6px; }
+.pill:first-of-type { margin-top: 16px; }
+
+/* conversation */
+.convo { position: absolute; top: 92px; left: 0; right: 0; bottom: 90px; padding: 0 14px; display: flex; flex-direction: column; gap: 10px; transition: opacity .2s; }
+.convo.gone { opacity: 0; }
+.q { align-self: flex-end; background: var(--p-sunken); border-radius: 16px; padding: 7px 11px; max-width: 80%; font-size: 12px; animation: rise .32s cubic-bezier(.3,.7,.3,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(40px) scale(.96); } }
+.ans { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.ans.side { grid-template-columns: 26px 1fr; column-gap: 6px; }
+.av-slot { width: 26px; height: 26px; margin-top: -4px; }
+.body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.a { font-family: var(--serif); font-size: 12.5px; line-height: 1.55; color: var(--p-ink); }
+.a .num { font-family: var(--sans); font-variant-numeric: tabular-nums; font-weight: 600; }
+.caret { display: inline-block; width: 6px; height: 12px; border-radius: 1px; background: var(--p-meta); vertical-align: -2px; margin-left: 2px; animation: caret 1s steps(2) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.live { font-size: 11.5px; color: var(--p-meta); line-height: 18px; }
+.live .shim { background: linear-gradient(90deg, var(--p-meta) 30%, var(--p-ink) 50%, var(--p-meta) 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shim 1.8s linear infinite; }
+@keyframes shim { from { background-position: 120% 0 } to { background-position: -120% 0 } }
+.bars { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; background: var(--p-card); border-radius: 16px; border: .5px solid var(--p-rule); animation: fadein .3s both; }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } }
+.bar { display: grid; grid-template-columns: 30px 1fr 44px; gap: 6px; align-items: center; font-size: 10px; color: var(--p-sec); }
+.bar i { height: 6px; border-radius: 3px; background: var(--p-out); display: block; transform-origin: left; animation: grow .5s cubic-bezier(.3,.7,.3,1) both; }
+@keyframes grow { from { transform: scaleX(0); } }
+.bar b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--p-ink); }
+
+.fade { position: absolute; left: 0; right: 0; bottom: 0; height: 110px; z-index: 5; background: linear-gradient(to bottom, color-mix(in srgb, var(--p-page) 0%, transparent), var(--p-page) 45%); }
+.composer { position: absolute; left: 10px; right: 10px; bottom: 26px; display: flex; gap: 6px; align-items: center; z-index: 6; }
+.field { flex: 1; height: 40px; border-radius: 20px; display: flex; align-items: center; padding: 0 5px 0 13px; gap: 6px; color: var(--p-meta); font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+.field span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.field span.typed { color: var(--p-ink); }
+.plus { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--p-ink); flex: none; }
+.send { width: 30px; height: 30px; border-radius: 50%; background: var(--p-ink); color: var(--p-page); display: grid; place-items: center; flex: none; opacity: .35; transition: opacity .15s, transform .15s; }
+.send.ready { opacity: 1; }
+.send.press { transform: scale(.82); }
+.homebar { position: absolute; left: 50%; bottom: 7px; width: 90px; height: 4px; border-radius: 3px; background: var(--p-ink); opacity: .8; transform: translateX(-50%); z-index: 9; }
+
+/* the one 豆豆 that moves */
+.flyer { position: absolute; left: 0; top: 0; width: 64px; height: 64px; z-index: 8; transform-origin: 0 0; will-change: transform; pointer-events: none; }
+.flyer svg { display: block; }
+
+/* ghosts: the flight, frame by frame */
+.ghosts { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; margin-top: 22px; }
+.ghost { position: absolute; left: 0; top: 0; width: 64px; height: 64px; transform-origin: 0 0; z-index: 8; }
+.gtag { position: absolute; z-index: 9; font-size: 9.5px; font-weight: 600; color: var(--p-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gpath { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.spec { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 22px; }
+.spec div { background: var(--tile); border-radius: 18px; padding: 12px 14px; min-width: 0; }
+.spec b { display: block; font-size: 13px; }
+.spec span { font-size: 12.5px; color: var(--fg-2); }
+.spec .t { font-variant-numeric: tabular-nums; color: var(--pick); font-weight: 600; font-size: 12px; }
+
+/* the capsule's states */
+.caps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 22px; }
+.capcard { border-radius: 22px; padding: 22px 14px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; min-width: 0; background: var(--p-sunken); color: var(--p-ink); }
+.capcard .dock { position: static; transform: none; height: 40px; font-size: 13.5px; }
+.capcard .dock .dock-slot { width: 32px; height: 32px; display: grid; place-items: center; }
+.capcard .dock .dock-label { font-size: 13.5px; }
+.capcard .dock.err .dock-label { color: var(--p-out); }
+.capcard b { font-size: 13.5px; display: block; color: var(--p-ink); }
+.capcard span { font-size: 12px; color: var(--p-meta); line-height: 1.5; }
+
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px 34px; margin-top: 18px; }
+.cols > div { min-width: 0; }
+.cols p, .cols li { font-size: 14px; color: var(--fg-2); }
+.cols ul { margin: 4px 0 0; padding-left: 18px; }
+.verdict { border-top: 2px solid var(--fg); padding-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 34px; }
+.verdict > div { min-width: 0; }
+.verdict p { color: var(--fg-2); font-size: 14.5px; }
+.verdict p + p { margin-top: 8px; }
+.tblwrap { overflow-x: auto; margin-top: 14px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 13.5px; }
+th { text-align: left; font-weight: 600; font-size: 12px; color: var(--fg-3); padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
+td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--fg-2); }
+td:first-child { color: var(--fg); width: 27%; }
+td:nth-child(2) { width: 25%; }
+
+/* mascot motion */
+.mascot { overflow: visible; display: block; }
+.mascot.anim .m-all { transform-box: view-box; transform-origin: 32px 58px; }
+.mascot.anim .m-eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.6s infinite; }
+.mascot.anim.s-idle .m-all { animation: breathe 3.4s ease-in-out infinite; }
+.mascot.anim.s-idle.m-bean .m-sprout { transform-box: view-box; transform-origin: 32px 19px; animation: sway 3.4s ease-in-out infinite; }
+.mascot.anim.s-idle.m-cat .m-tail { transform-box: view-box; transform-origin: 49px 53px; animation: tail 2.6s ease-in-out infinite; }
+.mascot.anim.s-idle.m-book .m-ribbon { transform-box: view-box; transform-origin: 44px 54px; animation: sway 2.8s ease-in-out infinite; }
+.mascot.anim .m-dots circle { animation: dot 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.mascot.anim .m-dots .d1 { animation-delay: .18s; } .mascot.anim .m-dots .d2 { animation-delay: .36s; }
+.mascot.anim.s-thinking.m-bean .m-sprout { transform-box: view-box; transform-origin: 32px 19px; animation: ponder 1.6s ease-in-out infinite; }
+.mascot.anim.s-thinking.m-cat .m-ear-l { transform-box: view-box; transform-origin: 22px 31px; animation: twitch 2.2s ease-in-out infinite; }
+.mascot.anim.s-thinking.m-book .m-fold { animation: flap 1.6s ease-in-out infinite; }
+.mascot.anim.s-thinking .m-all { animation: tilt 3.2s ease-in-out infinite; }
+.mascot.anim.s-tool .m-tool { transform-box: view-box; transform-origin: 47px 44px; animation: sweep 1.2s ease-in-out infinite; }
+.mascot.anim.s-tool.m-book .m-tool { transform-origin: 49px 42px; animation: scribble .5s ease-in-out infinite; }
+.mascot.anim.s-tool.m-cat .m-eyes { animation: scan 1.8s ease-in-out infinite; }
+.mascot.anim.s-tool .m-all { animation: busy 1.2s ease-in-out infinite; }
+.mascot.anim.s-success .m-all { animation: hop 1.6s cubic-bezier(.3,.7,.4,1) infinite; }
+.mascot.anim.s-success .m-spark path { transform-box: fill-box; transform-origin: center; animation: twinkle 1.6s ease-in-out infinite; }
+.mascot.anim.s-success .m-spark path:nth-child(2) { animation-delay: .3s; } .mascot.anim.s-success .m-spark path:nth-child(3) { animation-delay: .6s; }
+.mascot.anim.s-success .m-bloom { transform-box: view-box; transform-origin: 32.6px 11.2px; animation: bloom 1.6s ease-out infinite; }
+.mascot.anim.s-success .m-coin { transform-box: view-box; transform-origin: 54px 21px; animation: coin 1.6s ease-out infinite; }
+.mascot.anim.s-error .m-all { animation: shiver 2.4s ease-in-out infinite; }
+.mascot.anim.s-error .m-sweat { animation: drip 2.4s ease-in infinite; }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 94.5% { transform: scaleY(.12); } }
+@keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.018, .982); } }
+@keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-10deg); } }
+@keyframes ponder { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+@keyframes twitch { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-12deg); } 86% { transform: rotate(4deg); } }
+@keyframes flap { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@keyframes tilt { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-3deg); } }
+@keyframes dot { 0%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: scale(1.1); } }
+@keyframes sweep { 0%, 100% { transform: rotate(-6deg) translate(0, 0); } 50% { transform: rotate(8deg) translate(-1px, 1px); } }
+@keyframes scribble { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-1.2px, .8px); } 75% { transform: translate(1px, -.6px); } }
+@keyframes scan { 0%, 100% { transform: translateX(-1px); } 50% { transform: translateX(1.2px); } }
+@keyframes busy { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.8px); } }
+@keyframes hop { 0%, 55%, 100% { transform: translateY(0) scale(1, 1); } 8% { transform: translateY(0) scale(1.06, .92); } 24% { transform: translateY(-5px) scale(.97, 1.04); } 40% { transform: translateY(0) scale(1.04, .96); } }
+@keyframes twinkle { 0%, 100% { transform: scale(.6); opacity: .4; } 40% { transform: scale(1.15); opacity: 1; } }
+@keyframes bloom { 0% { transform: scale(.4) rotate(-30deg); opacity: 0; } 25% { transform: scale(1.1) rotate(0); opacity: 1; } 40%, 100% { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes coin { 0% { transform: translateY(8px) scale(.5); opacity: 0; } 22% { transform: translateY(-2px) scale(1.08); opacity: 1; } 36%, 100% { transform: translateY(0) scale(1); opacity: 1; } }
+@keyframes shiver { 0%, 60%, 100% { transform: translateX(0); } 64% { transform: translateX(-1px); } 68% { transform: translateX(1px); } 72% { transform: translateX(-1px); } 76% { transform: translateX(0); } }
+@keyframes drip { 0% { transform: translateY(-2px); opacity: 0; } 20% { opacity: 1; } 80% { transform: translateY(3px); opacity: 1; } 100% { transform: translateY(4px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mascot.anim * , .mascot.anim .m-all { animation: none !important; } .live .shim { animation: none; color: var(--p-meta); } }
+.flyer.anim-off svg * { animation: none !important; }
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">账本助手 · 动效稿</div>
+    <h1>提问之后，小豆去哪儿</h1>
+    <p class="lede">现在问出第一句后，问候语上方 96pt 的小豆随空页一起消失，回答末尾再冒出一个 40pt 的新小豆，看起来是两个角色。这份稿子让<b>同一个小豆</b>飞过去：起跳前蹲一下，沿弧线缩小，落地时压扁回弹。落点有两个方案，下面两台手机播的是同一段对话。</p>
+    <div class="toolbar" role="group" aria-label="播放与外观">
+      <button type="button" id="replay">从头播放</button>
+      <button type="button" id="slow" aria-pressed="false">慢放 ×4</button>
+      <span class="sep"></span>
+      <button type="button" data-dk="0" aria-pressed="true">日间</button>
+      <button type="button" data-dk="1" aria-pressed="false">夜间</button>
+    </div>
+  </header>
+
+  <section>
+    <div class="eyebrow">两个落点</div>
+    <h2>侧边头像，或者顶部状态</h2>
+    <div class="duo">
+      <div class="cell">
+        <div id="pa"></div>
+        <p class="beat" id="beat-a"></p>
+        <p class="cap"><b>A · 侧边头像</b>小豆落到回答左边当头像。一次对话里只有它一个，永远站在最新那条回答旁边：问下一句时它跳下去，旧回答不留头像。步骤文字跟在它右边。</p>
+      </div>
+      <div class="cell">
+        <div id="pb"></div>
+        <p class="beat" id="beat-b"></p>
+        <p class="cap"><b>B · 顶部状态<span class="tag rec">推荐</span></b>小豆飞进顶栏，标题“账本助手”变成一枚玻璃胶囊：小豆在左，右边是当前步骤。思考、查账、写回答、答好了都在这里换动作，答完一会儿收回成“账本助手”。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">飞行分解</div>
+    <h2>一跳，大约半秒</h2>
+    <p class="lede" style="font-size:15px">虚影是同一段动画按时间取的帧，越晚越实。两个方案用同一条曲线，只是终点和弧度不同；回到新对话时原路反着飞。</p>
+    <div class="ghosts">
+      <div class="cell"><div id="ga"></div><p class="cap"><b>A · 中间 → 回答左侧</b>向上起跳再落下，像跳到下一级台阶。600ms，96pt → 28pt。</p></div>
+      <div class="cell"><div id="gb"></div><p class="cap"><b>B · 中间 → 顶栏胶囊</b>向右外侧绕一点弧再收进胶囊，胶囊同时从左边让出位置。560ms，96pt → 28pt。</p></div>
+    </div>
+    <div class="spec">
+      <div><span class="t">0–80ms</span><b>蹲</b><span>原地压扁 12%，问候语和推荐问题同时淡出上移。</span></div>
+      <div><span class="t">80–470ms</span><b>飞</b><span>二次贝塞尔弧线，缓入缓出；中段拉长 10%、侧倾 8°，尺寸一路缩到落点。表情在起跳时就换成“思考”。</span></div>
+      <div><span class="t">470–560ms</span><b>落</b><span>到位压扁 14% 再回弹，落地瞬间换成小尺寸细节档（线更粗、去掉高光）。</span></div>
+      <div><span class="t">减弱动态效果</span><b>不飞</b><span>原位淡出 150ms，落点淡入 150ms，状态动作也只留眨眼。</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">B 方案的胶囊</div>
+    <h2>顶部的五种动作</h2>
+    <p class="lede" style="font-size:15px">动作沿用角色稿的五态，叶子是第二条表情通道：28pt 时脸很小，靠叶子摇、蔫、开花也能看出状态。文字只写正在做的那一步，换字时胶囊宽度跟着弹。</p>
+    <div class="caps" id="caps"></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">细节</div>
+    <div class="cols">
+      <div>
+        <h3>两个方案共用</h3>
+        <ul>
+          <li>整个对话页只有一个小豆，没有第二个实例，所以不存在“一个消失、一个出现”。</li>
+          <li>点新对话（右上角）时小豆原路飞回问候语上方并放大，空页再淡入。</li>
+          <li>启动页交接（<code>LedgerLaunchHandoff</code>）不变：启动 → 问候语上方 → 提问后飞走，是一条连续的路线。</li>
+          <li>点小豆仍然是彩蛋：跳一下、开花。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>A 的代价</h3>
+        <ul>
+          <li>回答整列右移 34pt，衬线正文在窄屏上多折行，表格和图表卡也跟着变窄。</li>
+          <li>往上翻看旧回答时小豆滚出屏幕，状态看不到。</li>
+          <li>头像要跟着最新回答跳，长对话里会跳很远，需要在不可见时改成直接出现。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>B 的规则</h3>
+        <ul>
+          <li>回答在跑时胶囊展开写步骤；答完显示“答好了”1.8 秒，再收回成“账本助手”。</li>
+          <li>点胶囊：回答在跑时滚到最新一行，空闲时打开历史（替代现在左上角的按钮也可以，另议）。</li>
+          <li>回答末尾只留一个闪烁光标表示“还在写”，不再画第二个小豆。</li>
+          <li>出错时胶囊文字变成红色的“没连上 · 点一下重试”，点它就重发。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">建议</div>
+    <div class="verdict">
+      <div>
+        <h2>推荐 B：顶部状态<span class="tag rec">推荐</span></h2>
+        <p>状态有一个固定的位置。读旧回答、切到别的 tab 再回来，抬眼就知道它在想、在查还是答好了；这和灵动岛的语法一致，用户不用学。</p>
+        <p>回答保持现在的整宽阅读版式，不为头像让出一列。顶栏本来就是玻璃层，胶囊放进去不新增层级。</p>
+      </div>
+      <div>
+        <h3>什么时候选 A</h3>
+        <p>如果想让助手更像“一个人在跟你聊”，A 更亲切，也最接近聊天软件的习惯。可以把 A 的“只有一个小豆、跟着最新回答走”这条保留下来，用在不显示顶栏的场合（比如从首页弹出的快速提问面板）。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">实现时改哪里（选定后再做）</div>
+    <h2>代码改动位置</h2>
+    <div class="tblwrap">
+      <table>
+        <thead><tr><th>位置</th><th>现在</th><th>换成</th></tr></thead>
+        <tbody>
+          <tr><td>新增 <code>LedgerAgentMascotDock</code>（放在 <code>LedgerAgentView.swift</code> 或单独文件）</td><td>无</td><td>对话页最上层的一个 overlay，里面只有一个 <code>LedgerMascotView</code>。三个落点（问候语、顶栏胶囊 / 回答头像）各自用 <code>onGeometryChange</code> 上报全局 frame，overlay 用 <code>keyframeAnimator</code> 沿弧线在两个 frame 之间插值位置、缩放和倾角，落地后把小豆交还给落点视图渲染（和现在启动页交接的做法相同）。</td></tr>
+          <tr><td><code>LedgerAgentView.swift</code> 空状态（约 1142 行）</td><td>96pt 小豆随空页一起淡出</td><td>保留 96pt 和 <code>greetingMark</code> 上报；发送时不随空页淡出，而是交给 dock 起飞。</td></tr>
+          <tr><td><code>LedgerAgentView.swift</code> 运行中（约 2659 行）、<code>LedgerAgentDoneMascot</code>（约 2693 行）</td><td>回答末尾各画一个 40pt 小豆</td><td>B：删除，换成闪烁光标；状态改由顶栏胶囊表现。A：改成回答左侧 28pt 的落点，只在最新回答上存在。</td></tr>
+          <tr><td><code>LedgerAgentTimelineView.swift:119</code>（流式页脚）</td><td>40pt 小豆，thinking / tool</td><td>同上。状态仍由 <code>turn.running.isEmpty</code> 推出，不加新数据。</td></tr>
+          <tr><td>顶栏标题（B）</td><td>“账本助手”文字</td><td>胶囊视图：空页时只有文字；有对话后左侧留 28pt 落点，右侧是步骤文字，<code>contentTransition(.interpolate)</code> 换字，宽度走 <code>.spring(response: 0.32, dampingFraction: 0.75)</code>。VoiceOver 读成“账本助手，正在查 12 月餐饮”。</td></tr>
+          <tr><td>新对话</td><td>空页直接出现</td><td>dock 反向飞回问候语落点，空页内容在小豆落地前 100ms 淡入。</td></tr>
+          <tr><td>减弱动态效果</td><td>—</td><td><code>accessibilityReduceMotion</code> 时不走关键帧，两端各 150ms 交叉淡入淡出。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script src="mascot/mascots.js"></script>
+<script>
+(function () {
+  const M = window.Mascot;
+  let SLOW = 1, DARK = false;
+  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const ICON = {
+    history: '<svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>',
+    pencil: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    plus: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    up: '<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2.4"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  };
+
+  const svg = (state, px, extra = {}) => M.svg('bean', Object.assign({ state, px, dark: DARK, anim: !REDUCED, small: px < 40 && state !== 'success' }, extra));
+  const T = (x, y, r, sx, sy) => `translate(${x}px,${y}px) rotate(${r}deg) scale(${sx},${sy}) translate(-32px,-32px)`;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+  // One pose of the flight at u in [0, 1]: crouch, arc, land.
+  function poseAt(u, from, to, c, rot) {
+    if (u <= .14) {
+      const k = Math.sin((u / .14) * Math.PI / 2);
+      return { x: from.x, y: from.y + from.s * 3 * k, r: 0, sx: from.s * (1 + .08 * k), sy: from.s * (1 - .12 * k) };
+    }
+    if (u <= .84) {
+      const k = (u - .14) / .7, e = easeInOut(k), m = 1 - e;
+      const x = m * m * from.x + 2 * m * e * c.x + e * e * to.x;
+      const y = m * m * from.y + 2 * m * e * c.y + e * e * to.y;
+      const s = lerp(from.s, to.s, e), st = Math.sin(Math.PI * k) * .1;
+      const sq = Math.max(0, 1 - k * 4);
+      return { x, y: y + from.s * 3 * sq, r: Math.sin(Math.PI * k) * rot, sx: s * (1 - st * .6) * (1 + .08 * sq), sy: s * (1 + st) * (1 - .12 * sq) };
+    }
+    const l = Math.sin(((u - .84) / .16) * Math.PI);
+    return { x: to.x, y: to.y + to.s * 3 * l, r: 0, sx: to.s * (1 + .12 * l), sy: to.s * (1 - .14 * l) };
+  }
+
+  const ROUTES = {
+    // from the greeting to the answer's side: up, then down a step
+    aIn: { dur: 600, rot: -10, bow: (f, t) => ({ x: lerp(f.x, t.x, .5), y: Math.min(f.y, t.y) - 44 }) },
+    // from one answer to the next: a hop down
+    aHop: { dur: 440, rot: -6, bow: (f, t) => ({ x: lerp(f.x, t.x, .5) - 10, y: f.y - 30 }) },
+    // from the greeting into the title capsule: swing out to the right, then in
+    bIn: { dur: 560, rot: -8, bow: (f, t) => ({ x: f.x + 50, y: lerp(f.y, t.y, .45) }) },
+    aOut: { dur: 520, rot: 8, bow: (f, t) => ({ x: lerp(f.x, t.x, .5), y: Math.min(f.y, t.y) - 44 }) },
+    bOut: { dur: 520, rot: 8, bow: (f, t) => ({ x: t.x + 50, y: lerp(f.y, t.y, .55) }) },
+  };
+
+  function phoneHTML(variant) {
+    const title = variant === 'b'
+      ? '<div class="dock"><span class="dock-slot"></span><span class="dock-label">账本助手</span></div>'
+      : '<div class="ttl" style="position:absolute;left:50%;transform:translateX(-50%)">账本助手</div>';
+    return `<div class="phone sch${DARK ? ' dk' : ''}">
+      <div class="status"><span>9:41</span><i></i><span>●●● ▮</span></div>
+      <div class="topbar"><div class="cbtn g">${ICON.history}</div>${title}<div class="cbtn g new">${ICON.pencil}</div></div>
+      <div class="empty"><div class="hero-slot"></div><div class="greet">下午好</div><div class="sub">今天想查点什么？</div>
+        <div class="pill">这个月吃饭花了多少？</div><div class="pill">上周比平时多花在哪</div></div>
+      <div class="convo"></div>
+      <div class="fade"></div>
+      <div class="composer"><div class="plus g">${ICON.plus}</div><div class="field g"><span>问问账本…</span><div class="send">${ICON.up}</div></div></div>
+      <div class="homebar"></div>
+      <div class="flyer" hidden></div>
+    </div>`;
+  }
+
+  const ANSWERS = [
+    { q: '这个月吃饭花了多少？', tool: '在查 12 月餐饮流水',
+      text: '12 月餐饮一共 ¥2,846.50，比 11 月多 ¥312，外卖占了一半多。',
+      html: '12 月餐饮一共 <span class="num">¥2,846.50</span>，比 11 月多 <span class="num">¥312</span>，外卖占了一半多。',
+      bars: [['外卖', 100, '1,512'], ['堂食', 59, '896'], ['买菜', 29, '438']] },
+    { q: '外卖都点了哪些？', tool: '在查外卖流水',
+      text: '23 单，周三晚上最多，平均每单 ¥65.7。',
+      html: '23 单，周三晚上最多，平均每单 <span class="num">¥65.7</span>。' },
+  ];
+
+  class Stop extends Error {}
+
+  class Player {
+    constructor(variant, host, beat) {
+      this.v = variant; this.host = host; this.beatEl = beat; this.tok = 0;
+    }
+    build() {
+      this.host.innerHTML = phoneHTML(this.v);
+      const $ = s => this.host.querySelector(s);
+      this.el = $('.phone'); this.flyer = $('.flyer'); this.empty = $('.empty'); this.convo = $('.convo');
+      this.hero = $('.hero-slot'); this.field = $('.field span'); this.send = $('.send'); this.newBtn = $('.new');
+      this.dock = $('.dock'); this.dockSlot = $('.dock-slot'); this.label = $('.dock-label');
+      if (this.label) this.label.style.width = this.textWidth('账本助手') + 'px';
+      this.state = 'idle'; this.mount(this.hero);
+    }
+    textWidth(t) {
+      const m = document.createElement('span');
+      m.className = 'dock-label'; m.style.cssText = 'position:absolute;visibility:hidden;width:auto';
+      m.textContent = t; this.dock.appendChild(m);
+      const w = m.getBoundingClientRect().width; m.remove(); return Math.ceil(w);
+    }
+    wait(ms) {
+      const tok = this.tok;
+      return new Promise((res, rej) => setTimeout(() => tok === this.tok ? res() : rej(new Stop()), ms * SLOW));
+    }
+    beat(t) { this.beatEl.innerHTML = t; }
+    rect(el) {
+      const p = this.el.getBoundingClientRect(), r = el.getBoundingClientRect();
+      return { x: r.left - p.left - this.el.clientLeft + r.width / 2, y: r.top - p.top - this.el.clientTop + r.height / 2, s: r.width / 64 };
+    }
+    mount(slot) {
+      this.home = slot; this.flyer.hidden = true; this.flyer.innerHTML = '';
+      slot.innerHTML = svg(this.state, slot.getBoundingClientRect().width || 64);
+    }
+    set(state) {
+      this.state = state;
+      if (this.home) this.home.innerHTML = svg(state, this.home.getBoundingClientRect().width);
+      else this.flyer.innerHTML = svg(state, 64);
+    }
+    async fly(slot, route) {
+      const R = ROUTES[route];
+      const from = this.rect(this.home), to = this.rect(slot);
+      this.home.innerHTML = ''; this.home = null;
+      this.flyer.innerHTML = svg(this.state, 64); this.flyer.hidden = false;
+      if (REDUCED) {
+        this.flyer.style.transform = T(from.x, from.y, 0, from.s, from.s);
+        await this.flyer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150 * SLOW, fill: 'forwards' }).finished;
+      } else {
+        const c = R.bow(from, to), frames = [];
+        for (let i = 0; i <= 40; i++) { const p = poseAt(i / 40, from, to, c, R.rot); frames.push({ transform: T(p.x, p.y, p.r, p.sx, p.sy) }); }
+        const a = this.flyer.animate(frames, { duration: R.dur * SLOW, easing: 'linear', fill: 'forwards' });
+        await a.finished; a.cancel();
+      }
+      this.mount(slot);
+      if (REDUCED) slot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 * SLOW });
+    }
+    // The capsule's final layout, measured before it animates, so the flight aims at where the slot will be.
+    async label2(text, run) {
+      if (!this.label) return;
+      this.label.classList.add('out');
+      await this.wait(120);
+      this.label.textContent = text;
+      this.label.classList.toggle('run', !!run);
+      this.label.style.width = this.textWidth(text) + 'px';
+      this.label.classList.remove('out');
+    }
+    dockTarget(text) {
+      const d = this.dock, all = [d, this.dockSlot, this.label];
+      all.forEach(e => e.style.transition = 'none');
+      const prev = [this.label.textContent, this.label.style.width];
+      this.label.textContent = text; this.label.style.width = this.textWidth(text) + 'px'; d.classList.add('on');
+      void d.offsetWidth;
+      const slot = this.dockSlot;
+      const r = slot.getBoundingClientRect();
+      // a stand-in at the slot's final place; the real slot is mounted once it has opened
+      d.classList.remove('on'); this.label.textContent = prev[0]; this.label.style.width = prev[1];
+      void d.offsetWidth; all.forEach(e => e.style.transition = '');
+      const p = this.el.getBoundingClientRect(), ghost = document.createElement('div');
+      ghost.style.cssText = `position:absolute;visibility:hidden;left:${r.left - p.left - this.el.clientLeft}px;top:${r.top - p.top - this.el.clientTop}px;width:${r.width}px;height:${r.height}px`;
+      this.el.appendChild(ghost); return ghost;
+    }
+    async type(text) {
+      this.field.className = 'typed'; this.field.textContent = '';
+      for (const ch of text) { this.field.textContent += ch; this.send.classList.add('ready'); await this.wait(70); }
+    }
+    async press(el) { el.classList.add('press'); await this.wait(140); el.classList.remove('press'); }
+    ask(a) {
+      const q = document.createElement('div'); q.className = 'q'; q.textContent = a.q;
+      const ans = document.createElement('div'); ans.className = 'ans' + (this.v === 'a' ? ' side' : '');
+      ans.innerHTML = (this.v === 'a' ? '<div class="av-slot"></div>' : '') + '<div class="body"><div class="live"></div></div>';
+      this.convo.append(q, ans);
+      this.cur = { ans, slot: ans.querySelector('.av-slot'), live: ans.querySelector('.live'), body: ans.querySelector('.body') };
+      return this.cur;
+    }
+    // A writes the step beside 豆豆; B keeps a caret at the live edge and puts the step in the capsule.
+    async step(state, text) {
+      this.set(state);
+      if (this.v === 'a') this.cur.live.innerHTML = `<span class="shim">${text}</span>`;
+      else { this.cur.live.innerHTML = '<span class="caret"></span>'; await this.label2(text, true); }
+    }
+    async stream(a) {
+      const live = this.cur.live; live.className = 'a'; live.innerHTML = '';
+      const chars = [...a.text];
+      for (let i = 1; i <= chars.length; i += 2) { live.innerHTML = chars.slice(0, i).join('') + '<span class="caret"></span>'; await this.wait(38); }
+      live.innerHTML = a.html;
+      if (a.bars) {
+        const b = document.createElement('div'); b.className = 'bars';
+        b.innerHTML = a.bars.map(([n, w, v]) => `<div class="bar"><span>${n}</span><i style="width:${w}%"></i><b>${v}</b></div>`).join('');
+        this.cur.body.appendChild(b);
+      }
+    }
+    async turn(a, first) {
+      await this.type(a.q); await this.wait(240);
+      this.press(this.send);
+      this.field.className = ''; this.field.textContent = '问问账本…'; this.send.classList.remove('ready');
+      const t = this.ask(a);
+      this.set('thinking');
+      if (this.v === 'a') {
+        t.live.innerHTML = '<span class="shim">在想…</span>';
+        if (first) { this.empty.classList.add('gone'); this.beat('<b>起跳</b> · 问候语淡出，小豆沿弧线飞到回答左边'); await this.fly(t.slot, 'aIn'); }
+        else { this.beat('<b>新问题</b> · 小豆跳到最新一条回答旁，旧回答不留头像'); await this.fly(t.slot, 'aHop'); }
+        this.set('thinking');
+      } else {
+        t.live.innerHTML = '<span class="caret"></span>';
+        if (first) {
+          this.empty.classList.add('gone');
+          this.beat('<b>起跳</b> · 问候语淡出，小豆飞进顶栏，标题变成胶囊');
+          const target = this.dockTarget('在想…');
+          const flight = this.fly(target, 'bIn');
+          this.dock.classList.add('on'); this.label.classList.add('run');
+          this.label.textContent = '在想…'; this.label.style.width = this.textWidth('在想…') + 'px';
+          await flight; target.remove(); this.mount(this.dockSlot);
+        } else {
+          this.beat('<b>新问题</b> · 胶囊再展开，小豆歪头想');
+          await this.label2('在想…', true);
+        }
+      }
+      if (first) this.beat('<b>思考</b> · 叶子左右摇，眼睛往上看');
+      await this.wait(1300);
+      this.beat('<b>查账</b> · 拿起放大镜'); await this.step('tool', a.tool); await this.wait(1500);
+      this.beat('<b>写回答</b> · 回到思考的样子'); await this.step('thinking', '在写回答'); await this.wait(500);
+      await this.stream(a);
+      this.beat('<b>答好了</b> · 跳一下，叶子中间开花');
+      this.set('success'); if (this.v === 'b') await this.label2('答好了', true);
+      await this.wait(1800);
+      this.set('idle'); this.beat('<b>安静</b> · 呼吸、眨眼' + (this.v === 'b' ? '，胶囊收回成标题' : ''));
+      if (this.v === 'b') await this.label2('账本助手', false);
+    }
+    async run() {
+      this.tok++; this.build();
+      try {
+        this.beat('<b>空页</b> · 小豆在问候语上方，呼吸、眨眼');
+        await this.wait(1000);
+        await this.turn(ANSWERS[0], true);
+        await this.wait(1200);
+        await this.turn(ANSWERS[1], false);
+        await this.wait(1500);
+        this.beat('<b>新对话</b> · 小豆原路飞回问候语上方');
+        await this.press(this.newBtn);
+        this.convo.classList.add('gone');
+        if (this.v === 'b') { this.label2('账本助手', false); this.dock.classList.remove('on'); }
+        const back = this.fly(this.hero, this.v === 'a' ? 'aOut' : 'bOut');
+        await this.wait(380); this.empty.classList.remove('gone');
+        await back;
+        this.convo.innerHTML = ''; this.convo.classList.remove('gone');
+        await this.wait(1800);
+        return true;
+      } catch (e) { if (!(e instanceof Stop)) throw e; return false; }
+    }
+  }
+
+  const players = [new Player('a', document.getElementById('pa'), document.getElementById('beat-a')),
+                   new Player('b', document.getElementById('pb'), document.getElementById('beat-b'))];
+  let round = 0;
+  // Both phones start each round together, so the two answers stay side by side.
+  async function playAll() {
+    const mine = ++round;
+    while (mine === round) {
+      const done = await Promise.all(players.map(p => p.run()));
+      if (!done.every(Boolean)) return;
+    }
+  }
+
+  // ---------- ghosts ----------
+  function ghosts(host, variant) {
+    host.innerHTML = phoneHTML(variant);
+    const ph = host.querySelector('.phone');
+    const p = new Player(variant, host, document.createElement('p'));
+    p.el = ph; p.convo = ph.querySelector('.convo'); p.dock = ph.querySelector('.dock'); p.label = ph.querySelector('.dock-label');
+    const empty = ph.querySelector('.empty'); empty.style.opacity = '.18';
+    const hero = ph.querySelector('.hero-slot');
+    const t = p.ask(ANSWERS[0]);
+    let slot, route;
+    if (variant === 'a') { slot = t.slot; route = ROUTES.aIn; t.live.innerHTML = '<span class="shim">在想…</span>'; }
+    else {
+      p.dock.classList.add('on'); p.label.classList.add('run'); p.label.textContent = '在想…'; p.label.style.width = p.textWidth('在想…') + 'px';
+      slot = ph.querySelector('.dock-slot'); route = ROUTES.bIn; t.live.innerHTML = '<span class="caret"></span>';
+    }
+    ph.querySelectorAll('.q').forEach(q => q.style.animation = 'none');
+    const from = p.rect(hero), to = p.rect(slot), c = route.bow(from, to);
+    let path = '';
+    for (let i = 0; i <= 30; i++) { const q = poseAt(.14 + .7 * i / 30, from, to, c, route.rot); path += (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1); }
+    const W = ph.clientWidth, H = ph.clientHeight;
+    let html = `<svg class="gpath" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><path d="${path}" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2" stroke-dasharray="3 4"/></svg>`;
+    const at = [0, .3, .46, .6, .72, 1];
+    at.forEach((u, i) => {
+      const q = poseAt(u, from, to, c, route.rot), last = i === at.length - 1;
+      const op = last ? 1 : .18 + .5 * i / at.length;
+      html += `<div class="ghost" style="opacity:${op};transform:${T(q.x, q.y, q.r, q.sx, q.sy)}">${M.svg('bean', { state: i ? 'thinking' : 'idle', px: 64, dark: DARK, small: last })}</div>`;
+      const ms = Math.round(u * route.dur);
+      if (i === 0) html += `<span class="gtag" style="left:${q.x + 36}px;top:${q.y - 6}px">0ms</span>`;
+      if (i === 2) html += `<span class="gtag" style="left:${q.x + q.sx * 32 + 6}px;top:${q.y - 6}px">${ms}ms</span>`;
+      if (last) html += `<span class="gtag" style="left:${q.x - 18}px;top:${q.y + 20}px">${ms}ms</span>`;
+    });
+    ph.insertAdjacentHTML('beforeend', html);
+    ph.style.color = 'var(--p-ink)';
+  }
+
+  // ---------- capsule states ----------
+  function caps() {
+    const rows = [
+      ['idle', '账本助手', false, '空闲', '有对话后的标题。呼吸、偶尔眨眼。'],
+      ['thinking', '在想…', true, '思考', '模型在想。叶子左右摇，冒小圆点。'],
+      ['tool', '在查 12 月餐饮', true, '查账', '调用工具。拿放大镜扫，写具体查什么。'],
+      ['success', '答好了', true, '完成', '跳一下、开花，1.8 秒后收回成标题。'],
+      ['error', '没连上 · 点一下重试', true, '出错', '叶子蔫下来、冒汗，文字变红，点了重发。'],
+    ];
+    document.getElementById('caps').innerHTML = rows.map(([s, t, run, n, d]) =>
+      `<div class="capcard sch${DARK ? ' dk' : ''}"><div class="dock on${s === 'error' ? ' err' : ''}"><span class="dock-slot">${svg(s, 32)}</span><span class="dock-label${run ? ' run' : ''}">${t}</span></div><div><b>${n}</b><span>${d}</span></div></div>`).join('');
+  }
+
+  function drawStatic() { ghosts(document.getElementById('ga'), 'a'); ghosts(document.getElementById('gb'), 'b'); caps(); }
+
+  document.getElementById('replay').onclick = playAll;
+  document.getElementById('slow').onclick = e => {
+    SLOW = SLOW === 1 ? 4 : 1; e.currentTarget.setAttribute('aria-pressed', SLOW > 1); playAll();
+  };
+  document.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => {
+    DARK = b.dataset.dk === '1';
+    document.querySelectorAll('[data-dk]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    drawStatic(); playAll();
+  });
+
+  const start = () => { drawStatic(); playAll(); };
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(start);
+})();
+</script>

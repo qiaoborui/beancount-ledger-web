@@ -89,10 +89,7 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     weak var model: LedgerAgentListModel?
     var onTap: () -> Void = {}
     var running = false {
-        didSet {
-            collection.growsWithoutAnimation = running
-            if running != oldValue { updateJump() }
-        }
+        didSet { if running != oldValue { updateJump() } }
     }
     /// New content moves the list to its end. Reading back turns it off;
     /// coming to rest at the end, the jump button or sending turns it on.
@@ -250,8 +247,16 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
 
     /// After each layout: rows took their heights, a reply grew. A list that
     /// follows keeps its end in view.
+    /// A list that no longer follows (the reader opened a step) still never
+    /// rests past its end: a step folding back shrinks the content under
+    /// the offset, which would otherwise leave the space it took blank until
+    /// the reader dragged.
     private func laidOut() {
-        if following && !readerScrolling { scrollToEnd() }
+        if following && !readerScrolling {
+            scrollToEnd()
+        } else if !readerScrolling, collection.contentOffset.y > endOffset + 0.5 {
+            collection.setContentOffset(CGPoint(x: 0, y: endOffset), animated: false)
+        }
         updateJump()
     }
 
@@ -309,23 +314,18 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
 /// Reports each layout, after which the list may move to its end.
 final class LedgerAgentListCollectionView: UICollectionView {
     var didLayout: (() -> Void)?
-    /// While a reply streams in, a row that grew takes its new height at
-    /// once. A hosting cell's self-sizing is otherwise applied as an animated
-    /// change: the list moved to the new end in the same pass, but the row
-    /// grew into it over a few frames, crossfading its old and new text, so
-    /// every new line made the reply jump up and settle back. FlowDown sizes
-    /// a row before showing it and moves the row and the offset together;
-    /// here the row's size is applied in the same frame as the offset.
-    var growsWithoutAnimation = false
+    // A row that changed height takes its new height at once. A hosting
+    // cell's self-sizing is otherwise applied as an animated change that
+    // crossfades the row's old and new text over a few frames: while a reply
+    // streamed in, every new line made it jump up and settle back, and a
+    // step opened or folded showed both layouts on top of each other. FlowDown
+    // sizes a row before showing it; here the row's size is applied in the
+    // frame it changed, and SwiftUI animates what moves inside it.
     private var lastContentHeight: CGFloat = -1
     private var lastHeight: CGFloat = -1
 
     override func layoutSubviews() {
-        if growsWithoutAnimation {
-            UIView.performWithoutAnimation { super.layoutSubviews() }
-        } else {
-            super.layoutSubviews()
-        }
+        UIView.performWithoutAnimation { super.layoutSubviews() }
         guard contentSize.height != lastContentHeight || bounds.height != lastHeight else { return }
         lastContentHeight = contentSize.height
         lastHeight = bounds.height

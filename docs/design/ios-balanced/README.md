@@ -20,6 +20,17 @@ replacement, but as an alternative answer to the same product.
 - [`agent-history.html`](agent-history.html) — 账本助手 conversation history
   (a history sheet beside 新对话, reopening an old chat) and the thinking-effort
   setting (6 frames)
+- [`agent-mascot-dock.html`](agent-mascot-dock.html) — where 豆豆 goes once
+  a chat starts: one 豆豆 flies from the greeting to the answer's side as an
+  avatar (A), or into the title as a status capsule (B, recommended); plays
+  both, with the flight frame by frame and the capsule's five states
+- [`agent-tool-overflow.html`](agent-tool-overflow.html) — a round with many
+  tool calls: only the latest four steps showing (A), runs of the same call
+  merged (B), or both (recommended), live and after the answer
+- [`agent-tool-steps.html`](agent-tool-steps.html) — a turn's thinking and
+  tool calls told apart: calls grouped in a card (A), or one step rail with
+  thoughts as dots and calls as tool glyphs (B, recommended); running,
+  failed, opened and folded states, and the nine tool glyph groups
 - [`splash.html`](splash.html) — the launch animation, drawn on a canvas
 - [`styles.css`](styles.css) — every token and component in this document
 - [`batch1/`](batch1/) — the first batch: overview, transactions, analysis,

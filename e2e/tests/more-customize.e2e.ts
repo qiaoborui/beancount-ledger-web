@@ -94,7 +94,7 @@ test('助手设置 changes the write policy and steps display in place', async (
   await folded.tap();
   await expect(screen.getByText('每一轮只显示一行标题，点标题展开。')).toBeVisible();
   await screen.getByTestId('ledger-agent-steps-thoughtsFolded').tap();
-  await expect(screen.getByText('思考只显示最新一行，点开看全文；工具调用照常显示。')).toBeVisible();
+  await expect(screen.getByText('进行中只显示最近几步，连续的同类调用合成一行；答完收成一行标题。思考只显示第一行，点开看全文。')).toBeVisible();
 
   const advanced = screen.getByTestId('ledger-agent-advanced');
   await swipeUntilVisible(screen, advanced, 'up', 6);

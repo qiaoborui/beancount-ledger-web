@@ -23,7 +23,12 @@ struct LedgerAgentToolCall: Codable, Equatable, Sendable {
     /// The row title, in the words of the design: what was read, then the range
     /// or search term when the arguments carry one.
     var title: String {
-        let base: String = switch name {
+        detail.map { label + " · " + $0 } ?? label
+    }
+
+    /// What the tool does, in a word or two.
+    var label: String {
+        switch name {
         case "get_ledger_summary": String(localized: "汇总")
         case "search_transactions": String(localized: "搜索流水")
         case "run_bql": String(localized: "BQL 查询")
@@ -59,23 +64,48 @@ struct LedgerAgentToolCall: Codable, Equatable, Sendable {
         case "read_artifact": String(localized: "读取产物")
         default: name
         }
+    }
+
+    /// What the call was about: the range, search term, path or name its
+    /// arguments carry; nil when they carry none worth showing.
+    var detail: String? {
         if name == "get_ledger_summary", let start = argument("start"), let end = argument("end") {
-            return base + " · " + String(localized: "\(Self.shortDate(start)) 至 \(Self.shortDate(end))")
+            return String(localized: "\(Self.shortDate(start)) 至 \(Self.shortDate(end))")
         }
-        if name == "search_transactions", let query = argument("query") { return base + " · " + query }
+        if name == "search_transactions", let query = argument("query") { return query }
         if ["read_file", "edit_file", "write_file", "delete_file", "save_attachment"].contains(name), let path = argument("path") {
-            return base + " · " + path
+            return path
         }
         if ["upsert_account", "remove_account", "upsert_category", "remove_category"].contains(name), let item = argument("name") {
-            return base + " · " + item
+            return item
         }
-        if name == "grep_files", let pattern = argument("pattern") { return base + " · " + pattern }
-        if name == "read_artifact", let id = argument("id") { return base + " · " + id }
-        if name == "list_files", let pattern = argument("pattern") { return base + " · " + pattern }
-        if name == "move_file" || name == "copy_file", let from = argument("from"), let to = argument("to") { return base + " · " + from + " → " + to }
-        if name == "reconcile_attachment", let accounts = arrayArgument("accounts") { return base + " · " + accounts.joined(separator: "、") }
-        if ["read_attachment", "view_attachment_image"].contains(name), let id = argument("id") { return base + " · " + id }
-        return base
+        if name == "grep_files", let pattern = argument("pattern") { return pattern }
+        if name == "read_artifact", let id = argument("id") { return id }
+        if name == "list_files", let pattern = argument("pattern") { return pattern }
+        if name == "move_file" || name == "copy_file", let from = argument("from"), let to = argument("to") { return from + " → " + to }
+        if name == "reconcile_attachment", let accounts = arrayArgument("accounts") { return accounts.joined(separator: "、") }
+        if ["read_attachment", "view_attachment_image"].contains(name), let id = argument("id") { return id }
+        return nil
+    }
+
+    /// The SF Symbol for the tool's kind of work, one of nine groups.
+    var symbol: String {
+        switch name {
+        case "get_ledger_summary": "chart.bar"
+        case "search_transactions", "grep_files": "magnifyingglass"
+        case "run_bql", "validate_bql", "get_bql_capabilities": "chevron.left.forwardslash.chevron.right"
+        case "get_accounts", "set_ledger_profile", "upsert_account", "remove_account", "replace_categories",
+             "upsert_category", "remove_category", "present_onboarding_plan": "building.columns"
+        case "list_files", "read_file", "draft_changes": "doc.text"
+        case "edit_file", "write_file", "move_file", "copy_file", "delete_file": "pencil"
+        case "bean_check": "checkmark.shield"
+        case "list_attachments", "read_attachment", "reconcile_attachment", "view_attachment_image",
+             "save_attachment": "paperclip"
+        case "read_memory", "edit_memory", "write_memory", "list_saved_conversations", "read_saved_conversation",
+             "list_artifacts", "read_artifact": "bookmark"
+        case "ask_user": "questionmark.bubble"
+        default: "wrench.and.screwdriver"
+        }
     }
 
     /// BQL text shown under the row, for the two tools that take one.
@@ -468,7 +498,7 @@ enum LedgerAgentStepsDisplay: String, CaseIterable, Identifiable, Sendable {
     var detail: String {
         switch self {
         case .expanded: String(localized: "思考和工具调用都完整显示。")
-        case .thoughtsFolded: String(localized: "思考只显示最新一行，点开看全文；工具调用照常显示。")
+        case .thoughtsFolded: String(localized: "进行中只显示最近几步，连续的同类调用合成一行；答完收成一行标题。思考只显示第一行，点开看全文。")
         case .folded: String(localized: "每一轮只显示一行标题，点标题展开。")
         }
     }
