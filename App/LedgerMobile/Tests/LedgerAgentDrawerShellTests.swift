@@ -36,6 +36,15 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     }
 
+    /// Face ID passed, its sheet still going away: the scene is inactive and
+    /// SwiftUI redacts the drawer for privacy, but the ledger is shown.
+    func testDrawerIsNotPrivacyRedactedWhileAnUnlockRevealsTheInactiveScene() {
+        let host: RedactionReasons = [.privacy, .placeholder]
+        XCTAssertEqual(LedgerAgentDrawerController.drawerRedaction(host, revealsWhileInactive: true), .placeholder)
+        XCTAssertEqual(LedgerAgentDrawerController.drawerRedaction(host, revealsWhileInactive: false), host)
+        XCTAssertEqual(LedgerAgentDrawerController.drawerRedaction([], revealsWhileInactive: true), [])
+    }
+
     func testOpeningMovesThePageWithoutLayingItOutAgain() throws {
         // In the host app's scene, so the page has a real safe area.
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)

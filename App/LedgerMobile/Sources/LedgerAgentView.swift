@@ -111,7 +111,8 @@ struct LedgerAgentView: View {
                 }
         } else {
             LedgerAgentDrawerShell(state: drawer, edgeOpens: isRoot && settings.isReady && drawer.route == nil,
-                                   drawerKey: session.amountsVisible) {
+                                   drawerKey: session.amountsVisible,
+                                   revealsWhileInactive: session.authenticationRevealsInactiveScene) {
                 chatPage
             } drawer: { closings in
                 LedgerAgentHistoryView(sharesText: session.amountsVisible, closings: closings, actions: drawer.actions)

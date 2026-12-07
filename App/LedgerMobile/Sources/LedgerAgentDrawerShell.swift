@@ -43,6 +43,11 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
     /// What the drawer's content is built from besides the number of times
     /// it closed; the drawer is drawn again only when this changes.
     var drawerKey: AnyHashable = 0
+    /// Face ID has just unlocked the ledger and its sheet is still going
+    /// away: the scene stays inactive for about a second more, and SwiftUI
+    /// redacts privacy-sensitive content while it is, but the ledger is
+    /// already shown (`LedgerSession.authenticationRevealsInactiveScene`).
+    var revealsWhileInactive = false
     @ViewBuilder var page: () -> Page
     /// The drawer's content, given how many times it has gone all the way in.
     var drawer: (Int) -> Drawer
@@ -83,6 +88,7 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
         // looks is part of what it is drawn from, so it is drawn again once
         // the app is in front.
         let look = LedgerAgentDrawerLook(active: scenePhase == .active, redaction: environment.redactionReasons.rawValue)
+        controller.revealsWhileInactive = revealsWhileInactive
         controller.updateDrawer(key: drawerKey, look: look) { closings, redaction in
             // Redacted as the drawer's own hosting controller is, not as this
             // copy says. SwiftUI draws privacy-sensitive content twice, as it
@@ -188,6 +194,9 @@ private final class LedgerAgentDrawerFeed: ObservableObject {
     var key: AnyHashable?
     @Published var closings = 0
     @Published var insets = EdgeInsets()
+    /// See `LedgerAgentDrawerShell.revealsWhileInactive`. Published, so an
+    /// open drawer is drawn again as the reveal starts and ends.
+    @Published var revealsWhileInactive = false
 }
 
 private struct LedgerAgentDrawerHostView: View {
@@ -196,7 +205,8 @@ private struct LedgerAgentDrawerHostView: View {
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
-        feed.make(feed.closings, redaction).safeAreaPadding(feed.insets)
+        feed.make(feed.closings, LedgerAgentDrawerController.drawerRedaction(redaction, revealsWhileInactive: feed.revealsWhileInactive))
+            .safeAreaPadding(feed.insets)
     }
 }
 
@@ -245,6 +255,18 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         didSet { updatePan() }
     }
     private(set) var isOpen = false
+    var revealsWhileInactive: Bool {
+        get { drawerFeed.revealsWhileInactive }
+        set { if drawerFeed.revealsWhileInactive != newValue { drawerFeed.revealsWhileInactive = newValue } }
+    }
+
+    /// What the drawer is redacted for, from its hosting controller's own
+    /// redaction. A drawer opened right after a cold launch, with Face ID
+    /// passed and its sheet still going away, was otherwise a skeleton,
+    /// every row a grey block, until the scene turned active.
+    nonisolated static func drawerRedaction(_ host: RedactionReasons, revealsWhileInactive: Bool) -> RedactionReasons {
+        revealsWhileInactive ? host.subtracting(.privacy) : host
+    }
 
     /// FlowDown's numbers: the card's corners, its distance from the safe
     /// area at the top and the bottom, how much of it stays on screen, the
