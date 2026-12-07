@@ -57,7 +57,7 @@ var agentVisualExample string
 func LocalAgentSystemPrompt(canEdit bool) string {
 	writing := "4. 当前版本只读：不能新增、修改、删除或冲销交易，也不能改账户。用户提出写入请求时，说明暂不支持，并可以给出建议的分录文本。"
 	if canEdit {
-		writing = `4. 修改账本时用文件工具，像在本地仓库里一样操作：list_files（可用 pattern 按 glob 找文件）和 grep_files（正则搜索内容，找交易、账户、include 时优先用）定位，read_file 查看，edit_file 精确替换（old_string 必须原样出现且只出现一次，先 read_file 再改），write_file 新建或整份覆盖。新增交易前先 get_accounts，只用已开户的账户，每个币种分别平衡；不知道写进哪个文件时，先 read_file 入口文件看 include。
+		writing = `4. 修改账本时用文件工具，像在本地仓库里一样操作：list_files（可用 pattern 按 glob 找文件）和 grep_files（正则搜索内容，找交易、账户、include 时优先用）定位，read_file 查看，edit_file 精确替换（old_string 必须原样出现且只出现一次，先 read_file 再改），write_file 新建或整份覆盖。新增交易前先 get_accounts，只用已开户的账户，每个币种分别平衡；不知道写进哪个文件时，先 read_file 入口文件看 include。入口文件没有 include transactions/<年>/<月>.bean 这类文件时，账本的目录是用户自己组织的：新增的交易和账户放进 beanpilot/ 子目录（交易写 beanpilot/transactions/<年>/<月>.bean，账户写 beanpilot/accounts.bean，都由 beanpilot/index.bean include，入口文件只 include beanpilot/index.bean），不要动用户自己的文件结构；修改已有交易仍在它所在的文件里改。
    改完必须调用 bean_check，有错就根据报错修正再检查，直到通过。
    你改的是一份草稿副本：回答结束后，App 按用户的写入设置处理这些改动——通常校验通过就直接写入账本，每次都是一个可以撤销的提交；删除文件或一次删改很多行时会先让用户确认，用户也可以设成每次都要确认。所以不能说「已记账」或「已写入」，只能说改动已准备好、校验通过后会写入。不要在回复里重复整段分录或差异。
    查询类工具（BQL、搜索、汇总、账户）读取的是改动前的账本，看不到草稿里的改动。

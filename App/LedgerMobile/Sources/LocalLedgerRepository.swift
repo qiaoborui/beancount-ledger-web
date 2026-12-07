@@ -977,7 +977,14 @@ actor LocalLedgerRepository: LedgerRepository {
             try draft.validate()
             records = try draft.records.map { try json($0) }
         }
+        // A ledger the user laid out themselves keeps the original in the
+        // app's subtree, where the 导入 page looks for it as well.
+        let entrypoint = descriptor.entrypoint
+        let entryText = try await workspace.withCurrentSnapshot { _, root in
+            (try? String(contentsOf: root.appendingPathComponent(entrypoint), encoding: .utf8)) ?? ""
+        }
         let document = LedgerCSVImportParser.documentPath(preview: pending.preview)
+            .map { LedgerAppLayout.place($0, entryText: entryText) }
         var summary: [String: Any] = ["ok": true, "count": request.entries.count]
         if let document { summary["documentFile"] = document }
         let result = LocalLedgerResponse(result: try JSONSerialization.data(withJSONObject: summary))
@@ -1001,14 +1008,27 @@ actor LocalLedgerRepository: LedgerRepository {
             guard let content = String(data: raw, encoding: .utf8) else {
                 throw BookkeepingError.reviewRequired(String(localized: "入口文件编码异常"))
             }
+            // A ledger the user laid out themselves gets the pasted entries in
+            // the app's subtree; the entry file only gains its include.
+            let managed = LedgerAppLayout.isManaged(entryText: content)
+            let target = managed ? LedgerAppLayout.directory + "/pasted.bean" : entrypoint
+            let targetURL = root.appendingPathComponent(target)
+            let existing = managed ? ((try? String(contentsOf: targetURL, encoding: .utf8)) ?? "") : content
             let marker = "; import-fingerprint: " + evidence.fingerprint
-            if content.contains(marker) {
+            if content.contains(marker) || existing.contains(marker) {
                 throw BookkeepingError.reviewRequired(String(localized: "相同交易内容已导入，请核对现有记录。"))
             }
-            var next = content
-            if !next.hasSuffix("\n") { next += "\n" }
-            next += "\n" + marker + "\n" + text.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
-            try Data(next.utf8).write(to: main)
+            var next = existing
+            if !next.isEmpty {
+                if !next.hasSuffix("\n") { next += "\n" }
+                next += "\n"
+            }
+            next += marker + "\n" + text.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+            if managed {
+                try FileManager.default.createDirectory(at: targetURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            }
+            try Data(next.utf8).write(to: targetURL)
+            if managed { try LedgerAppLayout.include(target, root: root, entrypoint: entrypoint) }
         }, validator: { root in try await validator(root, entrypoint) })
         let preview = PreparedBookkeepingChange(id: UUID(), ledgerID: descriptor.id, draftRevision: UUID(),
             files: files, createdAt: Date(), entryCount: count)

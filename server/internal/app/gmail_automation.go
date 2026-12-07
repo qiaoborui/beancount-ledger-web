@@ -1463,14 +1463,21 @@ func (s *Server) importCommitExists(ctx context.Context, outputFile, importID st
 	if err != nil {
 		return false, err
 	}
-	content, err := s.readLedgerFileContent(ctx, filepath.ToSlash(relative))
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+	// The commit placed the file under the app's subtree when the ledger is
+	// laid out by the user, so look in both places.
+	for _, candidate := range []string{filepath.ToSlash(relative), ManagedSubtreeDir + "/" + filepath.ToSlash(relative)} {
+		content, err := s.readLedgerFileContent(ctx, candidate)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if strings.Contains(string(content), "; import-id: "+importID) {
+			return true, nil
+		}
 	}
-	if err != nil {
-		return false, err
-	}
-	return strings.Contains(string(content), "; import-id: "+importID), nil
+	return false, nil
 }
 
 func (s *Server) reserveGmailPending(ctx context.Context, item GmailPendingImport) (bool, error) {

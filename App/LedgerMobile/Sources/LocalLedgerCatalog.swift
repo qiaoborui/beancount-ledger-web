@@ -402,7 +402,8 @@ actor LocalLedgerCatalog {
     /// How a new ledger's directives are laid out: one `main.bean`, or
     /// `main.bean` with the options and includes, `accounts.bean` with the
     /// commodities and accounts, and `opening.bean` with opening balances.
-    /// Later transactions go to `transactions/YYYY/MM.bean` either way.
+    /// Later transactions go to `beanpilot/transactions/YYYY/MM.bean` either
+    /// way (see `LedgerAppLayout`).
     enum CustomLayout: Sendable {
         case single, split
     }

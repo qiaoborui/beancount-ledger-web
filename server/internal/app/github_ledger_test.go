@@ -851,11 +851,17 @@ func TestGitHubAPIAppendAccountReadsValidationFilesFromGitHub(t *testing.T) {
 	if err := writer.AppendAccount(AccountInput{Date: "2026-01-02", Account: "Expenses:Travel", Alias: "差旅", Currency: "CNY"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(fake.treePaths) != 1 || fake.treePaths[0] != "accounts.bean" {
+	// The repository's own accounts.bean is the user's: the app writes its
+	// subtree and includes it from the entry file.
+	if got := strings.Join(fake.treePaths, ","); got != "beanpilot/accounts.bean,beanpilot/index.bean,main.bean" {
 		t.Fatalf("tree paths=%#v", fake.treePaths)
 	}
-	if got := fake.blobs["blob-1"]; !strings.Contains(got, "2026-01-02 open Expenses:Travel CNY") {
-		t.Fatalf("account was not appended through github blob: %q", got)
+	appended := false
+	for _, blob := range fake.blobs {
+		appended = appended || strings.Contains(blob, "2026-01-02 open Expenses:Travel CNY")
+	}
+	if !appended {
+		t.Fatalf("account was not appended through github blob: %#v", fake.blobs)
 	}
 }
 

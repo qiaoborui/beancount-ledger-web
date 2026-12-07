@@ -187,14 +187,11 @@ func (c *githubLedgerClient) listImportDocuments(ctx context.Context) ([]ImportD
 			continue
 		}
 		path := entry.GetPath()
-		parts := strings.Split(path, "/")
-		if len(parts) != 5 || parts[0] != "transactions" || parts[2] != "documents" || parts[3] != "imports" {
+		year, ok := importDocumentYear(path)
+		if !ok {
 			continue
 		}
-		if len(parts[1]) != 4 {
-			continue
-		}
-		documents = append(documents, importDocumentInfo(path, parts[1], parts[4], int64(entry.GetSize()), now))
+		documents = append(documents, importDocumentInfo(path, year, filepath.Base(path), int64(entry.GetSize()), now))
 	}
 	sort.Slice(documents, func(i, j int) bool {
 		if documents[i].ModTime == documents[j].ModTime {

@@ -505,10 +505,13 @@ func TestArchiveAttachmentFilesTheStatementWhereImportsLook(t *testing.T) {
 
 	result := asJSON(t, must(set.archiveInto(files, []byte(`{"id":"a1","provider":"alipay","dateStart":"2026-11-01","dateEnd":"2026-11-13"}`))))
 	archived, _ := result["path"].(string)
-	if !strings.HasPrefix(archived, "transactions/2026/documents/imports/2026-11-01_2026-11-13-alipay-") || !strings.HasSuffix(archived, ".csv") {
+	// The test ledger is laid out by its user, so the archive goes to the
+	// app's subtree, where the 导入 page looks for it as well.
+	const prefix = "beanpilot/transactions/2026/documents/imports/2026-11-01_2026-11-13-alipay-"
+	if !strings.HasPrefix(archived, prefix) || !strings.HasSuffix(archived, ".csv") {
 		t.Fatalf("archive path: %v", result)
 	}
-	if want := app.ImportDocumentRelPath("2026-11-01", "2026-11-13", "alipay", "支付宝交易明细.csv", strings.TrimSuffix(strings.TrimPrefix(archived, "transactions/2026/documents/imports/2026-11-01_2026-11-13-alipay-"), ".csv")); want != archived {
+	if want := "beanpilot/" + app.ImportDocumentRelPath("2026-11-01", "2026-11-13", "alipay", "支付宝交易明细.csv", strings.TrimSuffix(strings.TrimPrefix(archived, prefix), ".csv")); want != archived {
 		t.Fatalf("the tool wrote %q, the import flow's rule says %q", archived, want)
 	}
 	saved, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(archived)))

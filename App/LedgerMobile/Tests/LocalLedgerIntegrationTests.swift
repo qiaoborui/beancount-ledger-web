@@ -520,7 +520,7 @@ final class LocalLedgerIntegrationTests: XCTestCase {
         XCTAssertTrue(deleted.transactions.isEmpty)
         let exported = try await restored.exportLedger()
         defer { try? FileManager.default.removeItem(at: exported) }
-        let saved = try String(contentsOf: exported.appendingPathComponent("transactions/2026/09.bean"), encoding: .utf8)
+        let saved = try String(contentsOf: exported.appendingPathComponent("beanpilot/transactions/2026/09.bean"), encoding: .utf8)
         XCTAssertTrue(saved.contains("file: \"receipt.pdf\""), "Stored metadata must retain the exact user value, including in recoverable deletion comments")
         try await EmbeddedBeancountValidator.shared.validate(workspace: exported, entryFile: descriptor.entrypoint)
         #else
