@@ -2,7 +2,8 @@
 """List the changed paths an agent may not merge on its own.
 
 The multica squad merges pull requests automatically once `Gate` and the
-`agent-review` status pass. Changes to what decides those checks, to how the
+`agent-review` status pass (branch protection requires only `Gate`; the
+squad's Leader waits for `agent-review`). Changes to what decides those checks, to how the
 app is signed and shipped, or to its version stay with the maintainer:
 .github/scripts/agent-review.sh posts `agent-review` as pending for them.
 

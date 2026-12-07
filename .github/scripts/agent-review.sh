@@ -1,6 +1,7 @@
 #!/bin/bash
 # Post the `agent-review` commit status on a pull request's head commit.
-# Branch protection requires it beside `Gate`, so it is what lets auto-merge go.
+# Branch protection requires only `Gate`; the squad's Leader enables auto-merge
+# once this status is green too. The maintainer's own PRs do not need it.
 #
 #   agent-review.sh PR approve "summary"   the squad's Reviewer, after review
 #   agent-review.sh PR reject  "summary"   changes needed (status: failure)

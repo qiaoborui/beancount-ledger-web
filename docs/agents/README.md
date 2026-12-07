@@ -3,12 +3,14 @@
 Four agents on the always-on Ubuntu machine open, review and merge pull
 requests for the iOS app; the maintainer only says what to build and when to
 ship. CI decides whether code works (`Gate`), the Reviewer decides whether it
-should merge (`agent-review`), and GitHub merges when both pass.
+should merge (`agent-review`), and the Leader enables auto-merge only after
+both pass. Branch protection requires `Gate` alone, so the maintainer's own
+pull requests merge without waiting for the squad.
 
 ```
 issue ──▶ Leader ──▶ Dev-Flash | Dev ──▶ draft PR ──(hosted checks)──▶ ready PR ──(Mac checks)──▶ Gate ✓
                                                                      Reviewer ──▶ agent-review ✓
-                                                                     auto-merge ──▶ main
+                                                      Leader: auto-merge ──▶ main
 "发版" ──▶ Leader ──▶ tag vX.Y.Z ──▶ ios-release.yml ──▶ TestFlight + SideStore
 ```
 
@@ -57,8 +59,10 @@ instructions are the first paragraph of this file plus the table above.
 > fixes, a mechanical replacement, a small bug); give everything else, and
 > anything you are unsure about, to Dev. When Dev-Flash hands a PR back after
 > three failed CI rounds or two rejections, give it to Dev on the same
-> branch. When a PR is ready for review and `Gate` is
-> green, enable auto-merge (squash): `gh pr merge N --auto --squash`. Do not
+> branch. When a PR's `Gate` is green and the Reviewer has posted
+> `agent-review` as success on its head commit, enable auto-merge (squash):
+> `gh pr merge N --auto --squash`. GitHub does not require `agent-review`, so
+> never enable auto-merge before it is green. Do not
 > enable it for a PR that `.github/scripts/agent-risk.py` flags; tell the
 > maintainer instead. Release only when the maintainer's own message says 发版:
 > follow `.agents/skills/ios-release/SKILL.md` (the tag is the version: +PATCH unless the maintainer asks for
@@ -109,7 +113,9 @@ On GitHub (repository settings, once):
 1. General → Pull Requests: allow squash merging and **Allow auto-merge**;
    tick *Automatically delete head branches*.
 2. Branches → add a rule (or ruleset) for `main`: require a pull request,
-   require status checks **`Gate`** and **`agent-review`**. Leave *require
+   require the status check **`Gate`** only. `agent-review` is not required:
+   the maintainer's own pull requests merge on `Gate` alone, and the squad
+   waits for it by the Leader's instructions. Leave *require
    branches to be up to date* off: with one Mac runner, every merge would
    otherwise send each open PR through the iOS jobs again. Leave *Do not allow
    bypassing* off so the maintainer can still merge by hand.
