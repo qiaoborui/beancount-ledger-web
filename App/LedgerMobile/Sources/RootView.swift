@@ -3,6 +3,9 @@ import UIKit
 
 struct RootView: View {
     @State private var showsLaunchAnimation = true
+    /// The privacy cover, when it lifts, hands over to a settled launch
+    /// cover (`LedgerLaunchView(settled:)`).
+    @State private var liftsPrivacyCover = false
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -79,16 +82,34 @@ struct RootView: View {
                 // Mount the privacy shield before launch fades, avoiding a flash
                 // of the ledger chooser or protected content during loading.
                 if showsLaunchAnimation {
-                    LedgerLaunchView(contentReady: session.phase != .checking && !coverVisible) {
+                    LedgerLaunchView(contentReady: session.phase != .checking && !coverVisible,
+                                     coverPending: coverVisible,
+                                     expectsGreeting: launchLandsOnGreeting) {
                         showsLaunchAnimation = false
+                    }
+                } else if liftsPrivacyCover, !coverVisible {
+                    // The privacy cover hands over in the frame it goes to a
+                    // settled launch cover showing the same brand, which
+                    // lands 豆豆 on 账本助手's greeting the way a cold launch
+                    // does, or leaves as the cover did.
+                    LedgerLaunchView(settled: true,
+                                     contentReady: session.phase != .checking,
+                                     expectsGreeting: session.primaryDestinationID == LedgerDestination.agent.rawValue) {
+                        liftsPrivacyCover = false
                     }
                 }
             }
             .zIndex(1)
             .animation(
-                showsLaunchAnimation || reduceMotion ? nil : .easeOut(duration: LedgerLaunchTiming.exitDuration),
+                showsLaunchAnimation || liftsPrivacyCover || reduceMotion
+                    ? nil : .easeOut(duration: LedgerLaunchTiming.exitDuration),
                 value: coverVisible
             )
+            .onChange(of: coverVisible) { _, visible in
+                // Armed while the cover is up, so the lift is in place in the
+                // very frame the cover leaves.
+                if visible, !showsLaunchAnimation, !reduceMotion { liftsPrivacyCover = true }
+            }
 
             // Saved-change confirmation over the whole shell. No `zIndex`:
             // the banner must stay below the privacy cover and the launch
@@ -273,6 +294,17 @@ struct RootView: View {
     /// exit animates on its own terms; animating the phase instead drags the
     /// cover, toolbar and populated list through one cross-fade, which is why
     /// the local path had animation switched off and cut in with nothing at all.
+    /// The first page after the cover has 豆豆's greeting: the welcome
+    /// before any ledger, or a local ledger opening on 账本助手, which the
+    /// tab view picks from 启动时打开 only once it appears, after the cover
+    /// has to decide how to leave.
+    private var launchLandsOnGreeting: Bool {
+        if session.phase == .configuration { return true }
+        guard session.agentIsTab else { return false }
+        if session.primaryDestinationID == LedgerDestination.agent.rawValue { return true }
+        return LedgerLaunchPage.stored().destination(tabs: session.compactTabDestinations) == .agent
+    }
+
     private var coverVisible: Bool {
         isStartupCover || session.presentsPrivacyCover(sceneIsActive: scenePhase == .active)
     }
