@@ -17,6 +17,8 @@ struct LedgerAgentArtifactHTMLView: UIViewRepresentable {
     let runQuery: @MainActor (String) async throws -> BQLResult
     let onOpen: @MainActor (URL) -> Void
     let onAsk: (String) -> Void
+    /// Given the web view, so the screen can export the page it shows.
+    var handle: LedgerAgentArtifactWebHandle?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -39,6 +41,7 @@ struct LedgerAgentArtifactHTMLView: UIViewRepresentable {
         webView.scrollView.backgroundColor = .clear
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         context.coordinator.webView = webView
+        handle?.webView = webView
         return webView
     }
 
