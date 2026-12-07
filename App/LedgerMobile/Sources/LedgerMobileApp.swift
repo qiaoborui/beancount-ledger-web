@@ -151,7 +151,14 @@ struct LedgerMobileApp: App {
                     quickActions.pending = nil
                     session.openWidgetURL(url)
                 }
-                .task { quickActions.installShortcutItems() }
+                .onReceive(quickActions.$pendingDemo) { entering in
+                    guard let entering else { return }
+                    quickActions.pendingDemo = nil
+                    Task { await session.openDemoModeFromShortcut(entering: entering) }
+                }
+                .onChange(of: session.isDemoMode, initial: true) { _, inDemo in
+                    quickActions.installShortcutItems(inDemo: inDemo)
+                }
                 #endif
         }
     }

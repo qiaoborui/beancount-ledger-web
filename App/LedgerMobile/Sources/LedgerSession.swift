@@ -986,6 +986,18 @@ final class LedgerSession: ObservableObject {
         }
     }
 
+    /// 演示模式 from the app icon's menu. A cold launch is still opening the
+    /// last ledger (and may be asking for Face ID), so this waits for that
+    /// to settle first; a busy session would make either call do nothing.
+    func openDemoModeFromShortcut(entering: Bool) async {
+        for _ in 0..<150 {
+            if phase != .checking, !isLocalOperationBusy, !isAuthenticationBusy { break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard entering != isDemoMode else { return }
+        if entering { await enterDemoMode() } else { await exitDemoMode() }
+    }
+
     /// Leaves 演示模式 after the owner authenticates, so whoever holds the
     /// phone cannot reach the real ledgers. The demo ledger and everything
     /// done in it are deleted; the next demo starts fresh.

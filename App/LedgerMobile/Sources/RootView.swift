@@ -542,7 +542,14 @@ private struct MainTabView: View {
             destinations: LedgerDestination.iconBarDestinations(session.compactTabDestinations),
             selection: selection.wrappedValue,
             select: { selection.wrappedValue = $0 },
-            open: { [session] in session.openWidgetURL($0) })
+            perform: { [session] item in
+                if let url = item.url {
+                    session.openWidgetURL(url)
+                } else if item == .newConversation {
+                    // The row has selected 账本助手; its page shows the new one.
+                    LedgerAgentSessions.shared.startNew()
+                }
+            })
     }
 
     private func quickEntryBinding(_ kind: LedgerQuickEntryRequest.Kind) -> Binding<LedgerQuickEntryRequest?> {
