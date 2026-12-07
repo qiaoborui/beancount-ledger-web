@@ -77,6 +77,7 @@ let package = Package(
                 "LedgerAgentVisualView.swift",
                 "LedgerAgentArtifactViews.swift",
                 "LedgerAgentArtifactHTMLView.swift",
+                "LedgerAgentArtifactExport.swift",
                 "LedgerAgentHistoryView.swift",
                 "LedgerAgentPalette.swift",
                 "LedgerAgentTimelineView.swift",
@@ -99,6 +100,7 @@ let package = Package(
                 "LedgerAgentDrawerShellTests.swift",
                 "LedgerGlassTabsTests.swift",
                 "LedgerSidebarTests.swift",
+                "LedgerAgentArtifactExportTests.swift",
                 // LedgerLinuxMachine belongs to the app target only.
                 "LedgerLinuxDownloadTests.swift",
                 // LedgerAssistantStore (StoreKit, UIKit) belongs to the app target only.

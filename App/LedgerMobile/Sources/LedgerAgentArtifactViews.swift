@@ -141,7 +141,18 @@ struct LedgerAgentArtifactScreen: View {
     @State private var confirmingDelete = false
     /// Bumped by 重新载入数据 so an HTML page runs its queries again.
     @State private var reload = 0
+    @State private var webHandle = LedgerAgentArtifactWebHandle()
+    @State private var exportDirectory = ShareImageDirectory()
+    @State private var exporting: LedgerAgentArtifactExport.Format?
+    @State private var shared: SharedFile?
+    @State private var exportFailed = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
+
+    private struct SharedFile: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
 
     private var current: LedgerAgentArtifactSpec { shown ?? artifact }
 
@@ -180,7 +191,8 @@ struct LedgerAgentArtifactScreen: View {
                             reload: reload,
                             runQuery: { query in try await session.runBQL(query: query) },
                             onOpen: { url in openURL(url) },
-                            onAsk: onAsk)
+                            onAsk: onAsk,
+                            handle: webHandle)
                             .id(current.json)
                     }
                     .padding(.horizontal, 18)
@@ -207,10 +219,29 @@ struct LedgerAgentArtifactScreen: View {
                     Button("关闭", action: onClose).accessibilityIdentifier("ledger-agent-artifact-close")
                 }
                 ToolbarItem(placement: .primaryAction) { menu }
+                ToolbarItem(placement: .primaryAction) { shareMenu }
             }
             .privacySensitive()
         }
         .task(id: shelf.revision) { await load() }
+        .sheet(item: $shared, onDismiss: discardExport) { file in
+            LedgerAgentShareSheet(url: file.url)
+                .presentationDetents([.medium, .large])
+                .ignoresSafeArea()
+        }
+        .alert("没能导出", isPresented: $exportFailed) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text("页面还没载入完，或者内容太长。稍后再试。")
+        }
+        // Locking removes the exported file, as other sharing does.
+        .onChange(of: session.phase) { _, phase in
+            if phase != .ready { shared = nil; discardExport() }
+        }
+        .onChange(of: session.privacyShielded) { _, shielded in
+            if shielded { shared = nil; discardExport() }
+        }
+        .onDisappear(perform: discardExport)
         .confirmationDialog("删除这个产物？", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("删除", role: .destructive) { onDelete?() }
         } message: {
@@ -266,6 +297,61 @@ struct LedgerAgentArtifactScreen: View {
         }
         .accessibilityLabel("更多")
         .accessibilityIdentifier("ledger-agent-artifact-more")
+    }
+
+    private var shareMenu: some View {
+        Menu {
+            Button("分享长图", systemImage: "photo") { export(.image) }
+                .accessibilityIdentifier("ledger-agent-artifact-share-image")
+            Button("分享 PDF", systemImage: "doc.richtext") { export(.pdf) }
+                .accessibilityIdentifier("ledger-agent-artifact-share-pdf")
+        } label: {
+            if exporting != nil {
+                ProgressView()
+            } else {
+                Image(systemName: "square.and.arrow.up")
+            }
+        }
+        .disabled(exporting != nil || session.phase != .ready || session.privacyShielded)
+        .accessibilityLabel("分享")
+        .accessibilityIdentifier("ledger-agent-artifact-share")
+    }
+
+    private func export(_ format: LedgerAgentArtifactExport.Format) {
+        guard exporting == nil else { return }
+        exporting = format
+        let spec = current
+        let scheme = colorScheme
+        Task { @MainActor in
+            defer { exporting = nil }
+            do {
+                let pdf: Data
+                if spec.isHTML {
+                    guard let webView = webHandle.webView else { throw LedgerAgentArtifactExport.ExportError.empty }
+                    pdf = try await LedgerAgentArtifactExport.pdf(web: webView, heading: heading, scheme: scheme)
+                } else {
+                    pdf = try LedgerAgentArtifactExport.pdf(
+                        native: VStack(alignment: .leading, spacing: 10) {
+                            heading
+                            LedgerAgentVisualView(visual: spec.visual)
+                        },
+                        scheme: scheme)
+                }
+                let data = format == .pdf ? pdf : try LedgerAgentArtifactExport.png(fromPDF: pdf, scheme: scheme)
+                // The ledger may have locked while the file was drawn.
+                guard session.phase == .ready, !session.privacyShielded else { return }
+                let url = try exportDirectory.write(
+                    data, fileName: LedgerAgentArtifactExport.fileName(title: spec.title, format: format))
+                shared = SharedFile(url: url)
+            } catch {
+                exportFailed = true
+            }
+        }
+    }
+
+    private func discardExport() {
+        guard shared == nil else { return }
+        exportDirectory.discard()
     }
 
     private func load() async {

@@ -7598,6 +7598,16 @@
         }
       }
     },
+    "分享 PDF" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share as PDF"
+          }
+        }
+      }
+    },
     "分享交易" : {
       "localizations" : {
         "en" : {
@@ -7664,6 +7674,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Share Receipt"
+          }
+        }
+      }
+    },
+    "分享长图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share as Long Image"
           }
         }
       }
@@ -23918,6 +23938,16 @@
         }
       }
     },
+    "没能导出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Export"
+          }
+        }
+      }
+    },
     "没能开启 iCloud 同步：%@。账本已经存在这台设备上，可以在设置的「存储」里再开。" : {
       "localizations" : {
         "en" : {
@@ -33145,6 +33175,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Page"
+          }
+        }
+      }
+    },
+    "页面还没载入完，或者内容太长。稍后再试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The page hasn't finished loading, or it's too long. Try again in a moment."
           }
         }
       }
