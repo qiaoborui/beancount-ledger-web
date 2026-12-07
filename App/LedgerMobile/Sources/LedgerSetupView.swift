@@ -241,6 +241,13 @@ struct LedgerSetupView: View {
         VStack(spacing: 0) {
             VStack(spacing: 8) {
                 LedgerMascotView(size: 96)
+                    // The launch cover's mark lands here on a first run
+                    // (`LedgerLaunchHandoff`), and stands in for it meanwhile.
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                        LedgerLaunchHandoff.greetingMark = frame
+                    }
+                    .onDisappear { LedgerLaunchHandoff.greetingMark = nil }
+                    .opacity(LedgerLaunchHandoff.flight.landing ? 0 : 1)
                     .padding(.bottom, -6)
                     .accessibilityHidden(true)
                 Text("你好，我是账本助手")
