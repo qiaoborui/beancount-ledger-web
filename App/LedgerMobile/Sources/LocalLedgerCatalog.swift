@@ -298,16 +298,12 @@ actor LocalLedgerCatalog {
         }
 
         let targetEntrypoint: String
-        if let entrypoint {
+        if let entrypoint, entrypoint.trimmingCharacters(in: .whitespacesAndNewlines) != old.entrypoint {
             let trimmedEntry = entrypoint.trimmingCharacters(in: .whitespacesAndNewlines)
             let parts = trimmedEntry.split(separator: "/", omittingEmptySubsequences: false)
             guard !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
                   !trimmedEntry.contains("\\"), !trimmedEntry.contains("\0"), trimmedEntry.hasSuffix(".bean") else {
                 throw LocalLedgerError.invalidConfiguration(String(localized: "请选择账本目录内的 .bean 入口文件"))
-            }
-            let fileURL = rootDirectory.appendingPathComponent(ledgerID.uuidString).appendingPathComponent(trimmedEntry)
-            guard FileManager.default.fileExists(atPath: fileURL.path) else {
-                throw LocalLedgerError.invalidConfiguration(String(localized: "入口文件 \(trimmedEntry) 在账本目录中不存在"))
             }
             targetEntrypoint = trimmedEntry
         } else {
@@ -324,9 +320,15 @@ actor LocalLedgerCatalog {
         )
 
         if targetEntrypoint != old.entrypoint {
-            let workspaceURL = rootDirectory.appendingPathComponent(ledgerID.uuidString)
+            // The ledger's files live in the current immutable generation,
+            // not directly under the ledger's directory.
             let validate = publicationValidator(for: updated)
-            try await validate(workspaceURL, targetEntrypoint)
+            try await workspace(for: old).withCurrentSnapshot { _, root in
+                guard FileManager.default.fileExists(atPath: root.appendingPathComponent(targetEntrypoint).path) else {
+                    throw LocalLedgerError.invalidConfiguration(String(localized: "入口文件 \(targetEntrypoint) 在账本目录中不存在"))
+                }
+                try await validate(root, targetEntrypoint)
+            }
         }
 
         try persist(updated)
