@@ -208,6 +208,24 @@ final class OnboardingWizardTests: XCTestCase {
         XCTAssertEqual(list.first?.name, "修改后的账本")
     }
 
+    /// The edit sheet always sends the entrypoint; an unchanged one must not
+    /// be looked up again, and a changed one is found in the current
+    /// generation rather than directly under the ledger's directory.
+    func testCatalogUpdateWithEntrypointUsesCurrentGeneration() async throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let catalog = LocalLedgerCatalog(rootDirectory: root, engine: MockEngine(), validator: { _, _ in })
+        let original = try await catalog.createCustom(name: "原始账本", currency: "CNY", layout: .split)
+
+        let renamed = try await catalog.update(ledgerID: original.id, name: "改名后", entrypoint: "main.bean")
+        XCTAssertEqual(renamed.name, "改名后")
+        XCTAssertEqual(renamed.entrypoint, "main.bean")
+
+        let moved = try await catalog.update(ledgerID: original.id, name: "改名后", entrypoint: " accounts.bean ")
+        XCTAssertEqual(moved.entrypoint, "accounts.bean")
+    }
+
     func testCatalogDeleteLedger() async throws {
         let root = try tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
