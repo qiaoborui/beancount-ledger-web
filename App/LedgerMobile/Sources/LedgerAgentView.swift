@@ -223,6 +223,10 @@ private struct LedgerAgentChatScreen: View {
     /// keyboard's candidate bar is taller than the English keys): the dock
     /// then floated that far above the keyboard (`LedgerAgentKeyboardSlack`).
     @State private var keyboardInset = LedgerAgentKeyboardInset()
+    /// Where the empty page's greeting rests and the room it rises into
+    /// while the keyboard is up (`LedgerAgentGreetingLift`).
+    @State private var greetingRoom = LedgerAgentGreetingRoom()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var voice = LedgerAgentVoiceRecorder()
     /// How the current dictation was started: by a tap, which keeps the
@@ -638,6 +642,12 @@ private struct LedgerAgentChatScreen: View {
         circleButton("sidebar.left", label: "历史对话", identifier: "ledger-agent-history") {
             drawer.open()
         }
+        // The bar's foot, the top of the room the empty page's greeting
+        // rises into: the page runs under the bar, so its own top is the
+        // status bar's.
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { foot in
+            greetingRoom.top = foot + 8
+        }
     }
 
     /// Nothing asked, nothing running and no draft waiting: the conversation
@@ -826,7 +836,9 @@ private struct LedgerAgentChatScreen: View {
         .onChange(of: conversation.pending) { _, _ in listModel.follow() }
         .onChange(of: conversation.recap) { _, _ in listModel.follow() }
         .onChange(of: mascotHome, initial: true) { _, place in
-            mascots.settle(place, greetingHidden: keyboardInset.keyboard > 0)
+            // 豆豆 rises with the greeting and stays in sight, unless Reduce
+            // Motion fades the greeting out instead.
+            mascots.settle(place, greetingHidden: reduceMotion && keyboardInset.keyboard > 0)
         }
         .onChange(of: conversation.phase) { _, phase in
             if case let .failed(_, question) = phase, draft.isEmpty { draft = question }
@@ -840,6 +852,13 @@ private struct LedgerAgentChatScreen: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             composer
+                // The composer's top, the foot of the room the greeting
+                // rises into. It changes in the layout the keyboard's
+                // spring started, and with its second row as focus opens
+                // it, so the greeting follows in that spring.
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
+                    withAnimation(LedgerAgentKeyboardInset.motion) { greetingRoom.dock = top }
+                }
         }
         // The empty state lies over the page rather than in it, above
         // the composer as it rests and out of the keyboard's way: in the
@@ -848,13 +867,12 @@ private struct LedgerAgentChatScreen: View {
         // page it was squeezed between the bar and the raised composer.
         .overlay {
             if conversation.messages.isEmpty && !conversation.isRunning {
-                // It stays where it is and fades while the keyboard is
-                // up, rather than moving with the keyboard or lying
-                // under the raised composer.
+                // It is laid out where it rests and keeps that layout while
+                // the keyboard is up: the greeting rises by an offset in the
+                // keyboard's own spring and the starters fade.
                 emptyState
                     .padding(.bottom, Self.emptyStateClearance)
                     .ignoresSafeArea(.keyboard)
-                    .modifier(LedgerAgentKeyboardFade(inset: keyboardInset))
             }
         }
         // Bills and screenshots can also be dragged in from Photos, Files
@@ -1167,6 +1185,23 @@ private struct LedgerAgentChatScreen: View {
     /// starters, and the refresh beside them, follow the 显示推荐问题 switch.
     private var emptyState: some View {
         VStack(spacing: 8) {
+            greetingHead
+            if settings.suggestions, settings.assists || !starters.suggestions.isEmpty {
+                starterPills
+                    .modifier(LedgerAgentStarterFade(inset: keyboardInset))
+            }
+        }
+        .padding(.horizontal, 20)
+        // Centred a little above the middle of the page, as before.
+        .padding(.top, 28)
+        .padding(.bottom, 76)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// 豆豆, the greeting and its question: what stays on the empty page while
+    /// the keyboard is up, risen into the room above the raised composer.
+    private var greetingHead: some View {
+        VStack(spacing: 8) {
             // 豆豆 at the launch screen's size, so the hand-off only moves
             // it. It stands in the middle of its 64-unit square, about 8pt
             // above its frame's foot; the negative padding takes most of
@@ -1195,44 +1230,49 @@ private struct LedgerAgentChatScreen: View {
                 .foregroundStyle(LedgerAgentPalette.meta)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-            if settings.suggestions, settings.assists || !starters.suggestions.isEmpty {
-                HStack(spacing: 4) {
-                    Text("试试").balancedFont(size: 12.5, weight: .medium)
-                        .foregroundStyle(LedgerAgentPalette.meta)
-                    if starters.loading {
-                        ProgressView().controlSize(.mini)
-                    } else if settings.assists {
-                        Button { refreshStarters(force: true) } label: {
-                            Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(LedgerAgentPalette.meta)
-                                .frame(width: 32, height: 28)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("换一批")
-                        .accessibilityIdentifier("ledger-agent-starters-refresh")
-                    }
-                }
-                .padding(.top, 14)
-                ForEach(starters.suggestions, id: \.self) { suggestion in
-                    Button { send(suggestion) } label: {
-                        Text(suggestion)
-                            .balancedFont(size: 14.5).foregroundStyle(LedgerAgentPalette.ink)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 16).padding(.vertical, 9)
-                            .background(Capsule().fill(LedgerAgentPalette.sunken))
-                            .contentShape(Capsule())
+        }
+        // Read with the keyboard down, where it rests and the lift is 0.
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+            guard keyboardInset.keyboard == 0 else { return }
+            greetingRoom.head = frame
+        }
+        .modifier(LedgerAgentGreetingLift(inset: keyboardInset, room: greetingRoom))
+    }
+
+    /// The starters, and the refresh beside them, under the greeting.
+    private var starterPills: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 4) {
+                Text("试试").balancedFont(size: 12.5, weight: .medium)
+                    .foregroundStyle(LedgerAgentPalette.meta)
+                if starters.loading {
+                    ProgressView().controlSize(.mini)
+                } else if settings.assists {
+                    Button { refreshStarters(force: true) } label: {
+                        Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(LedgerAgentPalette.meta)
+                            .frame(width: 32, height: 28)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("换一批")
+                    .accessibilityIdentifier("ledger-agent-starters-refresh")
                 }
             }
+            .padding(.top, 14)
+            ForEach(starters.suggestions, id: \.self) { suggestion in
+                Button { send(suggestion) } label: {
+                    Text(suggestion)
+                        .balancedFont(size: 14.5).foregroundStyle(LedgerAgentPalette.ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16).padding(.vertical, 9)
+                        .background(Capsule().fill(LedgerAgentPalette.sunken))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .padding(.horizontal, 20)
-        // Centred a little above the middle of the page, as before.
-        .padding(.top, 28)
-        .padding(.bottom, 76)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// The empty state's greeting. Only the hour matters, and only the user's
@@ -3040,13 +3080,55 @@ final class LedgerAgentKeyboardInset {
     }
 }
 
-/// Fades the empty state while the keyboard is up, in the keyboard's own
-/// spring. Keyed on the keyboard rather than on focus: the first focus of a
-/// launch holds the main thread while the keyboard loads, and a fade started
-/// with the focus was over before a frame of it was drawn. The keyboard's
-/// frame arrives once it is loaded, as it starts to move. Its own modifier,
-/// so a keyboard change redraws this and not the page.
-private struct LedgerAgentKeyboardFade: ViewModifier {
+/// Where the empty page's greeting rests and the room it rises into, in
+/// window coordinates.
+struct LedgerAgentGreetingRoom: Equatable {
+    /// Just under the bar.
+    var top: CGFloat = 0
+    /// 豆豆, the greeting and its question, as laid out at rest.
+    var head: CGRect = .zero
+    /// The composer's top, raised with the keyboard and taller with its
+    /// second row while the field is focused.
+    var dock: CGFloat = 0
+
+    /// How far the head moves while the keyboard is up: to the middle of
+    /// the room between the bar and the raised composer, never under the
+    /// bar and never down.
+    func lift(keyboardUp: Bool) -> CGFloat {
+        guard keyboardUp, head.height > 0, dock > top else { return 0 }
+        let centred = (top + dock) / 2 - head.midY
+        return min(0, max(centred, top - head.minY))
+    }
+}
+
+/// Raises the empty page's greeting with the keyboard, in the keyboard's own
+/// spring: the offset follows the keyboard and the composer's top, both set
+/// in that animation. Keyed on the keyboard rather than on focus: the first focus of
+/// a launch holds the main thread while the keyboard loads, and the keyboard's
+/// frame arrives once it is loaded, as it starts to move. With Reduce Motion
+/// the greeting fades out where it is instead. Its own modifier, so a
+/// keyboard change redraws this and not the page.
+private struct LedgerAgentGreetingLift: ViewModifier {
+    let inset: LedgerAgentKeyboardInset
+    let room: LedgerAgentGreetingRoom
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @ViewBuilder func body(content: Content) -> some View {
+        let up = inset.keyboard > 0
+        if reduceMotion {
+            content
+                .opacity(up ? 0 : 1)
+                .allowsHitTesting(!up)
+        } else {
+            content.offset(y: room.lift(keyboardUp: inset.keyboard > 0))
+        }
+    }
+}
+
+/// Fades the starters while the keyboard is up. They leave quickly, ahead of
+/// the greeting rising into their place, and come back only as it has nearly
+/// settled again, so the two never cross.
+private struct LedgerAgentStarterFade: ViewModifier {
     let inset: LedgerAgentKeyboardInset
 
     func body(content: Content) -> some View {
@@ -3054,6 +3136,7 @@ private struct LedgerAgentKeyboardFade: ViewModifier {
         content
             .opacity(up ? 0 : 1)
             .allowsHitTesting(!up)
+            .animation(up ? .easeOut(duration: 0.15) : .easeIn(duration: 0.15).delay(0.2), value: up)
     }
 }
 
