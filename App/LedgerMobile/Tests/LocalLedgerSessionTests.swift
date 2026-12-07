@@ -378,6 +378,59 @@ final class LocalLedgerSessionTests: XCTestCase {
         }
     }
 
+    func testDemoModeShowsOnlyTheDemoAndLeavesAfterAuthentication() async throws {
+        let fixture = try fixture()
+        let catalog = LocalLedgerCatalog(rootDirectory: fixture.root.appendingPathComponent("managed"),
+            engine: ResumeEngine(), validator: { _, _ in })
+        let own = try await catalog.create(name: "Own ledger")
+        let authenticator = Authenticator()
+        let session = LedgerSession(localOnly: true, localCatalog: catalog, localAuthenticator: authenticator,
+            defaults: fixture.defaults,
+            widgetSnapshotStore: LedgerWidgetSnapshotStore(suiteName: fixture.suite, lockDirectory: fixture.root),
+            widgetCredentialStore: InertWidgetStore())
+        await session.openLocalLedger(own)
+        let demoLedger = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("examples/demo-ledger")
+        let calls = authenticator.calls
+
+        await session.enterDemoMode(from: demoLedger)
+        XCTAssertNil(session.errorMessage)
+        XCTAssertTrue(session.isDemoMode)
+        let demo = try XCTUnwrap(session.demoLedgerID)
+        XCTAssertEqual(session.location, .local(demo))
+        XCTAssertEqual(session.localLedgers.map(\.id), [demo], "the user's ledgers are hidden")
+        XCTAssertEqual(authenticator.calls, calls, "entering needs no authentication")
+        XCTAssertFalse(session.localPrivacyProtectionEnabled)
+        let workspace = await catalog.workspace(for: try XCTUnwrap(session.currentLocalLedgerDescriptor))
+        let conversations = await workspace.agentConversations()
+        let artifacts = await workspace.agentArtifacts()
+        XCTAssertEqual(conversations.count, 6)
+        XCTAssertEqual(artifacts.count, 2)
+
+        // Still in the demo after a relaunch.
+        let relaunched = LedgerSession(localOnly: true, localCatalog: catalog, localAuthenticator: authenticator,
+            defaults: fixture.defaults,
+            widgetSnapshotStore: LedgerWidgetSnapshotStore(suiteName: fixture.suite, lockDirectory: fixture.root),
+            widgetCredentialStore: InertWidgetStore())
+        XCTAssertEqual(relaunched.demoLedgerID, demo)
+        await relaunched.refreshLocalLedgers()
+        XCTAssertEqual(relaunched.localLedgers.map(\.id), [demo])
+
+        authenticator.rejects = true
+        await session.exitDemoMode()
+        XCTAssertTrue(session.isDemoMode, "a failed authentication stays in the demo")
+        XCTAssertEqual(session.location, .local(demo))
+
+        authenticator.rejects = false
+        await session.exitDemoMode()
+        XCTAssertFalse(session.isDemoMode)
+        XCTAssertEqual(session.location, .local(own.id))
+        XCTAssertEqual(session.localLedgers.map(\.id), [own.id])
+        let remaining = try await catalog.list()
+        XCTAssertEqual(remaining.map(\.id), [own.id], "the demo ledger is deleted")
+        session.chooseLedger()
+    }
+
     func testPrivacyCoverIsLedgerScopedAndMigratesPreviousOptOut() async throws {
         let fixture = try fixture()
         let catalog = LocalLedgerCatalog(rootDirectory: fixture.root.appendingPathComponent("managed"),

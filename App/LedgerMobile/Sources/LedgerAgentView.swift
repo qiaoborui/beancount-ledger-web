@@ -63,7 +63,8 @@ struct LedgerAgentView: View {
             .task(id: session.localRepository?.descriptor.id) {
                 if let repository = session.localRepository {
                     sessions.bind(ledger: repository.descriptor.id, storage: .live(repository))
-                    LedgerAgentCloudSync.shared.attach(repository)
+                    // 演示模式's made-up history stays out of the user's iCloud.
+                    if !session.isDemoMode { LedgerAgentCloudSync.shared.attach(repository) }
                     // The memory branch of a Git ledger syncs once the
                     // assistant opens, whether or not iCloud does.
                     LedgerAgentMemorySync.shared.attach(repository)
@@ -1146,6 +1147,8 @@ private struct LedgerAgentChatScreen: View {
                     LedgerLaunchHandoff.greetingMark = tabSelected ? frame : nil
                 }
                 .onDisappear { LedgerLaunchHandoff.greetingMark = nil }
+                // The launch cover's mark stands in for this one while it lands.
+                .opacity(LedgerLaunchHandoff.flight.landing ? 0 : 1)
                 .padding(.bottom, -6)
                 .accessibilityHidden(true)
             Text(Self.greeting(at: greetingNow))

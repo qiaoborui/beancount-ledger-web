@@ -386,6 +386,12 @@ struct ImportHistoryView: View {
     }
 
     private func loadSharedInbox() async {
+        // Files shared from other apps are the user's own bills, kept for
+        // every ledger; 演示模式 does not list them.
+        guard !session.isDemoMode else {
+            sharedItems = []
+            return
+        }
         do {
             let items = try await Task.detached { try LedgerSharedImportInbox.appInbox().items() }.value
             guard !Task.isCancelled else { return }

@@ -192,6 +192,10 @@ final class LedgerSession: ObservableObject {
         return localLedgers.first(where: { $0.id == id })
     }
     @Published private(set) var localLedgers: [LocalLedgerDescriptor] = []
+    /// The 演示模式 ledger while the demo is open (`LedgerDemoMode`). The
+    /// library then lists it alone, and hides it otherwise.
+    @Published private(set) var demoLedgerID: UUID?
+    var isDemoMode: Bool { demoLedgerID != nil }
     /// Whether the catalog has been read at least once, so an empty
     /// `localLedgers` means no ledger rather than not known yet.
     @Published private(set) var localLedgersLoaded = false
@@ -544,6 +548,9 @@ final class LedgerSession: ObservableObject {
     private var widgetCredentialRegistrationInFlight = false
     private static let serverKey = "ledger.mobile.server-origin"
     private static let activeLocalLedgerKey = "ledger.mobile.active-local-ledger"
+    private static let demoLedgerKey = "ledger.mobile.demo-ledger"
+    /// The ledger 演示模式 was entered from, opened again on leaving it.
+    private static let demoReturnLedgerKey = "ledger.mobile.demo-return-ledger"
     nonisolated private static let storageModeKey = "ledger.mobile.storage-mode"
     private static let locallyLockedOriginsKey = "ledger.mobile.locally-locked-origins"
     private static let lockIntervalsKey = "ledger.mobile.lock-intervals"
@@ -580,6 +587,7 @@ final class LedgerSession: ObservableObject {
         draftRange = initialRange
         self.defaults = defaults
         shortcutRecordingLedgerID = defaults.string(forKey: Self.shortcutRecordingLedgerKey)
+        demoLedgerID = defaults.string(forKey: Self.demoLedgerKey).flatMap(UUID.init(uuidString:))
         let disabledAuthentication = Set(defaults.stringArray(forKey: Self.localAuthenticationDisabledKey) ?? [])
         localAuthenticationDisabledLedgers = disabledAuthentication
         // Preserve the behavior of installed versions that coupled the two settings.
@@ -915,7 +923,7 @@ final class LedgerSession: ObservableObject {
     func refreshLocalLedgers() async {
         guard let localCatalog else { localLedgersLoaded = true; return }
         do {
-            localLedgers = try await localCatalog.list()
+            localLedgers = visibleLedgers(try await localCatalog.list())
             localLedgersLoaded = true
             if case let .local(id) = location, let descriptor = localLedgers.first(where: { $0.id == id }) {
                 localLedgerName = descriptor.name
@@ -930,6 +938,105 @@ final class LedgerSession: ObservableObject {
             localLedgersLoaded = true
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Inside 演示模式 only the demo ledger; outside it every ledger but that one.
+    private func visibleLedgers(_ ledgers: [LocalLedgerDescriptor]) -> [LocalLedgerDescriptor] {
+        guard let demo = demoLedgerID else { return ledgers }
+        return ledgers.filter { ($0.id == demo) == isDemoMode }
+    }
+
+    /// Opens 演示模式: a fresh copy of the bundled demo ledger, moved forward
+    /// to today, with the assistant's conversations, artifacts and memory
+    /// seeded beside it. The ledger on screen is opened again on leaving.
+    /// Entering needs no authentication: nothing of the user's is shown.
+    func enterDemoMode(from source: URL? = LedgerDemoMode.bundled) async {
+        guard !isDemoMode, !isLocalOperationBusy, !isAuthenticationBusy, let localCatalog, let source else { return }
+        isLocalOperationBusy = true
+        errorMessage = nil
+        let epoch = sessionEpoch
+        let expectedLocation = location
+        defer { isLocalOperationBusy = false }
+        var imported: LocalLedgerDescriptor?
+        do {
+            let copy = try await Task.detached { try LedgerDemoMode.prepare(from: source) }.value
+            defer { try? FileManager.default.removeItem(at: copy) }
+            let texts = try await Task.detached { try LedgerDemoMode.ledgerTexts(in: copy) }.value
+            try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
+            let descriptor = try await localCatalog.importLedger(from: copy, name: String(localized: "演示账本"), entrypoint: "main.bean")
+            imported = descriptor
+            let seed = await Task.detached { LedgerDemoMode.seed(ledgerTexts: texts) }.value
+            try await LedgerDemoMode.write(seed, to: localCatalog.workspace(for: descriptor))
+            try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
+            if case let .local(id) = location {
+                defaults.set(id.uuidString, forKey: Self.demoReturnLedgerKey)
+            } else {
+                defaults.removeObject(forKey: Self.demoReturnLedgerKey)
+            }
+            defaults.set(descriptor.id.uuidString, forKey: Self.demoLedgerKey)
+            demoLedgerID = descriptor.id
+            // The demo opens without Face ID and without the privacy cover:
+            // it holds nothing to hide, and leaving it asks for Face ID anyway.
+            setDemoLedgerProtection(descriptor.id, protected: false)
+            await refreshLocalLedgers()
+            try await activateLocalLedger(descriptor)
+        } catch {
+            if !isDemoMode, let imported { try? await localCatalog.delete(ledgerID: imported.id) }
+            if !(error is CancellationError) { errorMessage = error.localizedDescription }
+        }
+    }
+
+    /// Leaves 演示模式 after the owner authenticates, so whoever holds the
+    /// phone cannot reach the real ledgers. The demo ledger and everything
+    /// done in it are deleted; the next demo starts fresh.
+    func exitDemoMode() async {
+        guard let demo = demoLedgerID, !isLocalOperationBusy, !isAuthenticationBusy, let localCatalog else { return }
+        isLocalOperationBusy = true
+        errorMessage = nil
+        let epoch = sessionEpoch
+        let expectedLocation = location
+        defer { isLocalOperationBusy = false }
+        do {
+            try await authenticateLocalLedger(epoch: epoch, location: expectedLocation)
+            try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
+        } catch {
+            if !(error is CancellationError) { errorMessage = error.localizedDescription }
+            return
+        }
+        let returnID = defaults.string(forKey: Self.demoReturnLedgerKey).flatMap(UUID.init(uuidString:))
+        demoLedgerID = nil
+        defaults.removeObject(forKey: Self.demoLedgerKey)
+        defaults.removeObject(forKey: Self.demoReturnLedgerKey)
+        await refreshLocalLedgers()
+        if let returnID, let descriptor = localLedgers.first(where: { $0.id == returnID }) {
+            do { try await activateLocalLedger(descriptor) } catch {
+                if !(error is CancellationError) { errorMessage = error.localizedDescription }
+            }
+        } else {
+            chooseLedger()
+        }
+        try? await localCatalog.delete(ledgerID: demo)
+        repositories.removeValue(forKey: .local(demo))
+        setDemoLedgerProtection(demo, protected: true)
+        if defaults.string(forKey: Self.shortcutRecordingLedgerKey) == demo.uuidString {
+            defaults.removeObject(forKey: Self.shortcutRecordingLedgerKey)
+            shortcutRecordingLedgerID = nil
+        }
+        await refreshLocalLedgers()
+    }
+
+    /// Turns authentication and the privacy cover off for the demo ledger, or
+    /// drops those entries again once it is gone.
+    private func setDemoLedgerProtection(_ id: UUID, protected: Bool) {
+        if protected {
+            localAuthenticationDisabledLedgers.remove(id.uuidString)
+            localPrivacyCoverPreferences[id.uuidString] = nil
+        } else {
+            localAuthenticationDisabledLedgers.insert(id.uuidString)
+            localPrivacyCoverPreferences[id.uuidString] = false
+        }
+        defaults.set(localAuthenticationDisabledLedgers.sorted(), forKey: Self.localAuthenticationDisabledKey)
+        defaults.set(localPrivacyCoverPreferences, forKey: Self.localPrivacyCoverKey)
     }
 
     func createLocalLedger(name: String, currency: String) async {
@@ -1706,7 +1813,7 @@ final class LedgerSession: ObservableObject {
         do {
             let ledgers = try await localCatalog.list()
             guard !Task.isCancelled, epoch == sessionEpoch else { return .retryableFailure }
-            localLedgers = ledgers
+            localLedgers = visibleLedgers(ledgers)
             guard let active = ledgers.first(where: { allowsAutomaticSync($0) }) else {
                 LocalLedgerBackgroundSyncService.shared.setEnabled(false)
                 return .paused
@@ -3581,7 +3688,7 @@ final class LedgerSession: ObservableObject {
         } else if isActive {
             finishLocalAuthenticationForegroundWaiters(cancelled: false)
             // 账本助手 data in the iCloud Drive folder, if the user turned it on.
-            if phase == .ready, let repository = localRepository { LedgerAgentCloudSync.shared.attach(repository) }
+            if phase == .ready, !isDemoMode, let repository = localRepository { LedgerAgentCloudSync.shared.attach(repository) }
         }
         if !isActive {
             // System authentication (Face ID / Touch ID / device passcode) briefly deactivates
@@ -4554,6 +4661,9 @@ final class LedgerSession: ObservableObject {
         localRevisionID: UUID? = nil,
         pinnedToGeneration: Bool = true
     ) async {
+        // The home screen keeps no demo numbers; it shows the real ledger
+        // again once 演示模式 ends.
+        guard !isDemoMode else { return }
         let widgetRefreshAttemptAt = ledgerNow()
         let month = LedgerDateRange.current(.month, now: widgetRefreshAttemptAt)
         let today = LedgerDateRange.today(now: widgetRefreshAttemptAt)
