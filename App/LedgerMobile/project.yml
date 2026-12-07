@@ -53,6 +53,11 @@ targets:
       - path: ../../examples/sample-ledger-en
         type: folder
         buildPhase: resources
+      # 演示模式: a richer made-up year (scripts/make-demo-ledger.py) with
+      # assistant conversations and artifacts seeded on top (LedgerDemoMode).
+      - path: ../../examples/demo-ledger
+        type: folder
+        buildPhase: resources
       # The built-in Linux engine's licences, from scripts/build-linux-ios.sh.
       # The root filesystem is not bundled: the user downloads it on request
       # (LedgerLinuxMachine.download). Optional so the widget scheme, which

@@ -24,6 +24,7 @@ private struct LedgerAgentSettingsRoot: View {
     @ObservedObject private var settings = LedgerAgentSettings.shared
     @ObservedObject private var skills = LedgerAgentSkillSettings.shared
     @ObservedObject private var sync = LedgerAgentCloudSync.shared
+    @EnvironmentObject private var session: LedgerSession
     @AppStorage(LedgerAgentStepsDisplay.storageKey) private var stepsDisplay = LedgerAgentStepsDisplay.standard
     @Environment(\.dismiss) private var dismiss
 
@@ -182,14 +183,17 @@ private struct LedgerAgentSettingsRoot: View {
             .buttonStyle(LedgerCardPressStyle(cornerRadius: 20, pressedFill: LedgerCardPalette.pressed.opacity(0.5)))
             .navigationLinkIndicatorVisibility(.hidden)
             .accessibilityIdentifier("ledger-agent-memory")
-            NavigationLink { LedgerAgentSyncView() } label: {
-                LedgerCardTile(systemImage: "icloud", title: String(localized: "iCloud 同步"), detail: String(localized: "删掉 App 也能找回")) {
-                    LedgerStatusPill(text: sync.isOn ? on : off, on: sync.isOn)
+            // The sync page names the user's other ledgers; 演示模式 hides it.
+            if !session.isDemoMode {
+                NavigationLink { LedgerAgentSyncView() } label: {
+                    LedgerCardTile(systemImage: "icloud", title: String(localized: "iCloud 同步"), detail: String(localized: "删掉 App 也能找回")) {
+                        LedgerStatusPill(text: sync.isOn ? on : off, on: sync.isOn)
+                    }
                 }
+                .buttonStyle(LedgerCardPressStyle(cornerRadius: 20, pressedFill: LedgerCardPalette.pressed.opacity(0.5)))
+                .navigationLinkIndicatorVisibility(.hidden)
+                .accessibilityIdentifier("ledger-agent-sync")
             }
-            .buttonStyle(LedgerCardPressStyle(cornerRadius: 20, pressedFill: LedgerCardPalette.pressed.opacity(0.5)))
-            .navigationLinkIndicatorVisibility(.hidden)
-            .accessibilityIdentifier("ledger-agent-sync")
         }
     }
 

@@ -1,0 +1,128 @@
+; Made-up accounts for 演示模式.
+2025-11-30 open Assets:CN:Bank:CMB CNY
+  alias: "招行储蓄卡 / 工资卡"
+  group: "cash"
+
+2025-11-30 open Assets:CN:Alipay:Balance CNY
+  alias: "支付宝余额"
+
+2025-11-30 open Assets:CN:Wechat:Balance CNY
+  alias: "微信零钱"
+
+2025-11-30 open Assets:CN:Alipay:Yuebao CNY
+  alias: "余额宝"
+  group: "wealth"
+
+2025-11-30 open Assets:CN:Alipay:Fund CSI300,CNY
+  alias: "支付宝基金 / 沪深300定投"
+  group: "wealth"
+
+2025-11-30 open Assets:CN:HousingFund CNY
+  alias: "住房公积金"
+  group: "wealth"
+
+2025-11-30 open Assets:HK:HSBC:HKD HKD
+  alias: "汇丰香港港币账户"
+  group: "cash"
+
+2025-11-30 open Assets:Receivable:Friends CNY
+  alias: "朋友 AA 待收"
+
+2025-11-30 open Liabilities:CN:CreditCard:CMB CNY
+  alias: "招行信用卡"
+
+2025-11-30 open Income:Salary
+  alias: "工资"
+
+2025-11-30 open Income:Bonus
+  alias: "年终奖"
+
+2025-11-30 open Income:Benefits:HousingFund
+  alias: "公积金缴存"
+
+2025-11-30 open Income:Interest
+  alias: "利息收益"
+
+2025-11-30 open Income:SideProject
+  alias: "副业收入"
+
+2025-11-30 open Income:Reimbursement
+  alias: "报销"
+
+2025-11-30 open Income:Social:RedPacket
+  alias: "红包收入"
+
+2025-11-30 open Expenses:Housing:Rent
+  alias: "房租"
+
+2025-11-30 open Expenses:Housing:Utilities
+  alias: "水电燃气"
+
+2025-11-30 open Expenses:Food:Meals
+  alias: "正餐外卖"
+
+2025-11-30 open Expenses:Food:Coffee
+  alias: "咖啡饮品"
+
+2025-11-30 open Expenses:Food:Groceries
+  alias: "买菜日用"
+
+2025-11-30 open Expenses:Transport:Metro
+  alias: "地铁公交"
+
+2025-11-30 open Expenses:Transport:Taxi
+  alias: "打车"
+
+2025-11-30 open Expenses:Communication
+  alias: "话费宽带"
+
+2025-11-30 open Expenses:Digital:Subscription
+  alias: "数字订阅"
+
+2025-11-30 open Expenses:Shopping:Daily
+  alias: "日用购物"
+
+2025-11-30 open Expenses:Shopping:Clothing
+  alias: "服饰鞋包"
+
+2025-11-30 open Expenses:Shopping:Electronics
+  alias: "数码电器"
+
+2025-11-30 open Expenses:Health:Fitness
+  alias: "运动健身"
+
+2025-11-30 open Expenses:Health:Medical
+  alias: "看病买药"
+
+2025-11-30 open Expenses:Entertainment
+  alias: "娱乐休闲"
+
+2025-11-30 open Expenses:Social:Treat
+  alias: "请客聚餐"
+
+2025-11-30 open Expenses:Social:RedPacket
+  alias: "红包礼金"
+
+2025-11-30 open Expenses:Travel:Tickets
+  alias: "机票车票"
+
+2025-11-30 open Expenses:Travel:Hotel
+  alias: "酒店民宿"
+
+2025-11-30 open Expenses:Travel:Food
+  alias: "旅行吃喝"
+
+2025-11-30 open Expenses:Travel:Fun
+  alias: "旅行游玩"
+
+2025-11-30 open Expenses:Education:Books
+  alias: "书和课程"
+
+2025-11-30 open Expenses:Insurance
+  alias: "保险"
+
+2025-11-30 open Expenses:Fees
+  alias: "手续费"
+
+2025-11-30 open Equity:Opening-Balances
+  alias: "期初余额"

@@ -23,6 +23,7 @@ struct SettingsView: View {
             if let error = session.errorMessage {
                 Section { StatusBanner(message: error, onDismiss: session.dismissError) }
             }
+            if session.isDemoMode { demoSection }
             Section {
                 if session.agentIsTab {
                     launchPageRow
@@ -144,40 +145,46 @@ struct SettingsView: View {
                 } header: { TerminalSectionLabel(text: String(localized: "提醒")).listRowBackground(BalancedPalette.page)
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)) }
                 Section {
-                    SettingsRow(icon: "pencil", title: String(localized: "名称"), value: session.localLedgerName, showsChevron: false) {
-                        editingCurrentLedger = true
+                    // 演示模式 keeps the files (they show what a Beancount
+                    // ledger is) but not the pages that name the user's
+                    // folders, remotes and backups.
+                    if !session.isDemoMode {
+                        SettingsRow(icon: "pencil", title: String(localized: "名称"), value: session.localLedgerName, showsChevron: false) {
+                            editingCurrentLedger = true
+                        }
+                        .accessibilityIdentifier("settings-edit-current-ledger")
                     }
-                    .accessibilityIdentifier("settings-edit-current-ledger")
                     SettingsNavRow(icon: "folder", title: String(localized: "浏览、编辑与导出文件")) { LocalLedgerFilesView() }
                         .accessibilityIdentifier("settings-local-files")
-                    SettingsNavRow(icon: "icloud", title: String(localized: "存储与同步")) { LocalLedgerStorageView() }
-                        .accessibilityIdentifier("local-storage-settings")
-                    SettingsNavRow(icon: "externaldrive", title: String(localized: "备份与恢复"), value: LedgerBackupFolder.current?.displayName ?? String(localized: "未设置")) { LocalLedgerBackupView() }
-                        .accessibilityIdentifier("local-backup-settings")
+                    if !session.isDemoMode {
+                        SettingsNavRow(icon: "icloud", title: String(localized: "存储与同步")) { LocalLedgerStorageView() }
+                            .accessibilityIdentifier("local-storage-settings")
+                        SettingsNavRow(icon: "externaldrive", title: String(localized: "备份与恢复"), value: LedgerBackupFolder.current?.displayName ?? String(localized: "未设置")) { LocalLedgerBackupView() }
+                            .accessibilityIdentifier("local-backup-settings")
+                    }
                 } header: { TerminalSectionLabel(text: String(localized: "本地账本")).listRowBackground(BalancedPalette.page)
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)) }
+                if !session.isDemoMode { ledgerActionsSection }
+            }
+            if session.isLocal, !session.isDemoMode, LedgerDemoMode.bundled != nil {
                 Section {
-                    Button { session.chooseLedger() } label: {
-                        SettingsIconLabel(icon: "arrow.left.arrow.right", title: String(localized: "切换账本"))
-                    }
-                        .buttonStyle(.plain)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                        .listRowBackground(BalancedPalette.sunken)
-                    Button {
-                        confirmingDeleteCurrent = true
-                    } label: {
-                        SettingsIconLabel(icon: "trash", title: String(localized: "删除当前账本"),
-                                          detail: String(localized: "永久抹除所有本地数据"), tint: BalancedPalette.expense)
+                    Button { Task { await session.enterDemoMode() } } label: {
+                        SettingsIconLabel(icon: "theatermasks", title: String(localized: "演示模式"),
+                                          detail: String(localized: "用虚构的账本和 AI 记录展示全部功能"))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("settings-delete-current-ledger")
+                    .disabled(session.isLocalOperationBusy || session.isAuthenticationBusy)
+                    .accessibilityIdentifier("settings-enter-demo")
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     .listRowBackground(BalancedPalette.sunken)
+                } header: {
+                    TerminalSectionLabel(text: String(localized: "演示")).listRowBackground(BalancedPalette.page)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 } footer: {
-                    Text("小组件会在本地账本更新后显示新的摘要。切换账本会保留文件；删除账本将永久抹除所有本地数据。")
+                    Text("给别人展示时用：只显示演示账本，看不到你的账本、同步和备份，小组件也不更新。退出需要验证身份，演示中的改动会全部丢弃。")
                         .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
             }
             Section {
@@ -366,6 +373,50 @@ struct SettingsView: View {
         case .authorizationRejected, .serverOutdated, .serverUnavailable,
              .invalidConfiguration, .invalidResponse, .networkUnavailable, .storageUnavailable:
             BalancedPalette.expense
+        }
+    }
+
+    private var ledgerActionsSection: some View {
+        Section {
+            Button { session.chooseLedger() } label: {
+                SettingsIconLabel(icon: "arrow.left.arrow.right", title: String(localized: "切换账本"))
+            }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                .listRowBackground(BalancedPalette.sunken)
+            Button {
+                confirmingDeleteCurrent = true
+            } label: {
+                SettingsIconLabel(icon: "trash", title: String(localized: "删除当前账本"),
+                                  detail: String(localized: "永久抹除所有本地数据"), tint: BalancedPalette.expense)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings-delete-current-ledger")
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowBackground(BalancedPalette.sunken)
+        } footer: {
+            Text("小组件会在本地账本更新后显示新的摘要。切换账本会保留文件；删除账本将永久抹除所有本地数据。")
+                .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                .listRowBackground(BalancedPalette.page)
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        }
+    }
+
+    /// First in 演示模式, so whoever shows the demo finds the way out.
+    private var demoSection: some View {
+        Section {
+            Button { Task { await session.exitDemoMode() } } label: {
+                SettingsIconLabel(icon: "rectangle.portrait.and.arrow.right", title: String(localized: "退出演示模式"),
+                                  detail: String(localized: "验证身份后回到你的账本，演示中的改动全部丢弃"))
+            }
+            .buttonStyle(.plain)
+            .disabled(session.isLocalOperationBusy || session.isAuthenticationBusy)
+            .accessibilityIdentifier("settings-exit-demo")
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowBackground(BalancedPalette.sunken)
+        } header: {
+            TerminalSectionLabel(text: String(localized: "演示模式")).listRowBackground(BalancedPalette.page)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
         }
     }
 

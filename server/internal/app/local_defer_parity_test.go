@@ -85,13 +85,17 @@ func dispatchWithDeferral(t *testing.T, input LocalRequest, deferred bool) json.
 var (
 	localSnapshotSequenceSuffix = regexp.MustCompile(`:[0-9]+"`)
 	localPageCursor             = regexp.MustCompile(`"nextCursor":"[^"]*"`)
+	localGeneratedAt            = regexp.MustCompile(`"generatedAt":"[^"]*"`)
 )
 
 // normalizeSnapshotIdentity masks values derived from the process-wide
 // snapshot sequence, which differs between any two fresh snapshots by design:
-// revision suffixes and the signed cursors whose scope includes them.
+// revision suffixes and the signed cursors whose scope includes them. The
+// response clock is masked too: on a larger ledger the two reads can straddle
+// a second.
 func normalizeSnapshotIdentity(body []byte) []byte {
 	body = localPageCursor.ReplaceAll(body, []byte(`"nextCursor":"C"`))
+	body = localGeneratedAt.ReplaceAll(body, []byte(`"generatedAt":"T"`))
 	return localSnapshotSequenceSuffix.ReplaceAll(body, []byte(`:N"`))
 }
 

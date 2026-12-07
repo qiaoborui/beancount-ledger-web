@@ -24506,6 +24506,36 @@
         }
       }
     },
+    "演示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo"
+          }
+        }
+      }
+    },
+    "演示模式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo Mode"
+          }
+        }
+      }
+    },
+    "演示账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo Ledger"
+          }
+        }
+      }
+    },
     "点一下，告诉我哪张卡绑了哪个钱包" : {
       "localizations" : {
         "en" : {
@@ -24987,6 +25017,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use a template"
+          }
+        }
+      }
+    },
+    "用虚构的账本和 AI 记录展示全部功能" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show every feature with a made-up ledger and AI history"
           }
         }
       }
@@ -26201,6 +26241,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Total spending"
+          }
+        }
+      }
+    },
+    "给别人展示时用：只显示演示账本，看不到你的账本、同步和备份，小组件也不更新。退出需要验证身份，演示中的改动会全部丢弃。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For showing the app to others: only the demo ledger is visible, not your ledgers, sync or backups, and widgets don't update. Leaving requires authentication, and everything changed during the demo is discarded."
           }
         }
       }
@@ -31531,6 +31581,16 @@
         }
       }
     },
+    "退出演示模式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exit Demo Mode"
+          }
+        }
+      }
+    },
     "退款" : {
       "localizations" : {
         "en" : {
@@ -33282,6 +33342,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Authenticate to continue. Ledger content stays off screen until then."
+          }
+        }
+      }
+    },
+    "验证身份后回到你的账本，演示中的改动全部丢弃" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authenticate to return to your ledger; changes made in the demo are discarded"
           }
         }
       }

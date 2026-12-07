@@ -1,0 +1,403 @@
+2026-03-01 balance Assets:CN:Bank:CMB 90727.36 CNY
+
+2026-03-01 * "房东" "房租"
+  Expenses:Housing:Rent                    5800.00 CNY
+  Assets:CN:Bank:CMB                      -5800.00 CNY
+
+2026-03-01 * "山姆会员店" "买菜"
+  Expenses:Food:Groceries                   253.78 CNY
+  Liabilities:CN:CreditCard:CMB            -253.78 CNY
+
+2026-03-02 * "健身房" "月卡"
+  Expenses:Health:Fitness                   299.00 CNY
+  Liabilities:CN:CreditCard:CMB            -299.00 CNY
+
+2026-03-02 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   10.00 CNY
+  Assets:CN:Alipay:Balance                  -10.00 CNY
+
+2026-03-02 * "便利店" "午饭"
+  Expenses:Food:Meals                        26.21 CNY
+  Assets:CN:Wechat:Balance                  -26.21 CNY
+
+2026-03-03 * "iCloud" "iCloud+ 200GB"
+  Expenses:Digital:Subscription              21.00 CNY
+  Liabilities:CN:CreditCard:CMB             -21.00 CNY
+
+2026-03-03 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   10.00 CNY
+  Assets:CN:Alipay:Balance                  -10.00 CNY
+
+2026-03-03 * "美团外卖" "午饭"
+  Expenses:Food:Meals                        41.65 CNY
+  Assets:CN:Wechat:Balance                  -41.65 CNY
+
+2026-03-03 * "Manner" "咖啡"
+  Expenses:Food:Coffee                       24.81 CNY
+  Assets:CN:Wechat:Balance                  -24.81 CNY
+
+2026-03-04 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-04 * "沙拉店" "午饭"
+  Expenses:Food:Meals                        23.30 CNY
+  Assets:CN:Wechat:Balance                  -23.30 CNY
+
+2026-03-04 * "瑞幸咖啡" "咖啡"
+  Expenses:Food:Coffee                       18.14 CNY
+  Assets:CN:Wechat:Balance                  -18.14 CNY
+
+2026-03-05 * "示例科技有限公司" "工资"
+  Assets:CN:Bank:CMB                      22000.00 CNY
+  Income:Salary                          -22000.00 CNY
+
+2026-03-05 * "示例科技有限公司" "住房公积金"
+  Assets:CN:HousingFund                    2400.00 CNY
+  Income:Benefits:HousingFund             -2400.00 CNY
+
+2026-03-05 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-05 * "便利店" "午饭"
+  Expenses:Food:Meals                        33.68 CNY
+  Assets:CN:Wechat:Balance                  -33.68 CNY
+
+2026-03-05 * "瑞幸咖啡" "咖啡"
+  Expenses:Food:Coffee                       12.62 CNY
+  Assets:CN:Alipay:Balance                  -12.62 CNY
+
+2026-03-05 * "日料小店" "晚饭"
+  Expenses:Food:Meals                        62.03 CNY
+  Assets:CN:Alipay:Balance                  -62.03 CNY
+
+2026-03-06 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   10.00 CNY
+  Assets:CN:Alipay:Balance                  -10.00 CNY
+
+2026-03-06 * "食堂" "午饭"
+  Expenses:Food:Meals                        41.13 CNY
+  Assets:CN:Wechat:Balance                  -41.13 CNY
+
+2026-03-06 * "星巴克" "咖啡"
+  Expenses:Food:Coffee                       38.33 CNY
+  Assets:CN:Wechat:Balance                  -38.33 CNY
+
+2026-03-06 * "兰州拉面" "晚饭"
+  Expenses:Food:Meals                        46.66 CNY
+  Assets:CN:Wechat:Balance                  -46.66 CNY
+
+2026-03-07 * "山姆会员店" "买菜"
+  Expenses:Food:Groceries                   197.78 CNY
+  Liabilities:CN:CreditCard:CMB            -197.78 CNY
+
+2026-03-07 * "滴滴出行" "打车"
+  Expenses:Transport:Taxi                    51.19 CNY
+  Liabilities:CN:CreditCard:CMB             -51.19 CNY
+
+2026-03-08 * "招商银行" "信用卡还款 2 月账单"
+  Liabilities:CN:CreditCard:CMB            4586.37 CNY
+  Assets:CN:Bank:CMB                      -4586.37 CNY
+
+2026-03-08 * "叮咚买菜" "买菜"
+  Expenses:Food:Groceries                   152.66 CNY
+  Liabilities:CN:CreditCard:CMB            -152.66 CNY
+
+2026-03-08 * "餐厅" "和阿杰吃饭，我先付"
+  Expenses:Social:Treat                     336.48 CNY
+  Assets:Receivable:Friends                 336.48 CNY
+  Liabilities:CN:CreditCard:CMB            -672.96 CNY
+
+2026-03-09 * "保险公司" "年度医疗险"
+  Expenses:Insurance                       1260.00 CNY
+  Assets:CN:Bank:CMB                      -1260.00 CNY
+
+2026-03-09 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   10.00 CNY
+  Assets:CN:Alipay:Balance                  -10.00 CNY
+
+2026-03-09 * "饿了么" "午饭"
+  Expenses:Food:Meals                        26.63 CNY
+  Assets:CN:Wechat:Balance                  -26.63 CNY
+
+2026-03-10 * "中国移动" "话费"
+  Expenses:Communication                     88.00 CNY
+  Assets:CN:Bank:CMB                        -88.00 CNY
+
+2026-03-10 * "电信宽带" "宽带"
+  Expenses:Communication                     99.00 CNY
+  Assets:CN:Bank:CMB                        -99.00 CNY
+
+2026-03-10 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   10.00 CNY
+  Assets:CN:Alipay:Balance                  -10.00 CNY
+
+2026-03-10 * "美团外卖" "午饭"
+  Expenses:Food:Meals                        36.84 CNY
+  Assets:CN:Wechat:Balance                  -36.84 CNY
+
+2026-03-10 * "阿杰" "AA 还款"
+  Assets:CN:Wechat:Balance                  336.48 CNY
+  Assets:Receivable:Friends                -336.48 CNY
+
+2026-03-11 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-11 * "食堂" "午饭"
+  Expenses:Food:Meals                        25.98 CNY
+  Assets:CN:Alipay:Balance                  -25.98 CNY
+
+2026-03-11 * "Manner" "咖啡"
+  Expenses:Food:Coffee                       18.13 CNY
+  Assets:CN:Alipay:Balance                  -18.13 CNY
+
+2026-03-11 * "兰州拉面" "晚饭"
+  Expenses:Food:Meals                        64.67 CNY
+  Assets:CN:Alipay:Balance                  -64.67 CNY
+
+2026-03-12 * "国家电网" "水电燃气"
+  Expenses:Housing:Utilities                170.25 CNY
+  Assets:CN:Alipay:Balance                 -170.25 CNY
+
+2026-03-12 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-12 * "食堂" "午饭"
+  Expenses:Food:Meals                        22.01 CNY
+  Assets:CN:Wechat:Balance                  -22.01 CNY
+
+2026-03-12 * "美团外卖" "晚饭"
+  Expenses:Food:Meals                        42.86 CNY
+  Assets:CN:Wechat:Balance                  -42.86 CNY
+
+2026-03-13 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-13 * "饿了么" "午饭"
+  Expenses:Food:Meals                        30.66 CNY
+  Assets:CN:Alipay:Balance                  -30.66 CNY
+
+2026-03-13 * "家附近小馆" "晚饭"
+  Expenses:Food:Meals                        59.40 CNY
+  Assets:CN:Wechat:Balance                  -59.40 CNY
+
+2026-03-14 * "山姆会员店" "买菜"
+  Expenses:Food:Groceries                   175.77 CNY
+  Liabilities:CN:CreditCard:CMB            -175.77 CNY
+
+2026-03-14 * "滴滴出行" "打车"
+  Expenses:Transport:Taxi                    24.40 CNY
+  Liabilities:CN:CreditCard:CMB             -24.40 CNY
+
+2026-03-14 * "餐厅" "和阿杰吃饭，我先付"
+  Expenses:Social:Treat                     357.58 CNY
+  Assets:Receivable:Friends                 357.58 CNY
+  Liabilities:CN:CreditCard:CMB            -715.16 CNY
+
+2026-03-15 * "支付宝" "沪深300 定投"
+  Assets:CN:Alipay:Fund               528.60 CSI300 {3.7836 CNY}
+  Assets:CN:Bank:CMB                      -2000.01 CNY
+
+2026-03-16 * "余额宝" "转入余额宝"
+  Assets:CN:Alipay:Yuebao                  4000.00 CNY
+  Assets:CN:Bank:CMB                      -4000.00 CNY
+
+2026-03-16 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-16 * "饿了么" "午饭"
+  Expenses:Food:Meals                        32.58 CNY
+  Assets:CN:Wechat:Balance                  -32.58 CNY
+
+2026-03-16 * "阿杰" "AA 还款"
+  Assets:CN:Wechat:Balance                  357.58 CNY
+  Assets:Receivable:Friends                -357.58 CNY
+
+2026-03-17 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-17 * "饿了么" "午饭"
+  Expenses:Food:Meals                        38.03 CNY
+  Assets:CN:Wechat:Balance                  -38.03 CNY
+
+2026-03-17 * "兰州拉面" "晚饭"
+  Expenses:Food:Meals                        42.49 CNY
+  Assets:CN:Wechat:Balance                  -42.49 CNY
+
+2026-03-18 * "AI 助手" "AI 订阅"
+  Expenses:Digital:Subscription             145.00 CNY
+  Liabilities:CN:CreditCard:CMB            -145.00 CNY
+
+2026-03-18 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-18 * "饿了么" "午饭"
+  Expenses:Food:Meals                        34.75 CNY
+  Assets:CN:Alipay:Balance                  -34.75 CNY
+
+2026-03-18 * "瑞幸咖啡" "咖啡"
+  Expenses:Food:Coffee                       19.34 CNY
+  Assets:CN:Wechat:Balance                  -19.34 CNY
+
+2026-03-19 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-19 * "楼下面馆" "午饭"
+  Expenses:Food:Meals                        46.12 CNY
+  Assets:CN:Alipay:Balance                  -46.12 CNY
+
+2026-03-20 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   10.00 CNY
+  Assets:CN:Alipay:Balance                  -10.00 CNY
+
+2026-03-20 * "饿了么" "午饭"
+  Expenses:Food:Meals                        42.87 CNY
+  Assets:CN:Alipay:Balance                  -42.87 CNY
+
+2026-03-20 * "日料小店" "晚饭"
+  Expenses:Food:Meals                        61.05 CNY
+  Assets:CN:Wechat:Balance                  -61.05 CNY
+
+2026-03-21 * "网易云音乐" "音乐会员"
+  Expenses:Digital:Subscription              15.00 CNY
+  Assets:CN:Alipay:Balance                  -15.00 CNY
+
+2026-03-21 * "全家" "买菜"
+  Expenses:Food:Groceries                   359.16 CNY
+  Liabilities:CN:CreditCard:CMB            -359.16 CNY
+
+2026-03-21 * "滴滴出行" "打车"
+  Expenses:Transport:Taxi                    40.36 CNY
+  Liabilities:CN:CreditCard:CMB             -40.36 CNY
+
+2026-03-21 * "京东" "纸巾洗衣液"
+  Expenses:Shopping:Daily                   153.27 CNY
+  Liabilities:CN:CreditCard:CMB            -153.27 CNY
+
+2026-03-22 * "叮咚买菜" "买菜"
+  Expenses:Food:Groceries                    95.97 CNY
+  Liabilities:CN:CreditCard:CMB             -95.97 CNY
+
+2026-03-22 * "滴滴出行" "打车"
+  Expenses:Transport:Taxi                    27.41 CNY
+  Liabilities:CN:CreditCard:CMB             -27.41 CNY
+
+2026-03-22 * "电影院" "看电影"
+  Expenses:Entertainment                     50.59 CNY
+  Assets:CN:Alipay:Balance                  -50.59 CNY
+
+2026-03-23 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   10.00 CNY
+  Assets:CN:Alipay:Balance                  -10.00 CNY
+
+2026-03-23 * "楼下面馆" "午饭"
+  Expenses:Food:Meals                        24.87 CNY
+  Assets:CN:Wechat:Balance                  -24.87 CNY
+
+2026-03-23 * "星巴克" "咖啡"
+  Expenses:Food:Coffee                       39.74 CNY
+  Assets:CN:Wechat:Balance                  -39.74 CNY
+
+2026-03-23 * "书店" "买书"
+  Expenses:Education:Books                   43.59 CNY
+  Liabilities:CN:CreditCard:CMB             -43.59 CNY
+
+2026-03-24 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-24 * "楼下面馆" "午饭"
+  Expenses:Food:Meals                        44.58 CNY
+  Assets:CN:Wechat:Balance                  -44.58 CNY
+
+2026-03-24 * "喜茶" "咖啡"
+  Expenses:Food:Coffee                       19.84 CNY
+  Assets:CN:Wechat:Balance                  -19.84 CNY
+
+2026-03-25 * "视频网站" "季度会员"
+  Expenses:Digital:Subscription              68.00 CNY
+  Liabilities:CN:CreditCard:CMB             -68.00 CNY
+
+2026-03-25 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   12.00 CNY
+  Assets:CN:Alipay:Balance                  -12.00 CNY
+
+2026-03-25 * "食堂" "午饭"
+  Expenses:Food:Meals                        33.82 CNY
+  Assets:CN:Wechat:Balance                  -33.82 CNY
+
+2026-03-26 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   10.00 CNY
+  Assets:CN:Alipay:Balance                  -10.00 CNY
+
+2026-03-26 * "食堂" "午饭"
+  Expenses:Food:Meals                        42.70 CNY
+  Assets:CN:Alipay:Balance                  -42.70 CNY
+
+2026-03-26 * "星巴克" "咖啡"
+  Expenses:Food:Coffee                       35.14 CNY
+  Assets:CN:Alipay:Balance                  -35.14 CNY
+
+2026-03-27 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                   10.00 CNY
+  Assets:CN:Alipay:Balance                  -10.00 CNY
+
+2026-03-27 * "食堂" "午饭"
+  Expenses:Food:Meals                        43.21 CNY
+  Assets:CN:Alipay:Balance                  -43.21 CNY
+
+2026-03-27 * "美团外卖" "晚饭"
+  Expenses:Food:Meals                        30.44 CNY
+  Assets:CN:Alipay:Balance                  -30.44 CNY
+
+2026-03-28 * "余额宝" "收益"
+  Assets:CN:Alipay:Yuebao                    96.54 CNY
+  Income:Interest                           -96.54 CNY
+
+2026-03-28 * "盒马" "买菜"
+  Expenses:Food:Groceries                   347.19 CNY
+  Liabilities:CN:CreditCard:CMB            -347.19 CNY
+
+2026-03-28 * "电影院" "看电影"
+  Expenses:Entertainment                     59.86 CNY
+  Assets:CN:Wechat:Balance                  -59.86 CNY
+
+2026-03-29 * "山姆会员店" "买菜"
+  Expenses:Food:Groceries                   248.77 CNY
+  Liabilities:CN:CreditCard:CMB            -248.77 CNY
+
+2026-03-29 * "滴滴出行" "打车"
+  Expenses:Transport:Taxi                    65.76 CNY
+  Liabilities:CN:CreditCard:CMB             -65.76 CNY
+
+2026-03-30 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                    8.00 CNY
+  Assets:CN:Alipay:Balance                   -8.00 CNY
+
+2026-03-30 * "美团外卖" "午饭"
+  Expenses:Food:Meals                        29.38 CNY
+  Assets:CN:Alipay:Balance                  -29.38 CNY
+
+2026-03-30 * "书店" "买书"
+  Expenses:Education:Books                   65.99 CNY
+  Liabilities:CN:CreditCard:CMB             -65.99 CNY
+
+2026-03-31 * "上海地铁" "通勤"
+  Expenses:Transport:Metro                    8.00 CNY
+  Assets:CN:Alipay:Balance                   -8.00 CNY
+
+2026-03-31 * "美团外卖" "午饭"
+  Expenses:Food:Meals                        28.26 CNY
+  Assets:CN:Wechat:Balance                  -28.26 CNY
+
+2026-03-31 * "拼多多" "收纳盒"
+  Expenses:Shopping:Daily                    64.19 CNY
+  Liabilities:CN:CreditCard:CMB             -64.19 CNY

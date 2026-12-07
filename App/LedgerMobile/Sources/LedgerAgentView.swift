@@ -63,7 +63,8 @@ struct LedgerAgentView: View {
             .task(id: session.localRepository?.descriptor.id) {
                 if let repository = session.localRepository {
                     sessions.bind(ledger: repository.descriptor.id, storage: .live(repository))
-                    LedgerAgentCloudSync.shared.attach(repository)
+                    // 演示模式's made-up history stays out of the user's iCloud.
+                    if !session.isDemoMode { LedgerAgentCloudSync.shared.attach(repository) }
                     // The memory branch of a Git ledger syncs once the
                     // assistant opens, whether or not iCloud does.
                     LedgerAgentMemorySync.shared.attach(repository)
