@@ -1147,8 +1147,6 @@ private struct LedgerAgentChatScreen: View {
                     LedgerLaunchHandoff.greetingMark = tabSelected ? frame : nil
                 }
                 .onDisappear { LedgerLaunchHandoff.greetingMark = nil }
-                // The launch cover's mark stands in for this one while it lands.
-                .opacity(LedgerLaunchHandoff.flight.landing ? 0 : 1)
                 .padding(.bottom, -6)
                 .accessibilityHidden(true)
             Text(Self.greeting(at: greetingNow))
