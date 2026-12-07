@@ -480,7 +480,9 @@ func TestLedgerWriteTransactionAppendsAccount(t *testing.T) {
 	}
 }
 
-func TestLedgerWriteTransactionAppendsAccountToSingleMainBean(t *testing.T) {
+// A single-file ledger is the user's own layout: the account goes to the
+// app's subtree and the entry file only gains the subtree's include.
+func TestLedgerWriteTransactionAppendsAccountOfSingleMainBeanToSubtree(t *testing.T) {
 	dir := t.TempDir()
 	mainBean := filepath.Join(dir, "main.bean")
 	mustWrite(t, mainBean, "option \"title\" \"Single File\"\noption \"operating_currency\" \"CNY\"\n1970-01-01 commodity CNY\n1970-01-01 open Assets:Cash CNY\n")
@@ -500,9 +502,15 @@ func TestLedgerWriteTransactionAppendsAccountToSingleMainBean(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := string(mustRead(t, mainBean))
+	text := string(mustRead(t, filepath.Join(dir, "beanpilot", "accounts.bean")))
 	if !strings.Contains(text, "open Assets:Bank:CMB CNY") || !strings.Contains(text, `alias: "招商银行"`) {
-		t.Fatalf("account was not appended to main.bean:\n%s", text)
+		t.Fatalf("account was not appended to beanpilot/accounts.bean:\n%s", text)
+	}
+	want := "option \"title\" \"Single File\"\noption \"operating_currency\" \"CNY\"\n1970-01-01 commodity CNY\n1970-01-01 open Assets:Cash CNY\ninclude \"beanpilot/index.bean\"\n"
+	if got := string(mustRead(t, mainBean)); got != want {
+		t.Fatalf("main.bean:\n%s", got)
+	}
+	if index := string(mustRead(t, filepath.Join(dir, "beanpilot", "index.bean"))); !strings.Contains(index, "include \"accounts.bean\"\n") {
+		t.Fatalf("index.bean:\n%s", index)
 	}
 }
-

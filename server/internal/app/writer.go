@@ -532,6 +532,18 @@ func (w *LedgerWriter) AppendEntriesWithOperationIDs(source string, entries []Le
 }
 
 func (w *LedgerWriter) resolveAccountsFile(tx *LedgerWriteTransaction) (string, []byte, error) {
+	layout, err := w.layout(tx)
+	if err != nil {
+		return "", nil, err
+	}
+	if layout.managed {
+		file := layout.accountsFile()
+		before, err := tx.ReadFile(file)
+		if errors.Is(err, os.ErrNotExist) {
+			return file, []byte(""), nil
+		}
+		return file, before, err
+	}
 	file := accountsBeanPath(w.cfg)
 	exists, err := tx.Exists(file)
 	if err != nil {
@@ -560,6 +572,38 @@ func (w *LedgerWriter) resolveAccountsFile(tx *LedgerWriteTransaction) (string, 
 	return file, []byte(""), nil
 }
 
+// accountOpenFile is the ledger file holding the account's open directive,
+// or "" when no file does.
+func (w *LedgerWriter) accountOpenFile(tx *LedgerWriteTransaction, account string) (string, error) {
+	lines, err := tx.ReadLedgerLines(mainBeanPath(w.cfg), map[string]bool{})
+	if err != nil {
+		return "", err
+	}
+	open := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\s+open\s+` + regexp.QuoteMeta(account) + `(?:\s|$)`)
+	for _, line := range lines {
+		if open.MatchString(line.Text) {
+			return line.File, nil
+		}
+	}
+	return "", nil
+}
+
+// writeAccountsFile writes the accounts file resolveAccountsFile chose and
+// makes sure the entry file reaches it.
+func (w *LedgerWriter) writeAccountsFile(tx *LedgerWriteTransaction, file string, content []byte) error {
+	if err := tx.WriteFile(file, content, 0o644); err != nil {
+		return err
+	}
+	layout, err := w.layout(tx)
+	if err != nil {
+		return err
+	}
+	if !layout.managed || file != layout.accountsFile() {
+		return nil
+	}
+	return layout.include(tx, file)
+}
+
 func (w *LedgerWriter) AppendAccount(input AccountInput) error {
 	input.Currency = defaultAccountCurrency(input.Account, input.Currency)
 	return w.RunTransactionWithSource(ledgerWriteSourceAccountAppend, func(tx *LedgerWriteTransaction) error {
@@ -575,7 +619,7 @@ func (w *LedgerWriter) AppendAccount(input AccountInput) error {
 			sep = "\n"
 		}
 		next := string(before) + sep + strings.TrimRight(AccountToBean(input.Date, input.Account, input.Alias, input.Currency), "\n") + "\n"
-		return tx.WriteFile(file, []byte(next), 0o644)
+		return w.writeAccountsFile(tx, file, []byte(next))
 	})
 }
 
@@ -608,6 +652,9 @@ func (w *LedgerWriter) ApplyAccountOperations(operations []AccountOperation) ([]
 			return err
 		}
 		next := string(before)
+		// An account opened in another file of the ledger is updated where
+		// it is opened; new directives go to the accounts file.
+		others := map[string]string{}
 		texts = []string{}
 		for _, operation := range normalized {
 			var text string
@@ -616,12 +663,37 @@ func (w *LedgerWriter) ApplyAccountOperations(operations []AccountOperation) ([]
 				text = AccountToBeanWithMetadata(operation.Date, operation.Account, operation.Alias, operation.Currency, accountOperationMetadata(operation))
 				next = appendText(next, text)
 			case "update":
-				var updated string
-				updated, err = updateAccountMetadata(next, operation)
-				if err != nil {
-					return err
+				target := file
+				if _, _, _, findErr := accountBlock(next, operation.Account); findErr != nil {
+					opened, err := w.accountOpenFile(tx, operation.Account)
+					if err != nil {
+						return err
+					}
+					if opened != "" && opened != file {
+						target = opened
+					}
 				}
-				next = updated
+				if target == file {
+					updated, err := updateAccountMetadata(next, operation)
+					if err != nil {
+						return err
+					}
+					next = updated
+				} else {
+					content, ok := others[target]
+					if !ok {
+						raw, err := tx.ReadFile(target)
+						if err != nil {
+							return err
+						}
+						content = string(raw)
+					}
+					updated, err := updateAccountMetadata(content, operation)
+					if err != nil {
+						return err
+					}
+					others[target] = updated
+				}
 				text = operationSummary(operation)
 			case "disable":
 				text = fmt.Sprintf("%s close %s\n", operation.Date, operation.Account)
@@ -629,7 +701,18 @@ func (w *LedgerWriter) ApplyAccountOperations(operations []AccountOperation) ([]
 			}
 			texts = append(texts, text)
 		}
-		return tx.WriteFile(file, []byte(next), 0o644)
+		for target, content := range others {
+			if _, err := editableLedgerFile(w.cfg, target); err != nil {
+				return err
+			}
+			if err := tx.WriteFile(target, []byte(content), 0o644); err != nil {
+				return err
+			}
+		}
+		if next == string(before) {
+			return nil
+		}
+		return w.writeAccountsFile(tx, file, []byte(next))
 	}); err != nil {
 		return nil, err
 	}
@@ -982,17 +1065,21 @@ type appendItem struct {
 }
 
 func (w *LedgerWriter) appendItemsChecked(source string, items []appendItem, validate func(*LedgerWriteTransaction) error) error {
-	byFile := map[string][]appendItem{}
-	for _, item := range items {
-		file := transactionFileForDate(w.cfg, item.date)
-		byFile[file] = append(byFile[file], item)
-	}
-	files := make([]string, 0, len(byFile))
-	for file := range byFile {
-		files = append(files, file)
-	}
-	sort.Strings(files)
 	return w.RunTransactionWithSource(source, func(tx *LedgerWriteTransaction) error {
+		layout, err := w.layout(tx)
+		if err != nil {
+			return err
+		}
+		byFile := map[string][]appendItem{}
+		for _, item := range items {
+			file := layout.monthFile(item.date)
+			byFile[file] = append(byFile[file], item)
+		}
+		files := make([]string, 0, len(byFile))
+		for file := range byFile {
+			files = append(files, file)
+		}
+		sort.Strings(files)
 		pending := make(map[string][]appendItem, len(byFile))
 		for _, file := range files {
 			for _, item := range byFile[file] {
@@ -1018,7 +1105,7 @@ func (w *LedgerWriter) appendItemsChecked(source string, items []appendItem, val
 			if len(fileItems) == 0 {
 				continue
 			}
-			if err := w.ensureMonthlyFileAndInclude(tx, file, fileItems[0].date); err != nil {
+			if err := w.ensureMonthlyFileAndInclude(tx, layout, file, fileItems[0].date); err != nil {
 				return err
 			}
 			before, err := tx.ReadFile(file)
@@ -1042,11 +1129,9 @@ func (w *LedgerWriter) appendItemsChecked(source string, items []appendItem, val
 	})
 }
 
-func (w *LedgerWriter) ensureMonthlyFileAndInclude(tx *LedgerWriteTransaction, file, date string) error {
-	main := mainBeanPath(w.cfg)
-	if err := tx.Snapshot(main); err != nil {
-		return err
-	}
+// ensureMonthlyFileAndInclude creates a month's transaction file in the
+// ledger's layout and includes it; file is where the layout put it.
+func (w *LedgerWriter) ensureMonthlyFileAndInclude(tx *LedgerWriteTransaction, layout ledgerLayout, file, date string) error {
 	if err := tx.Snapshot(file); err != nil {
 		return err
 	}
@@ -1064,21 +1149,7 @@ func (w *LedgerWriter) ensureMonthlyFileAndInclude(tx *LedgerWriteTransaction, f
 			return err
 		}
 	}
-	includeLine := includeLineFor(w.cfg, file)
-	mainBefore, err := tx.ReadFile(main)
-	if err != nil {
-		return err
-	}
-	for _, line := range strings.Split(string(mainBefore), "\n") {
-		if strings.TrimSpace(line) == includeLine {
-			return nil
-		}
-	}
-	sep := ""
-	if !strings.HasSuffix(string(mainBefore), "\n") {
-		sep = "\n"
-	}
-	return tx.WriteFile(main, []byte(string(mainBefore)+sep+includeLine+"\n"), 0o644)
+	return layout.include(tx, file)
 }
 
 func ledgerCommitMessage(source string) string {
@@ -1093,11 +1164,6 @@ func (w *LedgerWriter) ReplaceLedgerFile(file string, content []byte) error {
 	return w.RunTransactionWithSource(ledgerWriteSourceEditorSave, func(tx *LedgerWriteTransaction) error {
 		return tx.WriteFile(file, content, 0o644)
 	})
-}
-
-func includeLineFor(cfg Config, file string) string {
-	rel, _ := filepath.Rel(filepath.Dir(mainBeanPath(cfg)), file)
-	return `include "` + filepath.ToSlash(rel) + `"`
 }
 
 func appendText(before, beanText string) string {
@@ -1154,6 +1220,9 @@ func legacyGitHubTransactionSourcePath(cfg Config, file string) (string, bool) {
 	index := strings.LastIndex(path, marker)
 	if index < 0 {
 		return "", false
+	}
+	if managed := "/" + ManagedSubtreeDir; strings.HasSuffix(path[:index], managed) {
+		index -= len(managed)
 	}
 	relative := strings.TrimPrefix(path[index+1:], "/")
 	if relative == "transactions" || !strings.HasSuffix(relative, ".bean") {

@@ -447,7 +447,8 @@ enum LedgerCSVImportParser {
     }
 
     /// Where the original bill is archived, so the 导入 page lists it under
-    /// its channel: `transactions/<year>/documents/imports/<start>_<end>-<channel>-<import id>.csv`.
+    /// its channel: `transactions/<year>/documents/imports/<start>_<end>-<channel>-<import id>.csv`,
+    /// spelled for a root layout; `LedgerAppLayout.place` puts it in the ledger's.
     static func documentPath(preview: LedgerImportPreview) -> String? {
         guard let start = preview.dateStart, let end = preview.dateEnd, start.count >= 10,
               preview.provider.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }

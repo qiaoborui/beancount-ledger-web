@@ -629,7 +629,26 @@ func (s *Server) listImportDocuments(ctx context.Context) ([]ImportDocument, err
 			return append([]ImportDocument(nil), result.Val.([]ImportDocument)...), nil
 		}
 	}
-	root := transactionsDir(s.cfg)
+	documents := []ImportDocument{}
+	// Originals sit under transactions/ for a ledger laid out the app's way,
+	// under the app's subtree for one the user laid out themselves.
+	for _, root := range []string{transactionsDir(s.cfg), filepath.Join(s.cfg.LedgerRoot, ManagedSubtreeDir, "transactions")} {
+		found, err := s.listLocalImportDocuments(root)
+		if err != nil {
+			return nil, err
+		}
+		documents = append(documents, found...)
+	}
+	sort.Slice(documents, func(i, j int) bool {
+		if documents[i].ModTime == documents[j].ModTime {
+			return documents[i].Path > documents[j].Path
+		}
+		return documents[i].ModTime > documents[j].ModTime
+	})
+	return documents, nil
+}
+
+func (s *Server) listLocalImportDocuments(root string) ([]ImportDocument, error) {
 	documents := []ImportDocument{}
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -666,12 +685,6 @@ func (s *Server) listImportDocuments(ctx context.Context) ([]ImportDocument, err
 			documents = append(documents, document)
 		}
 	}
-	sort.Slice(documents, func(i, j int) bool {
-		if documents[i].ModTime == documents[j].ModTime {
-			return documents[i].Path > documents[j].Path
-		}
-		return documents[i].ModTime > documents[j].ModTime
-	})
 	return documents, nil
 }
 
@@ -780,6 +793,17 @@ func cleanImportDocumentPath(cfg Config, rawPath string) (string, string, error)
 	return path, full, nil
 }
 
+// importDocumentYear is the year of an archived original's path,
+// transactions/<year>/documents/imports/<name> with or without the app's
+// subtree in front, and whether the path is one.
+func importDocumentYear(path string) (string, bool) {
+	parts := strings.Split(strings.TrimPrefix(path, ManagedSubtreeDir+"/"), "/")
+	if len(parts) != 5 || parts[0] != "transactions" || !regexp.MustCompile(`^\d{4}$`).MatchString(parts[1]) || parts[2] != "documents" || parts[3] != "imports" || parts[4] == "" {
+		return "", false
+	}
+	return parts[1], true
+}
+
 func cleanImportDocumentRel(rawPath string) (string, error) {
 	trimmed := strings.TrimSpace(rawPath)
 	if trimmed == "" {
@@ -792,8 +816,7 @@ func cleanImportDocumentRel(rawPath string) (string, error) {
 	if path == "." || strings.HasPrefix(path, "../") || strings.Contains(path, "/../") {
 		return "", errors.New("invalid import document path")
 	}
-	parts := strings.Split(path, "/")
-	if len(parts) != 5 || parts[0] != "transactions" || !regexp.MustCompile(`^\d{4}$`).MatchString(parts[1]) || parts[2] != "documents" || parts[3] != "imports" || parts[4] == "" {
+	if _, ok := importDocumentYear(path); !ok {
 		return "", errors.New("path is outside import documents")
 	}
 	return path, nil
@@ -1133,14 +1156,24 @@ func (s *Server) writeImportedBeanFile(outputFile, monthFile, beanText, provider
 func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID string, fills []importPostDateFill, statementHash string) (writtenImportFiles, error) {
 	written := writtenImportFiles{MonthFile: monthFile}
 	gitSHA, err := s.writer.RunTransactionWithSourceResult(ledgerWriteSourceImportCommit, func(tx *LedgerWriteTransaction) error {
-		prefetchFiles := []string{mainBeanPath(s.cfg), monthFile, outputFile}
+		if err := tx.PrefetchFiles([]string{mainBeanPath(s.cfg)}); err != nil {
+			return err
+		}
+		// The paths come spelled for a root layout; a ledger the user laid
+		// out themselves keeps them under the app's subtree.
+		layout, err := s.writer.layout(tx)
+		if err != nil {
+			return err
+		}
+		outputFile, monthFile, documentFile := layout.place(outputFile), layout.place(monthFile), layout.place(documentFile)
+		written.MonthFile = monthFile
+		prefetchFiles := []string{monthFile, outputFile}
 		if documentFile != "" {
 			prefetchFiles = append(prefetchFiles, documentFile)
 		}
 		if err := tx.PrefetchFiles(prefetchFiles); err != nil {
 			return err
 		}
-		var err error
 		marker := "; import-id: " + importID
 		if existing, readErr := tx.ReadFile(outputFile); readErr == nil && strings.Contains(string(existing), marker) {
 			written.OutputFile = outputFile
@@ -1159,7 +1192,7 @@ func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanT
 			return err
 		}
 		written.OutputFile = outputFile
-		if err := s.writer.ensureMonthlyFileAndInclude(tx, monthFile, start); err != nil {
+		if err := s.writer.ensureMonthlyFileAndInclude(tx, layout, monthFile, start); err != nil {
 			return err
 		}
 		documentLine := ""

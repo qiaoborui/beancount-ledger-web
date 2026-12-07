@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"slices"
@@ -32,7 +33,7 @@ const attachmentPrompt = `
    - PDF 或图片：自己从文字里整理出每笔的日期、金额、摘要，用 rows 参数传入（金额同样按余额变化计，或配合 amountSign），一次最多 600 行。
 11. 回复先给结论：对上多少笔，账单合计、账本合计和差额；再分「账本缺失」「账本多出」「金额不一致」列出条目（日期、金额、摘要，账本条目带上文件和行号）。条目很多时列前几笔并说明总数。用户要补记或修正时，按第 4 条的方式改草稿，不要说已经写入。
    列出条目、或导入账单后列出记了哪些交易时，每一笔都要写明归入的分类：「账本缺失」的条目里 suggestedCategory 是账本里相似交易用过的分类账户，statementCategory 是账单自己写的分类，needsCategory 为 true 说明两者都没有。分类用账户名，App 会显示成分类名；没有依据的分类不要编，写成未分类并用 ask_user 问用户。表格用 transactions 块（account 填分类账户，不是付款账户），或者 table 块并带「分类」列。
-12. 账单记进账本后，用 archive_statement 把原件归档：它放进导入页认的 transactions/<年>/documents/imports/，导入页的渠道覆盖日期和归档记录只认这个目录。provider 填渠道 id（archive_statement 的说明里列了全部），dateStart、dateEnd 填账单覆盖的起止日。原件已经用 save_attachment 存到 documents/statements 时，用 move_file 移到归档路径，或重新上传后再归档；别把账单只留在 documents/statements。`
+12. 账单记进账本后，用 archive_statement 把原件归档：它放进导入页认的归档目录（transactions/<年>/documents/imports/，用户自己组织目录的账本在 beanpilot/ 下），导入页的渠道覆盖日期和归档记录只认这个目录，路径由工具决定。provider 填渠道 id（archive_statement 的说明里列了全部），dateStart、dateEnd 填账单覆盖的起止日。原件已经用 save_attachment 存到 documents/statements 时，用 move_file 移到归档路径，或重新上传后再归档；别把账单只留在 documents/statements。`
 
 // supportsImages reports a catalog model known to accept image input.
 func supportsImages(model *ai.Model) bool {
@@ -226,7 +227,7 @@ func (a *attachments) saveInto(files *scratch, raw json.RawMessage) (any, error)
 // not choose the path itself: the tool writes the import flow's naming.
 func (a *attachments) archiveTool(files *scratch) agent.AgentTool {
 	return fileTool{name: "archive_statement", title: "归档账单",
-		description: "把用户上传的账单原件归档到导入页认的位置 transactions/<年>/documents/imports/<开始>_<结束>-<渠道>.<扩展名>。导入页的渠道覆盖日期和归档记录只认这个目录；存到 documents/statements 不会更新导入页。provider 用渠道 id：" + strings.Join(app.ImportProviderIDs(), "、") + "；dateStart、dateEnd 是账单覆盖的起止日（YYYY-MM-DD）。和别的改动一样，通过校验后按用户的写入设置写入账本。",
+		description: "把用户上传的账单原件归档到导入页认的位置 transactions/<年>/documents/imports/<开始>_<结束>-<渠道>.<扩展名>（用户自己组织目录的账本放在 beanpilot/ 下的同一路径）。导入页的渠道覆盖日期和归档记录只认这个目录；存到 documents/statements 不会更新导入页。provider 用渠道 id：" + strings.Join(app.ImportProviderIDs(), "、") + "；dateStart、dateEnd 是账单覆盖的起止日（YYYY-MM-DD）。和别的改动一样，通过校验后按用户的写入设置写入账本。",
 		parameters: objectParameters(map[string]any{
 			"id":        map[string]any{"type": "string", "description": "附件 id，例如 a1"},
 			"provider":  map[string]any{"type": "string", "description": "渠道 id，例如 alipay、wechat、hsbchk-credit"},
@@ -292,6 +293,13 @@ func (a *attachments) archiveInto(files *scratch, raw json.RawMessage) (any, err
 	if rel == "" {
 		return nil, errors.New("dateStart 不是有效日期")
 	}
+	// A ledger the user laid out themselves keeps the archive in the app's
+	// subtree, where the 导入 page looks for it too.
+	entry, err := files.root.ReadFile(files.entrypoint)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	rel = app.AppLayoutPath(entry, rel)
 	if existing, err := files.root.Lstat(rel); err == nil {
 		if !existing.Mode().IsRegular() {
 			return nil, fmt.Errorf("%s 已存在且不是文件", rel)

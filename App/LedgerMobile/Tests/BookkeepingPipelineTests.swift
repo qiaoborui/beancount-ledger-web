@@ -124,9 +124,11 @@ final class BookkeepingPipelineTests: XCTestCase {
           Liabilities:Card  -1.123456789 CNY
 
         """
+        // The single-file ledger is the user's own layout: the entries go to
+        // the app's subtree and the entry file only gains its include.
         let preview = try await repository.prepareBeanTransactions(text)
-        let mainFile = try XCTUnwrap(preview.files.files.first { $0.path == "main.bean" })
-        let afterText = String(decoding: mainFile.after ?? Data(), as: UTF8.self)
+        let pastedFile = try XCTUnwrap(preview.files.files.first { $0.path == "beanpilot/pasted.bean" })
+        let afterText = String(decoding: pastedFile.after ?? Data(), as: UTF8.self)
         XCTAssertTrue(afterText.contains("Expenses:Books"))
         _ = try await repository.commitPrepared(preview)
         do { _ = try await repository.prepareBeanTransactions(text); XCTFail("Duplicate accepted") } catch { }
@@ -134,8 +136,11 @@ final class BookkeepingPipelineTests: XCTestCase {
             XCTAssertThrowsError(try BeanTransactionParser.transactionCount(directive + "\n" + text))
         }
         let main = try await repository.readFile(path: "main.bean")
-        XCTAssertTrue(main.text.contains("Expenses:Books"))
+        XCTAssertFalse(main.text.contains("Expenses:Books  1.123456789"))
         XCTAssertTrue(main.text.hasPrefix("; preserve source comment"))
+        XCTAssertTrue(main.text.hasSuffix("include \"beanpilot/index.bean\"\n"))
+        let pasted = try await repository.readFile(path: "beanpilot/pasted.bean")
+        XCTAssertTrue(pasted.text.contains("Expenses:Books  1.123456789 CNY"))
         #else
         throw XCTSkip("Requires the app-linked iOS Go and canonical Beancount runtimes")
         #endif

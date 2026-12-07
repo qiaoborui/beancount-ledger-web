@@ -527,7 +527,7 @@ final class LedgerShortcutRecordingTests: XCTestCase {
         let repository = catalog.repository(for: descriptor)
         let result = try await recorder.record(Self.request(category: "Expenses:Food:Coffee", funding: "Assets:WeChat",
             key: "integration-1"), target: target, rememberedFunding: nil)
-        let written = try await repository.readFile(path: "transactions/2026/11.bean").text
+        let written = try await repository.readFile(path: "beanpilot/transactions/2026/11.bean").text
         XCTAssertTrue(written.contains("2026-11-10 ! \"星巴克\""), written)
         XCTAssertTrue(written.contains("source: \"shortcuts\""), written)
         XCTAssertTrue(written.contains("shortcut_id: \"integration-1\""), written)
