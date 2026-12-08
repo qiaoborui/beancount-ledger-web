@@ -1705,194 +1705,6 @@ struct TransactionsView: View {
     }
 }
 
-/// Widget drill-down stays separate from the main list's time range and search state.
-struct WidgetDayTransactionsView: View {
-    @EnvironmentObject private var session: LedgerSession
-    @Environment(\.dismiss) private var dismiss
-    let day: String
-    @State private var payload: LedgerBootstrap?
-    @State private var loading = true
-    @State private var errorMessage: String?
-    @State private var window: LocalTransactionWindow.Window?
-    @State private var summary: LocalTransactionScan.Result?
-    @State private var summaryError: String?
-    @State private var page = 0
-    @State private var displayedPage = 0
-    @State private var reload = 0
-    @State private var active = false
-    @State private var summaryLoading = false
-    private struct Request: Equatable {
-        let day: String
-        let revision: UUID?
-        let invalidation: Int
-        let readable: Bool
-        let active: Bool
-        let reload: Int
-        var page: Int
-    }
-    private var readable: Bool {
-        session.phase == .ready && !session.privacyShielded && !session.isRangeLoading
-            && !session.isValuationCurrencyLoading && !session.transactionMutationStates.values.contains(.pending)
-    }
-    private var request: Request {
-        .init(day: day, revision: session.localTransactionPresentationRevision,
-            invalidation: session.localGlobalSearchInvalidation, readable: readable, active: active, reload: reload, page: page)
-    }
-    private var summaryRequest: Request { var key = request; key.page = 0; return key }
-    @State private var completedSummary: Request?
-    @State private var completedWindow: Request?
-    private var windowMatchesScope: Bool {
-        guard let completedWindow else { return false }
-        return completedWindow.day == request.day && completedWindow.revision == request.revision
-            && completedWindow.invalidation == request.invalidation && readable
-    }
-
-    private var transactions: [LedgerTransaction] {
-        if session.isLocal { return windowMatchesScope ? (window?.transactions ?? []) : [] }
-        return (payload?.transactions ?? []).filter {
-            $0.date == day && LedgerTransactionFilter(kind: .expense).matches($0)
-        }
-    }
-
-    var body: some View {
-        List {
-            if let errorMessage {
-                Section {
-                    Text(errorMessage).foregroundStyle(.secondary)
-                    Button("重试") {
-                        if session.isLocal { reload += 1 } else { Task { await load() } }
-                    }
-                }
-            }
-            if session.isLocal, let summaryError {
-                Text("支出汇总读取失败：\(summaryError)").foregroundStyle(.secondary)
-                Button("重试汇总") { reload += 1 }
-            }
-            if loading && transactions.isEmpty {
-                ProgressView("正在读取当天支出")
-            } else if transactions.isEmpty && errorMessage == nil && (!session.isLocal || (window != nil && windowMatchesScope)) {
-                ContentUnavailableView("当天暂无支出", systemImage: "calendar", description: Text(day))
-            }
-            Section {
-                ForEach(transactions) { transaction in
-                    NavigationLink {
-                        TransactionDetailView(transaction: transaction, snapshotOnly: true)
-                    } label: {
-                        TransactionRow(
-                            transaction: transaction,
-                            accountLabels: TransactionCategoryPresentation.accountLabels(session.isLocal ? (session.ledger?.accounts ?? []) : (payload?.accounts ?? []))
-                        )
-                    }
-                    .accessibilityIdentifier("transaction-row-\(transaction.source.line)")
-                    .disabled(session.isLocal && loading)
-                }
-            } header: {
-                Group {
-                    if session.isLocal {
-                        if completedSummary == summaryRequest, let summary { TerminalSectionLabel(text: String(localized: "全部支出 · \(summary.matchedCount) 笔")) }
-                        else if summaryLoading { TerminalSectionLabel(text: String(localized: "正在统计全部支出…")) }
-                    } else if !transactions.isEmpty { TerminalSectionLabel(text: String(localized: "全部支出 · \(transactions.count) 笔")) }
-                }
-                .listRowBackground(BalancedPalette.page)
-            }
-            if session.isLocal, windowMatchesScope, let window {
-                HStack {
-                    Button("上一页") {
-                        let target = max(0, displayedPage - 1)
-                        if page == target { reload += 1 } else { page = target }
-                    }
-                    .balancedFont(size: 13.5)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .disabled(displayedPage == 0 || loading)
-                    Spacer()
-                    Text("第 \(displayedPage + 1) 页").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).accessibilityIdentifier("widget-day-page")
-                    Spacer()
-                    Button("下一页") {
-                        let target = displayedPage + 1
-                        if page == target { reload += 1 } else { page = target }
-                    }
-                    .balancedFont(size: 13.5)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .disabled(window.isComplete || loading)
-                }
-                .listRowBackground(Color.clear)
-            }
-        }
-        .ledgerReadingList()
-        .navigationTitle("\(day) 支出")
-        .terminalNativeChrome()
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("完成") { dismiss() }
-            }
-            ToolbarItem(placement: .topBarLeading) { PrivacyToolbarButton() }
-        }
-        .task(id: request) {
-            if session.isLocal { await loadLocalWindow() }
-            else { await load() }
-        }
-        .task(id: summaryRequest) { if session.isLocal { await loadLocalSummary() } }
-        .onAppear { active = true }
-        .onDisappear { active = false }
-        .onChange(of: readable) { _, allowed in
-            if session.isLocal && !allowed { window = nil; completedWindow = nil; summary = nil; completedSummary = nil }
-        }
-        .onChange(of: session.localTransactionPresentationRevision) { _, _ in page = 0; displayedPage = 0 }
-        .onChange(of: day) { _, _ in page = 0; displayedPage = 0 }
-        .refreshable {
-            if session.isLocal { page = 0; reload += 1 } else { await load() }
-        }
-    }
-
-    private func loadLocalWindow() async {
-        guard active, readable else { return }
-        let key = request
-        loading = true; errorMessage = nil
-        defer { if key == request { loading = false } }
-        do {
-            let result = try await session.localWidgetDayWindow(day, index: key.page)
-            guard !Task.isCancelled, key == request, readable else { return }
-            window = result; completedWindow = key; displayedPage = key.page
-        } catch {
-            if !Task.isCancelled, key == request { errorMessage = error.localizedDescription }
-        }
-    }
-
-    private func loadLocalSummary() async {
-        guard active, readable else { return }
-        let key = summaryRequest
-        summaryLoading = true; summaryError = nil
-        defer { if key == summaryRequest { summaryLoading = false } }
-        do {
-            let result = try await session.localWidgetDaySummary(day)
-            guard !Task.isCancelled, key == summaryRequest, readable else { return }
-            summary = result; completedSummary = key
-        } catch {
-            if !Task.isCancelled, key == summaryRequest {
-                summary = nil; completedSummary = nil; summaryError = error.localizedDescription
-            }
-        }
-    }
-
-    @MainActor
-    private func load() async {
-        loading = true
-        errorMessage = nil
-        do {
-            let result = try await session.widgetDayLedger(day)
-            try Task.checkCancellation()
-            payload = result
-        } catch is CancellationError {
-            return
-        } catch {
-            guard !Task.isCancelled else { return }
-            errorMessage = error.localizedDescription
-        }
-        loading = false
-    }
-}
-
 private struct TransactionFilterChips: View {
     @Binding var filters: LedgerTransactionFilter
 
@@ -5036,6 +4848,7 @@ struct TransactionEditorView: View {
         prefillNarration: String = "",
         prefillTags: [String] = [],
         prefillPostings: [EditableTransactionPosting]? = nil,
+        initialDate: Date? = nil,
         onSave: @escaping (LedgerTransactionEntry) async throws -> Void
     ) {
         self.transaction = nil
@@ -5046,7 +4859,7 @@ struct TransactionEditorView: View {
         // expense or transfer, so it starts in the advanced form.
         let fastFits = Self.fastEditorRepresents(prefillPostings ?? [])
         _mode = State(initialValue: fastFits ? (initialMode ?? .fast) : .advanced)
-        _date = State(initialValue: Date())
+        _date = State(initialValue: initialDate ?? Date())
         _payee = State(initialValue: prefillPayee)
         _narration = State(initialValue: prefillNarration)
         _tagsText = State(initialValue: prefillTags.joined(separator: " "))

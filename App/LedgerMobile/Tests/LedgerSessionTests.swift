@@ -500,10 +500,13 @@ final class LedgerSessionTests: XCTestCase {
         session.dismissRangePicker()
         session.presentRangePicker()
         XCTAssertEqual(session.draftRange, session.selectedRange)
-        session.updateDraftStart(now)
-        let custom = session.draftRange
+        // A custom range steps by its own length.
+        session.setDraftRange(LedgerDateRange(start: "2026-08-01", end: "2026-08-10", preset: .custom))
+        session.moveDraftRange(by: -1)
+        XCTAssertEqual(session.draftRange, LedgerDateRange(start: "2026-07-22", end: "2026-07-31", preset: .custom))
         session.moveDraftRange(by: 1)
-        XCTAssertEqual(session.draftRange, custom)
+        XCTAssertEqual(session.draftRange, LedgerDateRange(start: "2026-08-01", end: "2026-08-10", preset: .custom))
+        XCTAssertEqual(session.selectedRange, .month(year: 2026, month: 8))
     }
 
     func testCompactTabsLoadNormalizeAndPersistInDeviceDefaults() {

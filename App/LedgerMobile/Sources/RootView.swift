@@ -615,10 +615,11 @@ private struct MainTabView: View {
         }
         .ledgerTimeRangeSheet()
         // 记一笔 from the 快捷入口 widget or the app icon menu.
-        .sheet(item: quickEntryBinding(.record)) { _ in
+        .sheet(item: quickEntryBinding(.record)) { request in
             TransactionEditorView(
                 accounts: session.ledger?.accounts ?? [],
-                commodities: session.ledger?.commodities ?? []
+                commodities: session.ledger?.commodities ?? [],
+                initialDate: request.date.flatMap(LedgerDateRange.parse)
             ) { entry in
                 try await session.addLocalTransaction(entry)
             }

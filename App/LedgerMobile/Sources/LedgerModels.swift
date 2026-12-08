@@ -302,6 +302,21 @@ struct LedgerDateRange: Equatable, Sendable {
     var startDate: Date { Self.parse(start) ?? Date() }
     var endDate: Date { Self.parse(end) ?? startDate }
 
+    /// Days covered, both ends included.
+    var dayCount: Int {
+        max(1, (Self.calendar.dateComponents([.day], from: startDate, to: endDate).day ?? 0) + 1)
+    }
+
+    /// A custom range moved by its own length: 30 days back is the 30 days
+    /// before. Other presets step by their period, like `shifted(by:)`.
+    func shiftedBySpan(_ delta: Int) -> LedgerDateRange {
+        guard preset == .custom else { return shifted(by: delta) }
+        let days = dayCount * delta
+        let start = Self.calendar.date(byAdding: .day, value: days, to: startDate) ?? startDate
+        let end = Self.calendar.date(byAdding: .day, value: days, to: endDate) ?? endDate
+        return .custom(start: start, end: end)
+    }
+
     var queryEndExclusive: String {
         guard let endDate = Self.parse(end),
               let nextDay = Self.calendar.date(byAdding: .day, value: 1, to: endDate) else {
@@ -1816,6 +1831,13 @@ extension LedgerBootstrap {
         let scoped = sorted.filter { $0.date < endExclusive }
         return scoped.count >= 2 ? scoped : sorted
     }
+}
+
+/// One day's spending: the expense rows' presentation totals (what the
+/// list's day header shows, no FX conversion) and how many rows that is.
+struct LedgerDayExpense: Equatable, Sendable {
+    var expense: Int
+    var count: Int
 }
 
 struct LedgerMonthlyExpensePoint: Decodable, Equatable, Identifiable, Sendable {

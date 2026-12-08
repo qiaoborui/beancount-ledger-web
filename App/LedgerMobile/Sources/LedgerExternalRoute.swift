@@ -123,6 +123,8 @@ struct LedgerQuickEntryRequest: Identifiable, Equatable, Sendable {
     enum Kind: Equatable, Sendable { case record }
     let id = UUID()
     let kind: Kind
+    /// The day the new entry is dated, "YYYY-MM-DD"; today when nil.
+    var date: String?
 }
 
 /// A request to show 周报 / 月报 over the current tab, from a notification,

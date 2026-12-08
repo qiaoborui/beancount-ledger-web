@@ -47,6 +47,7 @@ let package = Package(
                 "SettingsView.swift",
                 "TimeRangePicker.swift",
                 "TransactionViews.swift",
+                "WidgetDayTransactionsView.swift",
                 "TransactionVisualCategory.swift",
                 "TransactionShareView.swift",
                 "PendingInboxView.swift",
