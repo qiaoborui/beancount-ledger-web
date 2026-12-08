@@ -7,9 +7,18 @@
 # newer release always carries a higher build (SideStore and AltStore only offer
 # a higher one as an update) and re-running the same tag yields the same number.
 #
-# Usage: bash scripts/ios-release-version.sh [REPOSITORY_ROOT]
+# With --newest it prints only the newest release version in the current
+# generation, without needing a tag on HEAD: development builds use it so the
+# version inside the app matches the published line instead of project.yml.
+#
+# Usage: bash scripts/ios-release-version.sh [--newest] [REPOSITORY_ROOT]
 set -euo pipefail
 
+newest_only=0
+if [[ "${1:-}" == "--newest" ]]; then
+  newest_only=1
+  shift
+fi
 repo_root="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 
 # Only exact vX.Y.Z tags without leading zeros count, so the tag reads the same
@@ -33,6 +42,18 @@ in_generation() {
   tag_commit="$(git -C "$repo_root" rev-list -n 1 "v$1")"
   git -C "$repo_root" merge-base --is-ancestor "$generation_commit" "$tag_commit"
 }
+
+if (( newest_only )); then
+  newest="$(git -C "$repo_root" tag --list | release_tags | while read -r candidate; do
+    if in_generation "$candidate"; then echo "$candidate"; fi
+  done | tail -n 1 || true)"
+  if [[ -z "$newest" ]]; then
+    echo "No release tag in this generation." >&2
+    exit 1
+  fi
+  echo "$newest"
+  exit 0
+fi
 
 version="$(git -C "$repo_root" tag --points-at HEAD | release_tags | while read -r candidate; do
   if in_generation "$candidate"; then echo "$candidate"; fi

@@ -94,6 +94,11 @@ fi
 if [[ -z "$build_number" ]]; then
   build_number="$(git -C "$repo_root" rev-list --count HEAD)"
 fi
+# Builds without a version of their own carry the newest released version, so
+# the app does not show project.yml's placeholder.
+if [[ -z "$marketing_version" ]]; then
+  marketing_version="$(bash "${script_dir}/ios-release-version.sh" --newest "$repo_root" 2>/dev/null || true)"
+fi
 if [[ ! "$build_number" =~ ^[0-9]+$ ]]; then
   echo "--build-number must be an integer." >&2
   exit 1
