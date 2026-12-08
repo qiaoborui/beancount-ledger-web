@@ -202,6 +202,10 @@ final class LedgerAssistantStore: ObservableObject {
     private func refreshOnForeground() async {
         if let last = lastForegroundRead, now().timeIntervalSince(last) < 3 { return }
         lastForegroundRead = now()
+        // A first attestation that failed (offline, a slow network) is tried
+        // again here rather than at the next launch: the relay refuses the free
+        // tier without it. With a grant kept already this returns at once.
+        if LedgerBuiltinModel.isAvailable { Task { await LedgerBuiltinAttestation.shared.prepare() } }
         await refreshEntitlements()
     }
 
@@ -394,6 +398,7 @@ final class LedgerAssistantStore: ObservableObject {
 
     /// Asks the relay how much of this month's allowance is left.
     func refreshAllowance() async {
+        if LedgerBuiltinModel.isAvailable { await LedgerBuiltinAttestation.shared.prepare() }
         guard let credential = LedgerBuiltinModel.credential() else { return }
         allowance = try? await LedgerBuiltinAllowance.fetch(credential: credential)
         allowanceFetchedAt = Date()

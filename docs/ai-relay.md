@@ -38,8 +38,9 @@ GET /healthz
   in the keychain and sends it with every session; the free tier is then keyed
   by the attested key. Where App Attest is unavailable (simulator, some
   devices) the App falls back to its device id, which
-  `RELAY_ATTEST_REQUIRED=true` refuses once real devices are confirmed to
-  attest.
+  `RELAY_ATTEST_REQUIRED=true` refuses (on in production since 2026-12-08;
+  every release from v0.2.10 attests). A first attestation that failed is
+  tried again whenever the App comes to the front.
 - **Allowance.** Each tier has a monthly upstream budget in USD
   (`RELAY_FREE_MONTHLY_USD`, `RELAY_PRO_MONTHLY_USD`), reset on the first of
   each month (UTC). Cost is computed from DeepSeek's reported usage at the
@@ -108,10 +109,10 @@ docker run -p 8080:8080 -v relay-data:/data \
   address may open free sessions for at most `RELAY_FREE_SESSIONS_PER_IP` new
   devices an hour (a device refreshing its token does not count; subscribers
   are never limited), kept per instance in memory. That slows a script but
-  does not stop one spread over many addresses. App Attest closes that once
-  `RELAY_ATTEST_REQUIRED=true`; until then attested installs are keyed by
-  their key and the rest by device id. A reinstall still attests a new key
-  (DeviceCheck's two bits would be the next step).
+  does not stop one spread over many addresses. App Attest closes that with
+  `RELAY_ATTEST_REQUIRED=true`. Reinstalling keeps the grant (the keychain
+  outlives the App); erasing the device attests a new key, and DeviceCheck's
+  two bits would be the next step against that.
 - **Overspend.** Up to three requests per subject can run past the remaining
   allowance; each is charged in full.
 
