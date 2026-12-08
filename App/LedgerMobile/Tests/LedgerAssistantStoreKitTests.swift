@@ -109,6 +109,22 @@ final class LedgerAssistantStoreKitTests: XCTestCase {
         XCTAssertNotNil(store.signedTransaction)
     }
 
+    func testAPurchaseCarriesTheInstallsDeviceID() async throws {
+        let (store, _) = await launch()
+        let monthly = try await product(store, monthlyID)
+        await store.purchase(monthly)
+        guard case let .verified(transaction)? = await StoreKit.Transaction.latest(for: monthlyID) else {
+            return XCTFail("no transaction, error \(store.error ?? "-")")
+        }
+        XCTAssertEqual(transaction.appAccountToken, UUID(uuidString: LedgerBuiltinModel.deviceID()))
+    }
+
+    func testPurchaseOptionsCarryOnlyAUUIDDeviceID() {
+        let id = "0f8fad5b-d9cb-469f-a165-70867728950e"
+        XCTAssertEqual(LedgerAssistantStore.purchaseOptions(deviceID: id), [.appAccountToken(UUID(uuidString: id)!)])
+        XCTAssertEqual(LedgerAssistantStore.purchaseOptions(deviceID: "not-a-uuid"), [])
+    }
+
     // MARK: Relaunch
 
     func testLifetimeSurvivesARelaunchWithoutRestore() async throws {

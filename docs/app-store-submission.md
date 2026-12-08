@@ -84,14 +84,17 @@ a margin.
 
 ## 7. App Privacy (must match `PrivacyInfo.xcprivacy`)
 
-Data collected, each **not linked to identity, not used for tracking**,
-purpose **App Functionality**:
+Data collected, none **used for tracking**:
 
-| Type | Why |
-| --- | --- |
-| Device ID | the free tier's allowance is keyed by a random install id |
-| Purchase History | the relay checks the subscription transaction |
-| Other User Content | questions and ledger excerpts pass through the relay to DeepSeek; not stored by the relay |
+| Type | Linked to the user | Purposes | Why |
+| --- | --- | --- | --- |
+| Device ID | yes | App Functionality, Analytics | the allowance is keyed by a random install id (or App Attest key id), which the relay links to the install's subscription and usage |
+| Purchase History | yes | App Functionality, Analytics | the relay checks the subscription transaction; App Store Server Notifications (purchase, renewal, refund, …) carry the install id as `appAccountToken` |
+| Product Interaction | yes | App Functionality, Analytics | per built-in-model request: time, model, token counts, cost, result, duration (180 days) |
+| Other User Content | no | App Functionality | questions and ledger excerpts pass through the relay to DeepSeek; not stored by the relay |
+
+"Linked": the relay keeps these under the install id or the subscription's
+original transaction id and links them; there is no account, name or email.
 
 Nothing else leaves the device: the ledger, backups and Git/iCloud sync stay
 with the user's own storage.
