@@ -37,6 +37,12 @@ settings:
     # packaging passes the deployed relay's address on the command line.
     LEDGER_AI_RELAY_URL: ""
 
+packages:
+  # SwiptermKit 0.2.2026120804 on LedgerCore's Go runtime, from
+  # scripts/build-swipterm-ios.sh.
+  SwiptermKit:
+    path: ../../server/.build/swipterm-ios/SwiptermKit
+
 targets:
   LedgerMobile:
     type: application
@@ -71,8 +77,11 @@ targets:
       - sdk: libsqlite3.tbd
       - framework: ../../server/.build/ledgercore/LedgerCore.xcframework
         embed: false
-      - framework: ../../server/.build/linux-ios/LedgerLinux.xcframework
-        embed: false
+      # The built-in Linux engine (LedgerLinuxEngine).
+      - package: SwiptermKit
+        product: SwiptermKit
+      - package: SwiptermKit
+        product: SwiptermKernel
       - framework: ../../server/.build/beancount-ios/BeancountRuntime.xcframework
         embed: false
       - framework: ../../server/.build/beancount-ios/upstream/Python.xcframework

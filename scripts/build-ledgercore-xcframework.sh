@@ -40,21 +40,45 @@ cp "${server_root}/go.mod" "${server_root}/go.sum" "${source_root}/"
 
 cd "${source_root}"
 go mod edit -go=1.26.0
+# scripts/build-swipterm-ios.sh: bind SwiptermKit's network stack into this
+# framework, so the App has one Go runtime. Its cgo links libvmm.a, which that
+# script extracts for the device and the arm64 simulator only.
+bind_targets="ios,iossimulator"
+bind_packages=(./mobilecore ./mobilegit ./mobileagent)
+if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
+  go mod edit -go="$(go mod edit -json "${SWIPTERMKIT_ROOT}/go.mod" | python3 -c 'import json,sys; print(json.load(sys.stdin)["Go"])')"
+  go mod edit \
+    -require=github.com/swipt-automation/SwiptermKit@v0.0.0-00010101000000-000000000000 \
+    -replace=github.com/swipt-automation/SwiptermKit="${SWIPTERMKIT_ROOT}"
+  bind_targets="ios/arm64,iossimulator/arm64"
+  bind_packages+=(github.com/swipt-automation/SwiptermKit/libswipterm)
+  # gobind type-checks the packages for GOOS=ios with cgo on but without a C
+  # compiler for it, and the network stack's VM binding is cgo only. Any iOS
+  # clang does for type-checking; gomobile sets its own for the real build.
+  export CGO_ENABLED=1
+  export CC="$(xcrun --sdk iphoneos --find clang) -isysroot $(xcrun --sdk iphoneos --show-sdk-path) -arch arm64 -miphoneos-version-min=${IOS_MIN_VERSION}"
+fi
 go mod edit \
   -require="golang.org/x/mobile@${GOMOBILE_VERSION}" \
   -require="golang.org/x/text@${XTEXT_VERSION}" \
   -tool=golang.org/x/mobile/cmd/gobind
 go mod download golang.org/x/mobile golang.org/x/text
 go get -tool "golang.org/x/mobile/cmd/gobind@${GOMOBILE_VERSION}"
+if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
+  # Something must import it, or tidy drops the requirement.
+  mkdir -p internal/swiptermlink
+  printf 'package swiptermlink\n\nimport _ "github.com/swipt-automation/SwiptermKit/libswipterm"\n' > internal/swiptermlink/link.go
+  go mod tidy
+fi
 
 "${tool_bin}/gomobile" bind \
-  -target=ios,iossimulator \
+  -target="${bind_targets}" \
   -iosversion="${IOS_MIN_VERSION}" \
   -tags="${PIG_STRIP_TAGS}" \
   -ldflags="-s -w" \
   -trimpath \
   -o "${staging_dir}/LedgerCore.xcframework" \
-  ./mobilecore ./mobilegit ./mobileagent
+  "${bind_packages[@]}"
 
 rm -rf "${output}"
 mv "${staging_dir}/LedgerCore.xcframework" "${output}"

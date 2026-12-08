@@ -1,9 +1,6 @@
 #if os(iOS)
 import SwiftUI
 import WebKit
-#if canImport(LedgerLinux)
-import LedgerLinux
-#endif
 
 /// The built-in Linux's terminal: a login shell on a pseudo-terminal of the
 /// engine's, drawn by xterm.js (bundled, no network) in a web view.
@@ -69,22 +66,19 @@ final class LedgerLinuxTerminalSession: @unchecked Sendable {
     }
 
     private func open() throws {
-        #if canImport(LedgerLinux)
+        #if canImport(SwiptermKit)
         let previous = lock.withLock { id }
-        if previous != 0 { ledger_linux_terminal_close(previous) }
+        if previous != 0 { LedgerLinuxEngine.closeTerminal(previous) }
         let (cols, rows) = lock.withLock { size }
-        let context = Unmanaged.passUnretained(self).toOpaque()
-        let opened = ledger_linux_terminal_open(cols, rows, { context, data, length in
-            guard let context, let data, length > 0 else { return }
-            let session = Unmanaged<LedgerLinuxTerminalSession>.fromOpaque(context).takeUnretainedValue()
-            session.receive(Data(bytes: data, count: Int(length)))
-        }, { context, code in
-            guard let context else { return }
-            let session = Unmanaged<LedgerLinuxTerminalSession>.fromOpaque(context).takeUnretainedValue()
-            session.finished(code)
-        }, context)
-        guard opened > 0 else {
-            throw TerminalError(message: String(localized: "终端打不开（\(opened)）。"))
+        let opened: Int32
+        do {
+            opened = try LedgerLinuxEngine.openTerminal(cols: Int(cols), rows: Int(rows), output: { [self] data in
+                receive(data)
+            }, exit: { [self] code in
+                finished(code)
+            })
+        } catch {
+            throw TerminalError(message: String(localized: "终端打不开（\(error.localizedDescription)）。"))
         }
         lock.withLock {
             id = opened
@@ -167,7 +161,7 @@ final class LedgerLinuxTerminalSession: @unchecked Sendable {
     /// write happens outside the lock: the terminal echoes what it is given
     /// straight back through `receive`, which takes the lock.
     private func drain() {
-        #if canImport(LedgerLinux)
+        #if canImport(SwiptermKit)
         let (terminal, chunk) = lock.withLock { () -> (Int32, Data) in
             guard id != 0, !exited else {
                 unsent.removeAll()
@@ -176,10 +170,7 @@ final class LedgerLinuxTerminalSession: @unchecked Sendable {
             return (id, unsent.prefix(4096))
         }
         guard terminal != 0, !chunk.isEmpty else { return }
-        let taken = chunk.withUnsafeBytes { buffer -> Int32 in
-            guard let base = buffer.baseAddress?.assumingMemoryBound(to: CChar.self) else { return 0 }
-            return ledger_linux_terminal_write(terminal, base, Int32(clamping: buffer.count))
-        }
+        let taken = LedgerLinuxEngine.writeTerminal(terminal, chunk) ? Int32(chunk.count) : -1
         let more = lock.withLock { () -> Bool in
             if taken < 0 {
                 unsent.removeAll()
@@ -199,8 +190,8 @@ final class LedgerLinuxTerminalSession: @unchecked Sendable {
             size = (Int32(clamping: cols), Int32(clamping: rows))
             return exited ? 0 : id
         }
-        #if canImport(LedgerLinux)
-        if current != 0 { ledger_linux_terminal_resize(current, Int32(clamping: cols), Int32(clamping: rows)) }
+        #if canImport(SwiptermKit)
+        if current != 0 { LedgerLinuxEngine.resizeTerminal(current, cols: cols, rows: rows) }
         #endif
     }
 }

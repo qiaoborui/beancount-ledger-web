@@ -40,9 +40,11 @@ fi
 echo "Packaging version $marketing_version, build $build_number."
 
 # Build generated inputs from this checkout, including a fresh Python bridge.
-bash "$repo_root/scripts/build-ledgercore-xcframework.sh"
 bash "$repo_root/scripts/build-beancount-ios.sh"
+# The Alpine root filesystem and the licence folder.
 bash "$repo_root/scripts/build-linux-ios.sh"
+# LedgerCore, with the built-in Linux engine's network stack bound into it.
+bash "$repo_root/scripts/build-swipterm-ios.sh"
 
 cd "$project_dir"
 

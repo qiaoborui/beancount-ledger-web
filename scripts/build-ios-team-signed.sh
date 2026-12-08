@@ -6,6 +6,8 @@
 #   bash scripts/build-ios-team-signed.sh [--team TEAMID] [--device UDID]
 #        [--build-number N] [--marketing-version X.Y.Z] [--archive PATH]
 #   bash scripts/build-ios-team-signed.sh --testflight [--team TEAMID]
+#   bash scripts/build-ios-team-signed.sh --testflight --preview \
+#        --marketing-version X.Y.Z --build-number N[.M]
 #
 # project.yml signs as the paid team (LEDGER_TEAM_ID) with
 #   com.qiaoborui.ledger{,.widgets,.share}
@@ -46,6 +48,7 @@ archive=""
 build_number=""
 marketing_version=""
 testflight=0
+preview=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --team) team="${2:-}"; shift 2 ;;
@@ -54,7 +57,12 @@ while [[ $# -gt 0 ]]; do
     --build-number) build_number="${2:-}"; shift 2 ;;
     --marketing-version) marketing_version="${2:-}"; shift 2 ;;
     --testflight) testflight=1; shift ;;
-    *) echo "Usage: bash scripts/build-ios-team-signed.sh [--team TEAMID] [--device UDID] [--build-number N] [--marketing-version X.Y.Z] [--archive PATH] [--testflight]" >&2; exit 1 ;;
+    # A TestFlight build of an untagged commit, for testing a branch: the
+    # version and build are given, and the build should sort inside a
+    # released version's train (10431.1 under 1.4.31) so it never takes a
+    # number a later release derives. SideStore is not touched.
+    --preview) preview=1; shift ;;
+    *) echo "Usage: bash scripts/build-ios-team-signed.sh [--team TEAMID] [--device UDID] [--build-number N] [--marketing-version X.Y.Z] [--archive PATH] [--testflight [--preview]]" >&2; exit 1 ;;
   esac
 done
 
@@ -67,7 +75,12 @@ fi
 
 auth_arguments=()
 if [[ "$testflight" == 1 ]]; then
-  if [[ -n "$build_number" || -n "$marketing_version" || -n "$device" ]]; then
+  if [[ "$preview" == 1 ]]; then
+    if [[ -z "$build_number" || -z "$marketing_version" || -n "$device" ]]; then
+      echo "--preview needs --marketing-version and --build-number, and no --device." >&2
+      exit 1
+    fi
+  elif [[ -n "$build_number" || -n "$marketing_version" || -n "$device" ]]; then
     echo "--testflight takes the version and build from the release tag; drop --build-number, --marketing-version and --device." >&2
     exit 1
   fi
@@ -87,8 +100,13 @@ if [[ "$testflight" == 1 ]]; then
     -authenticationKeyIssuerID "$ASC_ISSUER_ID"
   )
   # Resolved before the slow framework builds, so an untagged commit fails fast.
-  read -r marketing_version build_number < <(bash "${script_dir}/ios-release-version.sh" "$repo_root")
-  [[ -n "${build_number:-}" ]] || exit 1
+  if [[ "$preview" != 1 ]]; then
+    read -r marketing_version build_number < <(bash "${script_dir}/ios-release-version.sh" "$repo_root")
+    [[ -n "${build_number:-}" ]] || exit 1
+  fi
+elif [[ "$preview" == 1 ]]; then
+  echo "--preview goes with --testflight." >&2
+  exit 1
 fi
 
 if [[ -z "$build_number" ]]; then
@@ -99,8 +117,8 @@ fi
 if [[ -z "$marketing_version" ]]; then
   marketing_version="$(bash "${script_dir}/ios-release-version.sh" --newest "$repo_root" 2>/dev/null || true)"
 fi
-if [[ ! "$build_number" =~ ^[0-9]+$ ]]; then
-  echo "--build-number must be an integer." >&2
+if [[ ! "$build_number" =~ ^[0-9]+$ ]] && ! [[ "$preview" == 1 && "$build_number" =~ ^[0-9]+\.[0-9]+$ ]]; then
+  echo "--build-number must be an integer (or N.M with --preview)." >&2
   exit 1
 fi
 if [[ -n "$marketing_version" && ! "$marketing_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -140,9 +158,11 @@ echo "Signing as ${bundle_id} with team ${team}, version ${marketing_version:-(p
 
 # Generated inputs the app target links; the same prerequisites as the
 # SideStore package. They are cached under server/.build.
-bash "${script_dir}/build-ledgercore-xcframework.sh"
 bash "${script_dir}/build-beancount-ios.sh"
+# The Alpine root filesystem and the licence folder.
 bash "${script_dir}/build-linux-ios.sh"
+# LedgerCore, with the built-in Linux engine's network stack bound into it.
+bash "${script_dir}/build-swipterm-ios.sh"
 
 cd "$project_dir"
 # The Xcode project is generated and git-ignored.
