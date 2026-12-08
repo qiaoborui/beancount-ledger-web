@@ -435,7 +435,7 @@ final class LedgerAssistantStore: ObservableObject {
             purchasingID = nil
         }
         do {
-            let result = try await product.purchase()
+            let result = try await product.purchase(options: Self.purchaseOptions(deviceID: LedgerBuiltinModel.deviceID()))
             switch result {
             case let .success(verification):
                 guard case .verified = verification, let owned = Self.owned(verification) else {
@@ -456,6 +456,16 @@ final class LedgerAssistantStore: ObservableObject {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// The purchase carries this install's device id as its
+    /// `appAccountToken`, so the relay can tell which install bought it (from
+    /// the App Store's notifications) and link the purchase to the install's
+    /// built-in model usage. The id is random and identifies nothing about the
+    /// user; one that is not a UUID is left out.
+    nonisolated static func purchaseOptions(deviceID: String) -> Set<Product.PurchaseOption> {
+        guard let token = UUID(uuidString: deviceID) else { return [] }
+        return [.appAccountToken(token)]
     }
 
     /// 恢复购买: asks the App Store to sync this Apple Account's purchases.
