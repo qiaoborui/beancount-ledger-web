@@ -21610,6 +21610,16 @@
         }
       }
     },
+    "松开以停止" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release to stop"
+          }
+        }
+      }
+    },
     "松开以添加图片或账单" : {
       "localizations" : {
         "en" : {

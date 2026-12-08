@@ -20,7 +20,9 @@
 # Connect API key (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH, or `asc auth
 # login`). If the device is locked or not reachable, the install is retried for
 # WAIT seconds (default 300): unlock the phone and keep it on USB or the same
-# Wi-Fi. LAUNCH=0 skips opening the app afterwards.
+# Wi-Fi. LAUNCH=0 skips opening the app afterwards. PROBE=1 compiles in the
+# frame meter (LedgerMotionProbe), which logs dropped frames to the app's
+# Library/Caches/motion-probe.log.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -165,6 +167,7 @@ build_app() { # <destination>
     LEDGER_APP_GROUP=group.com.qiaoborui.ledger \
     "CURRENT_PROJECT_VERSION=$(git -C "$src" rev-list --count HEAD)" \
     ${marketing_version:+"MARKETING_VERSION=$marketing_version"} \
+    ${PROBE:+"SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) LEDGER_PERF_PROBE"} \
     CODE_SIGN_STYLE=Automatic
 }
 
