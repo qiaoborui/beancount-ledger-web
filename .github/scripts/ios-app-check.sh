@@ -198,18 +198,42 @@ if [[ "$needs_frameworks" == true ]]; then
     linked_server_build=true
   fi
   echo "::group::Build LedgerCore, the Beancount runtime and the built-in Linux"
-  build_framework ledgercore scripts/build-ledgercore-xcframework.sh \
-    "$server_build/ledgercore/LedgerCore.xcframework" \
-    HEAD:server/go.mod HEAD:server/go.sum HEAD:server/internal \
-    HEAD:server/mobilecore HEAD:server/mobilegit HEAD:server/mobileagent
   build_framework beancount scripts/build-beancount-ios.sh \
     "$server_build/beancount-ios/BeancountRuntime.xcframework" \
     HEAD:App/LedgerMobile/Runtime
   build_framework linux scripts/build-linux-ios.sh \
     "$server_build/linux-ios/LedgerLinux.xcframework" \
     HEAD:App/LedgerMobile/Linux
+  # LedgerCore with the built-in Linux engine (SwiptermKit) bound into it,
+  # so it is rebuilt when either changes. After the Linux build, whose
+  # licence folder it adds SwiptermKit's licence to.
+  build_framework swipterm scripts/build-swipterm-ios.sh \
+    "$server_build/swipterm-ios/SwiptermKit/Frameworks/LibSwipterm.xcframework" \
+    HEAD:scripts/build-ledgercore-xcframework.sh \
+    HEAD:server/go.mod HEAD:server/go.sum HEAD:server/internal \
+    HEAD:server/mobilecore HEAD:server/mobilegit HEAD:server/mobileagent
   echo "::endgroup::"
   phase_done "Frameworks"
+elif [[ ! -f "$server_build/swipterm-ios/SwiptermKit/Package.swift" ]]; then
+  # project.yml names SwiptermKit as a local package, and xcodegen refuses a
+  # path that is not there. The widgets never link it, so a package with the
+  # same products and nothing in them stands in for the real one.
+  stub="$server_build/swipterm-ios/SwiptermKit"
+  mkdir -p "$stub/Sources/SwiptermKit" "$stub/Sources/SwiptermKernel"
+  touch "$stub/Sources/SwiptermKit/Empty.swift" "$stub/Sources/SwiptermKernel/Empty.swift"
+  cat > "$stub/Package.swift" <<'SWIFT'
+// swift-tools-version:5.9
+import PackageDescription
+let package = Package(
+    name: "SwiptermKit",
+    platforms: [.iOS(.v17)],
+    products: [
+        .library(name: "SwiptermKit", targets: ["SwiptermKit"]),
+        .library(name: "SwiptermKernel", targets: ["SwiptermKernel"]),
+    ],
+    targets: [.target(name: "SwiptermKit"), .target(name: "SwiptermKernel")]
+)
+SWIFT
 fi
 
 cd "$repo_root/App/LedgerMobile"

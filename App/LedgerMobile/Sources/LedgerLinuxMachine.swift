@@ -3,19 +3,17 @@ import Foundation
 #if canImport(LedgerCore)
 import LedgerCore
 #endif
-#if canImport(LedgerLinux)
-import LedgerLinux
-#endif
 
 /// The App's built-in Linux, where the assistant's `bash` tool runs: an Alpine
-/// root filesystem run by the iSH AArch64 engine inside this process (see
-/// Linux/LedgerLinux.h). The conversation's draft is mounted at /workspace for
-/// each command; nothing else of the App's files is visible to the guest.
+/// root filesystem on a Linux machine run by SwiptermKit inside this process
+/// (see LedgerLinuxEngine). The conversation's draft is mounted at /workspace
+/// for each command, and /root is the host folder `home`; nothing else of the
+/// App's files is visible to the guest.
 ///
 /// The root filesystem is not part of the App: the user downloads it when they
 /// choose to (助手设置 → 内置 Linux, 终端, Linux 文件), from Alpine's own
-/// mirror, checked against the SHA-256 pinned here, and it is unpacked into
-/// Application Support/Linux, kept out of backups. Until then the assistant
+/// mirror, checked against the SHA-256 pinned here, and it is written into a
+/// disk image in Application Support/Linux, kept out of backups. Until then the assistant
 /// has no bash tool. The machine boots on the first command and lives until
 /// the App ends.
 final class LedgerLinuxMachine: @unchecked Sendable {
@@ -36,18 +34,16 @@ final class LedgerLinuxMachine: @unchecked Sendable {
     /// About what the download costs, for the button that starts it.
     static let rootfsApproximateBytes: Int64 = 4_000_000
 
-    /// Whether this build carries the engine. The x86_64 simulator does not.
-    static var engineAvailable: Bool {
-        #if canImport(LedgerLinux)
-        return ledger_linux_available()
-        #else
-        return false
-        #endif
-    }
+    /// Whether this build carries the engine.
+    static var engineAvailable: Bool { LedgerLinuxEngine.available }
 
     let directory: URL
-    var rootfs: URL { directory.appendingPathComponent("alpine", isDirectory: true) }
-    private var devDirectory: URL { directory.appendingPathComponent("dev", isDirectory: true) }
+    /// The disk image and its metadata (SwiptermKit's root).
+    var root: URL { directory.appendingPathComponent("root", isDirectory: true) }
+    /// The guest's /root, an ordinary folder the file manager lists directly.
+    var home: URL { directory.appendingPathComponent("home", isDirectory: true) }
+    /// Where the iSH engine of earlier versions unpacked its tree.
+    private var legacyTree: URL { directory.appendingPathComponent("alpine", isDirectory: true) }
 
     private let lock = NSLock()
     /// One command at a time, from the request to the result.
@@ -93,7 +89,13 @@ final class LedgerLinuxMachine: @unchecked Sendable {
     /// Whether the machine has booted in this process.
     var hasBooted: Bool { lock.withLock { bootAttempted && bootError == nil } }
 
-    var isInstalled: Bool { FileManager.default.fileExists(atPath: rootfs.appendingPathComponent("bin/busybox").path) }
+    var isInstalled: Bool {
+        #if canImport(SwiptermKit)
+        return LedgerLinuxEngine.isInstalled(root: root)
+        #else
+        return false
+        #endif
+    }
 
     /// Removes the unpacked system now, or at the next launch when the
     /// machine is running. Answers whether it had to wait.
@@ -161,10 +163,10 @@ final class LedgerLinuxMachine: @unchecked Sendable {
         }
     }
 
-    /// Unpacks the downloaded root filesystem if it is not there yet. The
-    /// archive goes into a fresh directory that is moved into place only when
-    /// it is complete, so an interrupted unpack leaves nothing half-made; the
-    /// archive is removed once unpacked.
+    /// Writes the downloaded root filesystem into a disk image if that is not
+    /// there yet. The image is built in a fresh directory that is moved into
+    /// place only when it is complete, so an interrupted build leaves nothing
+    /// half-made; the archive is removed once used.
     func installIfNeeded() throws {
         if isInstalled { return }
         let archive = downloadedArchive
@@ -177,23 +179,24 @@ final class LedgerLinuxMachine: @unchecked Sendable {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? excluded.setResourceValues(values)
-        let staging = directory.appendingPathComponent("alpine.partial-\(UUID().uuidString)", isDirectory: true)
+        try? manager.removeItem(at: legacyTree)
+        try manager.createDirectory(at: home, withIntermediateDirectories: true)
+        let staging = directory.appendingPathComponent("root.partial-\(UUID().uuidString)", isDirectory: true)
         defer { try? manager.removeItem(at: staging) }
-        #if canImport(LedgerCore)
-        let request = try JSONSerialization.data(withJSONObject: ["archive": archive.path, "destination": staging.path])
-        let message = MobileagentExtractRootfsJSON(String(decoding: request, as: UTF8.self))
-        if !message.isEmpty { throw Failure.message(String(localized: "内置 Linux 解包失败：\(message)")) }
+        #if canImport(SwiptermKit)
+        do {
+            // The guest resolves names itself; a minirootfs has no resolver set.
+            try LedgerLinuxEngine.buildRoot(at: staging, from: archive, files: [
+                "/etc/resolv.conf": Data("nameserver 223.5.5.5\nnameserver 1.1.1.1\n".utf8),
+            ])
+        } catch {
+            throw Failure.message(String(localized: "内置 Linux 解包失败：\(error.localizedDescription)"))
+        }
         #else
         throw Failure.message(String(localized: "这个版本的 App 没有带内置 Linux。"))
         #endif
-        try manager.createDirectory(at: staging.appendingPathComponent("workspace"), withIntermediateDirectories: true)
-        // The guest resolves names itself; a minirootfs has no resolver set.
-        let resolver = staging.appendingPathComponent("etc/resolv.conf")
-        if !manager.fileExists(atPath: resolver.path) {
-            try? Data("nameserver 223.5.5.5\nnameserver 1.1.1.1\n".utf8).write(to: resolver)
-        }
-        try? manager.removeItem(at: rootfs)
-        try manager.moveItem(at: staging, to: rootfs)
+        try? manager.removeItem(at: root)
+        try manager.moveItem(at: staging, to: root)
         try? manager.removeItem(at: archive)
     }
 
@@ -210,17 +213,20 @@ final class LedgerLinuxMachine: @unchecked Sendable {
         defer { bootLock.unlock() }
         if let error = lock.withLock({ bootAttempted ? (bootError ?? "") : nil }) {
             if !error.isEmpty { throw Failure.message(error) }
-            #if canImport(LedgerLinux)
-            if !ledger_linux_running() {
+            if !LedgerLinuxEngine.running {
                 throw Failure.message(String(localized: "内置 Linux 已经停止，重新打开 App 后再试。"))
             }
-            #endif
             return
         }
         try installIfNeeded()
-        #if canImport(LedgerLinux)
-        let code = ledger_linux_boot(rootfs.path, devDirectory.path)
-        let failure = code == 0 ? nil : String(localized: "内置 Linux 启动失败（\(code)）。")
+        #if canImport(SwiptermKit)
+        var failure: String?
+        do {
+            try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+            try LedgerLinuxEngine.boot(root: root, home: home)
+        } catch {
+            failure = String(localized: "内置 Linux 启动失败（\(error.localizedDescription)）。")
+        }
         lock.withLock {
             bootAttempted = true
             bootError = failure
@@ -279,25 +285,22 @@ final class LedgerLinuxMachine: @unchecked Sendable {
         } catch {
             return RunResult(exitCode: -1, error: error.localizedDescription)
         }
-        #if canImport(LedgerLinux)
-        var raw = ledger_linux_result()
-        let code = ledger_linux_run(request.workspace, request.command, Int32(clamping: request.timeoutSeconds * 1000),
-                                    Int32(clamping: request.maxOutputBytes), &raw)
-        defer { ledger_linux_result_free(&raw) }
-        if code != 0 {
-            return RunResult(exitCode: -1, error: String(localized: "内置 Linux 没能运行这条命令（\(code)）。"))
+        #if canImport(SwiptermKit)
+        let raw: LedgerLinuxEngine.RunResult
+        do {
+            raw = try LedgerLinuxEngine.run(workspace: request.workspace, command: request.command,
+                                            timeoutMilliseconds: request.timeoutSeconds * 1000,
+                                            maxOutput: request.maxOutputBytes)
+        } catch {
+            return RunResult(exitCode: -1, error: String(localized: "内置 Linux 没能运行这条命令（\(error.localizedDescription)）。"))
         }
         var result = RunResult()
-        result.exitCode = Int(raw.exit_code)
-        result.timedOut = raw.timed_out
+        result.exitCode = Int(raw.exitCode)
+        result.timedOut = raw.timedOut
         result.cancelled = raw.cancelled
         result.truncated = raw.truncated
-        result.outputBytes = raw.output_bytes
-        if let output = raw.output, raw.output_length > 0 {
-            let bytes = UnsafeBufferPointer(start: UnsafeRawPointer(output).assumingMemoryBound(to: UInt8.self),
-                                            count: Int(raw.output_length))
-            result.output = String(decoding: bytes, as: UTF8.self)
-        }
+        result.outputBytes = raw.outputBytes
+        result.output = raw.output
         return result
         #else
         return RunResult(exitCode: -1, error: String(localized: "这台设备上没有内置 Linux。"))
@@ -311,8 +314,8 @@ final class LedgerLinuxMachine: @unchecked Sendable {
             cancelledIDs.insert(id)
             return false
         }
-        #if canImport(LedgerLinux)
-        if active { ledger_linux_cancel() }
+        #if canImport(SwiptermKit)
+        if active { LedgerLinuxEngine.cancel() }
         #endif
     }
 

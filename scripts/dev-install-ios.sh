@@ -139,9 +139,10 @@ if [[ -n "${seeded_runtime:-}" ]]; then
   # The copied runtime was built from the main checkout's Runtime sources.
   tree_of "$main_root" App/LedgerMobile/Runtime >"$src/server/.build/beancount-ios/BeancountRuntime.xcframework.dev-install-tree"
 fi
-rebuild_if_changed ledgercore/LedgerCore.xcframework server build-ledgercore-xcframework.sh
 rebuild_if_changed beancount-ios/BeancountRuntime.xcframework App/LedgerMobile/Runtime build-beancount-ios.sh
 rebuild_if_changed linux-ios/LedgerLinux.xcframework App/LedgerMobile/Linux build-linux-ios.sh
+# LedgerCore with the built-in Linux engine bound into it (build-swipterm-ios.sh).
+rebuild_if_changed ledgercore/LedgerCore.xcframework server build-swipterm-ios.sh
 
 project_dir="$src/App/LedgerMobile"
 team="$(sed -n 's/^ *LEDGER_TEAM_ID: *\([A-Z0-9]*\) *$/\1/p' "$project_dir/project.yml" | head -n 1)"

@@ -66,7 +66,7 @@ class PrivateIPATests(unittest.TestCase):
     def test_runtime_build_and_signature_order(self):
         script = SCRIPT.read_text()
         archive = script.index("xcodebuild archive")
-        for builder in ("build-ledgercore-xcframework.sh", "build-beancount-ios.sh", "build-linux-ios.sh"):
+        for builder in ("build-swipterm-ios.sh", "build-beancount-ios.sh", "build-linux-ios.sh"):
             self.assertLess(script.index(builder), archive)
         self.assertLess(script.index('"$framework"'), script.index('sign_bundle "$app"'))
         for required in ("Python.framework", "ledger_validator.py", "licenses/Beancount-GPL-2.0.txt"):
@@ -86,7 +86,7 @@ class PrivateIPATests(unittest.TestCase):
         self.assertNotIn("checkout --", script)
         # The tag is resolved before the slow framework builds.
         self.assertLess(script.index("ios-release-version.sh"),
-                        script.index("build-ledgercore-xcframework.sh"))
+                        script.index("build-swipterm-ios.sh"))
         # The packaged app must report exactly the tagged numbers.
         self.assertIn("not the tagged $marketing_version ($build_number)", script)
         self.assertNotIn("GITHUB_RUN_NUMBER", script)

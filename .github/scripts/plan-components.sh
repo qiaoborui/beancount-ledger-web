@@ -145,7 +145,7 @@ else
         mark ios ;;
       # Build steps of the app scheme: the frameworks it links, and the scripts
       # its build phases run.
-      scripts/build-ledgercore-xcframework.sh|scripts/build-beancount-ios.sh|scripts/build-linux-ios.sh|scripts/build-beancount-ios-resources.sh|scripts/stamp-ios-build-commit.sh)
+      scripts/build-ledgercore-xcframework.sh|scripts/build-swipterm-ios.sh|scripts/build-beancount-ios.sh|scripts/build-linux-ios.sh|scripts/build-beancount-ios-resources.sh|scripts/stamp-ios-build-commit.sh)
         mark ios_app ;;
 
       scripts/build-ios-ipa.sh|scripts/build-ios-team-signed.sh|scripts/ios-release-version.sh|scripts/test_ios_private_ipa.py|scripts/publish-sidestore-release.py|scripts/test_sidestore_publish.py)
