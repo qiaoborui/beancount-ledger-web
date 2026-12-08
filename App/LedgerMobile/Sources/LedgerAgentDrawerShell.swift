@@ -6,7 +6,7 @@ import UIKit
 /// The tabs shell draws the phone's icon bar above every page, outside the
 /// assistant's, so the history drawer — which only moves the page it lives
 /// in — would leave the bar standing over the drawer. The bar hands itself
-/// here and takes the card's transform, in the drawer's own animation.
+/// here and takes the page's transform, in the drawer's own animation.
 @MainActor
 final class LedgerAgentPageCardChrome {
     static let shared = LedgerAgentPageCardChrome()
@@ -24,18 +24,20 @@ final class LedgerAgentPageCardChrome {
 ///
 /// The chat page and the drawer are each in a hosting controller of their
 /// own, and opening or closing the drawer only moves layers: the page is
-/// translated and scaled into a card, never laid out again at another size,
-/// so SwiftUI does no work while the drawer slides. In a compact width the
-/// page is pushed aside into a card with 28pt corners and a light shadow,
-/// 40pt of it left on screen, and the drawer comes in from 70pt under it; in
-/// a regular width the drawer slides over the page under a dim.
+/// translated, never scaled or laid out again at another size, so SwiftUI
+/// does no work while the drawer slides. In a compact width the page slides
+/// aside at full size, its corners rounded like the screen's and a light
+/// shadow on it, 40pt of it left on screen; the drawer comes in from 70pt
+/// under it, dimmed while the page covers it and brightening as it comes
+/// out. In a regular width the drawer slides over the page under a dim.
+/// Opening and closing each give a tap.
 ///
 /// A drag that goes mostly sideways opens it (from anywhere on a root page,
 /// or from the leading edge over content that scrolls sideways) or closes
-/// it. Past 100pt the drag decides and FlowDown's spring (half a second,
-/// damping 0.9) carries the rest; letting go before that opens it past
-/// halfway or at 300pt/s. A tap on the card closes it. A finger can catch
-/// it mid-flight.
+/// it. The page follows the finger the whole way; letting go, a flick
+/// (faster than 400pt/s) goes the way it was thrown, otherwise the drawer
+/// opens past halfway, and a spring (half a second, damping 0.9) carries
+/// the rest. A tap on the card closes it. A finger can catch it mid-flight.
 struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerRepresentable {
     let state: LedgerAgentDrawerState
     /// A drag to the right opens the drawer: a root page, nothing pushed.
@@ -268,18 +270,18 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         revealsWhileInactive ? host.subtracting(.privacy) : host
     }
 
-    /// FlowDown's numbers: the card's corners, its distance from the safe
-    /// area at the top and the bottom, how much of it stays on screen, the
-    /// gap between it and the drawer, and how far the drawer slides in.
-    static let cardRadius: CGFloat = 28
-    static let cardInset: CGFloat = 20
+    /// How much of the page stays on screen, the gap between it and the
+    /// drawer, and how far the drawer slides in.
     static let cardShowing: CGFloat = 40
     static let gutter: CGFloat = 20
     static let parallax: CGFloat = 70
-    /// A drag this far decides, as FlowDown's sidebar does.
-    static let commitDistance: CGFloat = 100
+    /// A release faster than this goes the way it was thrown.
+    static let flickSpeed: CGFloat = 400
     static let springDuration: TimeInterval = 0.5
     static let springDamping: CGFloat = 0.9
+    /// How dark the drawer is while the page covers it.
+    static let drawerDimLight: CGFloat = 0.25
+    static let drawerDimDark: CGFloat = 0.5
 
     private let pageHost = UIHostingController(rootView: AnyView(EmptyView()))
     private var drawerHost: UIHostingController<AnyView>?
@@ -292,7 +294,9 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     private var appliedSafeArea: UIEdgeInsets?
     /// What lies behind the drawer and around the card: the drawer's ground.
     private let ground = UIView()
-    /// Carries the card's transform and shadow.
+    /// Darkens the drawer while the page covers it, lighter as it comes out.
+    private let drawerDim = UIView()
+    /// Carries the page's transform and shadow.
     private let card = UIView()
     /// Rounds the card's corners.
     private let clip = UIView()
@@ -307,8 +311,6 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     /// Where the drawer is: how far the card is pushed (compact) or the
     /// drawer is out (regular), in points.
     private var offset: CGFloat = 0
-    /// How far the page is drawn back into a card, from 0 to 1.
-    private var carded: CGFloat = 0
     private var animator: UIViewPropertyAnimator?
     private var closings = 0
     private let drawerFeed = LedgerAgentDrawerFeed()
@@ -317,7 +319,6 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     private var drawnLook: LedgerAgentDrawerLook?
     private var latestLook: LedgerAgentDrawerLook?
     private var dragBase: CGFloat = 0
-    private var committed = false
     private var touchDown: CGPoint?
     private var lastSize: CGSize = .zero
     private var lastSafeArea: UIEdgeInsets = .zero
@@ -328,6 +329,10 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         ground.backgroundColor = LedgerAgentPalette.groundTopUI
         ground.isHidden = true
         view.addSubview(ground)
+        drawerDim.backgroundColor = .black
+        drawerDim.isUserInteractionEnabled = false
+        drawerDim.isHidden = true
+        view.addSubview(drawerDim)
 
         card.layer.shadowColor = UIColor.black.cgColor
         card.layer.shadowOpacity = 0
@@ -419,6 +424,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         veil.removeFromSuperview()
         let bounds = view.bounds
         ground.frame = bounds
+        drawerDim.frame = bounds
         card.bounds = CGRect(origin: .zero, size: bounds.size)
         card.center = CGPoint(x: bounds.midX, y: bounds.midY)
         clip.frame = card.bounds
@@ -433,10 +439,9 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         if let drawer = drawerHost?.view {
             drawer.frame = drawerFrame
             drawer.backgroundColor = drawerBackground
-            if pushes { view.insertSubview(drawer, belowSubview: card) } else { view.addSubview(drawer) }
+            if pushes { view.insertSubview(drawer, belowSubview: drawerDim) } else { view.addSubview(drawer) }
         }
         offset = isOpen ? openOffset : 0
-        carded = isOpen && pushes ? 1 : 0
         apply()
         settleVisibility()
     }
@@ -507,7 +512,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         host.safeAreaRegions = .keyboard
         host.view.backgroundColor = drawerBackground
         addChild(host)
-        if pushes { view.insertSubview(host.view, belowSubview: card) } else { view.addSubview(host.view) }
+        if pushes { view.insertSubview(host.view, belowSubview: drawerDim) } else { view.addSubview(host.view) }
         host.view.frame = drawerFrame
         host.didMove(toParent: self)
         drawerHost = host
@@ -549,55 +554,54 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         view.window?.safeAreaInsets ?? view.safeAreaInsets
     }
 
-    /// The page's scale as a card: the height FlowDown gives its card, 20pt
-    /// inside the screen's safe area at the top and the bottom, over the page's.
-    private var cardScale: CGFloat {
-        let height = view.bounds.height
-        guard height > 0 else { return 1 }
-        let safe = screenSafeArea
-        return max(0.5, (height - safe.top - safe.bottom - Self.cardInset * 2) / height)
+    /// The page's corners while it is aside: this phone's own screen corners,
+    /// so the page is the screen slid over, its corners flush with the
+    /// glass's at either end of the move. 0 on a screen with square corners.
+    private var cardRadius: CGFloat {
+        Self.displayCornerRadius(of: view.window?.windowScene?.screen)
+    }
+
+    /// UIKit has no public call for it; the screen keeps it under a private
+    /// key, read only where the screen answers to it.
+    static func displayCornerRadius(of screen: UIScreen?) -> CGFloat {
+        guard let screen else { return 0 }
+        let key = ["_display", "Corner", "Radius"].joined()
+        guard screen.responds(to: NSSelectorFromString(key)) else { return 0 }
+        return (screen.value(forKey: key) as? NSNumber).map { CGFloat($0.doubleValue) } ?? 0
     }
 
     private var progress: CGFloat { openOffset > 0 ? offset / openOffset : 0 }
 
-    /// Puts every layer where `offset` and `carded` say, without animating
-    /// unless called in an animation block.
+    /// Puts every layer where `offset` says, without animating unless called
+    /// in an animation block.
     private func apply() {
-        let size = view.bounds.size
+        let shown = min(1, max(0, progress))
         if pushes {
-            let scale = 1 - carded * (1 - cardScale)
-            let safe = screenSafeArea
-            // Scaled about its centre, the card's leading edge moves in by
-            // half what it loses; it is moved back to sit at `offset`.
-            let x = offset - size.width * (1 - scale) / 2
-            let y = carded * (safe.top - safe.bottom) / 2
-            card.transform = CGAffineTransform(translationX: x, y: y).scaledBy(x: scale, y: scale)
-            clip.layer.cornerRadius = carded * Self.cardRadius / scale
-            card.layer.shadowRadius = 8 / scale
-            drawerHost?.view.transform = CGAffineTransform(
-                translationX: (min(1, max(0, progress)) - 1) * Self.parallax, y: 0)
+            card.transform = CGAffineTransform(translationX: offset, y: 0)
+            card.layer.shadowRadius = 12
+            drawerHost?.view.transform = CGAffineTransform(translationX: (shown - 1) * Self.parallax, y: 0)
+            let dim = traitCollection.userInterfaceStyle == .dark ? Self.drawerDimDark : Self.drawerDimLight
+            drawerDim.alpha = dim * (1 - shown)
             // Clear but there: a view under 1% opacity takes no touches.
             veil.backgroundColor = .clear
             veil.alpha = 1
         } else {
             card.transform = .identity
-            clip.layer.cornerRadius = 0
             drawerHost?.view.transform = CGAffineTransform(translationX: offset - drawerWidth, y: 0)
             let strength: CGFloat = traitCollection.userInterfaceStyle == .dark ? 0.45 : 0.2
             veil.backgroundColor = .black
             veil.alpha = strength * min(1, max(0, progress))
         }
         // The tabs shell draws the icon bar above this page; the bar belongs
-        // to the page, so it takes the card's transform in the same animation.
+        // to the page, so it takes the page's transform in the same animation.
         LedgerAgentPageCardChrome.shared.tabBar?.transform = card.transform
     }
 
     /// The card's shadow, faded on the card's spring rather than switched.
     private func setShadow(_ on: Bool) {
         let layer = card.layer
-        let opacity: Float = on && pushes ? 0.1 : 0
-        let radius = Self.cardRadius / cardScale
-        layer.shadowPath = UIBezierPath(roundedRect: card.bounds, cornerRadius: radius).cgPath
+        let opacity: Float = on && pushes ? 0.12 : 0
+        layer.shadowPath = UIBezierPath(roundedRect: card.bounds, cornerRadius: cardRadius).cgPath
         guard layer.shadowOpacity != opacity else { return }
         let fade = CABasicAnimation(keyPath: "shadowOpacity")
         fade.fromValue = layer.presentation()?.shadowOpacity ?? layer.shadowOpacity
@@ -607,11 +611,20 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         layer.shadowOpacity = opacity
     }
 
+    /// The screen's corners on the page from the moment it starts to move
+    /// until it is back, the same all the way: set outside any animation, so
+    /// they never grow from square or fade back to it.
+    private func setCorners(_ out: Bool) {
+        clip.layer.cornerRadius = out && pushes ? cardRadius : 0
+    }
+
     /// What is drawn, interactive and seen by VoiceOver for where the
     /// drawer is now.
     private func settleVisibility() {
         let out = isOpen || offset > 0.5 || animator != nil
         ground.isHidden = !(out && pushes)
+        setCorners(out)
+        drawerDim.isHidden = ground.isHidden
         veil.isHidden = !isOpen
         pageHost.view.accessibilityElementsHidden = isOpen
         drawerHost?.view.accessibilityElementsHidden = !isOpen
@@ -628,14 +641,13 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         if open { loadDrawer() }
         let changed = open != isOpen
         isOpen = open
-        if changed && open { haptic.impactOccurred() }
+        if changed && animated { haptic.impactOccurred() }
         if open { view.endEditing(true) }
         if animated {
             settle(speed: 0)
         } else {
             cancelMotion()
             offset = open ? openOffset : 0
-            carded = open && pushes ? 1 : 0
             apply()
             setShadow(open)
             finished()
@@ -652,15 +664,11 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         apply()
     }
 
-    /// `offset` and `carded` read back from what is on screen.
+    /// `offset` read back from what is on screen.
     private func readPresentation() {
-        let width = view.bounds.width
         if pushes {
             guard let shown = card.layer.presentation()?.affineTransform() else { return }
-            let scale = shown.a
-            let full = 1 - cardScale
-            carded = full > 0 ? min(1, max(0, (1 - scale) / full)) : 0
-            offset = shown.tx + width * (1 - scale) / 2
+            offset = shown.tx
         } else if let shown = drawerHost?.view.layer.presentation()?.affineTransform() {
             offset = shown.tx + drawerWidth
         }
@@ -671,7 +679,6 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     private func settle(speed: CGFloat) {
         cancelMotion()
         let target = isOpen ? openOffset : 0
-        let targetCard: CGFloat = isOpen && pushes ? 1 : 0
         let distance = target - offset
         // A spring's initial velocity is a share of the distance per second;
         // a fling faster than the distance allows is capped so the card does
@@ -690,7 +697,6 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         animator.addAnimations { [weak self] in
             guard let self else { return }
             offset = target
-            carded = targetCard
             apply()
         }
         animator.addCompletion { [weak self] position in
@@ -741,60 +747,38 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         switch pan.state {
         case .began:
             LedgerMotionProbe.shared.begin("drawer-drag")
+            haptic.prepare()
             loadDrawer()
             cancelMotion()
             dragBase = offset
-            committed = false
             view.endEditing(true)
             ground.isHidden = !pushes
+            drawerDim.isHidden = !pushes
+            setCorners(true)
             dragged(dx)
         case .changed:
             dragged(dx)
         case .ended:
             LedgerMotionProbe.shared.end("drawer-drag")
-            released(dx, speed: pan.velocity(in: view).x)
+            released(speed: pan.velocity(in: view).x)
         case .cancelled, .failed:
             LedgerMotionProbe.shared.end("drawer-drag")
-            released(dx, speed: 0)
+            released(speed: 0)
         default:
             break
         }
     }
 
     private func dragged(_ dx: CGFloat) {
-        guard !committed else { return }
-        // Far enough to say which way: the spring takes it from here.
-        if !isOpen && dx > Self.commitDistance {
-            committed = true
-            setOpen(true, animated: true)
-            return
-        }
-        if isOpen && dx < -Self.commitDistance {
-            committed = true
-            setOpen(false, animated: true)
-            return
-        }
-        // FlowDown's drag only moves the page sideways; drawing it back into
-        // a card waits for the decision.
         offset = min(openOffset, max(0, dragBase + dx))
         apply()
     }
 
-    private func released(_ dx: CGFloat, speed: CGFloat) {
-        guard !committed else {
-            committed = false
-            return
-        }
-        let moved = offset - dragBase
-        let open: Bool
-        if isOpen {
-            open = !(moved < -Self.commitDistance / 2 || speed < -300)
-        } else {
-            open = moved > Self.commitDistance / 2 || speed > 300
-        }
+    private func released(speed: CGFloat) {
+        let open = abs(speed) > Self.flickSpeed ? speed > 0 : progress > 0.5
         if open != isOpen {
             isOpen = open
-            if open { haptic.impactOccurred() }
+            haptic.impactOccurred()
         }
         settle(speed: speed)
     }
