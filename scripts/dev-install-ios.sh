@@ -144,6 +144,8 @@ rebuild_if_changed linux-ios/LedgerLinux.xcframework App/LedgerMobile/Linux buil
 project_dir="$src/App/LedgerMobile"
 team="$(sed -n 's/^ *LEDGER_TEAM_ID: *\([A-Z0-9]*\) *$/\1/p' "$project_dir/project.yml" | head -n 1)"
 derived="$cache/DerivedData-$(basename "$src")"
+# The app shows the newest released version rather than project.yml's placeholder.
+marketing_version="$(bash "$script_dir/ios-release-version.sh" --newest "$src" 2>/dev/null || true)"
 build_app() { # <destination>
   (cd "$project_dir" && xcodegen generate --spec project.yml --quiet)
   # -quiet prints a harmless "command failed with exit code 0" line; the exit
@@ -162,6 +164,7 @@ build_app() { # <destination>
     LEDGER_BUNDLE_ID=com.qiaoborui.ledger \
     LEDGER_APP_GROUP=group.com.qiaoborui.ledger \
     "CURRENT_PROJECT_VERSION=$(git -C "$src" rev-list --count HEAD)" \
+    ${marketing_version:+"MARKETING_VERSION=$marketing_version"} \
     CODE_SIGN_STYLE=Automatic
 }
 

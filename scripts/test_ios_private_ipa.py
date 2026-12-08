@@ -207,8 +207,8 @@ class ReleaseVersionTests(unittest.TestCase):
     def tag(self, name):
         self.git("tag", "-a", name, "-m", name)
 
-    def resolve(self):
-        return subprocess.run(["bash", str(VERSION_SCRIPT), str(self.repo)],
+    def resolve(self, *flags):
+        return subprocess.run(["bash", str(VERSION_SCRIPT), *flags, str(self.repo)],
                               capture_output=True, text=True)
 
     def test_build_number_is_derived_from_the_version(self):
@@ -293,6 +293,24 @@ class ReleaseVersionTests(unittest.TestCase):
         result = self.resolve()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("v0.1.1 is not the newest release tag in this generation (v0.1.2)", result.stderr)
+
+    def test_newest_names_the_current_generations_release_without_a_tag_on_head(self):
+        self.tag("v1.4.31")
+        marker = self.repo / "scripts" / "ios-release-generation"
+        marker.parent.mkdir()
+        marker.write_text("restart at 0.1.1\n")
+        self.git("add", "scripts/ios-release-generation")
+        self.commit()
+        self.tag("v0.2.14")
+        self.commit()
+        result = self.resolve("--newest")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "0.2.14")
+
+    def test_newest_fails_without_a_release_tag(self):
+        result = self.resolve("--newest")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("No release tag", result.stderr)
 
 
 if __name__ == "__main__":
