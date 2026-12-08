@@ -225,43 +225,20 @@ struct LedgerLinuxFilesView: View {
         return sorted(entries)
     }
 
-    private nonisolated static func quoted(_ text: String) -> String {
-        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-
-    /// Lists a folder of the running machine: one line per entry, "mode in
-    /// hex|size|mtime|link target|name", the name last so it may hold "|".
     private nonisolated static func listGuest(_ path: String) throws -> [Entry] {
         #if canImport(SwiptermKit)
-        let script = """
-        cd -- \(quoted(path)) || exit 1
-        for f in * .*; do
-          case $f in .|..) continue;; esac
-          [ -e "$f" ] || [ -L "$f" ] || continue
-          printf '%s|%s|%s\\n' "$(stat -c '%f|%s|%Y' -- "$f")" "$(readlink -- "$f")" "$f"
-        done
-        """
-        let result = try LedgerLinuxEngine.capture(script)
-        guard result.exitCode == 0 else {
-            throw LedgerLinuxEngine.Failure(message: result.output.isEmpty ? String(localized: "打不开这个文件夹。") : result.output)
-        }
-        var entries: [Entry] = []
-        for line in result.output.split(separator: "\n") {
-            let fields = line.split(separator: "|", maxSplits: 4, omittingEmptySubsequences: false)
-            guard fields.count == 5, let mode = UInt32(fields[0], radix: 16) else { continue }
-            let name = String(fields[4])
+        let items = try LedgerLinuxEngine.listDirectory(path)
+        return sorted(items.map { item in
             let kind: Entry.Kind
-            switch mode & 0o170000 {
+            switch item.mode & 0o170000 {
             case 0o040000: kind = .folder
             case 0o100000: kind = .file
-            case 0o120000: kind = .link(String(fields[3]))
+            case 0o120000: kind = .link(item.linkTarget)
             default: kind = .other
             }
-            let modified = Double(fields[2]).map { Date(timeIntervalSince1970: $0) }
-            entries.append(Entry(name: name, url: nil, guestPath: join(path, name), kind: kind,
-                                 size: Int64(fields[1]) ?? 0, modified: modified))
-        }
-        return sorted(entries)
+            return Entry(name: item.name, url: nil, guestPath: join(path, item.name), kind: kind,
+                         size: item.size, modified: item.modified)
+        })
         #else
         throw CocoaError(.featureUnsupported)
         #endif
@@ -363,7 +340,7 @@ struct LedgerLinuxFilesView: View {
                 try FileManager.default.removeItem(at: url)
             } else {
                 #if canImport(SwiptermKit)
-                let result = try LedgerLinuxEngine.capture("rm -rf -- \(Self.quoted(entry.guestPath))")
+                let result = try LedgerLinuxEngine.capture("rm -rf -- \(LedgerLinuxEngine.quoted(entry.guestPath))")
                 if result.exitCode != 0 { throw LedgerLinuxEngine.Failure(message: result.output) }
                 #endif
             }

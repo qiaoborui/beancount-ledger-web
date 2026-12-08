@@ -47,8 +47,10 @@ bind_targets="ios,iossimulator"
 bind_packages=(./mobilecore ./mobilegit ./mobileagent)
 if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
   go mod edit -go="$(go mod edit -json "${SWIPTERMKIT_ROOT}/go.mod" | python3 -c 'import json,sys; print(json.load(sys.stdin)["Go"])')"
+  # The zero pseudo-version: the replace below supplies the code.
+  swiptermkit_require="github.com/swipt-automation/SwiptermKit@v0.0.0-00010101000000-000000000000" # privacy-guard: allow (Go module version, not an address)
   go mod edit \
-    -require=github.com/swipt-automation/SwiptermKit@v0.0.0-00010101000000-000000000000 \
+    -require="$swiptermkit_require" \
     -replace=github.com/swipt-automation/SwiptermKit="${SWIPTERMKIT_ROOT}"
   bind_targets="ios/arm64,iossimulator/arm64"
   bind_packages+=(github.com/swipt-automation/SwiptermKit/libswipterm)

@@ -13,9 +13,10 @@ derived="$(mktemp -d "${TMPDIR:-/tmp}/ledger-strings.XXXXXX")"
 trap 'rm -rf "$derived"' EXIT
 cd "$project"
 xcodegen generate --spec project.yml --quiet
+# The built-in Linux engine ships for arm64 simulators only.
 xcodebuild build -project LedgerMobile.xcodeproj -scheme LedgerMobile \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath "$derived" \
-  CODE_SIGNING_ALLOWED=NO -quiet
+  ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
 args=()
 while IFS= read -r file; do args+=(--stringsdata "$file"); done < <(
   find "$derived" -path '*/LedgerMobile.build/*' -name '*.stringsdata' | grep -v -E 'Widgets|Share|Tests')

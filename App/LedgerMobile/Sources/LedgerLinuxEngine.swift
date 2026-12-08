@@ -410,6 +410,43 @@ enum LedgerLinuxEngine {
     /// machine must be running.
     static func fileSystem() throws -> LinuxFileSystem { try currentRuntime().fileSystem }
 
+    struct DirectoryItem: Equatable {
+        var name: String
+        var mode: UInt32
+        var size: Int64
+        var modified: Date?
+        var linkTarget: String
+    }
+
+    static func quoted(_ text: String) -> String {
+        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    /// Lists a folder of the running machine without following links. The
+    /// guest prints one line per entry, "mode in hex|size|mtime|link
+    /// target|name", the name last so it may hold "|".
+    static func listDirectory(_ path: String) throws -> [DirectoryItem] {
+        let script = """
+        cd -- \(quoted(path)) || exit 1
+        for f in * .*; do
+          case $f in .|..) continue;; esac
+          [ -e "$f" ] || [ -L "$f" ] || continue
+          printf '%s|%s|%s\\n' "$(stat -c '%f|%s|%Y' -- "$f")" "$(readlink -- "$f")" "$f"
+        done
+        """
+        let result = try capture(script)
+        guard result.exitCode == 0 else {
+            throw Failure(message: result.output.isEmpty ? String(localized: "打不开这个文件夹。") : result.output)
+        }
+        return result.output.split(separator: "\n").compactMap { line in
+            let fields = line.split(separator: "|", maxSplits: 4, omittingEmptySubsequences: false)
+            guard fields.count == 5, let mode = UInt32(fields[0], radix: 16) else { return nil }
+            return DirectoryItem(name: String(fields[4]), mode: mode, size: Int64(fields[1]) ?? 0,
+                                 modified: Double(fields[2]).map { Date(timeIntervalSince1970: $0) },
+                                 linkTarget: String(fields[3]))
+        }
+    }
+
     /// Runs a short command and answers its output, for listings.
     static func capture(_ command: String) throws -> RunResult {
         let runtime = try currentRuntime()

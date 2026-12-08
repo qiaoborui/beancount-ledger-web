@@ -198,16 +198,20 @@ if [[ "$needs_frameworks" == true ]]; then
     linked_server_build=true
   fi
   echo "::group::Build LedgerCore, the Beancount runtime and the built-in Linux"
-  build_framework ledgercore scripts/build-ledgercore-xcframework.sh \
-    "$server_build/ledgercore/LedgerCore.xcframework" \
-    HEAD:server/go.mod HEAD:server/go.sum HEAD:server/internal \
-    HEAD:server/mobilecore HEAD:server/mobilegit HEAD:server/mobileagent
   build_framework beancount scripts/build-beancount-ios.sh \
     "$server_build/beancount-ios/BeancountRuntime.xcframework" \
     HEAD:App/LedgerMobile/Runtime
   build_framework linux scripts/build-linux-ios.sh \
     "$server_build/linux-ios/LedgerLinux.xcframework" \
     HEAD:App/LedgerMobile/Linux
+  # LedgerCore with the built-in Linux engine (SwiptermKit) bound into it,
+  # so it is rebuilt when either changes. After the Linux build, whose
+  # licence folder it adds SwiptermKit's licence to.
+  build_framework swipterm scripts/build-swipterm-ios.sh \
+    "$server_build/swipterm-ios/SwiptermKit/Frameworks/LibSwipterm.xcframework" \
+    HEAD:scripts/build-ledgercore-xcframework.sh \
+    HEAD:server/go.mod HEAD:server/go.sum HEAD:server/internal \
+    HEAD:server/mobilecore HEAD:server/mobilegit HEAD:server/mobileagent
   echo "::endgroup::"
   phase_done "Frameworks"
 fi

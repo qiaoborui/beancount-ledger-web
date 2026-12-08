@@ -63,7 +63,8 @@ app="${E2E_IOS_APP:-}"
 if [[ -z "$app" ]]; then
   for framework in ledgercore/LedgerCore:build-ledgercore-xcframework.sh \
       beancount-ios/BeancountRuntime:build-beancount-ios.sh \
-      linux-ios/LedgerLinux:build-linux-ios.sh; do
+      linux-ios/LedgerLinux:build-linux-ios.sh \
+      swipterm-ios/SwiptermKit/Frameworks/LibSwipterm:build-swipterm-ios.sh; do
     if [[ ! -d "$repo_root/server/.build/${framework%%:*}.xcframework" ]]; then
       echo "e2e: server/.build/${framework%%:*}.xcframework is missing; run scripts/${framework#*:} first" >&2
       exit 2

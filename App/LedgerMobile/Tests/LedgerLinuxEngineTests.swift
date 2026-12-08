@@ -107,6 +107,131 @@ final class LedgerLinuxEngineTests: XCTestCase {
         wait(for: [opened], timeout: 20)
     }
 
+    func testEachConversationGetsItsOwnWorkspace() throws {
+        let other = FileManager.default.temporaryDirectory.appendingPathComponent("engine-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: other) }
+        try Data("first\n".utf8).write(to: workspace.appendingPathComponent("which"))
+        try Data("second\n".utf8).write(to: other.appendingPathComponent("which"))
+        XCTAssertEqual(try run("cat which")["output"] as? String, "first\n")
+        let first = workspace
+        workspace = other
+        XCTAssertEqual(try run("cat which")["output"] as? String, "second\n")
+        workspace = first
+        XCTAssertEqual(try run("cat which")["output"] as? String, "first\n")
+        workspace = other
+    }
+
+    func testRunsWhileATerminalIsOpen() throws {
+        let id = try LedgerLinuxEngine.openTerminal(cols: 80, rows: 24, output: { _ in }, exit: { _ in })
+        defer { LedgerLinuxEngine.closeTerminal(id) }
+        _ = LedgerLinuxEngine.writeTerminal(id, Data("while true; do sleep 1; done\n".utf8))
+        XCTAssertEqual(try run("echo alongside")["output"] as? String, "alongside\n")
+    }
+
+    func testManyRunsLeakNothing() throws {
+        for i in 0 ..< 100 {
+            XCTAssertEqual(try run("echo \(i)")["output"] as? String, "\(i)\n")
+        }
+        let open = try run("ls /proc/self/fd | wc -l; ls /dev/pts | wc -l")
+        let counts = (open["output"] as? String ?? "").split(separator: "\n").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        XCTAssertEqual(counts.count, 2)
+        XCTAssertLessThan(counts.last ?? 99, 10, "pseudo-terminals left open: \(open)")
+    }
+
+    func testTheFileManagerSeesAndChangesTheDiskImage() throws {
+        let fileSystem = try LedgerLinuxEngine.fileSystem()
+        let folder = "/opt/fm-\(UUID().uuidString.prefix(8))"
+        try LedgerLinuxEngine.blocking { try await fileSystem.createDirectory(folder, withIntermediateDirectories: true) }
+        try LedgerLinuxEngine.blocking { try await fileSystem.writeFile(folder + "/a b|c.txt", contents: Data("你好\n".utf8)) }
+        _ = try run("ln -s /etc/os-release \(folder)/link && mkdir \(folder)/sub")
+        let items = try LedgerLinuxEngine.listDirectory(folder)
+        XCTAssertEqual(items.map(\.name).sorted(), ["a b|c.txt", "link", "sub"])
+        let file = try XCTUnwrap(items.first { $0.name == "a b|c.txt" })
+        XCTAssertEqual(file.mode & 0o170000, 0o100000)
+        XCTAssertEqual(file.size, 7)
+        XCTAssertEqual(items.first { $0.name == "link" }?.linkTarget, "/etc/os-release")
+        XCTAssertEqual(items.first { $0.name == "sub" }.map { $0.mode & 0o170000 }, 0o040000)
+        let data = try LedgerLinuxEngine.blocking { try await fileSystem.contents(of: folder + "/a b|c.txt") }
+        XCTAssertEqual(String(decoding: data, as: UTF8.self), "你好\n")
+        XCTAssertFalse(try LedgerLinuxEngine.listDirectory("/").isEmpty)
+        let removed = try LedgerLinuxEngine.capture("rm -rf -- \(LedgerLinuxEngine.quoted(folder))")
+        XCTAssertEqual(removed.exitCode, 0)
+        XCTAssertThrowsError(try LedgerLinuxEngine.listDirectory(folder))
+    }
+
+    func testUnicodeAndBinaryLookingOutput() throws {
+        let result = try run("printf '中文 ✅ émoji 🎉\\ttab\\n'")
+        XCTAssertEqual(result["output"] as? String, "中文 ✅ émoji 🎉\ttab\n")
+    }
+
+    func testLargeOutputIsFastAndCounted() throws {
+        let start = Date()
+        let result = try run("head -c 20000000 /dev/zero | tr '\\0' x", maxOutput: 1000)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 30)
+        XCTAssertEqual(result["outputBytes"] as? Int, 20_000_000)
+        XCTAssertEqual(result["exitCode"] as? Int, 0)
+    }
+
+    func testConcurrentRunsAreSerialized() throws {
+        let group = DispatchGroup()
+        let outputs = LockedStrings()
+        for i in 0 ..< 4 {
+            group.enter()
+            DispatchQueue.global().async {
+                defer { group.leave() }
+                if let result = try? self.run("sleep 0.2; echo \(i)") { outputs.append(result["output"] as? String ?? "") }
+            }
+        }
+        XCTAssertEqual(group.wait(timeout: .now() + 60), .success)
+        XCTAssertEqual(outputs.values.sorted(), ["0\n", "1\n", "2\n", "3\n"])
+    }
+
+    /// Two launches: the first writes and then dies without shutting down
+    /// (TEST_RUNNER_LEDGER_LINUX_PHASE=write), the second checks the disk
+    /// image still boots and kept what was synced (=check).
+    func testTheDiskSurvivesAnAbruptExit() throws {
+        switch ProcessInfo.processInfo.environment["LEDGER_LINUX_PHASE"] {
+        case "write":
+            _ = try run("echo kept > /var/persist-marker && sync")
+            // Leave a write in flight when the process dies.
+            DispatchQueue.global().async { _ = try? self.run("while true; do date >> /var/churn; done", timeout: 600) }
+            Thread.sleep(forTimeInterval: 2)
+            exit(0)
+        case "check":
+            XCTAssertEqual(try run("cat /var/persist-marker")["output"] as? String, "kept\n")
+            // Unsynced writes may be lost, as on a power cut; the file system
+            // must still be usable.
+            XCTAssertEqual(try run("cat /var/churn > /dev/null 2>&1; echo new > /var/after-crash && cat /var/after-crash && rm /var/after-crash")["output"] as? String, "new\n")
+            XCTAssertEqual(try run("rm -f /var/persist-marker /var/churn; echo ok")["output"] as? String, "ok\n")
+        default:
+            throw XCTSkip("two-launch test; set TEST_RUNNER_LEDGER_LINUX_PHASE")
+        }
+    }
+
+    /// A command keeps going, or picks up again, when the App goes to the
+    /// background and comes back. Something outside sends it away and back
+    /// while this runs (TEST_RUNNER_LEDGER_LINUX_PHASE=background).
+    func testACommandOutlivesTheBackground() throws {
+        guard ProcessInfo.processInfo.environment["LEDGER_LINUX_PHASE"] == "background" else {
+            throw XCTSkip("needs something to send the App to the background; set TEST_RUNNER_LEDGER_LINUX_PHASE")
+        }
+        print("LEDGER_BACKGROUND_READY")
+        let start = Date()
+        let result = try run("for i in $(seq 20); do sleep 1; done; echo done", timeout: 300)
+        print("LEDGER_BACKGROUND_SECONDS \(Date().timeIntervalSince(start))")
+        XCTAssertEqual(result["output"] as? String, "done\n")
+        XCTAssertEqual(result["exitCode"] as? Int, 0)
+        XCTAssertEqual(try run("echo alive")["output"] as? String, "alive\n")
+    }
+
+    private final class LockedStrings: @unchecked Sendable {
+        private let lock = NSLock()
+        private var items: [String] = []
+        func append(_ item: String) { lock.withLock { items.append(item) } }
+        var values: [String] { lock.withLock { items } }
+    }
+
     private final class LockedData: @unchecked Sendable {
         private let lock = NSLock()
         private var data = Data()

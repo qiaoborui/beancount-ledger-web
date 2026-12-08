@@ -7243,6 +7243,16 @@
         }
       }
     },
+    "内置 Linux 启动失败（%@）。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The built-in Linux failed to start (%@)."
+          }
+        }
+      }
+    },
     "内置 Linux 启动失败（%d）。" : {
       "localizations" : {
         "en" : {
@@ -7259,6 +7269,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The built-in Linux has stopped; reopen the app and try again."
+          }
+        }
+      }
+    },
+    "内置 Linux 没能运行这条命令（%@）。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The built-in Linux couldn't run this command (%@)."
           }
         }
       }
@@ -15698,6 +15718,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fees & charges"
+          }
+        }
+      }
+    },
+    "打不开这个文件夹。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't open this folder."
           }
         }
       }
@@ -26673,6 +26703,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terminal"
+          }
+        }
+      }
+    },
+    "终端打不开（%@）。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't open the terminal (%@)."
           }
         }
       }
