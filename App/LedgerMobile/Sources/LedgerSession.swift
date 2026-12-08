@@ -3523,7 +3523,7 @@ final class LedgerSession: ObservableObject {
     }
 
     func moveDraftRange(by delta: Int) {
-        draftRange = draftRange.shifted(by: delta)
+        draftRange = draftRange.shiftedBySpan(delta)
     }
 
     func updateDraftStart(_ date: Date) {
@@ -4183,6 +4183,66 @@ final class LedgerSession: ObservableObject {
         guard widgetSummaryRequestID == id else { throw CancellationError() }
         guard current?.id == context.revisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
         return result
+    }
+
+    /// Spending per day in `start...end` (inclusive), for the range sheet's
+    /// month figures and the day sheet's week. Read-only: it never touches the
+    /// selected range or the loaded ledger. Days without expense are absent.
+    func expenseByDay(start: String, end: String) async throws -> [String: LedgerDayExpense] {
+        guard LedgerDateRange.parse(start) != nil, LedgerDateRange.parse(end) != nil, start <= end else {
+            throw LedgerAPIError.incompatibleServer(String(localized: "无效的日期范围"))
+        }
+        let range = LedgerDateRange(start: start, end: end, preset: .custom)
+        if isLocal {
+            let context = try localReadContext()
+            guard let repository = localRepository else { throw CancellationError() }
+            try validateLocalRead(context)
+            let result = try await repository.scanTransactions(start: start, end: range.queryEndExclusive,
+                filter: .init(kind: .expense), expectedRevisionID: context.revisionID, limits: .init(maxVisibleCount: 0))
+            try validateLocalRead(context)
+            var days: [String: LedgerDayExpense] = [:]
+            for day in result.days where day.matchedCount > 0 {
+                days[day.date] = LedgerDayExpense(expense: day.expenseTotal, count: day.matchedCount)
+            }
+            return days
+        }
+        let today = LedgerDateRange.today(now: ledgerNow())
+        let currency = ledger?.valuationCurrency ?? "CNY"
+        let payload = try await performSensitiveRequest(validatesRequestGeneration: false) { repository in
+            try await repository.bootstrap(start: range.start, end: range.queryEndExclusive, today: today, valuationCurrency: currency)
+        }
+        guard payload.sensitiveUnlocked else {
+            throw LedgerAPIError.server(status: 423, message: String(localized: "服务器敏感数据已锁定"))
+        }
+        var days: [String: LedgerDayExpense] = [:]
+        for transaction in payload.transactions where transaction.date >= start && transaction.date <= end {
+            let presentation = TransactionPresentation(transaction: transaction)
+            guard presentation.kind == .expense else { continue }
+            var day = days[transaction.date] ?? LedgerDayExpense(expense: 0, count: 0)
+            day.expense &+= presentation.minorUnits == Int.min ? Int.max : abs(presentation.minorUnits)
+            day.count += 1
+            days[transaction.date] = day
+        }
+        return days
+    }
+
+    /// 在流水中打开这一天: the day becomes the selected range, on 流水.
+    func openTransactions(onDay day: String) async {
+        guard LedgerWidgetLink.isValidDay(day) else { return }
+        dismissWidgetDay()
+        primaryDestinationID = LedgerDestination.transactions.rawValue
+        await applyRange(LedgerDateRange(start: day, end: day, preset: .custom))
+    }
+
+    /// 记一笔 from the day sheet: the editor opens dated that day, once the
+    /// sheet has gone (two sheets cannot rise from the root at once).
+    func recordTransaction(onDay day: String) {
+        guard LedgerWidgetLink.isValidDay(day) else { return }
+        dismissWidgetDay()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            quickEntry = LedgerQuickEntryRequest(kind: .record, date: day)
+        }
     }
 
     /// A day drill-down owns its payload and never replaces the global range or ledger.

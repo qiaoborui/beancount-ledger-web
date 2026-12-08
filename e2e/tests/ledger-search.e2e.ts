@@ -76,15 +76,20 @@ test('widget day sheet opens details and returns to the original month', async (
   await launch(app, screen);
   const range = screen.getByTestId('navigation-time-range');
   await expect(range).toHaveAccessibleName(/2026年8月/);
-  await openAppLink(device, screen, 'ledger://transactions?date=2026-08-28', screen.getByText('2026-08-28 支出').first());
-  await expect(screen.getByText('2026-08-28 支出').first()).toBeVisible({ timeout: 8_000 });
+  const title = screen.getByTestId('day-sheet-title');
+  await openAppLink(device, screen, 'ledger://transactions?date=2026-08-28', title);
+  await expect(title).toHaveAccessibleName(/8月28日/, { timeout: 8_000 });
+  await expect(screen.getByTestId('day-sheet-total')).toBeVisible({ timeout: 5_000 });
   await expect(row88(screen)).toBeVisible({ timeout: 5_000 });
   await row88(screen).tap();
   await expect(screen.getByText('交易详情').first()).toBeVisible({ timeout: 3_000 });
   await expect(screen.getByText('交易来源已变化')).toHaveCount(0);
   await expect(screen.getByTestId('transaction-edit')).toHaveCount(0);
   await backButton(screen).tap();
-  await screen.getByRole('button', '完成').first().tap();
+  // The arrows move the sheet between days without closing it.
+  await screen.getByTestId('day-sheet-previous').tap();
+  await expect(title).toHaveAccessibleName(/8月27日/, { timeout: 3_000 });
+  await screen.getByTestId('day-sheet-close').tap();
   await expect(overviewTitle(screen)).toBeVisible({ timeout: 3_000 });
   await expect(range).toHaveAccessibleName(/2026年8月/);
 });

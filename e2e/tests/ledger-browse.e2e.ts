@@ -208,14 +208,14 @@ test('read-only navigation and responsive surfaces', async ({ app, device, scree
   await expect(rangeButton(screen)).toHaveCount(1);
   await rangeButton(screen).tap();
   await expect(screen.getByText('时间范围').first()).toBeVisible({ timeout: 3_000 });
-  await screen.getByRole('tab', '本季度').tap();
+  await screen.getByTestId('time-range-mode-quarter').tap();
   await screen.getByTestId('apply-time-range').tap();
   // The headline names the period: a quarter by its title, a month as "8月".
   const quarter = screen.getByText('2026年第3季度');
   await expect(quarter.first()).toBeVisible({ timeout: 10_000 });
   await rangeButton(screen).tap();
   await expect(screen.getByText('时间范围').first()).toBeVisible({ timeout: 3_000 });
-  await screen.getByRole('tab', '本月').tap();
+  await screen.getByTestId('time-range-mode-month').tap();
   await screen.getByTestId('apply-time-range').tap();
   await expect(quarter).toHaveCount(0, { timeout: 3_000 });
   await expect(rangeButton(screen)).toHaveAccessibleName(/2026年8月/);

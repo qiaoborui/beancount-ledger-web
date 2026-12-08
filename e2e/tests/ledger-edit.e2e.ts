@@ -554,7 +554,7 @@ test('a time range refresh keeps the detail content visible', async ({ device, s
   await expect(screen.getByText(/^收支分析$/)).toHaveCount(1);
   await screen.getByRole('button', /^选择时间范围/).first().tap();
   await expect(screen.getByText('时间范围').first()).toBeVisible({ timeout: 3_000 });
-  await screen.getByRole('tab', '本季度').tap();
+  await screen.getByTestId('time-range-mode-quarter').tap();
   await screen.getByTestId('apply-time-range').tap();
   // While the picker's sheet closes, iOS lists only the sheet's window, so the
   // page below cannot be read (XCUITest's `exists` saw both windows). Wait for

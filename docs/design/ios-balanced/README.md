@@ -31,6 +31,9 @@ replacement, but as an alternative answer to the same product.
   tool calls told apart: calls grouped in a card (A), or one step rail with
   thoughts as dots and calls as tool glyphs (B, recommended); running,
   failed, opened and folded states, and the nine tool glyph groups
+- [`time-range.html`](time-range.html) — the time-range sheet (month,
+  quarter, year, custom calendar) and the single-day detail sheet opened from
+  the widget or heatmap, redesigned (8 frames, light and dark)
 - [`splash.html`](splash.html) — the launch animation, drawn on a canvas
 - [`styles.css`](styles.css) — every token and component in this document
 - [`batch1/`](batch1/) — the first batch: overview, transactions, analysis,

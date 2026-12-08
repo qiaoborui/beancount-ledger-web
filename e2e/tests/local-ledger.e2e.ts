@@ -349,14 +349,15 @@ test('local account history and widget day reach the transaction, and a delete c
   await tapTab(screen, '流水');
   await expect(row).toBeVisible({ timeout: 15_000 });
   const day = new Date().toLocaleDateString('sv-SE');
-  await openAppLink(device, screen, `ledger://transactions?date=${day}`, screen.getByText(`${day} 支出`).first());
-  await expect(screen.getByText(`${day} 支出`).first()).toBeVisible({ timeout: 15_000 });
-  await expect(screen.getByTestId('widget-day-page')).toBeAttached({ timeout: 20_000 });
+  await openAppLink(device, screen, `ledger://transactions?date=${day}`, screen.getByTestId('day-sheet-title'));
+  // One page of rows: no pager, and the total comes from the full-day summary.
+  await expect(screen.getByTestId('day-sheet-total')).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByTestId('widget-day-page')).toHaveCount(0);
   await rows(screen).first().tap();
   await expect(detailTitle(screen)).toBeVisible({ timeout: 10_000 });
   await expect(screen.getByTestId('transaction-edit')).toHaveCount(0);
   await backButton(screen).tap();
-  await screen.getByRole('button', '完成').first().tap();
+  await screen.getByTestId('day-sheet-close').tap();
 
   await openTransactions(screen);
   await expect(row).toBeVisible({ timeout: 15_000 });

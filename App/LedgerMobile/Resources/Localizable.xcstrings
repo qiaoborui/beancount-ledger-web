@@ -425,6 +425,22 @@
         }
       }
     },
+    "%@ · %lld 天" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld 天"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld days"
+          }
+        }
+      }
+    },
     "%@ · %lld 条候选交易" : {
       "localizations" : {
         "en" : {
@@ -441,6 +457,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · %lld runs"
+          }
+        }
+      }
+    },
+    "%@ · %lld 笔" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld 笔"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld entries"
+          }
+        }
+      }
+    },
+    "%@ · %lld 笔支出" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld 笔支出"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld expenses"
           }
         }
       }
@@ -478,6 +526,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · archive kept"
+          }
+        }
+      }
+    },
+    "%@ · 无支出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · No spending"
           }
         }
       }
@@ -678,6 +736,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adjustment and assertion written for %@!"
+          }
+        }
+      }
+    },
+    "%@ 年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
           }
         }
       }
@@ -1009,6 +1077,16 @@
         }
       }
     },
+    "%@起" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@"
+          }
+        }
+      }
+    },
     "%@（将新建）" : {
       "localizations" : {
         "en" : {
@@ -1067,6 +1145,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, currently %@"
+          }
+        }
+      }
+    },
+    "%@，支出 %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@，支出 %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, spent %2$@"
           }
         }
       }
@@ -1480,6 +1574,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld mo"
+          }
+        }
+      }
+    },
+    "%lld 月 – %lld 月" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld 月 – %2$lld 月"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Months %1$lld–%2$lld"
           }
         }
       }
@@ -3213,6 +3323,16 @@
         }
       }
     },
+    "上月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last month"
+          }
+        }
+      }
+    },
     "上次保存失败" : {
       "localizations" : {
         "en" : {
@@ -3579,6 +3699,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Level with the average"
+          }
+        }
+      }
+    },
+    "与日均持平" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same as the daily average"
           }
         }
       }
@@ -6442,6 +6572,16 @@
         }
       }
     },
+    "全年 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Year %@"
+          }
+        }
+      }
+    },
     "全选" : {
       "localizations" : {
         "en" : {
@@ -7249,6 +7389,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Try Again"
+          }
+        }
+      }
+    },
+    "再选一天作为结束" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick an end day"
           }
         }
       }
@@ -8344,6 +8494,16 @@
         }
       }
     },
+    "前一天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous day"
+          }
+        }
+      }
+    },
     "前天" : {
       "localizations" : {
         "en" : {
@@ -9293,6 +9453,16 @@
         }
       }
     },
+    "只想看这一天？直接按“查看”，开始和结束都是这一天。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just this day? Tap View: it starts and ends on this day."
+          }
+        }
+      }
+    },
     "只检查导入归档，不会再次提交" : {
       "localizations" : {
         "en" : {
@@ -9847,6 +10017,16 @@
         }
       }
     },
+    "后一天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next day"
+          }
+        }
+      }
+    },
     "后台" : {
       "localizations" : {
         "en" : {
@@ -10387,6 +10567,16 @@
         }
       }
     },
+    "回到本月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This month"
+          }
+        }
+      }
+    },
     "回答好了" : {
       "localizations" : {
         "en" : {
@@ -10574,6 +10764,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "At 20:00 the day before each report, you're reminded to import WeChat / Alipay bills. This merges with your own import reminder so you never get both. Notifications never show amounts."
+          }
+        }
+      }
+    },
+    "在流水中打开这一天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Transactions"
           }
         }
       }
@@ -11078,6 +11278,16 @@
         }
       }
     },
+    "多花 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ above"
+          }
+        }
+      }
+    },
     "多选" : {
       "localizations" : {
         "en" : {
@@ -11354,6 +11564,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parents & elders"
+          }
+        }
+      }
+    },
+    "季" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quarter"
           }
         }
       }
@@ -12227,6 +12447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Less"
+          }
+        }
+      }
+    },
+    "少花 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ below"
           }
         }
       }
@@ -17343,6 +17573,16 @@
         }
       }
     },
+    "收入和转账不在这里显示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income and transfers are not shown here"
+          }
+        }
+      }
+    },
     "收入构成" : {
       "localizations" : {
         "en" : {
@@ -18284,6 +18524,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No summary"
+          }
+        }
+      }
+    },
+    "无效的日期范围" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid date range"
           }
         }
       }
@@ -20999,6 +21249,16 @@
         }
       }
     },
+    "本月日均 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily average %@"
+          }
+        }
+      }
+    },
     "本月消费" : {
       "localizations" : {
         "en" : {
@@ -22130,6 +22390,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a channel from the file name and statement structure"
+          }
+        }
+      }
+    },
+    "格内为当月支出 · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly spending · %@"
           }
         }
       }
@@ -24818,6 +25088,16 @@
         }
       }
     },
+    "点选日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a day"
+          }
+        }
+      }
+    },
     "热门商户" : {
       "localizations" : {
         "en" : {
@@ -25882,6 +26162,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "File %lld"
+          }
+        }
+      }
+    },
+    "第 %lld 季度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Q%lld"
           }
         }
       }
@@ -27201,6 +27491,16 @@
         }
       }
     },
+    "至今" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "so far"
+          }
+        }
+      }
+    },
     "至少选一个放钱的地方" : {
       "localizations" : {
         "en" : {
@@ -27287,6 +27587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changes already in the draft are kept; tap Retry to continue."
+          }
+        }
+      }
+    },
+    "草稿，按下前页面不变" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft: nothing changes until you tap View"
           }
         }
       }
@@ -28795,6 +29105,16 @@
         }
       }
     },
+    "读取失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load"
+          }
+        }
+      }
+    },
     "读取已中断，请重试。" : {
       "localizations" : {
         "en" : {
@@ -29841,6 +30161,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ledger Locked"
+          }
+        }
+      }
+    },
+    "账本开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger starts"
           }
         }
       }
@@ -31298,6 +31628,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "These %lld are paid from or into the same account"
+          }
+        }
+      }
+    },
+    "这一天没有花钱" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No spending this day"
           }
         }
       }
