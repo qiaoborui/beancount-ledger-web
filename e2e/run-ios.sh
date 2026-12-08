@@ -60,9 +60,17 @@ echo "Simulator: $device"
 # Start from a fresh boot. A system alert (a permission prompt) that a run left
 # open stays on screen across installs and covers the app in every later test
 # until the simulator restarts.
+# Shutting down returns before the simulator is down, and booting it in
+# between fails, so wait for it; a boot that still fails (CoreSimulator
+# restarting under it) gets one more try.
 if [[ "${E2E_IOS_REBOOT:-1}" != 0 ]] && xcrun simctl list devices | grep -q "$device) (Booted)"; then
-  xcrun simctl shutdown "$device"
+  xcrun simctl shutdown "$device" || true
+  for _ in $(seq 120); do
+    xcrun simctl list devices | grep -q "$device) (Shutdown)" && break
+    sleep 1
+  done
 fi
+xcrun simctl bootstatus "$device" -b >/dev/null || { sleep 10; xcrun simctl bootstatus "$device" -b >/dev/null; }
 bash "$repo_root/.github/scripts/slim-simulator.sh" "$device"
 xcrun simctl bootstatus "$device" -b >/dev/null
 
