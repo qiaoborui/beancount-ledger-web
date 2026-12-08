@@ -219,8 +219,11 @@ final class LedgerSession: ObservableObject {
     /// True while AI 开账's sheet is up. Its 确认创建 hands the fresh ledger to
     /// the assistant, which can only be covered in once this sheet is gone.
     @Published var aiOnboardingOnScreen = false
-    /// The overview's blocks in display order; one list per device, like the tabs.
-    @Published private(set) var overviewSections = OverviewSection.defaultSections
+    /// The overview's blocks in display order, built-in sections and pinned
+    /// artifacts; one list per device, like the tabs.
+    @Published private(set) var overviewEntries = OverviewEntry.defaultEntries
+    /// The built-in sections the overview shows, in order.
+    var overviewSections: [OverviewSection] { overviewEntries.compactMap(\.section) }
     @Published private(set) var selectedRange: LedgerDateRange {
         didSet { if selectedRange != oldValue { resetLocalTransactionWindow() } }
     }
@@ -653,7 +656,7 @@ final class LedgerSession: ObservableObject {
             defaults.set("library", forKey: Self.storageModeKey)
         }
         compactTabDestinations = Self.storedCompactTabs(in: defaults)
-        overviewSections = Self.storedOverviewSections(in: defaults)
+        overviewEntries = OverviewEntry.stored(defaults.stringArray(forKey: Self.overviewSectionsKey))
         let normalized = try? ServerConfiguration.normalize(stored)
         serverInput = stored
         location = localOnly ? nil : normalized.map(LedgerLocation.remote)
@@ -3775,18 +3778,15 @@ final class LedgerSession: ObservableObject {
         return LedgerDestination.migratedCompactTabs(rawValues.compactMap(LedgerDestination.init(rawValue:)))
     }
 
+    /// Shows these built-in sections and no pinned artifacts.
     func setOverviewSections(_ sections: [OverviewSection]) {
-        let normalized = OverviewSection.normalized(sections)
-        overviewSections = normalized
-        defaults.set(normalized.map(\.rawValue), forKey: Self.overviewSectionsKey)
+        setOverviewEntries(OverviewSection.normalized(sections).map(OverviewEntry.section))
     }
 
-    /// Raw values a later build no longer knows are dropped rather than failing the list.
-    private static func storedOverviewSections(in defaults: UserDefaults) -> [OverviewSection] {
-        guard let rawValues = defaults.stringArray(forKey: overviewSectionsKey) else {
-            return OverviewSection.defaultSections
-        }
-        return OverviewSection.normalized(rawValues.compactMap(OverviewSection.init(rawValue:)))
+    func setOverviewEntries(_ entries: [OverviewEntry]) {
+        let normalized = OverviewEntry.normalized(entries)
+        overviewEntries = normalized
+        defaults.set(normalized.map(\.rawValue), forKey: Self.overviewSectionsKey)
     }
 
     @Published private(set) var sharedImportRevision = 0

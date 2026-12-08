@@ -25,6 +25,9 @@ struct LedgerAgentArtifactSpec: Equatable, Sendable {
     /// back exactly what it wrote: the JSON of an `artifact` fence, or the
     /// header line and HTML of an `artifact-html` one.
     var json: String
+    /// Whether blocks query the ledger as the page is drawn, so the numbers
+    /// stay current; see `LedgerAgentLiveVisual`.
+    var isLive: Bool = false
 
     var isHTML: Bool { html != nil }
 
@@ -37,7 +40,12 @@ struct LedgerAgentArtifactSpec: Equatable, Sendable {
             self = page
             return
         }
-        guard let visual = LedgerAgentVisual(json: trimmed, logging: logging) else { return nil }
+        let isLive = LedgerAgentLiveVisual.isLive(object)
+        // A live block has no numbers until its query runs, so a page of
+        // only live blocks decodes to nothing yet.
+        guard let visual = LedgerAgentVisual(json: trimmed, logging: logging && !isLive)
+                ?? (isLive ? LedgerAgentVisual(title: Self.text(object["title"]), blocks: []) : nil) else { return nil }
+        self.isLive = isLive
         let title = Self.text(object["title"]) ?? visual.title ?? String(localized: "未命名产物")
         self.title = title
         self.summary = Self.text(object["summary"])

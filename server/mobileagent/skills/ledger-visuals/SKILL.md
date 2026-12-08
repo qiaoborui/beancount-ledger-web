@@ -124,3 +124,21 @@ table 的列可写 {"title":"变化","signed":true}：正数显示 + 并标绿�
 ## 高级 HTML 产物
 
 原生组件实在做不到时（计算器、模拟器、自定义交互或图形），可以写 artifact-html 代码块，在没有网络的沙盒里运行，只能只读查询账本。写之前读附带文件：`load_skill(name="ledger-visuals", file="html.md")`。
+
+## 实时产物：跟随 App 的时间范围
+
+产物（artifact）里的 chart、stats、ranking、treemap、heatmap、table 可以写 query 代替数据，App 每次显示时重新查询。用户没指定固定时间段时优先这样做：查询里用 {start}、{end}（App 顶部选的时间范围，{end} 不含当天）、{prev_start}、{prev_end}（上一个同样长的时间段）、{today}，它们展开成带引号的日期；文字里的 {period} 显示成时间范围的名字。这样的产物可以放到首页，用户切换月份时一起变。
+
+- chart：x 标签列，y 数值列（字符串，或 [{"column":"total","name":"支出","kind":"line","dashed":true}]），by 按某列拆成多个系列（配合 "stacked":true 或 "stacked":"percent"）。按月份的标签自动从早到晚排，显示成「11月」。
+- ranking / treemap：label、value。账户路径显示成最后一段，点一下打开账户。
+- heatmap：date、value（"scale":"diverging" 时保留正负）。
+- table：columns 按顺序给结果列起标题，不写就用列名。
+- stats：每项写 query 取一个数，compare 写同一条查询的上期版本，App 算出 delta；收入加 "negate":true。
+- 全部为负的数值（收入）自动取正。查询失败的块会显示成一条提示，其余照常显示。
+
+```artifact
+{"id":"category-trend","title":"分类支出对比","summary":"本期和上期各分类支出，跟随 App 的时间范围","subtitle":"{period}","unit":"元","blocks":[
+ {"type":"chart","kind":"bar","stacked":true,"title":"本期和上期","query":"SELECT month, account, sum(value) AS total FROM postings WHERE account LIKE 'Expenses:%' AND date >= {prev_start} AND date < {end} GROUP BY month, account","x":"month","by":"account","y":"total"},
+ {"type":"heatmap","variant":"month","title":"{period}每天支出","query":"SELECT date, sum(value) AS total FROM postings WHERE account LIKE 'Expenses:%' AND date >= {start} AND date < {end} GROUP BY date","date":"date","value":"total"},
+ {"type":"table","variant":"compact","title":"大额支出","columns":["日期","商户","金额"],"query":"SELECT date, payee, value FROM postings WHERE account LIKE 'Expenses:%' AND date >= {start} AND date < {end} AND value > 500 ORDER BY value DESC LIMIT 10"}]}
+```

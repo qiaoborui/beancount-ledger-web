@@ -631,6 +631,9 @@ func runTurnIn(ctx context.Context, cancel context.CancelFunc, network *turnHTTP
 		}
 		// Artifacts came after the settings, so they append after them too.
 		if shelf := openArtifacts(request.RuntimeRoot); shelf != nil {
+			if appSettings != nil {
+				appSettings.artifactExists = shelf.exists
+			}
 			for _, tool := range shelf.tools() {
 				tools = append(tools, tool)
 				allowed[tool.Name()] = true

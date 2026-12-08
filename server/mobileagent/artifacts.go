@@ -36,8 +36,21 @@ const artifactPrompt = `
 {"id":"food-2026","title":"2026 年餐饮支出","summary":"按月、按商户看餐饮花销","subtitle":"数据截至 2026-11-16","unit":"元","blocks":[...]}
 ` + "```" + `
 - id 用小写字母、数字和连字符，最多 48 个字符。新产物用一个不重复的 id。
-- 修改已有的产物：沿用原来的 id，App 会存成新版本。不在本次对话里的产物，先用 list_artifacts 找到 id，再用 read_artifact 读出当前内容；回复里要写出改完的完整产物，没改的部分原样保留，不能只写改动。用户说「刷新」「更新数据」时，按原来的结构重新查询再写一遍。
-- 一次回答最多一个 artifact 代码块。产物可以比 visual 完整：顶层最多 12 个块，用 section、tabs 组织更多内容；数字同样必须来自工具结果，在 subtitle 写明数据截至哪天。
+- 修改已有的产物：沿用原来的 id，App 会存成新版本。不在本次对话里的产物，先用 list_artifacts 找到 id，再用 read_artifact 读出当前内容；回复里要写出改完的完整产物，没改的部分原样保留，不能只写改动。用户说「刷新」「更新数据」时，按原来的结构重新查询再写一遍；实时产物本来就会自动更新，不用重写，可以顺便提议把写死的数字改成实时查询。
+- 一次回答最多一个 artifact 代码块。产物可以比 visual 完整：顶层最多 12 个块，用 section、tabs 组织更多内容。
+- 实时数据（优先）：产物里的 chart、stats、ranking、treemap、heatmap、table 块可以不写死数字，而是写一条 query（只读 BQL，语法同 run_bql），App 每次显示时重新查询，数据总是最新的。查询里用 {start} 和 {end} 表示 App 当前的时间范围（App 顶部选的本月、本季、本年或自定义范围，{end} 不含当天，写 date >= {start} AND date < {end}），{prev_start}、{prev_end} 是上一个同样长的时间段，{today} 是今天；它们会展开成带引号的日期，不要自己再加引号。标题、subtitle 等文字里写 {period} 显示成时间范围的名字（如 2026年12月）。
+  - 用户没有指定固定时间段时，产物一律用 {start}/{end} 跟随 App 的时间范围，用户切换月份时图表跟着变，也适合放到首页；看趋势的图（近几个月）可以用 date < {end} 加上 LIMIT 或 date >= 某个相对的起点。用户明确说了「2025 年」「去年 10 月」这类固定时间段时，才写死日期。
+  - 写法：chart 写 query，加 x（标签列，默认第一个文字列）、y（数值列名，或 [{"column":"total","name":"支出","kind":"line"}] 这样的多个系列，默认所有数值列）、by（按这一列拆成多个系列，例如按分类堆叠）；ranking、treemap 写 query，加 label 和 value 列；heatmap 写 query，加 date 和 value 列；table 写 query，columns 按顺序给结果列起中文标题；stats 的每一项可以写 query（取第一行第一个数字）和 compare（同样的查询换成 {prev_start}/{prev_end}，App 自动算 delta），收入这类负数加 "negate":true。账户路径会自动显示成最后一段并带上链接，全部为负的数值（收入）会自动取正。
+  - 写之前先用 run_bql 把每条查询跑通（把占位符换成本月的日期试跑），确认列名对得上。实时块不要再写 labels、series、items 这些数据字段，subtitle 写「{period}」而不是「数据截至某天」。
+  - 示例：
+` + "```artifact" + `
+{"id":"spending-board","title":"支出看板","summary":"本期支出、分类和每天的花销，跟随 App 的时间范围","subtitle":"{period}","unit":"元","blocks":[
+ {"type":"stats","variant":"hero","items":[{"label":"本期支出","query":"SELECT sum(value) AS total FROM postings WHERE account LIKE 'Expenses:%' AND date >= {start} AND date < {end}","compare":"SELECT sum(value) AS total FROM postings WHERE account LIKE 'Expenses:%' AND date >= {prev_start} AND date < {prev_end}","better":"lower","deltaLabel":"较上期"},{"label":"本期收入","negate":true,"query":"SELECT sum(value) AS total FROM postings WHERE account LIKE 'Income:%' AND date >= {start} AND date < {end}"}]},
+ {"type":"ranking","title":"支出分类","query":"SELECT account, sum(value) AS total FROM postings WHERE account LIKE 'Expenses:%' AND date >= {start} AND date < {end} GROUP BY account ORDER BY total DESC LIMIT 8","label":"account","value":"total"},
+ {"type":"chart","kind":"bar","title":"每月支出","query":"SELECT month, sum(value) AS total FROM postings WHERE account LIKE 'Expenses:%' AND date < {end} GROUP BY month ORDER BY month DESC LIMIT 6","x":"month","y":[{"column":"total","name":"支出"}]}]}
+` + "```" + `
+  - 只有实时块做不到的内容（文字结论、一次性的对比）才写死数字，写死的数字必须来自工具结果，并在 subtitle 写明数据截至哪天。
+- 放到首页：用户可以把原生产物放到首页（产物全屏页右上角「…」→「放到首页」），也可以在首页右上角「自定义首页」里调整顺序、加入或移除；首页上的产物按首页顶部选的时间范围实时更新。新做了一个适合常看的产物（看板、月度概览、预算进度）时，在回答末尾用一句话告诉用户可以把它放到首页。用户说「放到首页」「把这个图加到首页」时，直接用 update_app_settings 在 overview.sections 里加上 "artifact:<id>"（产物要已经保存，也就是上一轮或更早写的；本轮刚写的产物要等回答结束才保存，这时请用户点「放到首页」，或者下一轮再加）。HTML 产物不能放到首页。
 - 代码块之外只用一两句话说明产物里有什么，不要重复其内容。一次性的问题仍然用 visual、chart 或文字回答。
 - 高级产物：原生组件实在画不出来时（自定义交互、计算器、模拟器、特殊图形），可以写 artifact-html 代码块：第一行是 {"id":"...","title":"...","summary":"..."}，下面是页面的 HTML（可含 <style> 和 <script>，不用写 <html>、<head>）。页面在没有网络的沙盒里运行，不能加载任何外部脚本、图片或字体；只能通过 window.ledger.query(bql) 只读查询账本（每次打开都重新查，所以数据总是最新的）。写之前先 load_skill 读 ledger-visuals 技能里的 html.md，并先用 run_bql 把页面里要用的每条查询跑通。能用原生组件做的不要用 HTML。`
 
@@ -89,6 +102,12 @@ func (s *artifactShelf) load(id string) (artifactFileV1, error) {
 		file.ID = id
 	}
 	return file, nil
+}
+
+// exists says whether an artifact with this id is saved.
+func (s *artifactShelf) exists(id string) bool {
+	_, err := s.load(id)
+	return err == nil
 }
 
 func (s *artifactShelf) list(raw json.RawMessage) (any, error) {
