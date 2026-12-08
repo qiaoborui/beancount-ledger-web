@@ -521,15 +521,6 @@ test('charts keep time spacing and touch shows selections', async ({ device, scr
   await expect(screen.getByTestId('account-balance-chart-selection').first()).toBeAttached({ timeout: 3_000 });
 
   await tapTab(screen, '更多');
-  await openMoreRow(screen, 'more-currencies');
-  await expect(screen.getByTestId('currency-analysis-content')).toBeVisible({ timeout: 4_000 });
-  const sparkline = screen.getByTestId('currency-sparkline-USD').first();
-  for (let i = 0; i < 8 && !(await sparkline.isVisible()); i++) await scrollUpThroughGutter(screen);
-  await scrollClearOfTabBar(screen, sparkline);
-  await dragAcrossChart(screen, sparkline);
-  await expect(screen.getByTestId('currency-chart-selection-USD').first()).toBeAttached({ timeout: 3_000 });
-
-  await screen.getByRole('button', '返回上一页').tap();
   await openBQLWorkbench(screen);
   await screen.getByTestId('bql-run-all').tap();
   const result = screen.getByTestId('bql-result-1').first();

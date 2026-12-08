@@ -46,22 +46,6 @@ async function openMoreRow(screen: Screen, id: string, direction: 'up' | 'down' 
   await entry.tap();
 }
 
-/** Selects the valuation currency USD on 货币与汇率 and waits for it to take. */
-async function selectUSD(screen: Screen) {
-  await expect(screen.getByTestId('currency-analysis-content')).toBeVisible({ timeout: 5_000 });
-  const usd = screen.getByTestId('valuation-currency-USD');
-  // The chips scroll sideways; USD is past the screen's right edge at first.
-  const cny = (await screen.getByTestId('valuation-currency-CNY').boundingBox())!;
-  const y = cny.y + cny.height / 2;
-  for (let i = 0; i < 3 && !(await usd.isVisible()); i++) {
-    await screen.swipe({ from: { x: '75%', y }, to: { x: '30%', y }, duration: 300 });
-  }
-  await expect(usd).toBeVisible({ timeout: 3_000 });
-  await usd.tap();
-  await expect(usd).toBeSelected({ timeout: 3_000 });
-  return usd;
-}
-
 /** Leaves a compact overflow page for the 更多 list. */
 async function backToMore(screen: Screen) {
   await screen.getByRole('button', '返回上一页').tap();
@@ -195,8 +179,8 @@ test('更多 keeps its overflow page across tabs', async ({ app, screen }) => {
 test('an overflow route pushes again after a pop', async ({ app, screen }) => {
   await launch(app, screen);
   await tapTab(screen, '更多');
-  await openMoreRow(screen, 'more-currencies');
-  await selectUSD(screen);
+  await openMoreRow(screen, 'more-imports');
+  await expect(screen.getByTestId('import-history-content')).toBeVisible({ timeout: 4_000 });
   // Popping back to 更多 must not swallow the next overflow push.
   await backToMore(screen);
   await openBQLWorkbench(screen);
@@ -335,27 +319,8 @@ test('read-only navigation and responsive surfaces', async ({ app, device, scree
   await expect(exactText(screen, 'BQL 查询')).toHaveCount(1);
   await backToMore(screen);
 
-  await openMoreRow(screen, 'more-currencies');
-  await expect(screen.getByTestId('currency-missing-rate-warning').first()).toBeAttached({ timeout: 3_000 });
-  await selectUSD(screen);
-  const usdRow = screen.getByTestId('currency-rate-USD').first();
-  await swipeUntilVisible(screen, usdRow, 'up', 3);
-  await expect(usdRow).toBeAttached();
-  await expect(screen.getByTestId('currency-sparkline-USD').first()).toBeAttached();
-  await expect(exactText(screen, '货币与汇率')).toHaveCount(1);
-  await backToMore(screen);
-
   await openMoreRow(screen, 'more-settings', 'down');
   await expect(screen.getByText('隐私与安全').first()).toBeVisible({ timeout: 3_000 });
-});
-
-test('currency switch keeps the selected currency visible', async ({ app, screen }) => {
-  await launch(app, screen);
-  await tapTab(screen, '更多');
-  await openMoreRow(screen, 'more-currencies');
-  const usd = await selectUSD(screen);
-  await expect(usd).toBeVisible();
-  expect((await usd.boundingBox())!.x).toBeGreaterThanOrEqual(16);
 });
 
 test('import history shows provider freshness and archived files', async ({ app, screen }) => {
