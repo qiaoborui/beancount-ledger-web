@@ -13,6 +13,7 @@
 #   E2E_IOS_CACHE   Xcode's build state, kept between runs; default one
 #                   directory per checkout under ~/Library/Caches/ledger-e2e
 #   SIMSLIM=0       leave the simulator stock instead of slimming it
+#   E2E_IOS_REBOOT=0  keep a booted simulator running instead of restarting it
 #
 # The app links the LedgerCore, Beancount runtime and Linux frameworks from
 # server/.build; build them first with the scripts the error message names.
@@ -56,6 +57,12 @@ print(best[1])
 fi
 echo "Simulator: $device"
 # Switch off the background services the app never needs (no-op without simslim).
+# Start from a fresh boot. A system alert (a permission prompt) that a run left
+# open stays on screen across installs and covers the app in every later test
+# until the simulator restarts.
+if [[ "${E2E_IOS_REBOOT:-1}" != 0 ]] && xcrun simctl list devices | grep -q "$device) (Booted)"; then
+  xcrun simctl shutdown "$device"
+fi
 bash "$repo_root/.github/scripts/slim-simulator.sh" "$device"
 xcrun simctl bootstatus "$device" -b >/dev/null
 
