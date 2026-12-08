@@ -15,6 +15,7 @@ fix:
 #   make install-dev              this checkout, uncommitted edits included
 #   make install-dev PR=748       a pull request, built in a separate worktree
 #   make install-dev REF=origin/main
-# Optional: DEVICE=<name|UDID>, WAIT=<seconds to wait for a locked phone>, LAUNCH=0.
+# Optional: DEVICE=<name|UDID>, WAIT=<seconds to wait for a locked phone>, LAUNCH=0,
+#   PROBE=1 (log dropped frames to the app's Library/Caches/motion-probe.log).
 install-dev:
 	@bash scripts/dev-install-ios.sh $(if $(PR),$(PR),$(REF))

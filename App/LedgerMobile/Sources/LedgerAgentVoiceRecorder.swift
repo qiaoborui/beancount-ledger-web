@@ -71,13 +71,19 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
     /// This many failed segments in a row and the recognizer is not coming back.
     private static let stalledLimit = 5
 
-    private let engine = AVAudioEngine()
+    /// The engine and the audio session, driven on a queue of their own:
+    /// activating the session and starting or stopping the engine block for
+    /// tens to hundreds of milliseconds, which on the main thread froze the
+    /// page under the finger (a press on the field starts a recording).
+    private let audio = Audio()
     /// What the audio thread appends to, swapped whole at each split.
     private let feed = Feed()
     private var recognizer: SFSpeechRecognizer?
     private var task: SFSpeechRecognitionTask?
     private var heard = LedgerVoiceAccumulator()
     private var generation = 0
+    /// Counts starts, so an opening that a cancel overtook stops there.
+    private var attempt = 0
     private var gotFinal = false
     private var segmentStartedUptime: TimeInterval = 0
     private var lastResultUptime: TimeInterval = 0
@@ -102,8 +108,17 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
 
     /// Begins recording; `failure` says why it could not. A no-op while a
     /// recording is already under way.
-    func start() async {
+    ///
+    /// The recording is `.starting` when this returns, so a `cancel()` or
+    /// `finish()` right after it always applies. Started from a `Task`, the
+    /// phase stayed idle until the task ran: a tap on the field cancelled
+    /// nothing, the recording began anyway behind a composer that thought
+    /// voice was over, and sending then wrote the text from before the tap
+    /// over what had been typed.
+    func start() {
         guard phase == .idle else { return }
+        attempt += 1
+        let attempt = attempt
         phase = .starting
         failure = nil
         notice = nil
@@ -112,44 +127,57 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
         heard.reset()
         stalledSegments = 0
         levels.reset()
+        Task { await open(attempt: attempt) }
+    }
+
+    /// This start is still the one under way: no cancel, finish or newer
+    /// start came while it waited.
+    private func current(_ attempt: Int) -> Bool {
+        attempt == self.attempt && phase == .starting
+    }
+
+    private func open(attempt: Int) async {
         if let denied = await Self.authorize() {
-            fail(denied)
+            if current(attempt) { fail(denied) }
             return
         }
         // The user let go or cancelled while the permission sheet was up.
-        guard phase == .starting else { return }
+        guard current(attempt) else { return }
         guard let recognizer = Self.recognizer(), recognizer.isAvailable else {
             fail(.unavailable)
             return
         }
         do {
-            try begin(recognizer: recognizer)
-            phase = .recording
+            try await audio.open(tap: Self.tapBlock(Tap(feed: feed, levels: levels)))
         } catch {
-            teardown()
-            fail(.engine)
+            // A cancel while opening has already torn down.
+            if current(attempt) {
+                audio.close()
+                teardown()
+                fail(.engine)
+            }
+            return
         }
+        // Let go or cancelled while the microphone was opening.
+        guard current(attempt) else {
+            // The teardown's deactivation ran while the engine was still
+            // running and did not take: ask again once it has stopped.
+            audio.close()
+            audio.deactivate()
+            return
+        }
+        begin(recognizer: recognizer)
+        phase = .recording
     }
 
-    private func begin(recognizer: SFSpeechRecognizer) throws {
-        let audio = AVAudioSession.sharedInstance()
-        // Not .measurement: that switches off the input's gain control, which
-        // leaves speech too quiet for the waveform to move.
-        try audio.setCategory(.record, mode: .default, options: [.duckOthers])
-        try audio.setActive(true, options: .notifyOthersOnDeactivation)
+    /// The microphone is open: listen.
+    private func begin(recognizer: SFSpeechRecognizer) {
         self.recognizer = recognizer
-
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0 else { throw CocoaError(.featureUnsupported) }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format,
-                         block: Self.tapBlock(Tap(feed: feed, levels: levels)))
         startSegment()
-        engine.prepare()
-        try engine.start()
         startedUptime = ProcessInfo.processInfo.systemUptime
         interruption = NotificationCenter.default.addObserver(
-            forName: AVAudioSession.interruptionNotification, object: audio, queue: .main) { [weak self] _ in
+            forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(),
+            queue: .main) { [weak self] _ in
             // A call or Siri took the microphone: keep what was heard.
             Task { @MainActor in _ = await self?.finish() }
         }
@@ -196,8 +224,7 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
         }
         phase = .finishing
         rotation?.cancel()
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        audio.close()
         feed.attach(nil)?.endAudio()
         let deadline = Date().addingTimeInterval(1.2)
         while !gotFinal, Date() < deadline {
@@ -213,10 +240,7 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
     func cancel() {
         guard phase != .idle else { return }
         rotation?.cancel()
-        if phase == .recording || phase == .finishing {
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-        }
+        if phase == .recording || phase == .finishing { audio.close() }
         task?.cancel()
         heard.reset()
         transcript = ""
@@ -234,8 +258,7 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
     /// The recognizer keeps ending segments the moment they start: it is not
     /// coming back, so stop listening and keep what was heard.
     private func giveUp() {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        audio.close()
         heard.finishSegment()
         transcript = heard.transcript
         notice = nil
@@ -252,7 +275,7 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
         task = nil
         recognizer = nil
         feed.attach(nil)?.endAudio()
-        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        audio.deactivate()
         phase = .idle
     }
 
@@ -372,6 +395,56 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
         }
     }
 
+    /// The engine and the session, touched only on `queue`. One serial
+    /// queue, so a close asked for before the next open runs before it.
+    private final class Audio: @unchecked Sendable {
+        private let engine = AVAudioEngine()
+        private let queue = DispatchQueue(label: "ledger.agent.voice.audio", qos: .userInitiated)
+
+        func open(tap: @escaping AVAudioNodeTapBlock) async throws {
+            try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+                queue.async { [engine] in
+                    do {
+                        let session = AVAudioSession.sharedInstance()
+                        // Not .measurement: that switches off the input's gain
+                        // control, which leaves speech too quiet for the
+                        // waveform to move.
+                        try session.setCategory(.record, mode: .default, options: [.duckOthers])
+                        try session.setActive(true, options: .notifyOthersOnDeactivation)
+                        let input = engine.inputNode
+                        let format = input.outputFormat(forBus: 0)
+                        guard format.sampleRate > 0 else { throw CocoaError(.featureUnsupported) }
+                        input.installTap(onBus: 0, bufferSize: 1024, format: format, block: tap)
+                        engine.prepare()
+                        do {
+                            try engine.start()
+                        } catch {
+                            input.removeTap(onBus: 0)
+                            throw error
+                        }
+                        done.resume()
+                    } catch {
+                        done.resume(throwing: error)
+                    }
+                }
+            }
+        }
+
+        /// Stops the engine and removes the tap; safe when neither is running.
+        func close() {
+            queue.async { [engine] in
+                engine.inputNode.removeTap(onBus: 0)
+                if engine.isRunning { engine.stop() }
+            }
+        }
+
+        func deactivate() {
+            queue.async {
+                try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+            }
+        }
+    }
+
     private nonisolated static func tapBlock(_ tap: Tap) -> AVAudioNodeTapBlock {
         { buffer, _ in tap.handle(buffer) }
     }
@@ -396,6 +469,13 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
 
     /// Asks for what is missing, one permission at a time; nil when both are
     /// granted.
+    /// Speech recognition and the microphone are both allowed already, so
+    /// starting asks nothing of the user.
+    static var isAuthorized: Bool {
+        SFSpeechRecognizer.authorizationStatus() == .authorized
+            && AVAudioApplication.shared.recordPermission == .granted
+    }
+
     private nonisolated static func authorize() async -> Failure? {
         var speech = SFSpeechRecognizer.authorizationStatus()
         if speech == .notDetermined { speech = await requestSpeech() }

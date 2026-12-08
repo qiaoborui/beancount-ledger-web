@@ -204,3 +204,27 @@ final class LedgerAgentVoiceTests: XCTestCase {
         XCTAssertEqual(LedgerVoiceTranscript.clock(-4), "0:00")
     }
 }
+
+#if os(iOS)
+/// The recorder's start and cancel, without the microphone.
+@MainActor
+final class LedgerAgentVoiceRecorderTests: XCTestCase {
+    /// A tap on the field starts a recording on touch-down and cancels it on
+    /// lift, often before any task has run. The cancel must still apply: a
+    /// recording that began behind the composer's back once replaced typed
+    /// text with the field's earlier contents when it was sent.
+    func testCancelRightAfterStartStopsTheRecording() async throws {
+        let recorder = LedgerAgentVoiceRecorder()
+        recorder.start()
+        XCTAssertEqual(recorder.phase, .starting)
+
+        recorder.cancel()
+        XCTAssertEqual(recorder.phase, .idle)
+
+        // The opening that was under way gives up instead of recording.
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(recorder.phase, .idle)
+        XCTAssertFalse(recorder.isActive)
+    }
+}
+#endif

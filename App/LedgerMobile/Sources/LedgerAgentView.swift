@@ -235,6 +235,10 @@ private struct LedgerAgentChatScreen: View {
     /// The field's text before dictation began; the transcript is joined to
     /// it, so cancelling gives it back untouched.
     @State private var voiceBase = ""
+    /// A finger on the resting field, which a long enough hold turns into a
+    /// recording.
+    @State private var fieldPress: FieldPress?
+    @GestureState private var fieldTouching = false
     /// The question being edited in the composer, and what the composer held
     /// before, given back when the edit is cancelled.
     @State private var editing: UUID?
@@ -1417,6 +1421,14 @@ private struct LedgerAgentChatScreen: View {
                 .overlay(alignment: .bottomLeading) { attachMenu }
                 .overlay(alignment: .bottomTrailing) { sendButton }
                 .padding(EdgeInsets(top: 5, leading: 5, bottom: 5, trailing: 5))
+                .overlay {
+                    if voiceMode == .fieldHold, voice.isActive {
+                        LedgerVoiceFieldHold(recorder: voice)
+                            .clipShape(RoundedRectangle(cornerRadius: Self.dockHeight / 2, style: .continuous))
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeOut(duration: 0.15), value: voiceMode == .fieldHold && voice.isActive)
                 .modifier(LedgerAgentDock())
                 .overlay(alignment: .top) {
                     // Over the dock rather than in the stack, so it does not move
@@ -1457,7 +1469,12 @@ private struct LedgerAgentChatScreen: View {
         .onAppear { if draft.isEmpty { draft = sessions.unsentText(for: conversation.id) } }
         .onChange(of: draft) { old, new in composerChanged(old: old, new: new) }
         .onChange(of: voice.transcript) { _, text in
-            if voice.isActive { draft = LedgerVoiceTranscript.merged(base: voiceBase, transcript: text) }
+            // Held from the field, the words wait under the hold bar until
+            // the finger lifts, so the dock does not grow beneath it.
+            // Only a recording shown in the dock or the pill writes into the
+            // field: one the composer does not know about must never
+            // replace what is being typed.
+            if voice.isActive, voiceMode == .dock || voiceMode == .hold { draft = LedgerVoiceTranscript.merged(base: voiceBase, transcript: text) }
         }
         .onChange(of: voice.phase) { _, phase in voicePhaseChanged(phase) }
         // A recording does not outlive the screen it was made on: leaving the
@@ -1495,6 +1512,19 @@ private struct LedgerAgentChatScreen: View {
                 return .handled
             }
             .padding(.vertical, 11)
+            // At rest the field answers a tap by taking the focus and a hold
+            // by recording until the finger lifts. Once focused it is left to
+            // the system, whose own hold moves the cursor.
+            .overlay {
+                if !composerFocused {
+                    Color.clear.contentShape(Rectangle())
+                        .gesture(fieldPressGesture)
+                        .accessibilityHidden(true)
+                }
+            }
+            .onChange(of: fieldTouching) { _, touching in
+                if touching { fieldPressBegan() } else { fieldPressEnded() }
+            }
             .accessibilityIdentifier("ledger-agent-input")
     }
 
@@ -1648,6 +1678,76 @@ private struct LedgerAgentChatScreen: View {
         case pressing
         case dock
         case hold
+        /// A finger is on the resting field: the microphone is already open,
+        /// out of sight, so a hold loses no first word; lifting soon is a tap
+        /// and drops what was heard.
+        case fieldPressing
+        /// Held from the field rather than the microphone button.
+        case fieldHold
+    }
+
+    private struct FieldPress {
+        let id = UUID()
+        /// The finger travelled before the hold began: a swipe, not a press.
+        var moved = false
+        /// The hold began, so lifting is not a tap.
+        var held = false
+    }
+
+    /// How long the field must stay down to be a hold rather than a tap. The
+    /// recording began on touch-down; this is when it shows and is felt.
+    private static let fieldHoldDelay: Duration = .milliseconds(200)
+
+    private var fieldPressGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($fieldTouching) { _, touching, _ in touching = true }
+            .onChanged { value in
+                guard fieldPress?.held == false else { return }
+                if hypot(value.translation.width, value.translation.height) > 10, fieldPress?.moved == false {
+                    fieldPress?.moved = true
+                    // A swipe across the field: drop the early recording.
+                    if voiceMode == .fieldPressing { cancelVoice() }
+                }
+            }
+    }
+
+    private func fieldPressBegan() {
+        let press = FieldPress()
+        fieldPress = press
+        // Open the microphone at once, unless that would ask for a
+        // permission: a tap on the field must never raise the system's sheet.
+        let early = LedgerAgentVoiceRecorder.isAuthorized
+        if early { startVoice(mode: .fieldPressing) }
+        Task {
+            try? await Task.sleep(for: Self.fieldHoldDelay)
+            guard fieldPress?.id == press.id, fieldPress?.moved == false else { return }
+            if early {
+                guard voiceMode == .fieldPressing, voice.isActive else { return }
+                fieldPress?.held = true
+                voiceMode = .fieldHold
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            } else {
+                guard !voice.isActive, !conversation.isRunning, !sessions.busyElsewhere else { return }
+                fieldPress?.held = true
+                startVoice(mode: .fieldHold)
+            }
+        }
+    }
+
+    /// The finger lifted, or the system took the touch away.
+    private func fieldPressEnded() {
+        guard let press = fieldPress else { return }
+        fieldPress = nil
+        if voiceMode == .fieldHold {
+            Task { await commitVoice() }
+            return
+        }
+        if voiceMode == .fieldPressing {
+            // A tap: nothing was meant to be recorded, nor to fail.
+            cancelVoice()
+            voice.dismissFailure()
+        }
+        if !press.held, !press.moved { composerFocused = true }
     }
 
     /// The recording bar is in the dock.
@@ -1694,7 +1794,7 @@ private struct LedgerAgentChatScreen: View {
         switch voiceMode {
         case .hold: Task { await commitVoice() }
         case .pressing: voiceMode = .dock
-        case .idle, .dock: break
+        case .idle, .dock, .fieldPressing, .fieldHold: break
         }
     }
 
@@ -1703,8 +1803,14 @@ private struct LedgerAgentChatScreen: View {
         voiceMode = mode
         voiceBase = draft
         composerFocused = false
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        Task { await voice.start() }
+        // A hold on the field has nothing under the finger to show it took,
+        // so it lands harder than the button's tap.
+        switch mode {
+        case .fieldPressing: break // felt only once it becomes a hold
+        case .fieldHold: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+        voice.start()
     }
 
     private func voicePhaseChanged(_ phase: LedgerAgentVoiceRecorder.Phase) {
@@ -1716,6 +1822,10 @@ private struct LedgerAgentChatScreen: View {
             // The permission sheet took the finger away before it was
             // released: nobody is holding any more, so the recording stays.
             if voiceMode == .hold, voicePress == nil { voiceMode = .dock }
+            if voiceMode == .fieldHold, fieldPress == nil {
+                voiceMode = .dock
+                draft = LedgerVoiceTranscript.merged(base: voiceBase, transcript: voice.transcript)
+            }
         case .starting, .finishing:
             break
         }
@@ -1725,6 +1835,11 @@ private struct LedgerAgentChatScreen: View {
     /// already there.
     private func commitVoice() async {
         guard voice.isActive else { return }
+        // A recording the composer never showed has no say over the field.
+        guard voiceMode != .idle else {
+            voice.cancel()
+            return
+        }
         let text = await voice.finish()
         draft = LedgerVoiceTranscript.merged(base: voiceBase, transcript: text)
         voiceMode = .idle

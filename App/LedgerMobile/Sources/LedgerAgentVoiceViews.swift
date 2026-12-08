@@ -166,4 +166,44 @@ struct LedgerVoicePill: View {
         .accessibilityIdentifier("ledger-agent-voice-pill")
     }
 }
+/// What the dock shows while the field itself is held down: a stop circle
+/// where the attach button sits, 松开以停止, the waveform, and the send
+/// circle dimmed, since letting go puts the words in the field rather than
+/// sending them. It lies over the whole dock and takes no touches, so the
+/// finger that is holding keeps talking to the field underneath.
+struct LedgerVoiceFieldHold: View {
+    @ObservedObject var recorder: LedgerAgentVoiceRecorder
+
+    var body: some View {
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Color.white)
+                .frame(width: 13, height: 13)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(Color(uiColor: .systemBlue)))
+            Text("松开以停止")
+                .balancedFont(size: 15)
+                .foregroundStyle(LedgerAgentPalette.secondary)
+                .lineLimit(1)
+                .layoutPriority(1)
+            LedgerVoiceStrip(levels: recorder.levels, height: 22, barWidth: 3, pitch: 5)
+                .frame(maxWidth: 120)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.15)],
+                                     startPoint: .leading, endPoint: .trailing))
+            Image(systemName: "arrow.up")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(LedgerAgentPalette.meta)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(LedgerAgentPalette.well))
+        }
+        .padding(5)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(LedgerAgentPalette.page)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("正在录音，松开后文字放进输入框")
+        .accessibilityIdentifier("ledger-agent-voice-field-hold")
+    }
+}
 #endif

@@ -113,7 +113,10 @@ extension LedgerBackgroundAppDelegate {
 /// The camera behind 拍照 in the assistant's attach menu, which is only
 /// offered where `isAvailable` is true.
 struct LedgerCameraPicker: UIViewControllerRepresentable {
-    static var isAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+    /// Asked once: the check loads the camera stack and took tens of
+    /// milliseconds each time the 账本助手 composer was drawn (its attach menu
+    /// reads it), and whether the device has a camera does not change.
+    static let isAvailable: Bool = UIImagePickerController.isSourceTypeAvailable(.camera)
 
     let onCapture: (Data) -> Void
     @Environment(\.dismiss) private var dismiss
