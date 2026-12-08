@@ -32,7 +32,11 @@ final class LedgerLinuxEngineTests: XCTestCase {
     }
 
     private func run(_ command: String, id: String = UUID().uuidString, timeout: Int = 60, maxOutput: Int = 65536) throws -> [String: Any] {
-        let request: [String: Any] = ["id": id, "workspace": workspace.path, "command": command,
+        try Self.run(command, in: workspace.path, id: id, timeout: timeout, maxOutput: maxOutput)
+    }
+
+    private static func run(_ command: String, in workspace: String, id: String = UUID().uuidString, timeout: Int = 60, maxOutput: Int = 65536) throws -> [String: Any] {
+        let request: [String: Any] = ["id": id, "workspace": workspace, "command": command,
                                       "timeoutSeconds": timeout, "maxOutputBytes": maxOutput]
         let answer = LedgerLinuxMachine.shared.run(String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self))
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(answer.utf8)) as? [String: Any])
@@ -176,11 +180,12 @@ final class LedgerLinuxEngineTests: XCTestCase {
     func testConcurrentRunsAreSerialized() throws {
         let group = DispatchGroup()
         let outputs = LockedStrings()
+        let path = workspace.path
         for i in 0 ..< 4 {
             group.enter()
             DispatchQueue.global().async {
                 defer { group.leave() }
-                if let result = try? self.run("sleep 0.2; echo \(i)") { outputs.append(result["output"] as? String ?? "") }
+                if let result = try? Self.run("sleep 0.2; echo \(i)", in: path) { outputs.append(result["output"] as? String ?? "") }
             }
         }
         XCTAssertEqual(group.wait(timeout: .now() + 60), .success)
@@ -195,7 +200,8 @@ final class LedgerLinuxEngineTests: XCTestCase {
         case "write":
             _ = try run("echo kept > /var/persist-marker && sync")
             // Leave a write in flight when the process dies.
-            DispatchQueue.global().async { _ = try? self.run("while true; do date >> /var/churn; done", timeout: 600) }
+            let path = workspace.path
+            DispatchQueue.global().async { _ = try? Self.run("while true; do date >> /var/churn; done", in: path, timeout: 600) }
             Thread.sleep(forTimeInterval: 2)
             exit(0)
         case "check":
