@@ -26,7 +26,8 @@ final class LedgerBuiltinAttestation {
     }
 
     /// Attests a new key and keeps the grant, unless there is one already.
-    /// Failures are silent: the next launch tries again.
+    /// Failures are silent: the next time the App comes to the front, or the
+    /// allowance is read, tries again.
     func prepare(session: URLSession = .shared) async {
         guard grant == nil, !running, DCAppAttestService.shared.isSupported,
               let relay = LedgerBuiltinModel.relayURL else { return }
