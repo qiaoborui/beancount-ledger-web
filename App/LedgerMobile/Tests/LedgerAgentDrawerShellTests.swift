@@ -118,8 +118,8 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
     }
 
     /// IOS-80: the icon bar is drawn by the tabs shell, outside the assistant
-    /// page; the drawer turns the page into a card, and the bar must take the
-    /// card's transform instead of standing still over the drawer.
+    /// page; the drawer slides the page aside, and the bar must take the
+    /// page's transform instead of standing still over the drawer.
     func testTheIconBarTakesTheCardTransformWhileTheDrawerMoves() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
@@ -138,16 +138,14 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
         XCTAssertEqual(bar.transform, .identity)
         controller.setOpen(true, animated: false)
         XCTAssertGreaterThan(bar.transform.tx, 0, "the bar did not move with the page")
-        XCTAssertLessThan(bar.transform.a, 1, "the bar did not take the card's scale")
+        XCTAssertEqual(bar.transform.a, 1, "the page is slid aside, never scaled")
         controller.setOpen(false, animated: false)
         XCTAssertEqual(bar.transform, .identity)
     }
 
-    /// IOS-80 follow-up: the tabs shell hands the page the icon bar's row on
-    /// top of the bottom safe area. The card is the screen, not the page, so
-    /// it is still FlowDown's 20pt inside the *screen's* safe area: taken from
-    /// the page's it was drawn back 64pt too far, ground bare under it.
-    func testTheCardIgnoresTheTabsBarInThePagesSafeArea() throws {
+    /// The page slides aside at full size: the tabs shell's extra bottom
+    /// inset must not shrink or shift it, and it leaves 40pt on screen.
+    func testThePageSlidesAsideAtFullSize() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
         defer { window.isHidden = true }
@@ -167,20 +165,28 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
         controller.didMove(toParent: host)
         spin(0.2)
 
-        let screen = window.safeAreaInsets
-        XCTAssertEqual(controller.view.safeAreaInsets.bottom, screen.bottom + 64,
-                       "the page must still clear the bar")
         controller.setOpen(true, animated: false)
         defer { controller.setOpen(false, animated: false) }
 
-        let height = window.bounds.height
-        let inset = LedgerAgentDrawerController.cardInset
-        let scale = max(0.5, (height - screen.top - screen.bottom - inset * 2) / height)
-        XCTAssertEqual(bar.transform.a, scale, accuracy: 0.001,
-                       "the card took the bar's row for the screen's safe area")
-        let bottom = height / 2 + scale * height / 2 + (screen.top - screen.bottom) / 2
-        XCTAssertEqual(bottom, height - screen.bottom - inset, accuracy: 0.5,
-                       "the card is not 20pt inside the screen's safe area")
+        XCTAssertEqual(bar.transform.a, 1, accuracy: 0.001, "the page was scaled")
+        XCTAssertEqual(bar.transform.ty, 0, accuracy: 0.001, "the page moved up or down")
+        XCTAssertEqual(bar.transform.tx, window.bounds.width - LedgerAgentDrawerController.cardShowing,
+                       accuracy: 0.5, "the page does not leave 40pt on screen")
+    }
+
+    /// The page's corners are the screen's own, read from the device: a
+    /// phone with a home indicator answers with rounded ones.
+    func testThePagesCornersAreTheScreensOwn() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let radius = LedgerAgentDrawerController.displayCornerRadius(of: scene.screen)
+        if window.safeAreaInsets.bottom > 0 {
+            XCTAssertGreaterThan(radius, 30, "a phone with a home indicator has rounded screen corners")
+        }
+        XCTAssertEqual(LedgerAgentDrawerController.displayCornerRadius(of: nil), 0)
     }
 
     /// A view that keeps what it made, to read where SwiftUI laid it out.
