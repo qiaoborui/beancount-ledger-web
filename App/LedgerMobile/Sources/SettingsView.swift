@@ -249,8 +249,8 @@ struct SettingsView: View {
         .ledgerNavigation(String(localized: "设置"), isRoot: isRoot)
         .onAppear { reportSettings = LedgerReportSettings.load() }
         .sheet(isPresented: $overviewSectionsPresented) {
-            OverviewSectionConfigurationView(initialSections: session.overviewSections) { sections in
-                session.setOverviewSections(sections)
+            OverviewSectionConfigurationView(initialEntries: session.overviewEntries) { entries in
+                session.setOverviewEntries(entries)
             }
             .ledgerPrivacyProtectedSheet()
         }
@@ -585,41 +585,48 @@ private struct CompactTabConfigurationView: View {
 /// overview's toolbar and from 设置 › 首页模块; one list per device.
 struct OverviewSectionConfigurationView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var sections: [OverviewSection]
+    @EnvironmentObject private var session: LedgerSession
+    @State private var entries: [OverviewEntry]
+    /// Saved native artifacts, newest first, by id: what can be pinned.
+    @State private var artifacts: [LedgerAgentArtifactRecord] = []
 
-    let onSave: ([OverviewSection]) -> Void
+    let onSave: ([OverviewEntry]) -> Void
 
-    init(initialSections: [OverviewSection], onSave: @escaping ([OverviewSection]) -> Void) {
-        _sections = State(initialValue: OverviewSection.normalized(initialSections))
+    init(initialEntries: [OverviewEntry], onSave: @escaping ([OverviewEntry]) -> Void) {
+        _entries = State(initialValue: OverviewEntry.normalized(initialEntries))
         self.onSave = onSave
     }
 
-    private var hiddenSections: [OverviewSection] {
-        OverviewSection.allCases.filter { !sections.contains($0) }
+    private var hiddenEntries: [OverviewEntry] {
+        let sections = OverviewSection.allCases.map(OverviewEntry.section)
+        let pinnable = artifacts.map { OverviewEntry.artifact($0.id) }
+        return (sections + pinnable).filter { !entries.contains($0) }
     }
+
+    private var shownSections: Int { entries.filter { $0.section != nil }.count }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(sections) { section in
+                    ForEach(entries) { entry in
                         HStack(spacing: 12) {
-                            label(section)
+                            label(entry)
                             Spacer(minLength: 8)
                             Button {
-                                guard sections.count > 1 else { return }
-                                sections.removeAll { $0 == section }
+                                guard entries.count > 1 else { return }
+                                entries.removeAll { $0 == entry }
                             } label: {
                                 Image(systemName: "minus.circle.fill")
                                     .font(.system(size: 17, weight: .medium))
-                                    .foregroundStyle(sections.count > 1 ? BalancedPalette.expense : BalancedPalette.meta)
+                                    .foregroundStyle(entries.count > 1 ? BalancedPalette.expense : BalancedPalette.meta)
                                     .frame(width: 44, height: 44)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .disabled(sections.count <= 1)
-                            .accessibilityLabel("隐藏\(section.title)")
-                            .accessibilityIdentifier("overview-section-remove-\(section.rawValue)")
+                            .disabled(entries.count <= 1)
+                            .accessibilityLabel("隐藏\(title(entry))")
+                            .accessibilityIdentifier("overview-section-remove-\(entry.rawValue)")
                         }
                         .frame(minHeight: 52)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
@@ -627,27 +634,27 @@ struct OverviewSectionConfigurationView: View {
                         .listRowSeparator(.hidden)
                     }
                     .onMove { source, destination in
-                        sections.move(fromOffsets: source, toOffset: destination)
+                        entries.move(fromOffsets: source, toOffset: destination)
                     }
                 } header: {
-                    TerminalSectionLabel(text: String(localized: "已显示 \(sections.count)/\(OverviewSection.allCases.count)"))
+                    TerminalSectionLabel(text: String(localized: "已显示 \(shownSections)/\(OverviewSection.allCases.count)"))
                         .listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 } footer: {
-                    Text("拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。")
+                    Text("拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。让账本助手做的图表和产物也能放到首页，跟着时间范围更新。")
                         .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
 
-                if !hiddenSections.isEmpty {
+                if !hiddenEntries.isEmpty {
                     Section {
-                        ForEach(hiddenSections) { section in
+                        ForEach(hiddenEntries) { entry in
                             Button {
-                                if !sections.contains(section) { sections.append(section) }
+                                if !entries.contains(entry) { entries.append(entry) }
                             } label: {
                                 HStack(spacing: 12) {
-                                    label(section)
+                                    label(entry)
                                     Spacer(minLength: 8)
                                     Image(systemName: "plus.circle.fill")
                                         .font(.system(size: 17, weight: .medium))
@@ -657,7 +664,7 @@ struct OverviewSectionConfigurationView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityIdentifier("overview-section-add-\(section.rawValue)")
+                            .accessibilityIdentifier("overview-section-add-\(entry.rawValue)")
                             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
@@ -668,7 +675,7 @@ struct OverviewSectionConfigurationView: View {
 
                 Section {
                     Button("恢复默认") {
-                        sections = OverviewSection.defaultSections
+                        entries = OverviewEntry.defaultEntries
                     }
                     .balancedFont(size: 15)
                     .foregroundStyle(BalancedPalette.ink)
@@ -690,7 +697,7 @@ struct OverviewSectionConfigurationView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
-                        onSave(sections)
+                        onSave(entries)
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -700,17 +707,41 @@ struct OverviewSectionConfigurationView: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .task { await loadArtifacts() }
     }
 
-    private func label(_ section: OverviewSection) -> some View {
+    private func loadArtifacts() async {
+        guard let repository = session.localRepository else { return }
+        let records = await repository.workspace.agentArtifacts().compactMap(LedgerAgentArtifactRecord.decode)
+        artifacts = records.filter { record in
+            record.latest.flatMap { LedgerAgentArtifactSpec(json: $0.spec) }.map { !$0.isHTML } ?? false
+        }
+        .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    private func title(_ entry: OverviewEntry) -> String {
+        switch entry {
+        case let .section(section): section.title
+        case let .artifact(id): artifacts.first { $0.id == id }?.title ?? String(localized: "已删除的产物")
+        }
+    }
+
+    private func detail(_ entry: OverviewEntry) -> String {
+        switch entry {
+        case let .section(section): section.detail
+        case let .artifact(id): artifacts.first { $0.id == id }?.summary ?? String(localized: "产物")
+        }
+    }
+
+    private func label(_ entry: OverviewEntry) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: section.systemImage)
+            Image(systemName: entry.section?.systemImage ?? "rectangle.stack")
                 .font(.system(size: 15))
                 .foregroundStyle(BalancedPalette.ink)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                Text(section.title).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                Text(section.detail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                Text(title(entry)).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                Text(detail(entry)).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
             }
         }
         .accessibilityElement(children: .combine)

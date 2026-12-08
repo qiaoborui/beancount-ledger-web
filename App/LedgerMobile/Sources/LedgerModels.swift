@@ -3468,6 +3468,61 @@ enum OverviewSection: String, CaseIterable, Codable, Hashable, Identifiable, Sen
     }
 }
 
+/// One block of the overview: a built-in section, or a saved artifact the
+/// user pinned there. Stored as the section's raw value or `artifact:<id>`.
+enum OverviewEntry: Hashable, Identifiable, Sendable {
+    case section(OverviewSection)
+    case artifact(String)
+
+    static let artifactPrefix = "artifact:"
+    static let defaultEntries: [OverviewEntry] = OverviewSection.defaultSections.map(Self.section)
+
+    init?(rawValue: String) {
+        if rawValue.hasPrefix(Self.artifactPrefix) {
+            let id = String(rawValue.dropFirst(Self.artifactPrefix.count))
+            guard LedgerAgentArtifactSpec.isValidID(id) else { return nil }
+            self = .artifact(id)
+        } else if let section = OverviewSection(rawValue: rawValue) {
+            self = .section(section)
+        } else {
+            return nil
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case let .section(section): section.rawValue
+        case let .artifact(id): Self.artifactPrefix + id
+        }
+    }
+
+    var id: String { rawValue }
+
+    var section: OverviewSection? {
+        if case let .section(section) = self { return section }
+        return nil
+    }
+
+    var artifactID: String? {
+        if case let .artifact(id) = self { return id }
+        return nil
+    }
+
+    /// Keeps order and drops repeats. A list with nothing left is the default
+    /// page, so the overview is never blank by configuration.
+    static func normalized(_ entries: [OverviewEntry]) -> [OverviewEntry] {
+        var seen = Set<OverviewEntry>()
+        let normalized = entries.filter { seen.insert($0).inserted }
+        return normalized.isEmpty ? defaultEntries : normalized
+    }
+
+    /// Stored raw values; ones a later build no longer knows are dropped.
+    static func stored(_ rawValues: [String]?) -> [OverviewEntry] {
+        guard let rawValues else { return defaultEntries }
+        return normalized(rawValues.compactMap(OverviewEntry.init(rawValue:)))
+    }
+}
+
 /// 信用卡待还: cards that owe something or have spending on the current bill,
 /// most owed first (the server's order), with days left until the due date.
 struct OverviewCreditCardSummary: Equatable {

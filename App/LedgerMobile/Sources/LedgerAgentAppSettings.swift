@@ -190,7 +190,7 @@ struct LedgerAgentAppSettingsApply: Equatable, Sendable {
 /// A section's values worked out for the app, before anything is written, so a
 /// value that does not fit fails the whole section instead of half of it.
 enum LedgerAgentAppSettingsPlan {
-    case overview([OverviewSection])
+    case overview([OverviewEntry])
     case tabs([LedgerDestination], LedgerLaunchPage?)
     case valuation(String)
     case reminders(LedgerReminderSettings)
@@ -205,7 +205,7 @@ extension LedgerAgentAppSettings {
         let reminders = LedgerReminderSettings.load(from: defaults)
         let reports = LedgerReportSettings.load(from: defaults)
         return LedgerAgentAppSettings(
-            overview: .init(sections: overviewSections(defaults: defaults).map(\.rawValue)),
+            overview: .init(sections: overviewEntries(defaults: defaults).map(\.rawValue)),
             tabs: .init(tabs: compactTabs(defaults: defaults).map(\.rawValue),
                         launch: LedgerLaunchPage.stored(in: defaults).rawValue),
             valuation: .init(currency: valuationCurrency),
@@ -230,9 +230,8 @@ extension LedgerAgentAppSettings {
                            }))
     }
 
-    static func overviewSections(defaults: UserDefaults = .standard) -> [OverviewSection] {
-        guard let raw = defaults.stringArray(forKey: Keys.overviewSections) else { return OverviewSection.defaultSections }
-        return OverviewSection.normalized(raw.compactMap(OverviewSection.init(rawValue:)))
+    static func overviewEntries(defaults: UserDefaults = .standard) -> [OverviewEntry] {
+        OverviewEntry.stored(defaults.stringArray(forKey: Keys.overviewSections))
     }
 
     static func compactTabs(defaults: UserDefaults = .standard) -> [LedgerDestination] {
@@ -288,18 +287,18 @@ extension LedgerAgentAppSettings {
             guard !overview.sections.isEmpty else {
                 throw LedgerAgentAppSettingsError(String(localized: "首页至少要显示一个分区；要恢复默认就把九个分区都列出来"))
             }
-            var seen = Set<OverviewSection>()
-            var values: [OverviewSection] = []
+            var seen = Set<OverviewEntry>()
+            var values: [OverviewEntry] = []
             for id in overview.sections {
-                guard let value = OverviewSection(rawValue: id) else {
-                    throw LedgerAgentAppSettingsError(String(localized: "首页没有叫 \(id) 的分区；可以填 \(Self.overviewIds)"))
+                guard let value = OverviewEntry(rawValue: id) else {
+                    throw LedgerAgentAppSettingsError(String(localized: "首页没有叫 \(id) 的分区；可以填 \(Self.overviewIds)，或 artifact:<产物 id>"))
                 }
                 guard seen.insert(value).inserted else {
                     throw LedgerAgentAppSettingsError(String(localized: "首页分区 \(id) 出现了两次"))
                 }
                 values.append(value)
             }
-            return .overview(OverviewSection.normalized(values))
+            return .overview(OverviewEntry.normalized(values))
 
         case .tabs:
             let limit = LedgerDestination.compactTabLimit
@@ -470,7 +469,7 @@ extension LedgerAgentAppSettingsHost {
                 do {
                     switch try settings.plan(for: section, in: defaults) {
                     case let .overview(values):
-                        session.setOverviewSections(values)
+                        session.setOverviewEntries(values)
                     case let .tabs(values, launch):
                         session.setCompactTabDestinations(values)
                         launch?.store(in: defaults)

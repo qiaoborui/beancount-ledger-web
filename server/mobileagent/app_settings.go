@@ -197,6 +197,9 @@ var appSettingsNameTitles = map[string]string{
 
 const maxCompactTabs = 3
 
+// overviewArtifactPrefix marks an overview section that is a pinned artifact.
+const overviewArtifactPrefix = "artifact:"
+
 var appClock = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
 // appSettingsPrompt tells the model the App's own settings are editable. It
@@ -205,7 +208,7 @@ const appSettingsPrompt = `
 
 App 设置：
 - 除了账本文件，App 自身的设置也能改：get_app_settings 读取当前值，update_app_settings 修改。它们存在本机，不在账本里，不要用文件工具去找。
-- 用户提出这类要求时直接改，不必先问：说「每天晚上提醒我记账」「提醒改到 22 点、只在工作日」就改 reminders；「首页别显示预算」「首页先看支出分类」改 overview；「底部标签换成…」改 tabs.tabs；「打开 App 直接进账本／先进助手」改 tabs.launch；「周报改到周日发」「月报关掉」改 reports；「用美元看资产」改 valuation。
+- 用户提出这类要求时直接改，不必先问：说「每天晚上提醒我记账」「提醒改到 22 点、只在工作日」就改 reminders；「首页别显示预算」「首页先看支出分类」「把这个产物放到首页」改 overview（overview.sections 里写 artifact:<产物 id> 就能把已保存的产物放到首页，排在哪里由顺序决定）；「底部标签换成…」改 tabs.tabs；「打开 App 直接进账本／先进助手」改 tabs.launch；「周报改到周日发」「月报关掉」改 reports；「用美元看资产」改 valuation。
 - 只改用户说的那一项，用局部更新；拿不准当前值就先 get_app_settings。时间用 24 小时制 HH:MM。星期用 1=周日 … 7=周六。
 - 改完在回答末尾用一句话说改了什么，例如「已把记账提醒改到每天 22:00，只在周一到周五」。App 会在回答下显示一行改动记录，用户可以撤销。
 - 这些设置以外的东西（模型、API Key、隐私锁、通知权限）不能改；用户要改就说明在设置页里改。`
@@ -277,8 +280,12 @@ func validateOverview(overview appOverviewV1) error {
 	}
 	seen := map[string]bool{}
 	for _, section := range overview.Sections {
-		if !contains(appOverviewSections, section) {
-			return fmt.Errorf("overview.sections 里的 %q 不是首页分区；可以填 %s（顺序就是显示顺序，没列出的不显示）",
+		if id, pinned := strings.CutPrefix(section, overviewArtifactPrefix); pinned {
+			if !artifactID.MatchString(id) {
+				return fmt.Errorf("overview.sections 里的 %q 不是有效的产物；写 artifact: 加上 list_artifacts 返回的 id", section)
+			}
+		} else if !contains(appOverviewSections, section) {
+			return fmt.Errorf("overview.sections 里的 %q 不是首页分区；可以填 %s，或 artifact:<产物 id> 把一个产物放到首页（顺序就是显示顺序，没列出的不显示）",
 				section, strings.Join(appOverviewSections, "、"))
 		}
 		if seen[section] {
@@ -511,6 +518,9 @@ type appSettingsSession struct {
 	mu      sync.Mutex
 	current appSettingsV1
 	changed []string
+	// artifactExists says whether a saved artifact has this id, so a pin the
+	// model adds names a real one; nil when the turn has no artifacts.
+	artifactExists func(id string) bool
 }
 
 // openAppSettings takes the snapshot the shell sent. A snapshot this build
@@ -560,6 +570,15 @@ func (s *appSettingsSession) apply(raw json.RawMessage) (string, error) {
 	next := s.current.merge(update).normalized()
 	if err := next.validate(); err != nil {
 		return "", err
+	}
+	for _, section := range next.Overview.Sections {
+		id, pinned := strings.CutPrefix(section, overviewArtifactPrefix)
+		if !pinned || contains(s.current.Overview.Sections, section) {
+			continue
+		}
+		if s.artifactExists == nil || !s.artifactExists(id) {
+			return "", fmt.Errorf("没有 id 为 %q 的产物，不能放到首页；先用 list_artifacts 找到 id。刚在这次回答里写的产物要等回答结束才保存，下一轮再放", id)
+		}
 	}
 	moved := changedSections(s.current, next)
 	if len(moved) == 0 {
@@ -807,8 +826,9 @@ func appSettingsUpdateSchema() map[string]any {
 	enabled := field(boolean, "是否打开")
 	sections := objectParameters(map[string]any{
 		"overview": objectParameters(map[string]any{
-			"sections": map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": appOverviewSections},
-				"description": "首页显示的分区，顺序就是显示顺序；没列出的不显示"},
+			"sections": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
+				"description": "首页显示的分区，顺序就是显示顺序；没列出的不显示。内置分区：" + strings.Join(appOverviewSections, "、") +
+					"；artifact:<产物 id> 把一个已保存的产物放到首页（id 来自 list_artifacts）"},
 		}),
 		"tabs": objectParameters(map[string]any{
 			"tabs": map[string]any{"type": "array", "minItems": 1, "maxItems": maxCompactTabs,

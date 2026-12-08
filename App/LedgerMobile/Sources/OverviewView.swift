@@ -27,7 +27,7 @@ private struct OverviewPage: View, Equatable {
     struct Inputs: Equatable {
         let generation: Int
         let error: String?
-        let sections: [OverviewSection]
+        let entries: [OverviewEntry]
         let isLocal: Bool
         let amountsVisible: Bool
         let range: LedgerDateRange
@@ -38,7 +38,7 @@ private struct OverviewPage: View, Equatable {
         @MainActor init(_ session: LedgerSession) {
             generation = session.overviewGeneration
             error = session.errorMessage
-            sections = session.overviewSections
+            entries = session.overviewEntries
             isLocal = session.isLocal
             amountsVisible = session.amountsVisible
             range = session.selectedRange
@@ -58,8 +58,14 @@ private struct OverviewPage: View, Equatable {
             VStack(alignment: .leading, spacing: 0) {
                 if let error = session.errorMessage { StatusBanner(message: error, onDismiss: session.dismissError).padding(.horizontal, 20).padding(.bottom, 16) }
                 if let ledger = session.ledger {
-                    ForEach(session.overviewSections) { section in
-                        overviewSection(section, ledger: ledger, labels: labels)
+                    ForEach(session.overviewEntries) { entry in
+                        switch entry {
+                        case let .section(section):
+                            overviewSection(section, ledger: ledger, labels: labels)
+                        case let .artifact(id):
+                            OverviewArtifactSection(session: session, id: id, refreshKey: session.liveVisualRefreshKey,
+                                                    amountsVisible: inputs.amountsVisible)
+                        }
                     }
                 } else { EmptyLedgerState(icon: "chart.line.uptrend.xyaxis", title: String(localized: "暂无财务数据"), detail: String(localized: "下拉刷新重新读取账本。")).padding(.horizontal, 20) }
             }.padding(.bottom, 24).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity)
@@ -83,8 +89,8 @@ private struct OverviewPage: View, Equatable {
             }.ledgerPrivacyProtectedSheet()
         }
         .sheet(isPresented: $customizing) {
-            OverviewSectionConfigurationView(initialSections: session.overviewSections) { sections in
-                session.setOverviewSections(sections)
+            OverviewSectionConfigurationView(initialEntries: session.overviewEntries) { entries in
+                session.setOverviewEntries(entries)
             }
             .ledgerPrivacyProtectedSheet()
         }
@@ -946,3 +952,85 @@ private struct OverviewCategorySpending: Identifiable {
 }
 
 private struct OverviewComparisonDetails: Identifiable { var id: String { title }; let title: String; let comparisons: LedgerMetricPeriodComparisons; let currency: String }
+
+/// An artifact the user pinned to the overview: its latest version, drawn
+/// with live data for the page's time range, under its title. The title opens
+/// it full screen, with its versions and 继续修改 in the assistant.
+private struct OverviewArtifactSection: View {
+    /// Read, not observed, as the page reads it.
+    let session: LedgerSession
+    let id: String
+    let refreshKey: String
+    let amountsVisible: Bool
+    @ObservedObject private var shelf = LedgerAgentArtifactShelf.shared
+    @State private var spec: LedgerAgentArtifactSpec?
+    @State private var missing = false
+    @State private var presented = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let spec {
+                Button { presented = true } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(verbatim: spec.title).balancedFont(size: 15, weight: .medium).tracking(-0.12)
+                            .foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 12, weight: .medium)).foregroundStyle(BalancedPalette.meta)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("全屏打开这个产物")
+                .accessibilityIdentifier("overview-artifact-open-\(id)")
+                .padding(EdgeInsets(top: 26, leading: 20, bottom: 10, trailing: 20))
+                LedgerAgentArtifactNativePage(spec: spec, session: session, refreshKey: refreshKey,
+                                              onAsk: { question in session.askAgent(question) })
+                    .padding(.horizontal, 20)
+                    .blur(radius: amountsVisible ? 0 : 10)
+                    .allowsHitTesting(amountsVisible)
+                    .accessibilityHidden(!amountsVisible)
+                    .overlay {
+                        if !amountsVisible {
+                            Text("金额已隐藏").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                        }
+                    }
+            } else if missing {
+                // A pin whose artifact was deleted says so rather than vanish
+                // without a trace; 自定义首页 takes it off.
+                Text("首页上的一个产物已经删除，可以在「自定义首页」里移除。")
+                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .padding(EdgeInsets(top: 20, leading: 20, bottom: 4, trailing: 20))
+            }
+        }
+        .accessibilityIdentifier("overview-artifact-\(id)")
+        .task(id: shelf.revision) { await load() }
+        .fullScreenCover(isPresented: $presented) {
+            if let spec {
+                LedgerAgentArtifactScreen(artifact: spec, onClose: { presented = false },
+                                          onAsk: { question in
+                                              presented = false
+                                              session.askAgent(question)
+                                          },
+                                          onRevise: { spec in
+                                              presented = false
+                                              session.askAgent(String(localized: "我想修改产物「\(spec.title)」（id: \(spec.id)），先问我要改哪里。"))
+                                          })
+                    .ledgerPrivacyProtectedSheet()
+            }
+        }
+    }
+
+    private func load() async {
+        guard let repository = session.localRepository else { return }
+        let data = await repository.workspace.agentArtifact(id: id)
+        guard let data, let record = LedgerAgentArtifactRecord.decode(data), let latest = record.latest,
+              let spec = LedgerAgentArtifactSpec(json: latest.spec), !spec.isHTML else {
+            spec = nil
+            missing = true
+            return
+        }
+        self.spec = spec
+        missing = false
+    }
+}

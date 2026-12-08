@@ -146,6 +146,8 @@ struct LedgerAgentArtifactScreen: View {
     @State private var exporting: LedgerAgentArtifactExport.Format?
     @State private var shared: SharedFile?
     @State private var exportFailed = false
+    /// A native page as last drawn, its live queries filled in, for export.
+    @State private var drawn: LedgerAgentVisual?
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
 
@@ -172,6 +174,14 @@ struct LedgerAgentArtifactScreen: View {
             }
             if let caption = versionCaption {
                 Text(verbatim: caption).balancedFont(size: 12).foregroundStyle(LedgerAgentPalette.meta)
+            }
+            if current.isLive {
+                Label(LedgerAgentLiveVisual.followsPeriod(json: current.json)
+                      ? String(localized: "实时数据 · 跟随时间范围（\(session.selectedRange.displayTitle)）")
+                      : String(localized: "实时数据 · 每次打开重新查询"),
+                      systemImage: "dot.radiowaves.left.and.right")
+                    .balancedFont(size: 12).foregroundStyle(LedgerAgentPalette.meta)
+                    .accessibilityIdentifier("ledger-agent-artifact-live")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -203,7 +213,9 @@ struct LedgerAgentArtifactScreen: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 10) {
                             heading
-                            LedgerAgentVisualView(visual: current.visual, onAsk: onAsk)
+                            LedgerAgentArtifactNativePage(spec: current, session: session,
+                                                          refreshKey: session.liveVisualRefreshKey,
+                                                          onAsk: onAsk, onResolved: { drawn = $0 })
                         }
                         .padding(.horizontal, 18)
                         .padding(.vertical, 16)
@@ -263,7 +275,7 @@ struct LedgerAgentArtifactScreen: View {
             if let onRevise {
                 Button("继续修改", systemImage: "pencil") { onRevise(current) }
                     .accessibilityIdentifier("ledger-agent-artifact-revise")
-                if !current.isHTML {
+                if !current.isHTML && !current.isLive {
                     Button("用最新数据刷新", systemImage: "arrow.clockwise") {
                         onAsk(String(localized: "用最新的账本数据刷新产物「\(current.title)」（id: \(current.id)），结构不变。"))
                     }
@@ -288,6 +300,11 @@ struct LedgerAgentArtifactScreen: View {
                     }
                 }
             }
+            // Only a saved native page can go on the overview, which reads it
+            // back by id.
+            if !current.isHTML, record != nil {
+                pinButton
+            }
             Button(current.isHTML ? "复制源码" : "复制 JSON", systemImage: "doc.on.doc") { UIPasteboard.general.string = current.json }
             if onDelete != nil {
                 Button("删除", systemImage: "trash", role: .destructive) { confirmingDelete = true }
@@ -297,6 +314,24 @@ struct LedgerAgentArtifactScreen: View {
         }
         .accessibilityLabel("更多")
         .accessibilityIdentifier("ledger-agent-artifact-more")
+    }
+
+    /// 放到首页: the artifact as a block of the overview, after the others.
+    @ViewBuilder
+    private var pinButton: some View {
+        let entry = OverviewEntry.artifact(current.id)
+        if session.overviewEntries.contains(entry) {
+            Button("从首页移除", systemImage: "pin.slash") {
+                session.setOverviewEntries(session.overviewEntries.filter { $0 != entry })
+            }
+            .accessibilityIdentifier("ledger-agent-artifact-unpin")
+        } else {
+            Button("放到首页", systemImage: "pin") {
+                LedgerFeedback.light()
+                session.setOverviewEntries(session.overviewEntries + [entry])
+            }
+            .accessibilityIdentifier("ledger-agent-artifact-pin")
+        }
     }
 
     private var shareMenu: some View {
@@ -333,7 +368,7 @@ struct LedgerAgentArtifactScreen: View {
                     pdf = try LedgerAgentArtifactExport.pdf(
                         native: VStack(alignment: .leading, spacing: 10) {
                             heading
-                            LedgerAgentVisualView(visual: spec.visual)
+                            LedgerAgentVisualView(visual: drawn ?? spec.visual)
                         },
                         scheme: scheme)
                 }

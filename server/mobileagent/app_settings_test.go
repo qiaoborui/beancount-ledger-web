@@ -387,3 +387,39 @@ func TestAnUnreadableSettingsSnapshotLeavesTheTurnAlone(t *testing.T) {
 		t.Fatalf("question = %q", asked)
 	}
 }
+
+func TestAppSettingsOverviewPinsSavedArtifacts(t *testing.T) {
+	session := openShellSettings(t)
+	session.artifactExists = func(id string) bool { return id == "spending-board" }
+
+	if _, err := session.apply(json.RawMessage(`{"overview": {"sections": ["retention", "artifact:spending-board"]}}`)); err != nil {
+		t.Fatalf("pin a saved artifact: %v", err)
+	}
+	if got := strings.Join(session.snapshot().Overview.Sections, ","); got != "retention,artifact:spending-board" {
+		t.Fatalf("overview = %s", got)
+	}
+	// A snapshot the shell sends with a pin validates, so the turn keeps its tools.
+	settings := session.snapshot()
+	if openAppSettings(&settings) == nil {
+		t.Fatal("a snapshot with a pinned artifact opened no settings")
+	}
+	// A pin already there stays even once its artifact is gone.
+	session.artifactExists = func(string) bool { return false }
+	if _, err := session.apply(json.RawMessage(`{"overview": {"sections": ["artifact:spending-board", "retention"]}}`)); err != nil {
+		t.Fatalf("reorder an existing pin: %v", err)
+	}
+
+	for _, update := range []string{
+		`{"overview": {"sections": ["retention", "artifact:never-saved"]}}`,
+		`{"overview": {"sections": ["retention", "artifact:Not An Id"]}}`,
+	} {
+		if _, err := session.apply(json.RawMessage(update)); err == nil {
+			t.Fatalf("%s was accepted", update)
+		}
+	}
+	// A turn without artifacts cannot pin one.
+	bare := openShellSettings(t)
+	if _, err := bare.apply(json.RawMessage(`{"overview": {"sections": ["artifact:spending-board"]}}`)); err == nil {
+		t.Fatal("a pin was accepted without artifacts")
+	}
+}

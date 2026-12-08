@@ -662,6 +662,16 @@
         }
       }
     },
+    "%@ 块不能写 query" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A %@ block can't have a query"
+          }
+        }
+      }
+    },
     "%@ 平账调整与断言已成功写入！" : {
       "localizations" : {
         "en" : {
@@ -1037,16 +1047,16 @@
     },
     "%@，%lld 次" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@，%2$lld 次"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, %2$lld times"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@，%2$lld 次"
           }
         }
       }
@@ -4925,6 +4935,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start a new ledger"
+          }
+        }
+      }
+    },
+    "从首页移除" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from Home"
           }
         }
       }
@@ -9294,6 +9314,16 @@
         }
       }
     },
+    "只能用 SELECT、BALANCES 或 JOURNAL 查询" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only SELECT, BALANCES or JOURNAL queries are allowed"
+          }
+        }
+      }
+    },
     "可不填" : {
       "localizations" : {
         "en" : {
@@ -11548,6 +11578,26 @@
         }
       }
     },
+    "实时数据 · 每次打开重新查询" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live data · Queried each time it opens"
+          }
+        }
+      }
+    },
+    "实时数据 · 跟随时间范围（%@）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live data · Follows the time range (%@)"
+          }
+        }
+      }
+    },
     "实际余额" : {
       "localizations" : {
         "en" : {
@@ -12680,6 +12730,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Categorized as: %@"
+          }
+        }
+      }
+    },
+    "已删除的产物" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted artifact"
           }
         }
       }
@@ -15101,6 +15161,22 @@
         }
       }
     },
+    "我想修改产物「%@」（id: %@），先问我要改哪里。" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "我想修改产物「%1$@」（id: %2$@），先问我要改哪里。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I want to change the artifact “%@” (id: %@). Ask me what to change first."
+          }
+        }
+      }
+    },
     "我想想…" : {
       "localizations" : {
         "en" : {
@@ -16072,6 +16148,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Drag the handles on the right to reorder. Sections with no data this period hide automatically."
+          }
+        }
+      }
+    },
+    "拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。让账本助手做的图表和产物也能放到首页，跟着时间范围更新。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag the handles to reorder. Modules with no data for the period are hidden. Charts and artifacts from the assistant can go on Home too, and update with the time range."
           }
         }
       }
@@ -17543,6 +17629,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit the ledger (draft only)"
+          }
+        }
+      }
+    },
+    "放到首页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to Home"
           }
         }
       }
@@ -21687,6 +21783,36 @@
         }
       }
     },
+    "查询结果里没有 %@ 这一列" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The query result has no column %@"
+          }
+        }
+      }
+    },
+    "查询结果里没有数字列" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The query result has no numeric column"
+          }
+        }
+      }
+    },
+    "查询结果里没有文字列" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The query result has no text column"
+          }
+        }
+      }
+    },
     "查询编辑器" : {
       "localizations" : {
         "en" : {
@@ -23166,6 +23292,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loading top expenses…"
+          }
+        }
+      }
+    },
+    "正在读取数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading data"
           }
         }
       }
@@ -29339,6 +29475,16 @@
         }
       }
     },
+    "账本不可用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger unavailable"
+          }
+        }
+      }
+    },
     "账本中没有可用的付款账户，请在快捷指令中选择一个。" : {
       "localizations" : {
         "en" : {
@@ -31166,6 +31312,16 @@
         }
       }
     },
+    "这一页的查询太多了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page runs too many queries"
+          }
+        }
+      }
+    },
     "这不是 BeanPilot 账本备份文件" : {
       "localizations" : {
         "en" : {
@@ -31202,6 +31358,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This iCloud ledger is already in the library"
+          }
+        }
+      }
+    },
+    "这个产物的数据没能读出来，试试让助手修一下。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load this artifact's data. Ask the assistant to fix it."
           }
         }
       }
@@ -31427,6 +31593,16 @@
         }
       }
     },
+    "这块数据没查出来：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load this block: %@"
+          }
+        }
+      }
+    },
     "这封邮件尚未生成可核对的预览，请稍后重试。" : {
       "localizations" : {
         "en" : {
@@ -31553,6 +31729,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No answer this time"
+          }
+        }
+      }
+    },
+    "这段时间没有数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No data for this period"
           }
         }
       }
@@ -33356,6 +33542,16 @@
         }
       }
     },
+    "首页上的一个产物已经删除，可以在「自定义首页」里移除。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An artifact on Home was deleted. Remove it in Customize Home."
+          }
+        }
+      }
+    },
     "首页分区 %@ 出现了两次" : {
       "localizations" : {
         "en" : {
@@ -33398,6 +33594,22 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "首页没有叫 %1$@ 的分区；可以填 %2$@"
+          }
+        }
+      }
+    },
+    "首页没有叫 %@ 的分区；可以填 %@，或 artifact:<产物 id>" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "首页没有叫 %1$@ 的分区；可以填 %2$@，或 artifact:<产物 id>"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home has no section named %@; use %@, or artifact:<artifact id>"
           }
         }
       }
