@@ -71,6 +71,22 @@ struct LedgerAgentSavedConversation: Codable, Equatable, Identifiable, Sendable 
     var branches: [Branch]? = nil
     /// The last message of the version on screen, which `messages` ends on.
     var activeLeaf: UUID? = nil
+    /// When the latest question was asked, which orders the history; absent
+    /// in older saves. `updatedAt` moves on every save (opening another
+    /// conversation, an answer settling in the background), which is what
+    /// sync needs but made rows jump while the user picked one.
+    var activeAt: Date? = nil
+
+    /// When the conversation was last used, for the history's order.
+    var lastActive: Date { activeAt ?? updatedAt }
+
+    /// The history's order: last used first, ties by creation then id, so
+    /// equal times never swap rows between updates.
+    static func newerFirst(_ a: Self, _ b: Self) -> Bool {
+        if a.lastActive != b.lastActive { return a.lastActive > b.lastActive }
+        if a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
+        return a.id.uuidString > b.id.uuidString
+    }
 
     /// The user's name, the model's, or the first question.
     var title: String {
@@ -183,17 +199,17 @@ struct LedgerAgentHistoryGroup: Equatable, Identifiable, Sendable {
         for item in items {
             let kind: Kind
             if item.pinnedAt != nil { kind = .pinned }
-            else if calendar.isDate(item.updatedAt, inSameDayAs: now) { kind = .today }
+            else if calendar.isDate(item.lastActive, inSameDayAs: now) { kind = .today }
             else if let yesterday = calendar.date(byAdding: .day, value: -1, to: today),
-                    calendar.isDate(item.updatedAt, inSameDayAs: yesterday) { kind = .yesterday }
-            else if item.updatedAt >= weekAgo { kind = .week }
-            else if calendar.isDate(item.updatedAt, equalTo: now, toGranularity: .month) { kind = .month }
+                    calendar.isDate(item.lastActive, inSameDayAs: yesterday) { kind = .yesterday }
+            else if item.lastActive >= weekAgo { kind = .week }
+            else if calendar.isDate(item.lastActive, equalTo: now, toGranularity: .month) { kind = .month }
             else { kind = .earlier }
             byKind[kind, default: []].append(item)
         }
         byKind[.pinned]?.sort { ($0.pinnedAt ?? .distantPast) > ($1.pinnedAt ?? .distantPast) }
         for kind in Kind.allCases where kind != .pinned {
-            byKind[kind]?.sort { $0.updatedAt > $1.updatedAt }
+            byKind[kind]?.sort(by: LedgerAgentSavedConversation.newerFirst)
         }
         return Kind.allCases.compactMap { kind in byKind[kind].map { Self(kind: kind, items: $0) } }
     }
@@ -241,7 +257,7 @@ final class LedgerAgentSessions: ObservableObject {
     }
 
     @Published private(set) var current: LedgerAgentConversation
-    /// Newest first.
+    /// Last used first (`LedgerAgentSavedConversation.newerFirst`).
     @Published private(set) var saved: [LedgerAgentSavedConversation] = []
     /// A conversation the user moved away from while it was answering. It
     /// stays until it ends and the user opens it, or another takes its place.
@@ -490,6 +506,7 @@ final class LedgerAgentSessions: ObservableObject {
 
     private func wire(_ conversation: LedgerAgentConversation) {
         conversation.onSettled = { [weak self] in self?.save($0) }
+        conversation.onStarted = { [weak self] in self?.markActive($0) }
         conversation.loadBranchTranscript = { [weak self, id = conversation.id] leaf in
             guard let storage = await self?.storage else { return nil }
             return await storage.loadBranchTranscript(id, leaf).map { String(decoding: $0, as: UTF8.self) }
@@ -540,12 +557,24 @@ final class LedgerAgentSessions: ObservableObject {
         }
     }
 
+    /// Moves a conversation that just asked a question to the top of the
+    /// history at once, rather than when its answer settles and is saved,
+    /// which could be while the user is picking another row.
+    private func markActive(_ conversation: LedgerAgentConversation) {
+        guard let index = saved.firstIndex(where: { $0.id == conversation.id }),
+              let activeAt = conversation.activeAt, saved[index].activeAt != activeAt else { return }
+        var record = saved[index]
+        record.activeAt = activeAt
+        saved[index] = record
+        saved.sort(by: LedgerAgentSavedConversation.newerFirst)
+    }
+
     private func merge(_ records: [LedgerAgentSavedConversation]) {
         var byID = Dictionary(saved.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for record in records where (byID[record.id]?.updatedAt ?? .distantPast) <= record.updatedAt {
             byID[record.id] = record
         }
-        saved = byID.values.sorted { $0.updatedAt > $1.updatedAt }
+        saved = byID.values.sorted(by: LedgerAgentSavedConversation.newerFirst)
     }
 
     /// Changes what the user owns on a record, its name or its pin, without

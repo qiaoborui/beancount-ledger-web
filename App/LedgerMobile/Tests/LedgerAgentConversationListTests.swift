@@ -191,6 +191,43 @@ final class LedgerAgentConversationListTests: XCTestCase {
     }
 
     @MainActor
+    func testOpeningConversationsKeepsTheHistoryOrderAndAskingMovesOneUp() async throws {
+        let store = MemoryStore()
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        let older = Self.record(question: "九月吃饭", answer: "一千", updatedAt: base)
+        let newer = Self.record(question: "十月吃饭", answer: "两千", updatedAt: base.addingTimeInterval(60))
+        await store.put(older)
+        await store.put(newer)
+        let sessions = LedgerAgentSessions()
+        sessions.bind(ledger: UUID(), storage: store.storage)
+        try await waitFor { sessions.saved.count == 2 }
+        XCTAssertEqual(sessions.saved.map(\.id), [newer.id, older.id])
+
+        // Leaving a conversation saves it, which used to move it to the top.
+        sessions.open(older.id)
+        sessions.open(newer.id)
+        sessions.open(older.id)
+        XCTAssertEqual(sessions.saved.map(\.id), [newer.id, older.id])
+        XCTAssertEqual(LedgerAgentHistoryGroup.grouping(sessions.saved).flatMap(\.items).map(\.id), [newer.id, older.id])
+
+        // A question moves its conversation up as it is asked, and its answer
+        // settling while another one is on screen moves nothing.
+        let gate = Gate()
+        sessions.current.send("那十一月") { _, _, _ in
+            await gate.wait()
+            return .init(ok: true, reply: "三千")
+        }
+        XCTAssertEqual(sessions.saved.map(\.id), [older.id, newer.id])
+        sessions.open(newer.id)
+        XCTAssertEqual(sessions.saved.map(\.id), [older.id, newer.id])
+        await gate.open()
+        try await waitFor { sessions.background?.isRunning == false }
+        XCTAssertEqual(sessions.saved.map(\.id), [older.id, newer.id])
+        try await waitFor { await store.record(older.id)?.messages.count == 4 }
+        XCTAssertEqual(sessions.saved.map(\.id), [older.id, newer.id])
+    }
+
+    @MainActor
     func testUnsentTextStaysWithItsConversation() async throws {
         let sessions = LedgerAgentSessions()
         sessions.bind(ledger: UUID(), storage: MemoryStore().storage)
@@ -263,6 +300,21 @@ final class LedgerAgentConversationListTests: XCTestCase {
         decoder.dateDecodingStrategy = .iso8601
         return decoder
     }()
+
+    /// Holds a reply back until the test lets it through.
+    private actor Gate {
+        private var isOpen = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        func wait() async {
+            if isOpen { return }
+            await withCheckedContinuation { waiting.append($0) }
+        }
+        func open() {
+            isOpen = true
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+    }
 
     private actor MemoryStore {
         private var files: [UUID: Data] = [:]

@@ -1567,6 +1567,11 @@ final class LedgerAgentConversation: ObservableObject {
     /// Told when a turn, a write or a discard settles, so the conversation
     /// can be saved.
     var onSettled: ((LedgerAgentConversation) -> Void)?
+    /// Told when a turn starts, so the history can move it to the top.
+    var onStarted: ((LedgerAgentConversation) -> Void)?
+    /// When the latest question was asked; carried from a reopened save, so
+    /// leaving or reopening a conversation does not move it in the history.
+    private(set) var activeAt: Date?
     /// True while the Agent screen shows this conversation.
     var isOnScreen = false
     /// How a validated change reaches the ledger. Set from 助手设置 before
@@ -1674,6 +1679,7 @@ final class LedgerAgentConversation: ObservableObject {
         attachments = saved.attachments ?? []
         recap = saved.recap
         generatedTitle = saved.generatedTitle
+        activeAt = saved.lastActive
         restored = true
         if saved.unwrittenChange {
             restoredNotice = String(localized: "上次的草稿改动没有写入，重新打开后已放弃。需要的话让助手重新改一次。")
@@ -1714,7 +1720,8 @@ final class LedgerAgentConversation: ObservableObject {
             recap: recap,
             generatedTitle: generatedTitle,
             branches: branches.isEmpty ? nil : branches,
-            activeLeaf: thread.activeLeaf)
+            activeLeaf: thread.activeLeaf,
+            activeAt: activeAt ?? date)
     }
 
     /// Every file, attached or staged, for the id of the next one.
@@ -1813,6 +1820,8 @@ final class LedgerAgentConversation: ObservableObject {
         nextSuggestion = nil
         let started = Date()
         phase = .running(since: started)
+        activeAt = started
+        onStarted?(self)
         step = nil
         clearLive()
         stepSince = started
