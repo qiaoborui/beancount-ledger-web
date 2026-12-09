@@ -579,14 +579,9 @@ private struct LedgerAgentChatScreen: View {
 
     private var moreMenu: some View {
         Menu {
-            // FlowDown's title menu: a new conversation first, then what is
-            // done to this one.
+            // What is done to this conversation; 新对话 is its own button
+            // beside this menu.
             if !conversationIsFresh {
-                Button {
-                    mascots.holdPlace()
-                    sessions.startNew()
-                } label: { Label("新对话", systemImage: "square.and.pencil") }
-                    .accessibilityIdentifier("ledger-agent-new")
                 Section {
                     Button { retitle() } label: {
                         Label(conversation.retitling ? "正在生成标题…" : "重新生成标题", systemImage: "arrow.clockwise")
@@ -605,7 +600,7 @@ private struct LedgerAgentChatScreen: View {
             Button { settingsPresented = true } label: { Label("助手设置", systemImage: "slider.horizontal.3") }
                 .accessibilityIdentifier("ledger-agent-settings")
         } label: {
-            Image(systemName: "chevron.down").font(.system(size: 17, weight: .medium))
+            Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium))
                 .foregroundStyle(LedgerAgentPalette.ink)
                 .frame(width: 40, height: 40)
                 .background {
@@ -652,14 +647,23 @@ private struct LedgerAgentChatScreen: View {
         conversation.messages.isEmpty && !conversation.isRunning && conversation.pending == nil
     }
 
-    /// Two buttons at most, as FlowDown keeps its bar: 新对话 once there is
-    /// something on the page to leave, and a menu with what is done to this
+    /// Two round buttons in the bar's one glass capsule once the conversation
+    /// has begun: 新对话, then a menu (···) with what is done to this
     /// conversation (a new name from the model, or one typed) and 助手设置.
-    /// The close button follows when the assistant is a full-screen sheet.
+    /// An empty conversation shows only the menu. The close button follows
+    /// when the assistant is a full-screen sheet.
     private var actions: some View {
         HStack(spacing: 0) {
-            // The bar's trailing cluster already supplies one glass capsule
+            // The bar's trailing cluster already supplies the glass capsule
             // for its controls, so these are plain buttons inside it.
+            if !conversationIsFresh {
+                circleButton("square.and.pencil", label: "新对话", identifier: "ledger-agent-new",
+                             drawsGlass: false) {
+                    mascots.holdPlace()
+                    sessions.startNew()
+                }
+                .transition(.scale.combined(with: .opacity))
+            }
             moreMenu
             if let onClose {
                 circleButton("xmark", label: "关闭", identifier: "ledger-agent-close", drawsGlass: false,
