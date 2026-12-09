@@ -434,7 +434,7 @@ struct LedgerAgentArtifactsView: View {
         var id: String { spec.id }
     }
 
-    /// A record with its latest page read once, for the card's preview.
+    /// A record with its latest page read once, to open it and to revise it.
     fileprivate struct Item: Identifiable {
         let record: LedgerAgentArtifactRecord
         let spec: LedgerAgentArtifactSpec?
@@ -452,7 +452,7 @@ struct LedgerAgentArtifactsView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
+            LazyVStack(alignment: .leading, spacing: 12) {
                 Text("产物")
                     .balancedFont(size: 32, weight: .semibold)
                     .foregroundStyle(LedgerAgentPalette.ink)
@@ -467,7 +467,7 @@ struct LedgerAgentArtifactsView: View {
                         .frame(maxWidth: .infinity).padding(.top, 40)
                 }
                 ForEach(shown) { item in
-                    LedgerAgentArtifactTile(item: item, open: { open(item) },
+                    LedgerAgentArtifactRow(item: item, open: { open(item) },
                                             revise: item.spec.map { spec in { onRevise(spec) } },
                                             delete: { delete(item.id) })
                 }
@@ -718,42 +718,72 @@ private struct LedgerAgentArtifactComposerGlass: ViewModifier {
     }
 }
 
-/// An artifact on the 产物 page: a large rounded card with the page itself,
-/// small, on top, and its title and age under it.
-private struct LedgerAgentArtifactTile: View {
+/// An artifact on the 产物 page: a row with what it is and when it changed.
+/// The page itself is not drawn small: blurred it read as nothing, unblurred
+/// it showed the ledger to whoever was looking.
+private struct LedgerAgentArtifactRow: View {
     let item: LedgerAgentArtifactsView.Item
     let open: () -> Void
     let revise: (() -> Void)?
     let delete: () -> Void
 
-    private static let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+    private static let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+
+    /// 3 天前 · 第 2 版 · 实时数据, the parts that exist.
+    private var detail: String {
+        var parts = [LedgerAgentArtifactAge.text(item.record.updatedAt)]
+        let versions = item.record.versions.count
+        if versions > 1 { parts.append(String(localized: "第 \(versions) 版")) }
+        if item.spec?.isLive == true { parts.append(String(localized: "实时数据")) }
+        return parts.joined(separator: " · ")
+    }
+
+    private var spokenLabel: String {
+        var parts = [item.record.title]
+        if let summary = item.record.summary, !summary.isEmpty { parts.append(summary) }
+        parts.append(detail)
+        return parts.joined(separator: "，")
+    }
 
     var body: some View {
         Button(action: open) {
-            VStack(alignment: .leading, spacing: 0) {
-                LedgerAgentArtifactPreview(spec: item.spec)
-                    .frame(height: 190)
-                    .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .padding([.horizontal, .top], 8)
-                VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "rectangle.stack")
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(LedgerAgentPalette.secondary)
+                    .frame(width: 38, height: 38)
+                    .background(LedgerAgentPalette.page, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
+                VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: item.record.title)
-                        .balancedFont(size: 16, weight: .semibold)
+                        .balancedFont(size: 15, weight: .semibold)
                         .foregroundStyle(LedgerAgentPalette.ink)
                         .lineLimit(2).multilineTextAlignment(.leading)
-                    Text(verbatim: LedgerAgentArtifactAge.text(item.record.updatedAt))
-                        .balancedFont(size: 13)
+                    if let summary = item.record.summary, !summary.isEmpty {
+                        Text(verbatim: summary)
+                            .balancedFont(size: 13)
+                            .foregroundStyle(LedgerAgentPalette.secondary)
+                            .lineLimit(2).multilineTextAlignment(.leading)
+                    }
+                    Text(verbatim: detail)
+                        .balancedFont(size: 12)
                         .foregroundStyle(LedgerAgentPalette.meta)
+                        .lineLimit(1)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 14)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(LedgerAgentPalette.meta)
+                    .padding(.top, 3)
+                    .accessibilityHidden(true)
             }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(LedgerAgentPalette.sunken, in: Self.shape)
+            .overlay(Self.shape.stroke(LedgerAgentPalette.rule, lineWidth: 1))
             .contentShape(Self.shape)
         }
-        .buttonStyle(LedgerAgentArtifactTilePress())
+        .buttonStyle(LedgerAgentArtifactRowPress())
         .contextMenu {
             Button { open() } label: { Label("打开", systemImage: "arrow.up.left.and.arrow.down.right") }
             if let revise {
@@ -762,58 +792,20 @@ private struct LedgerAgentArtifactTile: View {
             Button(role: .destructive) { delete() } label: { Label("删除", systemImage: "trash") }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(item.record.title)，\(LedgerAgentArtifactAge.text(item.record.updatedAt))"))
+        .accessibilityLabel(Text(verbatim: spokenLabel))
+        .accessibilityHint("全屏打开这个产物")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }
         .accessibilityIdentifier("ledger-agent-artifact-row")
     }
 }
 
-/// Presses the card in a little, the way Claude's cards answer a touch.
-private struct LedgerAgentArtifactTilePress: ButtonStyle {
+/// Presses the row in a little, the way Claude's cards answer a touch.
+private struct LedgerAgentArtifactRowPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.spring(response: 0.28, dampingFraction: 0.8), value: configuration.isPressed)
-    }
-}
-
-/// The artifact's page drawn at half size, blurred, and clipped to the card's
-/// window; an HTML page, which would need a web view per card, shows its mark.
-private struct LedgerAgentArtifactPreview: View {
-    let spec: LedgerAgentArtifactSpec?
-    private static let scale: CGFloat = 0.5
-    private static let blurRadius: CGFloat = 5
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            LedgerAgentPalette.page
-            if let spec, !spec.isHTML {
-                GeometryReader { proxy in
-                    LedgerAgentVisualView(visual: spec.visual)
-                        .padding(.horizontal, 20)
-                        .frame(width: proxy.size.width / Self.scale, alignment: .topLeading)
-                        .scaleEffect(Self.scale, anchor: .topLeading)
-                }
-                // The list is browsed in the open: blurred, the amounts can't
-                // be read but the page is still recognisable. The page colour
-                // under it keeps an opaque blur from darkening the gaps, and
-                // flattening it first keeps the blur steady while scrolling.
-                .background(LedgerAgentPalette.page)
-                .drawingGroup()
-                .blur(radius: Self.blurRadius, opaque: true)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            } else {
-                VStack(spacing: 8) {
-                    Image(systemName: spec?.isHTML == true ? "doc.richtext" : "rectangle.stack")
-                        .font(.system(size: 34, weight: .light))
-                        .foregroundStyle(LedgerAgentPalette.meta)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityHidden(true)
-            }
-        }
     }
 }
 

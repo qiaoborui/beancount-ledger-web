@@ -427,16 +427,16 @@
     },
     "%@ · %lld 天" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$lld 天"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$lld days"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld 天"
           }
         }
       }
@@ -463,32 +463,32 @@
     },
     "%@ · %lld 笔" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$lld 笔"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$lld entries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld 笔"
           }
         }
       }
     },
     "%@ · %lld 笔支出" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$lld 笔支出"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$lld expenses"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld 笔支出"
           }
         }
       }
@@ -1151,16 +1151,16 @@
     },
     "%@，支出 %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@，支出 %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, spent %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@，支出 %2$@"
           }
         }
       }
@@ -1580,16 +1580,16 @@
     },
     "%lld 月 – %lld 月" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld 月 – %2$lld 月"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Months %1$lld–%2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld 月 – %2$lld 月"
           }
         }
       }
@@ -11818,6 +11818,16 @@
         }
       }
     },
+    "实时数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live data"
+          }
+        }
+      }
+    },
     "实时数据 · 每次打开重新查询" : {
       "localizations" : {
         "en" : {
@@ -15413,16 +15423,16 @@
     },
     "我想修改产物「%@」（id: %@），先问我要改哪里。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "我想修改产物「%1$@」（id: %2$@），先问我要改哪里。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "I want to change the artifact “%@” (id: %@). Ask me what to change first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "我想修改产物「%1$@」（id: %2$@），先问我要改哪里。"
           }
         }
       }
@@ -26272,6 +26282,16 @@
         }
       }
     },
+    "第 %lld 版" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %lld"
+          }
+        }
+      }
+    },
     "第 %lld 版 · %@" : {
       "localizations" : {
         "en" : {
@@ -33990,16 +34010,16 @@
     },
     "首页没有叫 %@ 的分区；可以填 %@，或 artifact:<产物 id>" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "首页没有叫 %1$@ 的分区；可以填 %2$@，或 artifact:<产物 id>"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home has no section named %@; use %@, or artifact:<artifact id>"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "首页没有叫 %1$@ 的分区；可以填 %2$@，或 artifact:<产物 id>"
           }
         }
       }
