@@ -85,6 +85,10 @@ final class LedgerAgentSettings: ObservableObject {
     /// than on the main thread at every send, where a keychain that was slow
     /// to answer held up the tap.
     private var keys: [String: String?] = [:]
+    /// The current provider's key could not be read when last tried because
+    /// the keychain was unavailable (a locked device), which is not the same
+    /// as no key being saved. `refreshKeyState` reads it again.
+    private var keyReadPending = false
     private let lister: LedgerAgentModelLister
 
     /// A starred model. Its title and levels are kept so the chat page can
@@ -123,7 +127,10 @@ final class LedgerAgentSettings: ObservableObject {
         consentedRecipients = Set(defaults.stringArray(forKey: consentKey) ?? [])
         contextWindows = defaults.dictionary(forKey: contextWindowsKey) as? [String: Int] ?? [:]
         maxOutputs = defaults.dictionary(forKey: maxOutputTokensKey) as? [String: Int] ?? [:]
-        var key = try? keyStore(choice.provider).load()
+        var key: String?
+        do { key = try keyStore(choice.provider).load() } catch {
+            keyReadPending = LedgerKeychainKeyStore.isTemporarilyUnavailable(error)
+        }
         #if DEBUG && targetEnvironment(simulator)
         // UI tests of what shows only with a model set up: a stand-in key
         // held in memory, never written to the keychain.
@@ -154,7 +161,25 @@ final class LedgerAgentSettings: ObservableObject {
         consentedRecipients = Set(defaults.stringArray(forKey: consentKey) ?? [])
         contextWindows = defaults.dictionary(forKey: contextWindowsKey) as? [String: Int] ?? [:]
         maxOutputs = defaults.dictionary(forKey: maxOutputTokensKey) as? [String: Int] ?? [:]
-        hasKey = (try? key(for: choice.provider)) != nil
+        updateHasKey()
+    }
+
+    /// Reads the current provider's key again after the keychain could not
+    /// answer (the app started while the phone was locked, or before its first
+    /// unlock after boot). `hasKey` is only set when something changes, so
+    /// without this a failed first read left the assistant asking for a key
+    /// that was saved all along until the app was relaunched.
+    func refreshKeyState() {
+        guard keyReadPending, !usesBuiltinService else { return }
+        do {
+            let key = try keyStore(choice.provider).load()
+            keyReadPending = false
+            keys[choice.provider] = key
+            hasKey = key != nil
+            if key != nil { keyGeneration += 1 }
+        } catch {
+            keyReadPending = LedgerKeychainKeyStore.isTemporarilyUnavailable(error)
+        }
     }
 
     /// The model's context window as its provider's list gave it, nil when
@@ -524,11 +549,23 @@ final class LedgerAgentSettings: ObservableObject {
         return key
     }
 
+    /// Sets `hasKey` from the keychain for the current provider, remembering
+    /// when the keychain could not answer so `refreshKeyState` tries again.
+    private func updateHasKey() {
+        do {
+            hasKey = try key(for: choice.provider) != nil
+            keyReadPending = false
+        } catch {
+            hasKey = false
+            keyReadPending = LedgerKeychainKeyStore.isTemporarilyUnavailable(error)
+        }
+    }
+
     private func store(_ choice: LedgerAgentModelChoice) {
         self.choice = choice
         defaults.set(try? JSONEncoder().encode(choice), forKey: preferenceKey)
         if choice.isCustom { defaults.set(try? JSONEncoder().encode(choice), forKey: customKey) }
-        hasKey = (try? key(for: choice.provider)) != nil
+        updateHasKey()
     }
 
     static func defaultChoice(in catalog: LedgerAgentCatalog) -> LedgerAgentModelChoice {
