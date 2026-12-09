@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import XCTest
 @testable import LedgerMobile
 
@@ -74,6 +75,18 @@ final class LedgerBuiltinModelTests: XCTestCase {
         settings.revokeAIConsent()
         XCTAssertFalse(settings.hasAIConsent)
         XCTAssertFalse(settings.isReady)
+    }
+
+    func testKeychainStoreTellsALockedKeychainFromAMissingKey() throws {
+        let store = LedgerKeychainKeyStore(service: "LedgerKeychainTests-" + UUID().uuidString, account: "api-key")
+        addTeardownBlock { try? store.remove() }
+        XCTAssertNil(try store.load(), "an item that was never saved is nil, not an error")
+        try store.save("sk-test")
+        XCTAssertEqual(try store.load(), "sk-test")
+        let locked = NSError(domain: "LedgerKeychainKeyStore", code: Int(errSecInteractionNotAllowed))
+        XCTAssertTrue(LedgerKeychainKeyStore.isTemporarilyUnavailable(locked))
+        XCTAssertFalse(LedgerKeychainKeyStore.isTemporarilyUnavailable(NSError(domain: "LedgerKeychainKeyStore", code: Int(errSecDuplicateItem))))
+        XCTAssertFalse(LedgerKeychainKeyStore.isTemporarilyUnavailable(NSError(domain: NSCocoaErrorDomain, code: Int(errSecInteractionNotAllowed))))
     }
 
     private func decode(_ credential: String) throws -> [String: String] {

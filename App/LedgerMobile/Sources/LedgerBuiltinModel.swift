@@ -66,7 +66,14 @@ enum LedgerBuiltinModel {
     /// nothing about the user.
     @MainActor static func deviceID() -> String {
         if let cachedDeviceID { return cachedDeviceID }
-        let id = (try? deviceStore.load()).flatMap { $0 } ?? {
+        let saved: String?
+        do { saved = try deviceStore.load() } catch {
+            // A keychain that cannot answer (locked) does not mean there is no
+            // id: a fresh one saved over it would reset this install's
+            // allowance. Use a throwaway for now and read again next time.
+            return UUID().uuidString.lowercased()
+        }
+        let id = saved ?? {
             let fresh = UUID().uuidString.lowercased()
             try? deviceStore.save(fresh)
             return fresh

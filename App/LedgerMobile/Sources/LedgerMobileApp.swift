@@ -101,6 +101,9 @@ struct LedgerMobileApp: App {
                             await session.automaticallyUnlockIfNeeded()
                         }
                         if phase == .active {
+                            // A key the keychain could not read while the
+                            // phone was locked is readable now.
+                            LedgerAgentSettings.shared.refreshKeyState()
                             // Files the share sheet sent to 账本助手 open it,
                             // through the same route as a link.
                             await session.receiveSharedAgentFilesIfAny()
