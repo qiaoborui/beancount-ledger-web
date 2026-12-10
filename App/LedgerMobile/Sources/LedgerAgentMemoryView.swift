@@ -19,77 +19,52 @@ struct LedgerAgentMemoryView: View {
     @State private var error: String?
     @State private var confirmingClear = false
     @State private var creating = false
+    @State private var query = ""
 
     private var topics: [String] {
         files.keys.filter { $0 != LedgerAgentMemoryLayout.indexName }.sorted()
     }
 
-    var body: some View {
-        List {
-            if let error { Section { StatusBanner(message: error) { self.error = nil } } }
-            Section {
-                Toggle("使用记忆", isOn: Binding(get: { settings.usesMemory }, set: { settings.setUsesMemory($0) }))
-                    .accessibilityIdentifier("ledger-agent-uses-memory")
-            } footer: {
-                Text("关掉后助手不读也不更新记忆，下面的内容仍然保留。")
-            }
-            Section {
-                NavigationLink {
-                    LedgerAgentMemoryFileView(path: LedgerAgentMemoryLayout.indexName, onChange: reload)
-                } label: {
-                    row(path: LedgerAgentMemoryLayout.indexName,
-                        detail: files[LedgerAgentMemoryLayout.indexName].map { _ in String(localized: "总览，每次对话都会带上") }
-                            ?? String(localized: "还没有记忆。和助手说「记住……」，或者点进来直接写。"))
-                }
-                .accessibilityIdentifier("ledger-agent-memory-index")
-            } header: { Text("自动记忆") } footer: {
-                Text("助手在对话里自己记下的偏好和习惯。MEMORY.md 只放每次都用得上的规则，超过约 3 KB 时助手会把成块的细节挪进下面的记忆文件。")
-            }
-            Section {
-                ForEach(topics, id: \.self) { path in
-                    NavigationLink {
-                        LedgerAgentMemoryFileView(path: path, onChange: reload)
-                    } label: {
-                        row(path: path, detail: LedgerAgentMemoryLayout.description(of: files[path] ?? ""))
-                    }
-                }
-                Button { creating = true } label: {
-                    Label("新建记忆文件", systemImage: "doc.badge.plus")
-                }
-                .accessibilityIdentifier("ledger-agent-memory-new")
-            } header: { Text("记忆文件") } footer: {
-                Text("助手先看每个文件开头的说明，和问题有关才读全文，所以记忆多了也不会每次都占上下文。")
-            }
-            if memorySync.available {
-                Section {
-                    HStack {
-                        Text("上次同步")
-                        Spacer()
-                        if memorySync.running {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Text(memorySync.lastSynced.map { $0.formatted(.relative(presentation: .named)) } ?? String(localized: "还没有"))
-                                .foregroundStyle(BalancedPalette.meta)
-                        }
-                    }
-                    Button("立即同步") { Task { await memorySync.syncNow() } }
-                        .disabled(memorySync.running)
-                        .accessibilityIdentifier("ledger-agent-memory-sync")
-                    if let syncError = memorySync.error {
-                        Text(syncError).font(.footnote).foregroundStyle(BalancedPalette.expense)
-                    }
-                } header: { Text("云端") } footer: {
-                    Text("记忆同步到账本仓库的 agent-memory 分支，其它设备读同一份，也会把学到的写回来。两边同时改了同一个文件时按行合并。")
-                }
-            }
-            if !files.isEmpty {
-                Section {
-                    Button("清空记忆", role: .destructive) { confirmingClear = true }
-                        .accessibilityIdentifier("ledger-agent-memory-clear")
-                }
-            }
+    private var shownTopics: [String] {
+        let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return topics }
+        return topics.filter {
+            $0.localizedCaseInsensitiveContains(words)
+                || LedgerAgentMemoryLayout.description(of: files[$0] ?? "").localizedCaseInsensitiveContains(words)
         }
-        .font(.subheadline)
+    }
+
+    private var indexBytes: Int { files[LedgerAgentMemoryLayout.indexName]?.utf8.count ?? 0 }
+    private var totalBytes: Int { files.values.reduce(0) { $0 + $1.utf8.count } }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if let error {
+                    StatusBanner(message: error) { self.error = nil }.padding(.bottom, 12)
+                }
+                switchCard
+                indexSection
+                topicsSection
+                if memorySync.available { cloudSection }
+                if !files.isEmpty {
+                    Button(role: .destructive) { confirmingClear = true } label: {
+                        Text("清空记忆")
+                            .balancedFont(size: 15, weight: .medium)
+                            .foregroundStyle(BalancedPalette.expense)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 20)
+                    .accessibilityIdentifier("ledger-agent-memory-clear")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .scrollDismissesKeyboard(.interactively)
         .terminalNativeChrome()
         .ledgerSubpageChrome(String(localized: "记忆"))
         .privacySensitive()
@@ -107,6 +82,227 @@ struct LedgerAgentMemoryView: View {
         .task { await memorySync.syncNow() }
         .onChange(of: memorySync.revision) { _, _ in Task { await load() } }
     }
+
+    // MARK: Sections
+
+    /// 使用记忆, with how much the assistant holds.
+    private var switchCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                LedgerAgentRowTile(systemImage: "brain", dimmed: !settings.usesMemory, onWell: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("使用记忆").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                    Text(files.isEmpty
+                         ? String(localized: "还没有记下任何东西")
+                         : String(localized: "\(files.count) 个文件 · 共 \(LedgerAgentBytes.text(totalBytes))"))
+                        .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                }
+                Spacer(minLength: 8)
+                Toggle("使用记忆", isOn: Binding(get: { settings.usesMemory }, set: { settings.setUsesMemory($0) }))
+                    .labelsHidden()
+                    .tint(BalancedPalette.ink)
+                    .accessibilityIdentifier("ledger-agent-uses-memory")
+            }
+            Text(settings.usesMemory
+                 ? String(localized: "助手会在对话里自己记下偏好和习惯，下次直接照做。")
+                 : String(localized: "关掉后助手不读也不更新记忆，下面的内容仍然保留。"))
+                .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                .lineSpacing(2)
+        }
+        .padding(14)
+        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    /// MEMORY.md: what every conversation carries, with its first lines and
+    /// how much of its room is used.
+    private var indexSection: some View {
+        let name = LedgerAgentMemoryLayout.indexName
+        let preview = Self.preview(of: files[name] ?? "")
+        return VStack(alignment: .leading, spacing: 0) {
+            BalancedSectionLabel(text: String(localized: "总览"), aside: String(localized: "每次对话都会带上"))
+                .padding(.top, 20).padding(.bottom, 6)
+            NavigationLink {
+                LedgerAgentMemoryFileView(path: name, onChange: reload)
+            } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Text(verbatim: name).balancedMono(size: 13, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                        Spacer(minLength: 8)
+                        if let date = updated[name] {
+                            Text(LedgerAgentArtifactAge.text(date))
+                                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                        }
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(BalancedPalette.edge).accessibilityHidden(true)
+                    }
+                    if preview.isEmpty {
+                        if loaded {
+                            Text("还没有记忆。和助手说「记住……」，或者点进来直接写。")
+                                .balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                                .multilineTextAlignment(.leading)
+                        }
+                    } else {
+                        Text(verbatim: preview)
+                            .balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary)
+                            .lineSpacing(3).lineLimit(4)
+                            .multilineTextAlignment(.leading)
+                    }
+                    VStack(alignment: .leading, spacing: 5) {
+                        LedgerAgentGauge(fraction: Double(indexBytes) / Double(LedgerAgentMemoryLayout.maxIndexBytes))
+                        Text("\(LedgerAgentBytes.text(indexBytes)) / \(LedgerAgentBytes.text(LedgerAgentMemoryLayout.maxIndexBytes))")
+                            .balancedFont(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ledger-agent-memory-index")
+            Text("只放每次都用得上的规则；超过约 3 KB 时助手会把成块的细节挪进下面的记忆文件。")
+                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                .lineSpacing(2).padding(.top, 8).padding(.horizontal, 2)
+        }
+    }
+
+    private var topicsSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 0) {
+                BalancedSectionLabel(text: String(localized: "记忆文件"),
+                                     aside: topics.isEmpty ? nil : "\(topics.count)")
+                Spacer(minLength: 0)
+                Button { creating = true } label: {
+                    Image(systemName: "plus").font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(BalancedPalette.ink)
+                        .frame(width: 44, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, -12)
+                .accessibilityLabel("新建记忆文件")
+                .accessibilityIdentifier("ledger-agent-memory-new")
+            }
+            .padding(.top, 12)
+            if topics.count > 6 {
+                LedgerAgentSearchField(prompt: "搜索记忆文件", text: $query, identifier: "ledger-agent-memory-query")
+                    .padding(.vertical, 6)
+            }
+            if topics.isEmpty {
+                Text("助手先看每个文件开头的说明，和问题有关才读全文。还没有的话，和助手聊聊「我的信用卡几号还款」，它会自己建。")
+                    .balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                    .lineSpacing(3)
+                    .padding(.vertical, 8)
+            } else if shownTopics.isEmpty {
+                Text("没有找到相关的记忆文件")
+                    .balancedFont(size: 14).foregroundStyle(BalancedPalette.meta)
+                    .frame(maxWidth: .infinity).padding(.vertical, 28)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(shownTopics.enumerated()), id: \.element) { index, path in
+                        NavigationLink {
+                            LedgerAgentMemoryFileView(path: path, onChange: reload)
+                        } label: {
+                            topicRow(path)
+                        }
+                        .buttonStyle(.plain)
+                        .ledgerAgentRowRule(index < shownTopics.count - 1)
+                    }
+                }
+                Text("助手先看每个文件开头的说明，和问题有关才读全文，所以记忆多了也不会每次都占上下文。")
+                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    .lineSpacing(2).padding(.top, 8).padding(.horizontal, 2)
+            }
+        }
+    }
+
+    private func topicRow(_ path: String) -> some View {
+        let folder = path.contains("/") ? String(path[..<path.lastIndex(of: "/")!]) : nil
+        let file = path.split(separator: "/").last.map(String.init) ?? path
+        let detail = LedgerAgentMemoryLayout.description(of: files[path] ?? "")
+        var meta = [LedgerAgentBytes.text(files[path]?.utf8.count ?? 0)]
+        if let date = updated[path] { meta.append(LedgerAgentArtifactAge.text(date)) }
+        return HStack(alignment: .top, spacing: 12) {
+            LedgerAgentRowTile(systemImage: "doc.text")
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 0) {
+                    if let folder {
+                        Text(verbatim: folder + "/").balancedMono(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    }
+                    Text(verbatim: file).balancedMono(size: 13, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                }
+                .lineLimit(1)
+                if !detail.isEmpty {
+                    Text(verbatim: detail)
+                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.secondary)
+                        .lineLimit(2).multilineTextAlignment(.leading)
+                }
+                Text(verbatim: meta.joined(separator: " · "))
+                    .balancedFont(size: 11.5).foregroundStyle(BalancedPalette.meta)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(BalancedPalette.edge).padding(.top, 12).accessibilityHidden(true)
+        }
+        .padding(.vertical, 11)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
+    private var cloudSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            BalancedSectionLabel(text: String(localized: "云端")).padding(.top, 20).padding(.bottom, 6)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    LedgerAgentRowTile(systemImage: "arrow.triangle.2.circlepath", size: 34, onWell: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("上次同步").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                        if memorySync.running {
+                            Text("正在同步…").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                        } else {
+                            Text(memorySync.lastSynced.map { $0.formatted(.relative(presentation: .named)) } ?? String(localized: "还没有"))
+                                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    Button { Task { await memorySync.syncNow() } } label: {
+                        Group {
+                            if memorySync.running { ProgressView().controlSize(.small) } else { Text("立即同步") }
+                        }
+                        .balancedFont(size: 13, weight: .medium)
+                        .foregroundStyle(BalancedPalette.ink)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 36)
+                        .background(BalancedPalette.page, in: Capsule())
+                        .overlay(Capsule().stroke(BalancedPalette.edge, lineWidth: 0.5))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(memorySync.running)
+                    .accessibilityIdentifier("ledger-agent-memory-sync")
+                }
+                if let syncError = memorySync.error {
+                    Text(syncError).balancedFont(size: 12).foregroundStyle(BalancedPalette.expense)
+                }
+                Text("记忆同步到账本仓库的 agent-memory 分支，其它设备读同一份，也会把学到的写回来。两边同时改了同一个文件时按行合并。")
+                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineSpacing(2)
+            }
+            .padding(14)
+            .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+
+    /// The first lines of a file's text, without the front matter or the
+    /// Markdown marks, as a preview.
+    static func preview(of content: String) -> String {
+        let body = LedgerAgentMemoryLayout.splitFrontMatter(content).1
+        return body.split(separator: "\n")
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "#-* ").union(.whitespaces)) }
+            .filter { !$0.isEmpty }
+            .prefix(4)
+            .joined(separator: "\n")
+    }
+
+    // MARK: Request
 
     /// 告诉助手要改什么: the request goes to a new conversation, where the
     /// assistant changes the files with its memory tools.
@@ -146,22 +342,6 @@ struct LedgerAgentMemoryView: View {
         if !sessions.current.isRunning, !sessions.busyElsewhere { sessions.startNew() }
         sessions.queuedQuestion = String(localized: "改一下你的记忆：\(text)\n（先看 MEMORY.md 和相关的记忆文件，用 edit_memory / write_memory 改，改完告诉我改了哪些文件。）")
         dismiss()
-    }
-
-    private func row(path: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(verbatim: path).balancedMono(size: 13)
-                Spacer()
-                if let date = updated[path] {
-                    Text("更新于 \(date.formatted(.relative(presentation: .named)))")
-                        .font(.caption).foregroundStyle(BalancedPalette.meta)
-                }
-            }
-            if !detail.isEmpty {
-                Text(detail).font(.footnote).foregroundStyle(BalancedPalette.meta).lineLimit(2)
-            }
-        }
     }
 
     private func reload() { Task { await load() } }
@@ -205,11 +385,22 @@ struct LedgerAgentMemoryFileView: View {
 
     private var isIndex: Bool { path == LedgerAgentMemoryLayout.indexName }
     private var limit: Int { isIndex ? LedgerAgentMemoryLayout.maxIndexBytes : LedgerAgentMemoryLayout.maxFileBytes }
+    private var bytes: Int { text.utf8.count }
 
     var body: some View {
-        List {
-            if let error { Section { StatusBanner(message: error) { self.error = nil } } }
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let error {
+                    StatusBanner(message: error) { self.error = nil }.padding(.bottom, 12)
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: path).balancedMono(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    Spacer(minLength: 8)
+                    Text("\(LedgerAgentBytes.text(bytes)) / \(LedgerAgentBytes.text(limit))")
+                        .balancedFont(size: 12)
+                        .foregroundStyle(bytes > limit ? BalancedPalette.expense : BalancedPalette.meta)
+                }
+                LedgerAgentGauge(fraction: Double(bytes) / Double(limit)).padding(.top, 8)
                 ZStack(alignment: .topLeading) {
                     if text.isEmpty && loaded {
                         Text(isIndex ? "## 偏好\n- 说「这个月」指自然月\n- 美团外卖记 Expenses:Food:Delivery" : "- 一条一行")
@@ -228,18 +419,32 @@ struct LedgerAgentMemoryFileView: View {
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("ledger-agent-memory-editor")
                 }
-            } header: { Text(verbatim: path) } footer: {
-                Text(isIndex
-                     ? "一条一行，写成助手下次可以直接照做的话。不要写密码、验证码或卡号。最多约 \(limit) 字节。"
-                     : "开头 --- 之间的 description 是助手决定要不要读这个文件的依据。最多约 \(limit) 字节。")
-            }
-            if !saved.isEmpty {
-                Section {
-                    Button(isIndex ? "清空总览" : "删除这个文件", role: .destructive) { confirmingDelete = true }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(.top, 14)
+                LedgerAgentNote(systemImage: "lightbulb",
+                                text: isIndex
+                                    ? String(localized: "一条一行，写成助手下次可以直接照做的话。不要写密码、验证码或卡号。")
+                                    : String(localized: "开头 --- 之间的 description 是助手决定要不要读这个文件的依据。"))
+                    .padding(.top, 12)
+                if !saved.isEmpty {
+                    Button(role: .destructive) { confirmingDelete = true } label: {
+                        Text(isIndex ? "清空总览" : "删除这个文件")
+                            .balancedFont(size: 15, weight: .medium)
+                            .foregroundStyle(BalancedPalette.expense)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 16)
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
-        .font(.subheadline)
+        .scrollDismissesKeyboard(.interactively)
         .terminalNativeChrome()
         .ledgerSubpageChrome(isIndex ? String(localized: "总览") : path, actions: AnyView(
             Button { save(text) } label: {
