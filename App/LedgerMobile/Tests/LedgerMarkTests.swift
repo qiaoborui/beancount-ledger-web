@@ -50,6 +50,41 @@ final class LedgerMarkTests: XCTestCase {
         XCTAssertEqual(LedgerMascotPose.entrance(1), .rest)
     }
 
+    /// A nudge starts and ends at the pose it was laid over, never swings
+    /// past its amplitude, and a blend meets both of its ends.
+    func testNudgeSettlesAndBlendMeetsItsEnds() {
+        let base = LedgerMascotPose.at(1.0, state: .idle)
+        XCTAssertEqual(base.nudged(0), base)
+        XCTAssertEqual(base.nudged(LedgerMascotPose.nudgeDuration), base)
+        for elapsed in stride(from: 0.0, to: LedgerMascotPose.nudgeDuration, by: 0.01) {
+            let nudged = base.nudged(elapsed)
+            XCTAssertLessThanOrEqual(abs(nudged.sway - base.sway), LedgerMascotPose.nudgeSway + 0.001)
+            XCTAssertLessThanOrEqual(base.offset.height - nudged.offset.height, LedgerMascotPose.nudgeLift + 0.001)
+        }
+        let from = LedgerMascotPose.at(0.7, state: .thinking)
+        let to = LedgerMascotPose.at(0.2, state: .tool)
+        XCTAssertEqual(from.blended(to: to, 0), from)
+        XCTAssertEqual(from.blended(to: to, 1), to)
+        let half = from.blended(to: to, 0.5)
+        XCTAssertEqual(half.tool, (from.tool + to.tool) / 2, accuracy: 0.0001)
+    }
+
+    /// The idle glance stays inside the eye, and the first one comes after
+    /// the launch hand-off has finished with the still drawing.
+    func testIdleGlanceStaysInsideTheEye() {
+        XCTAssertEqual(LedgerMascotPose.at(0, state: .idle).look, .zero)
+        XCTAssertEqual(LedgerMascotPose.at(2.0, state: .idle).look, .zero)
+        var glanced = false
+        for time in stride(from: 0.0, to: 30.0, by: 0.05) {
+            let look = LedgerMascotPose.at(time, state: .idle).look
+            XCTAssertLessThanOrEqual(abs(look.x), LedgerMascotPose.lookReach)
+            XCTAssertLessThanOrEqual(abs(look.y), LedgerMascotPose.lookReach)
+            if abs(look.x) > 0.5 { glanced = true }
+        }
+        XCTAssertTrue(glanced)
+        XCTAssertLessThanOrEqual(LedgerMascotAttention.composer.look.y, LedgerMascotPose.lookReach)
+    }
+
     /// 待机 has to look alive at the greeting's 96pt: over one loop the body
     /// squashes and rises by a couple of per cent or more, perks once with
     /// a lean, the sprout swings wide, and the eyes shut. A regression to

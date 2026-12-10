@@ -155,7 +155,7 @@ struct LedgerAgentHistoryView: View {
             .accessibilityLabel(searching ? "关闭搜索" : "新对话")
             .accessibilityIdentifier(searching ? "ledger-agent-history-search-close" : "ledger-agent-new")
         }
-        .animation(.easeInOut(duration: 0.18), value: searching)
+        .ledgerAnimation(LedgerMotion.segment, value: searching)
         // The title starts on the rows' line: the glyphs of the places below
         // and 已置顶 / 最近, so the drawer reads down one edge.
         .padding(.leading, 24)
@@ -260,7 +260,7 @@ struct LedgerAgentHistoryView: View {
     /// where another row now stood, and the removed one vanished from there.
     private func afterMenuCloses(_ change: @escaping () -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            withAnimation(Self.rowMotion) { change() }
+            withLedgerAnimation(Self.rowMotion) { change() }
         }
     }
 
@@ -271,7 +271,7 @@ struct LedgerAgentHistoryView: View {
         } else {
             // The swipe's button folds away first.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                withAnimation(Self.rowMotion) { change() }
+                withLedgerAnimation(Self.rowMotion) { change() }
             }
         }
     }

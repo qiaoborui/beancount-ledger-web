@@ -302,15 +302,68 @@ struct LedgerAgentMascotSlot: View {
     let place: LedgerAgentMascotPlace
     var state: LedgerMascotState = .idle
     var size: CGFloat = LedgerAgentMascotPlace.avatar
+    var attention: LedgerMascotAttention = .none
+    var nudge: Date?
+    /// A tap on 豆豆: it squashes under the finger and springs back.
+    var onTap: (() -> Void)?
 
     var body: some View {
         ZStack {
             if dock.home == place && dock.flight == nil {
-                LedgerMascotView(state: state, size: size)
+                if let onTap {
+                    Button(action: onTap) { character }
+                        .buttonStyle(LedgerMascotPressStyle())
+                } else {
+                    character
+                }
             }
         }
         .frame(width: size, height: size)
         .background(LedgerAgentMascotAnchor(dock: dock, place: place))
+        .accessibilityHidden(true)
+    }
+
+    private var character: some View {
+        LedgerMascotView(state: state, size: size, attention: attention, nudge: nudge)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Pressed, 豆豆 squashes about its feet at the finger's pace; let go, it
+/// springs back past its height once. The press is a button's, so a list
+/// that scrolls from under the finger still scrolls.
+private struct LedgerMascotPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let squash = !reduceMotion && configuration.isPressed
+        configuration.label
+            .scaleEffect(x: squash ? 1.08 : 1, y: squash ? 0.88 : 1, anchor: .bottom)
+            .animation(reduceMotion ? nil : squash ? .spring(response: 0.18, dampingFraction: 0.9) : LedgerMotion.settle,
+                       value: configuration.isPressed)
+    }
+}
+
+/// A soft glow behind 豆豆 while the assistant is at work: it breathes over
+/// 2.4 s, off the beat of the sprout's 1.6 s rock so the two never look
+/// locked together. Still under Reduce Motion and in UI test runs.
+struct LedgerAgentThinkingHalo: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    private static let period = 2.4
+
+    var body: some View {
+        let moving = !reduceMotion && LedgerMotion.allowsAmbientMotion
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !moving || scenePhase != .active)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let breath = moving ? (1 - cos(2 * .pi * t / Self.period)) / 2 : 0.5
+            Circle()
+                .fill(RadialGradient(colors: [LedgerAgentPalette.accent.opacity(0.10 + 0.10 * breath),
+                                              LedgerAgentPalette.accent.opacity(0)],
+                                     center: .center, startRadius: 0, endRadius: 22))
+                .scaleEffect(0.92 + 0.08 * breath)
+        }
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
@@ -321,13 +374,20 @@ struct LedgerAgentAnswerMascot: View {
     let dock: LedgerAgentMascotDock
     let id: UUID
     @State private var cheering = true
+    /// Bumps on every tap so the wait below starts over.
+    @State private var taps = 0
 
     var body: some View {
-        LedgerAgentMascotSlot(dock: dock, place: .answer(id), state: cheering ? .success : .idle)
-            .task {
-                try? await Task.sleep(for: .seconds(1.8))
-                cheering = false
-            }
+        LedgerAgentMascotSlot(dock: dock, place: .answer(id), state: cheering ? .success : .idle) {
+            guard !cheering else { return }
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            cheering = true
+            taps += 1
+        }
+        .task(id: taps) {
+            try? await Task.sleep(for: .seconds(1.8))
+            cheering = false
+        }
     }
 }
 

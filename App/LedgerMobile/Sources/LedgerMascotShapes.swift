@@ -69,6 +69,20 @@ struct LedgerMascotPalette: Equatable, Sendable {
     }
 }
 
+/// What the character is paying attention to, which its eyes follow.
+enum LedgerMascotAttention: Equatable, Sendable {
+    case none
+    /// The text field below it: the eyes drop toward it.
+    case composer
+
+    var look: CGPoint {
+        switch self {
+        case .none: .zero
+        case .composer: CGPoint(x: 0.2, y: 1.1)
+        }
+    }
+}
+
 /// The moving parts at one instant. `rest` is the still drawing; `at` is the
 /// loop for a state, `entrance` the launch screen's landing.
 struct LedgerMascotPose: Equatable, Sendable {
@@ -95,8 +109,53 @@ struct LedgerMascotPose: Equatable, Sendable {
     var bloom: CGFloat = 1
     /// The sweat drop's slide, 0...1.
     var sweat: CGFloat = 0.5
+    /// Where the eyes look, in grid units from straight ahead.
+    var look: CGPoint = .zero
 
     static let rest = LedgerMascotPose()
+
+    /// How far the eyes may move: inside the eye, never into the cheek.
+    static let lookReach: CGFloat = 1.2
+    /// A glance every 7 s, the first not before 2.2 s so the launch
+    /// hand-off still sees the still drawing.
+    private static let glanceEvery = 7.0
+    private static let glanceFirst = 2.2
+
+    /// A nudge: the sprout swings and the body hops a little, then it is
+    /// still. Both are exactly 0 at the start and at `nudgeDuration`.
+    static let nudgeDuration = 0.8
+    static let nudgeSway = 6.0
+    static let nudgeLift: CGFloat = 1.1
+
+    /// The pose `elapsed` seconds after something nudged it (a key pressed,
+    /// a step begun), laid over this one.
+    func nudged(_ elapsed: TimeInterval) -> LedgerMascotPose {
+        guard elapsed > 0, elapsed < Self.nudgeDuration else { return self }
+        var pose = self
+        let fade = pow(1 - elapsed / Self.nudgeDuration, 2)
+        pose.sway += Self.nudgeSway * fade * sin(2 * .pi * elapsed / 0.4)
+        if elapsed < 0.26 { pose.offset.height -= Self.nudgeLift * CGFloat(sin(.pi * elapsed / 0.26)) }
+        return pose
+    }
+
+    /// This pose carried `k` of the way (0...1, eased) to `target`: a state
+    /// changing from one loop to the next without a cut.
+    func blended(to target: LedgerMascotPose, _ k: CGFloat) -> LedgerMascotPose {
+        let k = min(max(k, 0), 1)
+        let e = k * k * (3 - 2 * k)
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * e }
+        func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * Double(e) }
+        func mix(_ a: [CGFloat], _ b: [CGFloat]) -> [CGFloat] {
+            zip(a, b).map { mix($0, $1) }
+        }
+        return LedgerMascotPose(
+            blink: mix(blink, target.blink), scaleX: mix(scaleX, target.scaleX), scaleY: mix(scaleY, target.scaleY),
+            offset: CGSize(width: mix(offset.width, target.offset.width), height: mix(offset.height, target.offset.height)),
+            tilt: mix(tilt, target.tilt), sway: mix(sway, target.sway), sprout: mix(sprout, target.sprout),
+            tool: mix(tool, target.tool), dots: mix(dots, target.dots), sparkles: mix(sparkles, target.sparkles),
+            bloom: mix(bloom, target.bloom), sweat: mix(sweat, target.sweat),
+            look: CGPoint(x: mix(look.x, target.look.x), y: mix(look.y, target.look.y)))
+    }
 
     /// The state's loop, `time` seconds after the state began.
     static func at(_ time: TimeInterval, state: LedgerMascotState) -> LedgerMascotPose {
@@ -131,6 +190,15 @@ struct LedgerMascotPose: Equatable, Sendable {
             // and the launch hand-off has nothing to snap.
             pose.sway = 7 * sin(2 * .pi * t / 2.8) + 5 * Double(perk)
             pose.tilt = Double(-4 * perk)
+            // Now and then a glance to one side and back, alternating.
+            let cycle = (t - Self.glanceFirst) / Self.glanceEvery
+            if cycle >= 0 {
+                let f = cycle - floor(cycle)
+                if f < 0.18 {
+                    let side: CGFloat = Int(floor(cycle)).isMultiple(of: 2) ? 1 : -1
+                    pose.look.x = side * 0.9 * CGFloat(sin(.pi * f / 0.18))
+                }
+            }
         case .thinking:
             pose.sway = Double(-9 + 18 * wave(1.6))
             pose.tilt = Double(-3 * wave(3.2))
@@ -349,11 +417,11 @@ struct LedgerMascotDrawing {
             }
             return
         }
-        var dx: CGFloat = 0, dy: CGFloat = 0, rx: CGFloat = 2.15, ry: CGFloat = 2.75
+        var dx: CGFloat = pose.look.x, dy: CGFloat = pose.look.y, rx: CGFloat = 2.15, ry: CGFloat = 2.75
         switch state {
-        case .thinking: dx = 0.9; dy = -0.9
-        case .tool: dx = 0.7; dy = 0.5
-        case .error: rx = 1.8; ry = 2.2; dy = 0.4
+        case .thinking: dx += 0.9; dy += -0.9
+        case .tool: dx += 0.7; dy += 0.5
+        case .error: rx = 1.8; ry = 2.2; dy += 0.4
         default: break
         }
         if small { rx += 0.45; ry += 0.35 }

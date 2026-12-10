@@ -670,7 +670,7 @@ private struct LedgerAgentChatScreen: View {
                              action: onClose)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: conversationIsFresh)
+        .ledgerAnimation(LedgerMotion.pop, value: conversationIsFresh)
     }
 
     // MARK: Conversation
@@ -685,6 +685,9 @@ private struct LedgerAgentChatScreen: View {
     @State private var greetingNow = Date()
     /// 豆豆 over the greeting hops after a tap, for its hop's length.
     @State private var mascotCheer = false
+    /// When a key was last typed, for 豆豆 on the greeting.
+    @State private var typingNudge: Date?
+    @State private var lastKeyAt = Date.distantPast
 
     /// The rows of the conversation, each with what it shows, so the list
     /// draws again only those that changed.
@@ -971,7 +974,7 @@ private struct LedgerAgentChatScreen: View {
         }
         .buttonStyle(.plain)
         .padding(.leading, -12)
-        .animation(.easeOut(duration: 0.25), value: latest)
+        .ledgerAnimation(LedgerMotion.swap, value: latest)
         .accessibilityIdentifier("ledger-agent-answer-actions")
     }
 
@@ -1187,10 +1190,11 @@ private struct LedgerAgentChatScreen: View {
             // above its frame's foot; the negative padding takes most of
             // that back. A fixed size: it is a character, not
             // text, and a centred column keeps it over the greeting at any
-            // type size. Tapping it gets a hop.
-            LedgerAgentMascotSlot(dock: mascots, place: .greeting, state: mascotCheer ? .success : .idle, size: 96)
-                .contentShape(Rectangle())
-                .onTapGesture { cheerMascot() }
+            // type size. Tapping it gets a hop. While the field is being
+            // written in, its eyes drop to it and each key nudges its sprout.
+            LedgerAgentMascotSlot(dock: mascots, place: .greeting, state: mascotCheer ? .success : .idle, size: 96,
+                                  attention: composerFocused ? .composer : .none, nudge: typingNudge,
+                                  onTap: cheerMascot)
                 // Where the launch cover's mark lands (`LedgerLaunchHandoff`).
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                     LedgerLaunchHandoff.greetingMark = tabSelected ? frame : nil
@@ -1432,7 +1436,7 @@ private struct LedgerAgentChatScreen: View {
                             .transition(.opacity)
                     }
                 }
-                .animation(.easeOut(duration: 0.15), value: voiceMode == .fieldHold && voice.isActive)
+                .ledgerAnimation(.easeOut(duration: 0.15), value: voiceMode == .fieldHold && voice.isActive)
                 .modifier(LedgerAgentDock())
                 .overlay(alignment: .top) {
                     // Over the dock rather than in the stack, so it does not move
@@ -1546,16 +1550,24 @@ private struct LedgerAgentChatScreen: View {
             Image(systemName: conversation.isRunning ? "stop.fill" : "arrow.up")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(LedgerAgentPalette.page)
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(LedgerAgentPalette.ink))
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.92, enablesHaptic: false))
         .disabled(!conversation.isRunning && !canSend)
-        .opacity(!conversation.isRunning && !canSend ? 0.38 : 1)
+        // Wakes from its resting look with a small settle rather than a snap.
+        .opacity(sendIsResting ? 0.38 : 1)
+        .scaleEffect(sendIsResting ? 0.92 : 1)
+        .ledgerAnimation(LedgerMotion.settle, value: sendIsResting)
+        .ledgerAnimation(LedgerMotion.swap, value: conversation.isRunning)
         .accessibilityLabel(conversation.isRunning ? "停止" : "发送")
         .accessibilityIdentifier("ledger-agent-send")
     }
+
+    /// Nothing to send and nothing to stop: the button waits, dimmed.
+    private var sendIsResting: Bool { !conversation.isRunning && !canSend }
 
     /// Sends what the composer holds, or the suggestion shown in it.
     private func submit() {
@@ -1569,6 +1581,12 @@ private struct LedgerAgentChatScreen: View {
     }
 
     private func composerChanged(old: String, new: String) {
+        // The first key after a pause nudges 豆豆 on the greeting, once for a
+        // run of typing: a nudge on every key kept the sprout shaking for as
+        // long as the person wrote.
+        let now = Date()
+        if now.timeIntervalSince(lastKeyAt) > 1.0 { typingNudge = now }
+        lastKeyAt = now
         let requested = newlineRequested
         newlineRequested = false
         let edit = LedgerAgentComposer.submission(old: old, new: new)
@@ -2218,7 +2236,7 @@ private struct LedgerAgentBarTitle: View {
             .lineLimit(1)
             .truncationMode(.tail)
             .contentTransition(.opacity)
-            .animation(.easeInOut(duration: 0.25), value: text)
+            .ledgerAnimation(LedgerMotion.swap, value: text)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("ledger-agent-title")
     }
@@ -2436,7 +2454,7 @@ private struct LedgerAgentAnswer: View, Equatable {
     private var tools: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(.snappy(duration: 0.2)) { toolsExpanded.toggle() }
+                withLedgerAnimation(LedgerMotion.expand) { toolsExpanded.toggle() }
             } label: {
                 HStack(spacing: 6) {
                     Text(toolsSummary).balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
@@ -2586,7 +2604,7 @@ private struct LedgerAgentChangeCard: View {
         let open = single || expanded.contains(file.path)
         return VStack(alignment: .leading, spacing: 8) {
             Button {
-                withAnimation(.snappy(duration: 0.2)) {
+                withLedgerAnimation(LedgerMotion.expand) {
                     if expanded.contains(file.path) { expanded.remove(file.path) } else { expanded.insert(file.path) }
                 }
             } label: {
@@ -2821,10 +2839,27 @@ private struct LedgerAgentRunning: View {
     /// A step quiet this long gets the hint.
     private static let slowAfter = LedgerAgentLiveTimeline.slowAfter
 
+    /// When the step last changed.
+    @State private var stepNudge: Date?
+
+    private var mascotState: LedgerMascotState {
+        switch step?.kind {
+        case .tool: .tool
+        case .preparing: .idle
+        default: .thinking
+        }
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
-            // 豆豆 at the start of the status line, thinking.
-            LedgerAgentMascotSlot(dock: mascots, place: .live, state: .thinking)
+            // 豆豆 at the start of the status line: thinking, or holding its
+            // magnifier while a tool runs. A glow breathes behind it, and a
+            // new step gives it a small nod.
+            LedgerAgentMascotSlot(dock: mascots, place: .live, state: mascotState, nudge: stepNudge)
+                .background {
+                    LedgerAgentThinkingHalo()
+                        .frame(width: 44, height: 44)
+                }
                 .padding(.leading, -5)
                 .padding(.top, -4)
             TimelineView(.periodic(from: since, by: 1)) { context in
@@ -2851,6 +2886,7 @@ private struct LedgerAgentRunning: View {
                 }
             }
         }
+        .onChange(of: step?.title) { _, _ in stepNudge = Date() }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("ledger-agent-running")
     }
@@ -3255,7 +3291,7 @@ private struct LedgerAgentStarterFade: ViewModifier {
         content
             .opacity(up ? 0 : 1)
             .allowsHitTesting(!up)
-            .animation(up ? .easeOut(duration: 0.15) : .easeIn(duration: 0.15).delay(0.2), value: up)
+            .ledgerAnimation(up ? .easeOut(duration: 0.15) : .easeIn(duration: 0.15).delay(0.2), value: up)
     }
 }
 
@@ -3268,7 +3304,7 @@ private struct LedgerAgentKeyboardSlack: ViewModifier {
     func body(content: Content) -> some View {
         content
             .offset(y: inset.slack)
-            .animation(.easeOut(duration: 0.2), value: inset.slack)
+            .ledgerAnimation(.easeOut(duration: 0.2), value: inset.slack)
     }
 }
 

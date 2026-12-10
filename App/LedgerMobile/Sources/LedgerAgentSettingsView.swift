@@ -137,7 +137,7 @@ private struct LedgerAgentSettingsRoot: View {
         VStack(spacing: 8) {
             ForEach(LedgerAgentWritePolicy.allCases) { policy in
                 let selected = settings.writePolicy == policy
-                Button { withAnimation(.easeOut(duration: 0.15)) { settings.setWritePolicy(policy) } } label: {
+                Button { withLedgerAnimation(LedgerMotion.segment) { settings.setWritePolicy(policy) } } label: {
                     HStack(alignment: .top, spacing: 12) {
                         ZStack {
                             Circle().fill(selected ? BalancedPalette.ink : LedgerCardPalette.well)
@@ -354,7 +354,7 @@ private struct LedgerAgentModelSettingsView: View {
                 ForEach(settings.catalog.providers) { provider in
                     let selected = provider.id == settings.choice.provider
                     Button {
-                        withAnimation(.easeOut(duration: 0.15)) { settings.select(provider: provider.id) }
+                        withLedgerAnimation(LedgerMotion.segment) { settings.select(provider: provider.id) }
                     } label: {
                         Text(provider.title)
                             .balancedFont(size: 14, weight: selected ? .semibold : .medium)
