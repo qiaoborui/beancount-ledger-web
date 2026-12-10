@@ -80,17 +80,23 @@ final class LedgerBuiltinModelTests: XCTestCase {
     func testKeychainStoreTellsALockedKeychainFromAMissingKey() throws {
         let store = LedgerKeychainKeyStore(service: "LedgerKeychainTests-" + UUID().uuidString, account: "api-key")
         addTeardownBlock { try? store.remove() }
-        let missing: String?
-        do {
-            missing = try store.load()
-        } catch let error as NSError where error.code == Int(errSecMissingEntitlement) {
-            // The unit tests are built without code signing, so the host app
-            // has no keychain entitlement and every query is refused.
-            throw XCTSkip("the test host has no keychain entitlement")
-        }
+        let missing = try skippingWithoutKeychain { try store.load() }
         XCTAssertNil(missing, "an item that was never saved is nil, not an error")
-        try store.save("sk-test")
-        XCTAssertEqual(try store.load(), "sk-test")
+        try skippingWithoutKeychain { try store.save("sk-test") }
+        XCTAssertEqual(try skippingWithoutKeychain { try store.load() }, "sk-test")
+    }
+
+    /// Runs a keychain call, or skips the test where the host has no usable
+    /// keychain: unit tests are built without code signing (no entitlement,
+    /// -34018), and a CI machine's keychain is locked (-25308).
+    private func skippingWithoutKeychain<T>(_ body: () throws -> T) throws -> T {
+        do {
+            return try body()
+        } catch let error as NSError where error.domain == "LedgerKeychainKeyStore"
+            && [errSecMissingEntitlement, errSecInteractionNotAllowed, errSecNotAvailable, errSecNoDefaultKeychain]
+                .contains(OSStatus(error.code)) {
+            throw XCTSkip("the test host has no usable keychain (\(error.code))")
+        }
     }
 
     func testOnlyATemporarilyUnavailableKeychainIsWorthReadingAgain() {
