@@ -228,75 +228,101 @@ struct LedgerAgentRoundView: View, Equatable {
                                runningTool: isActive && indices.contains { running.contains($0) })
     }
 
+    /// Whether opening the round shows anything: a tool call, or a thought
+    /// with words (or one kept encrypted). A thought the model sent empty
+    /// has nothing under its title, so the title is not a button, and
+    /// tapping it no longer opens a blank strip that flashes and folds.
+    private var hasContent: Bool {
+        indices.contains { index in
+            guard steps.indices.contains(index) else { return false }
+            let step = steps[index]
+            return step.call != nil || step.redacted
+                || !step.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                followPause?.pause()
-                withLedgerAnimation(LedgerMotion.disclose) { toggled.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(title).balancedFont(size: 15).foregroundStyle(LedgerAgentPalette.meta)
-                        .lineLimit(1).truncationMode(.tail)
-                        // `正在思考…` settling into `思考了 2 秒` crossfades.
-                        .contentTransition(.opacity)
-                        .ledgerAnimation(.easeInOut(duration: 0.25), value: title)
-                        .modifier(LedgerAgentShimmer(active: isActive))
-                    // Folded, the round still says what it looked at: the
-                    // glyphs of the tools it used, overlapped.
-                    if collapsed, !symbols.isEmpty {
-                        HStack(spacing: -4) {
-                            ForEach(symbols, id: \.self) { symbol in
-                                LedgerAgentToolGlyph(symbol: symbol, side: 15)
-                            }
-                        }
-                        .accessibilityHidden(true)
+            if hasContent {
+                Button {
+                    followPause?.pause()
+                    withLedgerAnimation(LedgerMotion.disclose) { toggled.toggle() }
+                } label: { header }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityValue(collapsed ? "已收起" : "已展开")
+                .accessibilityIdentifier("ledger-agent-process")
+            } else {
+                header
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(title)
+                    .accessibilityIdentifier("ledger-agent-process")
+            }
+            if hasContent { fold }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Text(title).balancedFont(size: 15).foregroundStyle(LedgerAgentPalette.meta)
+                .lineLimit(1).truncationMode(.tail)
+                // `正在思考…` settling into `思考了 2 秒` crossfades.
+                .contentTransition(.opacity)
+                .ledgerAnimation(LedgerMotion.swap, value: title)
+                .modifier(LedgerAgentShimmer(active: isActive))
+            // Folded, the round still says what it looked at: the
+            // glyphs of the tools it used, overlapped.
+            if collapsed, !symbols.isEmpty {
+                HStack(spacing: -4) {
+                    ForEach(symbols, id: \.self) { symbol in
+                        LedgerAgentToolGlyph(symbol: symbol, side: 15)
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                .contentShape(Rectangle())
+                .accessibilityHidden(true)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(title)
-            .accessibilityValue(collapsed ? "已收起" : "已展开")
-            .accessibilityIdentifier("ledger-agent-process")
-            LedgerAgentFold(open: !collapsed) {
-                // The round's steps hang on one rail, in order: a thought is
-                // a hollow dot, a tool call its glyph, so what it thought and
-                // what it looked up read apart at a glance.
-                // Each step draws its own piece of the rail, so the line moves
-                // with its rows as a step opens, folds or fades in; one line
-                // behind them all animated apart from them and bounced.
-                let items = shownItems
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(items) { item in
-                        Group {
-                            switch item {
-                            case let .step(index):
-                                if let call = steps[index].call {
-                                    LedgerAgentToolRow(call: call, isRunning: running.contains(index))
-                                } else {
-                                    HStack(alignment: .top, spacing: LedgerAgentRail.gap) {
-                                        LedgerAgentRail.dot(active: isActive && index == indices.last)
-                                        LedgerAgentThought(step: steps[index], reveals: reveals,
-                                                           folded: display != .expanded)
-                                    }
+        }
+        .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private var fold: some View {
+        LedgerAgentFold(open: !collapsed) {
+            // The round's steps hang on one rail, in order: a thought is
+            // a hollow dot, a tool call its glyph, so what it thought and
+            // what it looked up read apart at a glance.
+            // Each step draws its own piece of the rail, so the line moves
+            // with its rows as a step opens, folds or fades in; one line
+            // behind them all animated apart from them and bounced.
+            let items = shownItems
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(items) { item in
+                    Group {
+                        switch item {
+                        case let .step(index):
+                            if let call = steps[index].call {
+                                LedgerAgentToolRow(call: call, isRunning: running.contains(index))
+                            } else {
+                                HStack(alignment: .top, spacing: LedgerAgentRail.gap) {
+                                    LedgerAgentRail.dot(active: isActive && index == indices.last)
+                                    LedgerAgentThought(step: steps[index], reveals: reveals,
+                                                       folded: display != .expanded)
                                 }
-                            case let .group(members):
-                                LedgerAgentToolGroupRow(calls: members.compactMap { steps[$0].call },
-                                                        isRunning: members.contains { running.contains($0) })
-                            case let .earlier(count):
-                                earlierRow(count)
                             }
+                        case let .group(members):
+                            LedgerAgentToolGroupRow(calls: members.compactMap { steps[$0].call },
+                                                    isRunning: members.contains { running.contains($0) })
+                        case let .earlier(count):
+                            earlierRow(count)
                         }
-                        .padding(.vertical, 1)
-                        .background(alignment: .topLeading) {
-                            LedgerAgentRail.segment(first: item.id == items.first?.id, last: item.id == items.last?.id)
-                        }
-                        .modifier(LedgerAgentFadeIn(active: reveals))
                     }
+                    .padding(.vertical, 1)
+                    .background(alignment: .topLeading) {
+                        LedgerAgentRail.segment(first: item.id == items.first?.id, last: item.id == items.last?.id)
+                    }
+                    .modifier(LedgerAgentFadeIn(active: reveals))
                 }
-                .padding(.top, 6)
             }
+            .padding(.top, 6)
         }
     }
 }
@@ -388,7 +414,7 @@ struct LedgerAgentFadeIn: ViewModifier {
             .opacity(!active || shown ? 1 : 0)
             .onAppear {
                 guard active, !shown else { return }
-                withLedgerAnimation(.easeInOut(duration: 0.3)) { shown = true }
+                withLedgerAnimation(LedgerMotion.swap) { shown = true }
             }
     }
 }

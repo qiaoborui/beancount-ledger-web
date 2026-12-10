@@ -60,6 +60,9 @@ enum LedgerBuiltinModel {
 
     private static let deviceStore = LedgerKeychainKeyStore(service: LedgerAgentSettings.keychainService, account: "builtin-device-id")
     @MainActor private static var cachedDeviceID: String?
+    /// What `deviceID()` hands out while the keychain cannot answer. Never
+    /// saved; the keychain is read again on the next call.
+    @MainActor private static var throwawayDeviceID: String?
 
     /// A random id for this install, kept in the keychain so the free tier's
     /// allowance follows the device rather than each launch. It identifies
@@ -70,8 +73,13 @@ enum LedgerBuiltinModel {
         do { saved = try deviceStore.load() } catch {
             // A keychain that cannot answer (locked) does not mean there is no
             // id: a fresh one saved over it would reset this install's
-            // allowance. Use a throwaway for now and read again next time.
-            return UUID().uuidString.lowercased()
+            // allowance. Use a throwaway for now and read again next time. The
+            // throwaway is the same for the rest of this run, so a purchase
+            // and the request after it name the same device.
+            if let throwawayDeviceID { return throwawayDeviceID }
+            let throwaway = UUID().uuidString.lowercased()
+            throwawayDeviceID = throwaway
+            return throwaway
         }
         let id = saved ?? {
             let fresh = UUID().uuidString.lowercased()

@@ -11,23 +11,64 @@ struct LedgerMascotView: View {
     var state: LedgerMascotState = .idle
     var size: CGFloat
     var animated = true
+    /// What its eyes follow; they ease there over a third of a second.
+    var attention: LedgerMascotAttention = .none
+    /// When something last nudged it (a key typed, a step begun): a small hop
+    /// and a swing of the sprout that settle by themselves.
+    var nudge: Date?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     /// When the current state began, so a new state plays from its start
     /// (the hop of `.success`).
     @State private var since = Date()
+    /// The pose the last state was in when it ended, carried into the new
+    /// state's loop over `blendDuration` instead of cutting to it.
+    @State private var blend: (from: LedgerMascotPose, start: Date)?
+    /// Where the eyes were when the attention last changed, and when.
+    @State private var gaze: (from: CGPoint, start: Date) = (.zero, .distantPast)
+
+    private static let blendDuration: TimeInterval = 0.25
+    private static let gazeDuration: TimeInterval = 0.3
 
     var body: some View {
         let moving = animated && !reduceMotion
         let palette: LedgerMascotPalette = colorScheme == .dark ? .dark : .light
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !moving || scenePhase != .active)) { timeline in
             LedgerMascotCanvas(state: state, palette: palette, small: size < 30,
-                               pose: moving ? .at(timeline.date.timeIntervalSince(since), state: state) : .rest)
+                               pose: moving ? pose(at: timeline.date) : .rest)
         }
         .frame(width: size, height: size)
-        .onChange(of: state) { since = Date() }
+        .onChange(of: state) { old, _ in
+            let now = Date()
+            blend = (LedgerMascotPose.at(now.timeIntervalSince(since), state: old), now)
+            since = now
+        }
+        .onChange(of: attention) { _, _ in
+            let now = Date()
+            gaze = (currentGaze(at: now), now)
+        }
         .accessibilityHidden(true)
+    }
+
+    private func pose(at now: Date) -> LedgerMascotPose {
+        var pose = LedgerMascotPose.at(now.timeIntervalSince(since), state: state)
+        if let blend {
+            let k = CGFloat(now.timeIntervalSince(blend.start) / Self.blendDuration)
+            if k < 1 { pose = blend.from.blended(to: pose, k) }
+        }
+        let look = currentGaze(at: now)
+        pose.look = CGPoint(x: pose.look.x + look.x, y: pose.look.y + look.y)
+        if let nudge { pose = pose.nudged(now.timeIntervalSince(nudge)) }
+        return pose
+    }
+
+    /// The eyes' own offset for the attention: eased from where they were.
+    private func currentGaze(at now: Date) -> CGPoint {
+        let k = min(max(CGFloat(now.timeIntervalSince(gaze.start) / Self.gazeDuration), 0), 1)
+        let e = k * k * (3 - 2 * k)
+        let to = attention.look
+        return CGPoint(x: gaze.from.x + (to.x - gaze.from.x) * e, y: gaze.from.y + (to.y - gaze.from.y) * e)
     }
 }
 

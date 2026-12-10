@@ -125,7 +125,7 @@ struct LedgerAgentWriteCard: View {
         let rows = summary.rows(labels: labels)
         if rows.count > Self.listedAtOnce {
             Button {
-                withAnimation(.snappy(duration: 0.2)) { expanded = !isExpanded }
+                withLedgerAnimation(LedgerMotion.expand) { expanded = !isExpanded }
             } label: {
                 HStack(spacing: 6) {
                     Text(isExpanded ? String(localized: "收起明细") : String(localized: "查看 \(summary.transactionCount) 笔明细"))

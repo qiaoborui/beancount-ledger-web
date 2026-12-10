@@ -83,16 +83,9 @@ struct LedgerVoiceClock: View {
 
 /// The red dot that says the microphone is open.
 struct LedgerVoiceDot: View {
-    @State private var dim = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         Circle().fill(Color.red).frame(width: 7, height: 7)
-            .opacity(dim ? 0.45 : 1)
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true }
-            }
+            .ledgerPulse(low: 0.45)
             .accessibilityHidden(true)
     }
 }
