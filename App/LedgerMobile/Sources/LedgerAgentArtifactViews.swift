@@ -74,21 +74,15 @@ struct LedgerAgentArtifactCard: View {
 /// An artifact the reply is still writing.
 struct LedgerAgentArtifactBuildingCard: View {
     let title: String?
-    @State private var dimmed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         LedgerAgentArtifactRowLabel(title: title ?? String(localized: "产物"), detail: String(localized: "正在生成…"),
                                     showsChevron: false)
-            .opacity(dimmed ? 0.55 : 1)
+            .ledgerPulse(low: 0.55)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dimmed = true }
-            }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("ledger-agent-artifact-building")
     }
@@ -523,7 +517,7 @@ struct LedgerAgentArtifactsView: View {
             Spacer(minLength: 8)
             HStack(spacing: 0) {
                 barIcon("magnifyingglass", label: searching ? "收起搜索" : "搜索产物", identifier: "ledger-agent-artifacts-search") {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                    withLedgerAnimation(LedgerMotion.soft) {
                         searching.toggle()
                         if !searching { query = "" }
                     }
@@ -698,7 +692,7 @@ struct LedgerAgentArtifactsView: View {
 
     private func delete(_ id: String) {
         guard let repository = session.localRepository else { return }
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { items.removeAll { $0.id == id } }
+        withLedgerAnimation(LedgerMotion.soft) { items.removeAll { $0.id == id } }
         Task {
             await repository.workspace.removeAgentArtifact(id: id)
             LedgerAgentCloudSync.shared.localChanged()
@@ -804,8 +798,8 @@ private struct LedgerAgentArtifactRow: View {
 private struct LedgerAgentArtifactRowPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.spring(response: 0.28, dampingFraction: 0.8), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .ledgerAnimation(LedgerMotion.press, value: configuration.isPressed)
     }
 }
 

@@ -40,8 +40,6 @@ struct LedgerAgentVisualView: View {
 /// with the visual's title when none is.
 struct LedgerAgentVisualPlaceholder: View {
     let title: String?
-    @State private var dimmed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -53,7 +51,7 @@ struct LedgerAgentVisualPlaceholder: View {
                 RoundedRectangle(cornerRadius: 4).frame(height: 72)
             }
             .foregroundStyle(LedgerAgentPalette.rule)
-            .opacity(dimmed ? 0.45 : 1)
+            .ledgerPulse(low: 0.45)
             Text("正在生成图表…").balancedFont(size: 12).foregroundStyle(LedgerAgentPalette.meta)
         }
         .padding(.top, title == nil ? 0 : 12)
@@ -61,10 +59,6 @@ struct LedgerAgentVisualPlaceholder: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .top) {
             if title != nil { LedgerAgentPalette.ruleStrong.frame(height: 1) }
-        }
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dimmed = true }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title.map { String(localized: "正在生成图表：\($0)") } ?? String(localized: "正在生成图表"))
@@ -455,7 +449,7 @@ struct LedgerAgentChartView: View {
                     }
                 }
                 .frame(height: height)
-                .animation(.easeInOut(duration: 0.2), value: hidden)
+                .ledgerAnimation(LedgerMotion.disclose, value: hidden)
             if names.count > 1, !isWaterfall { legend }
             if let selected { detail(selected) }
         }
@@ -686,7 +680,7 @@ struct LedgerAgentChartView: View {
         case .hbar: proxy.value(atY: location.y - frame.origin.y, as: String.self)
         default: proxy.value(atX: location.x - frame.origin.x, as: String.self)
         }
-        withAnimation(.easeInOut(duration: 0.15)) { selected = (label == nil || label == selected) ? nil : label }
+        withLedgerAnimation(LedgerMotion.selection) { selected = (label == nil || label == selected) ? nil : label }
     }
 
     /// The slice under a tap: its angle measured clockwise from twelve
@@ -773,7 +767,7 @@ private struct LedgerAgentExpandButton: View {
     let noun: String
 
     var body: some View {
-        Button { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } } label: {
+        Button { withLedgerAnimation(LedgerMotion.disclose) { expanded.toggle() } } label: {
             HStack(spacing: 4) {
                 Text(expanded ? String(localized: "收起") : String(localized: "显示全部 \(count) \(noun)"))
                 Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .semibold))
@@ -865,7 +859,7 @@ private struct LedgerAgentTableView: View {
             HStack(spacing: 16) {
                 ForEach([nil] + table.filterValues.map(Optional.some), id: \.self) { value in
                     Button {
-                        withAnimation(.easeInOut(duration: 0.15)) {
+                        withLedgerAnimation(LedgerMotion.selection) {
                             chip = value
                             open = []
                         }
@@ -906,7 +900,7 @@ private struct LedgerAgentTableView: View {
         .padding(.vertical, 6)
         if table.sortable {
             Button {
-                withAnimation(.easeInOut(duration: 0.15)) {
+                withLedgerAnimation(LedgerMotion.selection) {
                     // Numbers start largest first; text starts A to Z.
                     if let current = sort, current.column == index {
                         sort = current.ascending == column.numeric ? nil : (index, !current.ascending)
@@ -971,7 +965,7 @@ private struct LedgerAgentTableView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             if !row.children.isEmpty {
-                withAnimation(.easeInOut(duration: 0.15)) { if isOpen { open.remove(key) } else { open.insert(key) } }
+                withLedgerAnimation(LedgerMotion.selection) { if isOpen { open.remove(key) } else { open.insert(key) } }
             } else if let link = row.link {
                 openURL(link)
             }
@@ -1073,7 +1067,7 @@ private struct LedgerAgentTabsView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 18) {
                     ForEach(Array(tabs.enumerated()), id: \.offset) { index, tab in
-                        Button { withAnimation(.easeInOut(duration: 0.2)) { selection = index } } label: {
+                        Button { withLedgerAnimation(LedgerMotion.disclose) { selection = index } } label: {
                             BalancedMark(title: tab.label, selected: selection == index, size: 14)
                                 .contentShape(Rectangle())
                         }
@@ -1127,7 +1121,7 @@ private struct LedgerAgentSectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button { withAnimation(.easeInOut(duration: 0.2)) { open.toggle() } } label: {
+            Button { withLedgerAnimation(LedgerMotion.disclose) { open.toggle() } } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: open ? "chevron.down" : "chevron.right")
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(LedgerAgentPalette.meta)
@@ -1645,7 +1639,7 @@ private struct LedgerAgentSankeyView: View {
                 .onTapGesture { location in
                     let point = CGPoint(x: location.x - inset, y: location.y)
                     let hit = layout.frames.firstIndex { $0.insetBy(dx: -14, dy: -4).contains(point) }
-                    withAnimation(.easeInOut(duration: 0.15)) { selected = hit == selected ? nil : hit }
+                    withLedgerAnimation(LedgerMotion.selection) { selected = hit == selected ? nil : hit }
                 }
             }
             .frame(height: height)
@@ -1729,7 +1723,7 @@ private struct LedgerAgentTreemapView: View {
             HStack(alignment: .firstTextBaseline) {
                 if let opened {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { self.opened = nil; selected = nil }
+                        withLedgerAnimation(LedgerMotion.disclose) { self.opened = nil; selected = nil }
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
@@ -1759,7 +1753,7 @@ private struct LedgerAgentTreemapView: View {
                 }
             }
             .frame(height: 240)
-            .animation(.easeInOut(duration: 0.2), value: opened)
+            .ledgerAnimation(LedgerMotion.disclose, value: opened)
             if let selected, items.indices.contains(selected) { detail(items[selected], share: total > 0 ? items[selected].value / total : 0) }
         }
     }
@@ -1767,7 +1761,7 @@ private struct LedgerAgentTreemapView: View {
     private func tile(_ item: LedgerAgentVisual.Treemap.Item, index: Int, share: Double, rank: Int, count: Int) -> some View {
         let shade = 0.9 - 0.6 * Double(rank) / Double(max(count - 1, 1))
         return Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withLedgerAnimation(LedgerMotion.disclose) {
                 if opened == nil, !item.children.isEmpty, let position = treemap.items.firstIndex(of: item) {
                     opened = position
                     selected = nil
@@ -2009,7 +2003,7 @@ private struct LedgerAgentMatrixView: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard value != nil else { return }
-                withAnimation(.easeInOut(duration: 0.15)) { selected = selected == cell ? nil : cell }
+                withLedgerAnimation(LedgerMotion.selection) { selected = selected == cell ? nil : cell }
             }
             .accessibilityElement()
             .accessibilityLabel(Text(verbatim: "\(matrix.rows[cell.row].label) \(matrix.columns[cell.column]) \(value.map { LedgerAgentVisual.amount($0, unit: unit) } ?? "")"))

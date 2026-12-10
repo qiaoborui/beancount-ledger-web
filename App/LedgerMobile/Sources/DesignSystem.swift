@@ -72,6 +72,11 @@ enum LedgerMotion {
     static let selection = Animation.easeInOut(duration: 0.15)
     /// Inline expand/collapse and swapping one editor mode for another.
     static let disclose = Animation.easeInOut(duration: 0.2)
+    /// A row of the assistant's list opening or folding. The list gives the
+    /// cell its new height in the same frame, so the content has to be nearly
+    /// in place from the first frames: an ease-in curve leaves the grown row
+    /// empty for a moment and reads as a twitch.
+    static let expand = Animation.snappy(duration: 0.2)
     /// Button press-down scale.
     static let press = Animation.spring(response: 0.22, dampingFraction: 0.65)
     /// Amounts showing or hiding behind the privacy mask.
@@ -80,6 +85,18 @@ enum LedgerMotion {
     static let stage = Animation.snappy(duration: 0.3)
     /// A chart's plot drawing in on first appearance.
     static let reveal = Animation.smooth(duration: 0.55)
+
+    // Springs for the assistant's controls, from the d3motion presets
+    // (response = 2π/√stiffness, damping fraction = damping/(2√stiffness)).
+    /// A control landing in a new state: the send button, a pill settling.
+    static let settle = Animation.spring(response: 0.38, dampingFraction: 0.66)
+    /// A panel or row changing size or place.
+    static let soft = Animation.spring(response: 0.39, dampingFraction: 0.74)
+    /// A small control appearing, with one slight overshoot.
+    static let pop = Animation.spring(response: 0.30, dampingFraction: 0.58)
+    /// One state of a label or icon giving way to another. Always a
+    /// cross-fade, never a hard swap.
+    static let swap = Animation.smooth(duration: 0.25)
 
     /// Stage content rises into place and leaves by fading, so the outgoing
     /// stage never slides against the incoming one.
@@ -108,6 +125,24 @@ private struct LedgerAnimationModifier<Value: Equatable>: ViewModifier {
 
     func body(content: Content) -> some View {
         content.animation(reduceMotion ? nil : animation, value: value)
+    }
+}
+
+/// A slow breathing of opacity for something still being made. Stays still
+/// under Reduce Motion and in UI test runs (`LedgerMotion.allowsAmbientMotion`),
+/// where a repeating animation would keep the app from ever going idle.
+private struct LedgerPulseModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dimmed = false
+    let low: Double
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(dimmed ? low : 1)
+            .onAppear {
+                guard !reduceMotion, LedgerMotion.allowsAmbientMotion else { return }
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dimmed = true }
+            }
     }
 }
 
@@ -187,6 +222,11 @@ extension View {
     /// `.animation(_:value:)` that stands down under Reduce Motion.
     func ledgerAnimation<Value: Equatable>(_ animation: Animation, value: Value) -> some View {
         modifier(LedgerAnimationModifier(animation: animation, value: value))
+    }
+
+    /// Breathes down to `low` opacity and back while on screen.
+    func ledgerPulse(low: Double) -> some View {
+        modifier(LedgerPulseModifier(low: low))
     }
 
     func ledgerRollingAmount(_ minorUnits: Int) -> some View {
