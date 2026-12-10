@@ -375,6 +375,22 @@
         }
       }
     },
+    "%@ / %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ / %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
     "%@ API Key" : {
       "localizations" : {
         "en" : {
@@ -1273,6 +1289,16 @@
         }
       }
     },
+    "%lld 个已开启" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld on"
+          }
+        }
+      }
+    },
     "%lld 个文件" : {
       "localizations" : {
         "en" : {
@@ -1291,6 +1317,22 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld 个文件 · 共 %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld 个文件 · 共 %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld files · %2$@"
           }
         }
       }
@@ -3163,6 +3205,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Week starts on"
+          }
+        }
+      }
+    },
+    "一条一行，写成助手下次可以直接照做的话。不要写密码、验证码或卡号。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One per line, written so the assistant can act on it next time. No passwords, verification codes or card numbers."
           }
         }
       }
@@ -6602,6 +6654,16 @@
         }
       }
     },
+    "全部 %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All %lld"
+          }
+        }
+      }
+    },
     "全部 %lld 个 →" : {
       "localizations" : {
         "en" : {
@@ -6773,6 +6835,16 @@
         }
       }
     },
+    "共 %lld 个" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld in all"
+          }
+        }
+      }
+    },
     "共 %lld 个%@，按一级科目分组。" : {
       "localizations" : {
         "en" : {
@@ -6937,6 +7009,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Turned-off skills are left out of the assistant's list each turn and can't be used. Skill content belongs to the ledger and syncs with Git; these switches apply only on this device. Built-in skills can be changed or deleted too; just ask the assistant."
+          }
+        }
+      }
+    },
+    "关掉的技能不会出现在助手每轮的清单里，也用不了，开关只在这台设备上生效。技能内容属于账本，改动随 Git 同步；内置技能也能改、能删，和助手说一声就行。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A skill that is off is left out of the assistant's list each turn and cannot be used; the switch applies to this device only. Skills belong to the ledger and changes sync through Git. Built-in skills can be edited or deleted too: just tell the assistant."
           }
         }
       }
@@ -7219,6 +7301,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Built-in"
+          }
+        }
+      }
+    },
+    "内置 %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in %lld"
           }
         }
       }
@@ -8654,12 +8746,32 @@
         }
       }
     },
+    "助手会在对话里自己记下偏好和习惯，下次直接照做。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The assistant notes your preferences and habits as you talk, and follows them next time."
+          }
+        }
+      }
+    },
     "助手会忘掉记下的所有偏好和习惯，之后再从对话里重新学。同步后其他设备和云端也会清空。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The assistant forgets every preference and habit it noted and learns them again from conversations. After syncing, other devices and the cloud are cleared too."
+          }
+        }
+      }
+    },
+    "助手先看每个文件开头的说明，和问题有关才读全文。还没有的话，和助手聊聊「我的信用卡几号还款」，它会自己建。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The assistant reads the note at the top of each file and opens the whole file only when it matters. None yet? Ask the assistant something like \"when do I repay my credit card\" and it will start one."
           }
         }
       }
@@ -9479,6 +9591,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Just this day? Tap View: it starts and ends on this day."
+          }
+        }
+      }
+    },
+    "只放每次都用得上的规则；超过约 3 KB 时助手会把成块的细节挪进下面的记忆文件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only rules needed every time. Past about 3 KB the assistant moves blocks of detail into the memory files below."
           }
         }
       }
@@ -10413,6 +10535,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Period"
+          }
+        }
+      }
+    },
+    "和助手说「以后都这样做」并讲清楚步骤，它会写成一份技能。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell the assistant \"always do it this way\" and explain the steps; it will write a skill."
           }
         }
       }
@@ -14335,6 +14467,16 @@
         }
       }
     },
+    "开头 --- 之间的 description 是助手决定要不要读这个文件的依据。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The description between the opening --- lines is how the assistant decides whether to read this file."
+          }
+        }
+      }
+    },
     "开头 --- 之间的 description 是助手决定要不要读这个文件的依据。最多约 %lld 字节。" : {
       "localizations" : {
         "en" : {
@@ -16562,6 +16704,16 @@
         }
       }
     },
+    "指令内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instructions"
+          }
+        }
+      }
+    },
     "指定" : {
       "localizations" : {
         "en" : {
@@ -16993,6 +17145,16 @@
         }
       }
     },
+    "搜索技能" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search skills"
+          }
+        }
+      }
+    },
     "搜索整个账本" : {
       "localizations" : {
         "en" : {
@@ -17069,6 +17231,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search scope"
+          }
+        }
+      }
+    },
+    "搜索记忆文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search memory files"
           }
         }
       }
@@ -23015,6 +23187,16 @@
         }
       }
     },
+    "正在同步…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syncing…"
+          }
+        }
+      }
+    },
     "正在后台继续处理" : {
       "localizations" : {
         "en" : {
@@ -24029,6 +24211,16 @@
         }
       }
     },
+    "每次对话都会带上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carried in every conversation"
+          }
+        }
+      }
+    },
     "每次改动都要你点「写入账本」才写入。" : {
       "localizations" : {
         "en" : {
@@ -24330,12 +24522,42 @@
         }
       }
     },
+    "没有找到相关的技能" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching skills"
+          }
+        }
+      }
+    },
+    "没有找到相关的记忆文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching memory files"
+          }
+        }
+      }
+    },
     "没有找到表头：需要包含列 %@。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No header found: it needs the columns %@."
+          }
+        }
+      }
+    },
+    "没有技能" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No skills"
           }
         }
       }
@@ -28071,6 +28293,16 @@
         }
       }
     },
+    "让助手使用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let the assistant use it"
+          }
+        }
+      }
+    },
     "让助手使用内置 Linux" : {
       "localizations" : {
         "en" : {
@@ -29865,6 +30097,16 @@
         }
       }
     },
+    "账本 %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger %lld"
+          }
+        }
+      }
+    },
     "账本不可用" : {
       "localizations" : {
         "en" : {
@@ -31642,12 +31884,32 @@
         }
       }
     },
+    "还没有技能" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No skills yet"
+          }
+        }
+      }
+    },
     "还没有技能。和助手说「以后都这样做」并讲清楚步骤，它会写成一份技能。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No skills yet. Tell the assistant “always do it this way” with the steps, and it writes them up as a skill."
+          }
+        }
+      }
+    },
+    "还没有记下任何东西" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing remembered yet"
           }
         }
       }
