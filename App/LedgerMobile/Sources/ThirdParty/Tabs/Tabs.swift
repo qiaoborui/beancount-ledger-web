@@ -16,6 +16,10 @@
 // - The bar hands its view to `LedgerAgentPageCardChrome` (in
 //   LedgerAgentDrawerShell.swift), the only place it can be reached from, so
 //   the assistant's history drawer moves the bar with its page (IOS-80).
+// - Dragging the lens along the bar changes the page under it as the finger
+//   crosses each tab, not when it is let go (`TabsControl.scrub`), with the
+//   tab's name in a capsule above the lens (`TabsTip`); a change of page
+//   dissolves (`crossfade`).
 // - The bar's row (the window's home indicator inset) is pinned by
 //   `TabsBarPlacement`: the assistant's drawer moves the bar's whole view
 //   into a card, and the safe area UIKit works out from the moved frame
@@ -93,6 +97,7 @@ extension Tabs {
             }
             .ignoresSafeArea()
             .overlay { TabsMenuPanel(menu: menu, rows: menus, style: style).ignoresSafeArea(.keyboard) }
+            .overlay { TabsTip(menu: menu, titles: items.map(\.title), style: style).ignoresSafeArea(.keyboard) }
             .onChange(of: selection.wrappedValue) {
                 if menu.shown != selected { menu.show(nil) }
             }
@@ -235,7 +240,26 @@ private final class TabsController<Value: Hashable>: UIViewController {
         }
         guard self.tabs.tabs.indices.contains(selected) else { return }
         let tab = self.tabs.tabs[selected]
-        if self.tabs.selectedTab !== tab { self.tabs.selectedTab = tab }
+        if self.tabs.selectedTab !== tab { crossfade { self.tabs.selectedTab = tab } }
+    }
+
+    /// A page change dissolves: a snapshot of the page just left lies over
+    /// the new one and fades out. Each change makes its own snapshot, so a
+    /// finger scrubbing across the bar, changing page every few frames, never
+    /// waits on an earlier fade. Nothing fades on the first frame or with
+    /// Reduce Motion on.
+    private func crossfade(_ change: () -> Void) {
+        guard view.window != nil, !UIAccessibility.isReduceMotionEnabled,
+              let snapshot = tabs.view.snapshotView(afterScreenUpdates: false) else { return change() }
+        snapshot.frame = tabs.view.frame
+        snapshot.isUserInteractionEnabled = false
+        view.insertSubview(snapshot, aboveSubview: tabs.view)
+        change()
+        UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            snapshot.alpha = 0
+        } completion: { _ in
+            snapshot.removeFromSuperview()
+        }
     }
 
     /// Pins the bar's row: the window's home indicator inset, not this view's
@@ -260,7 +284,7 @@ private final class TabsController<Value: Hashable>: UIViewController {
             self.tabs.viewControllers = values.map(host(for:))
         }
         guard values.indices.contains(selected) else { return }
-        if self.tabs.selectedIndex != selected { self.tabs.selectedIndex = selected }
+        if self.tabs.selectedIndex != selected { crossfade { self.tabs.selectedIndex = selected } }
     }
 
     private func host(for value: Value) -> TabsPanelHost {
@@ -410,6 +434,10 @@ extension Tabs {
 @MainActor @Observable
 final class TabsMenu {
     private(set) var shown: Int?
+    /// The tab whose name floats above the bar while a finger scrubs the
+    /// lens along it, and for a moment after a tap or a drag lands.
+    private(set) var tip: Int?
+    @ObservationIgnored private var tipTimer: Task<Void, Never>?
     private(set) var held: Namespace.ID?
     private(set) var lean: [Int: CGSize] = [:]
     /// Each open panel's frame. Observed, because a panel is measured only
@@ -422,10 +450,26 @@ final class TabsMenu {
     func show(_ tab: Int?) {
         guard shown != tab else { return }
         if let tab {
+            // The raised lens and its panel say which tab this is.
+            showTip(nil)
             if let held, rows[held]?.tab == tab { self.held = nil }
             lean[tab] = nil
         }
         withAnimation(.spring(duration: 0.3, bounce: tab == nil ? 0 : 0.3)) { shown = tab }
+    }
+
+    /// Shows `tab`'s name above the bar; with `hideAfter` it goes by itself
+    /// once the finger is up, otherwise it stays until told to go (nil).
+    func showTip(_ tab: Int?, hideAfter delay: Duration? = nil) {
+        tipTimer?.cancel()
+        tipTimer = nil
+        if tip != tab { tip = tab }
+        guard tab != nil, let delay else { return }
+        tipTimer = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            self?.tip = nil
+        }
     }
 
     func drag(to point: CGPoint?) {
@@ -542,6 +586,49 @@ private struct TabsMenuPanel: View {
             .allowsHitTesting(false)
             .transition(.scale(scale: 0.2, anchor: UnitPoint(x: x / area.width, y: 1 - top / area.height))
                 .combined(with: .opacity))
+    }
+}
+
+/// The name of the page the lens is over, in a small capsule above it while
+/// a finger scrubs along the bar, and for a moment after a tap or a drag
+/// lands. It slides with the lens from tab to tab; nothing in it takes touches.
+private struct TabsTip: View {
+    let menu: TabsMenu
+    let titles: [String]
+    let style: TabsBar.Style
+
+    var body: some View {
+        GeometryReader { area in
+            ZStack {
+                if let tab = menu.tip, titles.indices.contains(tab) {
+                    let x = area.size.width / 2 + (CGFloat(tab) - CGFloat(titles.count - 1) / 2) * style.spacing
+                    Text(titles[tab])
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
+                        .frame(height: 28)
+                        .modifier(TabsTipBackground())
+                        .fixedSize()
+                        .position(x: x, y: area.size.height - style.segment.height / 2 - style.pillSize.height / 2 - 22)
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(width: area.size.width, height: area.size.height)
+            .animation(.spring(duration: 0.3, bounce: 0.15), value: menu.tip)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private struct TabsTipBackground: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: .capsule)
+        } else {
+            content.background(.regularMaterial, in: .capsule)
+        }
     }
 }
 

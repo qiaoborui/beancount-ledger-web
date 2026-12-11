@@ -15,6 +15,9 @@
 //   it closes the menu and puts the lens back on the selected tab. Choosing
 //   one of its rows selects it (`choose`). The delayed selection after a
 //   menu opened (`selecting`) is gone with it.
+// - A finger dragging the lens changes the selection as it crosses each tab
+//   (`scrub`), not on release, and the tab's name floats above the lens
+//   (`TabsMenu.showTip`).
 //
 // MIT License
 //
@@ -485,6 +488,7 @@ final class TabsControl: UISegmentedControl {
         guard press == nil else { return }
         press = (touches, event, true)
         (offset, downX) = (0, point.x)
+        (moved, scrubbed) = (false, bar.selection)
         dragging = tab(at: point.x) == selectedSegmentIndex
         tell(touches) { super.touchesBegan(touches, with: event) }
         follow()
@@ -498,6 +502,12 @@ final class TabsControl: UISegmentedControl {
 
     private var dragging = false
     private var downX: CGFloat = 0
+    /// The finger has left its resting spot: from then on the tab under the
+    /// lens is the selected one (`scrub`); before it, holding a tab is not
+    /// choosing it.
+    private var moved = false
+    /// The tab the page was last changed to by a drag.
+    private var scrubbed = 0
 
     private var inMenu: (touches: Set<UITouch>, event: UIEvent?, closes: Bool)?
 
@@ -506,11 +516,13 @@ final class TabsControl: UISegmentedControl {
         selectedSegmentIndex = raisedTab
         press = (touches, event, true)
         (told, offset, dragging) = (centerX(of: raisedTab), nil, true)
+        (moved, scrubbed) = (true, raisedTab)
         tell(touches) { super.touchesBegan(touches, with: event) }
         leaveMenu()
     }
 
     private func leaveMenu() {
+        moved = true
         menu.show(nil)
         offset = told - (lens?.center.x ?? told)
     }
@@ -542,6 +554,8 @@ final class TabsControl: UISegmentedControl {
         if let tab = menu.shown, point.y >= 0, abs(point.x - centerX(of: tab)) > style.spacing / 2 + style.menuLeave { leaveMenu() }
         tell(touches) { super.touchesMoved(touches, with: event) }
         follow()
+        if !moved, abs(point.x - downX) > style.restDrift { moved = true }
+        if moved, dragging, menu.shown == nil { scrub() }
         if menu.shown != nil {
             menu.drag(to: point.y < 0 ? touch.location(in: nil) : nil)
         } else if tab(at: restX) != tab(at: point.x) || abs(point.x - restX) > style.restDrift {
@@ -583,10 +597,25 @@ final class TabsControl: UISegmentedControl {
         if cancelled {
             super.touchesCancelled(touches, with: event)
             selectedSegmentIndex = bar.selection
+            menu.showTip(nil)
         } else {
             tell(touches) { super.touchesEnded(touches, with: event) }
+            // A tap on another tab, or a drag that went over some, names the
+            // page it landed on for a moment.
+            let changed = selectedSegmentIndex != bar.selection
             bar.selection = selectedSegmentIndex
+            if changed || menu.tip != nil { menu.showTip(selectedSegmentIndex, hideAfter: .milliseconds(700)) }
         }
+    }
+
+    /// The finger is dragging the lens: the page under it follows, tab by tab,
+    /// with the tab's name above the lens.
+    private func scrub() {
+        let tab = tab(at: told)
+        guard tab != scrubbed else { return }
+        scrubbed = tab
+        bar.selection = tab
+        menu.showTip(tab)
     }
 
     /// A row of this tab's menu was chosen: the tab becomes the selected one.
