@@ -5,7 +5,8 @@ import XCTest
 /// the page and gives it back where it was, and the bar's menu and the
 /// composer's attach menu are UIKit menus.
 final class AgentChatLayoutUITests: XCTestCase {
-    private func launchAssistant(history: [String] = [], answer: String? = nil) throws -> XCUIApplication {
+    private func launchAssistant(history: [String] = [], answer: String? = nil,
+                                 steps: Bool = false) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -19,6 +20,7 @@ final class AgentChatLayoutUITests: XCTestCase {
         // Saved conversations to start from (`LedgerAgentSessions.seedTestHistory`).
         if !history.isEmpty { app.launchEnvironment["LEDGER_TEST_AGENT_HISTORY"] = history.joined(separator: "|") }
         if let answer { app.launchEnvironment["LEDGER_TEST_AGENT_ANSWER"] = answer }
+        if steps { app.launchEnvironment["LEDGER_TEST_AGENT_STEPS"] = "1" }
         app.launch()
         XCTAssertTrue(app.revealLedgerSetupMenu())
         app.buttons["local-ledger-create"].tap()
@@ -333,6 +335,52 @@ final class AgentChatLayoutUITests: XCTestCase {
 
     需要我给打车单独做一个月度预算吗？
     """
+
+    /// The reads behind an answer open and close inside its row: the reply
+    /// under them moves down and back up, neither covered nor left far below.
+    func testAnswerTimelineResizesTheRow() throws {
+        let app = try launchAssistant(history: ["上个月花了多少"], answer: "上个月一共花了 ¥8,214.50。\n\n比十月少 6%。",
+                                      steps: true)
+        XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "上个月花了多少"))
+            .allElementsBoundByIndex.filter { $0.isHittable }.min { $0.frame.minX < $1.frame.minX }
+        try XCTUnwrap(row).tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForNonExistence(timeout: 10), "the drawer did not close")
+        Thread.sleep(forTimeInterval: 1.5)
+        let reply = app.textViews.matching(NSPredicate(format: "value CONTAINS %@", "8,214.50")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 10), app.debugDescription)
+        let process = app.buttons["ledger-agent-process"].firstMatch
+
+        /// The reply starts under everything the reads show, close under it.
+        func checkReplyFollowsTheReads(_ name: String) {
+            Thread.sleep(forTimeInterval: 1.2)
+            shot(name)
+            let above = app.descendants(matching: .any).allElementsBoundByIndex.filter { element in
+                let frame = element.frame
+                return frame.minY >= process.frame.minY && frame.maxY < reply.frame.minY + 200
+                    && frame.height < 400 && !frame.isEmpty && element.elementType != .textView
+                    && element.elementType != .other && element.elementType != .cell && element.isHittable
+            }
+            let bottom = above.map { $0.frame.maxY }.filter { $0 < reply.frame.maxY }.max() ?? process.frame.maxY
+            XCTAssertGreaterThanOrEqual(reply.frame.minY + 1, bottom, "\(name): the reads cover the reply")
+            XCTAssertLessThan(reply.frame.minY - bottom, 70, "\(name): a gap under the reads")
+        }
+
+        checkReplyFollowsTheReads("t-01-closed")
+        process.tap()
+        checkReplyFollowsTheReads("t-02-open")
+        let tool = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "bash")).firstMatch
+        XCTAssertTrue(tool.waitForExistence(timeout: 5), app.debugDescription)
+        tool.tap()
+        checkReplyFollowsTheReads("t-03-tool-open")
+        tool.tap()
+        checkReplyFollowsTheReads("t-04-tool-closed")
+        process.tap()
+        checkReplyFollowsTheReads("t-05-closed-again")
+    }
 
     func testAnswerBlocks() throws {
         let app = try launchAssistant(history: ["上个月花了多少"], answer: Self.richAnswer)

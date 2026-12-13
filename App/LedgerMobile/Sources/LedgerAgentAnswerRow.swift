@@ -91,14 +91,9 @@ final class LedgerAgentAnswerRow: UIView {
                 }
                 texts[key] = text
             case let .leaf(leaf):
-                let configuration = context.leaf(leaf)
-                if let old = shown[key] as? UIView & UIContentView {
-                    old.configuration = configuration
-                    view = old
-                } else {
-                    view = configuration.makeContentView()
-                    view.backgroundColor = .clear
-                }
+                let hosted = (shown[key] as? LedgerAgentLeafView) ?? LedgerAgentLeafView()
+                hosted.show(leaf, context: context)
+                view = hosted
                 texts[key] = nil
             }
             next[key] = view
@@ -114,6 +109,72 @@ final class LedgerAgentAnswerRow: UIView {
 
         let mascot = content.mascot
         actions.show(content.actions, handlers: content.handlers) { context.leaf(mascot).makeContentView() }
+    }
+}
+
+// MARK: - SwiftUI pieces
+
+/// A SwiftUI piece of a UIKit row that may change its height on its own (a
+/// list of reads opened or closed): it reports the height it takes, and the
+/// row, and the list's cell around it, follow.
+@MainActor
+final class LedgerAgentLeafView: UIView {
+    private let host = UIHostingController(rootView: AnyView(EmptyView()))
+    private var height: NSLayoutConstraint!
+    private var measuredWidth: CGFloat = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(host.view)
+        height = heightAnchor.constraint(equalToConstant: 0)
+        height.priority = .init(999)
+        NSLayoutConstraint.activate([
+            host.view.topAnchor.constraint(equalTo: topAnchor),
+            host.view.leadingAnchor.constraint(equalTo: leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: trailingAnchor),
+            host.view.bottomAnchor.constraint(equalTo: bottomAnchor),
+            height,
+        ])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ view: AnyView, context: LedgerAgentRowContext) {
+        let wrap = context.host
+        let pause = context.pause
+        // At its own height whatever the frame, so what it reports is what
+        // it needs.
+        host.rootView = wrap(AnyView(view
+            .environment(\.ledgerAgentFollowPause, pause)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { [weak self] in self?.resize(to: $0) }
+            .frame(maxHeight: .infinity, alignment: .top)))
+        measuredWidth = 0
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // A first height before SwiftUI reports one, and again for a new width.
+        guard bounds.width > 0, bounds.width != measuredWidth else { return }
+        measuredWidth = bounds.width
+        resize(to: host.sizeThatFits(in: CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height)
+    }
+
+    private func resize(to value: CGFloat) {
+        let scale = window?.screen.scale ?? 3
+        let value = ceil(value * scale) / scale
+        guard abs(value - height.constant) > 0.5 else { return }
+        height.constant = value
+        // The cell measures itself again.
+        var view = superview
+        while let current = view, !(current is UICollectionViewCell) { view = current.superview }
+        (view as? UICollectionViewCell)?.contentView.invalidateIntrinsicContentSize()
     }
 }
 
