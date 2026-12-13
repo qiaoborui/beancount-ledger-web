@@ -152,7 +152,9 @@ final class LedgerAgentLeafView: UIView {
             .environment(\.ledgerAgentFollowPause, pause)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { [weak self] in self?.resize(to: $0) }
+            // Called on every frame of a fold opening; only the height it
+            // ends at moves the row.
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { [weak self] _ in self?.follow() }
             .frame(maxHeight: .infinity, alignment: .top)))
         measuredWidth = 0
         setNeedsLayout()
@@ -166,15 +168,39 @@ final class LedgerAgentLeafView: UIView {
         resize(to: host.sizeThatFits(in: CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height)
     }
 
-    private func resize(to value: CGFloat) {
+    /// The piece changed its height, or is on its way to: the row takes the
+    /// height it will end at, moving there with the fold (0.2s, ease in and
+    /// out, as `LedgerMotion.disclose`) rather than a frame behind it.
+    private func follow() {
+        guard bounds.width > 0 else { return }
+        let target = host.sizeThatFits(in: CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height
+        let animated = height.constant > 0 && window != nil && !UIAccessibility.isReduceMotionEnabled
+        resize(to: target, animated: animated)
+    }
+
+    private func resize(to value: CGFloat, animated: Bool = false) {
         let scale = window?.screen.scale ?? 3
         let value = ceil(value * scale) / scale
         guard abs(value - height.constant) > 0.5 else { return }
-        height.constant = value
-        // The cell measures itself again.
+        var cell: UICollectionViewCell?
+        var list: UICollectionView?
         var view = superview
-        while let current = view, !(current is UICollectionViewCell) { view = current.superview }
-        (view as? UICollectionViewCell)?.contentView.invalidateIntrinsicContentSize()
+        while let current = view {
+            if cell == nil, let found = current as? UICollectionViewCell { cell = found }
+            if let found = current as? UICollectionView { list = found; break }
+            view = current.superview
+        }
+        let apply = {
+            self.height.constant = value
+            // The cell measures itself again.
+            cell?.contentView.invalidateIntrinsicContentSize()
+        }
+        guard animated, let list else { return apply() }
+        list.layoutIfNeeded()
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
+            apply()
+            list.layoutIfNeeded()
+        }
     }
 }
 
