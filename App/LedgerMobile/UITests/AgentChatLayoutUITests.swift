@@ -390,6 +390,148 @@ final class AgentChatLayoutUITests: XCTestCase {
         XCTAssertTrue(unlock.exists, locked.debugDescription)
     }
 
+    /// 助手设置 page by page: the list, 模型与密钥 with a listed provider and
+    /// a custom endpoint, the model list, 可用工具 and 高级. What is changed on
+    /// the way is changed back.
+    func testSettingsPages() throws {
+        let app = try launchAssistant()
+        XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
+        app.buttons["ledger-agent-more"].firstMatch.tap()
+        app.descendants(matching: .any)["ledger-agent-settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["助手设置"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("set-01-root")
+        // 写入账本: another choice, then back.
+        let policies = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'ledger-agent-write-policy-'"))
+        let chosen = policies.allElementsBoundByIndex.first { $0.isSelected }
+        let other = policies.allElementsBoundByIndex.first { !$0.isSelected }
+        other?.tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertTrue(other?.isSelected ?? false, "a write policy tap did not select it")
+        shot("set-02-policy")
+        chosen?.tap()
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        shot("set-03-root-end")
+
+        app.descendants(matching: .any)["ledger-agent-tools"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["可用工具"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        shot("set-04-tools")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.descendants(matching: .any)["ledger-agent-advanced"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["高级"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        shot("set-05-advanced")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeDown()
+        Thread.sleep(forTimeInterval: 1)
+
+        app.descendants(matching: .any)["ledger-agent-settings-model"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["模型与密钥"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        shot("set-06-model")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        shot("set-07-model-end")
+        app.swipeDown()
+        Thread.sleep(forTimeInterval: 0.5)
+        let providers = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'ledger-agent-provider-'"))
+        let provider = providers.allElementsBoundByIndex.first { $0.isSelected }?.identifier
+        app.descendants(matching: .any)["ledger-agent-model"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("set-08-picker")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        Thread.sleep(forTimeInterval: 1)
+        let custom = app.descendants(matching: .any)["ledger-agent-provider-custom"].firstMatch
+        let chips = app.descendants(matching: .any)["ledger-agent-provider"].firstMatch
+        chips.swipeLeft()
+        chips.swipeLeft()
+        Thread.sleep(forTimeInterval: 0.8)
+        custom.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.descendants(matching: .any)["ledger-agent-custom-url"].firstMatch.waitForExistence(timeout: 5),
+                      "the custom endpoint shows no fields")
+        shot("set-09-custom")
+        if let provider {
+            let back = app.descendants(matching: .any)[provider].firstMatch
+            chips.swipeRight()
+            chips.swipeRight()
+            Thread.sleep(forTimeInterval: 0.8)
+            back.tap()
+            Thread.sleep(forTimeInterval: 0.8)
+            XCTAssertTrue(back.isSelected, "the provider did not change back")
+        }
+    }
+
+    /// 记忆 through one visit: turned on, a topic file made, the overview
+    /// written and saved.
+    func testMemoryPages() throws {
+        let app = try launchAssistant()
+        XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
+        app.buttons["ledger-agent-more"].firstMatch.tap()
+        app.descendants(matching: .any)["ledger-agent-settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["助手设置"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        app.descendants(matching: .any)["ledger-agent-memory"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["记忆"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("mem-01-empty")
+        let toggle = app.switches["ledger-agent-uses-memory"].firstMatch
+        toggle.tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        shot("mem-02-on")
+
+        app.descendants(matching: .any)["ledger-agent-memory-new"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["新建主题文件"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        shot("mem-03-new")
+        let path = app.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH 'merchants'")).firstMatch
+        path.tap()
+        path.typeText("cards")
+        let when = app.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH '例如'")).firstMatch
+        when.tap()
+        when.typeText("Card due dates")
+        app.navigationBars["新建主题文件"].buttons["创建"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        let listed = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'cards.md'")).firstMatch
+        XCTAssertTrue(listed.waitForExistence(timeout: 5), "the new file is not listed")
+        shot("mem-04-listed")
+
+        app.descendants(matching: .any)["ledger-agent-memory-index"].firstMatch.tap()
+        let editor = app.textViews["ledger-agent-memory-editor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        shot("mem-05-index")
+        editor.tap()
+        editor.typeText("- Month means calendar month")
+        app.buttons["ledger-agent-memory-save"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("mem-06-saved")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("mem-07-back")
+        let preview = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Month means calendar month'")).firstMatch
+        XCTAssertTrue(preview.exists, "the overview preview did not update")
+        toggle.tap()
+
+        // The same page from the history drawer, under the app's own bar.
+        app.swipeDown(velocity: .fast)
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+        Thread.sleep(forTimeInterval: 1)
+        app.descendants(matching: .any)["ledger-agent-drawer-memory"].firstMatch.tap()
+        XCTAssertTrue(app.switches["ledger-agent-uses-memory"].firstMatch.waitForExistence(timeout: 5), "the drawer opened no memory page")
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("mem-08-drawer")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        shot("mem-09-drawer-end")
+    }
+
     func testBarAndComposerMenus() throws {
         let app = try launchAssistant()
         let field = input(app)

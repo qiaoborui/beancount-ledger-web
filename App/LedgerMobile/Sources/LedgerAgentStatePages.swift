@@ -481,45 +481,4 @@ final class LedgerAgentLockedPage: LedgerAgentStatePage {
     }
 }
 
-/// A card's ground (`LedgerCardPalette.surface`): white on the light page
-/// with a soft two-layer shadow, the raised dark tone without one at night.
-@MainActor
-final class LedgerAgentCardSurface: UIView {
-    private let near = CALayer()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = UIColor { $0.userInterfaceStyle == .dark
-            ? UIColor(red: 0x15 / 255, green: 0x15 / 255, blue: 0x17 / 255, alpha: 1) : .white }
-        layer.cornerRadius = 20
-        layer.cornerCurve = .continuous
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowRadius = 4
-        layer.shadowOffset = CGSize(width: 0, height: 4)
-        near.shadowColor = UIColor.black.cgColor
-        near.shadowRadius = 0.5
-        near.shadowOffset = CGSize(width: 0, height: 1)
-        near.cornerRadius = 20
-        near.cornerCurve = .continuous
-        layer.insertSublayer(near, at: 0)
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LedgerAgentCardSurface, _) in view.paint() }
-        paint()
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        near.frame = bounds
-        near.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: 20).cgPath
-        layer.shadowPath = near.shadowPath
-    }
-
-    private func paint() {
-        let light = traitCollection.userInterfaceStyle != .dark
-        layer.shadowOpacity = light ? 0.04 : 0
-        near.shadowOpacity = light ? 0.04 : 0
-        near.backgroundColor = backgroundColor?.resolvedColor(with: traitCollection).cgColor
-    }
-}
 #endif
