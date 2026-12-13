@@ -43,7 +43,9 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
     private let bar = LedgerAgentBarView()
     private let listView = LedgerAgentListView()
     private let composer: LedgerAgentComposerView
-    private let stateHost = UIHostingController(rootView: AnyView(EmptyView()))
+    /// The page shown in place of the conversation, while there is one.
+    private let stateHost = UIView()
+    private var statePage: LedgerAgentStatePage?
     private let greetingHost: LedgerAgentGreetingView
     private let startersHost: LedgerAgentStartersView
     private let jumpButton = UIButton(type: .system)
@@ -165,18 +167,15 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             view.addSubview(host)
         }
 
-        addChild(stateHost)
-        stateHost.safeAreaRegions = []
-        stateHost.view.backgroundColor = .clear
-        stateHost.view.translatesAutoresizingMaskIntoConstraints = false
-        stateHost.view.isHidden = true
-        view.addSubview(stateHost.view)
-        stateHost.didMove(toParent: self)
+        stateHost.backgroundColor = .clear
+        stateHost.translatesAutoresizingMaskIntoConstraints = false
+        stateHost.isHidden = true
+        view.addSubview(stateHost)
         NSLayoutConstraint.activate([
-            stateHost.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            stateHost.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            stateHost.view.topAnchor.constraint(equalTo: view.topAnchor),
-            stateHost.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            stateHost.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            stateHost.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            stateHost.topAnchor.constraint(equalTo: view.topAnchor),
+            stateHost.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
 
         buildJumpButton()
@@ -292,7 +291,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         guideTrailing.constant = insets.right
         bar.setTopInset(insets.top)
         bar.setSideInsets(left: insets.left, right: insets.right)
-        stateHost.rootView = stateRoot(stateContent)
+        statePage?.setInsets(stateInsets)
         view.setNeedsLayout()
     }
 
@@ -580,11 +579,13 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
 
         // Not the chat: locked, awaiting consent, or not set up yet.
         let content: StateContent? = settings.isLocked ? .locked : settings.isReady ? nil : settings.isConfigured ? .consent : .intro
-        if content != stateContent || (content != nil && stateHost.view.isHidden) {
+        if content != stateContent {
             stateContent = content
-            stateHost.rootView = stateRoot(content)
+            showState(content)
         }
-        stateHost.view.isHidden = content == nil
+        (statePage as? LedgerAgentLockedPage)?.apply()
+        (statePage as? LedgerAgentConsentPage)?.apply()
+        stateHost.isHidden = content == nil
         listView.isHidden = content != nil
         composer.isHidden = content != nil
 
@@ -636,21 +637,34 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         view.layoutIfNeeded()
     }
 
-    private func stateRoot(_ content: StateContent?) -> AnyView {
-        let insets = pageInsets
-        let top = insets.top + LedgerAgentBarView.contentHeight
+    /// The page in place of the conversation, made again when it changes.
+    private func showState(_ content: StateContent?) {
+        statePage?.removeFromSuperview()
         let model = self.model
-        let inner: AnyView
-        switch content {
-        case .locked: inner = AnyView(LedgerAssistantLockedView { model.present(.unlock) })
-        case .consent:
-            inner = AnyView(ScrollView {
-                LedgerAIConsentView { model.present(.settings(modelOnly: true)) }.padding(.top, 24)
-            })
-        case .intro: inner = AnyView(LedgerAgentIntro { model.present(.settings(modelOnly: false)) })
-        case nil: inner = AnyView(EmptyView())
+        let page: LedgerAgentStatePage? = switch content {
+        case .locked: LedgerAgentLockedPage { model.present(.unlock) }
+        case .consent: LedgerAgentConsentPage { model.present(.settings(modelOnly: true)) }
+        case .intro: LedgerAgentIntroPage { model.present(.settings(modelOnly: false)) }
+        case nil: nil
         }
-        return host(inner.safeAreaPadding(EdgeInsets(top: top, leading: insets.left, bottom: insets.bottom, trailing: insets.right)))
+        statePage = page
+        guard let page else { return }
+        page.translatesAutoresizingMaskIntoConstraints = false
+        stateHost.addSubview(page)
+        NSLayoutConstraint.activate([
+            page.leadingAnchor.constraint(equalTo: stateHost.leadingAnchor),
+            page.trailingAnchor.constraint(equalTo: stateHost.trailingAnchor),
+            page.topAnchor.constraint(equalTo: stateHost.topAnchor),
+            page.bottomAnchor.constraint(equalTo: stateHost.bottomAnchor),
+        ])
+        page.setInsets(stateInsets)
+    }
+
+    /// Under the page's bar, over the tab bar.
+    private var stateInsets: UIEdgeInsets {
+        let insets = pageInsets
+        return UIEdgeInsets(top: insets.top + LedgerAgentBarView.contentHeight, left: insets.left,
+                            bottom: insets.bottom, right: insets.right)
     }
 
     /// A SwiftUI view in the environment the page was given. Only the values

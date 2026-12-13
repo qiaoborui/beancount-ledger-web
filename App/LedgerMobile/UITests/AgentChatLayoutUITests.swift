@@ -7,7 +7,8 @@ import XCTest
 final class AgentChatLayoutUITests: XCTestCase {
     private func launchAssistant(history: [String] = [], answer: String? = nil,
                                  steps: Int = 0, live: Int? = nil, pending: String? = nil,
-                                 recap: String? = nil, extras: String? = nil) throws -> XCUIApplication {
+                                 recap: String? = nil, extras: String? = nil, key: String? = "ui-test-key",
+                                 access: String = "lifetime", asksConsent: Bool = false) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -16,8 +17,15 @@ final class AgentChatLayoutUITests: XCTestCase {
                                "-ledger.agent.memory", "NO"]
         app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
         // A stand-in key: the history button shows only with a model set up.
-        app.launchEnvironment["LEDGER_TEST_AGENT_KEY"] = "ui-test-key"
-        app.launchEnvironment["LEDGER_TEST_ASSISTANT_ACCESS"] = "lifetime"
+        if let key { app.launchEnvironment["LEDGER_TEST_AGENT_KEY"] = key }
+        app.launchEnvironment["LEDGER_TEST_ASSISTANT_ACCESS"] = access
+        // The consent screen, which UI tests otherwise skip.
+        // An earlier run's 同意 is kept in the defaults: the argument domain
+        // starts it empty again.
+        if asksConsent {
+            app.launchEnvironment["LEDGER_TEST_ASK_AI_CONSENT"] = "1"
+            app.launchArguments += ["-ledger.agent.ai-consent", "()"]
+        }
         // Saved conversations to start from (`LedgerAgentSessions.seedTestHistory`).
         if !history.isEmpty { app.launchEnvironment["LEDGER_TEST_AGENT_HISTORY"] = history.joined(separator: "|") }
         if let answer { app.launchEnvironment["LEDGER_TEST_AGENT_ANSWER"] = answer }
@@ -345,6 +353,41 @@ final class AgentChatLayoutUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["今天想查点什么？"].waitForExistence(timeout: 10), "新对话 did not bring the greeting back")
         Thread.sleep(forTimeInterval: 1.5)
         shot("walk-09-new")
+    }
+
+    /// What the page shows in place of the conversation: the intro before a
+    /// model is set up, the consent before the first question, and the lock
+    /// without a purchase.
+    func testFullPageStates() throws {
+        let intro = try launchAssistant(key: nil)
+        let setUp = intro.buttons["ledger-agent-setup"].firstMatch
+        _ = setUp.waitForExistence(timeout: 30)
+        Thread.sleep(forTimeInterval: 1)
+        shot("state-01-intro")
+        XCTAssertTrue(setUp.exists, intro.debugDescription)
+        intro.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        shot("state-02-intro-end")
+        setUp.tap()
+        XCTAssertTrue(intro.navigationBars["助手设置"].waitForExistence(timeout: 5), "设置模型与 Key opened no settings")
+        intro.terminate()
+
+        let consent = try launchAssistant(asksConsent: true)
+        let agree = consent.buttons["ai-consent-agree"].firstMatch
+        _ = agree.waitForExistence(timeout: 30)
+        Thread.sleep(forTimeInterval: 1)
+        shot("state-03-consent")
+        XCTAssertTrue(agree.exists, consent.debugDescription)
+        agree.tap()
+        XCTAssertTrue(input(consent).waitForExistence(timeout: 10), "agreeing did not open the conversation")
+        consent.terminate()
+
+        let locked = try launchAssistant(access: "none")
+        let unlock = locked.buttons["查看购买方案"].firstMatch
+        _ = unlock.waitForExistence(timeout: 30)
+        Thread.sleep(forTimeInterval: 1)
+        shot("state-04-locked")
+        XCTAssertTrue(unlock.exists, locked.debugDescription)
     }
 
     func testBarAndComposerMenus() throws {

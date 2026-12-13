@@ -407,62 +407,6 @@ final class LedgerAgentRevision {
     }
 }
 
-/// First use: what the assistant can do and what it sends, before any key.
-struct LedgerAgentIntro: View {
-    let onSetUp: () -> Void
-
-    private struct Ability: Identifiable {
-        let title: String
-        let detail: String
-        var id: String { title }
-    }
-
-    private let abilities = [
-        Ability(title: String(localized: "汇总"), detail: String(localized: "某段时间的收入、支出和分类")),
-        Ability(title: String(localized: "搜索流水"), detail: String(localized: "按商户、账户、标签、日期找交易")),
-        Ability(title: String(localized: "BQL 查询"), detail: String(localized: "分组、排序、自定义统计")),
-        Ability(title: String(localized: "账户"), detail: String(localized: "账户名称、别名和币种")),
-        Ability(title: String(localized: "改账"), detail: String(localized: "改分类、补记漏记、删重复；校验通过就写入，可以撤销")),
-        Ability(title: String(localized: "附件对账"), detail: String(localized: "上传 CSV、Excel、PDF 或截图，和账本逐笔核对")),
-        Ability(title: String(localized: "记忆"), detail: String(localized: "记住你的偏好和常用账户，只存在本机")),
-    ]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("用对话查询账本").balancedFont(size: 24, weight: .semibold).foregroundStyle(LedgerAgentPalette.ink)
-                    .padding(.top, 24)
-                Text("问收支、余额或某一笔流水。助手在本机读取账本，再把查询结果发给你选的模型。")
-                    .balancedFont(size: 15).foregroundStyle(LedgerAgentPalette.secondary).lineSpacing(3)
-                    .padding(.top, 10)
-                BalancedSectionLabel(text: String(localized: "它能做什么")).padding(.top, 26)
-                ForEach(abilities) { ability in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(ability.title).balancedFont(size: 15, weight: .text).foregroundStyle(LedgerAgentPalette.ink)
-                        Text(ability.detail).balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.meta)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    .overlay(alignment: .bottom) { LedgerAgentPalette.rule.frame(height: 1) }
-                }
-                Text("改账时先改一份草稿，校验通过后直接写入，每次都是一个可以撤销的提交；删除文件或大量删改会先请你确认。需要你自己的模型 API Key，费用记在你的模型账户上。")
-                    .balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta).lineSpacing(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .balancedBand()
-                    .padding(.top, 20)
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button("设置模型与 Key", action: onSetUp)
-                .buttonStyle(.balanced(.primary))
-                .accessibilityIdentifier("ledger-agent-setup")
-                .padding(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
-                .ledgerGlassDock()
-        }
-    }
-}
-
 /// The conversation's rows: what each one shows, and the SwiftUI that draws it.
 /// Kept beside the row views, which are private to this file. A value, so its
 /// closures need no `self` of their own; everything it does goes to the model.
