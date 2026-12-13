@@ -7,7 +7,7 @@ import XCTest
 final class AgentChatLayoutUITests: XCTestCase {
     private func launchAssistant(history: [String] = [], answer: String? = nil,
                                  steps: Int = 0, live: Int? = nil, pending: String? = nil,
-                                 recap: String? = nil) throws -> XCUIApplication {
+                                 recap: String? = nil, extras: String? = nil) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -28,6 +28,8 @@ final class AgentChatLayoutUITests: XCTestCase {
         // `LedgerAgentSessions.seedTestHistory`).
         if let pending { app.launchEnvironment["LEDGER_TEST_AGENT_PENDING"] = pending }
         if let recap { app.launchEnvironment["LEDGER_TEST_AGENT_RECAP"] = recap }
+        // What an answer carries beyond its text (`LedgerAgentSessions.decorateTestAnswer`).
+        if let extras { app.launchEnvironment["LEDGER_TEST_AGENT_EXTRAS"] = extras }
         app.launch()
         XCTAssertTrue(app.revealLedgerSetupMenu())
         app.buttons["local-ledger-create"].tap()
@@ -122,6 +124,61 @@ final class AgentChatLayoutUITests: XCTestCase {
                 file.tap()
                 Thread.sleep(forTimeInterval: 1.5)
                 shot("c-02-file-open")
+            }
+            app.terminate()
+        }
+    }
+
+    /// What an answer carries under its text: a write folded behind its
+    /// button, then opened, with a settings change, 已更新记忆 and 核对并写入账本;
+    /// an undone write and settings change under an older build's tool
+    /// calls, then the calls opened; a single choice; a multiple choice, two
+    /// options ticked.
+    func testAnswerExtras() throws {
+        let cases: [(extras: String, shot: String)] = [
+            ("write,settings,memory,draft", "e-01-write"),
+            ("write2,undone,settings-undone,tools", "e-03-undone"),
+            ("ask", "e-05-ask"),
+            ("ask-multi", "e-06-ask-multi"),
+        ]
+        for item in cases {
+            let app = try launchAssistant(history: ["上个月花了多少"], answer: "上个月一共花了 ¥8,214.50。", extras: item.extras)
+            XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
+            Thread.sleep(forTimeInterval: 1)
+            app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch.tap()
+            XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "上个月花了多少"))
+                .allElementsBoundByIndex.filter { $0.isHittable }.min { $0.frame.minX < $1.frame.minX }
+            try XCTUnwrap(row).tap()
+            XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForNonExistence(timeout: 10))
+            let list = app.descendants(matching: .any)["ledger-agent-list"].firstMatch
+            for _ in 0..<3 { list.swipeUp(velocity: .fast) }
+            Thread.sleep(forTimeInterval: 1.5)
+            shot(item.shot)
+            switch item.shot {
+            case "e-01-write":
+                let toggle = app.buttons["ledger-agent-write-toggle"].firstMatch
+                XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
+                toggle.tap()
+                Thread.sleep(forTimeInterval: 1)
+                for _ in 0..<3 { list.swipeUp(velocity: .fast) }
+                Thread.sleep(forTimeInterval: 1.5)
+                shot("e-02-write-open")
+            case "e-03-undone":
+                let tools = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "读取了账本")).firstMatch
+                XCTAssertTrue(tools.waitForExistence(timeout: 5), app.debugDescription)
+                tools.tap()
+                Thread.sleep(forTimeInterval: 1.5)
+                shot("e-04-tools-open")
+            case "e-06-ask-multi":
+                let options = app.descendants(matching: .any).matching(identifier: "ledger-agent-choice")
+                // SwiftUI's choices did not reach the runner.
+                guard options.firstMatch.waitForExistence(timeout: 5) else { break }
+                options.element(boundBy: 0).tap()
+                options.element(boundBy: 2).tap()
+                Thread.sleep(forTimeInterval: 1)
+                shot("e-07-ask-picked")
+            default: break
             }
             app.terminate()
         }

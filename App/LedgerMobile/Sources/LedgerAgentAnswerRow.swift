@@ -36,6 +36,8 @@ struct LedgerAgentAnswerContent {
         case leaf(AnyView)
         /// The steps behind it (`LedgerAgentStepsView`).
         case timeline([LedgerAgentStepRecord], onAsk: (String) -> Void)
+        /// A piece UIKit draws: the write card, the choices, a line under it.
+        case native(LedgerAgentNativeBlock)
     }
 
     /// A block, with what names it from one update to the next.
@@ -116,6 +118,14 @@ final class LedgerAgentAnswerRow: UIView {
                 let timeline = (shown[key] as? LedgerAgentStepsView) ?? LedgerAgentStepsView()
                 timeline.show(steps: steps, onAsk: onAsk, context: context)
                 view = timeline
+                texts[key] = nil
+            case let .native(native):
+                if let old = shown[key], type(of: old) == native.type {
+                    view = old
+                } else {
+                    view = native.make()
+                }
+                native.update(view, context)
                 texts[key] = nil
             case let .leaf(leaf):
                 let hosted = (shown[key] as? LedgerAgentLeafView) ?? LedgerAgentLeafView()

@@ -626,6 +626,9 @@ final class LedgerAgentSessions: ObservableObject {
                 .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: answer, duration: steps == nil ? nil : 16.6,
                       steps: steps),
             ]
+            if let extras = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_EXTRAS"] {
+                Self.decorateTestAnswer(&messages[1], with: Set(extras.split(separator: ",").map(String.init)), at: at)
+            }
             if recap != nil {
                 messages += [.init(role: LedgerAgentMessage.Role.user.rawValue, text: "按分类列一下"),
                              .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: "餐饮 ¥2,310.00，交通 ¥640.00，购物 ¥1,880.00。")]
@@ -645,6 +648,56 @@ final class LedgerAgentSessions: ObservableObject {
             guard let data = try? Self.encoder.encode(record) else { continue }
             try? await storage.save(record.id, data)
         }
+    }
+    #endif
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// `LEDGER_TEST_AGENT_EXTRAS`, comma-separated, adds to the seeded answer
+    /// what an answer can carry beyond its text, all invented: `write` (six
+    /// transactions written, folded behind a button), `write2` (two, listed),
+    /// `undone` (the write undone), `settings` or `settings-undone`, `ask` or
+    /// `ask-multi`, `memory`, `tools` (only tool calls, as older builds saved)
+    /// and `draft` (a Beancount block to check and write).
+    private static func decorateTestAnswer(_ message: inout LedgerAgentSavedConversation.Message, with extras: Set<String>,
+                                           at: Date) {
+        var text = message.text
+        if extras.contains("draft") {
+            text += "\n\n```beancount\n2026-11-05 * \"地铁\" \"\"\n  Expenses:Transport:Metro  6.00 CNY\n  Assets:Cash\n```"
+        }
+        let entries: [(String, String, String, String)] = [
+            ("2026-11-01", "超市", "Expenses:Shopping", "86.50"), ("2026-11-02", "午饭", "Expenses:Food", "32.00"),
+            ("2026-11-03", "地铁", "Expenses:Transport", "6.00"), ("2026-11-04", "咖啡", "Expenses:Food", "28.00"),
+            ("2026-11-05", "工资", "Income:Salary", "-12000.00"), ("2026-11-06", "电影", "Expenses:Fun", "45.00"),
+        ]
+        func ledger(_ rows: ArraySlice<(String, String, String, String)>) -> String {
+            rows.map { "\($0.0) * \"\($0.1)\" \"\"\n  \($0.2)  \($0.3) CNY\n  Assets:Cash\n" }.joined(separator: "\n")
+        }
+        var write: LedgerAgentWriteRecord?
+        if extras.contains("write") || extras.contains("write2") {
+            let count = extras.contains("write2") ? 2 : 6
+            let summary = LedgerAgentChangeSummary.summarize([
+                .init(path: "2026/11.bean", before: ledger(entries[0..<0]), after: ledger(entries[0..<count])),
+            ])
+            write = LedgerAgentWriteRecord(parent: UUID(), revision: UUID(), files: ["2026/11.bean"], writtenAt: at,
+                                           undoneAt: extras.contains("undone") ? at : nil, summary: summary)
+        }
+        var settings: LedgerAgentAppSettingsChange?
+        if extras.contains("settings") || extras.contains("settings-undone") {
+            settings = .init(sections: [.overview, .reminders],
+                             previous: LedgerAgentAppSettings.load(defaults: UserDefaults(), valuationCurrency: "CNY"),
+                             undoneAt: extras.contains("settings-undone") ? at : nil)
+        }
+        let ask: LedgerAgentAsk? = extras.contains("ask") ? .init(question: "记到哪个账户？", options: ["现金", "招商银行信用卡", "微信零钱"])
+            : extras.contains("ask-multi") ? .init(question: "要看哪些分类？", options: ["餐饮", "交通", "购物"], multiple: true) : nil
+        let tools: [LedgerAgentToolCall] = extras.contains("tools") ? [
+            .init(name: "bash", isError: false, preview: "Expenses:Food 2310.00 CNY"),
+            .init(name: "bash", isError: true, errorText: "bean-query: 查询语法错误"),
+        ] : []
+        message = .init(id: message.id, role: message.role, text: text,
+                        toolCalls: tools.isEmpty ? message.toolCalls : tools, duration: message.duration,
+                        attachments: message.attachments, memory: extras.contains("memory") ? true : nil, ask: ask, write: write,
+                        steps: tools.isEmpty ? message.steps : nil, stopped: message.stopped, usage: message.usage,
+                        compacted: message.compacted, outsideTranscript: message.outsideTranscript, settings: settings)
     }
     #endif
 

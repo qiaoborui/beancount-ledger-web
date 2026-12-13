@@ -238,76 +238,6 @@ struct LedgerAgentAttachmentChip: View {
 }
 
 
-/// The reads behind a reply from an older build, which saved only its tool
-/// calls: a capsule naming them that opens the list.
-private struct LedgerAgentLegacyTools: View {
-    let toolCalls: [LedgerAgentToolCall]
-    @State private var toolsExpanded = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withLedgerAnimation(LedgerMotion.expand) { toolsExpanded.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(toolsSummary).balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(LedgerAgentPalette.edge)
-                        .rotationEffect(.degrees(toolsExpanded ? 180 : 0))
-                }
-                .padding(.horizontal, 12)
-                .frame(minHeight: 30)
-                .background(Capsule().fill(LedgerAgentPalette.sunken))
-                .contentShape(Capsule())
-                .frame(minHeight: 44)
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(toolsExpanded ? "已展开" : "已收起")
-            if toolsExpanded {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(toolCalls.enumerated()), id: \.offset) { _, call in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(call.title).balancedFont(size: 13.5).foregroundStyle(LedgerAgentPalette.secondary)
-                                    .lineLimit(2)
-                                Spacer(minLength: 8)
-                                Text(call.isError ? String(localized: "失败") : call.name)
-                                    .balancedMono(size: 11)
-                                    .foregroundStyle(call.isError ? LedgerAgentPalette.expense : LedgerAgentPalette.meta)
-                            }
-                            if let source = call.source {
-                                Text(source).balancedMono(size: 11.5).foregroundStyle(LedgerAgentPalette.secondary)
-                                    .textSelection(.enabled)
-                                    .padding(.top, 2)
-                            }
-                        }
-                        .padding(.vertical, 8)
-                        .overlay(alignment: .bottom) { LedgerAgentPalette.rule.frame(height: 1) }
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 2)
-                .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-            }
-        }
-    }
-
-    private var toolsSummary: String { LedgerAgentProcess.toolSummary(toolCalls) }
-}
-
-/// The options of an `ask_user` card. One tap answers a single choice;
-/// several choices are ticked, then sent together.
-private struct LedgerAgentAnswerChoices: View {
-    let ask: LedgerAgentAsk
-    let onAnswer: (String) -> Void
-    @State private var picked: Set<String> = []
-
-    var body: some View {
-        LedgerAskCard(ask: ask, picked: $picked, identifier: "ledger-agent-choice", onAnswer: onAnswer)
-            .accessibilityIdentifier("ledger-agent-ask")
-    }
-}
-
 /// One Markdown block of a reply.
 struct LedgerAgentReplyBlock: View, Equatable {
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -834,6 +764,10 @@ struct LedgerAgentRowBuilder {
         func leaf(_ key: String, _ view: some View) {
             blocks.append((key, .leaf(AnyView(view.environment(\.ledgerAccountLabels, labels)))))
         }
+        func native<View: UIView>(_ key: String, _ make: @escaping () -> View,
+                                  update: @escaping (View, LedgerAgentRowContext) -> Void) {
+            blocks.append((key, .native(LedgerAgentNativeBlock(make, update: update))))
+        }
         if message.compacted {
             blocks.append(("compacted", .text(.note(String(localized: "已压缩较早的对话，以便继续"), centered: true,
                                                     identifier: "ledger-agent-compacted"))))
@@ -842,7 +776,8 @@ struct LedgerAgentRowBuilder {
         if !message.steps.isEmpty {
             blocks.append(("process", .timeline(message.steps, onAsk: { ask($0) })))
         } else if !message.toolCalls.isEmpty {
-            leaf("tools", LedgerAgentLegacyTools(toolCalls: message.toolCalls))
+            let calls = message.toolCalls
+            native("tools", { LedgerAgentLegacyToolsView() }, update: { view, context in view.show(calls, context: context) })
         }
         // A stopped reply keeps the visual blocks it finished; any other
         // fence cut off mid-way stays prose rather than broken JSON.
@@ -858,33 +793,38 @@ struct LedgerAgentRowBuilder {
             blocks.append(("stopped", .text(.note(String(localized: "已停止"), centered: false, identifier: "ledger-agent-stopped"))))
         }
         if let choices = message.ask, token.asksNow {
-            leaf("ask", LedgerAgentAnswerChoices(ask: choices, onAnswer: { send($0, clearsComposer: false) }))
+            let model = self.model
+            native("ask", { LedgerAgentChoicesCard() }, update: { [weak model] view, _ in
+                view.show(choices, onAnswer: { model?.send($0, clearsComposer: false) })
+            })
         }
         if LedgerAgentReplyText.beancountDraft(in: message.text) != nil {
-            leaf("record", Button("核对并写入账本") { previewDraft(in: message) }.buttonStyle(.balanced(.outline))
-                .accessibilityIdentifier("ledger-agent-record"))
+            let model = self.model
+            native("record", { LedgerAgentRecordButton() }, update: { [weak model] view, _ in
+                view.action = { model?.previewDraft(in: message) }
+            })
         }
         if let write = message.write {
-            leaf("write", LedgerAgentWriteCard(write: write, undoing: token.undoing, canUndo: token.canUndo,
-                                               undoFailure: token.undoFailure, onUndo: { undo(message) }))
+            let content = LedgerAgentWriteContent(write: write, undoing: token.undoing, canUndo: token.canUndo,
+                                                  undoFailure: token.undoFailure, labels: labels)
+            let model = self.model
+            native("write", { LedgerAgentWriteCardView() }, update: { [weak model] view, context in
+                view.show(content, onUndo: { model?.undo(message) }, context: context)
+            })
         }
         if let settings = message.settings {
             let conversation = self.conversation
-            leaf("settings", LedgerAgentSettingsChangeRow(change: settings, undoing: token.undoingSettings,
-                                                          canUndo: token.canUndoSettings, undoFailure: token.undoFailure,
-                                                          onUndo: { conversation.undoAppSettings(message) }))
+            let content = LedgerAgentSettingsChangeContent(change: settings, undoing: token.undoingSettings,
+                                                           canUndo: token.canUndoSettings, undoFailure: token.undoFailure)
+            native("settings", { LedgerAgentSettingsChangeLine() }, update: { [weak conversation] view, _ in
+                view.show(content, onUndo: { conversation?.undoAppSettings(message) })
+            })
         }
         if message.rememberedMemory {
             let model = self.model
-            leaf("memory", Button { model.present(.memory) } label: {
-                Label("已更新记忆", systemImage: "brain")
-                    .balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.secondary)
-                    .frame(minHeight: 32)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("查看和编辑记忆")
-            .accessibilityIdentifier("ledger-agent-memory-updated"))
+            native("memory", { LedgerAgentMemoryLine() }, update: { [weak model] view, _ in
+                view.action = { model?.present(.memory) }
+            })
         }
         if let footer = Self.footer(message) {
             blocks.append(("footer", .text(.note(footer, centered: false, identifier: nil))))
