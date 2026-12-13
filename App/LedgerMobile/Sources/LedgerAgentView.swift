@@ -204,39 +204,6 @@ private struct LedgerAgentChatFeed: UIViewControllerRepresentable {
 
 // MARK: - The page, drawn by SwiftUI
 
-/// '‹ 2/3 ›' between the versions of a question or an answer.
-private struct LedgerAgentVersionSwitch: View {
-    let index: Int
-    let count: Int
-    var enabled = true
-    let onStep: (Int) -> Void
-
-    var body: some View {
-        HStack(spacing: 0) {
-            step(-1, systemImage: "chevron.left", label: "上一个版本")
-                .disabled(!enabled || index == 0)
-            Text(verbatim: "\(index + 1)/\(count)").balancedMono(size: 12).foregroundStyle(LedgerAgentPalette.secondary)
-                .monospacedDigit()
-                .accessibilityHidden(true)
-            step(1, systemImage: "chevron.right", label: "下一个版本")
-                .disabled(!enabled || index >= count - 1)
-        }
-        .accessibilityIdentifier("ledger-agent-versions")
-    }
-
-    private func step(_ offset: Int, systemImage: String, label: LocalizedStringKey) -> some View {
-        Button { onStep(offset) } label: {
-            Image(systemName: systemImage).font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(LedgerAgentPalette.meta)
-                .frame(width: 32, height: 32)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityValue(Text(verbatim: "\(index + 1) / \(count)"))
-    }
-}
-
 /// A file waiting to be sent with the next question.
 struct LedgerAgentAttachmentChip: View {
     let name: String
@@ -991,7 +958,7 @@ struct LedgerAgentRowBuilder {
                                           earlierAnswers: conversation.answersBeside(message.id))
                 rows.append(questionRow(message, token: token))
             case .assistant:
-                let token = AnswerToken(message: message,
+                let token = AnswerToken(message: message, latest: message.id == last,
                                         asksNow: message.id == last && !conversation.isRunning && !sessions.busyElsewhere,
                                         undoing: conversation.undoing == message.id,
                                         canUndo: conversation.canUndo(message),
@@ -1041,9 +1008,7 @@ struct LedgerAgentRowBuilder {
                                     step: step, since: since, mascots: mascots)
             })
         case let .failed(error, question):
-            rows.append(.init(id: "failure", token: FailureToken(error: error, question: question)) {
-                failure(error, question: question)
-            })
+            rows.append(failureRow(error, question: question, token: FailureToken(error: error, question: question)))
         }
         return rows
     }
@@ -1056,6 +1021,8 @@ struct LedgerAgentRowBuilder {
 
     private struct AnswerToken: Equatable {
         let message: LedgerAgentMessage
+        /// The latest reply, which 豆豆 stands under.
+        let latest: Bool
         let asksNow, undoing, canUndo: Bool
         let undoFailure: String?
         let undoingSettings, canUndoSettings, canStart, canBranch: Bool
@@ -1157,7 +1124,18 @@ struct LedgerAgentRowBuilder {
         if let footer = Self.footer(message) {
             blocks.append(("footer", .text(.note(footer, centered: false, identifier: nil))))
         }
-        return LedgerAgentAnswerContent(blocks: blocks, actions: AnyView(answerActions(message)))
+        let versions = conversation.versions(of: message.id)
+        let model = self.model
+        let id = message.id
+        let actions = LedgerAgentAnswerActionsContent(
+            message: id, latest: token.latest, text: message.text, regenerateEnabled: token.canStart,
+            shares: token.shares, version: versions.index, versions: versions.count, versionsEnabled: token.canBranch)
+        let handlers = LedgerAgentAnswerActionHandlers(
+            copy: { [weak model] in model?.copy($0) },
+            regenerate: { [weak model] in model?.perform(.regenerate(id)) },
+            step: { [weak model] in model?.perform(.switchVersion(id, $0)) })
+        return LedgerAgentAnswerContent(blocks: blocks, actions: actions, handlers: handlers,
+                                        mascot: AnyView(LedgerAgentAnswerMascot(dock: mascots, id: id)))
     }
 
     /// How long the reply took, and how many tools it called.
@@ -1168,61 +1146,6 @@ struct LedgerAgentRowBuilder {
         return tools == 0
             ? String(localized: "\(seconds) 秒")
             : String(localized: "\(tools) 次工具调用 · \(seconds) 秒")
-    }
-
-    /// Copy, regenerate and share under a finished answer, and the switch
-    /// between its versions when it was regenerated. A long press on copy
-    /// offers the reply without its Markdown.
-    func answerActions(_ message: LedgerAgentMessage) -> some View {
-        let versions = conversation.versions(of: message.id)
-        // 豆豆 stands at the start of the latest reply's row, in room the row
-        // has anyway; the row gives it back when the next question is sent.
-        let latest = message.id == conversation.messages.last?.id
-        return HStack(spacing: 0) {
-            if latest {
-                LedgerAgentAnswerMascot(dock: mascots, id: message.id)
-                    // The row starts 12pt left of the text for its buttons'
-                    // touch area; the body, narrower than its square, lines
-                    // up with the text.
-                    .padding(.leading, 7)
-                    .transition(.opacity)
-            }
-            if !message.text.isEmpty {
-                Menu {
-                    Button { copy(LedgerAgentReplyText.plainText(message.text)) } label: {
-                        Label("复制为纯文本", systemImage: "text.alignleft")
-                    }
-                } label: {
-                    actionIcon("doc.on.doc")
-                } primaryAction: {
-                    copy(message.text)
-                }
-                .menuIndicator(.hidden)
-                .accessibilityLabel("复制")
-                .accessibilityAction(named: "复制为纯文本") { copy(LedgerAgentReplyText.plainText(message.text)) }
-                .accessibilityIdentifier("ledger-agent-copy")
-            }
-            actionButton("重新生成", systemImage: "arrow.clockwise", identifier: "ledger-agent-regenerate") {
-                perform(.regenerate(message.id))
-            }
-            .disabled(!canStartVersion)
-            // Shared text carries the amounts the privacy mask hides.
-            if session.amountsVisible, !message.text.isEmpty {
-                ShareLink(item: message.text) { actionIcon("square.and.arrow.up") }
-                    .accessibilityLabel("分享")
-                    .accessibilityIdentifier("ledger-agent-share")
-            }
-            Spacer(minLength: 8)
-            if versions.count > 1 {
-                LedgerAgentVersionSwitch(index: versions.index, count: versions.count, enabled: conversation.canBranch) {
-                    perform(.switchVersion(message.id, $0))
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .padding(.leading, -12)
-        .ledgerAnimation(LedgerMotion.swap, value: latest)
-        .accessibilityIdentifier("ledger-agent-answer-actions")
     }
 
     /// A question, with edit beside it, and the switch between its versions
@@ -1252,60 +1175,33 @@ struct LedgerAgentRowBuilder {
         LedgerAgentListRow(id: id, token: content, make: { LedgerAgentNoteRow() }, update: { row, _ in row.show(content) })
     }
 
-    func actionButton(_ label: LocalizedStringKey, systemImage: String, identifier: String,
-                              action: @escaping () -> Void) -> some View {
-        Button(action: action) { actionIcon(systemImage) }
-            .accessibilityLabel(label)
-            .accessibilityIdentifier(identifier)
-    }
-
-    func actionIcon(_ systemImage: String) -> some View {
-        Image(systemName: systemImage).font(.system(size: 13, weight: .medium))
-            .foregroundStyle(LedgerAgentPalette.meta)
-            .frame(width: 40, height: 36)
-            .contentShape(Rectangle())
-    }
-
-    func failure(_ error: LedgerAgentError, question: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                LedgerAgentMascotSlot(dock: mascots, place: .failure, state: .error)
-                    .padding(.leading, -5)
-                Text(error.headline)
-                    .balancedFont(size: 15, weight: .medium).foregroundStyle(LedgerAgentPalette.expense)
-            }
-            Text(failureDetail(error)).balancedFont(size: 13.5).foregroundStyle(LedgerAgentPalette.secondary)
-                .textSelection(.enabled)
-            HStack(spacing: 10) {
-                // With the purchase switched off no button leads to it: the
-                // error says what happened and 重试 is all there is.
-                if case .quotaExceeded = error {
-                    if LedgerAssistantAccess.purchasesEnabled {
-                        Button("查看额度与订阅") { model.present(.unlock) }.buttonStyle(.balanced(.outline))
-                            .accessibilityIdentifier("ledger-agent-subscribe")
-                    }
-                } else if error == .locked {
-                    if LedgerAssistantAccess.purchasesEnabled {
-                        Button("查看购买方案") { model.present(.unlock) }.buttonStyle(.balanced(.outline))
-                            .accessibilityIdentifier("ledger-agent-subscribe")
-                    }
-                } else if case .invalidKey = error {
-                    if LedgerAgentSettings.shared.usesBuiltinService {
-                        if LedgerAssistantAccess.purchasesEnabled {
-                            Button("查看订阅") { model.present(.unlock) }.buttonStyle(.balanced(.outline))
-                        }
-                    } else {
-                        Button("去更新 Key") { model.present(.settings(modelOnly: false)) }.buttonStyle(.balanced(.outline))
-                    }
-                } else if error == .notConfigured {
-                    Button("设置模型与 Key") { model.present(.settings(modelOnly: false)) }.buttonStyle(.balanced(.outline))
-                }
-                Button("重试") { send(question) }.buttonStyle(.balanced(.primary))
-                    .accessibilityIdentifier("ledger-agent-retry")
-            }
-            .padding(.top, 4)
+    /// A failed turn, with the way to fix it when there is one, and 重试.
+    private func failureRow(_ error: LedgerAgentError, question: String, token: FailureToken) -> LedgerAgentListRow {
+        // With the purchase switched off no button leads to it: the error
+        // says what happened and 重试 is all there is.
+        let purchases = LedgerAssistantAccess.purchasesEnabled
+        let fix: LedgerAgentFailureContent.Fix? = switch error {
+        case .quotaExceeded: purchases ? .subscribe(String(localized: "查看额度与订阅")) : nil
+        case .locked: purchases ? .subscribe(String(localized: "查看购买方案")) : nil
+        case .invalidKey:
+            LedgerAgentSettings.shared.usesBuiltinService
+                ? (purchases ? .subscribe(String(localized: "查看订阅")) : nil)
+                : .settings(String(localized: "去更新 Key"))
+        case .notConfigured: .settings(String(localized: "设置模型与 Key"))
+        default: nil
         }
-        .accessibilityIdentifier("ledger-agent-error")
+        let content = LedgerAgentFailureContent(headline: error.headline, detail: failureDetail(error), fix: fix,
+                                                question: question)
+        let model = self.model
+        let handlers = LedgerAgentFailureHandlers(
+            unlock: { [weak model] in model?.present(.unlock) },
+            settings: { [weak model] in model?.present(.settings(modelOnly: false)) },
+            retry: { [weak model] in model?.send($0, clearsComposer: true) })
+        let mascot = AnyView(LedgerAgentMascotSlot(dock: mascots, place: .failure, state: .error))
+        return LedgerAgentListRow(id: "failure", token: token, make: { LedgerAgentFailureRow() },
+                                  update: { row, context in
+                                      row.show(content, handlers: handlers) { context.leaf(mascot).makeContentView() }
+                                  })
     }
 
     func failureDetail(_ error: LedgerAgentError) -> String {

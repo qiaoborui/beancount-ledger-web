@@ -38,7 +38,10 @@ struct LedgerAgentAnswerContent {
 
     /// A block, with what names it from one update to the next.
     var blocks: [(key: String, block: Block)]
-    var actions: AnyView
+    var actions: LedgerAgentAnswerActionsContent
+    var handlers: LedgerAgentAnswerActionHandlers
+    /// 豆豆 under the latest reply, drawn by SwiftUI.
+    var mascot: AnyView
 }
 
 @MainActor
@@ -47,7 +50,7 @@ final class LedgerAgentAnswerRow: UIView {
     private let blocks = UIStackView()
     private var shown: [String: UIView] = [:]
     private var texts: [String: LedgerAgentTextBlock] = [:]
-    private var actions: UIView?
+    private let actions = LedgerAgentAnswerActionsView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -58,6 +61,7 @@ final class LedgerAgentAnswerRow: UIView {
         stack.spacing = 6
         stack.alignment = .fill
         stack.addArrangedSubview(blocks)
+        stack.addArrangedSubview(actions)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
@@ -108,15 +112,8 @@ final class LedgerAgentAnswerRow: UIView {
             for view in order { blocks.addArrangedSubview(view) }
         }
 
-        let configuration = context.leaf(content.actions)
-        if let actions = actions as? UIView & UIContentView {
-            actions.configuration = configuration
-        } else {
-            let view = configuration.makeContentView()
-            view.backgroundColor = .clear
-            stack.addArrangedSubview(view)
-            actions = view
-        }
+        let mascot = content.mascot
+        actions.show(content.actions, handlers: content.handlers) { context.leaf(mascot).makeContentView() }
     }
 }
 

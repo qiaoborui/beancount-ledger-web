@@ -355,6 +355,15 @@ final class AgentChatLayoutUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         shot("a-02-end")
 
+        // A long press on copy offers the reply without its Markdown.
+        app.buttons["ledger-agent-copy"].firstMatch.press(forDuration: 1)
+        let plain = app.buttons["复制为纯文本"].firstMatch
+        XCTAssertTrue(plain.waitForExistence(timeout: 5), "no plain-text copy on a long press")
+        Thread.sleep(forTimeInterval: 0.5)
+        shot("a-04-copy-menu")
+        plain.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+
         // 复制 on the code block (the runner may not read the pasteboard).
         XCTAssertTrue(app.buttons["ledger-agent-code-copy"].firstMatch.isHittable, "no copy button on the code")
 
