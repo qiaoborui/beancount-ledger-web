@@ -566,7 +566,10 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         veil.isHidden = !isOpen
         pageViewController.view.accessibilityElementsHidden = isOpen
         drawerView?.accessibilityElementsHidden = !isOpen
-        drawerView?.accessibilityViewIsModal = isOpen
+        // Open, VoiceOver and UI tests reach the drawer and the strip of the
+        // page that closes it, nothing else. Named outright: a modal drawer
+        // also hid that strip, its sibling, when the drawer was built late.
+        view.accessibilityElements = isOpen ? [drawerView, veil].compactMap { $0 } : nil
     }
 
     // MARK: Opening and closing
