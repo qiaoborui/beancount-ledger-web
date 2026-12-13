@@ -44,8 +44,8 @@ struct LedgerAgentAnswerContent {
     var blocks: [(key: String, block: Block)]
     var actions: LedgerAgentAnswerActionsContent
     var handlers: LedgerAgentAnswerActionHandlers
-    /// 豆豆 under the latest reply, drawn by SwiftUI.
-    var mascot: AnyView
+    /// 豆豆 under the latest reply, made when the row first shows it.
+    var mascot: @MainActor () -> UIView
 }
 
 @MainActor
@@ -144,8 +144,7 @@ final class LedgerAgentAnswerRow: UIView {
             for view in order { blocks.addArrangedSubview(view) }
         }
 
-        let mascot = content.mascot
-        actions.show(content.actions, handlers: content.handlers) { context.leaf(mascot).makeContentView() }
+        actions.show(content.actions, handlers: content.handlers, mascot: content.mascot)
     }
 }
 

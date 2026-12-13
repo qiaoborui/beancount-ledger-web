@@ -44,11 +44,11 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
     private let listView = LedgerAgentListView()
     private let composer: LedgerAgentComposerView
     private let stateHost = UIHostingController(rootView: AnyView(EmptyView()))
-    private let greetingHost: UIView
-    private let startersHost: UIView
+    private let greetingHost: LedgerAgentGreetingView
+    private let startersHost: LedgerAgentStartersView
     private let jumpButton = UIButton(type: .system)
     private let dropHint = UIView()
-    private let flightHost: UIView
+    private let flightHost: LedgerAgentMascotFlightView
     private let pageGuide = UILayoutGuide()
     private var guideTop: NSLayoutConstraint!
     private var guideBottom: NSLayoutConstraint!
@@ -85,9 +85,9 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         self.model = model
         self.isRoot = isRoot
         composer = LedgerAgentComposerView(model: model)
-        greetingHost = ledgerAgentLeaf(LedgerAgentGreetingHead(model: model), model: model)
-        startersHost = ledgerAgentLeaf(LedgerAgentStarterPills(model: model), model: model)
-        flightHost = ledgerAgentLeaf(LedgerAgentMascotFlightLayer(dock: model.mascots), model: model)
+        greetingHost = LedgerAgentGreetingView(model: model)
+        startersHost = LedgerAgentStartersView(model: model)
+        flightHost = LedgerAgentMascotFlightView(dock: model.mascots)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -620,6 +620,8 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             view.setNeedsLayout()
         }
         if empty {
+            greetingHost.apply()
+            startersHost.apply()
             let showsStarters = settings.suggestions && (settings.assists || !model.starters.suggestions.isEmpty)
             if startersHost.isHidden == showsStarters {
                 startersHost.isHidden = !showsStarters
@@ -773,88 +775,6 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             // A question just sent follows its reply again.
             if case .running = phase { list.follow(force: true) } else { list.follow() }
             if case .failed(.interrupted, _) = phase { model.resumeIfInterrupted() }
-        }
-    }
-}
-
-// MARK: - SwiftUI leaves of the empty state
-
-/// 豆豆, the greeting and its question: what stays on the empty page while the
-/// keyboard is up, risen into the room above the raised composer.
-struct LedgerAgentGreetingHead: View {
-    @ObservedObject var model: LedgerAgentChatModel
-
-    var body: some View {
-        VStack(spacing: 8) {
-            // 豆豆 at the launch screen's size, so the hand-off only moves it.
-            // It stands in the middle of its 64-unit square, about 8pt above
-            // its frame's foot; the negative padding takes most of that back.
-            // A fixed size: it is a character, not text, and a centred column
-            // keeps it over the greeting at any type size. Tapping it gets a
-            // hop. While the field is being written in, its eyes drop to it
-            // and each key nudges its sprout.
-            LedgerAgentMascotSlot(dock: model.mascots, place: .greeting, state: model.mascotCheer ? .success : .idle,
-                                  size: 96, attention: model.composerFocused ? .composer : .none,
-                                  nudge: model.typingNudge, onTap: model.cheerMascot)
-                // Where the launch cover's mark lands (`LedgerLaunchHandoff`).
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                    LedgerLaunchHandoff.greetingMark = model.tabSelected ? frame : nil
-                }
-                .onDisappear { LedgerLaunchHandoff.greetingMark = nil }
-                // The launch cover's mark stands in for this one while it lands.
-                .opacity(LedgerLaunchHandoff.flight.landing ? 0 : 1)
-                .padding(.bottom, -6)
-                .accessibilityHidden(true)
-            Text(LedgerAgentChatModel.greeting(at: model.greetingNow))
-                .balancedFont(size: 28, weight: .semibold, relativeTo: .title)
-                .tracking(-0.4)
-                .foregroundStyle(LedgerAgentPalette.ink)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-            Text("今天想查点什么？").balancedFont(size: 15)
-                .foregroundStyle(LedgerAgentPalette.meta)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-        }
-    }
-}
-
-/// The starters, and the refresh beside them, under the greeting.
-struct LedgerAgentStarterPills: View {
-    @ObservedObject var model: LedgerAgentChatModel
-
-    var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 4) {
-                Text("试试").balancedFont(size: 12.5, weight: .medium)
-                    .foregroundStyle(LedgerAgentPalette.meta)
-                if model.starters.loading {
-                    ProgressView().controlSize(.mini)
-                } else if model.settings.assists {
-                    Button { model.refreshStarters(force: true) } label: {
-                        Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(LedgerAgentPalette.meta)
-                            .frame(width: 32, height: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("换一批")
-                    .accessibilityIdentifier("ledger-agent-starters-refresh")
-                }
-            }
-            .padding(.top, 14)
-            ForEach(model.starters.suggestions, id: \.self) { suggestion in
-                Button { model.send(suggestion) } label: {
-                    Text(suggestion)
-                        .balancedFont(size: 14.5).foregroundStyle(LedgerAgentPalette.ink)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 16).padding(.vertical, 9)
-                        .background(Capsule().fill(LedgerAgentPalette.sunken))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
         }
     }
 }

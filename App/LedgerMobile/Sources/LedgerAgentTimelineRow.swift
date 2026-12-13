@@ -87,8 +87,12 @@ final class LedgerAgentStepsView: UIView {
     // MARK: Changes
 
     /// The reader opened or closed something: it unfolds in place.
+    /// The reader opened or closed something, before it is measured again.
+    var onToggle: (() -> Void)?
+
     private func change(_ body: () -> Void) {
         context?.pause?.pause()
+        onToggle?()
         let old = bounds.height
         let picture = snapshotView(afterScreenUpdates: false)
         body()

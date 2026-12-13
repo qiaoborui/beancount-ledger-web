@@ -2,144 +2,6 @@
 import SwiftUI
 import UIKit
 
-// MARK: - SwiftUI leaves
-
-/// What stands over the dock: the busy hint, the edit banner, the staged
-/// files, and what the microphone has to say. Drawn by SwiftUI, from the
-/// model, and placed by UIKit; it never touches focus, the keyboard or the
-/// safe area.
-struct LedgerAgentComposerNotices: View {
-    @ObservedObject var model: LedgerAgentChatModel
-
-    /// Whether there is anything to show, so UIKit can leave the row out.
-    @MainActor static func hasContent(_ model: LedgerAgentChatModel) -> Bool {
-        model.sessions.busyElsewhere || model.editedQuestion != nil || !model.conversation.staged.isEmpty
-            || model.attaching || model.attachError != nil || model.voice.failure != nil || model.voice.notice != nil
-    }
-
-    var body: some View {
-        VStack(spacing: 8) {
-            if model.sessions.busyElsewhere {
-                Text("另一个对话正在回答，答完后才能在这里提问")
-                    .balancedFont(size: 12).foregroundStyle(LedgerAgentPalette.meta)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 6)
-            }
-            if model.editedQuestion != nil { editBanner }
-            if !model.conversation.staged.isEmpty || model.attaching || model.attachError != nil { stagedFiles }
-            if let failure = model.voice.failure { voiceFailureNotice(failure) }
-            if let notice = model.voice.notice { voiceNotice(notice) }
-        }
-    }
-
-    private var editBanner: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "pencil").font(.system(size: 11, weight: .semibold))
-            Text("正在编辑第 \(model.editedQuestion?.number ?? 0) 个问题")
-            Text("·").accessibilityHidden(true)
-            Button("取消") { model.cancelEditing() }
-                .buttonStyle(.plain)
-                .foregroundStyle(LedgerAgentPalette.ink)
-                .frame(minHeight: 28)
-                .contentShape(Rectangle())
-                .accessibilityLabel("取消编辑")
-                .accessibilityIdentifier("ledger-agent-edit-cancel")
-        }
-        .balancedFont(size: 12).foregroundStyle(LedgerAgentPalette.meta)
-        .padding(.horizontal, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityIdentifier("ledger-agent-edit-banner")
-    }
-
-    private var stagedFiles: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(model.conversation.staged) { file in
-                    LedgerAgentAttachmentChip(name: file.name, symbol: file.symbol, detail: file.detail) {
-                        model.conversation.unstage(file.id)
-                    }
-                }
-                if model.attaching {
-                    HStack(spacing: 6) {
-                        ProgressView().controlSize(.small)
-                        Text("正在读取附件…").balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.meta)
-                    }
-                    .padding(.horizontal, 10)
-                    .frame(height: 44)
-                }
-                if let error = model.attachError {
-                    Button { model.attachError = nil } label: {
-                        Label(error, systemImage: "exclamationmark.circle")
-                            .balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.expense)
-                            .lineLimit(2)
-                            .frame(maxWidth: 260, alignment: .leading)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("轻点关闭")
-                }
-            }
-            .padding(.horizontal, 8)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .accessibilityIdentifier("ledger-agent-staged")
-    }
-
-    private func voiceFailureNotice(_ failure: LedgerAgentVoiceRecorder.Failure) -> some View {
-        Button {
-            if failure.opensSettings, let url = URL(string: UIApplication.openSettingsURLString) {
-                UIApplication.shared.open(url)
-            }
-            model.voice.dismissFailure()
-        } label: {
-            Label(failure.message, systemImage: "mic.slash")
-                .balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.expense)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 6)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(failure.opensSettings ? "轻点打开系统设置" : "轻点关闭")
-        .accessibilityIdentifier("ledger-agent-voice-error")
-    }
-
-    /// Says a long recording was split, so the user knows why the recognizer
-    /// paused and that nothing already said is missing.
-    private func voiceNotice(_ notice: String) -> some View {
-        Label(notice, systemImage: "waveform")
-            .balancedFont(size: 12)
-            .foregroundStyle(LedgerAgentPalette.meta)
-            .lineLimit(2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 6)
-            .accessibilityIdentifier("ledger-agent-voice-notice")
-    }
-}
-
-/// The dock's second row: the recording bar while dictating, otherwise the
-/// model and thinking chip with the context meter.
-struct LedgerAgentComposerSecondRow: View {
-    @ObservedObject var model: LedgerAgentChatModel
-
-    var body: some View {
-        Group {
-            if model.voiceDocked {
-                LedgerVoiceBar(recorder: model.voice, onCancel: { model.cancelVoice() },
-                               onConfirm: { Task { await model.commitVoice() } })
-                    .frame(minHeight: 40)
-                    .padding(.leading, LedgerAgentComposerView.reserve)
-            } else {
-                LedgerAgentQuickSwitch(usage: model.conversation.usage) { model.present(.settings(modelOnly: false)) }
-                    .frame(minHeight: 40)
-                    .padding(.leading, LedgerAgentComposerView.reserve)
-                    .padding(.trailing, LedgerAgentComposerView.reserve)
-                    // The chip's menu takes the focus when it opens, which
-                    // would fold the row with it: a touch holds it open.
-                    .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in model.rowPinned = true })
-            }
-        }
-    }
-}
-
 // MARK: - The field
 
 /// A text view that reads Return on a hardware keyboard: Return sends, and
@@ -205,7 +67,7 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
     weak var layoutHost: UIView?
 
     private let column = UIStackView()
-    private let noticesHost: UIView
+    private let noticesHost: LedgerAgentComposerNoticesView
     private let dock = UIView()
     private let dockBackground: UIView
     private let dockContent = UIStackView()
@@ -216,12 +78,12 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
     private let ghostButton = UIButton(type: .system)
     private let voiceButton = LedgerAgentVoiceButton()
     private let voiceIcon = UIImageView()
-    private let secondRowHost: UIView
+    private let secondRowHost: LedgerAgentComposerSecondRowView
     private let attachButton = UIButton(type: .system)
     private let sendButton = UIButton(type: .system)
     private let sendIcon = UIImageView()
-    private let fieldHoldHost: UIView
-    private let pillHost: UIView
+    private let fieldHoldHost: LedgerVoiceFieldHoldView
+    private let pillHost: LedgerVoicePillView
     private var textHeight: NSLayoutConstraint!
     private var lastExpanded: Bool?
     private var lastSendRest: Bool?
@@ -240,10 +102,10 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
 
     init(model: LedgerAgentChatModel) {
         self.model = model
-        noticesHost = ledgerAgentLeaf(LedgerAgentComposerNotices(model: model), model: model)
-        secondRowHost = ledgerAgentLeaf(LedgerAgentComposerSecondRow(model: model), model: model)
-        fieldHoldHost = ledgerAgentLeaf(LedgerVoiceFieldHold(recorder: model.voice), model: model)
-        pillHost = ledgerAgentLeaf(LedgerVoicePill(recorder: model.voice), model: model)
+        noticesHost = LedgerAgentComposerNoticesView(model: model)
+        secondRowHost = LedgerAgentComposerSecondRowView(model: model)
+        fieldHoldHost = LedgerVoiceFieldHoldView(recorder: model.voice)
+        pillHost = LedgerVoicePillView(recorder: model.voice)
         if #available(iOS 26.0, *) {
             let effect = UIVisualEffectView(effect: UIGlassEffect())
             effect.cornerConfiguration = .corners(radius: .fixed(Self.dockHeight / 2))
@@ -608,8 +470,10 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         sendButton.accessibilityLabel = running ? String(localized: "停止") : String(localized: "发送")
         updateSend(running: running, resting: model.sendIsResting)
 
-        let hasNotices = LedgerAgentComposerNotices.hasContent(model)
+        let hasNotices = LedgerAgentComposerNoticesView.hasContent(model)
+        noticesHost.apply()
         if noticesHost.isHidden == hasNotices { noticesHost.isHidden = !hasNotices }
+        secondRowHost.apply()
 
         let holdShown = model.voiceMode == .fieldHold && model.voice.isActive
         if fieldHoldHost.isHidden == holdShown {

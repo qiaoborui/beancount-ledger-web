@@ -204,40 +204,6 @@ private struct LedgerAgentChatFeed: UIViewControllerRepresentable {
 
 // MARK: - The page, drawn by SwiftUI
 
-/// A file waiting to be sent with the next question.
-struct LedgerAgentAttachmentChip: View {
-    let name: String
-    let symbol: String
-    let detail: String
-    let onRemove: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 14)).foregroundStyle(LedgerAgentPalette.secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name).balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.ink)
-                    .lineLimit(1).truncationMode(.middle)
-                Text(detail).balancedFont(size: 11).foregroundStyle(LedgerAgentPalette.meta).lineLimit(1)
-            }
-            .frame(maxWidth: 180, alignment: .leading)
-            Button(action: onRemove) {
-                Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(LedgerAgentPalette.meta)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("移除 \(name)")
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 4)
-        .frame(minHeight: 44)
-        .background(LedgerAgentPalette.sunken)
-        .clipShape(Capsule())
-    }
-}
-
-
 /// One Markdown block of a reply.
 struct LedgerAgentReplyBlock: View, Equatable {
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -497,94 +463,6 @@ struct LedgerAgentIntro: View {
     }
 }
 
-/// The composer's second row: starred models and the current model's
-/// thinking levels, each one tap away, drawn as one chip that reads
-/// "model effort" with a menu under each half, and the context meter at the
-/// trailing end. A turn already running keeps the model and effort it was
-/// sent with.
-struct LedgerAgentQuickSwitch: View {
-    @ObservedObject private var settings = LedgerAgentSettings.shared
-    /// The conversation's latest usage; the meter shows once it is known.
-    var usage: LedgerAgentUsage? = nil
-    var manage: () -> Void
-
-    var body: some View {
-        HStack(spacing: 6) {
-            HStack(spacing: 0) {
-                Menu { models } label: {
-                    half(settings.modelTitle, tint: LedgerAgentPalette.ink, leading: 12, trailing: 4)
-                }
-                .accessibilityLabel(String(localized: "模型：\(settings.modelTitle)"))
-                .accessibilityIdentifier("ledger-agent-quick-model")
-                Menu { thinking } label: {
-                    half(settings.effectiveThinking.title, tint: LedgerAgentPalette.meta, leading: 4, trailing: 12)
-                }
-                // A long model name gives way before the effort does.
-                .layoutPriority(1)
-                .accessibilityLabel(String(localized: "思考强度：\(settings.effectiveThinking.title)"))
-                .accessibilityIdentifier("ledger-agent-quick-thinking")
-            }
-            // A tint rather than the sunken fill, which is what the dock
-            // itself is drawn in before iOS 26.
-            .background(Capsule().fill(LedgerAgentPalette.meta.opacity(0.1)))
-            Spacer(minLength: 0)
-            if let usage, usage.fraction != nil { LedgerAgentContextMeter(usage: usage) }
-        }
-    }
-
-    @ViewBuilder private var models: some View {
-        let current = LedgerAgentSettings.identity(settings.choice)
-        Section(settings.favorites.isEmpty ? String(localized: "当前模型") : String(localized: "收藏")) {
-            if !settings.currentIsFavorite {
-                Button {} label: {
-                    Label(settings.modelTitle, systemImage: "checkmark")
-                    Text(verbatim: settings.providerTitle)
-                }
-            }
-            ForEach(settings.favorites) { favorite in
-                let provider = settings.providerTitle(for: favorite.choice.provider)
-                Button {
-                    settings.select(favorite: favorite)
-                    if !settings.hasKey { manage() }
-                } label: {
-                    if favorite.id == current { Label(favorite.title, systemImage: "checkmark") } else { Text(favorite.title) }
-                    Text(settings.hasKey(for: favorite.choice.provider) ? provider : String(localized: "\(provider) · 未保存 Key"))
-                }
-            }
-        }
-        Section {
-            Button { settings.toggleFavoriteForCurrent() } label: {
-                Label(settings.currentIsFavorite ? "取消收藏当前模型" : "收藏当前模型",
-                      systemImage: settings.currentIsFavorite ? "star.slash" : "star")
-            }
-            Button(action: manage) { Label("助手设置…", systemImage: "slider.horizontal.3") }
-        }
-    }
-
-    @ViewBuilder private var thinking: some View {
-        Picker("思考强度", selection: Binding(get: { settings.effectiveThinking }, set: { settings.select(thinking: $0) })) {
-            ForEach(settings.supportedThinking.reversed()) { level in
-                Text(level.title).tag(level)
-            }
-        }
-        .pickerStyle(.inline)
-        if settings.thinkingIsAssumed {
-            Section { Text("这个模型是否支持推理无从得知，不支持时由服务端忽略") }
-        }
-    }
-
-    /// One half of the chip; the two share the capsule drawn behind them.
-    private func half(_ title: String, tint: Color, leading: CGFloat, trailing: CGFloat) -> some View {
-        Text(verbatim: title).lineLimit(1)
-            .balancedFont(size: 13)
-            .foregroundStyle(tint)
-            .padding(.leading, leading)
-            .padding(.trailing, trailing)
-            .frame(minHeight: 32)
-            .contentShape(Rectangle())
-    }
-}
-
 /// The conversation's rows: what each one shows, and the SwiftUI that draws it.
 /// Kept beside the row views, which are private to this file. A value, so its
 /// closures need no `self` of their own; everything it does goes to the model.
@@ -840,7 +718,7 @@ struct LedgerAgentRowBuilder {
             regenerate: { [weak model] in model?.perform(.regenerate(id)) },
             step: { [weak model] in model?.perform(.switchVersion(id, $0)) })
         return LedgerAgentAnswerContent(blocks: blocks, actions: actions, handlers: handlers,
-                                        mascot: AnyView(LedgerAgentAnswerMascot(dock: mascots, id: id)))
+                                        mascot: { LedgerAgentAnswerMascotView(dock: mascots, id: id) })
     }
 
     /// How long the reply took, and how many tools it called.
@@ -902,10 +780,14 @@ struct LedgerAgentRowBuilder {
             unlock: { [weak model] in model?.present(.unlock) },
             settings: { [weak model] in model?.present(.settings(modelOnly: false)) },
             retry: { [weak model] in model?.send($0, clearsComposer: true) })
-        let mascot = AnyView(LedgerAgentMascotSlot(dock: mascots, place: .failure, state: .error))
+        let mascots = self.mascots
         return LedgerAgentListRow(id: "failure", token: token, make: { LedgerAgentFailureRow() },
                                   update: { row, context in
-                                      row.show(content, handlers: handlers) { context.leaf(mascot).makeContentView() }
+                                      row.show(content, handlers: handlers) {
+                                          let slot = LedgerAgentMascotSlotView(dock: mascots, place: .failure)
+                                          slot.character.state = .error
+                                          return slot
+                                      }
                                   })
     }
 

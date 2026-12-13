@@ -228,47 +228,4 @@ struct LedgerAgentStreamingReply: View, Equatable {
     }
 }
 
-/// How full the model's context is, as a small ring beside the model chips;
-/// a tap says how many tokens of how many.
-struct LedgerAgentContextMeter: View {
-    let usage: LedgerAgentUsage
-    @State private var detailPresented = false
-
-    /// From here on the meter warns that the conversation is nearly full.
-    static let warningPercent = 80
-
-    var body: some View {
-        if let fraction = usage.fraction {
-            let percent = Int((fraction * 100).rounded())
-            // From the percent shown, so "80%" is never drawn in the calm tint.
-            let tint = percent >= Self.warningPercent ? LedgerAgentPalette.expense : LedgerAgentPalette.meta
-            Button { detailPresented = true } label: {
-                HStack(spacing: 4) {
-                    ZStack {
-                        Circle().stroke(LedgerAgentPalette.meta.opacity(0.2), lineWidth: 2)
-                        Circle().trim(from: 0, to: fraction)
-                            .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                    }
-                    .frame(width: 12, height: 12)
-                    Text(verbatim: "\(percent)%").balancedMono(size: 11).foregroundStyle(tint)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .frame(minHeight: 32)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "上下文已用 \(percent)%"))
-            .accessibilityIdentifier("ledger-agent-context-meter")
-            .popover(isPresented: $detailPresented) {
-                Text("上下文已用 \(percent)% · \(usage.contextTokens.formatted()) / \(usage.contextWindow.formatted()) tokens")
-                    .balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.ink)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .presentationCompactAdaptation(.popover)
-            }
-        }
-    }
-}
 #endif

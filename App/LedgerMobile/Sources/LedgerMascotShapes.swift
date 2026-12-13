@@ -1,3 +1,4 @@
+import CoreGraphics
 import SwiftUI
 
 // 豆豆, 账本助手's character: a Beancount bean with a sprout on its head.
@@ -311,9 +312,18 @@ struct LedgerMascotDrawing {
     private static var leafRight: Path { LedgerMascotPath.parse("M32.6 12.6C35.4 6.6 40.6 5.6 43.4 7.6C41 12.2 36.4 13.8 32.6 12.6Z") }
     private static var stem: Path { LedgerMascotPath.parse("M32 19.5C32 16.6 32.4 14.4 32.6 12.6") }
 
+    /// Drawn in a SwiftUI canvas: the same Core Graphics drawing UIKit's
+    /// views use (`draw(in:size:environment:)`), in the canvas's colours.
     func draw(in context: GraphicsContext, size: CGSize) {
+        let environment = context.environment
+        context.withCGContext { cg in draw(in: cg, size: size, environment: environment) }
+    }
+
+    /// Drawn into a Core Graphics context, top-left origin; `environment`
+    /// resolves the palette's colours (a one-colour palette may be dynamic).
+    func draw(in cg: CGContext, size: CGSize, environment: EnvironmentValues) {
         let scale = min(size.width, size.height) / 64
-        var root = context
+        var root = LedgerMascotPen(cg: cg, environment: environment)
         root.translateBy(x: (size.width - 64 * scale) / 2, y: (size.height - 64 * scale) / 2)
         root.scaleBy(x: scale, y: scale)
         root.drawLayer { layer in
@@ -332,7 +342,7 @@ struct LedgerMascotDrawing {
 
     private var lineWidth: CGFloat { small ? 2.6 : 2 }
 
-    private func drawFeet(_ c: GraphicsContext) {
+    private func drawFeet(_ c: LedgerMascotPen) {
         for x in [25.5, 38.0] as [CGFloat] {
             let foot = Self.ellipse(x, 56, 4, 2.4)
             c.fill(foot, with: .color(palette.shade))
@@ -340,7 +350,7 @@ struct LedgerMascotDrawing {
         }
     }
 
-    private func drawSprout(_ c: GraphicsContext) {
+    private func drawSprout(_ c: LedgerMascotPen) {
         var s = c
         Self.about(&s, 32, 19, rotate: (state == .error ? 14 : 0) + pose.sway, scaleX: pose.sprout, scaleY: pose.sprout)
         s.stroke(Self.stem, with: .color(palette.line), style: Self.round(lineWidth + 0.4))
@@ -376,7 +386,7 @@ struct LedgerMascotDrawing {
         }
     }
 
-    private func drawBody(_ c: GraphicsContext) {
+    private func drawBody(_ c: LedgerMascotPen) {
         c.fill(Self.bodyPath, with: .color(palette.body))
         if palette.isMono {
             cut(c).stroke(LedgerMascotPath.parse("M16.4 31.6Q18.2 35.2 16.8 38.8"), with: .color(.black), style: Self.round(1.8))
@@ -395,7 +405,7 @@ struct LedgerMascotDrawing {
         c.stroke(Self.bodyPath, with: .color(palette.line), style: Self.round(lineWidth))
     }
 
-    private func drawFace(_ c: GraphicsContext) {
+    private func drawFace(_ c: LedgerMascotPen) {
         if !palette.isMono {
             var cheeks = c
             cheeks.opacity = 0.75
@@ -408,7 +418,7 @@ struct LedgerMascotDrawing {
         drawMouth(f, ink: eye, cx: 33.3, y: 41.6)
     }
 
-    private func drawEyes(_ f: GraphicsContext, eye: Color, left: CGFloat, right: CGFloat, y: CGFloat) {
+    private func drawEyes(_ f: LedgerMascotPen, eye: Color, left: CGFloat, right: CGFloat, y: CGFloat) {
         let width: CGFloat = small ? 2.3 : 1.8
         if state == .success {
             for x in [left, right] {
@@ -438,7 +448,7 @@ struct LedgerMascotDrawing {
         }
     }
 
-    private func drawMouth(_ f: GraphicsContext, ink: Color, cx: CGFloat, y: CGFloat) {
+    private func drawMouth(_ f: LedgerMascotPen, ink: Color, cx: CGFloat, y: CGFloat) {
         let style = Self.round(small ? 1.9 : 1.4)
         let extras = !small && !palette.isMono
         switch state {
@@ -467,7 +477,7 @@ struct LedgerMascotDrawing {
         }
     }
 
-    private func drawProps(_ c: GraphicsContext) {
+    private func drawProps(_ c: LedgerMascotPen) {
         switch state {
         case .tool:
             var t = c
@@ -530,13 +540,13 @@ struct LedgerMascotDrawing {
 
     /// The face's context: drawn in ink, left out of the one-colour ink
     /// pass, and the only thing the holes pass shows.
-    private func cut(_ c: GraphicsContext) -> GraphicsContext {
+    private func cut(_ c: LedgerMascotPen) -> LedgerMascotPen {
         var f = c
         if pass == .ink { f.opacity = 0 }
         return f
     }
 
-    private static func about(_ c: inout GraphicsContext, _ x: CGFloat, _ y: CGFloat,
+    private static func about(_ c: inout LedgerMascotPen, _ x: CGFloat, _ y: CGFloat,
                               rotate degrees: Double = 0, scaleX: CGFloat = 1, scaleY: CGFloat = 1) {
         guard degrees != 0 || scaleX != 1 || scaleY != 1 else { return }
         c.translateBy(x: x, y: y)
@@ -558,6 +568,80 @@ struct LedgerMascotDrawing {
 
     private static func round(_ width: CGFloat) -> StrokeStyle {
         StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
+    }
+}
+
+/// What the drawing draws with: a Core Graphics context with the parts of
+/// SwiftUI's `GraphicsContext` the character uses, as a value, so a copy
+/// moved or faded leaves the one it was copied from as it was.
+struct LedgerMascotPen {
+    enum Ink {
+        case color(Color)
+    }
+
+    let cg: CGContext
+    let environment: EnvironmentValues
+    var transform = CGAffineTransform.identity
+    var opacity: Double = 1
+    /// Already in the context's own coordinates.
+    private var clipPath: CGPath?
+
+    init(cg: CGContext, environment: EnvironmentValues) {
+        self.cg = cg
+        self.environment = environment
+    }
+
+    mutating func translateBy(x: CGFloat, y: CGFloat) { transform = CGAffineTransform(translationX: x, y: y).concatenating(transform) }
+    mutating func scaleBy(x: CGFloat, y: CGFloat) { transform = CGAffineTransform(scaleX: x, y: y).concatenating(transform) }
+    mutating func rotate(by angle: Angle) { transform = CGAffineTransform(rotationAngle: angle.radians).concatenating(transform) }
+
+    mutating func clip(to path: Path) {
+        var transform = self.transform
+        let shape = path.cgPath.copy(using: &transform) ?? path.cgPath
+        if let clipPath {
+            self.clipPath = clipPath.intersection(shape)
+        } else {
+            clipPath = shape
+        }
+    }
+
+    /// A layer of its own: nothing the character draws needs one, so it is
+    /// drawn as it is.
+    func drawLayer(_ content: (LedgerMascotPen) -> Void) { content(self) }
+
+    func fill(_ path: Path, with ink: Ink) {
+        draw(ink) { cg in
+            cg.addPath(path.cgPath)
+            cg.fillPath()
+        }
+    }
+
+    func stroke(_ path: Path, with ink: Ink, style: StrokeStyle) {
+        draw(ink) { cg in
+            cg.setLineWidth(style.lineWidth)
+            cg.setLineCap(style.lineCap)
+            cg.setLineJoin(style.lineJoin)
+            cg.addPath(path.cgPath)
+            cg.strokePath()
+        }
+    }
+
+    private func draw(_ ink: Ink, _ body: (CGContext) -> Void) {
+        guard opacity > 0 else { return }
+        let color: CGColor = switch ink {
+        case let .color(color): color.resolve(in: environment).cgColor
+        }
+        cg.saveGState()
+        if let clipPath {
+            cg.addPath(clipPath)
+            cg.clip()
+        }
+        cg.concatenate(transform)
+        cg.setAlpha(CGFloat(opacity))
+        cg.setFillColor(color)
+        cg.setStrokeColor(color)
+        body(cg)
+        cg.restoreGState()
     }
 }
 

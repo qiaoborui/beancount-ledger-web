@@ -32,8 +32,9 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
     private var turn: LedgerAgentLiveTurn?
     private var feed: AnyCancellable?
     private var timer: Timer?
-    private var mascot: (UIView & UIContentView)?
-    private var mascotKey = ""
+    private var mascot: LedgerAgentMascotSlotView?
+    /// The glow behind 豆豆 while it waits on the model alone.
+    private let halo = LedgerAgentThinkingHaloView()
     /// When the step last changed, for 豆豆's nod.
     private var nudge: Date?
 
@@ -65,6 +66,9 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
         tallest = steps.heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
         tallest.priority = .init(999)
         tallest.isActive = true
+        // Only while it streams: what the reader opens and closes again
+        // gives its height back.
+        steps.onToggle = { [weak self] in self?.tallest.constant = 0 }
         compacting.text = String(localized: "正在压缩较早的对话…")
         compacting.font = LedgerAgentRowType.font(12.5)
         compacting.textColor = .secondaryLabel
@@ -215,9 +219,7 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
         if let live {
             arrange(live.compacting ? [steps, compacting, footer] : [steps, footer])
             let changed = steps.show(steps: live.steps, running: live.running, onAsk: { _ in }, context: context)
-            placeMascot(in: footer, key: "live|\(live.running.isEmpty)") { dock in
-                AnyView(LedgerAgentMascotSlot(dock: dock, place: .live, state: live.running.isEmpty ? .thinking : .tool))
-            }
+            placeMascot(in: footer, state: live.running.isEmpty ? .thinking : .tool, nudge: nil)
             if changed, bounds.width > 0 {
                 let height = steps.systemLayoutSizeFitting(CGSize(width: bounds.width, height: 0),
                                                            withHorizontalFittingPriority: .required,
@@ -231,12 +233,8 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
             case .preparing: .idle
             default: .thinking
             }
-            let nudge = self.nudge
-            placeMascot(in: running, key: "running|\(state)|\(nudge?.timeIntervalSinceReferenceDate ?? 0)") { dock in
-                // A glow breathes behind it, and a new step gives it a nod.
-                AnyView(LedgerAgentMascotSlot(dock: dock, place: .live, state: state, nudge: nudge)
-                    .background { LedgerAgentThinkingHalo().frame(width: 44, height: 44) })
-            }
+            // A glow breathes behind it, and a new step gives it a nod.
+            placeMascot(in: running, state: state, nudge: nudge)
         }
         tick()
         LedgerAgentUnfold.resized(self, by: 0, animated: false)
@@ -283,28 +281,26 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
         if wasHint != nil, wasHint != hint { LedgerAgentUnfold.resized(self, by: 0, animated: false) }
     }
 
-    /// 豆豆 at the start of the line in `container`: one view, moved and
-    /// drawn again as the line or its state changes, so the dock never sees
-    /// two of it at the live edge.
-    private func placeMascot(in container: UIView, key: String, _ view: (LedgerAgentMascotDock) -> AnyView) {
-        guard let context, let mascots else { return }
-        let full = key + "|\(ObjectIdentifier(container).hashValue)"
-        guard full != mascotKey else { return }
-        mascotKey = full
-        let configuration = context.leaf(view(mascots))
-        let mascot: UIView & UIContentView
+    /// 豆豆 at the start of the line in `container`: one view, moved as the
+    /// line changes, so the dock never sees two of it at the live edge.
+    private func placeMascot(in container: UIView, state: LedgerMascotState, nudge: Date?) {
+        guard let mascots else { return }
+        let mascot: LedgerAgentMascotSlotView
         if let existing = self.mascot {
-            existing.configuration = configuration
             mascot = existing
         } else {
-            mascot = configuration.makeContentView()
-            mascot.backgroundColor = .clear
-            mascot.clipsToBounds = false
+            mascot = LedgerAgentMascotSlotView(dock: mascots, place: .live)
             mascot.translatesAutoresizingMaskIntoConstraints = false
+            halo.translatesAutoresizingMaskIntoConstraints = false
             self.mascot = mascot
         }
+        mascot.character.state = state
+        mascot.character.nudge = nudge
         guard mascot.superview !== container else { return }
         mascot.removeFromSuperview()
+        halo.removeFromSuperview()
+        let glows = container === running
+        if glows { container.addSubview(halo) }
         container.addSubview(mascot)
         let size = LedgerAgentMascotPlace.avatar
         var constraints = [
@@ -316,6 +312,14 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
             constraints.append(mascot.centerYAnchor.constraint(equalTo: footerHints.centerYAnchor))
         } else {
             constraints.append(mascot.topAnchor.constraint(equalTo: container.topAnchor, constant: -4))
+        }
+        if glows {
+            constraints += [
+                halo.centerXAnchor.constraint(equalTo: mascot.centerXAnchor),
+                halo.centerYAnchor.constraint(equalTo: mascot.centerYAnchor),
+                halo.widthAnchor.constraint(equalToConstant: 44),
+                halo.heightAnchor.constraint(equalToConstant: 44),
+            ]
         }
         NSLayoutConstraint.activate(constraints)
     }

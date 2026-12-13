@@ -84,9 +84,19 @@ final class AgentChatLayoutUITests: XCTestCase {
             if stage == 3 {
                 let round = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "思考了")).firstMatch
                 XCTAssertTrue(round.waitForExistence(timeout: 5))
+                let footer = app.descendants(matching: .any)["ledger-agent-running"].firstMatch
+                XCTAssertTrue(footer.waitForExistence(timeout: 5))
+                let closed = footer.frame.minY
                 round.tap()
                 Thread.sleep(forTimeInterval: 1)
                 shot("l-05-round-open")
+                XCTAssertGreaterThan(footer.frame.minY, closed + 20, "opening the round did not push the footer down")
+                // Closed again, the footer comes back up rather than leaving
+                // the opened round's room empty above it.
+                round.tap()
+                Thread.sleep(forTimeInterval: 1)
+                XCTAssertEqual(footer.frame.minY, closed, accuracy: 2, "the footer stayed where the open round put it")
+                shot("l-06-round-closed")
             }
             app.terminate()
         }
@@ -358,6 +368,23 @@ final class AgentChatLayoutUITests: XCTestCase {
         shot("attach-menu")
         XCTAssertTrue(app.descendants(matching: .any)["拍照"].firstMatch.waitForExistence(timeout: 5), "no attach menu")
         XCTAssertTrue(app.descendants(matching: .any)["从相册选截图或照片"].firstMatch.exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        Thread.sleep(forTimeInterval: 1)
+
+        // The composer's second row: the model chip's two menus.
+        field.tap()
+        let model = app.buttons["ledger-agent-quick-model"].firstMatch
+        XCTAssertTrue(model.waitForExistence(timeout: 5), "focus did not open the second row")
+        model.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["助手设置…"].firstMatch.waitForExistence(timeout: 5), "no model menu")
+        shot("model-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        let thinking = app.buttons["ledger-agent-quick-thinking"].firstMatch
+        XCTAssertTrue(thinking.waitForExistence(timeout: 5), "the second row folded when the model menu closed")
+        thinking.tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("thinking-menu")
     }
 
     /// The history drawer through one visit, a screenshot at each stop: three
