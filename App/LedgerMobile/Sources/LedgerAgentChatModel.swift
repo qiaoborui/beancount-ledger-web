@@ -576,9 +576,11 @@ final class LedgerAgentChatModel: ObservableObject {
         conversation.lifecycle = LedgerAgentBackgroundRun.shared
         LedgerAgentBackgroundRun.shared.concealsContent = session.localPrivacyProtectionEnabled
         LedgerAgentBackgroundRun.shared.keepsAwake = settings.keepsAwake
+        #if DEBUG && targetEnvironment(simulator)
         if let stage = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_LIVE"].flatMap(Int.init) {
             return { _, _, _, report in try await Self.testLiveTurn(stage: stage, report: report) }
         }
+        #endif
         return { message, history, draftRoot, report in
             // Read when the turn starts, not when it is asked: a turn stopped
             // just before may still be bringing back the transcript to follow,
@@ -597,6 +599,7 @@ final class LedgerAgentChatModel: ObservableObject {
         }
     }
 
+    #if DEBUG && targetEnvironment(simulator)
     /// For UI tests of the running turn (`LEDGER_TEST_AGENT_LIVE=stage`):
     /// an invented turn sends its events up to `stage`, then holds there
     /// until stopped. 0 is still connecting; 1 thinking; 2 a call running;
@@ -651,6 +654,7 @@ final class LedgerAgentChatModel: ObservableObject {
         try await Task.sleep(for: .seconds(3600))
         return .init(ok: false, cancelled: true)
     }
+    #endif
 
     // MARK: Versions
 

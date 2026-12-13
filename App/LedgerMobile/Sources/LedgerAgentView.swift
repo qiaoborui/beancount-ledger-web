@@ -308,154 +308,6 @@ private struct LedgerAgentAnswerChoices: View {
     }
 }
 
-/// The draft's change against the ledger: files with their line counts, an
-/// expandable diff each, the validation result, and the only write button.
-private struct LedgerAgentChangeCard: View {
-    let pending: LedgerAgentPendingEdit
-    let isBusy: Bool
-    let onWrite: () -> Void
-    let onDiscard: () -> Void
-    @State private var expanded: Set<String> = []
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).balancedFont(size: 15, weight: .medium).foregroundStyle(LedgerAgentPalette.ink)
-                Spacer(minLength: 12)
-                if let review = pending.review { counts(review.added, review.removed) }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            if let review = pending.review {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(review.files) { file in fileRow(file, single: review.files.count == 1) }
-                }
-                .padding(.horizontal, 14)
-                .ledgerInsetWell()
-                .padding(.horizontal, 12)
-                .padding(.top, 10)
-            }
-            Text(note).balancedFont(size: 12.5).foregroundStyle(noteColor)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-            HStack(spacing: 10) {
-                Button(pending.review == nil ? String(localized: "放弃草稿") : String(localized: "放弃改动"), action: onDiscard)
-                    .buttonStyle(.balanced(.outline))
-                    .accessibilityIdentifier("ledger-agent-discard")
-                if pending.review != nil {
-                    Button(action: onWrite) {
-                        if pending.status == .writing { ProgressView() } else { Text("写入账本") }
-                    }
-                    .buttonStyle(.balanced(.primary))
-                    .disabled(pending.status != .ready)
-                    .accessibilityIdentifier("ledger-agent-write")
-                }
-            }
-            .disabled(isBusy || pending.status == .writing)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 12)
-        }
-        .ledgerCard()
-        .accessibilityIdentifier("ledger-agent-change")
-    }
-
-    private var title: String {
-        switch pending.status {
-        case .conflict: String(localized: "和账本的新改动冲突")
-        case .invalid: String(localized: "草稿没有通过校验")
-        default: String(localized: "改动 \(pending.review?.files.count ?? 0) 个文件")
-        }
-    }
-
-    private var note: String {
-        switch pending.status {
-        case .ready:
-            let validation = String(localized: "校验通过。写入时会再校验一次，并生成一个可撤回的提交。")
-            return pending.holdReason.map { $0 + "\n" + validation } ?? validation
-        case .writing: return String(localized: "正在写入…")
-        case let .invalid(message): return message + "\n" + String(localized: "可以让助手接着修，或者放弃草稿。")
-        case let .conflict(paths): return String(localized: "对话期间账本有了新的改动，和草稿改到了同一处：\(paths.joined(separator: "、"))。可以让助手基于最新账本重改这些地方，或者放弃草稿。")
-        case let .failed(message): return String(localized: "没有写入：") + message
-        }
-    }
-
-    private var noteColor: Color {
-        switch pending.status {
-        case .invalid, .conflict, .failed: LedgerAgentPalette.expense
-        default: LedgerAgentPalette.meta
-        }
-    }
-
-    private func counts(_ added: Int, _ removed: Int) -> some View {
-        HStack(spacing: 6) {
-            if added > 0 { Text(verbatim: "+\(added)").foregroundStyle(LedgerAgentPalette.income) }
-            if removed > 0 { Text(verbatim: "−\(removed)").foregroundStyle(LedgerAgentPalette.expense) }
-        }
-        .balancedMono(size: 12)
-    }
-
-    private func fileRow(_ file: LedgerAgentFileDiff, single: Bool) -> some View {
-        let open = single || expanded.contains(file.path)
-        return VStack(alignment: .leading, spacing: 8) {
-            Button {
-                withLedgerAnimation(LedgerMotion.expand) {
-                    if expanded.contains(file.path) { expanded.remove(file.path) } else { expanded.insert(file.path) }
-                }
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(file.path).balancedMono(size: 12).foregroundStyle(LedgerAgentPalette.secondary)
-                        .lineLimit(1).truncationMode(.middle)
-                    switch file.change {
-                    case .added: Text("新文件").balancedFont(size: 11.5).foregroundStyle(LedgerAgentPalette.meta)
-                    case .removed: Text("删除").balancedFont(size: 11.5).foregroundStyle(LedgerAgentPalette.expense)
-                    case .modified: EmptyView()
-                    }
-                    Spacer(minLength: 8)
-                    counts(file.added, file.removed)
-                    if !single {
-                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(LedgerAgentPalette.edge)
-                            .rotationEffect(.degrees(open ? 180 : 0))
-                    }
-                }
-                .frame(minHeight: 32)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(single)
-            .accessibilityValue(open ? "已展开" : "已收起")
-            if open { diff(file) }
-        }
-        .padding(.vertical, 4)
-        .overlay(alignment: .bottom) { LedgerAgentPalette.rule.frame(height: 1) }
-    }
-
-    private func diff(_ file: LedgerAgentFileDiff) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 1) {
-                ForEach(Array(file.lines.enumerated()), id: \.offset) { _, line in
-                    switch line.kind {
-                    case .context: Text(verbatim: "  " + line.text).foregroundStyle(LedgerAgentPalette.meta)
-                    case .added: Text(verbatim: "+ " + line.text).foregroundStyle(LedgerAgentPalette.income)
-                    case .removed: Text(verbatim: "- " + line.text).foregroundStyle(LedgerAgentPalette.expense)
-                    case .gap: Text(verbatim: "  … " + line.text).foregroundStyle(LedgerAgentPalette.edge)
-                    }
-                }
-            }
-            .balancedMono(size: 11.5)
-            .textSelection(.enabled)
-            .fixedSize()
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .padding(.bottom, 8)
-    }
-}
-
 /// One Markdown block of a reply.
 struct LedgerAgentReplyBlock: View, Equatable {
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -890,10 +742,12 @@ struct LedgerAgentRowBuilder {
         }
         if let pending = conversation.pending {
             let busy = conversation.isRunning
-            rows.append(.init(id: "change", token: ChangeToken(pending: pending, busy: busy)) {
-                LedgerAgentChangeCard(pending: pending, isBusy: busy,
-                                      onWrite: conversation.write, onDiscard: conversation.discard)
-            })
+            let content = LedgerAgentChangeContent(pending: pending, isBusy: busy)
+            rows.append(LedgerAgentListRow(id: "change", token: content, make: { LedgerAgentChangeCard() },
+                                           update: { [weak conversation] card, context in
+                                               card.show(content, onWrite: { conversation?.write() },
+                                                         onDiscard: { conversation?.discard() }, context: context)
+                                           }))
         } else if let written = conversation.written,
                   conversation.messages.last(where: { $0.role == .assistant })?.write == nil {
             // Written without a record to undo it by.
@@ -903,11 +757,11 @@ struct LedgerAgentRowBuilder {
         if !conversation.isRunning, conversation.answerCount >= LedgerAgentRecap.minimumAnswers || conversation.recap != nil {
             let token = RecapToken(recap: conversation.recap, current: conversation.recapIsCurrent,
                                    working: conversation.recapping, error: conversation.recapError)
-            rows.append(.init(id: "recap", token: token) {
-                LedgerAgentRecapCard(recap: token.recap, isCurrent: token.current,
-                                     isWorking: token.working, error: token.error,
-                                     onSummarize: summarize)
-            })
+            let content = LedgerAgentRecapContent(recap: token.recap, isCurrent: token.current,
+                                                  isWorking: token.working, error: token.error)
+            let summarize = self.summarize
+            rows.append(LedgerAgentListRow(id: "recap", token: token, make: { LedgerAgentRecapCardView() },
+                                           update: { card, _ in card.show(content, onSummarize: summarize) }))
         }
         switch conversation.phase {
         case .idle: break
@@ -948,10 +802,6 @@ struct LedgerAgentRowBuilder {
         let labels: Int
     }
 
-    private struct ChangeToken: Equatable {
-        let pending: LedgerAgentPendingEdit
-        let busy: Bool
-    }
 
     private struct RecapToken: Equatable {
         let recap: LedgerAgentRecap?

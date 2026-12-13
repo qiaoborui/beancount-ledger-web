@@ -6,7 +6,8 @@ import XCTest
 /// composer's attach menu are UIKit menus.
 final class AgentChatLayoutUITests: XCTestCase {
     private func launchAssistant(history: [String] = [], answer: String? = nil,
-                                 steps: Int = 0, live: Int? = nil) throws -> XCUIApplication {
+                                 steps: Int = 0, live: Int? = nil, pending: String? = nil,
+                                 recap: String? = nil) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -23,6 +24,10 @@ final class AgentChatLayoutUITests: XCTestCase {
         if steps > 0 { app.launchEnvironment["LEDGER_TEST_AGENT_STEPS"] = String(steps) }
         // An invented turn that holds at a stage (`LedgerAgentChatModel.testLiveTurn`).
         if let live { app.launchEnvironment["LEDGER_TEST_AGENT_LIVE"] = String(live) }
+        // A change waiting under the conversation, and its recap (`LedgerAgentConversation.showTestPending`,
+        // `LedgerAgentSessions.seedTestHistory`).
+        if let pending { app.launchEnvironment["LEDGER_TEST_AGENT_PENDING"] = pending }
+        if let recap { app.launchEnvironment["LEDGER_TEST_AGENT_RECAP"] = recap }
         app.launch()
         XCTAssertTrue(app.revealLedgerSetupMenu())
         app.buttons["local-ledger-create"].tap()
@@ -80,6 +85,43 @@ final class AgentChatLayoutUITests: XCTestCase {
                 round.tap()
                 Thread.sleep(forTimeInterval: 1)
                 shot("l-05-round-open")
+            }
+            app.terminate()
+        }
+    }
+
+    /// The cards under a conversation: a change waiting to be written (two
+    /// files, then one opened), with its recap; a change that failed
+    /// validation under a recap older than the last answer; a conflict with
+    /// no recap yet, only its button.
+    func testCards() throws {
+        let cases: [(pending: String, recap: String, shot: String)] = [
+            ("ready", "问了上个月一共花了多少\\n找到 ¥8,214.50，比十月少 6%\\n改动还没写入账本", "c-01-ready"),
+            ("invalid", "~问了上个月一共花了多少\\n找到 ¥8,214.50", "c-03-invalid-stale"),
+            ("conflict", "", "c-04-conflict-no-recap"),
+            ("ready1", "问了上个月一共花了多少", "c-05-one-file"),
+        ]
+        for item in cases {
+            let app = try launchAssistant(history: ["上个月花了多少"], answer: "上个月一共花了 ¥8,214.50。",
+                                          pending: item.pending, recap: item.recap)
+            XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
+            Thread.sleep(forTimeInterval: 1)
+            app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch.tap()
+            XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "上个月花了多少"))
+                .allElementsBoundByIndex.filter { $0.isHittable }.min { $0.frame.minX < $1.frame.minX }
+            try XCTUnwrap(row).tap()
+            XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForNonExistence(timeout: 10))
+            let list = app.descendants(matching: .any)["ledger-agent-list"].firstMatch
+            for _ in 0..<3 { list.swipeUp(velocity: .fast) }
+            Thread.sleep(forTimeInterval: 1.5)
+            shot(item.shot)
+            if item.pending == "ready" {
+                let file = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "accounts.bean")).firstMatch
+                XCTAssertTrue(file.waitForExistence(timeout: 5), app.debugDescription)
+                file.tap()
+                Thread.sleep(forTimeInterval: 1.5)
+                shot("c-02-file-open")
             }
             app.terminate()
         }

@@ -425,6 +425,9 @@ final class LedgerAgentSessions: ObservableObject {
                 guard let record = saved.first(where: { $0.id == id }) else { return }
                 let reopened = LedgerAgentConversation(restoring: record)
                 show(reopened)
+                #if DEBUG && targetEnvironment(simulator)
+                if let kind = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_PENDING"] { reopened.showTestPending(kind) }
+                #endif
                 // A transcript dropped with an unwritten change no longer
                 // matches the ledger the model will read; the visible history
                 // is enough.
@@ -609,17 +612,33 @@ final class LedgerAgentSessions: ObservableObject {
                                                errorText: "bean-query: 查询语法错误，第 1 行")),
             ]
         }
+        // `LEDGER_TEST_AGENT_RECAP` gives each a second question and answer
+        // (enough for a recap) and, unless empty, a recap of these points,
+        // one a line; a leading `~` makes it older than the last answer.
+        let recap = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_RECAP"]
         let records = raw.split(separator: "|").enumerated().map { index, entry in
             let at = now.addingTimeInterval(-Double(index + 1) * 3600)
             let unwritten = entry.hasPrefix("!")
             let parts = entry.dropFirst(unwritten ? 1 : 0).split(separator: ">", maxSplits: 1).map(String.init)
             let files = parts.count > 1 ? parts[1].split(separator: ",").map(String.init) : nil
-            return LedgerAgentSavedConversation(
-                id: UUID(), createdAt: at, updatedAt: at,
-                messages: [.init(role: LedgerAgentMessage.Role.user.rawValue, text: parts[0], attachments: files),
-                           .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: answer, duration: steps == nil ? nil : 16.6,
-                                 steps: steps)],
+            var messages: [LedgerAgentSavedConversation.Message] = [
+                .init(role: LedgerAgentMessage.Role.user.rawValue, text: parts[0], attachments: files),
+                .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: answer, duration: steps == nil ? nil : 16.6,
+                      steps: steps),
+            ]
+            if recap != nil {
+                messages += [.init(role: LedgerAgentMessage.Role.user.rawValue, text: "按分类列一下"),
+                             .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: "餐饮 ¥2,310.00，交通 ¥640.00，购物 ¥1,880.00。")]
+            }
+            var record = LedgerAgentSavedConversation(
+                id: UUID(), createdAt: at, updatedAt: at, messages: messages,
                 unwrittenChange: unwritten, activeAt: at)
+            if let recap, !recap.isEmpty {
+                let stale = recap.hasPrefix("~")
+                record.recap = LedgerAgentRecap(text: String(recap.dropFirst(stale ? 1 : 0)).replacingOccurrences(of: "\\n", with: "\n"),
+                                                messageCount: messages.count - (stale ? 2 : 0), createdAt: at)
+            }
+            return record
         }
         merge(records)
         for record in records {
