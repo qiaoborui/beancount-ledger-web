@@ -14,7 +14,7 @@ protocol LedgerAgentSizedRow: UIView {
 final class LedgerAgentListCell: UICollectionViewCell {
     override func preferredLayoutAttributesFitting(_ attributes: UICollectionViewLayoutAttributes)
         -> UICollectionViewLayoutAttributes {
-        guard let row = contentView.subviews.first as? LedgerAgentSizedRow,
+        guard let row = contentView.subviews.first(where: { $0.tag == LedgerAgentListView.nativeTag }) as? LedgerAgentSizedRow,
               let fitted = attributes.copy() as? UICollectionViewLayoutAttributes else {
             return super.preferredLayoutAttributesFitting(attributes)
         }

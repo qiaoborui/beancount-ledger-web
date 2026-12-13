@@ -579,9 +579,11 @@ final class LedgerAgentSessions: ObservableObject {
     /// stand-in key cannot get an answer, and a question without one is not
     /// kept). `<question>>a.png,b.csv` sends the question with those files;
     /// a leading `!` leaves a change unwritten in it.
+    /// `LEDGER_TEST_AGENT_ANSWER` is the answer each of them gets.
     private func seedTestHistory(_ storage: Storage) async {
         guard let raw = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_HISTORY"] else { return }
         let now = Date()
+        let answer = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_ANSWER"] ?? "测试回答。"
         let records = raw.split(separator: "|").enumerated().map { index, entry in
             let at = now.addingTimeInterval(-Double(index + 1) * 3600)
             let unwritten = entry.hasPrefix("!")
@@ -590,7 +592,7 @@ final class LedgerAgentSessions: ObservableObject {
             return LedgerAgentSavedConversation(
                 id: UUID(), createdAt: at, updatedAt: at,
                 messages: [.init(role: LedgerAgentMessage.Role.user.rawValue, text: parts[0], attachments: files),
-                           .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: "测试回答。")],
+                           .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: answer)],
                 unwrittenChange: unwritten, activeAt: at)
         }
         merge(records)

@@ -141,6 +141,15 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             listView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         listView.model = model.listModel
+        // Links in replies point into the ledger (a day's transactions, an
+        // account, a search) and open the page they name.
+        listView.openLink = { [weak model] url in
+            if url.scheme?.lowercased() == "ledger" {
+                model?.session.openWidgetURL(url)
+            } else {
+                UIApplication.shared.open(url)
+            }
+        }
         model.listModel.attach(listView)
         listView.onTap = { [weak self] in
             // A touch on the conversation lets go of a row held open for the

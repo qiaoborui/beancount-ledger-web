@@ -5,7 +5,7 @@ import XCTest
 /// the page and gives it back where it was, and the bar's menu and the
 /// composer's attach menu are UIKit menus.
 final class AgentChatLayoutUITests: XCTestCase {
-    private func launchAssistant(history: [String] = []) throws -> XCUIApplication {
+    private func launchAssistant(history: [String] = [], answer: String? = nil) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -18,6 +18,7 @@ final class AgentChatLayoutUITests: XCTestCase {
         app.launchEnvironment["LEDGER_TEST_ASSISTANT_ACCESS"] = "lifetime"
         // Saved conversations to start from (`LedgerAgentSessions.seedTestHistory`).
         if !history.isEmpty { app.launchEnvironment["LEDGER_TEST_AGENT_HISTORY"] = history.joined(separator: "|") }
+        if let answer { app.launchEnvironment["LEDGER_TEST_AGENT_ANSWER"] = answer }
         app.launch()
         XCTAssertTrue(app.revealLedgerSetupMenu())
         app.buttons["local-ledger-create"].tap()
@@ -295,5 +296,76 @@ final class AgentChatLayoutUITests: XCTestCase {
         app.swipeDown()
         Thread.sleep(forTimeInterval: 1.5)
         shot("q-05-latest-answer")
+    }
+
+    /// An answer with every kind of text block, invented figures: a heading,
+    /// prose with bold, italic, code and a ledger link, a nested list, a
+    /// quote, a table with an amount column, a rule and a code block. Shot at
+    /// its top and its end.
+    static let richAnswer = """
+    ## 十一月支出概览
+
+    上个月一共花了 **¥8,214.50**，比十月*少* 6%。主要是 `Expenses:Food`，可以看看[打车记录](ledger://search?q=打车)。
+
+    1. 餐饮：¥2,310.00
+    2. 交通：¥640.00
+       - 打车 ¥420.00
+       - 地铁 ¥220.00
+    3. 购物：¥1,880.00
+
+    > 这些数字只算了账本里已记的交易，还没导入的信用卡账单不在里面。
+
+    | 分类 | 金额 | 占比 |
+    | --- | --- | --- |
+    | 餐饮 | ¥2,310.00 | 28% |
+    | 购物 | ¥1,880.00 | 23% |
+    | 交通 | ¥640.00 | 8% |
+
+    ---
+
+    记账可以这样写：
+
+    ```
+    2026-11-30 * "超市" "日用品"
+      Expenses:Shopping  128.50 CNY
+      Liabilities:CreditCard
+    ```
+
+    需要我给打车单独做一个月度预算吗？
+    """
+
+    func testAnswerBlocks() throws {
+        let app = try launchAssistant(history: ["上个月花了多少"], answer: Self.richAnswer)
+        XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "上个月花了多少"))
+            .allElementsBoundByIndex.filter { $0.isHittable }.min { $0.frame.minX < $1.frame.minX }
+        try XCTUnwrap(row).tap()
+        let list = app.descendants(matching: .any)["ledger-agent-list"].firstMatch
+        let veil = app.buttons["ledger-agent-history-dismiss"]
+        XCTAssertTrue(veil.waitForNonExistence(timeout: 10), "the drawer did not close")
+        Thread.sleep(forTimeInterval: 1)
+        // To the top: where it lands does not depend on how tall the rows are.
+        for _ in 0..<3 { list.swipeDown(velocity: .fast) }
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("a-01-top")
+        for _ in 0..<4 { list.swipeUp(velocity: .fast) }
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("a-02-end")
+
+        // 复制 on the code block (the runner may not read the pasteboard).
+        XCTAssertTrue(app.buttons["ledger-agent-code-copy"].firstMatch.isHittable, "no copy button on the code")
+
+        // A ledger link opens the page it names, not a browser.
+        for _ in 0..<3 { list.swipeDown(velocity: .fast) }
+        Thread.sleep(forTimeInterval: 1)
+        let link = app.links["打车记录"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 5), app.debugDescription)
+        link.tap()
+        Thread.sleep(forTimeInterval: 2)
+        shot("a-03-link")
+        XCTAssertFalse(list.isHittable, "the link did not leave the conversation")
     }
 }

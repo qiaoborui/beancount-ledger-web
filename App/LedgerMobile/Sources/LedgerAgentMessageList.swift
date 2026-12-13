@@ -9,10 +9,12 @@ import UIKit
 /// leaves it alone.
 struct LedgerAgentListRow {
     /// A row drawn by UIKit: makes its view, and shows the row in a view,
-    /// answering false when the view is of another kind.
+    /// answering false when the view is of another kind. A view that is a
+    /// `LedgerAgentSizedRow` gives its own height; any other is sized by Auto
+    /// Layout.
     struct Native {
-        let make: @MainActor () -> LedgerAgentSizedRow
-        let update: @MainActor (LedgerAgentSizedRow) -> Bool
+        let make: @MainActor () -> UIView
+        let update: @MainActor (UIView, LedgerAgentRowContext) -> Bool
     }
 
     enum Body {
@@ -30,13 +32,13 @@ struct LedgerAgentListRow {
         body = .swiftUI(AnyView(content()))
     }
 
-    init<Token: Equatable, Row: LedgerAgentSizedRow>(id: String, token: Token, make: @escaping @MainActor () -> Row,
-                                                     update: @escaping @MainActor (Row) -> Void) {
+    init<Token: Equatable, Row: UIView>(id: String, token: Token, make: @escaping @MainActor () -> Row,
+                                        update: @escaping @MainActor (Row, LedgerAgentRowContext) -> Void) {
         self.id = id
         self.token = LedgerAgentRowToken(token)
-        body = .native(Native(make: { make() }, update: { view in
+        body = .native(Native(make: { make() }, update: { view, context in
             guard let row = view as? Row else { return false }
-            update(row)
+            update(row, context)
             return true
         }))
     }
@@ -86,6 +88,8 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     /// Within this many points of the end still counts as at it.
     static let slack: CGFloat = 24
     static let spacing: CGFloat = 22
+    /// Marks the view of a row drawn by UIKit in its cell.
+    static let nativeTag = 0x1ed6e7
 
     weak var model: LedgerAgentListModel?
     var onTap: () -> Void = {}
@@ -106,6 +110,8 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     private var order: [String] = []
     /// Puts a row in the page's SwiftUI environment.
     private var host: (AnyView) -> AnyView = { $0 }
+    /// Opens a link in a reply drawn by UIKit.
+    var openLink: (URL) -> Void = { _ in }
     private var pause: LedgerAgentFollowPause?
     private var insets = UIEdgeInsets.zero
     private var readerScrolling = false
@@ -122,6 +128,9 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
         }
         collection = LedgerAgentListCollectionView(frame: frame, collectionViewLayout: layout)
         super.init(frame: frame)
+        // A SwiftUI piece inside a UIKit row that grows (a list of reads
+        // opened) resizes its cell.
+        collection.selfSizingInvalidation = .enabledIncludingConstraints
         backgroundColor = .clear
         collection.backgroundColor = .clear
         collection.contentInsetAdjustmentBehavior = .never
@@ -193,10 +202,9 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     private func configure(_ cell: UICollectionViewCell, id: String) {
         guard let row = rows[id] else { return }
         cell.backgroundConfiguration = .clear()
-        let shown = cell.contentView.subviews.first { $0 is LedgerAgentSizedRow } as? LedgerAgentSizedRow
         switch row.body {
         case let .swiftUI(content):
-            shown?.removeFromSuperview()
+            cell.contentView.subviews.first { $0.tag == Self.nativeTag }?.removeFromSuperview()
             let host = self.host
             cell.contentConfiguration = UIHostingConfiguration {
                 host(AnyView(content
@@ -211,20 +219,37 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
             .margins(.all, 0)
         case let .native(native):
             if cell.contentConfiguration != nil { cell.contentConfiguration = nil }
-            let before = shown.map { $0.height(for: cell.contentView.bounds.width) }
-            if let shown, native.update(shown) {
+            let pause = self.pause
+            let context = LedgerAgentRowContext(host: host, pause: pause, openLink: { [weak self] in self?.openLink($0) })
+            let shownView = cell.contentView.subviews.first { $0.tag == Self.nativeTag }
+            let width = cell.contentView.bounds.width
+            let before = (shownView as? LedgerAgentSizedRow)?.height(for: width)
+            if let shownView, native.update(shownView, context) {
                 // Taller or shorter now: the list measures the cell again.
-                if before != shown.height(for: cell.contentView.bounds.width) {
-                    shown.setNeedsLayout()
+                if let sized = shownView as? LedgerAgentSizedRow, before != sized.height(for: width) {
+                    shownView.setNeedsLayout()
                     cell.contentView.invalidateIntrinsicContentSize()
                 }
             } else {
-                shown?.removeFromSuperview()
+                shownView?.removeFromSuperview()
                 let view = native.make()
-                view.frame = cell.contentView.bounds
-                view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                view.tag = Self.nativeTag
                 cell.contentView.addSubview(view)
-                _ = native.update(view)
+                if view is LedgerAgentSizedRow {
+                    view.frame = cell.contentView.bounds
+                    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                } else {
+                    view.translatesAutoresizingMaskIntoConstraints = false
+                    let bottom = cell.contentView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+                    bottom.priority = .init(999)
+                    NSLayoutConstraint.activate([
+                        view.topAnchor.constraint(equalTo: cell.contentView.topAnchor),
+                        view.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor),
+                        cell.contentView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                        bottom,
+                    ])
+                }
+                _ = native.update(view, context)
                 cell.contentView.invalidateIntrinsicContentSize()
             }
         }

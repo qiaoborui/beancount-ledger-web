@@ -294,95 +294,13 @@ private struct LedgerAgentLiveSlot: View {
     }
 }
 
-private struct LedgerAgentAnswer: View, Equatable {
-    /// What the answer shows; the actions are the page's and do not change
-    /// what is drawn.
-    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.message == rhs.message && lhs.asksNow == rhs.asksNow && lhs.undoing == rhs.undoing
-            && lhs.canUndo == rhs.canUndo && lhs.undoFailure == rhs.undoFailure
-            && lhs.undoingSettings == rhs.undoingSettings && lhs.canUndoSettings == rhs.canUndoSettings
-    }
-
-    let message: LedgerAgentMessage
-    /// The reply is the last message and nothing is running, so its choices
-    /// can still be picked.
-    var asksNow = false
-    var undoing = false
-    var canUndo = false
-    var undoFailure: String? = nil
-    var undoingSettings = false
-    var canUndoSettings = false
-    var onMemory: () -> Void = {}
-    let onRecord: () -> Void
-    var onAnswer: (String) -> Void = { _ in }
-    /// A follow-up question from a visual's button.
-    var onAsk: (String) -> Void = { _ in }
-    var onUndo: () -> Void = {}
-    var onUndoSettings: () -> Void = {}
+/// The reads behind a reply from an older build, which saved only its tool
+/// calls: a capsule naming them that opens the list.
+private struct LedgerAgentLegacyTools: View {
+    let toolCalls: [LedgerAgentToolCall]
     @State private var toolsExpanded = false
-    @State private var picked: Set<String> = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if message.compacted {
-                Text("已压缩较早的对话，以便继续").balancedFont(size: 12).foregroundStyle(LedgerAgentPalette.meta)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("ledger-agent-compacted")
-            }
-            // Replies from older builds have only their tool calls.
-            if !message.steps.isEmpty {
-                LedgerAgentStepTimeline(steps: message.steps, duration: message.duration, onAsk: onAsk)
-            } else if !message.toolCalls.isEmpty {
-                tools
-            }
-            // A stopped reply keeps the visual blocks it finished; any other
-            // fence cut off mid-way stays prose rather than broken JSON.
-            ForEach(Array(LedgerAgentReplyText.segments(message.text, ending: message.stopped ? .stopped : .finished).enumerated()),
-                    id: \.offset) { _, segment in
-                LedgerAgentReplyBlock(segment: segment, onAsk: onAsk)
-            }
-            if message.stopped {
-                Text("已停止").balancedFont(size: 12).foregroundStyle(LedgerAgentPalette.meta)
-                    .accessibilityIdentifier("ledger-agent-stopped")
-            }
-            if let ask = message.ask, asksNow { choices(ask) }
-            if LedgerAgentReplyText.beancountDraft(in: message.text) != nil {
-                Button("核对并写入账本", action: onRecord).buttonStyle(.balanced(.outline))
-                    .accessibilityIdentifier("ledger-agent-record")
-            }
-            if let write = message.write { writeRow(write) }
-            if let settings = message.settings {
-                LedgerAgentSettingsChangeRow(change: settings, undoing: undoingSettings, canUndo: canUndoSettings,
-                                             undoFailure: undoFailure, onUndo: onUndoSettings)
-            }
-            if message.rememberedMemory {
-                Button(action: onMemory) {
-                    Label("已更新记忆", systemImage: "brain")
-                        .balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.secondary)
-                        .frame(minHeight: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("查看和编辑记忆")
-                .accessibilityIdentifier("ledger-agent-memory-updated")
-            }
-            if let footer { Text(footer).balancedFont(size: 12).foregroundStyle(LedgerAgentPalette.meta) }
-        }
-    }
-
-    /// The options of an `ask_user` card. One tap answers a single choice;
-    /// several choices are ticked, then sent together.
-    private func choices(_ ask: LedgerAgentAsk) -> some View {
-        LedgerAskCard(ask: ask, picked: $picked, identifier: "ledger-agent-choice", onAnswer: onAnswer)
-            .accessibilityIdentifier("ledger-agent-ask")
-    }
-
-    /// What was written after this reply, with the way back.
-    private func writeRow(_ write: LedgerAgentWriteRecord) -> some View {
-        LedgerAgentWriteCard(write: write, undoing: undoing, canUndo: canUndo, undoFailure: undoFailure, onUndo: onUndo)
-    }
-
-    private var tools: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 withLedgerAnimation(LedgerMotion.expand) { toolsExpanded.toggle() }
@@ -403,7 +321,7 @@ private struct LedgerAgentAnswer: View, Equatable {
             .accessibilityValue(toolsExpanded ? "已展开" : "已收起")
             if toolsExpanded {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(message.toolCalls.enumerated()), id: \.offset) { _, call in
+                    ForEach(Array(toolCalls.enumerated()), id: \.offset) { _, call in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(call.title).balancedFont(size: 13.5).foregroundStyle(LedgerAgentPalette.secondary)
@@ -430,17 +348,20 @@ private struct LedgerAgentAnswer: View, Equatable {
         }
     }
 
-    private var toolsSummary: String { LedgerAgentProcess.toolSummary(message.toolCalls) }
+    private var toolsSummary: String { LedgerAgentProcess.toolSummary(toolCalls) }
+}
 
-    private var footer: String? {
-        guard let duration = message.duration else { return nil }
-        let seconds = duration.formatted(.number.precision(.fractionLength(1)))
-        let tools = message.steps.isEmpty ? message.toolCalls.count : message.steps.filter { $0.kind == .tool }.count
-        return tools == 0
-            ? String(localized: "\(seconds) 秒")
-            : String(localized: "\(tools) 次工具调用 · \(seconds) 秒")
+/// The options of an `ask_user` card. One tap answers a single choice;
+/// several choices are ticked, then sent together.
+private struct LedgerAgentAnswerChoices: View {
+    let ask: LedgerAgentAsk
+    let onAnswer: (String) -> Void
+    @State private var picked: Set<String> = []
+
+    var body: some View {
+        LedgerAskCard(ask: ask, picked: $picked, identifier: "ledger-agent-choice", onAnswer: onAnswer)
+            .accessibilityIdentifier("ledger-agent-ask")
     }
-
 }
 
 /// The draft's change against the ledger: files with their line counts, an
@@ -1081,7 +1002,7 @@ struct LedgerAgentRowBuilder {
                                         canStart: canStartVersion, canBranch: conversation.canBranch,
                                         version: versions.index, versions: versions.count,
                                         shares: session.amountsVisible, labels: accountLabelsVersion)
-                rows.append(.init(id: message.id.uuidString, token: token) { answer(message) })
+                rows.append(answerRow(message, token: token))
             }
         }
         if let notice = conversation.restoredNotice {
@@ -1166,32 +1087,87 @@ struct LedgerAgentRowBuilder {
         let question: String
     }
 
-    func answer(_ message: LedgerAgentMessage) -> some View {
-        let asksNow = message.id == conversation.messages.last?.id && !conversation.isRunning && !sessions.busyElsewhere
-        let undoFailure = conversation.undoFailure?.message == message.id ? conversation.undoFailure?.text : nil
-        return VStack(alignment: .leading, spacing: 6) {
-            // Equatable, so the page redrawing for a keystroke, the keyboard
-            // or the running turn leaves the answers above it alone.
-            LedgerAgentAnswer(
-                message: message,
-                asksNow: asksNow,
-                undoing: conversation.undoing == message.id,
-                canUndo: conversation.canUndo(message),
-                undoFailure: undoFailure,
-                undoingSettings: conversation.undoingSettings == message.id,
-                canUndoSettings: conversation.canUndoAppSettings(message),
-                onMemory: { model.present(.memory) },
-                onRecord: { previewDraft(in: message) },
-                onAnswer: { send($0, clearsComposer: false) },
-                onAsk: { ask($0) },
-                onUndo: { undo(message) },
-                onUndoSettings: { conversation.undoAppSettings(message) })
-                .equatable()
-                .environment(\.ledgerAccountLabels, accountLabels)
-            // No context menu over the answer: a long press there selects
-            // its text, tool sources and errors, as everywhere else.
-            answerActions(message)
+    /// A reply: its text set by UIKit, its other pieces SwiftUI's, its
+    /// actions under it. No context menu over it: a long press there selects
+    /// its text, as everywhere else.
+    private func answerRow(_ message: LedgerAgentMessage, token: AnswerToken) -> LedgerAgentListRow {
+        let content = answerContent(message, token: token)
+        return LedgerAgentListRow(id: message.id.uuidString, token: token, make: { LedgerAgentAnswerRow() },
+                                  update: { row, context in row.show(content, context: context) })
+    }
+
+    private func answerContent(_ message: LedgerAgentMessage, token: AnswerToken) -> LedgerAgentAnswerContent {
+        var blocks: [(key: String, block: LedgerAgentAnswerContent.Block)] = []
+        let labels = accountLabels
+        func leaf(_ key: String, _ view: some View) {
+            blocks.append((key, .leaf(AnyView(view.environment(\.ledgerAccountLabels, labels)))))
         }
+        if message.compacted {
+            blocks.append(("compacted", .text(.note(String(localized: "已压缩较早的对话，以便继续"), centered: true,
+                                                    identifier: "ledger-agent-compacted"))))
+        }
+        // Replies from older builds have only their tool calls.
+        if !message.steps.isEmpty {
+            leaf("process", LedgerAgentStepTimeline(steps: message.steps, duration: message.duration, onAsk: { ask($0) }))
+        } else if !message.toolCalls.isEmpty {
+            leaf("tools", LedgerAgentLegacyTools(toolCalls: message.toolCalls))
+        }
+        // A stopped reply keeps the visual blocks it finished; any other
+        // fence cut off mid-way stays prose rather than broken JSON.
+        let segments = LedgerAgentReplyText.segments(message.text, ending: message.stopped ? .stopped : .finished)
+        for (index, segment) in segments.enumerated() {
+            if let text = LedgerAgentTextBlock.of(segment) {
+                blocks.append(("segment-\(index)", .text(text)))
+            } else {
+                leaf("segment-\(index)", LedgerAgentReplyBlock(segment: segment, onAsk: { ask($0) }))
+            }
+        }
+        if message.stopped {
+            blocks.append(("stopped", .text(.note(String(localized: "已停止"), centered: false, identifier: "ledger-agent-stopped"))))
+        }
+        if let choices = message.ask, token.asksNow {
+            leaf("ask", LedgerAgentAnswerChoices(ask: choices, onAnswer: { send($0, clearsComposer: false) }))
+        }
+        if LedgerAgentReplyText.beancountDraft(in: message.text) != nil {
+            leaf("record", Button("核对并写入账本") { previewDraft(in: message) }.buttonStyle(.balanced(.outline))
+                .accessibilityIdentifier("ledger-agent-record"))
+        }
+        if let write = message.write {
+            leaf("write", LedgerAgentWriteCard(write: write, undoing: token.undoing, canUndo: token.canUndo,
+                                               undoFailure: token.undoFailure, onUndo: { undo(message) }))
+        }
+        if let settings = message.settings {
+            let conversation = self.conversation
+            leaf("settings", LedgerAgentSettingsChangeRow(change: settings, undoing: token.undoingSettings,
+                                                          canUndo: token.canUndoSettings, undoFailure: token.undoFailure,
+                                                          onUndo: { conversation.undoAppSettings(message) }))
+        }
+        if message.rememberedMemory {
+            let model = self.model
+            leaf("memory", Button { model.present(.memory) } label: {
+                Label("已更新记忆", systemImage: "brain")
+                    .balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.secondary)
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("查看和编辑记忆")
+            .accessibilityIdentifier("ledger-agent-memory-updated"))
+        }
+        if let footer = Self.footer(message) {
+            blocks.append(("footer", .text(.note(footer, centered: false, identifier: nil))))
+        }
+        return LedgerAgentAnswerContent(blocks: blocks, actions: AnyView(answerActions(message)))
+    }
+
+    /// How long the reply took, and how many tools it called.
+    private static func footer(_ message: LedgerAgentMessage) -> String? {
+        guard let duration = message.duration else { return nil }
+        let seconds = duration.formatted(.number.precision(.fractionLength(1)))
+        let tools = message.steps.isEmpty ? message.toolCalls.count : message.steps.filter { $0.kind == .tool }.count
+        return tools == 0
+            ? String(localized: "\(seconds) 秒")
+            : String(localized: "\(tools) 次工具调用 · \(seconds) 秒")
     }
 
     /// Copy, regenerate and share under a finished answer, and the switch
@@ -1269,11 +1245,11 @@ struct LedgerAgentRowBuilder {
             latest: { [weak model] in model?.perform(.latestAnswer(id)) },
             step: { [weak model] in model?.perform(.switchVersion(id, $0)) })
         return LedgerAgentListRow(id: id.uuidString, token: token, make: { LedgerAgentQuestionRow() },
-                                  update: { $0.show(content, actions: actions) })
+                                  update: { row, _ in row.show(content, actions: actions) })
     }
 
     private func noteRow(id: String, _ content: LedgerAgentNoteContent) -> LedgerAgentListRow {
-        LedgerAgentListRow(id: id, token: content, make: { LedgerAgentNoteRow() }, update: { $0.show(content) })
+        LedgerAgentListRow(id: id, token: content, make: { LedgerAgentNoteRow() }, update: { row, _ in row.show(content) })
     }
 
     func actionButton(_ label: LocalizedStringKey, systemImage: String, identifier: String,
