@@ -575,18 +575,23 @@ final class LedgerAgentSessions: ObservableObject {
     #if DEBUG && targetEnvironment(simulator)
     /// `LEDGER_TEST_AGENT_HISTORY=<question>|<question>|…`: an empty history
     /// starts with these conversations, newest first, each a question and an
-    /// invented answer, for UI tests of the history drawer (a stand-in key
-    /// cannot get an answer, and a question without one is not kept).
+    /// invented answer, for UI tests of the history drawer and the rows (a
+    /// stand-in key cannot get an answer, and a question without one is not
+    /// kept). `<question>>a.png,b.csv` sends the question with those files;
+    /// a leading `!` leaves a change unwritten in it.
     private func seedTestHistory(_ storage: Storage) async {
         guard let raw = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_HISTORY"] else { return }
         let now = Date()
-        let records = raw.split(separator: "|").enumerated().map { index, question in
+        let records = raw.split(separator: "|").enumerated().map { index, entry in
             let at = now.addingTimeInterval(-Double(index + 1) * 3600)
+            let unwritten = entry.hasPrefix("!")
+            let parts = entry.dropFirst(unwritten ? 1 : 0).split(separator: ">", maxSplits: 1).map(String.init)
+            let files = parts.count > 1 ? parts[1].split(separator: ",").map(String.init) : nil
             return LedgerAgentSavedConversation(
                 id: UUID(), createdAt: at, updatedAt: at,
-                messages: [.init(role: LedgerAgentMessage.Role.user.rawValue, text: String(question)),
+                messages: [.init(role: LedgerAgentMessage.Role.user.rawValue, text: parts[0], attachments: files),
                            .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: "测试回答。")],
-                activeAt: at)
+                unwrittenChange: unwritten, activeAt: at)
         }
         merge(records)
         for record in records {

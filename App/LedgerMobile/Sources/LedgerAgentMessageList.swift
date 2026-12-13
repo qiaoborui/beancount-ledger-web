@@ -3,18 +3,42 @@ import SwiftUI
 import UIKit
 
 /// One row of the conversation: a question, an answer, the running turn, a
-/// card under them. The row is drawn by SwiftUI inside a UIKit cell, and
-/// drawn again only when its `token` changes; a keystroke, the keyboard or
-/// another row changing leaves it alone.
+/// card under them. A row is drawn by SwiftUI inside a UIKit cell, or by a
+/// UIKit view of its own (`LedgerAgentSizedRow`), and drawn again only when
+/// its `token` changes; a keystroke, the keyboard or another row changing
+/// leaves it alone.
 struct LedgerAgentListRow {
+    /// A row drawn by UIKit: makes its view, and shows the row in a view,
+    /// answering false when the view is of another kind.
+    struct Native {
+        let make: @MainActor () -> LedgerAgentSizedRow
+        let update: @MainActor (LedgerAgentSizedRow) -> Bool
+    }
+
+    enum Body {
+        case swiftUI(AnyView)
+        case native(Native)
+    }
+
     let id: String
     let token: LedgerAgentRowToken
-    let content: AnyView
+    let body: Body
 
     init<Token: Equatable, Content: View>(id: String, token: Token, @ViewBuilder content: () -> Content) {
         self.id = id
         self.token = LedgerAgentRowToken(token)
-        self.content = AnyView(content())
+        body = .swiftUI(AnyView(content()))
+    }
+
+    init<Token: Equatable, Row: LedgerAgentSizedRow>(id: String, token: Token, make: @escaping @MainActor () -> Row,
+                                                     update: @escaping @MainActor (Row) -> Void) {
+        self.id = id
+        self.token = LedgerAgentRowToken(token)
+        body = .native(Native(make: { make() }, update: { view in
+            guard let row = view as? Row else { return false }
+            update(row)
+            return true
+        }))
     }
 }
 
@@ -112,7 +136,7 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
         collection.didLayout = { [weak self] in self?.laidOut() }
         addSubview(collection)
 
-        let registration = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
+        let registration = UICollectionView.CellRegistration<LedgerAgentListCell, String> { [weak self] cell, _, id in
             self?.configure(cell, id: id)
         }
         source = UICollectionViewDiffableDataSource(collectionView: collection) { view, path, id in
@@ -168,19 +192,42 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
 
     private func configure(_ cell: UICollectionViewCell, id: String) {
         guard let row = rows[id] else { return }
-        let host = self.host
-        cell.contentConfiguration = UIHostingConfiguration {
-            host(AnyView(row.content
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // A reused cell is another row: its state starts afresh
-                // rather than carrying the last row's (a group left open).
-                .id(id)
-                // Opening a tool group or reasoning block is reading back:
-                // the rows it shows stay where they were tapped.
-                .environment(\.ledgerAgentFollowPause, pause)))
-        }
-        .margins(.all, 0)
         cell.backgroundConfiguration = .clear()
+        let shown = cell.contentView.subviews.first { $0 is LedgerAgentSizedRow } as? LedgerAgentSizedRow
+        switch row.body {
+        case let .swiftUI(content):
+            shown?.removeFromSuperview()
+            let host = self.host
+            cell.contentConfiguration = UIHostingConfiguration {
+                host(AnyView(content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // A reused cell is another row: its state starts afresh
+                    // rather than carrying the last row's (a group left open).
+                    .id(id)
+                    // Opening a tool group or reasoning block is reading back:
+                    // the rows it shows stay where they were tapped.
+                    .environment(\.ledgerAgentFollowPause, pause)))
+            }
+            .margins(.all, 0)
+        case let .native(native):
+            if cell.contentConfiguration != nil { cell.contentConfiguration = nil }
+            let before = shown.map { $0.height(for: cell.contentView.bounds.width) }
+            if let shown, native.update(shown) {
+                // Taller or shorter now: the list measures the cell again.
+                if before != shown.height(for: cell.contentView.bounds.width) {
+                    shown.setNeedsLayout()
+                    cell.contentView.invalidateIntrinsicContentSize()
+                }
+            } else {
+                shown?.removeFromSuperview()
+                let view = native.make()
+                view.frame = cell.contentView.bounds
+                view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                cell.contentView.addSubview(view)
+                _ = native.update(view)
+                cell.contentView.invalidateIntrinsicContentSize()
+            }
+        }
     }
 
     // MARK: Insets

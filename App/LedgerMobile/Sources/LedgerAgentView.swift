@@ -204,40 +204,6 @@ private struct LedgerAgentChatFeed: UIViewControllerRepresentable {
 
 // MARK: - The page, drawn by SwiftUI
 
-/// A question: right-aligned in a soft sunken bubble (20pt continuous
-/// corners, to sit with the glass), never a bubble with a tail.
-/// Files sent with it are listed above the text.
-private struct LedgerAgentQuestion: View {
-    let text: String
-    var attachments: [String] = []
-    /// The question is in the composer being edited.
-    var isEditing = false
-    var body: some View {
-        HStack {
-            Spacer(minLength: 48)
-            VStack(alignment: .trailing, spacing: 6) {
-                ForEach(Array(attachments.enumerated()), id: \.offset) { _, name in
-                    Label(name, systemImage: LedgerAgentAttachments.kind(of: name) == .image ? "photo" : "doc")
-                        .balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.secondary)
-                        .lineLimit(1).truncationMode(.middle)
-                }
-                Text(text).balancedFont(size: 15).foregroundStyle(LedgerAgentPalette.ink)
-                    .lineSpacing(4)
-                    .textSelection(.enabled)
-            }
-            // FlowDown's bubble: 12pt padding and corners, in grey.
-            .padding(12)
-            .background(LedgerAgentPalette.bubble)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay {
-                if isEditing {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(LedgerAgentPalette.ruleStrong, lineWidth: 1)
-                }
-            }
-        }
-    }
-}
-
 /// '‹ 2/3 ›' between the versions of a question or an answer.
 private struct LedgerAgentVersionSwitch: View {
     let index: Int
@@ -1102,7 +1068,7 @@ struct LedgerAgentRowBuilder {
                                           canBranch: conversation.canBranch, version: versions.index,
                                           versions: versions.count,
                                           earlierAnswers: conversation.answersBeside(message.id))
-                rows.append(.init(id: message.id.uuidString, token: token) { question(message) })
+                rows.append(questionRow(message, token: token))
             case .assistant:
                 let token = AnswerToken(message: message,
                                         asksNow: message.id == last && !conversation.isRunning && !sessions.busyElsewhere,
@@ -1119,13 +1085,8 @@ struct LedgerAgentRowBuilder {
             }
         }
         if let notice = conversation.restoredNotice {
-            rows.append(.init(id: "notice", token: notice) {
-                Text(notice).balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.secondary)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-                    .accessibilityIdentifier("ledger-agent-restored-notice")
-            })
+            rows.append(noteRow(id: "notice", LedgerAgentNoteContent(text: notice, style: .boxed,
+                                                                     identifier: "ledger-agent-restored-notice")))
         }
         if let pending = conversation.pending {
             let busy = conversation.isRunning
@@ -1136,10 +1097,8 @@ struct LedgerAgentRowBuilder {
         } else if let written = conversation.written,
                   conversation.messages.last(where: { $0.role == .assistant })?.write == nil {
             // Written without a record to undo it by.
-            rows.append(.init(id: "written", token: written.files.count) {
-                Label(String(localized: "已写入账本 · \(written.files.count) 个文件"), systemImage: "checkmark")
-                    .balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
-            })
+            rows.append(noteRow(id: "written", LedgerAgentNoteContent(
+                text: String(localized: "已写入账本 · \(written.files.count) 个文件"), style: .mark(symbol: "checkmark"))))
         }
         if !conversation.isRunning, conversation.answerCount >= LedgerAgentRecap.minimumAnswers || conversation.recap != nil {
             let token = RecapToken(recap: conversation.recap, current: conversation.recapIsCurrent,
@@ -1292,46 +1251,29 @@ struct LedgerAgentRowBuilder {
 
     /// A question, with edit beside it, and the switch between its versions
     /// when it was edited. Its text stays selectable on a long press.
-    func question(_ message: LedgerAgentMessage) -> some View {
-        let versions = conversation.versions(of: message.id)
-        let earlierAnswers = conversation.answersBeside(message.id)
-        return VStack(alignment: .trailing, spacing: 4) {
-            LedgerAgentQuestion(text: message.text, attachments: message.attachments,
-                                isEditing: editing == message.id)
-            HStack(spacing: 4) {
-                if editing != message.id, !conversation.isRunning {
-                    Button { startEditing(message) } label: {
-                        Image(systemName: "pencil").font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(LedgerAgentPalette.meta)
-                            .frame(width: 32, height: 32)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!canStartVersion)
-                    .accessibilityLabel("编辑后重新发送")
-                    .accessibilityIdentifier("ledger-agent-edit-question")
-                }
-                // A regenerate that failed or stopped before replying leaves
-                // the question without an answer; the earlier ones are kept.
-                if earlierAnswers > 0, !conversation.isRunning {
-                    Button { perform(.latestAnswer(message.id)) } label: {
-                        Label("回到之前的回答", systemImage: "arrow.uturn.backward")
-                            .balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.secondary)
-                            .frame(minHeight: 32)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!conversation.canBranch)
-                    .accessibilityIdentifier("ledger-agent-latest-answer")
-                }
-                if versions.count > 1 {
-                    LedgerAgentVersionSwitch(index: versions.index, count: versions.count, enabled: conversation.canBranch) {
-                        perform(.switchVersion(message.id, $0))
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .trailing)
+    private func questionRow(_ message: LedgerAgentMessage, token: QuestionToken) -> LedgerAgentListRow {
+        let content = LedgerAgentQuestionContent(
+            text: message.text, attachments: message.attachments, editing: token.editing,
+            showsEdit: !token.editing && !token.running, editEnabled: token.canStart,
+            // A regenerate that failed or stopped before replying leaves the
+            // question without an answer; the earlier ones are kept.
+            showsLatest: token.earlierAnswers > 0 && !token.running, latestEnabled: token.canBranch,
+            version: token.version, versions: token.versions, versionsEnabled: token.canBranch)
+        let model = self.model
+        let id = message.id
+        let actions = LedgerAgentQuestionActions(
+            edit: { [weak model] in
+                guard let model, let message = model.conversation.messages.first(where: { $0.id == id }) else { return }
+                model.startEditing(message)
+            },
+            latest: { [weak model] in model?.perform(.latestAnswer(id)) },
+            step: { [weak model] in model?.perform(.switchVersion(id, $0)) })
+        return LedgerAgentListRow(id: id.uuidString, token: token, make: { LedgerAgentQuestionRow() },
+                                  update: { $0.show(content, actions: actions) })
+    }
+
+    private func noteRow(id: String, _ content: LedgerAgentNoteContent) -> LedgerAgentListRow {
+        LedgerAgentListRow(id: id, token: content, make: { LedgerAgentNoteRow() }, update: { $0.show(content) })
     }
 
     func actionButton(_ label: LocalizedStringKey, systemImage: String, identifier: String,

@@ -253,4 +253,47 @@ final class AgentChatLayoutUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         shot("drawer-06-swipe")
     }
+
+    /// A question's row through its states, a screenshot at each: sent with
+    /// files, under a notice of a change left unwritten, being edited, edited
+    /// and sent again (2/2), its first version again, and regenerated without
+    /// an answer (the way back to the earlier one).
+    func testQuestionRows() throws {
+        let app = try launchAssistant(history: ["!把这两份账单记进账本>账单截图.png,招商银行信用卡流水-2026年11月.csv"])
+        XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "把这两份账单记进账本"))
+            .allElementsBoundByIndex.filter { $0.isHittable }.min { $0.frame.minX < $1.frame.minX }
+        try XCTUnwrap(row).tap()
+        let edit = app.buttons["ledger-agent-edit-question"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["ledger-agent-restored-notice"].firstMatch.exists, "no restored notice")
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("q-01-attachments")
+
+        edit.tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("q-02-editing")
+        app.typeText("，按日期排")
+        app.buttons["ledger-agent-send"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["ledger-agent-error"].firstMatch.waitForExistence(timeout: 60), "no failure row")
+        app.swipeDown()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("q-03-version")
+
+        app.buttons["上一个版本"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("q-04-first-version")
+
+        // A regenerate that fails leaves the question without an answer, and
+        // the way back to the earlier one beside it.
+        app.buttons.matching(NSPredicate(format: "label == %@", "重新生成")).firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["ledger-agent-latest-answer"].firstMatch.waitForExistence(timeout: 60),
+                      "no way back")
+        app.swipeDown()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("q-05-latest-answer")
+    }
 }
