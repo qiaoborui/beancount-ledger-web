@@ -160,7 +160,9 @@ final class AgentChatLayoutUITests: XCTestCase {
                 let toggle = app.buttons["ledger-agent-write-toggle"].firstMatch
                 XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
                 toggle.tap()
+                // The card opens downward, where it is.
                 Thread.sleep(forTimeInterval: 1)
+                shot("e-02a-write-opened-in-place")
                 for _ in 0..<3 { list.swipeUp(velocity: .fast) }
                 Thread.sleep(forTimeInterval: 1.5)
                 shot("e-02-write-open")
@@ -182,6 +184,36 @@ final class AgentChatLayoutUITests: XCTestCase {
             }
             app.terminate()
         }
+    }
+
+    /// The write card at the end of a long answer opens downward where it
+    /// is: the list does not follow it to its new end.
+    func testWriteCardOpensInPlace() throws {
+        let app = try launchAssistant(history: ["上个月花了多少"], answer: Self.richAnswer, steps: 6,
+                                      extras: "write,settings,memory")
+        XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "上个月花了多少"))
+            .allElementsBoundByIndex.filter { $0.isHittable }.min { $0.frame.minX < $1.frame.minX }
+        try XCTUnwrap(row).tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForNonExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
+        shot("w-01-end")
+        let toggle = app.buttons["ledger-agent-write-toggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
+        let before = toggle.frame.minY
+        toggle.tap()
+        Thread.sleep(forTimeInterval: 0.1)
+        shot("w-02-opening")
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("w-03-open")
+        XCTAssertEqual(toggle.frame.minY, before, accuracy: 1, "the card moved when it opened")
+        toggle.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("w-04-closed")
+        XCTAssertEqual(toggle.frame.minY, before, accuracy: 1, "the card moved when it closed")
     }
 
     func testTypingAndSendingWithTheKeyboard() throws {

@@ -75,8 +75,9 @@ final class LedgerAgentListModel: ObservableObject {
     /// question just sent).
     func follow(force: Bool = false) { list?.follow(force: force) }
 
-    /// The reader is reading back: new content no longer moves the list.
-    func pause() { list?.following = false }
+    /// The reader is reading back: new content no longer moves the list,
+    /// and a row the reader opened or closed grows or shrinks where it is.
+    func pause() { list?.hold() }
 }
 
 /// The conversation as a UIKit list, the way FlowDown's `MessageListView`
@@ -115,6 +116,8 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     private var pause: LedgerAgentFollowPause?
     private var insets = UIEdgeInsets.zero
     private var readerScrolling = false
+    /// The offset kept while a row the reader opened takes its new height.
+    private var held: (offset: CGFloat, until: CFTimeInterval)?
 
     override init(frame: CGRect) {
         let layout = UICollectionViewCompositionalLayout { _, _ in
@@ -304,6 +307,20 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     /// the offset, which would otherwise leave the space it took blank until
     /// the reader dragged.
     private func laidOut() {
+        // A row whose top is above the screen grew: the collection view
+        // moves the list by as much, to keep what is below in place, which
+        // pushed the card the reader opened up off the screen. Put it back.
+        if let held, !readerScrolling {
+            if CACurrentMediaTime() < held.until {
+                let target = min(held.offset, endOffset)
+                if abs(collection.contentOffset.y - target) > 0.5 {
+                    collection.setContentOffset(CGPoint(x: 0, y: target), animated: false)
+                }
+                updateJump()
+                return
+            }
+            self.held = nil
+        }
         if following && !readerScrolling {
             scrollToEnd()
         } else if !readerScrolling, collection.contentOffset.y > endOffset + 0.5 {
@@ -312,14 +329,25 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
         updateJump()
     }
 
+    /// The reader opened or closed something in a row: the list stays where
+    /// it is while the row takes its new height, and no longer follows.
+    func hold() {
+        following = false
+        held = (collection.contentOffset.y, CACurrentMediaTime() + 0.6)
+    }
+
     func follow(force: Bool) {
-        if force { following = true }
+        if force {
+            held = nil
+            following = true
+        }
         guard following else { return }
         collection.layoutIfNeeded()
         scrollToEnd(animated: true)
     }
 
     func jump() {
+        held = nil
         following = true
         // A list still coasting stops where it is told; an animated scroll
         // would be fought by it.
@@ -341,6 +369,7 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         readerScrolling = true
+        held = nil
         following = false
         LedgerMotionProbe.shared.begin("list-scroll")
     }
