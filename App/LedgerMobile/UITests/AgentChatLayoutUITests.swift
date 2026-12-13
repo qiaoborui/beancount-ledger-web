@@ -335,7 +335,8 @@ final class AgentChatLayoutUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.8)
 
         app.buttons["ledger-agent-attach"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["拍照"].firstMatch.waitForExistence(timeout: 5), "no attach menu")
+        // 拍照 only where there is a camera, which the CI's simulator has not.
+        XCTAssertTrue(app.descendants(matching: .any)["从相册选截图或照片"].firstMatch.waitForExistence(timeout: 5), "no attach menu")
         Thread.sleep(forTimeInterval: 0.5)
         shot("walk-07-attach")
         // A tap above the menu puts it away.
@@ -570,8 +571,8 @@ final class AgentChatLayoutUITests: XCTestCase {
 
         app.buttons["ledger-agent-attach"].firstMatch.tap()
         shot("attach-menu")
-        XCTAssertTrue(app.descendants(matching: .any)["拍照"].firstMatch.waitForExistence(timeout: 5), "no attach menu")
-        XCTAssertTrue(app.descendants(matching: .any)["从相册选截图或照片"].firstMatch.exists)
+        // 拍照 only where there is a camera, which the CI's simulator has not.
+        XCTAssertTrue(app.descendants(matching: .any)["从相册选截图或照片"].firstMatch.waitForExistence(timeout: 5), "no attach menu")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         Thread.sleep(forTimeInterval: 1)
 
