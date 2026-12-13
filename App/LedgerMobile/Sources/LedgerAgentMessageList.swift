@@ -223,10 +223,12 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
             let context = LedgerAgentRowContext(host: host, pause: pause, openLink: { [weak self] in self?.openLink($0) })
             let shownView = cell.contentView.subviews.first { $0.tag == Self.nativeTag }
             let width = cell.contentView.bounds.width
-            let before = (shownView as? LedgerAgentSizedRow)?.height(for: width)
+            let before = shownView.map { Self.height(of: $0, width: width) }
             if let shownView, native.update(shownView, context) {
-                // Taller or shorter now: the list measures the cell again.
-                if let sized = shownView as? LedgerAgentSizedRow, before != sized.height(for: width) {
+                // Taller or shorter now: the list measures the cell again. A
+                // row sized by Auto Layout too: a card whose content arrives
+                // later (a write read from its commit) grows inside it.
+                if before != Self.height(of: shownView, width: width) {
                     shownView.setNeedsLayout()
                     cell.contentView.invalidateIntrinsicContentSize()
                 }
@@ -253,6 +255,15 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
                 cell.contentView.invalidateIntrinsicContentSize()
             }
         }
+    }
+
+    /// The height a native row takes at `width`: its own answer, or what
+    /// Auto Layout makes of it.
+    private static func height(of view: UIView, width: CGFloat) -> CGFloat {
+        if let sized = view as? LedgerAgentSizedRow { return sized.height(for: width) }
+        return view.systemLayoutSizeFitting(CGSize(width: width, height: 0),
+                                            withHorizontalFittingPriority: .required,
+                                            verticalFittingPriority: .fittingSizeLevel).height
     }
 
     // MARK: Insets

@@ -94,7 +94,8 @@ test('AI 开账 runs on the built-in model with no API key', async ({ device, sc
     await screen.getByTestId('ledger-setup-model-settings').tap();
     await expect(screen.getByTestId('ledger-agent-api-key')).not.toBeVisible();
     await expect(screen.getByTestId('assistant-entry')).toBeVisible({ timeout: 10_000 });
-    await expect(screen.getByText(/^试用中/).first()).toBeVisible();
+    // The card is one button (UIKit); its state is read with its name.
+    await expect(screen.getByTestId('assistant-entry')).toHaveAccessibleName(/试用中/);
     await screen.getByTestId('assistant-entry').tap();
     await expect(screen.getByTestId('assistant-unlock-page')).toBeVisible({ timeout: 10_000 });
     await swipeUntilVisible(screen, screen.getByTestId('assistant-allowance'), 'up', 8);

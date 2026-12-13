@@ -74,8 +74,8 @@ test('助手设置 changes the write policy and steps display in place', async (
   });
   await createEmptyLedger(screen);
   await tapTab(screen, '助手');
-  // The page's identifier reaches its controls, so the menu is found by its glyph.
-  const menu = screen.getByTestId('chevron.down').first();
+  // The bar is UIKit's (LedgerAgentBarView); its menu is the 更多 circle.
+  const menu = screen.getByTestId('ledger-agent-more');
   await expect(menu).toBeVisible({ timeout: 20_000 });
   await menu.tap();
   await tapMenuItem(screen.getByTestId('ledger-agent-settings').or(screen.getByRole('button', '助手设置')).first());

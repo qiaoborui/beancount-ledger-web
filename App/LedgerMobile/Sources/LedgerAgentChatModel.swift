@@ -856,6 +856,7 @@ final class LedgerAgentChatModel: ObservableObject {
     /// How long the field must stay down to be a hold rather than a tap. The
     /// recording began on touch-down; this is when it shows and is felt.
     private static let fieldHoldDelay: Duration = .milliseconds(200)
+    private static let uiTesting = ProcessInfo.processInfo.arguments.contains("--local-ui-testing")
     /// How long the button must stay down to be a hold rather than a tap.
     private static let voiceHoldDelay: Duration = .milliseconds(300)
 
@@ -884,6 +885,9 @@ final class LedgerAgentChatModel: ObservableObject {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             } else {
                 guard !voice.isActive, !conversation.isRunning, !sessions.busyElsewhere else { return }
+                // UI tests: a tap on a loaded runner can outlast the delay,
+                // and the permission sheet it would raise covers the screen.
+                guard !Self.uiTesting else { return }
                 fieldPress?.held = true
                 startVoice(mode: .fieldHold)
             }

@@ -477,8 +477,10 @@ final class LedgerUICardRow: UIView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// Handed to the row's press, the one element the row is; the row
+    /// itself names nothing, or the identifier would be found twice.
     override var accessibilityIdentifier: String? {
-        get { press.accessibilityIdentifier }
+        get { nil }
         set { press.accessibilityIdentifier = newValue }
     }
 
