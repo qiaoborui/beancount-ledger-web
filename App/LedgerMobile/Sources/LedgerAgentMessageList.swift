@@ -37,11 +37,7 @@ struct LedgerAgentRowToken: Equatable {
 @MainActor
 final class LedgerAgentListModel: ObservableObject {
     @Published fileprivate(set) var showsJump = false
-    fileprivate weak var list: LedgerAgentListView? {
-        didSet { if list !== oldValue, let list { listChanged(list) } }
-    }
-    /// Told when another list view takes over (each conversation has its own).
-    var listChanged: (LedgerAgentListView) -> Void = { _ in }
+    fileprivate weak var list: LedgerAgentListView?
 
     /// The list this model drives.
     func attach(_ list: LedgerAgentListView) { self.list = list }
@@ -61,32 +57,6 @@ final class LedgerAgentListModel: ObservableObject {
 /// is one: cells keep their measured heights, only changed rows are drawn
 /// again, and following the reply is a matter of the scroll view's offset
 /// after each layout, not of SwiftUI scrolling to an anchor.
-struct LedgerAgentMessageList: UIViewRepresentable {
-    var rows: [LedgerAgentListRow]
-    /// The bar and the composer (and the keyboard) over the list.
-    var insets: EdgeInsets
-    /// A turn is running; the jump button stays away while it is followed.
-    var running: Bool
-    let model: LedgerAgentListModel
-    var onTap: () -> Void = {}
-
-    func makeUIView(context: Context) -> LedgerAgentListView {
-        let view = LedgerAgentListView()
-        view.model = model
-        model.list = view
-        return view
-    }
-
-    func updateUIView(_ view: LedgerAgentListView, context: Context) {
-        model.list = view
-        view.onTap = onTap
-        view.running = running
-        view.apply(rows: rows, environment: context.environment, pause: model)
-        view.setInsets(UIEdgeInsets(top: insets.top, left: 0, bottom: insets.bottom, right: 0),
-                       animated: context.transaction.animation != nil)
-    }
-}
-
 @MainActor
 final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureRecognizerDelegate {
     /// Within this many points of the end still counts as at it.
@@ -110,7 +80,8 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     private var source: UICollectionViewDiffableDataSource<Int, String>!
     private var rows: [String: LedgerAgentListRow] = [:]
     private var order: [String] = []
-    private var environment = EnvironmentValues()
+    /// Puts a row in the page's SwiftUI environment.
+    private var host: (AnyView) -> AnyView = { $0 }
     private var pause: LedgerAgentFollowPause?
     private var insets = UIEdgeInsets.zero
     private var readerScrolling = false
@@ -163,8 +134,11 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
 
     // MARK: Rows
 
-    func apply(rows newRows: [LedgerAgentListRow], environment: EnvironmentValues, pause: LedgerAgentListModel) {
-        self.environment = environment
+    /// `host` puts a row in the page's environment. It hands over only the
+    /// values the rows read: copying the whole environment (`\.self`) left
+    /// them out of the accessibility tree (IOS-75).
+    func apply(rows newRows: [LedgerAgentListRow], host: @escaping (AnyView) -> AnyView, pause: LedgerAgentListModel) {
+        self.host = host
         if self.pause == nil {
             self.pause = LedgerAgentFollowPause { [weak pause] in pause?.pause() }
         }
@@ -194,16 +168,16 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
 
     private func configure(_ cell: UICollectionViewCell, id: String) {
         guard let row = rows[id] else { return }
+        let host = self.host
         cell.contentConfiguration = UIHostingConfiguration {
-            row.content
+            host(AnyView(row.content
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // A reused cell is another row: its state starts afresh
                 // rather than carrying the last row's (a group left open).
                 .id(id)
                 // Opening a tool group or reasoning block is reading back:
                 // the rows it shows stay where they were tapped.
-                .environment(\.ledgerAgentFollowPause, pause)
-                .environment(\.self, environment)
+                .environment(\.ledgerAgentFollowPause, pause)))
         }
         .margins(.all, 0)
         cell.backgroundConfiguration = .clear()
