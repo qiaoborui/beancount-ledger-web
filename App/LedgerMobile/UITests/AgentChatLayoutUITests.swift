@@ -4,6 +4,7 @@ import XCTest
 /// composer follows the keyboard's own layout guide, the history drawer moves
 /// the page and gives it back where it was, and the bar's menu and the
 /// composer's attach menu are UIKit menus.
+@MainActor
 final class AgentChatLayoutUITests: XCTestCase {
     private func launchAssistant(history: [String] = [], answer: String? = nil,
                                  steps: Int = 0, live: Int? = nil, pending: String? = nil,

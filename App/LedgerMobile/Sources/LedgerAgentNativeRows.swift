@@ -40,6 +40,7 @@ enum LedgerAgentRowType {
     }
 
     /// The size a string takes at most `width` wide, rounded up to pixels.
+    @MainActor
     static func size(of text: NSAttributedString, width: CGFloat) -> CGSize {
         let rect = text.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
                                      options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)

@@ -868,13 +868,12 @@ private final class LedgerAgentProviderChips: UIView {
             self.providers = incoming
             for chip in chips { chip.removeFromSuperview() }
             chips = incoming.map { provider in
-                let chip = UIButton(type: .custom)
+                let chip = LedgerAgentProviderChip(type: .custom)
                 chip.layer.cornerCurve = .continuous
                 chip.layer.cornerRadius = 18
                 chip.layer.shadowColor = UIColor.black.cgColor
                 chip.layer.shadowRadius = 2
                 chip.layer.shadowOffset = CGSize(width: 0, height: 2)
-                chip.contentEdgeInsets = UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 14)
                 chip.accessibilityIdentifier = "ledger-agent-provider-\(provider.id)"
                 chip.heightAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
                 chip.addAction(UIAction { [weak self] _ in self?.onSelect?(provider.id) }, for: .touchUpInside)
@@ -897,6 +896,14 @@ private final class LedgerAgentProviderChips: UIView {
                 chip.accessibilityTraits = on ? [.button, .selected] : .button
             }
         }
+    }
+}
+
+/// A provider's capsule: its title 14pt in from either end.
+private final class LedgerAgentProviderChip: UIButton {
+    override var intrinsicContentSize: CGSize {
+        let size = super.intrinsicContentSize
+        return CGSize(width: size.width + 28, height: size.height)
     }
 }
 
