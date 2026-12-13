@@ -829,17 +829,5 @@ struct LedgerAgentHostedScene<Content: View>: View {
             .onReceive(center.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in phase = .background }
     }
 }
-/// A SwiftUI leaf of the page in a UIKit view of its own: drawn in the app's
-/// scene phase, with the ledger session, and without a safe area of its own.
-@MainActor
-func ledgerAgentLeaf<Content: View>(_ content: Content, model: LedgerAgentChatModel) -> UIView {
-    let view = UIHostingConfiguration {
-        LedgerAgentHostedScene(content: content)
-            .balancedRoundedControls()
-            .environmentObject(model.session)
-    }.margins(.all, 0).makeContentView()
-    view.backgroundColor = .clear
-    return view as UIView
-}
 
 #endif

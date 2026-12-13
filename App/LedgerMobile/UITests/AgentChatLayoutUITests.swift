@@ -390,6 +390,24 @@ final class AgentChatLayoutUITests: XCTestCase {
         XCTAssertTrue(unlock.exists, locked.debugDescription)
     }
 
+    /// AI 开账 has no ledger yet: its menu opens 模型与密钥 alone, which
+    /// must not need the ledger's session.
+    func testSetupModelSettings() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-ui-testing"]
+        app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
+        app.launch()
+        XCTAssertTrue(app.revealLedgerSetupMenu(), app.debugDescription)
+        app.buttons["ledger-setup-model-settings"].tap()
+        XCTAssertTrue(app.navigationBars["模型与密钥"].waitForExistence(timeout: 10), "模型与密钥 did not open")
+        XCTAssertTrue(app.descendants(matching: .any)["ledger-agent-provider"].firstMatch.waitForExistence(timeout: 5),
+                      "no providers")
+        Thread.sleep(forTimeInterval: 1)
+        shot("setup-01-model")
+        app.navigationBars["模型与密钥"].buttons["完成"].tap()
+        XCTAssertTrue(app.buttons["ledger-setup-more"].waitForExistence(timeout: 5), "the sheet did not close")
+    }
+
     /// 助手设置 page by page: the list, 模型与密钥 with a listed provider and
     /// a custom endpoint, the model list, 可用工具 and 高级. What is changed on
     /// the way is changed back.

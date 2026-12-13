@@ -916,7 +916,7 @@ private final class LedgerAgentMemoryNewFileController: LedgerUIListController {
 
 // MARK: - Pieces
 
-/// `LedgerAgentGauge`: a 3pt bar for how much of a limit is used; it turns
+/// A 3pt bar for how much of a limit is used; it turns
 /// `expense` near the end.
 @MainActor
 final class LedgerUIGauge: UIView {
