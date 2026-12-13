@@ -6,7 +6,7 @@ import XCTest
 /// composer's attach menu are UIKit menus.
 final class AgentChatLayoutUITests: XCTestCase {
     private func launchAssistant(history: [String] = [], answer: String? = nil,
-                                 steps: Bool = false) throws -> XCUIApplication {
+                                 steps: Int = 0) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -20,7 +20,7 @@ final class AgentChatLayoutUITests: XCTestCase {
         // Saved conversations to start from (`LedgerAgentSessions.seedTestHistory`).
         if !history.isEmpty { app.launchEnvironment["LEDGER_TEST_AGENT_HISTORY"] = history.joined(separator: "|") }
         if let answer { app.launchEnvironment["LEDGER_TEST_AGENT_ANSWER"] = answer }
-        if steps { app.launchEnvironment["LEDGER_TEST_AGENT_STEPS"] = "1" }
+        if steps > 0 { app.launchEnvironment["LEDGER_TEST_AGENT_STEPS"] = String(steps) }
         app.launch()
         XCTAssertTrue(app.revealLedgerSetupMenu())
         app.buttons["local-ledger-create"].tap()
@@ -340,7 +340,7 @@ final class AgentChatLayoutUITests: XCTestCase {
     /// under them moves down and back up, neither covered nor left far below.
     func testAnswerTimelineResizesTheRow() throws {
         let app = try launchAssistant(history: ["上个月花了多少"], answer: "上个月一共花了 ¥8,214.50。\n\n比十月少 6%。",
-                                      steps: true)
+                                      steps: Int(ProcessInfo.processInfo.environment["TEST_AGENT_STEPS"] ?? "") ?? 2)
         XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
         Thread.sleep(forTimeInterval: 1)
         app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch.tap()
@@ -358,6 +358,8 @@ final class AgentChatLayoutUITests: XCTestCase {
         func checkReplyFollowsTheReads(_ name: String) {
             Thread.sleep(forTimeInterval: 1.2)
             shot(name)
+            // A long timeline pushes the reply off screen: only the pictures.
+            guard (Int(ProcessInfo.processInfo.environment["TEST_AGENT_STEPS"] ?? "") ?? 2) <= 2 else { return }
             let above = app.descendants(matching: .any).allElementsBoundByIndex.filter { element in
                 let frame = element.frame
                 return frame.minY >= process.frame.minY && frame.maxY < reply.frame.minY + 200

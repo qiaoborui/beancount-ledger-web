@@ -584,16 +584,23 @@ final class LedgerAgentSessions: ObservableObject {
         guard let raw = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_HISTORY"] else { return }
         let now = Date()
         let answer = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_ANSWER"] ?? "测试回答。"
-        // `LEDGER_TEST_AGENT_STEPS` gives each answer the reads behind it:
-        // reasoning, then a tool call with a long result, twice.
-        let steps: [LedgerAgentStepRecord]? = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_STEPS"] == nil ? nil : [
-            .init(kind: .thinking, text: "用户问上个月花了多少，先按分类汇总十一月的支出。", durationMs: 1200),
-            .init(kind: .tool, call: .init(name: "bash", isError: false, callId: "t1", durationMs: 1800,
-                                           preview: String(repeating: "Expenses:Food 2310.00 CNY\n", count: 12))),
-            .init(kind: .thinking, text: "再看一下交通里的打车和地铁。", durationMs: 800),
-            .init(kind: .tool, call: .init(name: "bash", isError: false, callId: "t2", durationMs: 116,
-                                           preview: String(repeating: "Expenses:Transport:Taxi 420.00 CNY\n", count: 12))),
-        ]
+        // `LEDGER_TEST_AGENT_STEPS=n` gives each answer the reads behind it:
+        // reasoning, then a tool call with a long result, n times over (as
+        // long answers from earlier builds have, 30 to 50 calls).
+        let rounds = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_STEPS"].flatMap { Int($0) }
+        let steps: [LedgerAgentStepRecord]? = rounds.map { rounds in
+            (0..<rounds).flatMap { round -> [LedgerAgentStepRecord] in
+                let first = round.isMultiple(of: 2)
+                return [
+                    .init(kind: .thinking, text: first ? "用户问上个月花了多少，先按分类汇总十一月的支出。" : "再看一下交通里的打车和地铁。",
+                          durationMs: first ? 1200 : 800),
+                    .init(kind: .tool, call: .init(name: "bash", isError: false, callId: "t\(round)",
+                                                   durationMs: first ? 1800 : 116,
+                                                   preview: String(repeating: first ? "Expenses:Food 2310.00 CNY\n"
+                                                       : "Expenses:Transport:Taxi 420.00 CNY\n", count: 12))),
+                ]
+            }
+        }
         let records = raw.split(separator: "|").enumerated().map { index, entry in
             let at = now.addingTimeInterval(-Double(index + 1) * 3600)
             let unwritten = entry.hasPrefix("!")

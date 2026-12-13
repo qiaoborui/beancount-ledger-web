@@ -128,9 +128,6 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
         }
         collection = LedgerAgentListCollectionView(frame: frame, collectionViewLayout: layout)
         super.init(frame: frame)
-        // A SwiftUI piece inside a UIKit row that grows (a list of reads
-        // opened) resizes its cell.
-        collection.selfSizingInvalidation = .enabledIncludingConstraints
         backgroundColor = .clear
         collection.backgroundColor = .clear
         collection.contentInsetAdjustmentBehavior = .never

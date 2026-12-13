@@ -74,6 +74,26 @@ final class LedgerAgentAnswerRow: UIView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// What is under `piece` takes its new place at once and is drawn
+    /// `delta` back from it, then slides there (0.2s, ease in and out, as
+    /// the fold's mask). A transform, so the list laying the row out
+    /// meanwhile does not stop it.
+    func slide(below piece: UIView, by delta: CGFloat) {
+        guard let index = blocks.arrangedSubviews.firstIndex(of: piece) else { return }
+        let moving = Array(blocks.arrangedSubviews[(index + 1)...]) + [actions]
+        UIView.performWithoutAnimation {
+            for view in moving {
+                // Still sliding from an earlier change: from where it shows.
+                let shown = view.layer.presentation()?.affineTransform().ty ?? view.transform.ty
+                view.layer.removeAllAnimations()
+                view.transform = CGAffineTransform(translationX: 0, y: shown - delta)
+            }
+        }
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            for view in moving { view.transform = .identity }
+        }
+    }
+
     func show(_ content: LedgerAgentAnswerContent, context: LedgerAgentRowContext) {
         var next: [String: UIView] = [:]
         var order: [UIView] = []
@@ -130,8 +150,9 @@ final class LedgerAgentLeafView: UIView {
         host.view.backgroundColor = .clear
         host.view.translatesAutoresizingMaskIntoConstraints = false
         addSubview(host.view)
+        // Required: until the list sizes the cell again, the cell's old
+        // height must give, not this.
         height = heightAnchor.constraint(equalToConstant: 0)
-        height.priority = .init(999)
         NSLayoutConstraint.activate([
             host.view.topAnchor.constraint(equalTo: topAnchor),
             host.view.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -150,11 +171,18 @@ final class LedgerAgentLeafView: UIView {
         // it needs.
         host.rootView = wrap(AnyView(view
             .environment(\.ledgerAgentFollowPause, pause)
+            // A fold here opens or closes at once: the row animates it,
+            // with what is under it, so SwiftUI and UIKit never both move it.
+            .transaction { transaction in
+                if transaction.animation == LedgerMotion.disclose || transaction.animation == LedgerMotion.expand {
+                    transaction.animation = nil
+                }
+            }
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            // Called on every frame of a fold opening; only the height it
-            // ends at moves the row.
-            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { [weak self] _ in self?.follow() }
+            // Folds here take their new height at once, so this is the height
+            // the row moves to.
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { [weak self] in self?.follow($0) }
             .frame(maxHeight: .infinity, alignment: .top)))
         measuredWidth = 0
         setNeedsLayout()
@@ -168,39 +196,72 @@ final class LedgerAgentLeafView: UIView {
         resize(to: host.sizeThatFits(in: CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height)
     }
 
-    /// The piece changed its height, or is on its way to: the row takes the
-    /// height it will end at, moving there with the fold (0.2s, ease in and
-    /// out, as `LedgerMotion.disclose`) rather than a frame behind it.
-    private func follow() {
-        guard bounds.width > 0 else { return }
-        let target = host.sizeThatFits(in: CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height
+    /// The piece changed its height: the row moves what is under it there
+    /// with the fold (0.2s, ease in and out, as `LedgerMotion.disclose`).
+    private func follow(_ value: CGFloat) {
         let animated = height.constant > 0 && window != nil && !UIAccessibility.isReduceMotionEnabled
-        resize(to: target, animated: animated)
+        resize(to: value, animated: animated)
     }
 
+    private var unfolding: (() -> Void)?
+
+    /// Opened, the piece shows from the top down to its new height; closed,
+    /// a picture of it as it was shrinks from the bottom up. Over 0.2s, ease
+    /// in and out, as what is under it slides.
+    private func unfold(from old: CGFloat, to new: CGFloat) {
+        unfolding?()
+        let width = bounds.width
+        if new > old {
+            let mask = UIView(frame: CGRect(x: -width, y: 0, width: width * 3, height: old))
+            mask.backgroundColor = .black
+            self.mask = mask
+            let done = { [weak self] in if self?.mask === mask { self?.mask = nil } }
+            unfolding = done
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+                mask.frame.size.height = new
+            } completion: { _ in done() }
+        } else {
+            // What is on screen still shows it open.
+            guard let picture = host.view.snapshotView(afterScreenUpdates: false) else { return }
+            let clip = UIView(frame: CGRect(x: 0, y: 0, width: width, height: old))
+            clip.clipsToBounds = true
+            clip.isUserInteractionEnabled = false
+            picture.frame = CGRect(x: 0, y: 0, width: width, height: old)
+            clip.addSubview(picture)
+            addSubview(clip)
+            host.view.alpha = 0
+            let done = { [weak self, weak clip] in
+                clip?.removeFromSuperview()
+                self?.host.view.alpha = 1
+            }
+            unfolding = done
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+                clip.frame.size.height = new
+            } completion: { _ in done() }
+        }
+    }
+
+    /// The list gives a cell its new height at once (see
+    /// `LedgerAgentListCollectionView`), and the row lays out at once too;
+    /// what is under this piece in the row then slides from where it was,
+    /// with the fold's mask.
     private func resize(to value: CGFloat, animated: Bool = false) {
         let scale = window?.screen.scale ?? 3
         let value = ceil(value * scale) / scale
-        guard abs(value - height.constant) > 0.5 else { return }
-        var cell: UICollectionViewCell?
-        var list: UICollectionView?
+        let old = height.constant
+        let delta = value - old
+        guard abs(delta) > 0.5 else { return }
+        if animated { unfold(from: old, to: value) }
+        height.constant = value
         var view = superview
-        while let current = view {
-            if cell == nil, let found = current as? UICollectionViewCell { cell = found }
-            if let found = current as? UICollectionView { list = found; break }
+        var row: LedgerAgentAnswerRow?
+        while let current = view, !(current is UICollectionViewCell) {
+            if row == nil, let found = current as? LedgerAgentAnswerRow { row = found }
             view = current.superview
         }
-        let apply = {
-            self.height.constant = value
-            // The cell measures itself again.
-            cell?.contentView.invalidateIntrinsicContentSize()
-        }
-        guard animated, let list else { return apply() }
-        list.layoutIfNeeded()
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
-            apply()
-            list.layoutIfNeeded()
-        }
+        // The cell measures itself again.
+        (view as? UICollectionViewCell)?.contentView.invalidateIntrinsicContentSize()
+        if animated { row?.slide(below: self, by: delta) }
     }
 }
 
