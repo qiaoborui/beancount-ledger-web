@@ -1,0 +1,197 @@
+import XCTest
+
+/// The assistant page is laid out by UIKit (`LedgerAgentChatController`): the
+/// composer follows the keyboard's own layout guide, the history drawer moves
+/// the page and gives it back where it was, and the bar's menu and the
+/// composer's attach menu are UIKit menus.
+final class AgentChatLayoutUITests: XCTestCase {
+    private func launchAssistant() throws -> XCUIApplication {
+        #if targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-ui-testing", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+                               "-ledger.agent.suggestions", "NO", "-ledger.agent.assists", "NO",
+                               "-ledger.agent.memory", "NO"]
+        app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
+        // A stand-in key: the history button shows only with a model set up.
+        app.launchEnvironment["LEDGER_TEST_AGENT_KEY"] = "ui-test-key"
+        app.launchEnvironment["LEDGER_TEST_ASSISTANT_ACCESS"] = "lifetime"
+        app.launch()
+        XCTAssertTrue(app.revealLedgerSetupMenu())
+        app.buttons["local-ledger-create"].tap()
+        app.buttons["local-ledger-confirm-create"].tap()
+        XCTAssertTrue(app.staticTexts["财务概览"].waitForExistence(timeout: 30), app.debugDescription)
+        app.terminate()
+        app.open(URL(string: "ledger://agent")!)
+        return app
+        #else
+        throw XCTSkip("Uses isolated simulator ledger")
+        #endif
+    }
+
+    private func shot(_ name: String) {
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        // Also written to a folder when one is given
+        // (`TEST_RUNNER_UI_SCREENSHOT_DIR` on the xcodebuild command line).
+        guard let dir = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"] else { return }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: dir + "/" + name + ".png"))
+    }
+
+    private func input(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["ledger-agent-input"].firstMatch
+    }
+
+    /// The keyboard and the composer are one motion (the composer is pinned to
+    /// the keyboard's layout guide), so what shows is that typing works with
+    /// the keyboard up and that sending puts the keyboard away. The geometry
+    /// is checked by screenshot (`shot`): the keyboard's frame in the
+    /// accessibility tree lags its animation.
+    func testTypingAndSendingWithTheKeyboard() throws {
+        let app = try launchAssistant()
+        let field = input(app)
+        XCTAssertTrue(field.waitForExistence(timeout: 30), app.debugDescription)
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        shot("composer-keyboard-up")
+        app.typeText("你好")
+        let send = app.buttons["ledger-agent-send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        send.tap()
+        let gone = Date().addingTimeInterval(8)
+        while Date() < gone, keyboard.exists { Thread.sleep(forTimeInterval: 0.1) }
+        XCTAssertFalse(keyboard.exists, "sending left the keyboard up")
+        XCTAssertTrue(app.staticTexts["你好"].firstMatch.waitForExistence(timeout: 10), "the question is not in the conversation")
+        shot("composer-keyboard-down")
+    }
+
+    func testHistoryDrawerLeavesThePageWhereItWas() throws {
+        let app = try launchAssistant()
+        let field = input(app)
+        XCTAssertTrue(field.waitForExistence(timeout: 30), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        let rest = field.frame
+        let history = app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 10))
+        history.tap()
+        // The veil over the page's card is there while the drawer is open.
+        let veil = app.buttons["ledger-agent-history-dismiss"]
+        XCTAssertTrue(veil.waitForExistence(timeout: 10), "the drawer did not open")
+        Thread.sleep(forTimeInterval: 1)
+        shot("history-open")
+        veil.tap()
+        let closed = Date().addingTimeInterval(5)
+        while Date() < closed, veil.exists { Thread.sleep(forTimeInterval: 0.1) }
+        XCTAssertFalse(veil.exists, "the drawer did not close")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the page did not come back")
+        XCTAssertEqual(field.frame.minY, rest.minY, accuracy: 2)
+        XCTAssertEqual(field.frame.height, rest.height, accuracy: 2)
+    }
+
+    /// The page through one visit, a screenshot at each stop, so each step of
+    /// moving the page to UIKit can be checked against the one before:
+    /// the empty state, the keyboard up, a question sent and failed (the
+    /// stand-in key reaches no model), the bar once a conversation has begun,
+    /// its menu, the rename alert, the attach menu and the history drawer.
+    func testWalkThroughThePage() throws {
+        let app = try launchAssistant()
+        let field = input(app)
+        XCTAssertTrue(field.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["今天想查点什么？"].waitForExistence(timeout: 10), "no greeting")
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("walk-01-empty")
+
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        shot("walk-02-keyboard")
+        app.typeText("上个月餐饮花了多少")
+        Thread.sleep(forTimeInterval: 0.5)
+        shot("walk-03-typed")
+        app.buttons["ledger-agent-send"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("walk-03b-sent")
+        XCTAssertTrue(app.staticTexts["上个月餐饮花了多少"].firstMatch.waitForExistence(timeout: 10), "the question was not sent")
+        let failure = app.descendants(matching: .any)["ledger-agent-error"].firstMatch
+        XCTAssertTrue(failure.waitForExistence(timeout: 60), "no failure row for the stand-in key")
+        Thread.sleep(forTimeInterval: 1)
+        shot("walk-04-failed")
+        // The failed question waits in the composer again.
+        XCTAssertTrue(app.buttons["ledger-agent-new"].firstMatch.exists, "no 新对话 once the conversation began")
+
+        // SwiftUI's bar reported the menu where 新对话 is once that button
+        // came in (a stale accessibility frame), so a tap on the menu landed
+        // on 新对话; the menu is the next button to its right.
+        let more = app.buttons["ledger-agent-more"].firstMatch
+        let new = app.buttons["ledger-agent-new"].firstMatch.frame
+        if more.frame.intersects(new) {
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: new.maxX + 22, dy: new.midY)).tap()
+        } else {
+            more.tap()
+        }
+        Thread.sleep(forTimeInterval: 0.8)
+        shot("walk-05-menu")
+        // A SwiftUI menu's items are found by their label, a UIKit one's by
+        // their identifier too.
+        let rename = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ OR label == %@", "ledger-agent-rename", "重命名")).firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 5), "the bar's menu has no 重命名\n\(app.debugDescription)")
+        rename.tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "no rename alert")
+        Thread.sleep(forTimeInterval: 0.5)
+        shot("walk-06-rename")
+        app.alerts.firstMatch.buttons["取消"].tap()
+        Thread.sleep(forTimeInterval: 0.8)
+
+        app.buttons["ledger-agent-attach"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["拍照"].firstMatch.waitForExistence(timeout: 5), "no attach menu")
+        Thread.sleep(forTimeInterval: 0.5)
+        shot("walk-07-attach")
+        // A tap above the menu puts it away.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        Thread.sleep(forTimeInterval: 0.8)
+
+        let history = app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch
+        history.tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+        Thread.sleep(forTimeInterval: 1)
+        shot("walk-08-history")
+        app.buttons["ledger-agent-history-dismiss"].tap()
+        Thread.sleep(forTimeInterval: 1)
+
+        app.buttons["ledger-agent-new"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["今天想查点什么？"].waitForExistence(timeout: 10), "新对话 did not bring the greeting back")
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("walk-09-new")
+    }
+
+    func testBarAndComposerMenus() throws {
+        let app = try launchAssistant()
+        let field = input(app)
+        XCTAssertTrue(field.waitForExistence(timeout: 30), app.debugDescription)
+
+        app.buttons["ledger-agent-more"].firstMatch.tap()
+        let settings = app.descendants(matching: .any)["ledger-agent-settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "the bar's menu has no 助手设置")
+        settings.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("settings-sheet")
+        // Its content, not the privacy cover over it.
+        XCTAssertTrue(app.navigationBars["助手设置"].waitForExistence(timeout: 5), "the settings sheet shows no settings")
+        XCTAssertFalse(app.buttons["ledger-agent-more"].firstMatch.isHittable, "the settings sheet did not cover the page")
+        app.swipeDown(velocity: .fast)
+        Thread.sleep(forTimeInterval: 1)
+
+        app.buttons["ledger-agent-attach"].firstMatch.tap()
+        shot("attach-menu")
+        XCTAssertTrue(app.descendants(matching: .any)["拍照"].firstMatch.waitForExistence(timeout: 5), "no attach menu")
+        XCTAssertTrue(app.descendants(matching: .any)["从相册选截图或照片"].firstMatch.exists)
+    }
+}

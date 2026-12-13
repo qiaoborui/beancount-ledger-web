@@ -39,6 +39,9 @@ final class LedgerAgentListModel: ObservableObject {
     @Published fileprivate(set) var showsJump = false
     fileprivate weak var list: LedgerAgentListView?
 
+    /// The list this model drives.
+    func attach(_ list: LedgerAgentListView) { self.list = list }
+
     /// Follows the conversation again and goes to its end.
     func jumpToBottom() { list?.jump() }
 
@@ -98,6 +101,8 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     }
 
     private let collection: LedgerAgentListCollectionView
+    /// The scroll view under the page's bar.
+    var scrollView: UIScrollView { collection }
     private var source: UICollectionViewDiffableDataSource<Int, String>!
     private var rows: [String: LedgerAgentListRow] = [:]
     private var order: [String] = []

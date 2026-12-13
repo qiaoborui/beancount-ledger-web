@@ -38,7 +38,7 @@ final class LedgerAgentPageCardChrome {
 /// (faster than 400pt/s) goes the way it was thrown, otherwise the drawer
 /// opens past halfway, and a spring (half a second, damping 0.9) carries
 /// the rest. A tap on the card closes it. A finger can catch it mid-flight.
-struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerRepresentable {
+struct LedgerAgentDrawerShell<Drawer: View>: UIViewControllerRepresentable {
     let state: LedgerAgentDrawerState
     /// A drag to the right opens the drawer: a root page, nothing pushed.
     var edgeOpens: Bool
@@ -50,7 +50,8 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
     /// redacts privacy-sensitive content while it is, but the ledger is
     /// already shown (`LedgerSession.authenticationRevealsInactiveScene`).
     var revealsWhileInactive = false
-    @ViewBuilder var page: () -> Page
+    /// The page, a controller of UIKit's own (`LedgerAgentChatController`).
+    let page: UIViewController
     /// The drawer's content, given how many times it has gone all the way in.
     var drawer: (Int) -> Drawer
     /// Read here so a change of either updates the controller.
@@ -62,6 +63,7 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
 
     func makeUIViewController(context: Context) -> LedgerAgentDrawerController {
         let controller = LedgerAgentDrawerController()
+        controller.setPageController(page)
         state.controller = controller
         return controller
     }
@@ -77,14 +79,10 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
         controller.pushes = environment.horizontalSizeClass != .regular
         controller.reduceMotion = environment.accessibilityReduceMotion
         controller.edgeOpens = edgeOpens
-        // The page takes the environment from the tab host it sits in, as
-        // every tab's page does (`Tabs.Root`). Copied in whole here
-        // (`\.self`), it left a page opened by a cold launch out of the
-        // accessibility tree while it was drawn (IOS-75).
-        controller.setPage(AnyView(page()
-            // The page's own glass bar, in every width: the system bar of
-            // the stack around this controller cannot move with the card.
-            .environment(\.ledgerChromeDrawsOwnBar, true)))
+        // The page is UIKit's: it takes the environment its SwiftUI leaves are
+        // drawn in from the page's entry, not from here, and the safe area from
+        // this controller (`applyPageSafeArea`).
+        controller.setPageController(page)
         // Built while the app was not in front (locked, behind Face ID or
         // the launch cover), the drawer is drawn privacy-redacted; how it
         // looks is part of what it is drawn from, so it is drawn again once
@@ -105,6 +103,7 @@ struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerReprese
 
     static func dismantleUIViewController(_ controller: LedgerAgentDrawerController, coordinator: ()) {
         controller.cancelMotion()
+        controller.releasePage()
         LedgerAgentPageCardChrome.shared.restore()
     }
 }
@@ -283,7 +282,11 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     static let drawerDimLight: CGFloat = 0.25
     static let drawerDimDark: CGFloat = 0.5
 
+    /// A SwiftUI page, drawn by this hosting controller.
     private let pageHost = UIHostingController(rootView: AnyView(EmptyView()))
+    /// What the card shows: `pageHost`, or a controller of UIKit's own.
+    private lazy var pageViewController: UIViewController = pageHost
+    private var pendingPage: UIViewController?
     private var drawerHost: UIHostingController<AnyView>?
     private var pageContent = AnyView(EmptyView())
     /// The safe area the page and the drawer are laid out in: this view's,
@@ -342,11 +345,10 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         view.addSubview(card)
         card.addSubview(clip)
 
-        addChild(pageHost)
         pageHost.safeAreaRegions = .keyboard
         pageHost.view.backgroundColor = .clear
-        clip.addSubview(pageHost.view)
-        pageHost.didMove(toParent: self)
+        install(pendingPage ?? pageHost)
+        pendingPage = nil
 
         veil.backgroundColor = .black
         veil.alpha = 0
@@ -428,7 +430,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         card.bounds = CGRect(origin: .zero, size: bounds.size)
         card.center = CGPoint(x: bounds.midX, y: bounds.midY)
         clip.frame = card.bounds
-        pageHost.view.frame = clip.bounds
+        pageViewController.view.frame = clip.bounds
         if pushes {
             clip.addSubview(veil)
             veil.frame = clip.bounds
@@ -448,7 +450,58 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
 
     // MARK: Content
 
+    private func install(_ page: UIViewController) {
+        pageViewController = page
+        addChild(page)
+        clip.addSubview(page.view)
+        page.view.frame = clip.bounds
+        page.didMove(toParent: self)
+        applyPageSafeArea()
+    }
+
+    private func uninstall(_ page: UIViewController) {
+        page.willMove(toParent: nil)
+        page.view.removeFromSuperview()
+        page.removeFromParent()
+    }
+
+    /// Shows a page drawn by a controller of UIKit's own. It is laid out in
+    /// this controller's safe area, never its own: UIKit works out a moved
+    /// view's safe area from where its frame lies, which would lay the page out
+    /// again at every open and close.
+    func setPageController(_ page: UIViewController) {
+        guard isViewLoaded else {
+            pendingPage = page
+            return
+        }
+        guard pageViewController !== page else { return }
+        uninstall(pageViewController)
+        install(page)
+        settleVisibility()
+    }
+
+    /// The page goes with its owner: it may be shown by another shell next.
+    func releasePage() {
+        guard isViewLoaded, pageViewController !== pageHost else { return }
+        uninstall(pageViewController)
+        install(pageHost)
+    }
+
+    /// The safe area the page is given: this view's. A SwiftUI page gets it as
+    /// padding; a controller of UIKit's own as the area it lays out in.
+    private func applyPageSafeArea() {
+        if let chat = pageViewController as? LedgerAgentChatController {
+            chat.safeAreaOverride = view.safeAreaInsets
+        } else {
+            pageHost.rootView = AnyView(pageContent.safeAreaPadding(Self.edgeInsets(view.safeAreaInsets)))
+        }
+    }
+
     func setPage(_ page: AnyView) {
+        if pageViewController !== pageHost, isViewLoaded {
+            uninstall(pageViewController)
+            install(pageHost)
+        }
         pageContent = page
         pageHost.rootView = AnyView(page.safeAreaPadding(Self.edgeInsets(view.safeAreaInsets)))
         // The page's accessibility follows the page being installed, not
@@ -488,7 +541,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     private func applySafeArea() {
         guard appliedSafeArea != view.safeAreaInsets else { return }
         appliedSafeArea = view.safeAreaInsets
-        setPage(pageContent)
+        applyPageSafeArea()
         // The bar's row is the page's. Pushed aside, the drawer runs to the
         // screen's safe area — given the page's as well it left the bar's row
         // bare under its list; sliding over the page, the bar still lies over
@@ -626,7 +679,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         setCorners(out)
         drawerDim.isHidden = ground.isHidden
         veil.isHidden = !isOpen
-        pageHost.view.accessibilityElementsHidden = isOpen
+        pageViewController.view.accessibilityElementsHidden = isOpen
         drawerHost?.view.accessibilityElementsHidden = !isOpen
         drawerHost?.view.accessibilityViewIsModal = isOpen
     }
