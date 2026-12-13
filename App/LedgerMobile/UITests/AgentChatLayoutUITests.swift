@@ -5,7 +5,7 @@ import XCTest
 /// the page and gives it back where it was, and the bar's menu and the
 /// composer's attach menu are UIKit menus.
 final class AgentChatLayoutUITests: XCTestCase {
-    private func launchAssistant() throws -> XCUIApplication {
+    private func launchAssistant(history: [String] = []) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -16,6 +16,8 @@ final class AgentChatLayoutUITests: XCTestCase {
         // A stand-in key: the history button shows only with a model set up.
         app.launchEnvironment["LEDGER_TEST_AGENT_KEY"] = "ui-test-key"
         app.launchEnvironment["LEDGER_TEST_ASSISTANT_ACCESS"] = "lifetime"
+        // Saved conversations to start from (`LedgerAgentSessions.seedTestHistory`).
+        if !history.isEmpty { app.launchEnvironment["LEDGER_TEST_AGENT_HISTORY"] = history.joined(separator: "|") }
         app.launch()
         XCTAssertTrue(app.revealLedgerSetupMenu())
         app.buttons["local-ledger-create"].tap()
@@ -193,5 +195,62 @@ final class AgentChatLayoutUITests: XCTestCase {
         shot("attach-menu")
         XCTAssertTrue(app.descendants(matching: .any)["拍照"].firstMatch.waitForExistence(timeout: 5), "no attach menu")
         XCTAssertTrue(app.descendants(matching: .any)["从相册选截图或照片"].firstMatch.exists)
+    }
+
+    /// The history drawer through one visit, a screenshot at each stop: three
+    /// saved conversations listed, a row's long-press menu, one pinned (已置顶 over
+    /// 最近), a search, the footer's settings menu and a row's swipe.
+    func testHistoryDrawerWalkThrough() throws {
+        let app = try launchAssistant(history: ["信用卡还要还多少", "上个月餐饮花了多少", "把打车都归到交通"])
+        XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+
+        let history = app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch
+        history.tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+        Thread.sleep(forTimeInterval: 1)
+        shot("drawer-00-opened")
+        // A conversation's row: the leftmost element named for it (the page's
+        // bar, aside under the drawer, may name the same conversation).
+        func row(_ title: String) -> XCUIElement {
+            let named = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title))
+            XCTAssertTrue(named.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+            return named.allElementsBoundByIndex.filter { $0.isHittable }.min { $0.frame.minX < $1.frame.minX } ?? named.firstMatch
+        }
+        let older = row("上个月餐饮花了多少")
+        Thread.sleep(forTimeInterval: 1)
+        shot("drawer-01-open")
+
+        older.press(forDuration: 1.2)
+        let pin = app.buttons["置顶"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "no row menu")
+        Thread.sleep(forTimeInterval: 0.5)
+        shot("drawer-02-menu")
+        pin.tap()
+        XCTAssertTrue(app.staticTexts["已置顶"].firstMatch.waitForExistence(timeout: 5), "not pinned")
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("drawer-03-pinned")
+
+        app.buttons["ledger-agent-history-search"].tap()
+        let search = app.textFields["ledger-agent-history-search-field"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "no search field")
+        app.typeText("信用卡")
+        Thread.sleep(forTimeInterval: 1)
+        shot("drawer-04-search")
+        app.buttons["ledger-agent-history-search-close"].tap()
+        Thread.sleep(forTimeInterval: 1)
+
+        app.buttons["ledger-agent-history-more"].tap()
+        XCTAssertTrue(app.buttons["清空历史"].firstMatch.waitForExistence(timeout: 5), "no footer menu")
+        Thread.sleep(forTimeInterval: 0.5)
+        shot("drawer-05-footer-menu")
+        // Away from the menu, on the drawer's title.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.12)).tap()
+        Thread.sleep(forTimeInterval: 1)
+
+        let newer = row("信用卡还要还多少")
+        newer.swipeRight()
+        Thread.sleep(forTimeInterval: 1)
+        shot("drawer-06-swipe")
     }
 }

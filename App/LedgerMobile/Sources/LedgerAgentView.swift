@@ -89,17 +89,14 @@ struct LedgerAgentView: View {
                 .ignoresSafeArea()
                 .sheet(isPresented: $drawer.sheetShown, onDismiss: drawer.sheetDismissed) {
                     // Built at each open, so a search starts empty.
-                    LedgerAgentHistoryView(sharesText: session.amountsVisible, closings: 0, actions: drawer.actions)
+                    LedgerAgentHistorySheet(session: session, actions: drawer.actions)
+                        .ignoresSafeArea(.container, edges: .bottom)
                         .background(LedgerAgentPalette.page.ignoresSafeArea())
                         .ledgerPrivacyProtectedSheet()
                 }
         } else {
             LedgerAgentDrawerShell(state: drawer, edgeOpens: isRoot && settings.isReady && drawer.route == nil,
-                                   drawerKey: session.amountsVisible,
-                                   revealsWhileInactive: session.authenticationRevealsInactiveScene,
-                                   page: page) { closings in
-                LedgerAgentHistoryView(sharesText: session.amountsVisible, closings: closings, actions: drawer.actions)
-            }
+                                   page: page, drawer: chat.history(session: session, drawer: drawer))
             // The controller lays the page and the drawer out over the whole
             // screen and lets the page meet the keyboard itself, so the
             // keyboard never resizes the shell.
@@ -142,6 +139,15 @@ struct LedgerAgentView: View {
 @MainActor
 final class LedgerAgentChatHolder: ObservableObject {
     private var made: LedgerAgentChatController?
+    private var madeHistory: LedgerAgentHistoryController?
+
+    /// The history drawer's content, made once and kept under the page.
+    func history(session: LedgerSession, drawer: LedgerAgentDrawerState) -> LedgerAgentHistoryController {
+        if let madeHistory { return madeHistory }
+        let controller = LedgerAgentHistoryController(session: session, actions: drawer.actions)
+        madeHistory = controller
+        return controller
+    }
 
     func controller(session: LedgerSession, drawer: LedgerAgentDrawerState, mascots: LedgerAgentMascotDock,
                     isRoot: Bool) -> LedgerAgentChatController {

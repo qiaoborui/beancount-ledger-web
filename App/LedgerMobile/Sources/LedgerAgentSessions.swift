@@ -376,6 +376,9 @@ final class LedgerAgentSessions: ObservableObject {
             let records = await Self.decodeOffMain(await storage.load())
             guard let self, self.ledgerID == id else { return }
             self.merge(records)
+            #if DEBUG && targetEnvironment(simulator)
+            if records.isEmpty { await self.seedTestHistory(storage) }
+            #endif
             let keep = Set(records.map(\.id) + [self.current.id, self.background?.id].compactMap { $0 })
             await storage.sweepAttachments(keep)
         }
@@ -568,6 +571,30 @@ final class LedgerAgentSessions: ObservableObject {
         saved[index] = record
         saved.sort(by: LedgerAgentSavedConversation.newerFirst)
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// `LEDGER_TEST_AGENT_HISTORY=<question>|<question>|…`: an empty history
+    /// starts with these conversations, newest first, each a question and an
+    /// invented answer, for UI tests of the history drawer (a stand-in key
+    /// cannot get an answer, and a question without one is not kept).
+    private func seedTestHistory(_ storage: Storage) async {
+        guard let raw = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_HISTORY"] else { return }
+        let now = Date()
+        let records = raw.split(separator: "|").enumerated().map { index, question in
+            let at = now.addingTimeInterval(-Double(index + 1) * 3600)
+            return LedgerAgentSavedConversation(
+                id: UUID(), createdAt: at, updatedAt: at,
+                messages: [.init(role: LedgerAgentMessage.Role.user.rawValue, text: String(question)),
+                           .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: "测试回答。")],
+                activeAt: at)
+        }
+        merge(records)
+        for record in records {
+            guard let data = try? Self.encoder.encode(record) else { continue }
+            try? await storage.save(record.id, data)
+        }
+    }
+    #endif
 
     private func merge(_ records: [LedgerAgentSavedConversation]) {
         var byID = Dictionary(saved.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
