@@ -576,6 +576,9 @@ final class LedgerAgentChatModel: ObservableObject {
         conversation.lifecycle = LedgerAgentBackgroundRun.shared
         LedgerAgentBackgroundRun.shared.concealsContent = session.localPrivacyProtectionEnabled
         LedgerAgentBackgroundRun.shared.keepsAwake = settings.keepsAwake
+        if let stage = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_LIVE"].flatMap(Int.init) {
+            return { _, _, _, report in try await Self.testLiveTurn(stage: stage, report: report) }
+        }
         return { message, history, draftRoot, report in
             // Read when the turn starts, not when it is asked: a turn stopped
             // just before may still be bringing back the transcript to follow,
@@ -592,6 +595,61 @@ final class LedgerAgentChatModel: ObservableObject {
                                               appSettings: appSettings,
                                               onStep: report)
         }
+    }
+
+    /// For UI tests of the running turn (`LEDGER_TEST_AGENT_LIVE=stage`):
+    /// an invented turn sends its events up to `stage`, then holds there
+    /// until stopped. 0 is still connecting; 1 thinking; 2 a call running;
+    /// 3 the reply streaming after a finished round; 4 compacting too; 5,
+    /// after all that, a second round and a reply streamed in over seconds.
+    nonisolated private static func testLiveTurn(stage: Int, report: @escaping LedgerAgentSteps.Handler)
+        async throws -> LedgerAgentTurnResponse {
+        func live(_ event: LedgerAgentLiveEvent) { report(.live(event)) }
+        func call(_ id: String, _ ms: Int? = nil, _ preview: String? = nil) -> LedgerAgentToolCall {
+            .init(name: "bash", isError: false, callId: id, durationMs: ms, preview: preview)
+        }
+        report(.startingLoop)
+        if stage >= 1 {
+            report(.init(kind: .model))
+            live(.thinkingDelta("用户问上个月花了多少，先按分类汇总十一月的支出。"))
+        }
+        if stage >= 2 {
+            live(.thinkingEnd(durationMs: 1200, redacted: false))
+            live(.toolStart(call("t0")))
+        }
+        if stage >= 3 {
+            live(.toolEnd(call("t0", 1800, "Expenses:Food 2310.00 CNY")))
+            live(.thinkingDelta("再看一下交通里的打车和地铁。"))
+            live(.thinkingEnd(durationMs: 800, redacted: false))
+            live(.toolStart(call("g1")))
+            live(.toolEnd(call("g1", 300, "11-01 120.00")))
+            live(.toolStart(call("g2")))
+            live(.toolEnd(call("g2", 280, "11-02 86.50")))
+            live(.textDelta("上个月一共花了 ¥8,214.50。\n\n| 分类 | 金额 |\n|---|---|\n| 餐饮 | 2,310.00 |\n| 交通 | 420.00 |\n\n比十月"))
+        }
+        if stage >= 4 { live(.compactionStart) }
+        // 5 streams a reply in, a few characters at a time, after a call.
+        if stage == 5 {
+            report(.init(kind: .model))
+            for piece in ["先按分类", "汇总十一月", "的支出。"] {
+                live(.thinkingDelta(piece))
+                try await Task.sleep(for: .milliseconds(200))
+            }
+            live(.thinkingEnd(durationMs: 1200, redacted: false))
+            live(.toolStart(call("t0")))
+            try await Task.sleep(for: .seconds(1))
+            live(.toolEnd(call("t0", 1800, "Expenses:Food 2310.00 CNY")))
+            let reply = "上个月一共花了 ¥8,214.50，比十月少 6%。\n\n| 分类 | 金额 |\n|---|---|\n| 餐饮 | 2,310.00 |\n| 交通 | 420.00 |\n| 购物 | 1,880.00 |\n\n主要是餐饮和购物，交通比上个月少了一些。下个月可以留意一下外卖的次数，"
+                + "周末的聚餐也占了不少。整体来看支出比较平稳，没有特别大的单笔开销。"
+            var rest = Substring(reply)
+            while !rest.isEmpty {
+                live(.textDelta(String(rest.prefix(3))))
+                rest = rest.dropFirst(3)
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        try await Task.sleep(for: .seconds(3600))
+        return .init(ok: false, cancelled: true)
     }
 
     // MARK: Versions

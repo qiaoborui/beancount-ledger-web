@@ -237,29 +237,6 @@ struct LedgerAgentAttachmentChip: View {
     }
 }
 
-/// A reply on the page, with the reads behind it folded above.
-/// The running turn's place on the page: the streamed turn once its first
-/// event is in; before that (preparing, or a core that does not stream) the
-/// step line with its elapsed and slow hints. It alone watches the live feed,
-/// so a frame of streamed text redraws this and not the page around it.
-private struct LedgerAgentLiveSlot: View {
-    @ObservedObject var feed: LedgerAgentLiveFeed
-    let conversation: LedgerAgentConversation
-    let step: LedgerAgentStep?
-    let since: Date
-    let mascots: LedgerAgentMascotDock
-
-    var body: some View {
-        let stepSince = conversation.stepSince ?? since
-        let live = feed.turn.flatMap { !$0.isEmpty || $0.compacting ? $0 : nil }
-        if let live {
-            LedgerAgentLiveTimeline(turn: live, since: since, quietSince: stepSince, mascots: mascots)
-        } else {
-            LedgerAgentRunning(step: step, steps: conversation.stepCount, since: since, stepSince: stepSince,
-                               mascots: mascots)
-        }
-    }
-}
 
 /// The reads behind a reply from an older build, which saved only its tool
 /// calls: a capsule naming them that opens the list.
@@ -645,71 +622,6 @@ private enum LedgerAgentInlineCache {
     }
 }
 
-/// The running turn: what it is doing, for how long, and, once a step has
-/// been quiet for a while, that stopping and asking again is an option.
-private struct LedgerAgentRunning: View {
-    let step: LedgerAgentStep?
-    /// Model calls and tools so far.
-    let steps: Int
-    let since: Date
-    let stepSince: Date
-    let mascots: LedgerAgentMascotDock
-
-    /// A step quiet this long gets the hint.
-    private static let slowAfter = LedgerAgentLiveTimeline.slowAfter
-
-    /// When the step last changed.
-    @State private var stepNudge: Date?
-
-    private var mascotState: LedgerMascotState {
-        switch step?.kind {
-        case .tool: .tool
-        case .preparing: .idle
-        default: .thinking
-        }
-    }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            // 豆豆 at the start of the status line: thinking, or holding its
-            // magnifier while a tool runs. A glow breathes behind it, and a
-            // new step gives it a small nod.
-            LedgerAgentMascotSlot(dock: mascots, place: .live, state: mascotState, nudge: stepNudge)
-                .background {
-                    LedgerAgentThinkingHalo()
-                        .frame(width: 44, height: 44)
-                }
-                .padding(.leading, -5)
-                .padding(.top, -4)
-            TimelineView(.periodic(from: since, by: 1)) { context in
-                let elapsed = Int(context.date.timeIntervalSince(since).rounded(.down))
-                let quiet = context.date.timeIntervalSince(stepSince)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(step?.title ?? String(localized: "正在准备")).balancedFont(size: 15).foregroundStyle(LedgerAgentPalette.ink)
-                            .lineLimit(1)
-                        Text("\(max(elapsed, 0)) 秒").balancedMono(size: 11.5).foregroundStyle(LedgerAgentPalette.meta)
-                    }
-                    // Which step, and how long this one has been going, so a
-                    // slow model reads as slow rather than stuck.
-                    if steps > 0 {
-                        Text("第 \(steps) 步 · 这一步 \(max(Int(quiet.rounded(.down)), 0)) 秒")
-                            .balancedMono(size: 11.5).foregroundStyle(LedgerAgentPalette.meta)
-                    }
-                    if quiet >= Self.slowAfter {
-                        Text("模型这一步比较慢。网络不好时可以点停止，再发一次。")
-                            .balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.secondary)
-                    } else {
-                        Text("可以离开这一页或切到后台，答完会通知你").balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.meta)
-                    }
-                }
-            }
-        }
-        .onChange(of: step?.title) { _, _ in stepNudge = Date() }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("ledger-agent-running")
-    }
-}
 
 /// Launches that skip 启动时打开 (`LedgerLaunchPage`).
 enum LedgerAgentLaunch {
@@ -1003,10 +915,13 @@ struct LedgerAgentRowBuilder {
             // The slot watches the running turn itself; the list follows it
             // as it grows.
             let step = conversation.step
-            rows.append(.init(id: "live", token: LiveToken(since: since, step: step)) {
-                LedgerAgentLiveSlot(feed: conversation.liveFeed, conversation: conversation,
-                                    step: step, since: since, mascots: mascots)
-            })
+            let mascots = self.mascots
+            rows.append(LedgerAgentListRow(id: "live", token: LiveToken(since: since, step: step),
+                                           make: { LedgerAgentLiveView() },
+                                           update: { row, context in
+                                               row.show(conversation: conversation, step: step, since: since,
+                                                        mascots: mascots, context: context)
+                                           }))
         case let .failed(error, question):
             rows.append(failureRow(error, question: question, token: FailureToken(error: error, question: question)))
         }

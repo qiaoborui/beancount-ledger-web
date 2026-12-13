@@ -2,16 +2,24 @@
 import SwiftUI
 import UIKit
 
-/// The steps behind a saved answer, drawn by UIKit as `LedgerAgentStepTimeline`
-/// draws them: each round under its dim title (`思考了 3 秒 · 读取了账本 2 次`),
-/// its thoughts and calls on a rail, and the text the model wrote between
-/// rounds between them. What is open (a round, a call, a run of calls, a
-/// thought, the earlier steps) is kept from one update to the next; opening
-/// or closing one unfolds in place (`LedgerAgentUnfold`).
+/// The steps behind an answer, drawn by UIKit: each round under its dim
+/// title (`思考了 3 秒 · 读取了账本 2 次`), its thoughts and calls on a rail,
+/// and the text the model wrote between rounds between them. What is open
+/// (a round, a call, a run of calls, a thought, the earlier steps) is kept
+/// from one update to the next; opening or closing one unfolds in place
+/// (`LedgerAgentUnfold`).
+///
+/// `live`, it draws the running turn as it streams in: the last round is at
+/// work (its title shimmers, a call under way spins), the reply is drawn in
+/// place and its new text writes in, and new rows fade in. Each update keeps
+/// every view whose step has not changed, so a frame of the stream redraws
+/// the row being written, not the rounds and text already finished.
 @MainActor
 final class LedgerAgentStepsView: UIView {
+    var live = false
     private let stack = UIStackView()
     private var steps: [LedgerAgentStepRecord] = []
+    private var running: Set<Int> = []
     private var context: LedgerAgentRowContext?
     private var onAsk: (String) -> Void = { _ in }
     private var display = LedgerAgentStepsView.storedDisplay
@@ -23,6 +31,12 @@ final class LedgerAgentStepsView: UIView {
     private var openCalls: Set<Int> = []
     private var openGroups: Set<Int> = []
     private var openThoughts: Set<Int> = []
+
+    /// The views on screen, by the block's first step.
+    private var rounds: [Int: LedgerAgentRoundParts] = [:]
+    private var replies: [Int: LedgerAgentReplyParts] = [:]
+    /// Each thought's writing-in, by its step, kept as its row is redrawn.
+    private var thoughtReveals: [Int: LedgerAgentTextReveal] = [:]
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -53,16 +67,21 @@ final class LedgerAgentStepsView: UIView {
         let display = Self.storedDisplay
         guard display != self.display else { return }
         self.display = display
-        rebuild()
+        sync()
         LedgerAgentUnfold.resized(self, by: 0, animated: false)
     }
 
-    func show(steps: [LedgerAgentStepRecord], onAsk: @escaping (String) -> Void, context: LedgerAgentRowContext) {
+    /// Whether anything changed.
+    @discardableResult
+    func show(steps: [LedgerAgentStepRecord], running: Set<Int> = [], onAsk: @escaping (String) -> Void,
+              context: LedgerAgentRowContext) -> Bool {
         self.onAsk = onAsk
         self.context = context
-        guard steps != self.steps || stack.arrangedSubviews.isEmpty else { return }
+        guard steps != self.steps || running != self.running || stack.arrangedSubviews.isEmpty else { return false }
         self.steps = steps
-        rebuild()
+        self.running = running
+        sync()
+        return true
     }
 
     // MARK: Changes
@@ -73,7 +92,7 @@ final class LedgerAgentStepsView: UIView {
         let old = bounds.height
         let picture = snapshotView(afterScreenUpdates: false)
         body()
-        rebuild()
+        sync()
         let new = systemLayoutSizeFitting(CGSize(width: bounds.width, height: 0),
                                           withHorizontalFittingPriority: .required,
                                           verticalFittingPriority: .fittingSizeLevel).height
@@ -85,44 +104,58 @@ final class LedgerAgentStepsView: UIView {
         LedgerAgentUnfold.resized(self, by: new - old, animated: animated)
     }
 
-    // MARK: Building
+    /// New rows and blocks of the running turn fade in; nothing moves.
+    private var fades: Bool { live && window != nil && !UIAccessibility.isReduceMotionEnabled }
 
-    private func rebuild() {
-        for view in stack.arrangedSubviews { view.removeFromSuperview() }
-        for block in LedgerAgentRound.blocks(steps) {
-            switch block {
-            case let .round(indices):
-                stack.addArrangedSubview(round(indices))
-            case let .text(index):
-                stack.addArrangedSubview(reply(steps[index].text))
-            }
-        }
+    private func fadeIn(_ view: UIView) {
+        guard fades else { return }
+        view.alpha = 0
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) { view.alpha = 1 }
     }
 
-    /// Text the model wrote between rounds, as a finished answer's.
-    private func reply(_ text: String) -> UIView {
-        let column = UIStackView()
-        column.axis = .vertical
-        column.spacing = 14
-        guard let context else { return column }
-        for segment in LedgerAgentReplyText.segments(text, ending: .finished) {
-            if let block = LedgerAgentTextBlock.of(segment) {
-                let view = LedgerAgentTextBlockView()
-                view.show(block, context: context)
-                column.addArrangedSubview(view)
-            } else {
-                let leaf = LedgerAgentLeafView()
-                leaf.show(AnyView(LedgerAgentReplyBlock(segment: segment, onAsk: onAsk)), context: context)
-                column.addArrangedSubview(leaf)
+    // MARK: Building
+
+    private func sync() {
+        let blocks = LedgerAgentRound.blocks(steps, includesAnswer: live)
+        var order: [UIView] = []
+        var keptRounds: [Int: LedgerAgentRoundParts] = [:]
+        var keptReplies: [Int: LedgerAgentReplyParts] = [:]
+        for (position, block) in blocks.enumerated() {
+            switch block {
+            case let .round(indices):
+                let fresh = rounds[block.id] == nil
+                let parts = rounds[block.id] ?? LedgerAgentRoundParts()
+                update(parts, indices: indices, isActive: live && position == blocks.count - 1)
+                keptRounds[block.id] = parts
+                order.append(parts.column)
+                if fresh { fadeIn(parts.column) }
+            case let .text(index):
+                let fresh = replies[block.id] == nil
+                let parts = replies[block.id] ?? LedgerAgentReplyParts()
+                if let context {
+                    parts.update(steps[index].text, streaming: live && index == steps.indices.last,
+                                 reveals: live, onAsk: onAsk, context: context)
+                }
+                keptReplies[block.id] = parts
+                order.append(parts.column)
+                if fresh { fadeIn(parts.column) }
             }
         }
-        return column
+        rounds = keptRounds
+        replies = keptReplies
+        if stack.arrangedSubviews != order {
+            for view in stack.arrangedSubviews where !order.contains(view) { view.removeFromSuperview() }
+            for (position, view) in order.enumerated() where stack.arrangedSubviews.firstIndex(of: view) != position {
+                stack.insertArrangedSubview(view, at: position)
+            }
+        }
+        thoughtReveals = thoughtReveals.filter { steps.indices.contains($0.key) }
     }
 
     /// A round: its title, and its steps on a rail under it unless folded.
-    private func round(_ indices: [Int]) -> UIView {
+    private func update(_ parts: LedgerAgentRoundParts, indices: [Int], isActive: Bool) {
         let key = indices.first ?? 0
-        let folds = display == .folded || display == .thoughtsFolded
+        let folds = display == .folded || (display == .thoughtsFolded && !isActive)
         let collapsed = folds != toggledRounds.contains(key)
         let hasContent = indices.contains { index in
             guard steps.indices.contains(index) else { return false }
@@ -130,75 +163,97 @@ final class LedgerAgentStepsView: UIView {
             return step.call != nil || step.redacted
                 || !step.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
-        let title = LedgerAgentRound.title(steps, indices)
-        let column = UIStackView()
-        column.axis = .vertical
-        column.alignment = .fill
-
-        let header = LedgerAgentTapRow { [weak self] in
+        let title = LedgerAgentRound.title(steps, indices, isActive: isActive,
+                                           runningTool: isActive && indices.contains { running.contains($0) })
+        parts.header.action = { [weak self] in
             guard let self else { return }
             self.change { self.toggledRounds.formSymmetricDifference([key]) }
         }
-        header.isEnabled = hasContent
-        let label = UILabel()
-        label.text = title
-        label.font = LedgerAgentRowType.font(15)
-        label.textColor = .secondaryLabel
-        label.lineBreakMode = .byTruncatingTail
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let line = UIStackView(arrangedSubviews: [label])
-        line.axis = .horizontal
-        line.spacing = 6
-        line.alignment = .center
+        parts.header.isEnabled = hasContent
+        // `正在思考…` settling into `思考了 2 秒` crossfades.
+        if parts.title.text != title {
+            if parts.title.text != nil, fades {
+                UIView.transition(with: parts.title, duration: 0.25, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+                    parts.title.text = title
+                }
+            } else {
+                parts.title.text = title
+            }
+        }
+        parts.shimmer.shimmering = isActive
         // Folded, the round still says what it looked at: the glyphs of the
         // tools it used, overlapped.
-        if collapsed && hasContent {
-            let glyphs = UIStackView()
-            glyphs.spacing = -4
-            for symbol in symbols(indices) { glyphs.addArrangedSubview(LedgerAgentGlyphView(symbol: symbol, side: 15)) }
-            if !glyphs.arrangedSubviews.isEmpty { line.addArrangedSubview(glyphs) }
+        let symbols = collapsed && hasContent ? symbols(indices) : []
+        if symbols != parts.symbols {
+            parts.symbols = symbols
+            for view in parts.glyphs.arrangedSubviews { view.removeFromSuperview() }
+            for symbol in symbols { parts.glyphs.addArrangedSubview(LedgerAgentGlyphView(symbol: symbol, side: 15)) }
+            parts.glyphs.isHidden = symbols.isEmpty
         }
-        line.addArrangedSubview(UIView())
-        header.fill(with: line, minHeight: 28)
-        header.isAccessibilityElement = true
-        header.accessibilityLabel = title
-        header.accessibilityValue = hasContent ? (collapsed ? "已收起" : "已展开") : nil
-        header.accessibilityTraits = hasContent ? .button : .staticText
-        header.accessibilityIdentifier = "ledger-agent-process"
-        column.addArrangedSubview(header)
+        parts.header.accessibilityLabel = title
+        parts.header.accessibilityValue = hasContent ? (collapsed ? "已收起" : "已展开") : nil
+        parts.header.accessibilityTraits = hasContent ? .button : .staticText
 
-        guard hasContent, !collapsed else { return column }
-        let rail = UIStackView()
-        rail.axis = .vertical
-        rail.alignment = .fill
-        let items = shownItems(indices, key: key)
-        for (position, item) in items.enumerated() {
-            let content: UIView
-            switch item {
-            case let .step(index):
-                if let call = steps[index].call {
-                    content = toolRow(call, index: index)
-                } else {
-                    content = thoughtRow(steps[index], index: index)
-                }
-            case let .group(members):
-                content = groupRow(members.compactMap { steps[$0].call }, key: members.first ?? 0)
-            case let .earlier(count):
-                content = earlierRow(count, key: key)
-            }
-            rail.addArrangedSubview(LedgerAgentRailItemView(content, first: position == 0, last: position == items.count - 1))
+        guard hasContent, !collapsed else {
+            parts.railBox.removeFromSuperview()
+            parts.items = [:]
+            return
         }
-        let padded = UIView()
-        rail.translatesAutoresizingMaskIntoConstraints = false
-        padded.addSubview(rail)
-        NSLayoutConstraint.activate([
-            rail.topAnchor.constraint(equalTo: padded.topAnchor, constant: 6),
-            rail.leadingAnchor.constraint(equalTo: padded.leadingAnchor),
-            rail.trailingAnchor.constraint(equalTo: padded.trailingAnchor),
-            rail.bottomAnchor.constraint(equalTo: padded.bottomAnchor),
-        ])
-        column.addArrangedSubview(padded)
-        return column
+        if parts.railBox.superview == nil { parts.column.addArrangedSubview(parts.railBox) }
+        let items = shownItems(indices, key: key)
+        var kept: [String: (LedgerAgentRailSignature, LedgerAgentRailItemView)] = [:]
+        var order: [UIView] = []
+        for (position, item) in items.enumerated() {
+            let signature = signature(item, active: isActive && item == .step(indices.last ?? -1))
+            let view: LedgerAgentRailItemView
+            if let (old, existing) = parts.items[item.id], old == signature {
+                view = existing
+            } else {
+                view = LedgerAgentRailItemView(content(item, key: key, active: signature.active))
+                // A row joining a round already on screen fades in.
+                if parts.items[item.id] == nil, !parts.items.isEmpty { fadeIn(view) }
+            }
+            view.first = position == 0
+            view.last = position == items.count - 1
+            kept[item.id] = (signature, view)
+            order.append(view)
+        }
+        parts.items = kept
+        if parts.rail.arrangedSubviews != order {
+            for view in parts.rail.arrangedSubviews { view.removeFromSuperview() }
+            for view in order { parts.rail.addArrangedSubview(view) }
+        }
+    }
+
+    /// What a rail row draws; a row whose signature is unchanged is kept.
+    private func signature(_ item: LedgerAgentRailItem, active: Bool) -> LedgerAgentRailSignature {
+        let members: [Int] = switch item {
+        case let .step(index): [index]
+        case let .group(members): members
+        case .earlier: []
+        }
+        let key = members.first ?? -1
+        let open = switch item {
+        case .step: openCalls.contains(key) || openThoughts.contains(key)
+        case .group: openGroups.contains(key)
+        case .earlier: false
+        }
+        return LedgerAgentRailSignature(item: item, records: members.map { steps[$0] },
+                                        running: members.map { running.contains($0) },
+                                        open: open, active: active, display: display)
+    }
+
+    private func content(_ item: LedgerAgentRailItem, key: Int, active: Bool) -> UIView {
+        switch item {
+        case let .step(index):
+            if let call = steps[index].call { return toolRow(call, index: index, isRunning: running.contains(index)) }
+            return thoughtRow(steps[index], index: index, active: active)
+        case let .group(members):
+            return groupRow(members.compactMap { steps[$0].call }, key: members.first ?? 0,
+                            isRunning: members.contains { running.contains($0) })
+        case let .earlier(count):
+            return earlierRow(count, key: key)
+        }
     }
 
     /// Runs of the same call merged (unless everything is to be shown), then
@@ -259,13 +314,13 @@ final class LedgerAgentStepsView: UIView {
 
     /// A thought: a hollow dot, the thought in small dim text. Folded (unless
     /// everything is shown), its first line, and a tap opens the rest.
-    private func thoughtRow(_ step: LedgerAgentStepRecord, index: Int) -> UIView {
+    private func thoughtRow(_ step: LedgerAgentStepRecord, index: Int, active: Bool) -> UIView {
         let text = step.redacted ? String(localized: "（模型的思考内容已加密）")
             : step.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let row = UIStackView()
         row.alignment = .top
         row.spacing = LedgerAgentRail.gap
-        row.addArrangedSubview(LedgerAgentRailDot())
+        row.addArrangedSubview(LedgerAgentRailDot(active: active))
         guard !text.isEmpty else { return row }
         let font = LedgerAgentRowType.font(13)
         let paragraph = NSMutableParagraphStyle()
@@ -277,6 +332,12 @@ final class LedgerAgentStepsView: UIView {
         guard display != .expanded else {
             body.accessibilityIdentifier = "ledger-agent-thinking"
             row.addArrangedSubview(body)
+            // The live turn's thought writes in, a glyph at a time.
+            if live {
+                let reveal = thoughtReveals[index] ?? LedgerAgentTextReveal()
+                thoughtReveals[index] = reveal
+                reveal.attach(body)
+            }
             return row
         }
         let open = openThoughts.contains(index)
@@ -290,14 +351,21 @@ final class LedgerAgentStepsView: UIView {
         body.translatesAutoresizingMaskIntoConstraints = false
         clip.addSubview(body)
         NSLayoutConstraint.activate([
-            body.topAnchor.constraint(equalTo: clip.topAnchor),
             body.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
             body.trailingAnchor.constraint(equalTo: clip.trailingAnchor),
         ])
         if open {
+            body.topAnchor.constraint(equalTo: clip.topAnchor).isActive = true
             body.bottomAnchor.constraint(equalTo: clip.bottomAnchor).isActive = true
         } else {
             clip.heightAnchor.constraint(equalToConstant: ceil(font.lineHeight * 3) / 3).isActive = true
+            // While the model is still writing it, the clip keeps to its
+            // latest line.
+            if live {
+                body.bottomAnchor.constraint(equalTo: clip.bottomAnchor).isActive = true
+            } else {
+                body.topAnchor.constraint(equalTo: clip.topAnchor).isActive = true
+            }
         }
         let chevron = UIImageView(image: LedgerAgentRowType.symbol("chevron.down", size: 10, weight: .semibold))
         chevron.tintColor = .secondaryLabel
@@ -320,15 +388,15 @@ final class LedgerAgentStepsView: UIView {
 
     /// A call: its glyph, what it did, what it was about, its state; a
     /// failure's first line at once; a tap opens its arguments and result.
-    private func toolRow(_ call: LedgerAgentToolCall, index: Int) -> UIView {
-        let details = LedgerAgentToolRow.hasDetails(call)
+    private func toolRow(_ call: LedgerAgentToolCall, index: Int, isRunning: Bool) -> UIView {
+        let details = !isRunning && LedgerAgentToolRow.hasDetails(call)
         let failed = call.isError && call.interrupted != true
         let open = openCalls.contains(index)
         let row = UIStackView()
         row.alignment = .top
         row.spacing = LedgerAgentRail.gap
         row.addArrangedSubview(LedgerAgentGlyphView(
-            symbol: call.symbol, tint: failed ? .ledgerThemed(.expense) : .secondaryLabel,
+            symbol: call.symbol, tint: failed ? .ledgerThemed(.expense) : isRunning ? .label : .secondaryLabel,
             fill: failed ? UIColor.ledgerThemed(.expense).withAlphaComponent(0.14) : .ledgerThemed(.sunken),
             column: LedgerAgentRail.line))
         let column = UIStackView()
@@ -346,14 +414,20 @@ final class LedgerAgentStepsView: UIView {
         name.textColor = failed ? .ledgerThemed(.expense) : .label
         name.setContentCompressionResistancePriority(.required, for: .horizontal)
         name.setContentHuggingPriority(.required, for: .horizontal)
-        let line = UIStackView(arrangedSubviews: [name])
+        // A call under way shimmers like 正在思考, its name and what it is
+        // about together.
+        let words = UIStackView(arrangedSubviews: [name])
+        words.spacing = 6
+        words.alignment = .center
+        if let about = LedgerAgentToolRow.about(call) {
+            words.addArrangedSubview(Self.mono(about, size: 11, color: .secondaryLabel, breaks: .byTruncatingTail))
+        }
+        let line = UIStackView(arrangedSubviews: [Self.shimmering(words, isRunning), UIView()])
         line.spacing = 6
         line.alignment = .center
-        if let about = LedgerAgentToolRow.about(call) {
-            line.addArrangedSubview(Self.mono(about, size: 11, color: .secondaryLabel, breaks: .byTruncatingTail))
-        }
-        line.addArrangedSubview(UIView())
-        if call.interrupted == true {
+        if isRunning {
+            line.addArrangedSubview(Self.spinner())
+        } else if call.interrupted == true {
             line.addArrangedSubview(Self.mono(String(localized: "已停止"), size: 10.5, color: .secondaryLabel))
         } else if failed {
             let label = UILabel()
@@ -366,7 +440,10 @@ final class LedgerAgentStepsView: UIView {
         }
         header.fill(with: line, minHeight: LedgerAgentRail.line)
         header.isAccessibilityElement = true
-        header.accessibilityLabel = LedgerAgentToolRow.accessibilityLabel(call, isRunning: false)
+        // Nothing to open (a call under way, or one with no details): dimmed
+        // as a disabled button is.
+        line.alpha = details ? 1 : 0.5
+        header.accessibilityLabel = LedgerAgentToolRow.accessibilityLabel(call, isRunning: isRunning)
         header.accessibilityValue = details ? (open ? "已展开" : "已收起") : nil
         header.accessibilityTraits = details ? .button : [.button, .notEnabled]
         header.accessibilityIdentifier = "ledger-agent-tools"
@@ -398,13 +475,14 @@ final class LedgerAgentStepsView: UIView {
 
     /// A run of one call merged: 读取文件 × 5, the first one's subject and 等,
     /// their time together; opened, each call on its own line.
-    private func groupRow(_ calls: [LedgerAgentToolCall], key: Int) -> UIView {
+    private func groupRow(_ calls: [LedgerAgentToolCall], key: Int, isRunning: Bool) -> UIView {
         guard let first = calls.first else { return UIView() }
         let open = openGroups.contains(key)
         let row = UIStackView()
         row.alignment = .top
         row.spacing = LedgerAgentRail.gap
-        row.addArrangedSubview(LedgerAgentGlyphView(symbol: first.symbol, column: LedgerAgentRail.line))
+        row.addArrangedSubview(LedgerAgentGlyphView(symbol: first.symbol, tint: isRunning ? .label : .secondaryLabel,
+                                                    column: LedgerAgentRail.line))
         let column = UIStackView()
         column.axis = .vertical
         column.alignment = .fill
@@ -422,15 +500,19 @@ final class LedgerAgentStepsView: UIView {
         name.attributedText = title
         name.setContentCompressionResistancePriority(.required, for: .horizontal)
         name.setContentHuggingPriority(.required, for: .horizontal)
-        let line = UIStackView(arrangedSubviews: [name])
+        let words = UIStackView(arrangedSubviews: [name])
+        words.spacing = 6
+        words.alignment = .center
+        if let about = first.detail {
+            words.addArrangedSubview(Self.mono(String(localized: "\(about) 等"), size: 11, color: .secondaryLabel,
+                                               breaks: .byTruncatingMiddle))
+        }
+        let line = UIStackView(arrangedSubviews: [Self.shimmering(words, isRunning), UIView()])
         line.spacing = 6
         line.alignment = .center
-        if let about = first.detail {
-            line.addArrangedSubview(Self.mono(String(localized: "\(about) 等"), size: 11, color: .secondaryLabel,
-                                              breaks: .byTruncatingMiddle))
-        }
-        line.addArrangedSubview(UIView())
-        if let total = LedgerAgentToolGroupRow.total(calls) {
+        if isRunning {
+            line.addArrangedSubview(Self.spinner())
+        } else if let total = LedgerAgentToolGroupRow.total(calls) {
             line.addArrangedSubview(Self.mono(total, size: 10.5, color: UIColor.secondaryLabel.withAlphaComponent(0.75)))
         }
         header.fill(with: line, minHeight: LedgerAgentRail.line)
@@ -460,6 +542,23 @@ final class LedgerAgentStepsView: UIView {
     }
 
     // MARK: Pieces
+
+    private static func shimmering(_ view: UIView, _ active: Bool) -> UIView {
+        let shimmer = LedgerAgentShimmerView(view)
+        shimmer.shimmering = active
+        return shimmer
+    }
+
+    /// A call under way: a small spinner in the quiet colour.
+    private static func spinner() -> UIView {
+        let spinner = UIActivityIndicatorView(style: .medium)
+        spinner.color = .secondaryLabel
+        spinner.transform = CGAffineTransform(scaleX: 0.65, y: 0.65)
+        spinner.startAnimating()
+        spinner.setContentHuggingPriority(.required, for: .horizontal)
+        spinner.widthAnchor.constraint(equalToConstant: 14).isActive = true
+        return spinner
+    }
 
     private static func mono(_ text: String, size: CGFloat, color: UIColor,
                              breaks: NSLineBreakMode = .byTruncatingTail) -> UILabel {
@@ -520,9 +619,9 @@ final class LedgerAgentStepsView: UIView {
 /// A row that answers a tap, dimming a little while pressed, holding one
 /// view laid out with Auto Layout.
 final class LedgerAgentTapRow: UIControl {
-    private let action: () -> Void
+    var action: () -> Void
 
-    init(action: @escaping () -> Void) {
+    init(action: @escaping () -> Void = {}) {
         self.action = action
         super.init(frame: .zero)
         addAction(UIAction { [weak self] _ in self?.action() }, for: .touchUpInside)
@@ -557,15 +656,12 @@ final class LedgerAgentTapRow: UIControl {
 /// centre (the last row) or its bottom, behind the node.
 final class LedgerAgentRailItemView: UIView {
     private let line = UIView()
-    private let first: Bool
-    private let last: Bool
+    var first = false { didSet { if first != oldValue { placeLine() } } }
+    var last = false { didSet { if last != oldValue { placeLine() } } }
 
-    init(_ content: UIView, first: Bool, last: Bool) {
-        self.first = first
-        self.last = last
+    init(_ content: UIView) {
         super.init(frame: .zero)
         line.backgroundColor = .separator
-        line.isHidden = first && last
         addSubview(line)
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
@@ -581,6 +677,11 @@ final class LedgerAgentRailItemView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        placeLine()
+    }
+
+    private func placeLine() {
+        line.isHidden = first && last
         let centre = 1 + LedgerAgentRail.line / 2
         let top: CGFloat = first ? centre : 0
         let bottom: CGFloat = last ? centre : bounds.height
@@ -591,8 +692,11 @@ final class LedgerAgentRailItemView: UIView {
 /// A thought's node: a small hollow dot in the rail's column.
 final class LedgerAgentRailDot: UIView {
     private let dot = UIView()
+    /// Darker while the thought is being written.
+    private let active: Bool
 
-    init() {
+    init(active: Bool = false) {
+        self.active = active
         super.init(frame: .zero)
         dot.backgroundColor = .ledgerThemed(.page)
         dot.layer.cornerRadius = 3
@@ -609,7 +713,7 @@ final class LedgerAgentRailDot: UIView {
     required init?(coder: NSCoder) { nil }
 
     private func recolor() {
-        dot.layer.borderColor = UIColor.systemGray3.resolvedColor(with: traitCollection).cgColor
+        dot.layer.borderColor = (active ? UIColor.label : .systemGray3).resolvedColor(with: traitCollection).cgColor
     }
 
     override func layoutSubviews() {
@@ -656,5 +760,289 @@ final class LedgerAgentGlyphView: UIView {
     }
 
     required init?(coder: NSCoder) { nil }
+}
+/// What a rail row draws: a row whose signature is unchanged is kept.
+struct LedgerAgentRailSignature: Equatable {
+    let item: LedgerAgentRailItem
+    let records: [LedgerAgentStepRecord]
+    let running: [Bool]
+    let open: Bool
+    /// A thought being written.
+    let active: Bool
+    let display: LedgerAgentStepsDisplay
+}
+
+/// A round's views, kept from one update to the next.
+@MainActor
+final class LedgerAgentRoundParts {
+    let column = UIStackView()
+    let header = LedgerAgentTapRow()
+    let title = UILabel()
+    let shimmer: LedgerAgentShimmerView
+    let glyphs = UIStackView()
+    var symbols: [String] = []
+    let rail = UIStackView()
+    let railBox = UIView()
+    var items: [String: (LedgerAgentRailSignature, LedgerAgentRailItemView)] = [:]
+
+    init() {
+        column.axis = .vertical
+        column.alignment = .fill
+        title.font = LedgerAgentRowType.font(15)
+        title.textColor = .secondaryLabel
+        title.lineBreakMode = .byTruncatingTail
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        shimmer = LedgerAgentShimmerView(title)
+        shimmer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        glyphs.spacing = -4
+        glyphs.isHidden = true
+        let line = UIStackView(arrangedSubviews: [shimmer, glyphs, UIView()])
+        line.axis = .horizontal
+        line.spacing = 6
+        line.alignment = .center
+        header.fill(with: line, minHeight: 28)
+        header.isAccessibilityElement = true
+        header.accessibilityIdentifier = "ledger-agent-process"
+        column.addArrangedSubview(header)
+        rail.axis = .vertical
+        rail.alignment = .fill
+        rail.translatesAutoresizingMaskIntoConstraints = false
+        railBox.addSubview(rail)
+        NSLayoutConstraint.activate([
+            rail.topAnchor.constraint(equalTo: railBox.topAnchor, constant: 6),
+            rail.leadingAnchor.constraint(equalTo: railBox.leadingAnchor),
+            rail.trailingAnchor.constraint(equalTo: railBox.trailingAnchor),
+            rail.bottomAnchor.constraint(equalTo: railBox.bottomAnchor),
+        ])
+    }
+}
+
+/// Text the model wrote between rounds, or the live turn's reply: its
+/// blocks, each kept while it is unchanged, so a paragraph already written
+/// is left alone while the next one streams in.
+@MainActor
+final class LedgerAgentReplyParts {
+    let column = UIStackView()
+    private var segments: [LedgerAgentReplyText.Segment] = []
+    private var views: [UIView] = []
+    private var reveals: [Int: LedgerAgentTextReveal] = [:]
+
+    init() {
+        column.axis = .vertical
+        column.spacing = 14
+        column.alignment = .fill
+    }
+
+    func update(_ text: String, streaming: Bool, reveals revealing: Bool, onAsk: @escaping (String) -> Void,
+                context: LedgerAgentRowContext) {
+        let next = LedgerAgentReplyText.segments(text, ending: streaming ? .streaming : .finished)
+        for (offset, segment) in next.enumerated() {
+            if offset < segments.count, segments[offset] == segment { continue }
+            let old = offset < views.count ? views[offset] : nil
+            let view: UIView
+            if let block = LedgerAgentTextBlock.of(segment) {
+                let blockView = old as? LedgerAgentTextBlockView ?? LedgerAgentTextBlockView()
+                blockView.show(block, context: context)
+                view = blockView
+                if revealing {
+                    let reveal = reveals[offset] ?? LedgerAgentTextReveal()
+                    reveals[offset] = reveal
+                    reveal.attach(blockView)
+                }
+            } else {
+                let leaf = old as? LedgerAgentLeafView ?? LedgerAgentLeafView()
+                leaf.show(AnyView(LedgerAgentReplyBlock(segment: segment, revealsNewText: revealing, onAsk: onAsk)),
+                          context: context)
+                view = leaf
+            }
+            if let old, old !== view {
+                old.removeFromSuperview()
+                column.insertArrangedSubview(view, at: offset)
+                views[offset] = view
+            } else if old == nil {
+                column.addArrangedSubview(view)
+                views.append(view)
+            }
+        }
+        while views.count > next.count { views.removeLast().removeFromSuperview() }
+        reveals = reveals.filter { $0.key < next.count }
+        segments = next
+    }
+}
+
+/// New text writing in, a glyph at a time, as `LedgerAgentRevealText` draws
+/// it in SwiftUI: each character of the text views under a block is drawn
+/// at the share of the reveal it has been on screen
+/// (`LedgerAgentRevealStore`). Only the colours of the newest characters
+/// change, so nothing lays out again. Off under Reduce Motion and in UI test
+/// runs, where text simply shows.
+@MainActor
+final class LedgerAgentTextReveal {
+    private let store = LedgerAgentRevealStore()
+    private var texts: [(view: UITextView, original: NSAttributedString)] = []
+    /// Where each view's faded characters began last frame (UTF-16).
+    private var touched: [ObjectIdentifier: Int] = [:]
+    private var link: CADisplayLink?
+
+    static var allowed: Bool { LedgerMotion.allowsAmbientMotion && !UIAccessibility.isReduceMotionEnabled }
+
+    func attach(_ root: UIView) {
+        guard Self.allowed else { return }
+        texts = Self.textViews(in: root).map { ($0, $0.attributedText ?? NSAttributedString()) }
+        touched = [:]
+        let now = Date.timeIntervalSinceReferenceDate
+        store.note(texts.map(\.original.string).joined(), now: now)
+        apply(now: now)
+        if link == nil, !store.isSettled(now: now) {
+            let link = CADisplayLink(target: LedgerAgentWeakTarget(self), selector: #selector(LedgerAgentWeakTarget.tick))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+    }
+
+    deinit { MainActor.assumeIsolated { link?.invalidate() } }
+
+    fileprivate func tick() {
+        let now = Date.timeIntervalSinceReferenceDate
+        apply(now: now)
+        if store.isSettled(now: now) {
+            link?.invalidate()
+            link = nil
+        }
+    }
+
+    private static func textViews(in view: UIView) -> [UITextView] {
+        if let text = view as? LedgerAgentReplyTextView { return [text] }
+        return view.subviews.flatMap(textViews(in:))
+    }
+
+    private func apply(now: TimeInterval) {
+        let counts = texts.map(\.original.string.count)
+        let appeared = store.appearances(glyphs: counts.reduce(0, +), now: now)
+        func opacity(_ index: Int) -> Double {
+            index < appeared.count ? LedgerAgentRevealStore.opacity(appeared: appeared[index], now: now) : 1
+        }
+        var base = 0
+        for (position, (view, original)) in texts.enumerated() {
+            defer { base += counts[position] }
+            let string = original.string
+            // Times grow along the text: the faded characters are its end.
+            var start = string.endIndex
+            var count = counts[position]
+            var fades: [(Range<String.Index>, Double)] = []
+            while start > string.startIndex {
+                let alpha = opacity(base + count - 1)
+                guard alpha < 1 else { break }
+                let previous = string.index(before: start)
+                fades.append((previous..<start, alpha))
+                start = previous
+                count -= 1
+            }
+            let id = ObjectIdentifier(view)
+            let from = NSRange(start..<string.endIndex, in: string).location
+            let was = touched[id] ?? from
+            guard was < string.utf16.count || !fades.isEmpty else { continue }
+            let storage = view.textStorage
+            guard storage.length == original.length else { continue }
+            storage.beginEditing()
+            // What faded last frame and is whole now takes its colour back.
+            let restore = NSRange(location: min(was, from), length: original.length - min(was, from))
+            original.enumerateAttribute(.foregroundColor, in: restore) { value, range, _ in
+                if let value { storage.addAttribute(.foregroundColor, value: value, range: range) }
+            }
+            for (range, alpha) in fades {
+                let nsRange = NSRange(range, in: string)
+                let color = original.attribute(.foregroundColor, at: nsRange.location, effectiveRange: nil) as? UIColor ?? .label
+                let resolved = color.resolvedColor(with: view.traitCollection)
+                storage.addAttribute(.foregroundColor, value: resolved.withAlphaComponent(resolved.cgColor.alpha * alpha),
+                                     range: nsRange)
+            }
+            storage.endEditing()
+            touched[id] = fades.isEmpty ? string.utf16.count : from
+        }
+    }
+}
+
+/// A display link's target that does not keep its owner alive.
+private final class LedgerAgentWeakTarget: NSObject {
+    private weak var reveal: LedgerAgentTextReveal?
+    init(_ reveal: LedgerAgentTextReveal) { self.reveal = reveal }
+    @MainActor @objc func tick() { reveal?.tick() }
+}
+
+/// A band of light sweeping across a line whose work is under way, as
+/// FlowDown's thinking title does: the line rests a little dimmed and the
+/// band brightens it as it passes, sized to the line. Every shimmer
+/// keeps one clock, so a line drawn again carries on where it was. Off under
+/// Reduce Motion and in UI test runs.
+final class LedgerAgentShimmerView: UIView {
+    private static let period: CFTimeInterval = 1.6
+    private var band: CAGradientLayer?
+    private var sweptWidth: CGFloat = -1
+
+    var shimmering = false {
+        didSet { if shimmering != oldValue { refresh() } }
+    }
+
+    init(_ content: UIView) {
+        super.init(frame: .zero)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        sweptWidth = -1
+        setNeedsLayout()
+    }
+
+    private func refresh() {
+        guard shimmering, LedgerMotion.allowsAmbientMotion, !UIAccessibility.isReduceMotionEnabled else {
+            layer.mask = nil
+            band = nil
+            return
+        }
+        let mask = CALayer()
+        mask.backgroundColor = UIColor.black.withAlphaComponent(0.5).cgColor
+        let band = CAGradientLayer()
+        band.colors = [UIColor.black.withAlphaComponent(0).cgColor, UIColor.black.cgColor,
+                       UIColor.black.withAlphaComponent(0).cgColor]
+        band.startPoint = CGPoint(x: 0, y: 0.5)
+        band.endPoint = CGPoint(x: 1, y: 0.5)
+        mask.addSublayer(band)
+        layer.mask = mask
+        self.band = band
+        sweptWidth = -1
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let band, let mask = layer.mask else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        mask.frame = bounds
+        let width = max(bounds.width * 0.45, 48)
+        band.bounds = CGRect(x: 0, y: 0, width: width, height: bounds.height)
+        band.position = CGPoint(x: -width / 2, y: bounds.height / 2)
+        CATransaction.commit()
+        guard bounds.width != sweptWidth, window != nil else { return }
+        sweptWidth = bounds.width
+        let sweep = CABasicAnimation(keyPath: "position.x")
+        sweep.fromValue = -width / 2
+        sweep.toValue = bounds.width + width / 2
+        sweep.duration = Self.period
+        sweep.repeatCount = .infinity
+        sweep.timeOffset = CACurrentMediaTime().truncatingRemainder(dividingBy: Self.period)
+        band.add(sweep, forKey: "sweep")
+    }
 }
 #endif

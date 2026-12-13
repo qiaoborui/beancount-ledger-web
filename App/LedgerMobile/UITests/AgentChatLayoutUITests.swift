@@ -6,7 +6,7 @@ import XCTest
 /// composer's attach menu are UIKit menus.
 final class AgentChatLayoutUITests: XCTestCase {
     private func launchAssistant(history: [String] = [], answer: String? = nil,
-                                 steps: Int = 0) throws -> XCUIApplication {
+                                 steps: Int = 0, live: Int? = nil) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -21,6 +21,8 @@ final class AgentChatLayoutUITests: XCTestCase {
         if !history.isEmpty { app.launchEnvironment["LEDGER_TEST_AGENT_HISTORY"] = history.joined(separator: "|") }
         if let answer { app.launchEnvironment["LEDGER_TEST_AGENT_ANSWER"] = answer }
         if steps > 0 { app.launchEnvironment["LEDGER_TEST_AGENT_STEPS"] = String(steps) }
+        // An invented turn that holds at a stage (`LedgerAgentChatModel.testLiveTurn`).
+        if let live { app.launchEnvironment["LEDGER_TEST_AGENT_LIVE"] = String(live) }
         app.launch()
         XCTAssertTrue(app.revealLedgerSetupMenu())
         app.buttons["local-ledger-create"].tap()
@@ -56,6 +58,33 @@ final class AgentChatLayoutUITests: XCTestCase {
     /// the keyboard up and that sending puts the keyboard away. The geometry
     /// is checked by screenshot (`shot`): the keyboard's frame in the
     /// accessibility tree lags its animation.
+    /// The running turn at each stage: connecting, thinking, a call running,
+    /// the reply streaming under a finished round, compacting. Then a tap
+    /// opens the finished round, and the stop ends the turn.
+    func testLiveTurn() throws {
+        let stages = ProcessInfo.processInfo.environment["TEST_LIVE_STAGES"].map { $0.split(separator: ",").compactMap { Int($0) } }
+            ?? Array(0...4)
+        for stage in stages {
+            let app = try launchAssistant(live: stage)
+            let field = input(app)
+            XCTAssertTrue(field.waitForExistence(timeout: 30), app.debugDescription)
+            field.tap()
+            app.typeText("上个月花了多少")
+            app.buttons["ledger-agent-send"].tap()
+            XCTAssertTrue(app.staticTexts["上个月花了多少"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+            Thread.sleep(forTimeInterval: stage == 5 ? 12 : 2)
+            shot("l-0\(stage)")
+            if stage == 3 {
+                let round = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "思考了")).firstMatch
+                XCTAssertTrue(round.waitForExistence(timeout: 5))
+                round.tap()
+                Thread.sleep(forTimeInterval: 1)
+                shot("l-05-round-open")
+            }
+            app.terminate()
+        }
+    }
+
     func testTypingAndSendingWithTheKeyboard() throws {
         let app = try launchAssistant()
         let field = input(app)
