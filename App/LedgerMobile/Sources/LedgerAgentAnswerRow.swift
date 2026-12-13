@@ -34,6 +34,8 @@ struct LedgerAgentAnswerContent {
     enum Block {
         case text(LedgerAgentTextBlock)
         case leaf(AnyView)
+        /// The steps behind it (`LedgerAgentStepsView`).
+        case timeline([LedgerAgentStepRecord], onAsk: (String) -> Void)
     }
 
     /// A block, with what names it from one update to the next.
@@ -89,7 +91,7 @@ final class LedgerAgentAnswerRow: UIView {
                 view.transform = CGAffineTransform(translationX: 0, y: shown - delta)
             }
         }
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+        UIView.animate(withDuration: LedgerAgentUnfold.duration, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
             for view in moving { view.transform = .identity }
         }
     }
@@ -110,6 +112,11 @@ final class LedgerAgentAnswerRow: UIView {
                     view = made
                 }
                 texts[key] = text
+            case let .timeline(steps, onAsk):
+                let timeline = (shown[key] as? LedgerAgentStepsView) ?? LedgerAgentStepsView()
+                timeline.show(steps: steps, onAsk: onAsk, context: context)
+                view = timeline
+                texts[key] = nil
             case let .leaf(leaf):
                 let hosted = (shown[key] as? LedgerAgentLeafView) ?? LedgerAgentLeafView()
                 hosted.show(leaf, context: context)
@@ -205,64 +212,82 @@ final class LedgerAgentLeafView: UIView {
 
     private var unfolding: (() -> Void)?
 
-    /// Opened, the piece shows from the top down to its new height; closed,
-    /// a picture of it as it was shrinks from the bottom up. Over 0.2s, ease
-    /// in and out, as what is under it slides.
-    private func unfold(from old: CGFloat, to new: CGFloat) {
-        unfolding?()
-        let width = bounds.width
-        if new > old {
-            let mask = UIView(frame: CGRect(x: -width, y: 0, width: width * 3, height: old))
-            mask.backgroundColor = .black
-            self.mask = mask
-            let done = { [weak self] in if self?.mask === mask { self?.mask = nil } }
-            unfolding = done
-            UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
-                mask.frame.size.height = new
-            } completion: { _ in done() }
-        } else {
-            // What is on screen still shows it open.
-            guard let picture = host.view.snapshotView(afterScreenUpdates: false) else { return }
-            let clip = UIView(frame: CGRect(x: 0, y: 0, width: width, height: old))
-            clip.clipsToBounds = true
-            clip.isUserInteractionEnabled = false
-            picture.frame = CGRect(x: 0, y: 0, width: width, height: old)
-            clip.addSubview(picture)
-            addSubview(clip)
-            host.view.alpha = 0
-            let done = { [weak self, weak clip] in
-                clip?.removeFromSuperview()
-                self?.host.view.alpha = 1
-            }
-            unfolding = done
-            UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
-                clip.frame.size.height = new
-            } completion: { _ in done() }
-        }
-    }
-
     /// The list gives a cell its new height at once (see
     /// `LedgerAgentListCollectionView`), and the row lays out at once too;
-    /// what is under this piece in the row then slides from where it was,
-    /// with the fold's mask.
+    /// the piece unfolds and what is under it slides from where it was.
     private func resize(to value: CGFloat, animated: Bool = false) {
         let scale = window?.screen.scale ?? 3
         let value = ceil(value * scale) / scale
         let old = height.constant
-        let delta = value - old
-        guard abs(delta) > 0.5 else { return }
-        if animated { unfold(from: old, to: value) }
+        guard abs(value - old) > 0.5 else { return }
+        if animated {
+            unfolding?()
+            // What is on screen still shows it as it was.
+            let picture = value < old ? host.view.snapshotView(afterScreenUpdates: false) : nil
+            unfolding = LedgerAgentUnfold.run(self, content: host.view, from: old, to: value, picture: picture)
+        }
         height.constant = value
-        var view = superview
+        LedgerAgentUnfold.resized(self, by: value - old, animated: animated)
+    }
+}
+
+/// A piece of a reply changing its height in place: the list gives the cell
+/// its new height at once and the row lays out at once (see
+/// `LedgerAgentListCollectionView`); opened, the piece shows from the top
+/// down to its new height, closed, a picture of it as it was shrinks from
+/// the bottom up, and what is under it in the row slides from where it was.
+/// Over 0.2s, ease in and out. All in UIKit, so nothing animates the change
+/// twice.
+@MainActor
+enum LedgerAgentUnfold {
+    static let duration: TimeInterval = 0.2
+
+    /// Starts the piece's unfolding; the answer ends it at once.
+    static func run(_ view: UIView, content: UIView, from old: CGFloat, to new: CGFloat,
+                    picture: UIView?) -> () -> Void {
+        let width = view.bounds.width
+        if new > old {
+            let mask = UIView(frame: CGRect(x: -width, y: 0, width: width * 3, height: old))
+            mask.backgroundColor = .black
+            view.mask = mask
+            let done = { [weak view] in if view?.mask === mask { view?.mask = nil } }
+            UIView.animate(withDuration: duration, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+                mask.frame.size.height = new
+            } completion: { _ in done() }
+            return done
+        }
+        guard let picture else { return {} }
+        let clip = UIView(frame: CGRect(x: 0, y: 0, width: width, height: old))
+        clip.clipsToBounds = true
+        clip.isUserInteractionEnabled = false
+        picture.frame = CGRect(x: 0, y: 0, width: width, height: old)
+        clip.addSubview(picture)
+        view.addSubview(clip)
+        content.alpha = 0
+        let done = { [weak clip, weak content] in
+            clip?.removeFromSuperview()
+            content?.alpha = 1
+        }
+        UIView.animate(withDuration: duration, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            clip.frame.size.height = new
+        } completion: { _ in done() }
+        return done
+    }
+
+    /// The piece is `delta` taller: its cell measures itself again, and
+    /// what is under it in its answer slides there.
+    static func resized(_ piece: UIView, by delta: CGFloat, animated: Bool) {
+        var view = piece.superview
         var row: LedgerAgentAnswerRow?
         while let current = view, !(current is UICollectionViewCell) {
             if row == nil, let found = current as? LedgerAgentAnswerRow { row = found }
             view = current.superview
         }
-        // The cell measures itself again.
         (view as? UICollectionViewCell)?.contentView.invalidateIntrinsicContentSize()
-        if animated { row?.slide(below: self, by: delta) }
+        if animated { row?.slide(below: piece, by: delta) }
     }
+
+    static var animates: Bool { !UIAccessibility.isReduceMotionEnabled }
 }
 
 // MARK: - Text blocks

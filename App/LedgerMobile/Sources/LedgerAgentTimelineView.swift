@@ -19,30 +19,6 @@ extension EnvironmentValues {
     }
 }
 
-/// The steps behind an answer laid out as FlowDown does, nothing folded
-/// away: each run of reasoning and calls is a round under its own dim title
-/// (`思考了 3 秒 · 读取了账本 2 次`), with every thought written out and
-/// every call on a line of its own, and the text the model wrote between
-/// rounds stands between them. The answer itself is drawn after this by
-/// `LedgerAgentAnswer`.
-struct LedgerAgentStepTimeline: View {
-    let steps: [LedgerAgentStepRecord]
-    /// How long the turn ran; nil in saves from before it was kept.
-    var duration: TimeInterval? = nil
-    var onAsk: (String) -> Void = { _ in }
-
-    var body: some View {
-        ForEach(LedgerAgentRound.blocks(steps)) { block in
-            switch block {
-            case let .round(indices):
-                LedgerAgentRoundView(steps: steps, indices: indices)
-            case let .text(index):
-                LedgerAgentStreamingReply(text: steps[index].text, streaming: false, onAsk: onAsk)
-            }
-        }
-    }
-}
-
 /// The running turn as it streams in, in the same rounds a saved answer
 /// shows: the round under way has its title shimmer (`正在思考…`,
 /// `正在执行工具…`), each new step and block fades in, thoughts and the
@@ -697,7 +673,7 @@ struct LedgerAgentToolGroupRow: View {
         }
     }
 
-    private static func total(_ calls: [LedgerAgentToolCall]) -> String? {
+    static func total(_ calls: [LedgerAgentToolCall]) -> String? {
         let milliseconds = calls.compactMap(\.durationMs).reduce(0, +)
         guard milliseconds > 0 else { return nil }
         return LedgerAgentToolRow.duration(milliseconds: milliseconds)
@@ -844,7 +820,7 @@ struct LedgerAgentToolRow: View {
 
     /// What the call was about, on its line: the range, term or path, else
     /// the first line of its BQL.
-    private static func about(_ call: LedgerAgentToolCall) -> String? {
+    static func about(_ call: LedgerAgentToolCall) -> String? {
         if let detail = call.detail { return detail }
         guard let source = nonEmpty(call.source) else { return nil }
         return source.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
@@ -878,13 +854,13 @@ struct LedgerAgentToolRow: View {
 
     /// What came back: the error for a failed call, else the start of the
     /// result.
-    private static func result(_ call: LedgerAgentToolCall) -> (text: String, isError: Bool)? {
+    static func result(_ call: LedgerAgentToolCall) -> (text: String, isError: Bool)? {
         if call.isError, let error = nonEmpty(call.errorText) { return (text: error, isError: true) }
         guard let preview = nonEmpty(call.preview) else { return nil }
         return (text: preview, isError: false)
     }
 
-    private static func hasDetails(_ call: LedgerAgentToolCall) -> Bool {
+    static func hasDetails(_ call: LedgerAgentToolCall) -> Bool {
         call.source != nil || call.argumentsText != nil || nonEmpty(call.preview) != nil || nonEmpty(call.errorText) != nil
     }
 
@@ -899,14 +875,14 @@ struct LedgerAgentToolRow: View {
         return String(localized: "\(seconds) 秒")
     }
 
-    private static func accessibilityLabel(_ call: LedgerAgentToolCall, isRunning: Bool) -> String {
+    static func accessibilityLabel(_ call: LedgerAgentToolCall, isRunning: Bool) -> String {
         let state = isRunning ? String(localized: "进行中")
             : call.interrupted == true ? String(localized: "已停止")
             : call.isError ? String(localized: "失败") : String(localized: "完成")
         return [call.title, state, duration(call)].compactMap { $0 }.joined(separator: "，")
     }
 
-    private static func nonEmpty(_ text: String?) -> String? {
+    static func nonEmpty(_ text: String?) -> String? {
         guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
     }

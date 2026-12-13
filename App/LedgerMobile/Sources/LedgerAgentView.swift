@@ -1075,7 +1075,7 @@ struct LedgerAgentRowBuilder {
         }
         // Replies from older builds have only their tool calls.
         if !message.steps.isEmpty {
-            leaf("process", LedgerAgentStepTimeline(steps: message.steps, duration: message.duration, onAsk: { ask($0) }))
+            blocks.append(("process", .timeline(message.steps, onAsk: { ask($0) })))
         } else if !message.toolCalls.isEmpty {
             leaf("tools", LedgerAgentLegacyTools(toolCalls: message.toolCalls))
         }

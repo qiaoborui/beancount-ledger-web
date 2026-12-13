@@ -599,7 +599,15 @@ final class LedgerAgentSessions: ObservableObject {
                                                    preview: String(repeating: first ? "Expenses:Food 2310.00 CNY\n"
                                                        : "Expenses:Transport:Taxi 420.00 CNY\n", count: 12))),
                 ]
-            }
+            } + [
+                // A run of one call, merged on the rail, and a call that failed.
+                .init(kind: .thinking, text: "再按天核对一遍。", durationMs: 600),
+                .init(kind: .tool, call: .init(name: "bash", isError: false, callId: "g1", durationMs: 300, preview: "11-01 120.00")),
+                .init(kind: .tool, call: .init(name: "bash", isError: false, callId: "g2", durationMs: 280, preview: "11-02 86.50")),
+                .init(kind: .tool, call: .init(name: "bash", isError: false, callId: "g3", durationMs: 310, preview: "11-03 42.00")),
+                .init(kind: .tool, call: .init(name: "bash", isError: true, callId: "f1", durationMs: 90,
+                                               errorText: "bean-query: 查询语法错误，第 1 行")),
+            ]
         }
         let records = raw.split(separator: "|").enumerated().map { index, entry in
             let at = now.addingTimeInterval(-Double(index + 1) * 3600)

@@ -355,9 +355,10 @@ final class AgentChatLayoutUITests: XCTestCase {
         let process = app.buttons["ledger-agent-process"].firstMatch
 
         /// The reply starts under everything the reads show, close under it.
-        func checkReplyFollowsTheReads(_ name: String) {
+        func checkReplyFollowsTheReads(_ name: String, checks: Bool = true) {
             Thread.sleep(forTimeInterval: 1.2)
             shot(name)
+            guard checks else { return }
             // A long timeline pushes the reply off screen: only the pictures.
             guard (Int(ProcessInfo.processInfo.environment["TEST_AGENT_STEPS"] ?? "") ?? 2) <= 2 else { return }
             let above = app.descendants(matching: .any).allElementsBoundByIndex.filter { element in
@@ -382,6 +383,28 @@ final class AgentChatLayoutUITests: XCTestCase {
         checkReplyFollowsTheReads("t-04-tool-closed")
         process.tap()
         checkReplyFollowsTheReads("t-05-closed-again")
+
+        // The rest of the rail: a merged run, a failed call, the earlier
+        // steps, a folded thought.
+        process.tap()
+        checkReplyFollowsTheReads("t-06-open-again")
+        let group = app.buttons["ledger-agent-tool-group"].firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 5), app.debugDescription)
+        group.tap()
+        checkReplyFollowsTheReads("t-07-group-open", checks: false)
+        group.tap()
+        let failed = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "失败")).firstMatch
+        XCTAssertTrue(failed.waitForExistence(timeout: 5), app.debugDescription)
+        failed.tap()
+        checkReplyFollowsTheReads("t-08-failure-open", checks: false)
+        failed.tap()
+        let earlier = app.buttons["ledger-agent-earlier-steps"].firstMatch
+        XCTAssertTrue(earlier.waitForExistence(timeout: 5), app.debugDescription)
+        earlier.tap()
+        checkReplyFollowsTheReads("t-09-earlier", checks: false)
+        let thought = app.descendants(matching: .any)["ledger-agent-thinking"].firstMatch
+        thought.tap()
+        checkReplyFollowsTheReads("t-10-thought-open", checks: false)
     }
 
     func testAnswerBlocks() throws {
