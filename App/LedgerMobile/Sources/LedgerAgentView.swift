@@ -198,8 +198,9 @@ private struct LedgerAgentChatFeed: UIViewControllerRepresentable {
 
 // MARK: - The page, drawn by SwiftUI
 
-/// 账本助手's page as SwiftUI draws it inside `LedgerAgentChatController`:
-/// the glass bar, the conversation, the empty state and the floating dock.
+/// 账本助手's page as SwiftUI draws it inside `LedgerAgentChatController`,
+/// under the controller's bar: the conversation, the empty state and the
+/// floating dock.
 /// What it shows and does is the model's (`LedgerAgentChatModel`); sheets,
 /// pickers and alerts are the controller's.
 ///
@@ -209,8 +210,6 @@ private struct LedgerAgentChatFeed: UIViewControllerRepresentable {
 /// only way that draft reaches the ledger.
 struct LedgerAgentChatScreen: View {
     @ObservedObject var model: LedgerAgentChatModel
-    var isRoot: Bool
-    var onClose: (() -> Void)?
     @FocusState private var composerFocused: Bool
     /// The keyboard's own height and the bottom inset the page was given,
     /// read by the dock alone. Switching input methods can leave the inset
@@ -220,12 +219,6 @@ struct LedgerAgentChatScreen: View {
     @State private var keyboardInset = LedgerAgentKeyboardInset()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var fieldTouching = false
-
-    init(model: LedgerAgentChatModel, isRoot: Bool, onClose: (() -> Void)?) {
-        self.model = model
-        self.isRoot = isRoot
-        self.onClose = onClose
-    }
 
     private var conversation: LedgerAgentConversation { model.conversation }
     private var settings: LedgerAgentSettings { model.settings }
@@ -270,107 +263,6 @@ struct LedgerAgentChatScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottom in
             keyboardInset.page = bottom
         }
-        // No heading over a conversation: the bar is a row of round buttons,
-        // the way the assistant reads as a chat rather than a page. History
-        // sits on the left, 新对话 and model settings on the right.
-        .terminalPageChrome(String(localized: "账本助手"), isRoot: isRoot, showsSync: false,
-                            actions: AnyView(actions), showsTitle: false,
-                            leadingActions: settings.isReady ? AnyView(historyButton) : nil,
-                            centerTitle: settings.isReady
-                                ? AnyView(LedgerAgentBarTitle(text: model.conversationIsFresh
-                                    ? String(localized: "新对话") : sessions.title(of: conversation)))
-                                : nil)
-    }
-
-    // MARK: Bar
-
-    /// 40pt round glass control, 16pt from the screen edge, as a chat app's
-    /// floating top buttons are; before iOS 26 it is a sunken disc.
-    private func circleButton(_ systemImage: String, label: LocalizedStringKey, identifier: String,
-                              drawsGlass: Bool = true,
-                              action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage).font(.system(size: 17, weight: .medium))
-                .foregroundStyle(LedgerAgentPalette.ink)
-                .frame(width: 40, height: 40)
-                .background {
-                    if !LedgerGlass.isAvailable { Circle().fill(LedgerAgentPalette.sunken) }
-                }
-                .modifier(LedgerAgentCircleGlass(draws: drawsGlass))
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(identifier)
-    }
-
-    private var moreMenu: some View {
-        Menu {
-            // What is done to this conversation; 新对话 is its own button
-            // beside this menu.
-            if !model.conversationIsFresh {
-                Section {
-                    Button { model.retitle() } label: {
-                        Label(conversation.retitling ? "正在生成标题…" : "重新生成标题", systemImage: "arrow.clockwise")
-                    }
-                    .disabled(conversation.retitling || conversation.isRunning || conversation.answerCount == 0
-                              || !settings.hasKey || model.session.privacyShielded)
-                    .accessibilityIdentifier("ledger-agent-retitle")
-                    Button {
-                        model.present(.rename(.init(id: conversation.id, shown: sessions.title(of: conversation))))
-                    } label: {
-                        Label("重命名", systemImage: "pencil")
-                    }
-                    .accessibilityIdentifier("ledger-agent-rename")
-                }
-            }
-            Button { model.present(.settings(modelOnly: false)) } label: {
-                Label("助手设置", systemImage: "slider.horizontal.3")
-            }
-            .accessibilityIdentifier("ledger-agent-settings")
-        } label: {
-            Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium))
-                .foregroundStyle(LedgerAgentPalette.ink)
-                .frame(width: 40, height: 40)
-                .background {
-                    if !LedgerGlass.isAvailable { Circle().fill(LedgerAgentPalette.sunken) }
-                }
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-        }
-        .menuIndicator(.hidden)
-        .buttonStyle(.plain)
-        .accessibilityLabel("更多")
-        .accessibilityIdentifier("ledger-agent-more")
-    }
-
-    private var historyButton: some View {
-        circleButton("sidebar.left", label: "历史对话", identifier: "ledger-agent-history") {
-            model.drawer.open()
-        }
-    }
-
-    /// Two round buttons in the bar's one glass capsule once the conversation
-    /// has begun: 新对话, then a menu (···). An empty conversation shows only
-    /// the menu. The close button follows when the assistant is a sheet.
-    private var actions: some View {
-        HStack(spacing: 0) {
-            if !model.conversationIsFresh {
-                circleButton("square.and.pencil", label: "新对话", identifier: "ledger-agent-new",
-                             drawsGlass: false) {
-                    model.mascots.holdPlace()
-                    sessions.startNew()
-                }
-                .transition(.scale.combined(with: .opacity))
-            }
-            moreMenu
-            if let onClose {
-                circleButton("xmark", label: "关闭", identifier: "ledger-agent-close", drawsGlass: false,
-                             action: onClose)
-            }
-        }
-        .ledgerAnimation(LedgerMotion.pop, value: model.conversationIsFresh)
     }
 
     // MARK: Conversation
@@ -832,24 +724,6 @@ struct LedgerAgentChatScreen: View {
 
 // MARK: - Parts of the SwiftUI page
 
-/// The conversation's name, centred in the bar as FlowDown sets it: 17pt
-/// semibold in the label colour.
-private struct LedgerAgentBarTitle: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(LedgerAgentPalette.ink)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .contentTransition(.opacity)
-            .ledgerAnimation(LedgerMotion.swap, value: text)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("ledger-agent-title")
-    }
-}
-
 /// The conversation's list, worked out again only when what its rows show
 /// may have changed: the conversation, or the page state a row reads. The
 /// page redraws for every keystroke and focus change; the rows (each with
@@ -1072,15 +946,6 @@ private struct LedgerAgentKeyboardSlack: ViewModifier {
     }
 }
 
-/// Glass for a round bar control. The trailing cluster draws one capsule for
-/// its controls already, so a button inside it passes `false`.
-private struct LedgerAgentCircleGlass: ViewModifier {
-    var draws: Bool
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if draws { content.ledgerGlassControl() } else { content }
-    }
-}
 
 /// The composer's floating dock: glass on iOS 26, the sunken well the
 /// earlier system uses elsewhere. Its corner is half the one-row height, so

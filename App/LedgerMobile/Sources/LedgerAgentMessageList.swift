@@ -37,7 +37,11 @@ struct LedgerAgentRowToken: Equatable {
 @MainActor
 final class LedgerAgentListModel: ObservableObject {
     @Published fileprivate(set) var showsJump = false
-    fileprivate weak var list: LedgerAgentListView?
+    fileprivate weak var list: LedgerAgentListView? {
+        didSet { if list !== oldValue, let list { listChanged(list) } }
+    }
+    /// Told when another list view takes over (each conversation has its own).
+    var listChanged: (LedgerAgentListView) -> Void = { _ in }
 
     /// The list this model drives.
     func attach(_ list: LedgerAgentListView) { self.list = list }

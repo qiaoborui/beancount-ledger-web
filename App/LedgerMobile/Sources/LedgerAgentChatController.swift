@@ -8,9 +8,9 @@ import UIKit
 /// it, and puts over the page what the model asks for (sheets, pickers and
 /// alerts, `LedgerAgentPresentations`).
 ///
-/// The page itself is still drawn by SwiftUI (`LedgerAgentChatScreen`), in a
-/// hosting controller that fills this one; its parts move over to UIKit one
-/// at a time.
+/// The bar is UIKit's (`LedgerAgentBarView`). The rest of the page is still
+/// drawn by SwiftUI (`LedgerAgentChatScreen`), in a hosting controller under
+/// the bar that fills this one; its parts move over to UIKit one at a time.
 @MainActor
 final class LedgerAgentChatController: UIViewController {
     let model: LedgerAgentChatModel
@@ -36,6 +36,7 @@ final class LedgerAgentChatController: UIViewController {
     /// area is handed to it as padding, so a card moved by the drawer is not
     /// laid out again at every open and close.
     private let pageHost = UIHostingController(rootView: AnyView(EmptyView()))
+    private let bar = LedgerAgentBarView()
 
     // MARK: What the last render saw
 
@@ -80,7 +81,7 @@ final class LedgerAgentChatController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .clear
+        view.backgroundColor = LedgerAgentPalette.groundTopUI
         // On the UIKit view, which names only itself: set on the SwiftUI page
         // it replaced every control's own identifier inside it.
         view.accessibilityIdentifier = "ledger-agent"
@@ -97,6 +98,24 @@ final class LedgerAgentChatController: UIViewController {
             pageHost.view.topAnchor.constraint(equalTo: view.topAnchor),
             pageHost.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+
+        view.addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            bar.topAnchor.constraint(equalTo: view.topAnchor),
+        ])
+        bar.onBack = { [weak self] in self?.onBack?() }
+        bar.onHistory = { [weak self] in self?.model.drawer.open() }
+        bar.onNew = { [weak self] in
+            self?.model.mascots.holdPlace()
+            self?.model.sessions.startNew()
+        }
+        bar.onClose = { [weak self] in self?.onClose?() }
+        bar.menuItems = { [weak self] in self?.moreMenuItems() ?? [] }
+        // The list scrolls under the bar (the scroll-edge effect on iOS 26);
+        // each conversation brings a list of its own.
+        model.listModel.listChanged = { [weak self] list in self?.bar.attach(scrollView: list.scrollView) }
 
         model.present = { [weak self] in self?.show($0) }
         model.objectWillChange.sink { [weak self] _ in self?.scheduleRender() }.store(in: &bag)
@@ -146,8 +165,11 @@ final class LedgerAgentChatController: UIViewController {
     private func updatePage() {
         guard isViewLoaded, environmentSet else { return }
         let insets = pageInsets
-        let screen = LedgerAgentChatScreen(model: model, isRoot: isRoot, onClose: onClose)
-            .safeAreaPadding(EdgeInsets(top: insets.top, leading: insets.left,
+        bar.setTopInset(insets.top)
+        bar.setSideInsets(left: insets.left, right: insets.right)
+        // The page starts under the bar's row.
+        let screen = LedgerAgentChatScreen(model: model)
+            .safeAreaPadding(EdgeInsets(top: insets.top + LedgerAgentBarView.contentHeight, leading: insets.left,
                                         bottom: insets.bottom, trailing: insets.right))
         pageHost.rootView = host(screen)
     }
@@ -190,7 +212,41 @@ final class LedgerAgentChatController: UIViewController {
         let conversation = model.conversation
         followLedger()
         trackConversation(conversation)
+        let settings = model.settings
+        bar.apply(.init(showsBack: !isRoot && onBack != nil, showsHistory: settings.isReady,
+                        title: settings.isReady ? (model.conversationIsFresh ? String(localized: "新对话")
+                                                   : model.sessions.title(of: conversation)) : nil,
+                        showsNew: !model.conversationIsFresh, showsClose: onClose != nil))
         followEvents(conversation)
+    }
+
+    // MARK: The bar's menu
+
+    private func moreMenuItems() -> [UIMenuElement] {
+        let model = self.model
+        let conversation = model.conversation
+        var items: [UIMenuElement] = []
+        // What is done to this conversation; 新对话 is its own button beside
+        // this menu.
+        if !model.conversationIsFresh {
+            let blocked = conversation.retitling || conversation.isRunning || conversation.answerCount == 0
+                || !model.settings.hasKey || model.session.privacyShielded
+            let retitle = UIAction(title: conversation.retitling ? String(localized: "正在生成标题…") : String(localized: "重新生成标题"),
+                                   image: UIImage(systemName: "arrow.clockwise"),
+                                   attributes: blocked ? .disabled : []) { _ in model.retitle() }
+            retitle.accessibilityIdentifier = "ledger-agent-retitle"
+            let rename = UIAction(title: String(localized: "重命名"), image: UIImage(systemName: "pencil")) { _ in
+                model.present(.rename(.init(id: conversation.id, shown: model.sessions.title(of: conversation))))
+            }
+            rename.accessibilityIdentifier = "ledger-agent-rename"
+            items.append(UIMenu(options: .displayInline, children: [retitle, rename]))
+        }
+        let settings = UIAction(title: String(localized: "助手设置"), image: UIImage(systemName: "slider.horizontal.3")) { _ in
+            model.present(.settings(modelOnly: false))
+        }
+        settings.accessibilityIdentifier = "ledger-agent-settings"
+        items.append(settings)
+        return items
     }
 
     /// Whether a docked keyboard is up.
