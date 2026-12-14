@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var showingLanguagePicker = false
     @State private var appLanguage = LedgerAppLanguage.current()
     @State private var languageChangePending = false
+    @State private var replayingIntro = false
     var isRoot = true
 
     var body: some View {
@@ -200,6 +201,14 @@ struct SettingsView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             }
             Section {
+                Button { replayingIntro = true } label: {
+                    SettingsIconLabel(icon: "play.circle", title: String(localized: "重新观看介绍"),
+                                      detail: String(localized: "首次打开时的功能介绍"))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings-replay-intro")
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                .listRowBackground(BalancedPalette.sunken)
                 HStack(spacing: 12) {
                     SettingsIcon(name: "info.circle")
                     Text("版本").balancedFont(size: 16).foregroundStyle(BalancedPalette.ink)
@@ -222,6 +231,9 @@ struct SettingsView: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 .listRowBackground(BalancedPalette.sunken)
             }
+        }
+        .fullScreenCover(isPresented: $replayingIntro) {
+            LedgerIntroView { replayingIntro = false }
         }
         .confirmationDialog("自动锁定", isPresented: $showingLockIntervalPicker, titleVisibility: .visible) {
             ForEach(LedgerLockInterval.allCases) { interval in
