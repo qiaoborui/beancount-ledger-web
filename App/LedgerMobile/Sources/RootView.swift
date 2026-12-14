@@ -6,6 +6,9 @@ struct RootView: View {
     /// The privacy cover, when it lifts, hands over to a settled launch
     /// cover (`LedgerLaunchView(settled:)`).
     @State private var liftsPrivacyCover = false
+    /// The first-run introduction has been seen or skipped. It never shows
+    /// to UI test fixtures, which expect the setup conversation directly.
+    @AppStorage("LedgerIntroSeen") private var introSeen = false
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -46,7 +49,15 @@ struct RootView: View {
                         BalancedPalette.page.ignoresSafeArea()
                             .task { await session.refreshLocalLedgers() }
                     } else if session.localLedgers.isEmpty {
-                        LedgerSetupView()
+                        if showsIntro {
+                            LedgerIntroView {
+                                withLedgerAnimation(.smooth(duration: 0.5)) { introSeen = true }
+                            }
+                            .transition(.ledgerIntroBlur)
+                        } else {
+                            LedgerSetupView()
+                                .transition(.opacity)
+                        }
                     } else {
                         LedgerLibraryView()
                     }
@@ -287,6 +298,10 @@ struct RootView: View {
     /// cover's first-frame case, so it is the one that plays the entrance reveal.
     private var isStartupCover: Bool {
         session.isLocal && session.phase == .checking
+    }
+
+    private var showsIntro: Bool {
+        !introSeen && LedgerMotion.allowsAmbientMotion
     }
 
     /// The cover is on screen for the local ledger's load and whenever the

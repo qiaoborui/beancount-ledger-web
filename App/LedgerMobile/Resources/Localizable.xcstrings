@@ -377,15 +377,15 @@
     },
     "%@ / %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ / %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "%1$@ / %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
             "value" : "%1$@ / %2$@"
           }
         }
@@ -1323,16 +1323,16 @@
     },
     "%lld 个文件 · 共 %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld 个文件 · 共 %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld files · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld 个文件 · 共 %2$@"
           }
         }
       }
@@ -2101,12 +2101,52 @@
     "100%" : {
       "shouldTranslate" : false
     },
+    "10月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oct"
+          }
+        }
+      }
+    },
     "10月 – 12月" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Oct – Dec"
+          }
+        }
+      }
+    },
+    "11月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nov"
+          }
+        }
+      }
+    },
+    "12 月账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "December statement"
+          }
+        }
+      }
+    },
+    "12月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dec"
           }
         }
       }
@@ -2222,12 +2262,42 @@
         }
       }
     },
+    "7月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jul"
+          }
+        }
+      }
+    },
     "7月 – 9月" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jul – Sep"
+          }
+        }
+      }
+    },
+    "8月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aug"
+          }
+        }
+      }
+    },
+    "9月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sep"
           }
         }
       }
@@ -4632,6 +4702,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transport"
+          }
+        }
+      }
+    },
+    "交通 · 昨天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transport · Yesterday"
           }
         }
       }
@@ -10359,6 +10439,16 @@
         }
       }
     },
+    "告诉账本助手你花了什么，它替你写成一笔规范的账。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell the assistant what you spent, and it writes a proper entry for you."
+          }
+        }
+      }
+    },
     "周" : {
       "localizations" : {
         "en" : {
@@ -14527,6 +14617,16 @@
         }
       }
     },
+    "开始记账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        }
+      }
+    },
     "开户" : {
       "localizations" : {
         "en" : {
@@ -15453,6 +15553,16 @@
         }
       }
     },
+    "想同步时，接上你自己的 Git 仓库" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync through your own Git repository, when you want to"
+          }
+        }
+      }
+    },
     "想在账本中搜索什么？" : {
       "localizations" : {
         "en" : {
@@ -16197,6 +16307,16 @@
         }
       }
     },
+    "找到 %lld 条，待确认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld found, ready to review"
+          }
+        }
+      }
+    },
     "找到了购买记录，但没有通过 App Store 的验证。请检查设备的日期和时间是否自动设置，然后重试。" : {
       "localizations" : {
         "en" : {
@@ -16600,6 +16720,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "China Merchants Bank"
+          }
+        }
+      }
+    },
+    "招商银行 储蓄卡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CMB Debit Card"
           }
         }
       }
@@ -17355,6 +17485,26 @@
         }
       }
     },
+    "支付宝 余额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alipay Balance"
+          }
+        }
+      }
+    },
+    "支付宝、微信和银行账单，逐条确认后才写入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alipay, WeChat and bank statements, written only after you review each entry."
+          }
+        }
+      }
+    },
     "支付宝余额" : {
       "localizations" : {
         "en" : {
@@ -17700,6 +17850,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Income / refunds"
+          }
+        }
+      }
+    },
+    "收入 · 招行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income · CMB"
           }
         }
       }
@@ -21461,6 +21621,16 @@
         }
       }
     },
+    "本月支出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent this month"
+          }
+        }
+      }
+    },
     "本月日均 %@" : {
       "localizations" : {
         "en" : {
@@ -24201,6 +24371,16 @@
         }
       }
     },
+    "每月支出、分类和趋势，一页看完。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly spending, categories and trends on one page."
+          }
+        }
+      }
+    },
     "每月更多的内置模型额度（DeepSeek），不用填 Key" : {
       "localizations" : {
         "en" : {
@@ -24288,6 +24468,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "vs. same days last year"
+          }
+        }
+      }
+    },
+    "比均值少 %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%% below average"
           }
         }
       }
@@ -25250,6 +25440,16 @@
         }
       }
     },
+    "滴滴出行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DiDi"
+          }
+        }
+      }
+    },
     "演示" : {
       "localizations" : {
         "en" : {
@@ -25578,6 +25778,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Investment returns"
+          }
+        }
+      }
+    },
+    "瑞幸咖啡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luckin Coffee"
           }
         }
       }
@@ -25921,6 +26131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The same transactions were already imported. Check the existing records."
+          }
+        }
+      }
+    },
+    "看清钱去了哪" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See where it went"
           }
         }
       }
@@ -26586,6 +26806,22 @@
         }
       }
     },
+    "第 %lld 页，共 %lld 页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "第 %1$lld 页，共 %2$lld 页"
+          }
+        }
+      }
+    },
     "第 %lld/%lld 步 · %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -26924,6 +27160,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "~"
+          }
+        }
+      }
+    },
+    "纯文本 Beancount 存在本机，Face ID 解锁，同步由你决定。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plain-text Beancount on your device, unlocked with Face ID, synced only if you choose."
           }
         }
       }
@@ -28945,6 +29191,16 @@
         }
       }
     },
+    "说一句，就记好" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say it, and it’s recorded"
+          }
+        }
+      }
+    },
     "说明" : {
       "localizations" : {
         "en" : {
@@ -29786,6 +30042,16 @@
         }
       }
     },
+    "账单，一键导入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import statements in one tap"
+          }
+        }
+      }
+    },
     "账实一致，仅写入余额断言，不记任何调整分录。" : {
       "localizations" : {
         "en" : {
@@ -30307,6 +30573,16 @@
         }
       }
     },
+    "账本只在你手里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ledger stays yours"
+          }
+        }
+      }
+    },
     "账本只存放在这台设备上。确认之前，不会创建或写入任何文件。" : {
       "localizations" : {
         "en" : {
@@ -30584,6 +30860,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A ledger file changed during the backup"
+          }
+        }
+      }
+    },
+    "账本是本机上的 Beancount 纯文本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ledger is plain-text Beancount on this device"
           }
         }
       }
@@ -33401,6 +33687,16 @@
         }
       }
     },
+    "重新观看介绍" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay Introduction"
+          }
+        }
+      }
+    },
     "重新解析" : {
       "localizations" : {
         "en" : {
@@ -34194,6 +34490,16 @@
         }
       }
     },
+    "餐饮 · 支付宝" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dining · Alipay"
+          }
+        }
+      }
+    },
     "餐饮美食" : {
       "localizations" : {
         "en" : {
@@ -34210,6 +34516,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pie"
+          }
+        }
+      }
+    },
+    "首次打开时的功能介绍" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The tour shown on first launch"
           }
         }
       }
