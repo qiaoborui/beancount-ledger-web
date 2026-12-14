@@ -88,6 +88,10 @@ final class LedgerShellController: UIViewController {
     private var content: UIViewController?
     /// The width the icon bar's spacing was worked out for.
     private var barWidth: CGFloat = 0
+    /// The icon bar's tab shown ahead of the session (`makeIconTabs`), and
+    /// whether the session has been told.
+    private var pending: (tab: LedgerDestination, told: Bool)?
+    private var tellSession: DispatchWorkItem?
 
     init(session: LedgerSession, state: LedgerShellState) {
         self.session = session
@@ -110,6 +114,22 @@ final class LedgerShellController: UIViewController {
     }
 
     func show(_ layout: LedgerShellLayout, iconBar: LedgerIconTabBarModel?) {
+        var layout = layout
+        if let pending {
+            // A tab the bar chose and the session has not been told yet
+            // stays shown; the first layout after it is told is the
+            // session's own again.
+            if pending.told { self.pending = nil } else { layout.selection = pending.tab }
+        }
+        var iconBar = iconBar
+        if let perform = iconBar?.perform {
+            // A menu row selects its tab first; the session hears of the tab
+            // before the row's link, so the link has the last word.
+            iconBar?.perform = { [weak self] item in
+                self?.tellNow()
+                perform(item)
+            }
+        }
         self.iconBar = iconBar
         if state.iconBar != iconBar { state.iconBar = iconBar }
         if state.selection != layout.selection { state.selection = layout.selection }
@@ -151,11 +171,35 @@ final class LedgerShellController: UIViewController {
     private func makeIconTabs() -> UIViewController {
         let tabs = TabsController<LedgerDestination>()
         tabs.onSelect = { [weak self] destination in
-            guard let self, destination != layout?.selection else { return }
+            guard let self, var layout, destination != layout.selection else { return }
             LedgerFeedback.selection()
-            iconBar?.select(destination)
+            // The page changes here, in the same touch, and the session
+            // hears of it once the finger rests: a finger dragging the lens
+            // across the bar crosses a tab every few frames, and each
+            // `primaryDestinationID` change made every mounted page work
+            // its SwiftUI body out again under the finger.
+            layout.selection = destination
+            self.layout = layout
+            apply(layout)
+            pending = (destination, false)
+            tellSession?.cancel()
+            let tell = DispatchWorkItem { [weak self] in self?.tellPending() }
+            tellSession = tell
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: tell)
         }
         return tabs
+    }
+
+    private func tellNow() {
+        tellSession?.cancel()
+        tellSession = nil
+        if pending?.told == false { tellPending() }
+    }
+
+    private func tellPending() {
+        guard let tab = pending?.tab else { return }
+        pending = (tab, true)
+        iconBar?.select(tab)
     }
 
     private func makeSystemTabs() -> UIViewController {
