@@ -242,7 +242,8 @@ final class LedgerShellController: UIViewController {
     private func page(_ root: LedgerShellRoot, tab: LedgerDestination, sidebarToggle: Bool = false) -> UIViewController {
         let host = UIHostingController(rootView: LedgerShellPage(root: root, tab: tab, state: state, session: session,
                                                                  sidebarToggle: sidebarToggle))
-        host.view.backgroundColor = .clear
+        // The page's own ground, so a page not drawn yet is never see-through.
+        host.view.backgroundColor = .ledgerThemed(.page)
         return host
     }
 }

@@ -197,7 +197,15 @@ final class TabsController<Value: Hashable>: UIViewController {
         selected = index
         drawChrome()
         guard changed, tabs.viewControllers?.indices.contains(index) == true else { return }
-        crossfade { tabs.selectedIndex = index }
+        // A page shown for the first time is made now. It is laid out in
+        // this same frame, and cut to rather than dissolved: the snapshot
+        // fading over a page that had not drawn yet showed through it.
+        let first = slots[values[index]]?.content == nil
+        let change = { [tabs] in
+            tabs.selectedIndex = index
+            tabs.view.layoutIfNeeded()
+        }
+        if first { change() } else { crossfade(change) }
         followScrollView()
     }
 
