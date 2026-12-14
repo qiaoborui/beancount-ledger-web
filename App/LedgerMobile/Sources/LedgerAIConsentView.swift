@@ -18,17 +18,15 @@ struct LedgerAIConsentView: View {
             HStack(spacing: 8) {
                 Image(systemName: "hand.raised.fill").foregroundStyle(BalancedPalette.secondary)
                     .accessibilityHidden(true)
-                Text("开始前，确认一下数据去向").balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                Text(LedgerAIConsentCopy.title).balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink)
             }
-            Text("对话会发给 **\(settings.consentRecipient)** 来生成回答。")
+            Text({ () -> AttributedString in
+                let line = LedgerAIConsentCopy.recipientLine(settings.consentRecipient)
+                return (try? AttributedString(markdown: line)) ?? AttributedString(line)
+            }())
                 .balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
             VStack(alignment: .leading, spacing: 6) {
-                point("arrow.up.circle", String(localized: "发送：你的问题，助手为回答而查到的账本片段（金额、账户、交易），以及你附上的文件。"))
-                point("iphone", String(localized: "不发送：整本账本。账本只存放在这台设备上，助手按需查询。"))
-                point("key", settings.usesBuiltinService
-                      ? String(localized: "转发服务只记录用量，不保存对话内容。")
-                      : String(localized: "使用你自己的 API Key，费用和数据处理遵循该服务的条款。"))
-                point("arrow.uturn.backward", String(localized: "可以随时在 助手设置 → 数据授权 里撤回。"))
+                ForEach(LedgerAIConsentCopy.points(builtin: settings.usesBuiltinService), id: \.symbol) { point($0.symbol, $0.text) }
             }
             Link("隐私政策", destination: LedgerAIConsentView.privacyURL)
                 .balancedFont(size: 13)
@@ -58,6 +56,27 @@ struct LedgerAIConsentView: View {
             Text(text).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+/// What the consent says, shared by the SwiftUI card (AI 开账) and the
+/// assistant's UIKit page (`LedgerAgentConsentPage`), so the two never differ.
+enum LedgerAIConsentCopy {
+    static var title: String { String(localized: "开始前，确认一下数据去向") }
+
+    /// Markdown: the recipient in bold.
+    static func recipientLine(_ recipient: String) -> String {
+        String(localized: "对话会发给 **\(recipient)** 来生成回答。")
+    }
+
+    static func points(builtin: Bool) -> [(symbol: String, text: String)] {
+        [
+            ("arrow.up.circle", String(localized: "发送：你的问题，助手为回答而查到的账本片段（金额、账户、交易），以及你附上的文件。")),
+            ("iphone", String(localized: "不发送：整本账本。账本只存放在这台设备上，助手按需查询。")),
+            ("key", builtin
+                ? String(localized: "转发服务只记录用量，不保存对话内容。")
+                : String(localized: "使用你自己的 API Key，费用和数据处理遵循该服务的条款。")),
+            ("arrow.uturn.backward", String(localized: "可以随时在 助手设置 → 数据授权 里撤回。")),
+        ]
     }
 }
 #endif

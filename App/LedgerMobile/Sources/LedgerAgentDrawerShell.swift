@@ -38,73 +38,38 @@ final class LedgerAgentPageCardChrome {
 /// (faster than 400pt/s) goes the way it was thrown, otherwise the drawer
 /// opens past halfway, and a spring (half a second, damping 0.9) carries
 /// the rest. A tap on the card closes it. A finger can catch it mid-flight.
-struct LedgerAgentDrawerShell<Page: View, Drawer: View>: UIViewControllerRepresentable {
+struct LedgerAgentDrawerShell: UIViewControllerRepresentable {
     let state: LedgerAgentDrawerState
     /// A drag to the right opens the drawer: a root page, nothing pushed.
     var edgeOpens: Bool
-    /// What the drawer's content is built from besides the number of times
-    /// it closed; the drawer is drawn again only when this changes.
-    var drawerKey: AnyHashable = 0
-    /// Face ID has just unlocked the ledger and its sheet is still going
-    /// away: the scene stays inactive for about a second more, and SwiftUI
-    /// redacts privacy-sensitive content while it is, but the ledger is
-    /// already shown (`LedgerSession.authenticationRevealsInactiveScene`).
-    var revealsWhileInactive = false
-    @ViewBuilder var page: () -> Page
-    /// The drawer's content, given how many times it has gone all the way in.
-    var drawer: (Int) -> Drawer
-    /// Read here so a change of either updates the controller.
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.redactionReasons) private var redactionReasons
-    #if DEBUG && targetEnvironment(simulator)
-    @ObservedObject private var testRedaction = LedgerAgentTestLaunchRedaction.shared
-    #endif
+    /// The page, a controller of UIKit's own (`LedgerAgentChatController`).
+    let page: UIViewController
+    /// The drawer's content (`LedgerAgentHistoryController`).
+    let drawer: UIViewController & LedgerAgentDrawerContent
 
     func makeUIViewController(context: Context) -> LedgerAgentDrawerController {
         let controller = LedgerAgentDrawerController()
+        controller.setPageController(page)
+        controller.setDrawerController(drawer)
         state.controller = controller
         return controller
     }
 
     func updateUIViewController(_ controller: LedgerAgentDrawerController, context: Context) {
         state.controller = controller
-        // The drawer's hosting controller starts an environment of its own:
-        // hand it this one, with everything the app put in it.
-        var environment = context.environment
-        #if DEBUG && targetEnvironment(simulator)
-        if testRedaction.held { environment.redactionReasons.insert(.privacy) }
-        #endif
-        controller.pushes = environment.horizontalSizeClass != .regular
-        controller.reduceMotion = environment.accessibilityReduceMotion
+        controller.pushes = context.environment.horizontalSizeClass != .regular
+        controller.reduceMotion = context.environment.accessibilityReduceMotion
         controller.edgeOpens = edgeOpens
-        // The page takes the environment from the tab host it sits in, as
-        // every tab's page does (`Tabs.Root`). Copied in whole here
-        // (`\.self`), it left a page opened by a cold launch out of the
-        // accessibility tree while it was drawn (IOS-75).
-        controller.setPage(AnyView(page()
-            // The page's own glass bar, in every width: the system bar of
-            // the stack around this controller cannot move with the card.
-            .environment(\.ledgerChromeDrawsOwnBar, true)))
-        // Built while the app was not in front (locked, behind Face ID or
-        // the launch cover), the drawer is drawn privacy-redacted; how it
-        // looks is part of what it is drawn from, so it is drawn again once
-        // the app is in front.
-        let look = LedgerAgentDrawerLook(active: scenePhase == .active, redaction: environment.redactionReasons.rawValue)
-        controller.revealsWhileInactive = revealsWhileInactive
-        controller.updateDrawer(key: drawerKey, look: look) { closings, redaction in
-            // Redacted as the drawer's own hosting controller is, not as this
-            // copy says. SwiftUI draws privacy-sensitive content twice, as it
-            // is and redacted, and can update this view from the redacted
-            // pass with the app in front: the copy then carried `.privacy`,
-            // both of the drawer's drawings were redacted, and a drawer
-            // opened then (often right after a cold launch) was a skeleton,
-            // every row a grey block.
-            AnyView(drawer(closings).environment(\.redactionReasons, redaction).environment(\.self, environment))
-        }
+        // The page is UIKit's: it takes the environment its SwiftUI leaves are
+        // drawn in from the page's entry, not from here, and the safe area from
+        // this controller (`applyPageSafeArea`).
+        controller.setPageController(page)
+        controller.setDrawerController(drawer)
     }
 
     static func dismantleUIViewController(_ controller: LedgerAgentDrawerController, coordinator: ()) {
         controller.cancelMotion()
+        controller.releasePage()
         LedgerAgentPageCardChrome.shared.restore()
     }
 }
@@ -180,60 +145,6 @@ final class LedgerAgentDrawerState: ObservableObject {
     }
 }
 
-/// Whether the app was in front, and what SwiftUI redacted, when the
-/// drawer's content was handed its environment.
-struct LedgerAgentDrawerLook: Equatable {
-    var active: Bool
-    var redaction: Int
-}
-
-/// What the drawer's hosting controller shows. Its content is redrawn when
-/// the drawer has closed (to put a search away), its key changed or, with
-/// it closed, the app came to the front; never for an open or a close.
-@MainActor
-private final class LedgerAgentDrawerFeed: ObservableObject {
-    var make: (Int, RedactionReasons) -> AnyView = { _, _ in AnyView(EmptyView()) }
-    var key: AnyHashable?
-    @Published var closings = 0
-    @Published var insets = EdgeInsets()
-    /// See `LedgerAgentDrawerShell.revealsWhileInactive`. Published, so an
-    /// open drawer is drawn again as the reveal starts and ends.
-    @Published var revealsWhileInactive = false
-}
-
-private struct LedgerAgentDrawerHostView: View {
-    @ObservedObject var feed: LedgerAgentDrawerFeed
-    /// This hosting controller's own: SwiftUI's, for each of its drawings.
-    @Environment(\.redactionReasons) private var redaction
-
-    var body: some View {
-        feed.make(feed.closings, LedgerAgentDrawerController.drawerRedaction(redaction, revealsWhileInactive: feed.revealsWhileInactive))
-            .safeAreaPadding(feed.insets)
-    }
-}
-
-#if DEBUG && targetEnvironment(simulator)
-/// `LEDGER_TEST_LAUNCH_REDACTION=<seconds>`: the environment the drawer is
-/// handed carries `.privacy` for that long after the page first shows, as
-/// SwiftUI can hand it with the app in front, so a UI test opens the drawer
-/// while it does.
-@MainActor
-final class LedgerAgentTestLaunchRedaction: ObservableObject {
-    static let shared = LedgerAgentTestLaunchRedaction()
-    @Published private(set) var held: Bool
-
-    private init() {
-        let hold = ProcessInfo.processInfo.environment["LEDGER_TEST_LAUNCH_REDACTION"].flatMap(TimeInterval.init)
-        held = hold != nil
-        guard let hold else { return }
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(hold))
-            self?.held = false
-        }
-    }
-}
-#endif
-
 private struct LedgerChromeDrawsOwnBarKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -257,18 +168,6 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         didSet { updatePan() }
     }
     private(set) var isOpen = false
-    var revealsWhileInactive: Bool {
-        get { drawerFeed.revealsWhileInactive }
-        set { if drawerFeed.revealsWhileInactive != newValue { drawerFeed.revealsWhileInactive = newValue } }
-    }
-
-    /// What the drawer is redacted for, from its hosting controller's own
-    /// redaction. A drawer opened right after a cold launch, with Face ID
-    /// passed and its sheet still going away, was otherwise a skeleton,
-    /// every row a grey block, until the scene turned active.
-    nonisolated static func drawerRedaction(_ host: RedactionReasons, revealsWhileInactive: Bool) -> RedactionReasons {
-        revealsWhileInactive ? host.subtracting(.privacy) : host
-    }
 
     /// How much of the page stays on screen, the gap between it and the
     /// drawer, and how far the drawer slides in.
@@ -283,8 +182,15 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     static let drawerDimLight: CGFloat = 0.25
     static let drawerDimDark: CGFloat = 0.5
 
+    /// A SwiftUI page, drawn by this hosting controller.
     private let pageHost = UIHostingController(rootView: AnyView(EmptyView()))
-    private var drawerHost: UIHostingController<AnyView>?
+    /// What the card shows: `pageHost`, or a controller of UIKit's own.
+    private lazy var pageViewController: UIViewController = pageHost
+    private var pendingPage: UIViewController?
+    /// The drawer's content, and whether its view is in place yet.
+    private var drawerContent: (UIViewController & LedgerAgentDrawerContent)?
+    private var drawerLoaded = false
+    private var drawerView: UIView? { drawerLoaded ? drawerContent?.view : nil }
     private var pageContent = AnyView(EmptyView())
     /// The safe area the page and the drawer are laid out in: this view's,
     /// never their own. UIKit works out a view's safe area from where its
@@ -312,12 +218,8 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     /// drawer is out (regular), in points.
     private var offset: CGFloat = 0
     private var animator: UIViewPropertyAnimator?
-    private var closings = 0
-    private let drawerFeed = LedgerAgentDrawerFeed()
     private var preloaded = false
-    /// The look the drawer was last drawn with, and the newest one handed in.
-    private var drawnLook: LedgerAgentDrawerLook?
-    private var latestLook: LedgerAgentDrawerLook?
+    private var drawerInsets: UIEdgeInsets?
     private var dragBase: CGFloat = 0
     private var touchDown: CGPoint?
     private var lastSize: CGSize = .zero
@@ -342,11 +244,10 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         view.addSubview(card)
         card.addSubview(clip)
 
-        addChild(pageHost)
         pageHost.safeAreaRegions = .keyboard
         pageHost.view.backgroundColor = .clear
-        clip.addSubview(pageHost.view)
-        pageHost.didMove(toParent: self)
+        install(pendingPage ?? pageHost)
+        pendingPage = nil
 
         veil.backgroundColor = .black
         veil.alpha = 0
@@ -394,15 +295,10 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         return 0.8
     }
 
-    /// Builds the drawer ahead of the first open, only with the app in front:
-    /// built behind the lock or in the background it would be drawn redacted.
-    /// It is tried again when the app comes to the front (`updateDrawer`).
+    /// Builds the drawer ahead of the first open. It hides the names of
+    /// conversations itself while the app is not in front, so it may be
+    /// built behind the lock too.
     private func preloadDrawer() {
-        guard drawerHost == nil else { return }
-        guard view.window?.windowScene?.activationState == .foregroundActive else {
-            Self.logger.notice("drawer preload skipped: app not in front")
-            return
-        }
         loadDrawer()
     }
 
@@ -420,7 +316,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         cancelMotion()
         // Frames are set with the transforms off; they go back on below.
         card.transform = .identity
-        drawerHost?.view.transform = .identity
+        drawerView?.transform = .identity
         veil.removeFromSuperview()
         let bounds = view.bounds
         ground.frame = bounds
@@ -428,7 +324,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         card.bounds = CGRect(origin: .zero, size: bounds.size)
         card.center = CGPoint(x: bounds.midX, y: bounds.midY)
         clip.frame = card.bounds
-        pageHost.view.frame = clip.bounds
+        pageViewController.view.frame = clip.bounds
         if pushes {
             clip.addSubview(veil)
             veil.frame = clip.bounds
@@ -436,8 +332,9 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
             view.insertSubview(veil, aboveSubview: card)
             veil.frame = bounds
         }
-        if let drawer = drawerHost?.view {
+        if let drawer = drawerView {
             drawer.frame = drawerFrame
+            applyDrawerInsets()
             drawer.backgroundColor = drawerBackground
             if pushes { view.insertSubview(drawer, belowSubview: drawerDim) } else { view.addSubview(drawer) }
         }
@@ -448,7 +345,58 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
 
     // MARK: Content
 
+    private func install(_ page: UIViewController) {
+        pageViewController = page
+        addChild(page)
+        clip.addSubview(page.view)
+        page.view.frame = clip.bounds
+        page.didMove(toParent: self)
+        applyPageSafeArea()
+    }
+
+    private func uninstall(_ page: UIViewController) {
+        page.willMove(toParent: nil)
+        page.view.removeFromSuperview()
+        page.removeFromParent()
+    }
+
+    /// Shows a page drawn by a controller of UIKit's own. It is laid out in
+    /// this controller's safe area, never its own: UIKit works out a moved
+    /// view's safe area from where its frame lies, which would lay the page out
+    /// again at every open and close.
+    func setPageController(_ page: UIViewController) {
+        guard isViewLoaded else {
+            pendingPage = page
+            return
+        }
+        guard pageViewController !== page else { return }
+        uninstall(pageViewController)
+        install(page)
+        settleVisibility()
+    }
+
+    /// The page goes with its owner: it may be shown by another shell next.
+    func releasePage() {
+        guard isViewLoaded, pageViewController !== pageHost else { return }
+        uninstall(pageViewController)
+        install(pageHost)
+    }
+
+    /// The safe area the page is given: this view's. A SwiftUI page gets it as
+    /// padding; a controller of UIKit's own as the area it lays out in.
+    private func applyPageSafeArea() {
+        if let chat = pageViewController as? LedgerAgentChatController {
+            chat.safeAreaOverride = view.safeAreaInsets
+        } else {
+            pageHost.rootView = AnyView(pageContent.safeAreaPadding(Self.edgeInsets(view.safeAreaInsets)))
+        }
+    }
+
     func setPage(_ page: AnyView) {
+        if pageViewController !== pageHost, isViewLoaded {
+            uninstall(pageViewController)
+            install(pageHost)
+        }
         pageContent = page
         pageHost.rootView = AnyView(page.safeAreaPadding(Self.edgeInsets(view.safeAreaInsets)))
         // The page's accessibility follows the page being installed, not
@@ -456,31 +404,15 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         settleVisibility()
     }
 
-    /// The drawer's content for the next time it is drawn, and whether
-    /// that is now: when `key` changed, or when `look` changed with the
-    /// drawer all the way in. A drawer that is out keeps what it shows (a
-    /// search being typed in it) and is drawn again when it closes.
-    func updateDrawer(key: AnyHashable, look: LedgerAgentDrawerLook, make: @escaping (Int, RedactionReasons) -> AnyView) {
-        drawerFeed.make = make
-        let cameToFront = look.active && latestLook?.active == false
-        latestLook = look
-        if drawerFeed.key != key {
-            drawerFeed.key = key
-            redrawDrawer()
-        } else if drawerHost != nil, look != drawnLook {
-            if isClosed {
-                Self.logger.notice("drawer redrawn: active \(look.active, privacy: .public), redaction \(look.redaction, privacy: .public)")
-                redrawDrawer()
-            } else {
-                Self.logger.notice("drawer redraw waits for it to close")
-            }
+    /// The drawer's content, put in place the first time the drawer is built.
+    func setDrawerController(_ drawer: UIViewController & LedgerAgentDrawerContent) {
+        guard drawerContent !== drawer else { return }
+        if drawerLoaded, let old = drawerContent {
+            uninstall(old)
+            drawerLoaded = false
         }
-        if cameToFront, preloaded, drawerHost == nil { schedulePreload() }
-    }
-
-    private func redrawDrawer() {
-        drawnLook = latestLook
-        drawerFeed.objectWillChange.send()
+        drawerContent = drawer
+        if preloaded || isOpen { loadDrawer() }
     }
 
     private var isClosed: Bool { !isOpen && offset == 0 && animator == nil }
@@ -488,14 +420,21 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     private func applySafeArea() {
         guard appliedSafeArea != view.safeAreaInsets else { return }
         appliedSafeArea = view.safeAreaInsets
-        setPage(pageContent)
-        // The bar's row is the page's. Pushed aside, the drawer runs to the
-        // screen's safe area — given the page's as well it left the bar's row
-        // bare under its list; sliding over the page, the bar still lies over
-        // it, so the drawer clears it.
+        applyPageSafeArea()
+        applyDrawerInsets()
+    }
+
+    /// The bar's row is the page's. Pushed aside, the drawer runs to the
+    /// screen's safe area — given the page's as well it left the bar's row
+    /// bare under its list; sliding over the page, the bar still lies over
+    /// it, so the drawer clears it.
+    private func applyDrawerInsets() {
+        guard drawerLoaded, let drawerContent else { return }
         var insets = pushes ? screenSafeArea : view.safeAreaInsets
         insets.right = 0
-        drawerFeed.insets = Self.edgeInsets(insets)
+        guard insets != drawerInsets else { return }
+        drawerInsets = insets
+        drawerContent.drawerInsetsChanged(insets)
     }
 
     private static func edgeInsets(_ insets: UIEdgeInsets) -> EdgeInsets {
@@ -507,18 +446,17 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     /// building it on the first open, and drawing it again each time it
     /// came back from hidden, were the hitches at the start of an open.
     private func loadDrawer() {
-        guard drawerHost == nil else { return }
-        let host = UIHostingController(rootView: AnyView(LedgerAgentDrawerHostView(feed: drawerFeed)))
-        host.safeAreaRegions = .keyboard
-        host.view.backgroundColor = drawerBackground
-        addChild(host)
-        if pushes { view.insertSubview(host.view, belowSubview: drawerDim) } else { view.addSubview(host.view) }
-        host.view.frame = drawerFrame
-        host.didMove(toParent: self)
-        drawerHost = host
-        drawnLook = latestLook
-        let look = latestLook
-        Self.logger.notice("drawer built: active \(look?.active ?? false, privacy: .public), redaction \(look?.redaction ?? 0, privacy: .public)")
+        guard !drawerLoaded, isViewLoaded, let drawer = drawerContent else { return }
+        drawerLoaded = true
+        drawerInsets = nil
+        addChild(drawer)
+        drawer.view.backgroundColor = drawerBackground
+        if pushes { view.insertSubview(drawer.view, belowSubview: drawerDim) } else { view.addSubview(drawer.view) }
+        drawer.view.frame = drawerFrame
+        drawer.didMove(toParent: self)
+        applyDrawerInsets()
+        Self.logger.notice("drawer built")
+        settleVisibility()
         apply()
     }
 
@@ -579,7 +517,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         if pushes {
             card.transform = CGAffineTransform(translationX: offset, y: 0)
             card.layer.shadowRadius = 12
-            drawerHost?.view.transform = CGAffineTransform(translationX: (shown - 1) * Self.parallax, y: 0)
+            drawerView?.transform = CGAffineTransform(translationX: (shown - 1) * Self.parallax, y: 0)
             let dim = traitCollection.userInterfaceStyle == .dark ? Self.drawerDimDark : Self.drawerDimLight
             drawerDim.alpha = dim * (1 - shown)
             // Clear but there: a view under 1% opacity takes no touches.
@@ -587,7 +525,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
             veil.alpha = 1
         } else {
             card.transform = .identity
-            drawerHost?.view.transform = CGAffineTransform(translationX: offset - drawerWidth, y: 0)
+            drawerView?.transform = CGAffineTransform(translationX: offset - drawerWidth, y: 0)
             let strength: CGFloat = traitCollection.userInterfaceStyle == .dark ? 0.45 : 0.2
             veil.backgroundColor = .black
             veil.alpha = strength * min(1, max(0, progress))
@@ -626,9 +564,12 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         setCorners(out)
         drawerDim.isHidden = ground.isHidden
         veil.isHidden = !isOpen
-        pageHost.view.accessibilityElementsHidden = isOpen
-        drawerHost?.view.accessibilityElementsHidden = !isOpen
-        drawerHost?.view.accessibilityViewIsModal = isOpen
+        pageViewController.view.accessibilityElementsHidden = isOpen
+        drawerView?.accessibilityElementsHidden = !isOpen
+        // Open, VoiceOver and UI tests reach the drawer and the strip of the
+        // page that closes it, nothing else. Named outright: a modal drawer
+        // also hid that strip, its sibling, when the drawer was built late.
+        view.accessibilityElements = isOpen ? [drawerView, veil].compactMap { $0 } : nil
     }
 
     // MARK: Opening and closing
@@ -669,7 +610,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         if pushes {
             guard let shown = card.layer.presentation()?.affineTransform() else { return }
             offset = shown.tx
-        } else if let shown = drawerHost?.view.layer.presentation()?.affineTransform() {
+        } else if let shown = drawerView?.layer.presentation()?.affineTransform() {
             offset = shown.tx + drawerWidth
         }
     }
@@ -711,14 +652,8 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     private func finished() {
         settleVisibility()
         updatePan()
-        if !isOpen {
-            // Out of sight now: a search in it is put away.
-            closings += 1
-            // Drawn again with the newest environment, a look that waited
-            // for the close among it.
-            drawnLook = latestLook
-            drawerFeed.closings = closings
-        }
+        // Out of sight now: a search in it is put away.
+        if !isOpen { drawerContent?.drawerClosed() }
     }
 
     @objc private func tapped() {

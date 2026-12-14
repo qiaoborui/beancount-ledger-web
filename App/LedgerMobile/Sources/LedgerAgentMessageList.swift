@@ -3,18 +3,44 @@ import SwiftUI
 import UIKit
 
 /// One row of the conversation: a question, an answer, the running turn, a
-/// card under them. The row is drawn by SwiftUI inside a UIKit cell, and
-/// drawn again only when its `token` changes; a keystroke, the keyboard or
-/// another row changing leaves it alone.
+/// card under them. A row is drawn by SwiftUI inside a UIKit cell, or by a
+/// UIKit view of its own (`LedgerAgentSizedRow`), and drawn again only when
+/// its `token` changes; a keystroke, the keyboard or another row changing
+/// leaves it alone.
 struct LedgerAgentListRow {
+    /// A row drawn by UIKit: makes its view, and shows the row in a view,
+    /// answering false when the view is of another kind. A view that is a
+    /// `LedgerAgentSizedRow` gives its own height; any other is sized by Auto
+    /// Layout.
+    struct Native {
+        let make: @MainActor () -> UIView
+        let update: @MainActor (UIView, LedgerAgentRowContext) -> Bool
+    }
+
+    enum Body {
+        case swiftUI(AnyView)
+        case native(Native)
+    }
+
     let id: String
     let token: LedgerAgentRowToken
-    let content: AnyView
+    let body: Body
 
     init<Token: Equatable, Content: View>(id: String, token: Token, @ViewBuilder content: () -> Content) {
         self.id = id
         self.token = LedgerAgentRowToken(token)
-        self.content = AnyView(content())
+        body = .swiftUI(AnyView(content()))
+    }
+
+    init<Token: Equatable, Row: UIView>(id: String, token: Token, make: @escaping @MainActor () -> Row,
+                                        update: @escaping @MainActor (Row, LedgerAgentRowContext) -> Void) {
+        self.id = id
+        self.token = LedgerAgentRowToken(token)
+        body = .native(Native(make: { make() }, update: { view, context in
+            guard let row = view as? Row else { return false }
+            update(row, context)
+            return true
+        }))
     }
 }
 
@@ -39,6 +65,9 @@ final class LedgerAgentListModel: ObservableObject {
     @Published fileprivate(set) var showsJump = false
     fileprivate weak var list: LedgerAgentListView?
 
+    /// The list this model drives.
+    func attach(_ list: LedgerAgentListView) { self.list = list }
+
     /// Follows the conversation again and goes to its end.
     func jumpToBottom() { list?.jump() }
 
@@ -46,45 +75,22 @@ final class LedgerAgentListModel: ObservableObject {
     /// question just sent).
     func follow(force: Bool = false) { list?.follow(force: force) }
 
-    /// The reader is reading back: new content no longer moves the list.
-    func pause() { list?.following = false }
+    /// The reader is reading back: new content no longer moves the list,
+    /// and a row the reader opened or closed grows or shrinks where it is.
+    func pause() { list?.hold() }
 }
 
 /// The conversation as a UIKit list, the way FlowDown's `MessageListView`
 /// is one: cells keep their measured heights, only changed rows are drawn
 /// again, and following the reply is a matter of the scroll view's offset
 /// after each layout, not of SwiftUI scrolling to an anchor.
-struct LedgerAgentMessageList: UIViewRepresentable {
-    var rows: [LedgerAgentListRow]
-    /// The bar and the composer (and the keyboard) over the list.
-    var insets: EdgeInsets
-    /// A turn is running; the jump button stays away while it is followed.
-    var running: Bool
-    let model: LedgerAgentListModel
-    var onTap: () -> Void = {}
-
-    func makeUIView(context: Context) -> LedgerAgentListView {
-        let view = LedgerAgentListView()
-        view.model = model
-        model.list = view
-        return view
-    }
-
-    func updateUIView(_ view: LedgerAgentListView, context: Context) {
-        model.list = view
-        view.onTap = onTap
-        view.running = running
-        view.apply(rows: rows, environment: context.environment, pause: model)
-        view.setInsets(UIEdgeInsets(top: insets.top, left: 0, bottom: insets.bottom, right: 0),
-                       animated: context.transaction.animation != nil)
-    }
-}
-
 @MainActor
 final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureRecognizerDelegate {
     /// Within this many points of the end still counts as at it.
     static let slack: CGFloat = 24
     static let spacing: CGFloat = 22
+    /// Marks the view of a row drawn by UIKit in its cell.
+    static let nativeTag = 0x1ed6e7
 
     weak var model: LedgerAgentListModel?
     var onTap: () -> Void = {}
@@ -98,13 +104,20 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     }
 
     private let collection: LedgerAgentListCollectionView
+    /// The scroll view under the page's bar.
+    var scrollView: UIScrollView { collection }
     private var source: UICollectionViewDiffableDataSource<Int, String>!
     private var rows: [String: LedgerAgentListRow] = [:]
     private var order: [String] = []
-    private var environment = EnvironmentValues()
+    /// Puts a row in the page's SwiftUI environment.
+    private var host: (AnyView) -> AnyView = { $0 }
+    /// Opens a link in a reply drawn by UIKit.
+    var openLink: (URL) -> Void = { _ in }
     private var pause: LedgerAgentFollowPause?
     private var insets = UIEdgeInsets.zero
     private var readerScrolling = false
+    /// The offset kept while a row the reader opened takes its new height.
+    private var held: (offset: CGFloat, until: CFTimeInterval)?
 
     override init(frame: CGRect) {
         let layout = UICollectionViewCompositionalLayout { _, _ in
@@ -132,7 +145,7 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
         collection.didLayout = { [weak self] in self?.laidOut() }
         addSubview(collection)
 
-        let registration = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
+        let registration = UICollectionView.CellRegistration<LedgerAgentListCell, String> { [weak self] cell, _, id in
             self?.configure(cell, id: id)
         }
         source = UICollectionViewDiffableDataSource(collectionView: collection) { view, path, id in
@@ -154,8 +167,11 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
 
     // MARK: Rows
 
-    func apply(rows newRows: [LedgerAgentListRow], environment: EnvironmentValues, pause: LedgerAgentListModel) {
-        self.environment = environment
+    /// `host` puts a row in the page's environment. It hands over only the
+    /// values the rows read: copying the whole environment (`\.self`) left
+    /// them out of the accessibility tree (IOS-75).
+    func apply(rows newRows: [LedgerAgentListRow], host: @escaping (AnyView) -> AnyView, pause: LedgerAgentListModel) {
+        self.host = host
         if self.pause == nil {
             self.pause = LedgerAgentFollowPause { [weak pause] in pause?.pause() }
         }
@@ -185,19 +201,69 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
 
     private func configure(_ cell: UICollectionViewCell, id: String) {
         guard let row = rows[id] else { return }
-        cell.contentConfiguration = UIHostingConfiguration {
-            row.content
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // A reused cell is another row: its state starts afresh
-                // rather than carrying the last row's (a group left open).
-                .id(id)
-                // Opening a tool group or reasoning block is reading back:
-                // the rows it shows stay where they were tapped.
-                .environment(\.ledgerAgentFollowPause, pause)
-                .environment(\.self, environment)
-        }
-        .margins(.all, 0)
         cell.backgroundConfiguration = .clear()
+        switch row.body {
+        case let .swiftUI(content):
+            cell.contentView.subviews.first { $0.tag == Self.nativeTag }?.removeFromSuperview()
+            let host = self.host
+            cell.contentConfiguration = UIHostingConfiguration {
+                host(AnyView(content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // A reused cell is another row: its state starts afresh
+                    // rather than carrying the last row's (a group left open).
+                    .id(id)
+                    // Opening a tool group or reasoning block is reading back:
+                    // the rows it shows stay where they were tapped.
+                    .environment(\.ledgerAgentFollowPause, pause)))
+            }
+            .margins(.all, 0)
+        case let .native(native):
+            if cell.contentConfiguration != nil { cell.contentConfiguration = nil }
+            let pause = self.pause
+            let context = LedgerAgentRowContext(host: host, pause: pause, openLink: { [weak self] in self?.openLink($0) })
+            let shownView = cell.contentView.subviews.first { $0.tag == Self.nativeTag }
+            let width = cell.contentView.bounds.width
+            let before = shownView.map { Self.height(of: $0, width: width) }
+            if let shownView, native.update(shownView, context) {
+                // Taller or shorter now: the list measures the cell again. A
+                // row sized by Auto Layout too: a card whose content arrives
+                // later (a write read from its commit) grows inside it.
+                if before != Self.height(of: shownView, width: width) {
+                    shownView.setNeedsLayout()
+                    cell.contentView.invalidateIntrinsicContentSize()
+                }
+            } else {
+                shownView?.removeFromSuperview()
+                let view = native.make()
+                view.tag = Self.nativeTag
+                cell.contentView.addSubview(view)
+                if view is LedgerAgentSizedRow {
+                    view.frame = cell.contentView.bounds
+                    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                } else {
+                    view.translatesAutoresizingMaskIntoConstraints = false
+                    let bottom = cell.contentView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+                    bottom.priority = .init(999)
+                    NSLayoutConstraint.activate([
+                        view.topAnchor.constraint(equalTo: cell.contentView.topAnchor),
+                        view.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor),
+                        cell.contentView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                        bottom,
+                    ])
+                }
+                _ = native.update(view, context)
+                cell.contentView.invalidateIntrinsicContentSize()
+            }
+        }
+    }
+
+    /// The height a native row takes at `width`: its own answer, or what
+    /// Auto Layout makes of it.
+    private static func height(of view: UIView, width: CGFloat) -> CGFloat {
+        if let sized = view as? LedgerAgentSizedRow { return sized.height(for: width) }
+        return view.systemLayoutSizeFitting(CGSize(width: width, height: 0),
+                                            withHorizontalFittingPriority: .required,
+                                            verticalFittingPriority: .fittingSizeLevel).height
     }
 
     // MARK: Insets
@@ -252,6 +318,20 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     /// the offset, which would otherwise leave the space it took blank until
     /// the reader dragged.
     private func laidOut() {
+        // A row whose top is above the screen grew: the collection view
+        // moves the list by as much, to keep what is below in place, which
+        // pushed the card the reader opened up off the screen. Put it back.
+        if let held, !readerScrolling {
+            if CACurrentMediaTime() < held.until {
+                let target = min(held.offset, endOffset)
+                if abs(collection.contentOffset.y - target) > 0.5 {
+                    collection.setContentOffset(CGPoint(x: 0, y: target), animated: false)
+                }
+                updateJump()
+                return
+            }
+            self.held = nil
+        }
         if following && !readerScrolling {
             scrollToEnd()
         } else if !readerScrolling, collection.contentOffset.y > endOffset + 0.5 {
@@ -260,14 +340,25 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
         updateJump()
     }
 
+    /// The reader opened or closed something in a row: the list stays where
+    /// it is while the row takes its new height, and no longer follows.
+    func hold() {
+        following = false
+        held = (collection.contentOffset.y, CACurrentMediaTime() + 0.6)
+    }
+
     func follow(force: Bool) {
-        if force { following = true }
+        if force {
+            held = nil
+            following = true
+        }
         guard following else { return }
         collection.layoutIfNeeded()
         scrollToEnd(animated: true)
     }
 
     func jump() {
+        held = nil
         following = true
         // A list still coasting stops where it is told; an animated scroll
         // would be fought by it.
@@ -289,6 +380,7 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         readerScrolling = true
+        held = nil
         following = false
         LedgerMotionProbe.shared.begin("list-scroll")
     }

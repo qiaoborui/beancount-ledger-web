@@ -376,6 +376,9 @@ final class LedgerAgentSessions: ObservableObject {
             let records = await Self.decodeOffMain(await storage.load())
             guard let self, self.ledgerID == id else { return }
             self.merge(records)
+            #if DEBUG && targetEnvironment(simulator)
+            if records.isEmpty { await self.seedTestHistory(storage) }
+            #endif
             let keep = Set(records.map(\.id) + [self.current.id, self.background?.id].compactMap { $0 })
             await storage.sweepAttachments(keep)
         }
@@ -422,6 +425,9 @@ final class LedgerAgentSessions: ObservableObject {
                 guard let record = saved.first(where: { $0.id == id }) else { return }
                 let reopened = LedgerAgentConversation(restoring: record)
                 show(reopened)
+                #if DEBUG && targetEnvironment(simulator)
+                if let kind = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_PENDING"] { reopened.showTestPending(kind) }
+                #endif
                 // A transcript dropped with an unwritten change no longer
                 // matches the ledger the model will read; the visible history
                 // is enough.
@@ -568,6 +574,132 @@ final class LedgerAgentSessions: ObservableObject {
         saved[index] = record
         saved.sort(by: LedgerAgentSavedConversation.newerFirst)
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// `LEDGER_TEST_AGENT_HISTORY=<question>|<question>|…`: an empty history
+    /// starts with these conversations, newest first, each a question and an
+    /// invented answer, for UI tests of the history drawer and the rows (a
+    /// stand-in key cannot get an answer, and a question without one is not
+    /// kept). `<question>>a.png,b.csv` sends the question with those files;
+    /// a leading `!` leaves a change unwritten in it.
+    /// `LEDGER_TEST_AGENT_ANSWER` is the answer each of them gets.
+    private func seedTestHistory(_ storage: Storage) async {
+        guard let raw = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_HISTORY"] else { return }
+        let now = Date()
+        let answer = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_ANSWER"] ?? "测试回答。"
+        // `LEDGER_TEST_AGENT_STEPS=n` gives each answer the reads behind it:
+        // reasoning, then a tool call with a long result, n times over (as
+        // long answers from earlier builds have, 30 to 50 calls).
+        let rounds = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_STEPS"].flatMap { Int($0) }
+        let steps: [LedgerAgentStepRecord]? = rounds.map { rounds in
+            (0..<rounds).flatMap { round -> [LedgerAgentStepRecord] in
+                let first = round.isMultiple(of: 2)
+                return [
+                    .init(kind: .thinking, text: first ? "用户问上个月花了多少，先按分类汇总十一月的支出。" : "再看一下交通里的打车和地铁。",
+                          durationMs: first ? 1200 : 800),
+                    .init(kind: .tool, call: .init(name: "bash", isError: false, callId: "t\(round)",
+                                                   durationMs: first ? 1800 : 116,
+                                                   preview: String(repeating: first ? "Expenses:Food 2310.00 CNY\n"
+                                                       : "Expenses:Transport:Taxi 420.00 CNY\n", count: 12))),
+                ]
+            } + [
+                // A run of one call, merged on the rail, and a call that failed.
+                .init(kind: .thinking, text: "再按天核对一遍。", durationMs: 600),
+                .init(kind: .tool, call: .init(name: "bash", isError: false, callId: "g1", durationMs: 300, preview: "11-01 120.00")),
+                .init(kind: .tool, call: .init(name: "bash", isError: false, callId: "g2", durationMs: 280, preview: "11-02 86.50")),
+                .init(kind: .tool, call: .init(name: "bash", isError: false, callId: "g3", durationMs: 310, preview: "11-03 42.00")),
+                .init(kind: .tool, call: .init(name: "bash", isError: true, callId: "f1", durationMs: 90,
+                                               errorText: "bean-query: 查询语法错误，第 1 行")),
+            ]
+        }
+        // `LEDGER_TEST_AGENT_RECAP` gives each a second question and answer
+        // (enough for a recap) and, unless empty, a recap of these points,
+        // one a line; a leading `~` makes it older than the last answer.
+        let recap = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_RECAP"]
+        let records = raw.split(separator: "|").enumerated().map { index, entry in
+            let at = now.addingTimeInterval(-Double(index + 1) * 3600)
+            let unwritten = entry.hasPrefix("!")
+            let parts = entry.dropFirst(unwritten ? 1 : 0).split(separator: ">", maxSplits: 1).map(String.init)
+            let files = parts.count > 1 ? parts[1].split(separator: ",").map(String.init) : nil
+            var messages: [LedgerAgentSavedConversation.Message] = [
+                .init(role: LedgerAgentMessage.Role.user.rawValue, text: parts[0], attachments: files),
+                .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: answer, duration: steps == nil ? nil : 16.6,
+                      steps: steps),
+            ]
+            if let extras = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_EXTRAS"] {
+                Self.decorateTestAnswer(&messages[1], with: Set(extras.split(separator: ",").map(String.init)), at: at)
+            }
+            if recap != nil {
+                messages += [.init(role: LedgerAgentMessage.Role.user.rawValue, text: "按分类列一下"),
+                             .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: "餐饮 ¥2,310.00，交通 ¥640.00，购物 ¥1,880.00。")]
+            }
+            var record = LedgerAgentSavedConversation(
+                id: UUID(), createdAt: at, updatedAt: at, messages: messages,
+                unwrittenChange: unwritten, activeAt: at)
+            if let recap, !recap.isEmpty {
+                let stale = recap.hasPrefix("~")
+                record.recap = LedgerAgentRecap(text: String(recap.dropFirst(stale ? 1 : 0)).replacingOccurrences(of: "\\n", with: "\n"),
+                                                messageCount: messages.count - (stale ? 2 : 0), createdAt: at)
+            }
+            return record
+        }
+        merge(records)
+        for record in records {
+            guard let data = try? Self.encoder.encode(record) else { continue }
+            try? await storage.save(record.id, data)
+        }
+    }
+    #endif
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// `LEDGER_TEST_AGENT_EXTRAS`, comma-separated, adds to the seeded answer
+    /// what an answer can carry beyond its text, all invented: `write` (six
+    /// transactions written, folded behind a button), `write2` (two, listed),
+    /// `undone` (the write undone), `settings` or `settings-undone`, `ask` or
+    /// `ask-multi`, `memory`, `tools` (only tool calls, as older builds saved)
+    /// and `draft` (a Beancount block to check and write).
+    private static func decorateTestAnswer(_ message: inout LedgerAgentSavedConversation.Message, with extras: Set<String>,
+                                           at: Date) {
+        var text = message.text
+        if extras.contains("draft") {
+            text += "\n\n```beancount\n2026-11-05 * \"地铁\" \"\"\n  Expenses:Transport:Metro  6.00 CNY\n  Assets:Cash\n```"
+        }
+        let entries: [(String, String, String, String)] = [
+            ("2026-11-01", "超市", "Expenses:Shopping", "86.50"), ("2026-11-02", "午饭", "Expenses:Food", "32.00"),
+            ("2026-11-03", "地铁", "Expenses:Transport", "6.00"), ("2026-11-04", "咖啡", "Expenses:Food", "28.00"),
+            ("2026-11-05", "工资", "Income:Salary", "-12000.00"), ("2026-11-06", "电影", "Expenses:Fun", "45.00"),
+        ]
+        func ledger(_ rows: ArraySlice<(String, String, String, String)>) -> String {
+            rows.map { "\($0.0) * \"\($0.1)\" \"\"\n  \($0.2)  \($0.3) CNY\n  Assets:Cash\n" }.joined(separator: "\n")
+        }
+        var write: LedgerAgentWriteRecord?
+        if extras.contains("write") || extras.contains("write2") {
+            let count = extras.contains("write2") ? 2 : 6
+            let summary = LedgerAgentChangeSummary.summarize([
+                .init(path: "2026/11.bean", before: ledger(entries[0..<0]), after: ledger(entries[0..<count])),
+            ])
+            write = LedgerAgentWriteRecord(parent: UUID(), revision: UUID(), files: ["2026/11.bean"], writtenAt: at,
+                                           undoneAt: extras.contains("undone") ? at : nil, summary: summary)
+        }
+        var settings: LedgerAgentAppSettingsChange?
+        if extras.contains("settings") || extras.contains("settings-undone") {
+            settings = .init(sections: [.overview, .reminders],
+                             previous: LedgerAgentAppSettings.load(defaults: UserDefaults(), valuationCurrency: "CNY"),
+                             undoneAt: extras.contains("settings-undone") ? at : nil)
+        }
+        let ask: LedgerAgentAsk? = extras.contains("ask") ? .init(question: "记到哪个账户？", options: ["现金", "招商银行信用卡", "微信零钱"])
+            : extras.contains("ask-multi") ? .init(question: "要看哪些分类？", options: ["餐饮", "交通", "购物"], multiple: true) : nil
+        let tools: [LedgerAgentToolCall] = extras.contains("tools") ? [
+            .init(name: "bash", isError: false, preview: "Expenses:Food 2310.00 CNY"),
+            .init(name: "bash", isError: true, errorText: "bean-query: 查询语法错误"),
+        ] : []
+        message = .init(id: message.id, role: message.role, text: text,
+                        toolCalls: tools.isEmpty ? message.toolCalls : tools, duration: message.duration,
+                        attachments: message.attachments, memory: extras.contains("memory") ? true : nil, ask: ask, write: write,
+                        steps: tools.isEmpty ? message.steps : nil, stopped: message.stopped, usage: message.usage,
+                        compacted: message.compacted, outsideTranscript: message.outsideTranscript, settings: settings)
+    }
+    #endif
 
     private func merge(_ records: [LedgerAgentSavedConversation]) {
         var byID = Dictionary(saved.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

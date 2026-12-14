@@ -3730,3 +3730,28 @@ enum LedgerAgentChecker {
     }
     #endif
 }
+
+#if DEBUG && targetEnvironment(simulator)
+extension LedgerAgentConversation {
+    /// For UI tests of the change card (`LEDGER_TEST_AGENT_PENDING`): an
+    /// invented change waiting to be written (`ready`, one file with `ready1`),
+    /// one that failed validation (`invalid`), or one that conflicts
+    /// (`conflict`).
+    func showTestPending(_ kind: String) {
+        let before = (1...10).map { "2026-11-0\($0 % 9 + 1) * \"餐饮\" \"午饭\"\n  Expenses:Food  \(20 + $0).00 CNY\n  Assets:Cash\n" }
+            .joined() + "2026-11-03 * \"超市\" \"日用品\"\n  Expenses:Shopping  86.50 CNY\n  Assets:Cash\n"
+        let after = before.replacingOccurrences(of: "86.50", with: "68.50")
+            + "2026-11-05 * \"地铁\" \"\"\n  Expenses:Transport:Metro  6.00 CNY\n  Assets:Cash\n"
+        let bills = LedgerAgentFileDiff(path: "2026/11.bean", before: Data(before.utf8), after: Data(after.utf8))
+        let accounts = LedgerAgentFileDiff(path: "accounts.bean", before: nil,
+                                           after: Data("2026-01-01 open Expenses:Transport:Metro CNY\n".utf8))
+        switch kind {
+        case "ready1": pending = .init(review: .init(id: UUID(), files: [bills]), status: .ready)
+        case "invalid": pending = .init(review: nil, status: .invalid("2026/11.bean 第 14 行：账户 Expenses:Transport:Metro 没有开户。"))
+        case "conflict": pending = .init(review: nil, status: .conflict(["2026/11.bean"]))
+        default: pending = .init(review: .init(id: UUID(), files: [bills, accounts]), status: .ready,
+                                 holdReason: "这次改动新开了账户，需要你确认。")
+        }
+    }
+}
+#endif

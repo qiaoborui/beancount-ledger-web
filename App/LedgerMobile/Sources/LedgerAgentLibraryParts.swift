@@ -1,9 +1,10 @@
 #if os(iOS)
 import SwiftUI
 
-// Shared pieces of the 技能 and 记忆 pages: a quiet note on a `sunken` well,
-// a gauge, a leading symbol tile and the hairline between rows. Both pages
-// read as rows on the page canvas, never a card per row.
+// Pieces of the 技能 page: a quiet note on a `sunken` well, a leading
+// symbol tile and the hairline between rows. The page reads as rows on the
+// page canvas, never a card per row. The 记忆 page draws the same in UIKit
+// (`LedgerSettingsKit`).
 
 /// What a page is for, in a line or two, on a `sunken` well.
 struct LedgerAgentNote: View {
@@ -27,25 +28,6 @@ struct LedgerAgentNote: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-}
-
-/// A 3pt bar for how much of a limit is used; it turns `expense` near the end.
-struct LedgerAgentGauge: View {
-    let fraction: Double
-
-    var body: some View {
-        let value = min(max(fraction, 0), 1)
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(BalancedPalette.rule)
-                Capsule()
-                    .fill(value > 0.9 ? BalancedPalette.expense : BalancedPalette.ink)
-                    .frame(width: max(value > 0 ? 3 : 0, proxy.size.width * value))
-            }
-        }
-        .frame(height: 3)
-        .accessibilityHidden(true)
     }
 }
 

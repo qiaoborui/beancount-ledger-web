@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -10,12 +11,12 @@ import UIKit
 // the greeting. It only stands at the start of rows that are there anyway, so
 // no reply keeps a column for it and older replies use the full width.
 //
-// The places it stands (`LedgerAgentMascotSlot`) are in the conversation's
-// UIKit list and in the empty state, which do not share a SwiftUI parent, so
-// the jump between them is drawn by a layer over the whole page
-// (`LedgerAgentMascotFlightLayer`). Each place carries a UIKit anchor that
-// the layer reads on every frame of the jump, so a list that scrolls to the
-// new question while 豆豆 is in the air is still landed on.
+// The places it stands (`LedgerAgentMascotSlotView`) are in the
+// conversation's list and in the empty state, so the jump between them is
+// drawn by a layer over the whole page (`LedgerAgentMascotFlightView`). Each
+// place is its own anchor, which the layer reads on every frame of the jump,
+// so a list that scrolls to the new question while 豆豆 is in the air is
+// still landed on.
 //
 // Design: docs/design/ios-balanced/agent-mascot-dock.html (A · 侧边头像),
 // moved from a column of its own to the start of existing rows.
@@ -238,33 +239,377 @@ struct LedgerAgentMascotFlightPose: Equatable {
     }
 }
 
-/// The layer over the conversation page that draws 豆豆 between places.
-struct LedgerAgentMascotFlightLayer: View {
-    @ObservedObject var dock: LedgerAgentMascotDock
 
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            LedgerAgentMascotStage(dock: dock)
-            if let flight = dock.flight, let start = flight.start, let from = flight.from {
-                TimelineView(.animation) { timeline in
-                    if let pose = pose(flight, from: from, at: timeline.date.timeIntervalSince(start)) {
-                        LedgerMascotView(state: flight.state, size: Self.drawn)
-                            .scaleEffect(x: pose.scaleX, y: pose.scaleY)
-                            .rotationEffect(.degrees(pose.lean))
-                            .opacity(pose.opacity)
-                            .position(pose.center)
-                    }
-                }
+// MARK: - 豆豆, drawn by UIKit
+
+/// 豆豆 alive in a UIKit view: it breathes, blinks and plays its state's loop
+/// (`LedgerMascotPose.at`), drawn by the same Core Graphics drawing as
+/// SwiftUI's `LedgerMascotView`. Below 30pt it takes the small detail. The
+/// clock runs at 30 fps while it is on screen and the app is active; with
+/// 减弱动态效果 on it stands still.
+@MainActor
+final class LedgerMascotUIView: UIView {
+    var state: LedgerMascotState = .idle {
+        didSet {
+            guard state != oldValue else { return }
+            let now = CACurrentMediaTime()
+            blend = (LedgerMascotPose.at(now - since, state: oldValue), now)
+            since = now
+            setNeedsDisplay()
+        }
+    }
+    /// What its eyes follow; they ease there over a third of a second.
+    var attention: LedgerMascotAttention = .none {
+        didSet {
+            guard attention != oldValue else { return }
+            let now = CACurrentMediaTime()
+            gaze = (currentGaze(at: now, to: oldValue), now)
+        }
+    }
+    /// When something last nudged it: a small hop and a swing of the sprout.
+    var nudge: Date?
+
+    private var since = CACurrentMediaTime()
+    private var blend: (from: LedgerMascotPose, start: CFTimeInterval)?
+    private var gaze: (from: CGPoint, start: CFTimeInterval) = (.zero, 0)
+    private var link: CADisplayLink?
+    private var observers: [NSObjectProtocol] = []
+
+    private static let blendDuration: CFTimeInterval = 0.25
+    private static let gazeDuration: CFTimeInterval = 0.3
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        backgroundColor = .clear
+        contentMode = .redraw
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LedgerMascotUIView, _) in view.setNeedsDisplay() }
+        let center = NotificationCenter.default
+        for name in [UIApplication.didBecomeActiveNotification, UIApplication.willResignActiveNotification,
+                     UIAccessibility.reduceMotionStatusDidChangeNotification] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateClock() }
+            })
+        }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    deinit {
+        MainActor.assumeIsolated {
+            link?.invalidate()
+            for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateClock()
+        setNeedsDisplay()
+    }
+
+    private var moving: Bool { !UIAccessibility.isReduceMotionEnabled }
+
+    private func updateClock() {
+        let runs = window != nil && moving && UIApplication.shared.applicationState == .active
+        if runs, link == nil {
+            let link = CADisplayLink(target: LedgerMascotClock(self), selector: #selector(LedgerMascotClock.fire))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        } else if !runs, let link {
+            link.invalidate()
+            self.link = nil
+            setNeedsDisplay()
+        }
+    }
+
+    @objc func tick() { setNeedsDisplay() }
+
+    override func draw(_ rect: CGRect) {
+        guard let cg = UIGraphicsGetCurrentContext() else { return }
+        var environment = EnvironmentValues()
+        let dark = traitCollection.userInterfaceStyle == .dark
+        environment.colorScheme = dark ? .dark : .light
+        let size = min(bounds.width, bounds.height)
+        LedgerMascotDrawing(state: state, palette: dark ? .dark : .light, small: size < 30,
+                            pose: moving ? pose(at: CACurrentMediaTime()) : .rest)
+            .draw(in: cg, size: bounds.size, environment: environment)
+    }
+
+    private func pose(at now: CFTimeInterval) -> LedgerMascotPose {
+        var pose = LedgerMascotPose.at(now - since, state: state)
+        if let blend {
+            let k = CGFloat((now - blend.start) / Self.blendDuration)
+            if k < 1 { pose = blend.from.blended(to: pose, k) } else { self.blend = nil }
+        }
+        let look = currentGaze(at: now, to: attention)
+        pose.look = CGPoint(x: pose.look.x + look.x, y: pose.look.y + look.y)
+        if let nudge { pose = pose.nudged(Date().timeIntervalSince(nudge)) }
+        return pose
+    }
+
+    /// The eyes' own offset for the attention: eased from where they were.
+    private func currentGaze(at now: CFTimeInterval, to attention: LedgerMascotAttention) -> CGPoint {
+        let k = min(max(CGFloat((now - gaze.start) / Self.gazeDuration), 0), 1)
+        let e = k * k * (3 - 2 * k)
+        let to = attention.look
+        return CGPoint(x: gaze.from.x + (to.x - gaze.from.x) * e, y: gaze.from.y + (to.y - gaze.from.y) * e)
+    }
+}
+
+/// A display link's target that does not keep its view alive.
+private final class LedgerMascotClock: NSObject {
+    private weak var mascot: LedgerMascotUIView?
+    private weak var flight: LedgerAgentMascotFlightView?
+    init(_ mascot: LedgerMascotUIView) { self.mascot = mascot }
+    init(_ flight: LedgerAgentMascotFlightView) { self.flight = flight }
+    @MainActor @objc func fire() {
+        mascot?.tick()
+        flight?.tick()
+    }
+}
+
+// MARK: - Places
+
+/// A place 豆豆 can stand: empty, or 豆豆 when it stands here and is not in
+/// the air. It keeps its size either way, so the row never moves under it,
+/// and it is the place's anchor, which the jump reads its frame from.
+@MainActor
+final class LedgerAgentMascotSlotView: UIControl {
+    private let dock: LedgerAgentMascotDock
+    private(set) var place: LedgerAgentMascotPlace
+    let character = LedgerMascotUIView()
+    private let side: CGFloat
+    private var watch: AnyCancellable?
+    /// A tap on 豆豆: it squashes under the finger and springs back.
+    var onTap: (() -> Void)? {
+        didSet { isUserInteractionEnabled = onTap != nil }
+    }
+
+    init(dock: LedgerAgentMascotDock, place: LedgerAgentMascotPlace, size: CGFloat = LedgerAgentMascotPlace.avatar) {
+        self.dock = dock
+        self.place = place
+        side = size
+        super.init(frame: CGRect(x: 0, y: 0, width: size, height: size))
+        backgroundColor = .clear
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
+        character.frame = bounds
+        character.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(character)
+        watch = dock.$home.combineLatest(dock.$flight).sink { [weak self] home, flight in
+            guard let self else { return }
+            self.character.isHidden = !(home == self.place && flight == nil)
+        }
+        addAction(UIAction { [weak self] _ in self?.onTap?() }, for: .touchUpInside)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override var intrinsicContentSize: CGSize { CGSize(width: side, height: side) }
+
+    /// Moves the place: the anchor is handed over.
+    func move(to place: LedgerAgentMascotPlace) {
+        guard place != self.place else { return }
+        if window != nil { dock.detach(self, as: self.place) }
+        self.place = place
+        character.isHidden = !(dock.home == place && dock.flight == nil)
+        if window != nil { dock.attach(self, as: place) }
+    }
+
+    override func willMove(toWindow newWindow: UIWindow?) {
+        super.willMove(toWindow: newWindow)
+        if newWindow == nil { dock.detach(self, as: place) }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { dock.attach(self, as: place) }
+    }
+
+    // Pressed, 豆豆 squashes about its feet; let go, it springs back past its
+    // height once. A control's touch, so a list that scrolls from under the
+    // finger still scrolls.
+    override var isHighlighted: Bool {
+        didSet {
+            guard isHighlighted != oldValue, !UIAccessibility.isReduceMotionEnabled else { return }
+            let squash = isHighlighted
+            let h = bounds.height
+            let transform = squash
+                ? CGAffineTransform(translationX: 0, y: h / 2 * (1 - 0.88)).scaledBy(x: 1.08, y: 0.88) : .identity
+            if squash {
+                UIView.animate(withDuration: 0.18, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
+                               options: [.allowUserInteraction, .beginFromCurrentState]) { self.character.transform = transform }
+            } else {
+                UIView.animate(withDuration: 0.38, delay: 0, usingSpringWithDamping: 0.66, initialSpringVelocity: 0,
+                               options: [.allowUserInteraction, .beginFromCurrentState]) { self.character.transform = transform }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
+}
+
+/// A soft glow behind 豆豆 while the assistant is at work: it breathes over
+/// 2.4 s, off the beat of the sprout's 1.6 s rock so the two never look
+/// locked together. Still under Reduce Motion and in UI test runs.
+@MainActor
+final class LedgerAgentThinkingHaloView: UIView {
+    private let glow = CAGradientLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        glow.type = .radial
+        glow.startPoint = CGPoint(x: 0.5, y: 0.5)
+        glow.endPoint = CGPoint(x: 1, y: 1)
+        let accent = UIColor(red: 65 / 255, green: 190 / 255, blue: 171 / 255, alpha: 1)
+        // The brightest the breath gets; the layer's opacity takes it down.
+        glow.colors = [accent.withAlphaComponent(0.20).cgColor, accent.withAlphaComponent(0).cgColor]
+        layer.addSublayer(glow)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        glow.frame = bounds
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        glow.removeAllAnimations()
+        let moving = window != nil && !UIAccessibility.isReduceMotionEnabled && LedgerMotion.allowsAmbientMotion
+        // Half a breath: (0.10 + 0.10 × 0.5) of 0.20, at 0.96 of its size.
+        glow.opacity = 0.75
+        glow.setAffineTransform(CGAffineTransform(scaleX: 0.96, y: 0.96))
+        guard moving else { return }
+        let opacity = CABasicAnimation(keyPath: "opacity")
+        opacity.fromValue = 0.5
+        opacity.toValue = 1
+        let scale = CABasicAnimation(keyPath: "transform.scale")
+        scale.fromValue = 0.92
+        scale.toValue = 1
+        let breath = CAAnimationGroup()
+        breath.animations = [opacity, scale]
+        breath.duration = 1.2
+        breath.autoreverses = true
+        breath.repeatCount = .infinity
+        breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        // In phase with the clock, as SwiftUI's was.
+        breath.beginTime = CACurrentMediaTime() - CACurrentMediaTime().truncatingRemainder(dividingBy: 2.4)
+        glow.add(breath, forKey: "breath")
+    }
+}
+
+/// 豆豆 at the start of the latest reply's actions: one hop and a flower when
+/// it shows, then it waits. A tap cheers again.
+@MainActor
+final class LedgerAgentAnswerMascotView: UIView {
+    private let slot: LedgerAgentMascotSlotView
+    private var settle: DispatchWorkItem?
+
+    init(dock: LedgerAgentMascotDock, id: UUID) {
+        slot = LedgerAgentMascotSlotView(dock: dock, place: .answer(id))
+        super.init(frame: CGRect(x: 0, y: 0, width: LedgerAgentMascotPlace.avatar, height: LedgerAgentMascotPlace.avatar))
+        backgroundColor = .clear
+        slot.frame = bounds
+        slot.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(slot)
+        slot.character.state = .success
+        slot.onTap = { [weak self] in
+            guard let self, self.slot.character.state != .success else { return }
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            self.cheer()
+        }
+        waitThenIdle()
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    private func cheer() {
+        slot.character.state = .success
+        waitThenIdle()
+    }
+
+    private func waitThenIdle() {
+        settle?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.slot.character.state = .idle }
+        settle = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8, execute: work)
+    }
+}
+
+// MARK: - The jump
+
+/// The layer over the conversation page that draws 豆豆 between places. Its
+/// own view is the stage window frames are converted into.
+@MainActor
+final class LedgerAgentMascotFlightView: UIView {
+    private let dock: LedgerAgentMascotDock
+    private let character = LedgerMascotUIView()
+    private var watch: AnyCancellable?
+    private var link: CADisplayLink?
 
     /// Drawn at the greeting's size and scaled down, so the full detail is
     /// what shrinks.
     private static let drawn: CGFloat = 96
+
+    init(dock: LedgerAgentMascotDock) {
+        self.dock = dock
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        accessibilityElementsHidden = true
+        character.bounds = CGRect(x: 0, y: 0, width: Self.drawn, height: Self.drawn)
+        character.isHidden = true
+        addSubview(character)
+        dock.stage = self
+        watch = dock.$flight.sink { [weak self] flight in
+            // Sent before the change: read it on the next turn.
+            DispatchQueue.main.async { self?.follow() }
+            _ = flight
+        }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    deinit { MainActor.assumeIsolated { link?.invalidate() } }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        dock.stage = self
+        follow()
+    }
+
+    private func follow() {
+        let flying = dock.flight?.start != nil && dock.flight?.from != nil && window != nil
+        if flying, link == nil {
+            let link = CADisplayLink(target: LedgerMascotClock(self), selector: #selector(LedgerMascotClock.fire))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        } else if !flying, let link {
+            link.invalidate()
+            self.link = nil
+        }
+        tick()
+    }
+
+    func tick() {
+        guard let flight = dock.flight, let start = flight.start, let from = flight.from,
+              let pose = pose(flight, from: from, at: Date().timeIntervalSince(start)) else {
+            character.isHidden = true
+            return
+        }
+        character.state = flight.state
+        character.isHidden = false
+        character.center = pose.center
+        character.transform = CGAffineTransform(rotationAngle: pose.lean * .pi / 180).scaledBy(x: pose.scaleX, y: pose.scaleY)
+        character.alpha = pose.opacity
+    }
 
     private func pose(_ flight: LedgerAgentMascotDock.Flight, from: CGRect,
                       at elapsed: TimeInterval) -> LedgerAgentMascotFlightPose? {
@@ -275,161 +620,5 @@ struct LedgerAgentMascotFlightLayer: View {
               target.width > 0 else { return nil }
         return .at(CGFloat(elapsed / flight.route.duration), from: start, to: target, drawn: Self.drawn,
                    route: flight.route, fadesIn: flight.fadesIn)
-    }
-}
-
-/// The layer's own UIKit view, which window frames are converted into.
-private struct LedgerAgentMascotStage: UIViewRepresentable {
-    let dock: LedgerAgentMascotDock
-
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        view.isUserInteractionEnabled = false
-        view.backgroundColor = .clear
-        dock.stage = view
-        return view
-    }
-
-    func updateUIView(_ view: UIView, context: Context) { dock.stage = view }
-}
-
-// MARK: - Places
-
-/// A place 豆豆 can stand: empty, or 豆豆 when it stands here and is not in
-/// the air. It keeps its size either way, so the row never moves under it.
-struct LedgerAgentMascotSlot: View {
-    @ObservedObject var dock: LedgerAgentMascotDock
-    let place: LedgerAgentMascotPlace
-    var state: LedgerMascotState = .idle
-    var size: CGFloat = LedgerAgentMascotPlace.avatar
-    var attention: LedgerMascotAttention = .none
-    var nudge: Date?
-    /// A tap on 豆豆: it squashes under the finger and springs back.
-    var onTap: (() -> Void)?
-
-    var body: some View {
-        ZStack {
-            if dock.home == place && dock.flight == nil {
-                if let onTap {
-                    Button(action: onTap) { character }
-                        .buttonStyle(LedgerMascotPressStyle())
-                } else {
-                    character
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .background(LedgerAgentMascotAnchor(dock: dock, place: place))
-        .accessibilityHidden(true)
-    }
-
-    private var character: some View {
-        LedgerMascotView(state: state, size: size, attention: attention, nudge: nudge)
-            .contentShape(Rectangle())
-    }
-}
-
-/// Pressed, 豆豆 squashes about its feet at the finger's pace; let go, it
-/// springs back past its height once. The press is a button's, so a list
-/// that scrolls from under the finger still scrolls.
-private struct LedgerMascotPressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        let squash = !reduceMotion && configuration.isPressed
-        configuration.label
-            .scaleEffect(x: squash ? 1.08 : 1, y: squash ? 0.88 : 1, anchor: .bottom)
-            .animation(reduceMotion ? nil : squash ? .spring(response: 0.18, dampingFraction: 0.9) : LedgerMotion.settle,
-                       value: configuration.isPressed)
-    }
-}
-
-/// A soft glow behind 豆豆 while the assistant is at work: it breathes over
-/// 2.4 s, off the beat of the sprout's 1.6 s rock so the two never look
-/// locked together. Still under Reduce Motion and in UI test runs.
-struct LedgerAgentThinkingHalo: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    private static let period = 2.4
-
-    var body: some View {
-        let moving = !reduceMotion && LedgerMotion.allowsAmbientMotion
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !moving || scenePhase != .active)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let breath = moving ? (1 - cos(2 * .pi * t / Self.period)) / 2 : 0.5
-            Circle()
-                .fill(RadialGradient(colors: [LedgerAgentPalette.accent.opacity(0.10 + 0.10 * breath),
-                                              LedgerAgentPalette.accent.opacity(0)],
-                                     center: .center, startRadius: 0, endRadius: 22))
-                .scaleEffect(0.92 + 0.08 * breath)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-/// 豆豆 at the start of the latest reply's actions: one hop and a flower when it shows,
-/// then it waits.
-struct LedgerAgentAnswerMascot: View {
-    let dock: LedgerAgentMascotDock
-    let id: UUID
-    @State private var cheering = true
-    /// Bumps on every tap so the wait below starts over.
-    @State private var taps = 0
-
-    var body: some View {
-        LedgerAgentMascotSlot(dock: dock, place: .answer(id), state: cheering ? .success : .idle) {
-            guard !cheering else { return }
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-            cheering = true
-            taps += 1
-        }
-        .task(id: taps) {
-            try? await Task.sleep(for: .seconds(1.8))
-            cheering = false
-        }
-    }
-}
-
-private struct LedgerAgentMascotAnchor: UIViewRepresentable {
-    let dock: LedgerAgentMascotDock
-    let place: LedgerAgentMascotPlace
-
-    func makeUIView(context: Context) -> AnchorView {
-        let view = AnchorView()
-        view.dock = dock
-        view.place = place
-        return view
-    }
-
-    func updateUIView(_ view: AnchorView, context: Context) {
-        guard view.place != place || view.dock !== dock else { return }
-        if view.window != nil, let old = view.place { view.dock?.detach(view, as: old) }
-        view.dock = dock
-        view.place = place
-        if view.window != nil { dock.attach(view, as: place) }
-    }
-
-    final class AnchorView: UIView {
-        weak var dock: LedgerAgentMascotDock?
-        var place: LedgerAgentMascotPlace?
-
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            isUserInteractionEnabled = false
-            backgroundColor = .clear
-        }
-
-        required init?(coder: NSCoder) { nil }
-
-        override func willMove(toWindow newWindow: UIWindow?) {
-            super.willMove(toWindow: newWindow)
-            if newWindow == nil, let place { dock?.detach(self, as: place) }
-        }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            if window != nil, let place { dock?.attach(self, as: place) }
-        }
     }
 }
