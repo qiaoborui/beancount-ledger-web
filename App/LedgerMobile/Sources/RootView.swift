@@ -35,7 +35,7 @@ struct RootView: View {
                 // shell mounted under the opaque lock surface, so unlocking shows it
                 // at once instead of rebuilding every tab and re-reading each page.
                 if session.phase == .ready || session.retainsLockedPresentation {
-                    MainTabView()
+                    MainTabView(active: session.phase == .ready && !showsLaunchAnimation && !coverVisible)
                         .accessibilityHidden(session.phase != .ready)
                         .allowsHitTesting(session.phase == .ready)
                 }
@@ -508,7 +508,15 @@ private struct MainTabView: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
-    @State private var moreDestination: LedgerDestination?
+    /// False under the lock surface, the launch cover and the privacy cover:
+    /// the UIKit shell takes no touches and shows nothing to VoiceOver.
+    let active: Bool
+    /// What the shell's pages read from it; 更多's page that is not a tab.
+    @State private var state = LedgerShellState()
+    private var moreDestination: LedgerDestination? {
+        get { state.moreDestination }
+        nonmutating set { state.moreDestination = newValue }
+    }
     /// The app has chosen the page a cold launch lands on; a shell rebuilt
     /// after a lock or a size change keeps the page it had.
     @MainActor private static var launchHandled = false
@@ -614,20 +622,24 @@ private struct MainTabView: View {
         session.primaryDestinationID = LedgerDestination.agent.rawValue
     }
 
-    var body: some View {
-        Group {
-            if horizontalSizeClass == .regular {
-                LedgerRegularShell(selection: selection)
-            } else if agentIsTab {
-                iconTabs
-            } else {
-                if #available(iOS 26.0, *) {
-                    nativeTabs.tabBarMinimizeBehavior(.onScrollDown)
-                } else {
-                    compactTabs
-                }
-            }
+    /// The containers and the page they show, for `LedgerShellController`.
+    private var layout: LedgerShellLayout {
+        if horizontalSizeClass == .regular {
+            return LedgerShellLayout(mode: .split, tabs: [], selection: selection.wrappedValue)
         }
+        if agentIsTab {
+            return LedgerShellLayout(mode: .icon, tabs: LedgerDestination.iconBarDestinations(session.compactTabDestinations),
+                                     selection: compactSelection.wrappedValue)
+        }
+        return LedgerShellLayout(mode: .system, tabs: barDestinations, selection: compactSelection.wrappedValue)
+    }
+
+    var body: some View {
+        let layout = layout
+        let selection = layout.mode == .split ? selection : compactSelection
+        LedgerShellHost(layout: layout, iconBar: layout.mode == .icon ? iconBar : nil, state: state,
+                        session: session, active: active) { selection.wrappedValue = $0 }
+        .ignoresSafeArea()
         .ledgerTimeRangeSheet()
         // 记一笔 from the 快捷入口 widget or the app icon menu.
         .sheet(item: quickEntryBinding(.record)) { request in
@@ -707,74 +719,6 @@ private struct MainTabView: View {
         let page = LedgerLaunchPage.stored().destination(tabs: session.compactTabDestinations)
         session.primaryDestinationID = page.rawValue
     }
-
-    /// A local ledger on a phone: 账本助手 first, the chosen tabs, 更多, under
-    /// one icon bar over every page (`LedgerIconTabs`), which stays on the
-    /// pages they push, as the system bar did.
-    private var iconTabs: some View {
-        LedgerIconTabs(model: iconBar) { destination in
-            switch destination {
-            case .settings:
-                NavigationStack { MoreView(overflowDestination: $moreDestination) }
-            default:
-                NavigationStack { LedgerDestinationView(destination: destination, isRoot: true) }
-            }
-        }
-    }
-
-    /// A remote ledger, where the assistant can't run: the system tab bar
-    /// with search's floating button.
-    @available(iOS 26.0, *)
-    private var nativeTabs: some View {
-        TabView(selection: compactSelection) {
-            ForEach(barDestinations) { destination in
-                Tab(destination.barTitle, systemImage: destination.systemImage, value: destination) {
-                    NavigationStack { LedgerDestinationView(destination: destination, isRoot: true) }
-                }
-            }
-            Tab("更多", systemImage: "ellipsis", value: LedgerDestination.settings) {
-                NavigationStack { MoreView(overflowDestination: $moreDestination) }
-            }
-            Tab("搜索", systemImage: "magnifyingglass", value: LedgerDestination.search, role: Self.searchTabRole) {
-                NavigationStack { SearchTabRoot() }
-            }
-        }
-    }
-
-    /// iOS 26 detaches a search-role tab by itself. Built with the iOS 27 SDK it stays
-    /// inside the bar, and only the prominent role sets a tab apart.
-    @available(iOS 26.0, *)
-    private static var searchTabRole: TabRole {
-        if #available(iOS 27.0, *) { .prominent } else { .search }
-    }
-
-    private var compactTabs: some View {
-        TabView(selection: compactSelection) {
-            ForEach(barDestinations) { destination in
-                NavigationStack {
-                    LedgerDestinationView(destination: destination, isRoot: true)
-                }
-                .tabItem { Label(destination.barTitle, systemImage: destination.systemImage) }
-                .tag(destination)
-            }
-            NavigationStack { MoreView(overflowDestination: $moreDestination) }
-                .tabItem { Label("更多", systemImage: "ellipsis") }
-                .tag(LedgerDestination.settings)
-            NavigationStack { GlobalSearchPage() }
-                .tabItem { Label("搜索", systemImage: "magnifyingglass") }
-                .tag(LedgerDestination.search)
-        }
-    }
-}
-
-/// Root of search's floating button, where 账本助手 can't take it. A prominent tab no
-/// longer hands its field to the tab bar, so on iOS 27 search keeps the field in its
-/// own navigation bar.
-@available(iOS 26.0, *)
-private struct SearchTabRoot: View {
-    var body: some View {
-        if #available(iOS 27.0, *) { GlobalSearchPage() } else { GlobalSearchTabPage() }
-    }
 }
 
 struct LedgerDestinationView: View {
@@ -794,36 +738,6 @@ struct LedgerDestinationView: View {
         case .settings: SettingsView(isRoot: isRoot)
         case .search: GlobalSearchPage()
         }
-    }
-}
-
-private struct LedgerRegularShell: View {
-    @Binding var selection: LedgerDestination
-    @State private var columnVisibility = NavigationSplitViewVisibility.all
-    /// The sidebar row the selection pill is on. The sidebar moves it to the
-    /// selected row; held here, outside the split view that `.id(selection)`
-    /// rebuilds, it is still on the page just left when a new sidebar
-    /// appears, however the page changed (a sidebar row, a row's 搜索, a
-    /// widget link or a notification).
-    @State private var pill: LedgerDestination?
-
-    var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            LedgerSidebar(selection: selection, pill: $pill) { selection = $0 }
-            .accessibilityIdentifier("ledger-sidebar")
-            .navigationTitle("BeanPilot")
-            .modifier(LedgerSidebarChrome())
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
-        } detail: {
-            NavigationStack {
-                LedgerDestinationView(destination: selection, isRoot: true)
-            }
-        }
-        .navigationSplitViewStyle(.balanced)
-        // SplitView also owns a UIKit navigation container for view-based pushes.
-        // Recreate that container while retaining visibility in this shell's state.
-        .id(selection)
     }
 }
 

@@ -2,77 +2,54 @@
 import SwiftUI
 
 /// The tabs of a local ledger on a phone: 账本助手 first, the chosen tabs,
-/// then 更多, under one bar of icons. The bar and the pages are Sunnie
-/// Kapar's Tabs (`Tabs.Root`, under `ThirdParty/Tabs`), on every iOS the app
-/// runs on. On iOS 26 the bar's pill is the system's Liquid Glass lens: a
-/// tap glides it, a finger can drag it along the row, and resting on an icon
+/// then 更多, under one bar of icons. The bar is Sunnie Kapar's Tabs
+/// (`TabsController`, under `ThirdParty/Tabs`), on every iOS the app runs
+/// on. On iOS 26 the bar's pill is the system's Liquid Glass lens: a tap
+/// glides it, a finger can drag it along the row, and resting on an icon
 /// lifts it and opens that tab's shortcuts in a glass panel, chosen in the
 /// same touch. Before iOS 26 the pill springs from icon to icon and the
 /// panel is the regular material.
 ///
-/// Each tab keeps its navigation stack once it has been shown. The bar sits
-/// over every page, which `Tabs.Root` gives the bar's height as bottom safe
-/// area; it stays under the keyboard rather than above it.
-struct LedgerIconTabs<Content: View>: View {
-    let model: LedgerIconTabBarModel
-    @ViewBuilder var content: (LedgerDestination) -> Content
-    @State private var width: CGFloat = 0
-
-    var body: some View {
+/// Each tab's page is made the first time it is shown and kept, with its
+/// navigation stack, after (`LedgerShellController`). The bar sits over
+/// every page, which gets the bar's height as bottom safe area; it stays
+/// under the keyboard rather than above it.
+@MainActor
+enum LedgerIconTabs {
+    /// The bar's pages for `model`; `page` makes a tab's controller.
+    static func pages(_ model: LedgerIconTabBarModel,
+                      page: @escaping (LedgerDestination) -> UIViewController) -> [TabsPage<LedgerDestination>] {
         let items = LedgerGlassTabs.items(model)
-        Tabs.Root(selection: selection) {
-            for (index, destination) in model.destinations.enumerated() {
-                tab(destination, item: items[index])
-            }
-        }
-        .environment(\.tabsStyle, LedgerGlassTabs.style(count: model.destinations.count, width: width))
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    }
-
-    private var selection: Binding<LedgerDestination> {
-        let bar = self.model
-        return Binding {
-            bar.selection
-        } set: { destination in
-            guard destination != bar.selection else { return }
-            LedgerFeedback.selection()
-            bar.select(destination)
+        return model.destinations.enumerated().map { index, destination in
+            TabsPage(value: destination, item: items[index], menu: menu(model, destination)) { page(destination) }
         }
     }
 
-    private func tab(_ destination: LedgerDestination, item: TabsBar.Item) -> Tabs.Tab<LedgerDestination> {
-        let tab = Tabs.Tab(LocalizedStringResource(stringLiteral: item.title), uiImage: item.image,
-                           selectedUIImage: item.selectedImage, value: destination) {
-            content(destination)
-                .environment(\.ledgerIconTabBar, model)
-                .environment(\.ledgerTabSelected, destination == model.selection)
-        }
+    /// What a held tab offers: the page's own actions first, then 记一笔
+    /// and 搜索, or for 更多 the pages that are not in the bar.
+    private static func menu(_ model: LedgerIconTabBarModel, _ destination: LedgerDestination) -> AnyView? {
         let groups = model.menu(destination)
-        guard !groups.isEmpty else { return tab }
+        guard !groups.isEmpty else { return nil }
         let perform = model.perform
-        // What a held tab offers: the page's own actions first, then 记一笔
-        // and 搜索, or for 更多 the pages that are not in the bar.
-        return tab.contextMenu {
-            ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
-                if index > 0 {
-                    Divider().padding(.horizontal, 22).padding(.vertical, 4)
-                }
-                ForEach(group, id: \.self) { item in
-                    Button {
-                        perform(item)
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: item.systemImage)
-                                .font(.system(size: 17, weight: .regular))
-                                .frame(width: 24)
-                            Text(item.title).balancedFont(size: 16)
-                        }
-                        .foregroundStyle(BalancedPalette.ink)
-                    }
-                    .accessibilityIdentifier("ledger-tab-menu-\(item.identifier)")
-                }
+        return AnyView(ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+            if index > 0 {
+                Divider().padding(.horizontal, 22).padding(.vertical, 4)
             }
-        }
+            ForEach(group, id: \.self) { item in
+                Button {
+                    perform(item)
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: item.systemImage)
+                            .font(.system(size: 17, weight: .regular))
+                            .frame(width: 24)
+                        Text(item.title).balancedFont(size: 16)
+                    }
+                    .foregroundStyle(BalancedPalette.ink)
+                }
+                .accessibilityIdentifier("ledger-tab-menu-\(item.identifier)")
+            }
+        })
     }
 }
 
