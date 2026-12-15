@@ -312,8 +312,14 @@ final class LedgerMascotUIView: UIView {
 
     private var moving: Bool { !UIAccessibility.isReduceMotionEnabled }
 
+    /// Hidden (a place 豆豆 is away from, the jump's stage between jumps),
+    /// it draws nothing and its clock stops.
+    override var isHidden: Bool {
+        didSet { if isHidden != oldValue { updateClock() } }
+    }
+
     private func updateClock() {
-        let runs = window != nil && moving && UIApplication.shared.applicationState == .active
+        let runs = window != nil && !isHidden && moving && UIApplication.shared.applicationState == .active
         if runs, link == nil {
             let link = CADisplayLink(target: LedgerMascotClock(self), selector: #selector(LedgerMascotClock.fire))
             link.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)

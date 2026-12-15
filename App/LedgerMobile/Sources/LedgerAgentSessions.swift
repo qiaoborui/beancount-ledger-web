@@ -629,6 +629,11 @@ final class LedgerAgentSessions: ObservableObject {
             if let extras = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_EXTRAS"] {
                 Self.decorateTestAnswer(&messages[1], with: Set(extras.split(separator: ",").map(String.init)), at: at)
             }
+            // `LEDGER_TEST_AGENT_TURNS=n`: the question and its answer n times
+            // over, for a long conversation to scroll.
+            if let turns = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_TURNS"].flatMap({ Int($0) }), turns > 1 {
+                messages = (0..<turns).flatMap { _ in messages }
+            }
             if recap != nil {
                 messages += [.init(role: LedgerAgentMessage.Role.user.rawValue, text: "按分类列一下"),
                              .init(role: LedgerAgentMessage.Role.assistant.rawValue, text: "餐饮 ¥2,310.00，交通 ¥640.00，购物 ¥1,880.00。")]

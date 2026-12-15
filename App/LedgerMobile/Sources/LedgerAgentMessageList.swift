@@ -109,6 +109,12 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     private var source: UICollectionViewDiffableDataSource<Int, String>!
     private var rows: [String: LedgerAgentListRow] = [:]
     private var order: [String] = []
+    /// The view of each row drawn by UIKit, kept while the row is in the
+    /// conversation, with the token it last showed. A cell scrolled back on
+    /// takes its row's view as it was rather than drawing the row again:
+    /// a long answer is dozens of views, and what the reader opened in it
+    /// stays open.
+    private var natives: [String: (view: UIView, token: LedgerAgentRowToken)] = [:]
     /// Puts a row in the page's SwiftUI environment.
     private var host: (AnyView) -> AnyView = { $0 }
     /// Opens a link in a reply drawn by UIKit.
@@ -183,6 +189,7 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
             next[row.id] = row
         }
         rows = next
+        natives = natives.filter { next[$0.key] != nil }
         if ids != order {
             order = ids
             var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
@@ -223,37 +230,63 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
             let context = LedgerAgentRowContext(host: host, pause: pause, openLink: { [weak self] in self?.openLink($0) })
             let shownView = cell.contentView.subviews.first { $0.tag == Self.nativeTag }
             let width = cell.contentView.bounds.width
-            let before = shownView.map { Self.height(of: $0, width: width) }
-            if let shownView, native.update(shownView, context) {
-                // Taller or shorter now: the list measures the cell again. A
-                // row sized by Auto Layout too: a card whose content arrives
-                // later (a write read from its commit) grows inside it.
-                if before != Self.height(of: shownView, width: width) {
-                    shownView.setNeedsLayout()
-                    cell.contentView.invalidateIntrinsicContentSize()
+            if let kept = natives[id] {
+                // The row's own view, moved into this cell if another held it.
+                let view = kept.view
+                var resized = false
+                if view.superview !== cell.contentView {
+                    if let shownView, shownView !== view { shownView.removeFromSuperview() }
+                    install(view, in: cell)
+                    resized = true
                 }
+                if kept.token != row.token {
+                    let before = Self.height(of: view, width: width)
+                    guard native.update(view, context) else {
+                        // Another kind of view now: made afresh.
+                        view.removeFromSuperview()
+                        natives[id] = nil
+                        configure(cell, id: id)
+                        return
+                    }
+                    natives[id] = (view, row.token)
+                    // Taller or shorter now: the list measures the cell again.
+                    if before != Self.height(of: view, width: width) {
+                        view.setNeedsLayout()
+                        resized = true
+                    }
+                }
+                if resized { cell.contentView.invalidateIntrinsicContentSize() }
             } else {
+                // A view of another row in the cell stays that row's.
                 shownView?.removeFromSuperview()
                 let view = native.make()
                 view.tag = Self.nativeTag
-                cell.contentView.addSubview(view)
-                if view is LedgerAgentSizedRow {
-                    view.frame = cell.contentView.bounds
-                    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                } else {
-                    view.translatesAutoresizingMaskIntoConstraints = false
-                    let bottom = cell.contentView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-                    bottom.priority = .init(999)
-                    NSLayoutConstraint.activate([
-                        view.topAnchor.constraint(equalTo: cell.contentView.topAnchor),
-                        view.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor),
-                        cell.contentView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                        bottom,
-                    ])
-                }
+                install(view, in: cell)
                 _ = native.update(view, context)
+                natives[id] = (view, row.token)
                 cell.contentView.invalidateIntrinsicContentSize()
             }
+        }
+    }
+
+    /// Puts a row's view in a cell, filling it.
+    private func install(_ view: UIView, in cell: UICollectionViewCell) {
+        view.removeFromSuperview()
+        cell.contentView.addSubview(view)
+        if view is LedgerAgentSizedRow {
+            view.translatesAutoresizingMaskIntoConstraints = true
+            view.frame = cell.contentView.bounds
+            view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        } else {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            let bottom = cell.contentView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            bottom.priority = .init(999)
+            NSLayoutConstraint.activate([
+                view.topAnchor.constraint(equalTo: cell.contentView.topAnchor),
+                view.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor),
+                cell.contentView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                bottom,
+            ])
         }
     }
 
