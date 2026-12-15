@@ -290,6 +290,7 @@ enum LedgerAgentUnfold {
         var row: LedgerAgentAnswerRow?
         while let current = view, !(current is UICollectionViewCell) {
             if row == nil, let found = current as? LedgerAgentAnswerRow { row = found }
+            (current as? LedgerAgentLiveView)?.forgetHeight()
             view = current.superview
         }
         (view as? UICollectionViewCell)?.contentView.invalidateIntrinsicContentSize()
@@ -419,6 +420,15 @@ final class LedgerAgentTextBlockView: UIView {
     private var copyHaptic: UINotificationFeedbackGenerator?
 
     func show(_ block: LedgerAgentTextBlock, context: LedgerAgentRowContext) {
+        // Prose being written takes its new text in place: a new text view
+        // each frame of the stream cost more than the text.
+        if case let .prose(string, secondary) = block, case let .prose(_, wasSecondary)? = self.block,
+           secondary == wasSecondary, subviews.count == 1, let shown = subviews.first as? LedgerAgentReplyTextView {
+            self.block = block
+            shown.attributedText = LedgerAgentReading.prose(string, color: secondary ? .secondaryLabel : .label)
+            shown.openLink = context.openLink
+            return
+        }
         self.block = block
         for view in subviews { view.removeFromSuperview() }
         accessibilityIdentifier = nil

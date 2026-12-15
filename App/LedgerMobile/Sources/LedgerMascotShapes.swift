@@ -306,11 +306,11 @@ struct LedgerMascotDrawing {
     /// then only the face, which the canvas view cuts out of the ink.
     enum Pass { case full, ink, holes }
 
-    private static var bodyPath: Path { LedgerMascotPath.parse(
-        "M32 18.5C44.5 18.5 51.5 26.5 51.5 37.5C51.5 49.5 43.5 56 32 56C20.5 56 12.5 50 12.5 44C12.5 40.4 15.6 38.8 15.6 35.4C15.6 32.2 13.6 30.4 14.4 27C16.4 21.4 23.5 18.5 32 18.5Z") }
-    private static var leafLeft: Path { LedgerMascotPath.parse("M32.6 12.6C29.6 7.4 25.2 6.6 22.6 8.4C24.6 12.4 28.8 13.8 32.6 12.6Z") }
-    private static var leafRight: Path { LedgerMascotPath.parse("M32.6 12.6C35.4 6.6 40.6 5.6 43.4 7.6C41 12.2 36.4 13.8 32.6 12.6Z") }
-    private static var stem: Path { LedgerMascotPath.parse("M32 19.5C32 16.6 32.4 14.4 32.6 12.6") }
+    private static let bodyPath = LedgerMascotPath.parse(
+        "M32 18.5C44.5 18.5 51.5 26.5 51.5 37.5C51.5 49.5 43.5 56 32 56C20.5 56 12.5 50 12.5 44C12.5 40.4 15.6 38.8 15.6 35.4C15.6 32.2 13.6 30.4 14.4 27C16.4 21.4 23.5 18.5 32 18.5Z")
+    private static let leafLeft = LedgerMascotPath.parse("M32.6 12.6C29.6 7.4 25.2 6.6 22.6 8.4C24.6 12.4 28.8 13.8 32.6 12.6Z")
+    private static let leafRight = LedgerMascotPath.parse("M32.6 12.6C35.4 6.6 40.6 5.6 43.4 7.6C41 12.2 36.4 13.8 32.6 12.6Z")
+    private static let stem = LedgerMascotPath.parse("M32 19.5C32 16.6 32.4 14.4 32.6 12.6")
 
     /// Drawn in a SwiftUI canvas: the same Core Graphics drawing UIKit's
     /// views use (`draw(in:size:environment:)`), in the canvas's colours.
@@ -648,7 +648,29 @@ struct LedgerMascotPen {
 /// Absolute SVG path data (M L H V C Q Z), so the draft's paths are used as
 /// written.
 enum LedgerMascotPath {
+    /// 豆豆 is drawn up to 30 times a second, from the same few dozen
+    /// strings (the eyes and mouth move in small steps): each is read once.
+    private final class Parsed {
+        let path: Path
+        init(_ path: Path) { self.path = path }
+    }
+
+    /// NSCache locks itself.
+    nonisolated(unsafe) private static let cache: NSCache<NSString, Parsed> = {
+        let cache = NSCache<NSString, Parsed>()
+        cache.countLimit = 512
+        return cache
+    }()
+
     static func parse(_ data: String) -> Path {
+        let key = data as NSString
+        if let parsed = cache.object(forKey: key) { return parsed.path }
+        let path = read(data)
+        cache.setObject(Parsed(path), forKey: key)
+        return path
+    }
+
+    private static func read(_ data: String) -> Path {
         var tokens: [String] = []
         var number = ""
         func flush() {

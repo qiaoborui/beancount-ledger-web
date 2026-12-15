@@ -51,11 +51,12 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
         column.alignment = .fill
         column.translatesAutoresizingMaskIntoConstraints = false
         addSubview(column)
+        // Not held at the bottom: the column takes the height its rows need,
+        // and the row reads it from there (`height(for:)`).
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: topAnchor),
             column.leadingAnchor.constraint(equalTo: leadingAnchor),
             column.trailingAnchor.constraint(equalTo: trailingAnchor),
-            column.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         steps.live = true
         // Streamed text only grows, but its Markdown does not (a table's rows
@@ -68,7 +69,9 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
         tallest.isActive = true
         // Only while it streams: what the reader opens and closes again
         // gives its height back.
-        steps.onToggle = { [weak self] in self?.tallest.constant = 0 }
+        steps.onToggle = { [weak self] in
+            self?.tallest.constant = 0
+        }
         compacting.text = String(localized: "正在压缩较早的对话…")
         compacting.font = LedgerAgentRowType.font(12.5)
         compacting.textColor = .secondaryLabel
@@ -85,14 +88,44 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
     /// What its rows need at a width, measured on their own: the cell then
     /// takes this height, rather than the list's estimate it was first laid
     /// out at.
+    /// Measured once for each change: the list asks again for every layout
+    /// pass, and a long turn is costly to measure.
     func height(for width: CGFloat) -> CGFloat {
         guard width > 0 else { return 0 }
-        let height = column.systemLayoutSizeFitting(CGSize(width: width, height: 0),
+        if let measured, measured.width == width { return measured.height }
+        let height: CGFloat
+        if window != nil, bounds.width == width {
+            // Laid out where it is: the window's layout works out only what
+            // changed. Measuring it on its own (`systemLayoutSizeFitting`)
+            // set up every constraint of the turn again, each frame of the
+            // stream, longer with every round.
+            layoutIfNeeded()
+            if column.arrangedSubviews.contains(steps), steps.bounds.height > tallest.constant {
+                tallest.constant = steps.bounds.height
+            }
+            height = column.frame.height
+        } else {
+            height = column.systemLayoutSizeFitting(CGSize(width: width, height: 0),
                                                     withHorizontalFittingPriority: .required,
                                                     verticalFittingPriority: .fittingSizeLevel).height
+        }
         let scale = window?.screen.scale ?? 3
-        return ceil(height * scale) / scale
+        let rounded = ceil(height * scale) / scale
+        measured = (width, rounded)
+        return rounded
     }
+
+    private var measured: (width: CGFloat, height: CGFloat)?
+
+    /// Something in the row changed: it is measured again, and its cell
+    /// takes the new height.
+    private func remeasure() {
+        measured = nil
+        LedgerAgentUnfold.resized(self, by: 0, animated: false)
+    }
+
+    /// A piece inside it changed its height (`LedgerAgentUnfold.resized`).
+    func forgetHeight() { measured = nil }
 
     // MARK: Pieces
 
@@ -190,10 +223,7 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
             startClock()
             // Shown in its cell: the cell measures it again, as it was
             // first sized before it held the row.
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                LedgerAgentUnfold.resized(self, by: 0, animated: false)
-            }
+            DispatchQueue.main.async { [weak self] in self?.remeasure() }
         }
     }
 
@@ -218,14 +248,8 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
         guard let context else { return }
         if let live {
             arrange(live.compacting ? [steps, compacting, footer] : [steps, footer])
-            let changed = steps.show(steps: live.steps, running: live.running, onAsk: { _ in }, context: context)
+            steps.show(steps: live.steps, running: live.running, onAsk: { _ in }, context: context)
             placeMascot(in: footer, state: live.running.isEmpty ? .thinking : .tool, nudge: nil)
-            if changed, bounds.width > 0 {
-                let height = steps.systemLayoutSizeFitting(CGSize(width: bounds.width, height: 0),
-                                                           withHorizontalFittingPriority: .required,
-                                                           verticalFittingPriority: .fittingSizeLevel).height
-                if height > tallest.constant { tallest.constant = height }
-            }
         } else {
             arrange([running])
             let state: LedgerMascotState = switch step?.kind {
@@ -237,7 +261,7 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
             placeMascot(in: running, state: state, nudge: nudge)
         }
         tick()
-        LedgerAgentUnfold.resized(self, by: 0, animated: false)
+        remeasure()
     }
 
     /// The rows shown; the others leave the column, so nothing hidden is
@@ -260,7 +284,7 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
             footerHints.slow = slow
             footer.accessibilityValue = [turn?.activity?.text, slow ? Self.slowHint : Self.leaveHint]
                 .compactMap { $0 }.joined(separator: "，")
-            if wasSlow != slow { LedgerAgentUnfold.resized(self, by: 0, animated: false) }
+            if wasSlow != slow { remeasure() }
             return
         }
         let elapsed = max(Int(now.timeIntervalSince(since).rounded(.down)), 0)
@@ -278,7 +302,7 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
         running.accessibilityLabel = [runningTitle.text, runningSeconds.text,
                                       runningStep.isHidden ? nil : runningStep.text, hint]
             .compactMap { $0 }.joined(separator: "，")
-        if wasHint != nil, wasHint != hint { LedgerAgentUnfold.resized(self, by: 0, animated: false) }
+        if wasHint != nil, wasHint != hint { remeasure() }
     }
 
     /// 豆豆 at the start of the line in `container`: one view, moved as the

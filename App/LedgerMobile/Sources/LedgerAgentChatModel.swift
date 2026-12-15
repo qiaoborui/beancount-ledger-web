@@ -651,6 +651,28 @@ final class LedgerAgentChatModel: ObservableObject {
                 try await Task.sleep(for: .milliseconds(50))
             }
         }
+        // 6: a long loop of rounds, each a streamed thought and a call, as a
+        // turn that reads the ledger thirty times does, then a reply.
+        if stage == 6 {
+            let rounds = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_LIVE_ROUNDS"].flatMap { Int($0) } ?? 30
+            for round in 0..<rounds {
+                report(.init(kind: .model))
+                for piece in ["再看一下", "第 \(round + 1) 类", "支出的明细，", "按天汇总。"] {
+                    live(.thinkingDelta(piece))
+                    try await Task.sleep(for: .milliseconds(60))
+                }
+                live(.thinkingEnd(durationMs: 900, redacted: false))
+                live(.toolStart(call("r\(round)")))
+                try await Task.sleep(for: .milliseconds(400))
+                live(.toolEnd(call("r\(round)", 400, String(repeating: "Expenses:Food 23.00 CNY\n", count: 8))))
+            }
+            var rest = Substring(String(repeating: "上个月一共花了 ¥8,214.50，比十月少 6%，主要是餐饮和购物。", count: 12))
+            while !rest.isEmpty {
+                live(.textDelta(String(rest.prefix(3))))
+                rest = rest.dropFirst(3)
+                try await Task.sleep(for: .milliseconds(40))
+            }
+        }
         try await Task.sleep(for: .seconds(3600))
         return .init(ok: false, cancelled: true)
     }

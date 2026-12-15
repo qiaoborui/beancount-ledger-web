@@ -37,6 +37,9 @@ final class LedgerAgentStepsView: UIView {
     private var replies: [Int: LedgerAgentReplyParts] = [:]
     /// Each thought's writing-in, by its step, kept as its row is redrawn.
     private var thoughtReveals: [Int: LedgerAgentTextReveal] = [:]
+    /// Each thought's text on screen, by its step: a thought being written
+    /// takes its new text in place rather than as a new row every frame.
+    private var thoughtTexts: [Int: (body: LedgerAgentReplyTextView, row: UIView?)] = [:]
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -147,13 +150,9 @@ final class LedgerAgentStepsView: UIView {
         }
         rounds = keptRounds
         replies = keptReplies
-        if stack.arrangedSubviews != order {
-            for view in stack.arrangedSubviews where !order.contains(view) { view.removeFromSuperview() }
-            for (position, view) in order.enumerated() where stack.arrangedSubviews.firstIndex(of: view) != position {
-                stack.insertArrangedSubview(view, at: position)
-            }
-        }
+        Self.arrange(stack, order)
         thoughtReveals = thoughtReveals.filter { steps.indices.contains($0.key) }
+        thoughtTexts = thoughtTexts.filter { steps.indices.contains($0.key) }
     }
 
     /// A round: its title, and its steps on a rail under it unless folded.
@@ -212,6 +211,9 @@ final class LedgerAgentStepsView: UIView {
             let view: LedgerAgentRailItemView
             if let (old, existing) = parts.items[item.id], old == signature {
                 view = existing
+            } else if let (old, existing) = parts.items[item.id], case let .step(index) = item,
+                      old.differsInThoughtOnly(from: signature), retext(index) {
+                view = existing
             } else {
                 view = LedgerAgentRailItemView(content(item, key: key, active: signature.active))
                 // A row joining a round already on screen fades in.
@@ -223,10 +225,41 @@ final class LedgerAgentStepsView: UIView {
             order.append(view)
         }
         parts.items = kept
-        if parts.rail.arrangedSubviews != order {
-            for view in parts.rail.arrangedSubviews { view.removeFromSuperview() }
-            for view in order { parts.rail.addArrangedSubview(view) }
+        LedgerAgentStepsView.arrange(parts.rail, order)
+    }
+
+    /// Puts `order` in the stack, moving only the views that changed: the
+    /// rows of a long round stay put, with their constraints, while the one
+    /// being written is replaced on each frame of the stream.
+    static func arrange(_ stack: UIStackView, _ order: [UIView]) {
+        guard stack.arrangedSubviews != order else { return }
+        let keep = Set(order.map(ObjectIdentifier.init))
+        for view in stack.arrangedSubviews where !keep.contains(ObjectIdentifier(view)) { view.removeFromSuperview() }
+        for (position, view) in order.enumerated() {
+            let shown = stack.arrangedSubviews
+            guard position >= shown.count || shown[position] !== view else { continue }
+            stack.insertArrangedSubview(view, at: position)
         }
+    }
+
+    /// A thought's new text set in its row as it stands, when the row has
+    /// its text view.
+    private func retext(_ index: Int) -> Bool {
+        let step = steps[index]
+        let text = step.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !step.redacted, !text.isEmpty, let shown = thoughtTexts[index] else { return false }
+        shown.body.attributedText = Self.thought(text)
+        shown.row?.accessibilityLabel = text
+        if live, display == .expanded { thoughtReveals[index]?.attach(shown.body) }
+        return true
+    }
+
+    private static func thought(_ text: String) -> NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 3
+        return NSAttributedString(string: text, attributes: [
+            .font: LedgerAgentRowType.font(13), .foregroundColor: UIColor.secondaryLabel, .paragraphStyle: paragraph,
+        ])
     }
 
     /// What a rail row draws; a row whose signature is unchanged is kept.
@@ -321,21 +354,19 @@ final class LedgerAgentStepsView: UIView {
     private func thoughtRow(_ step: LedgerAgentStepRecord, index: Int, active: Bool) -> UIView {
         let text = step.redacted ? String(localized: "（模型的思考内容已加密）")
             : step.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        thoughtTexts[index] = nil
         let row = UIStackView()
         row.alignment = .top
         row.spacing = LedgerAgentRail.gap
         row.addArrangedSubview(LedgerAgentRailDot(active: active))
         guard !text.isEmpty else { return row }
         let font = LedgerAgentRowType.font(13)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 3
         let body = LedgerAgentReplyTextView()
-        body.attributedText = NSAttributedString(string: text, attributes: [
-            .font: font, .foregroundColor: UIColor.secondaryLabel, .paragraphStyle: paragraph,
-        ])
+        body.attributedText = Self.thought(text)
         guard display != .expanded else {
             body.accessibilityIdentifier = "ledger-agent-thinking"
             row.addArrangedSubview(body)
+            thoughtTexts[index] = (body, nil)
             // The live turn's thought writes in, a glyph at a time.
             if live {
                 let reveal = thoughtReveals[index] ?? LedgerAgentTextReveal()
@@ -387,6 +418,7 @@ final class LedgerAgentStepsView: UIView {
         tap.accessibilityTraits = .button
         tap.accessibilityIdentifier = "ledger-agent-thinking"
         row.addArrangedSubview(tap)
+        thoughtTexts[index] = (body, tap)
         return row
     }
 
@@ -774,6 +806,15 @@ struct LedgerAgentRailSignature: Equatable {
     /// A thought being written.
     let active: Bool
     let display: LedgerAgentStepsDisplay
+
+    /// The same thought row, its text (or the time it took) changed.
+    func differsInThoughtOnly(from other: Self) -> Bool {
+        guard item == other.item, running == other.running, open == other.open, active == other.active,
+              display == other.display, records.count == 1, other.records.count == 1 else { return false }
+        let a = records[0], b = other.records[0]
+        return a.kind == .thinking && b.kind == .thinking && a.call == nil && b.call == nil
+            && !a.redacted && !b.redacted
+    }
 }
 
 /// A round's views, kept from one update to the next.
