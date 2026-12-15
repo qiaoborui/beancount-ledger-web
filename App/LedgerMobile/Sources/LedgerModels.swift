@@ -593,6 +593,11 @@ struct LedgerBootstrap: Decodable, Sendable {
     /// period's last month (or today's, whichever is earlier). Empty from
     /// servers that predate it, in which case the overview hides its trend.
     let monthlyExpenseTrend: [LedgerMonthlyExpensePoint]
+    /// The engine's month-end estimate for the trend's last month when it
+    /// holds today. Nil from servers that predate it, for ended periods, and
+    /// for ledgers with under two ended months; the trend then falls back to
+    /// its straight-line pace.
+    let monthlyExpenseForecast: LedgerMonthlyExpenseForecast?
     let monthEndNetWorth: [LedgerNetWorthPoint]
     let netWorthWindows: LedgerNetWorthWindows?
     /// Credit-card liabilities with their bill cycle. Empty while locked and
@@ -619,6 +624,7 @@ struct LedgerBootstrap: Decodable, Sendable {
         case netWorthHistory
         case netWorthTrend
         case monthlyExpenseTrend
+        case monthlyExpenseForecast
         case monthEndNetWorth
         case netWorthWindows
         case creditCards
@@ -642,6 +648,7 @@ struct LedgerBootstrap: Decodable, Sendable {
         netWorthHistory: [LedgerNetWorthPoint] = [],
         netWorthTrend: [LedgerNetWorthPoint] = [],
         monthlyExpenseTrend: [LedgerMonthlyExpensePoint] = [],
+        monthlyExpenseForecast: LedgerMonthlyExpenseForecast? = nil,
         monthEndNetWorth: [LedgerNetWorthPoint] = [],
         netWorthWindows: LedgerNetWorthWindows? = nil,
         creditCards: [LedgerCreditCard] = [],
@@ -663,6 +670,7 @@ struct LedgerBootstrap: Decodable, Sendable {
         self.netWorthHistory = netWorthHistory
         self.netWorthTrend = netWorthTrend
         self.monthlyExpenseTrend = monthlyExpenseTrend
+        self.monthlyExpenseForecast = monthlyExpenseForecast
         self.monthEndNetWorth = monthEndNetWorth
         self.netWorthWindows = netWorthWindows
         self.creditCards = creditCards
@@ -687,6 +695,7 @@ struct LedgerBootstrap: Decodable, Sendable {
         netWorthHistory = try container.decodeIfPresent([LedgerNetWorthPoint].self, forKey: .netWorthHistory) ?? []
         netWorthTrend = try container.decodeIfPresent([LedgerNetWorthPoint].self, forKey: .netWorthTrend) ?? []
         monthlyExpenseTrend = try container.decodeIfPresent([LedgerMonthlyExpensePoint].self, forKey: .monthlyExpenseTrend) ?? []
+        monthlyExpenseForecast = try container.decodeIfPresent(LedgerMonthlyExpenseForecast.self, forKey: .monthlyExpenseForecast)
         monthEndNetWorth = try container.decodeIfPresent([LedgerNetWorthPoint].self, forKey: .monthEndNetWorth) ?? []
         netWorthWindows = try container.decodeIfPresent(LedgerNetWorthWindows.self, forKey: .netWorthWindows)
         creditCards = try container.decodeIfPresent([LedgerCreditCard].self, forKey: .creditCards) ?? []
@@ -1847,6 +1856,64 @@ struct LedgerMonthlyExpensePoint: Decodable, Equatable, Identifiable, Sendable {
     var id: String { month }
 }
 
+/// The engine's estimate of where the month in progress ends
+/// (server/internal/app/expense_forecast.go). Recurring payments already made
+/// and large one-off purchases are counted once rather than run forward at
+/// the month's pace; planned expenses not yet recorded are added.
+struct LedgerMonthlyExpenseForecast: Decodable, Equatable, Sendable {
+    struct Planned: Decodable, Equatable, Sendable {
+        let date: String
+        let label: String
+        let amount: Int
+    }
+
+    /// "YYYY-MM"
+    let month: String
+    let day: Int
+    let days: Int
+    let spent: Int
+    let projected: Int
+    let oneOff: Int
+    let oneOffCount: Int
+    let recurringRemaining: Int
+    let planned: [Planned]
+    let dailyRate: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case month, day, days, spent, projected, oneOff, oneOffCount, recurringRemaining, planned, dailyRate
+    }
+
+    init(month: String, day: Int, days: Int, spent: Int, projected: Int, oneOff: Int = 0, oneOffCount: Int = 0,
+         recurringRemaining: Int = 0, planned: [Planned] = [], dailyRate: Int = 0) {
+        self.month = month
+        self.day = day
+        self.days = days
+        self.spent = spent
+        self.projected = projected
+        self.oneOff = oneOff
+        self.oneOffCount = oneOffCount
+        self.recurringRemaining = recurringRemaining
+        self.planned = planned
+        self.dailyRate = dailyRate
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        month = try container.decode(String.self, forKey: .month)
+        day = try container.decode(Int.self, forKey: .day)
+        days = try container.decode(Int.self, forKey: .days)
+        spent = try container.decode(Int.self, forKey: .spent)
+        projected = try container.decode(Int.self, forKey: .projected)
+        oneOff = try container.decodeIfPresent(Int.self, forKey: .oneOff) ?? 0
+        oneOffCount = try container.decodeIfPresent(Int.self, forKey: .oneOffCount) ?? 0
+        recurringRemaining = try container.decodeIfPresent(Int.self, forKey: .recurringRemaining) ?? 0
+        planned = try container.decodeIfPresent([Planned].self, forKey: .planned) ?? []
+        dailyRate = try container.decodeIfPresent(Int.self, forKey: .dailyRate) ?? 0
+    }
+
+    var plannedTotal: Int { planned.reduce(0) { $0 + $1.amount } }
+}
+
 /// The overview's monthly spending bars: one window of months, the average of
 /// the months that have ended, and an estimate for the month in progress.
 struct OverviewExpenseTrend: Equatable {
@@ -1854,9 +1921,10 @@ struct OverviewExpenseTrend: Equatable {
         let year: Int
         let month: Int
         let expense: Int
-        /// Spend so far extrapolated to the month's end at the daily average.
-        /// Only the month in progress has one, and only once enough of it has
-        /// passed for the daily average to mean something.
+        /// Month-end estimate. Only the month in progress has one: the
+        /// engine's forecast when it sent one, otherwise spend so far run to
+        /// the month's end at its daily average, once enough of the month has
+        /// passed for that average to mean something.
         let projected: Int?
         var id: Int { year * 100 + month }
     }
@@ -1877,9 +1945,18 @@ struct OverviewExpenseTrend: Equatable {
     let average: Int?
     /// Set when the last bar is the calendar month holding `today`.
     let progress: Progress?
+    /// The engine's forecast behind the last bar's estimate, when it is the
+    /// month in progress.
+    let forecast: LedgerMonthlyExpenseForecast?
 
     /// Nil when the ledger has fewer than two months: one bar is not a trend.
-    init?(points: [LedgerMonthlyExpensePoint], months: Int, today: Date, calendar: Calendar = LedgerDateRange.calendar) {
+    init?(
+        points: [LedgerMonthlyExpensePoint],
+        months: Int,
+        today: Date,
+        forecast: LedgerMonthlyExpenseForecast? = nil,
+        calendar: Calendar = LedgerDateRange.calendar
+    ) {
         let parsed = points.suffix(max(months, 2)).compactMap { point -> (Int, Int, Int)? in
             let parts = point.month.split(separator: "-")
             guard parts.count == 2, let year = Int(parts[0]), let month = Int(parts[1]), (1...12).contains(month) else { return nil }
@@ -1892,16 +1969,23 @@ struct OverviewExpenseTrend: Equatable {
            let days = calendar.range(of: .day, in: .month, for: today)?.count {
             progress = Progress(day: day, days: days)
         }
+        let lastMonth = String(format: "%04d-%02d", last.0, last.1)
+        let forecast = progress != nil && forecast?.month == lastMonth ? forecast : nil
         bars = parsed.enumerated().map { index, item in
             var projected: Int?
-            if index == parsed.count - 1, let progress, progress.day >= Self.minimumProjectionDays, progress.day < progress.days {
-                projected = Int((Double(item.2) / Double(progress.day) * Double(progress.days)).rounded())
+            if index == parsed.count - 1, let progress, progress.day < progress.days {
+                if let forecast {
+                    projected = forecast.projected
+                } else if progress.day >= Self.minimumProjectionDays {
+                    projected = Int((Double(item.2) / Double(progress.day) * Double(progress.days)).rounded())
+                }
             }
             return Bar(year: item.0, month: item.1, expense: item.2, projected: projected)
         }
         let ended = progress == nil ? bars : Array(bars.dropLast())
         average = ended.isEmpty ? nil : Int((Double(ended.reduce(0) { $0 + $1.expense }) / Double(ended.count)).rounded())
         self.progress = progress
+        self.forecast = forecast
     }
 
     /// The tallest thing the chart draws, so bars, estimate, and average share one scale.

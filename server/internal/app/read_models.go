@@ -23,9 +23,11 @@ type BootstrapResult struct {
 	NetWorthHistory     []NetWorthPoint          `json:"netWorthHistory"`
 	NetWorthTrend       []NetWorthPoint          `json:"netWorthTrend"`
 	MonthlyExpenseTrend []MonthlyExpensePoint    `json:"monthlyExpenseTrend"`
-	MonthEndNetWorth    []NetWorthPoint          `json:"monthEndNetWorth"`
-	NetWorthWindows     *NetWorthWindows         `json:"netWorthWindows"`
-	CreditCards         []CreditCardAnalytics    `json:"creditCards"`
+	// Null unless the trend ends in the month holding today; see BuildMonthlyExpenseForecast.
+	MonthlyExpenseForecast *MonthlyExpenseForecast `json:"monthlyExpenseForecast"`
+	MonthEndNetWorth       []NetWorthPoint         `json:"monthEndNetWorth"`
+	NetWorthWindows        *NetWorthWindows        `json:"netWorthWindows"`
+	CreditCards            []CreditCardAnalytics   `json:"creditCards"`
 	// Null on the native bootstrap page, which has its own investments endpoint.
 	Investments        *InvestmentSummary    `json:"investments,omitempty"`
 	Transactions       []Transaction         `json:"transactions"`

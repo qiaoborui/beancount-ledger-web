@@ -6270,6 +6270,7 @@ extension LedgerBootstrap {
             netWorthHistory: netWorthHistory,
             netWorthTrend: netWorthTrend,
             monthlyExpenseTrend: monthlyExpenseTrend,
+            monthlyExpenseForecast: monthlyExpenseForecast,
             monthEndNetWorth: monthEndNetWorth,
             netWorthWindows: netWorthWindows,
             creditCards: creditCards,
