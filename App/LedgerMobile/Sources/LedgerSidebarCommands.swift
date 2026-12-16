@@ -94,7 +94,11 @@ final class LedgerMacTitlebar: NSObject {
     }
 
     #if targetEnvironment(macCatalyst)
-    nonisolated static let sidebarItem = NSToolbarItem.Identifier("com.qiaoborui.ledger.sidebar")
+    /// The system's own sidebar button, as Mail, Notes and Finder have it:
+    /// drawn the Mac's way in the sidebar's part of the title bar, beside the
+    /// window's buttons, rather than as one of the content's glass buttons.
+    /// AppKit makes it; `adopt` points it at the split view on screen.
+    nonisolated static let sidebarItem = NSToolbarItem.Identifier.toggleSidebar
     nonisolated static let toolbarIdentifier = NSToolbar.Identifier("com.qiaoborui.ledger.main")
     nonisolated static let pageItemPrefix = "com.qiaoborui.ledger.page."
     private weak var scene: UIWindowScene?
@@ -125,6 +129,7 @@ final class LedgerMacTitlebar: NSObject {
             toolbar.allowsUserCustomization = false
             titlebar.toolbar = toolbar
         }
+        titlebar.toolbar?.items.forEach(adopt)
         // The page on screen may have put its title there already.
         syncPage()
         #endif
@@ -160,6 +165,17 @@ final class LedgerMacTitlebar: NSObject {
     }
 
     #if targetEnvironment(macCatalyst)
+    /// The system's sidebar button sends `toggleSidebar:` up the responder
+    /// chain, which reaches the split view only from inside it; this sends
+    /// it to the one `LedgerSidebarCommand` holds, so it also works with
+    /// nothing focused, and keeps the shell's own state in step.
+    fileprivate func adopt(_ item: NSToolbarItem) {
+        guard item.itemIdentifier == Self.sidebarItem else { return }
+        item.target = self
+        item.action = #selector(toggleSidebar(_:))
+        item.toolTip = String(localized: "显示或隐藏边栏")
+    }
+
     private var pageIdentifiers: [NSToolbarItem.Identifier] {
         (page?.buttons ?? []).map { NSToolbarItem.Identifier(Self.pageItemPrefix + $0.id) }
     }
@@ -258,16 +274,14 @@ extension LedgerMacTitlebar: NSToolbarDelegate {
         if Self.isPageItem(itemIdentifier) {
             return MainActor.assumeIsolated { makePageItem(itemIdentifier) }
         }
-        guard itemIdentifier == Self.sidebarItem else { return nil }
-        return MainActor.assumeIsolated {
-            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.image = UIImage(systemName: "sidebar.left")
-            item.label = String(localized: "边栏")
-            item.toolTip = String(localized: "显示或隐藏边栏")
-            item.isBordered = true
-            item.target = self
-            item.action = #selector(toggleSidebar(_:))
-            return item
+        // The sidebar button is the system's, made by AppKit (`adopt`).
+        return nil
+    }
+
+    nonisolated func toolbarWillAddItem(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            guard let item = notification.userInfo?["item"] as? NSToolbarItem else { return }
+            adopt(item)
         }
     }
 }

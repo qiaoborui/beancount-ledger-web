@@ -474,7 +474,8 @@ final class LedgerSplitController: UISplitViewController, UISplitViewControllerD
     init(sidebar: UIViewController, state: LedgerShellState) {
         self.state = state
         super.init(style: .doubleColumn)
-        sidebar.title = "BeanPilot"
+        // The app's name over the iPad's sidebar; a Mac draws no bar there.
+        sidebar.title = LedgerMacTitlebar.isMac ? nil : "BeanPilot"
         sidebar.navigationItem.largeTitleDisplayMode = .never
         // On iOS 26 the column is the split view's own Liquid Glass sidebar,
         // which a hosting view's opaque background would cover.
@@ -492,6 +493,14 @@ final class LedgerSplitController: UISplitViewController, UISplitViewControllerD
         }
         let primary = UINavigationController(rootViewController: sidebar)
         primary.navigationBar.prefersLargeTitles = false
+        // A Mac's sidebar is the system's translucent one, under the window's
+        // buttons and its sidebar button, and its rows start just below them,
+        // as in Mail or Notes: no bar of its own and no app name above the
+        // list (the menu bar names the app).
+        if LedgerMacTitlebar.isMac {
+            primaryBackgroundStyle = .sidebar
+            primary.setNavigationBarHidden(true, animated: false)
+        }
         // The page draws its own navigation bar in its SwiftUI stack.
         let secondary = UINavigationController(rootViewController: detail)
         secondary.setNavigationBarHidden(true, animated: false)

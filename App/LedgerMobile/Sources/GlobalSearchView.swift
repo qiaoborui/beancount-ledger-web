@@ -10,6 +10,8 @@ struct GlobalSearchPage: View {
                 ForEach(LedgerGlobalSearchScope.allCases) { scope in Text(scope.title).tag(scope) }
             }
             .onSubmit(of: .search) { session.recordGlobalSearch(session.globalSearchQuery) }
+            // ⌘F focuses the field.
+            .ledgerSearchFindTarget()
     }
 }
 

@@ -938,6 +938,8 @@ struct TransactionsView: View {
                         TextField("商户、备注或标签", text: $searchText)
                             .balancedFont(size: 14.5).autocorrectionDisabled()
                             .accessibilityIdentifier("transaction-quick-search")
+                            // ⌘F (LedgerKeyboardCommands.swift).
+                            .ledgerFindTarget()
                         if !searchText.isEmpty {
                             Button { searchText = ""; filters.query = "" } label: { Image(systemName: "xmark.circle") }
                                 .frame(width: 44, height: 44).accessibilityLabel("清除流水搜索")

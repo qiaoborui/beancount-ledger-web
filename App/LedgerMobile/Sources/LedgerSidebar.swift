@@ -32,14 +32,23 @@ struct LedgerSidebar: View {
         let rows: [LedgerDestination]
     }
 
+    /// `LedgerDestination.sidebarSections`, which ⌘1…⌘9 follow too.
     private var groups: [RowGroup] {
-        [
-            RowGroup(id: 0, title: "账本", rows: [.overview, .transactions, .accounts]),
-            RowGroup(id: 1, title: "财务分析", rows: [.incomeExpense, .investments]),
-            RowGroup(id: 2, title: "工具", rows: [.search, .imports, .query, .agent]),
-            RowGroup(id: 3, title: nil, rows: [.settings]),
-        ]
+        let titles: [LocalizedStringKey?] = ["账本", "财务分析", "工具", nil]
+        return LedgerDestination.sidebarSections.enumerated().map { index, rows in
+            RowGroup(id: index, title: titles.indices.contains(index) ? titles[index] : nil, rows: rows)
+        }
     }
+
+    /// A Mac's sidebar rows are closer together, nearer Mail's and Finder's;
+    /// an iPad keeps the 44pt touch rows.
+    #if targetEnvironment(macCatalyst)
+    private static let rowHeight: CGFloat = 34
+    private static let groupGap: CGFloat = 14
+    #else
+    private static let rowHeight: CGFloat = 44
+    private static let groupGap: CGFloat = 18
+    #endif
 
     var body: some View {
         ScrollView {
@@ -50,11 +59,11 @@ struct LedgerSidebar: View {
                             .balancedFont(size: 13, relativeTo: .footnote)
                             .foregroundStyle(BalancedPalette.meta)
                             .padding(.leading, 14)
-                            .padding(.top, group.id == 0 ? 4 : 18)
+                            .padding(.top, group.id == 0 ? 4 : Self.groupGap)
                             .padding(.bottom, 4)
                             .accessibilityAddTraits(.isHeader)
                     } else {
-                        Spacer().frame(height: 18)
+                        Spacer().frame(height: Self.groupGap)
                     }
                     ForEach(group.rows) { row($0) }
                 }
@@ -108,7 +117,7 @@ struct LedgerSidebar: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14)
-            .frame(minHeight: 44)
+            .frame(minHeight: Self.rowHeight)
             .contentShape(Capsule(style: .continuous))
             .anchorPreference(key: LedgerSidebarRowsKey.self, value: .bounds) { [destination: $0] }
         }
