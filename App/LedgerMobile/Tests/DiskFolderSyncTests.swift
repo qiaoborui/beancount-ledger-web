@@ -109,9 +109,9 @@ final class DiskFolderSyncTests: XCTestCase {
     // MARK: Editor URLs
 
     func testEditorTemplateExpansion() {
-        let path = "/Users/demo/Ledger Files/账本/main.bean"
+        let path = "/tmp/Ledger Files/账本/main.bean"
         XCTAssertEqual(LedgerEditorURLTemplate.expand("vscode://file/{path}:{line}:{column}", path: path, line: 42)?.absoluteString,
-                       "vscode://file/Users/demo/Ledger%20Files/%E8%B4%A6%E6%9C%AC/main.bean:42")
+                       "vscode://file/tmp/Ledger%20Files/%E8%B4%A6%E6%9C%AC/main.bean:42")
         XCTAssertEqual(LedgerEditorURLTemplate.expand("vscode://file/{path}:{line}:{column}", path: "/tmp/a.bean", line: 42, column: 5)?.absoluteString,
                        "vscode://file/tmp/a.bean:42:5")
         XCTAssertEqual(LedgerEditorURLTemplate.expand("zed://file/{path}:{line}", path: "/tmp/a.bean", line: 7)?.absoluteString,
