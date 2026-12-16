@@ -2882,6 +2882,16 @@
         }
       }
     },
+    "PDF、CSV、Excel 或图片，可以一次拖入多个" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF, CSV, Excel or images — drop several at once"
+          }
+        }
+      }
+    },
     "Shell 已退出（%d）" : {
       "localizations" : {
         "en" : {
@@ -3515,6 +3525,16 @@
         }
       }
     },
+    "上移" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Up"
+          }
+        }
+      }
+    },
     "上级科目" : {
       "localizations" : {
         "en" : {
@@ -3651,6 +3671,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You'll be asked before your next question"
+          }
+        }
+      }
+    },
+    "下移" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Down"
           }
         }
       }
@@ -6398,6 +6428,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stop syncing?"
+          }
+        }
+      }
+    },
+    "停止生成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Generating"
           }
         }
       }
@@ -22068,6 +22108,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Release to add images or statements"
+          }
+        }
+      }
+    },
+    "松开以添加附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release to add attachments"
           }
         }
       }

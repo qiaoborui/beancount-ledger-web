@@ -95,7 +95,23 @@ enum LedgerAgentColumn {
     /// phone, even a large one on its side, keeps the page's width.
     static func extra(in available: CGFloat, idiom: UIUserInterfaceIdiom) -> CGFloat {
         guard idiom != .phone else { return 0 }
-        return max(0, ((available - width) / 2).rounded(.down))
+        return max(minimumExtra, ((available - width) / 2).rounded(.down))
+    }
+
+    /// On an iPad or a Mac even a narrow window keeps the composer's capsule
+    /// 24pt from the page's sides (and the text 28pt), not a phone's 16pt.
+    static let minimumExtra: CGFloat = 8
+
+    /// Room under the composer over the page's own bottom inset. A Mac's
+    /// window has no home indicator to keep clear of, so without it the
+    /// capsule sat 8pt from the window's rounded bottom edge; elsewhere the
+    /// safe area already gives it room.
+    static var bottomExtra: CGFloat {
+        #if targetEnvironment(macCatalyst)
+        12
+        #else
+        0
+        #endif
     }
 
     /// A side margin of `base` inside the column.
@@ -172,6 +188,11 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
         collection.alwaysBounceVertical = true
         collection.keyboardDismissMode = .interactive
         collection.delegate = self
+        // Rows are not dragged, and a collection view that takes part in drag
+        // and drop (on by default on iPad and Mac) claimed every drop over the
+        // conversation and turned it away: files dropped anywhere on the page
+        // go to the page's own drop target (`LedgerAgentChatController`).
+        collection.dragInteractionEnabled = false
         collection.accessibilityIdentifier = "ledger-agent-list"
         if #available(iOS 26.0, *) {
             collection.topEdgeEffect.style = .soft

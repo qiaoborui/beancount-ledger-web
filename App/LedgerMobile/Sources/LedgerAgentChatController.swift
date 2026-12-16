@@ -203,7 +203,8 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             composerLeading,
             composerTrailing,
             followsKeyboard,
-            composer.bottomAnchor.constraint(lessThanOrEqualTo: pageGuide.bottomAnchor),
+            composer.bottomAnchor.constraint(lessThanOrEqualTo: pageGuide.bottomAnchor,
+                                             constant: -LedgerAgentColumn.bottomExtra),
         ])
         NSLayoutConstraint.activate([
             jumpButton.trailingAnchor.constraint(equalTo: composer.trailingAnchor, constant: -16),
@@ -262,6 +263,11 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         model.appeared()
         model.tabSelected = tabSelected
         render()
+        #if targetEnvironment(macCatalyst)
+        // A Mac has no keyboard to raise: the field takes the typing as soon
+        // as the page shows, as a chat app's does.
+        if stateContent == nil, tabSelected, presentedViewController == nil { composer.setFocus(true) }
+        #endif
         Task { await LedgerAssistantStore.shared.refreshAllowanceIfStale() }
     }
 
@@ -327,9 +333,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         super.viewDidLayoutSubviews()
         updateListInsets()
         layoutEmptyState()
-        if let card = dropCard, !card.bounds.isEmpty {
-            dropBorder?.path = UIBezierPath(roundedRect: card.bounds.insetBy(dx: 0.75, dy: 0.75), cornerRadius: 20).cgPath
-        }
+        if !dropHint.isHidden { layoutDropBorder() }
     }
 
     /// What the conversation's column leaves on each side of the page.
@@ -462,74 +466,116 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         }
     }
 
-    /// Shown while a drag hovers the conversation, so the user can let go.
+    /// Shown over the whole page while files are dragged over it, as a
+    /// Mac chat app does: the page fades back, and a dashed frame inside its
+    /// edges says what letting go does. It sits over the bar and the composer
+    /// too, and takes no touches.
     private func buildDropHint() {
         dropHint.translatesAutoresizingMaskIntoConstraints = false
-        dropHint.backgroundColor = LedgerAgentPalette.groundTopUI.withAlphaComponent(0.6)
+        dropHint.backgroundColor = LedgerAgentPalette.groundTopUI.withAlphaComponent(0.88)
         dropHint.isUserInteractionEnabled = false
         dropHint.isAccessibilityElement = false
         dropHint.alpha = 0
         dropHint.isHidden = true
-        let card = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
-        card.translatesAutoresizingMaskIntoConstraints = false
-        card.layer.cornerRadius = 20
-        card.layer.cornerCurve = .continuous
-        card.clipsToBounds = true
-        let icon = UIImageView(image: UIImage(systemName: "photo.badge.plus",
-                                              withConfiguration: UIImage.SymbolConfiguration(pointSize: 24, weight: .medium)))
+        dropFrame.translatesAutoresizingMaskIntoConstraints = false
+        dropFrame.backgroundColor = UIColor.label.withAlphaComponent(0.03)
+        dropFrame.layer.cornerRadius = Self.dropCorner
+        dropFrame.layer.cornerCurve = .continuous
+        dropBorder.fillColor = nil
+        dropBorder.lineWidth = 2
+        dropBorder.lineDashPattern = [8, 6]
+        dropFrame.layer.addSublayer(dropBorder)
+        let icon = UIImageView(image: UIImage(systemName: "arrow.down.doc",
+                                              withConfiguration: UIImage.SymbolConfiguration(pointSize: 36, weight: .regular)))
         icon.tintColor = .label
-        let label = UILabel()
-        label.text = String(localized: "松开以添加图片或账单")
-        label.font = .systemFont(ofSize: 14, weight: .medium)
-        label.textColor = .label
-        let stack = UIStackView(arrangedSubviews: [icon, label])
+        icon.contentMode = .center
+        let title = UILabel()
+        title.text = String(localized: "松开以添加附件")
+        title.font = .systemFont(ofSize: 17, weight: .semibold)
+        title.textColor = .label
+        let detail = UILabel()
+        detail.text = String(localized: "PDF、CSV、Excel 或图片，可以一次拖入多个")
+        detail.font = .systemFont(ofSize: 13)
+        detail.textColor = .secondaryLabel
+        detail.numberOfLines = 0
+        detail.textAlignment = .center
+        let stack = UIStackView(arrangedSubviews: [icon, title, detail])
         stack.axis = .vertical
-        stack.spacing = 10
+        stack.spacing = 8
+        stack.setCustomSpacing(14, after: icon)
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
-        card.contentView.addSubview(stack)
-        let border = CAShapeLayer()
-        border.fillColor = nil
-        border.strokeColor = UIColor.systemGray3.cgColor
-        border.lineWidth = 1.5
-        border.lineDashPattern = [6, 4]
-        card.layer.addSublayer(border)
-        dropBorder = border
-        dropCard = card
-        dropHint.addSubview(card)
+        dropFrame.addSubview(stack)
+        dropHint.addSubview(dropFrame)
         view.addSubview(dropHint)
+        // Inside the page's safe area, 12pt in from its edges.
         NSLayoutConstraint.activate([
             dropHint.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             dropHint.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             dropHint.topAnchor.constraint(equalTo: view.topAnchor),
             dropHint.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            card.centerXAnchor.constraint(equalTo: dropHint.centerXAnchor),
-            card.centerYAnchor.constraint(equalTo: dropHint.centerYAnchor),
-            stack.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 24),
-            stack.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -24),
-            stack.topAnchor.constraint(equalTo: card.contentView.topAnchor, constant: 20),
-            stack.bottomAnchor.constraint(equalTo: card.contentView.bottomAnchor, constant: -20),
+            dropFrame.leadingAnchor.constraint(equalTo: pageGuide.leadingAnchor, constant: 12),
+            pageGuide.trailingAnchor.constraint(equalTo: dropFrame.trailingAnchor, constant: 12),
+            dropFrame.topAnchor.constraint(equalTo: pageGuide.topAnchor, constant: 12),
+            pageGuide.bottomAnchor.constraint(equalTo: dropFrame.bottomAnchor, constant: 12),
+            stack.centerXAnchor.constraint(equalTo: dropFrame.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: dropFrame.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: dropFrame.leadingAnchor, constant: 24),
+            dropFrame.trailingAnchor.constraint(greaterThanOrEqualTo: stack.trailingAnchor, constant: 24),
         ])
     }
 
-    private var dropBorder: CAShapeLayer?
-    private var dropCard: UIVisualEffectView?
+    private static let dropCorner: CGFloat = 20
+    private let dropFrame = UIView()
+    private let dropBorder = CAShapeLayer()
+
+    /// The dashed edge follows the frame's size and the light or dark look.
+    private func layoutDropBorder() {
+        guard !dropFrame.bounds.isEmpty else { return }
+        dropBorder.frame = dropFrame.bounds
+        dropBorder.path = UIBezierPath(roundedRect: dropFrame.bounds.insetBy(dx: 1, dy: 1),
+                                       cornerRadius: Self.dropCorner - 1).cgPath
+        dropBorder.strokeColor = UIColor.secondaryLabel.resolvedColor(with: traitCollection).cgColor
+    }
 
     private func setDropHint(_ shown: Bool) {
         guard dropHint.isHidden == shown else { return }
         if shown {
             dropHint.isHidden = false
+            // Over everything the page shows, the bar and the composer too.
+            view.bringSubviewToFront(dropHint)
             // Laid out before it fades in, so its dashed edge has its size.
             dropHint.layoutIfNeeded()
-            if let card = dropCard {
-                dropBorder?.path = UIBezierPath(roundedRect: card.bounds.insetBy(dx: 0.75, dy: 0.75), cornerRadius: 20).cgPath
-            }
+            layoutDropBorder()
         }
-        UIView.animate(withDuration: 0.2) {
+        let duration = UIAccessibility.isReduceMotionEnabled ? 0 : 0.18
+        UIView.animate(withDuration: duration) {
             self.dropHint.alpha = shown ? 1 : 0
         } completion: { _ in
             if !shown { self.dropHint.isHidden = true }
         }
+    }
+
+    // MARK: Keys
+
+    /// Esc stops a reply being written, from the field or anywhere on the
+    /// page, as in a Mac chat app (Return sends and ⇧Return starts a new
+    /// line in the field itself). Offered only while a reply runs.
+    override var keyCommands: [UIKeyCommand]? {
+        let stop = UIKeyCommand(title: String(localized: "停止生成"), action: #selector(stopFromKeyboard),
+                                input: UIKeyCommand.inputEscape)
+        stop.wantsPriorityOverSystemBehavior = true
+        return (super.keyCommands ?? []) + [stop]
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(stopFromKeyboard) { return stateContent == nil && model.conversation.isRunning }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    @objc private func stopFromKeyboard() {
+        guard model.conversation.isRunning else { return }
+        model.conversation.stop()
     }
 
     // MARK: Drops
