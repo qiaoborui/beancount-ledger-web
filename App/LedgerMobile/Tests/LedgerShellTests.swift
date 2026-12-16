@@ -55,6 +55,35 @@ final class LedgerShellTests: XCTestCase {
         XCTAssertTrue(tabs.selectedContent === controllers["a"])
     }
 
+    func testIconTabsMakeTheOtherPagesWhenIdleAndShowThemLater() {
+        var made: [String: Int] = [:]
+        var controllers: [String: UIViewController] = [:]
+        let pages = ["a", "b", "c"].map { value in
+            TabsPage(value: value, item: item(value)) {
+                made[value, default: 0] += 1
+                let page = UIViewController()
+                controllers[value] = page
+                return page
+            }
+        }
+        let tabs = TabsController<String>()
+        window.rootViewController = tabs
+        window.makeKeyAndVisible()
+        tabs.show(pages, selected: "a", style: TabsBar.Style())
+        let deadline = Date().addingTimeInterval(5)
+        while made.count < 3, Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        XCTAssertEqual(made, ["a": 1, "b": 1, "c": 1])
+        XCTAssertTrue(controllers["c"]?.view.superview?.isHidden == true, "a page made ahead stays hidden")
+
+        tabs.show(pages, selected: "c", style: TabsBar.Style())
+        settle()
+        XCTAssertEqual(made, ["a": 1, "b": 1, "c": 1], "showing it uses the page made ahead")
+        XCTAssertTrue(tabs.selectedContent === controllers["c"])
+        XCTAssertFalse(controllers["c"]?.view.superview?.isHidden ?? true)
+    }
+
     func testIconTabsGivePagesTheBarAsBottomSafeArea() {
         let page = UIViewController()
         let tabs = TabsController<String>()

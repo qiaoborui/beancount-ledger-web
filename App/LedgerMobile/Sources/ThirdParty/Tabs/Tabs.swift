@@ -198,13 +198,43 @@ final class TabsController<Value: Hashable>: UIViewController {
         selected = index
         drawChrome()
         guard changed, tabs.slots.indices.contains(index) else { return }
-        // A page shown for the first time is made now. It is laid out in
-        // this same frame, and cut to rather than dissolved: a page fading
-        // in before it had drawn showed through.
-        let first = slots[values[index]]?.content == nil
+        // A page shown for the first time is made now (unless `prebuild`
+        // made it). It is laid out in this same frame, and cut to rather
+        // than dissolved: a page fading in before it had drawn showed through.
+        let first = slots[values[index]]?.shown != true
         tabs.select(index, fading: !first && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
         tabs.view.layoutIfNeeded()
         followScrollView()
+        schedulePrebuild(after: 1.5)
+    }
+
+    private var prebuilding: DispatchWorkItem?
+
+    /// Makes the pages not shown yet, one at a time, while the app is idle:
+    /// a page made the first time a finger drags the lens over it took
+    /// 60–180 ms on a phone, under the finger. A page is made only in the run
+    /// loop's default mode (not while something scrolls or tracks a touch)
+    /// and not while a finger is on the bar.
+    private func schedulePrebuild(after delay: TimeInterval) {
+        prebuilding?.cancel()
+        guard tabs.slots.contains(where: { $0.content == nil }) else { return }
+        let work = DispatchWorkItem { [weak self] in
+            RunLoop.main.perform(inModes: [.default]) {
+                MainActor.assumeIsolated { self?.prebuildNext() }
+            }
+        }
+        prebuilding = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func prebuildNext() {
+        guard let index = tabs.slots.indices.first(where: { tabs.slots[$0].content == nil }) else { return }
+        guard view.window != nil, !menu.touching, presentedViewController == nil,
+              UIApplication.shared.applicationState == .active else { return schedulePrebuild(after: 1) }
+        let start = CACurrentMediaTime()
+        tabs.prepare(index)
+        LedgerMotionProbe.shared.note(String(format: "tab-prebuild %d %.1fms", index, (CACurrentMediaTime() - start) * 1000))
+        schedulePrebuild(after: 0.4)
     }
 
     private func slot(for page: TabsPage<Value>) -> TabsSlot {
@@ -307,14 +337,9 @@ private final class TabsDeck: UIViewController {
         guard slots.indices.contains(index) else { return }
         let previous = selectedViewController
         let slot = slots[index]
-        if slot.parent !== self {
-            addChild(slot)
-            slot.view.frame = view.bounds
-            slot.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            view.addSubview(slot.view)
-            slot.didMove(toParent: self)
-        }
+        put(slot)
         slot.fill()
+        slot.shown = true
         let fades = fading && previous != nil && previous !== slot
         for other in slots where other.parent === self && other !== slot {
             other.view.layer.removeAllAnimations()
@@ -337,11 +362,34 @@ private final class TabsDeck: UIViewController {
             previous.view.isHidden = true
         }
     }
+
+    /// Makes the page at `index` ahead of its first showing, hidden, and lays
+    /// it out, so that showing it is only unhiding it.
+    func prepare(_ index: Int) {
+        guard slots.indices.contains(index), index != selectedIndex else { return }
+        let slot = slots[index]
+        guard slot.content == nil else { return }
+        slot.view.isHidden = true
+        put(slot)
+        slot.fill()
+        slot.view.layoutIfNeeded()
+    }
+
+    private func put(_ slot: TabsSlot) {
+        guard slot.parent !== self else { return }
+        addChild(slot)
+        slot.view.frame = view.bounds
+        slot.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(slot.view)
+        slot.didMove(toParent: self)
+    }
 }
 
 private final class TabsSlot: UIViewController {
     private let make: () -> UIViewController
     private(set) var content: UIViewController?
+    /// The page has been the selected one at least once (and so has drawn).
+    var shown = false
     var didLayout: (() -> Void)?
 
     init(make: @escaping () -> UIViewController) {
