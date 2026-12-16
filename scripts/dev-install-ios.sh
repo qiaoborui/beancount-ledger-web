@@ -22,7 +22,9 @@
 # WAIT seconds (default 300): unlock the phone and keep it on USB or the same
 # Wi-Fi. LAUNCH=0 skips opening the app afterwards. PROBE=1 compiles in the
 # frame meter (LedgerMotionProbe), which logs dropped frames to the app's
-# Library/Caches/motion-probe.log.
+# Library/Caches/motion-probe.log. LEDGER_AI_RELAY_URL (the repository
+# variable: `gh variable get LEDGER_AI_RELAY_URL`) keeps the built-in model;
+# project.yml leaves it empty, so without it the build has none.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -169,6 +171,7 @@ build_app() { # <destination>
     "CURRENT_PROJECT_VERSION=$(git -C "$src" rev-list --count HEAD)" \
     ${marketing_version:+"MARKETING_VERSION=$marketing_version"} \
     ${PROBE:+"SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) LEDGER_PERF_PROBE"} \
+    ${LEDGER_AI_RELAY_URL:+"LEDGER_AI_RELAY_URL=$LEDGER_AI_RELAY_URL"} \
     CODE_SIGN_STYLE=Automatic
 }
 

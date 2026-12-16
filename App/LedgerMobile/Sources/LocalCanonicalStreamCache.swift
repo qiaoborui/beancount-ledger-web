@@ -5,16 +5,18 @@ import Foundation
 ///
 /// A stream is a pure function of the ledger source and the bundled Beancount
 /// runtime, so it is keyed by the Go source version (a hash over every source
-/// file's path and bytes) together with a fingerprint of this app build. A hit
-/// lets the engine register a model without starting the Python loader; Go
-/// still rechecks the source version before and after ingesting it.
+/// file's path and bytes) together with a fingerprint of that runtime, which
+/// an app update keeps when it leaves the runtime alone. A hit lets the engine
+/// register a model without starting the Python loader; Go still rechecks the
+/// source version before and after ingesting it.
 ///
 /// Each source version can hold two files: the exporter's `.records` stream and
 /// the binary `.snap1` snapshot Go writes after it ingests that stream. The
 /// snapshot decodes the same model without parsing NDJSON, so registration
 /// prefers it; the stream stays as the fallback when a snapshot is rejected.
-/// Both are pinned by size and SHA-256 and live under the build fingerprint,
-/// because each is a product of this build's exporter and Go core.
+/// Both are pinned by size and SHA-256. A snapshot is a product of Go, which
+/// any build can change, so its name also carries the app build's
+/// fingerprint, and one an earlier build wrote is never read.
 ///
 /// Callers serialize access through `LocalModelWriterLane`, which also guards
 /// the sibling `canonical-stream` scratch directory the entries are linked into.
@@ -25,15 +27,16 @@ struct LocalCanonicalStreamCache {
         case snapshot = "snap1"
 
         /// Cached file and its `{bytes, sha256}` entry. Records keep the
-        /// original `<version>.json` name so earlier entries stay readable.
-        fileprivate func names(in directory: URL, version: String) -> (stream: URL, entry: URL) {
+        /// original `<version>.json` name so earlier entries stay readable;
+        /// a snapshot's names carry the build that wrote it.
+        fileprivate func names(in directory: URL, version: String, build: String) -> (stream: URL, entry: URL) {
             switch self {
             case .records:
                 return (directory.appendingPathComponent(version + ".records"),
                         directory.appendingPathComponent(version + ".json"))
             case .snapshot:
-                return (directory.appendingPathComponent(version + ".snap1"),
-                        directory.appendingPathComponent(version + ".snap1.json"))
+                return (directory.appendingPathComponent("\(version).\(build).snap1"),
+                        directory.appendingPathComponent("\(version).\(build).snap1.json"))
             }
         }
     }
@@ -46,11 +49,14 @@ struct LocalCanonicalStreamCache {
     static let capacity = 4
 
     let directory: URL
+    /// The app build's fingerprint, which names the snapshots.
+    private let build: String
     private let fileManager = FileManager.default
 
-    init(runtimeRoot: URL, fingerprint: String = Self.runtimeFingerprint) {
+    init(runtimeRoot: URL, fingerprint: String = Self.pythonFingerprint, build: String = Self.runtimeFingerprint) {
         directory = runtimeRoot.appendingPathComponent("canonical-cache", isDirectory: true)
             .appendingPathComponent(fingerprint, isDirectory: true)
+        self.build = build
     }
 
     private struct Entry: Codable { let bytes: Int; let sha256: String }
@@ -63,7 +69,7 @@ struct LocalCanonicalStreamCache {
         guard Self.isSourceVersion(sourceVersion) else {
             throw LocalLedgerError.invalidConfiguration(String(localized: "模型缓存键无效"))
         }
-        return format.names(in: directory, version: sourceVersion)
+        return format.names(in: directory, version: sourceVersion, build: build)
     }
 
     /// True when a verified stream or snapshot for this source exists. Either
@@ -220,10 +226,17 @@ struct LocalCanonicalStreamCache {
         try fileManager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: parent.path)
         try fileManager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: directory.path)
         #endif
-        // Streams from an earlier build were produced by a different runtime.
+        // Streams from an earlier runtime were produced by a different one.
         for stale in (try? fileManager.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)) ?? []
         where stale.lastPathComponent != directory.lastPathComponent {
             try? fileManager.removeItem(at: stale)
+        }
+        // Snapshots an earlier build wrote are never read again.
+        for file in (try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [] {
+            let name = file.lastPathComponent
+            guard !name.hasPrefix("."), name.hasSuffix(".snap1") || name.hasSuffix(".snap1.json"),
+                  !name.contains(".\(build).snap1") else { continue }
+            try? fileManager.removeItem(at: file)
         }
     }
 
@@ -258,8 +271,20 @@ struct LocalCanonicalStreamCache {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
+    /// The embedded Python runtime: the interpreter, Beancount and the
+    /// exporter, as the build hashed them into `python/runtime-fingerprint`
+    /// (scripts/python-runtime-fingerprint.sh). Without that file, the app
+    /// build's fingerprint.
+    static let pythonFingerprint: String = {
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("python/runtime-fingerprint"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return runtimeFingerprint }
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.count == 24, value.allSatisfy({ "0123456789abcdef".contains($0) }) else { return runtimeFingerprint }
+        return "py-" + value
+    }()
+
     /// Changes whenever the installed app (and therefore its bundled Python,
-    /// Beancount and exporter) changes, including Debug rebuilds.
+    /// Beancount, exporter and Go core) changes, including Debug rebuilds.
     static let runtimeFingerprint: String = {
         let bundle = Bundle.main
         let version = bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""

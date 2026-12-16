@@ -322,7 +322,7 @@ final class LedgerMascotUIView: UIView {
         let runs = window != nil && !isHidden && moving && UIApplication.shared.applicationState == .active
         if runs, link == nil {
             let link = CADisplayLink(target: LedgerMascotClock(self), selector: #selector(LedgerMascotClock.fire))
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+            link.preferredFrameRateRange = frameRate
             link.add(to: .main, forMode: .common)
             self.link = link
         } else if !runs, let link {
@@ -332,16 +332,50 @@ final class LedgerMascotUIView: UIView {
         }
     }
 
-    @objc func tick() { setNeedsDisplay() }
+    /// 豆豆 is drawn by the CPU on every frame its clock runs. Small, beside
+    /// an answer or under the running turn, 20 frames a second look the same
+    /// as 30 and cost a third less through a long turn.
+    private var frameRate: CAFrameRateRange {
+        min(bounds.width, bounds.height) < Self.smallSide
+            ? CAFrameRateRange(minimum: 15, maximum: 20, preferred: 20)
+            : CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+    }
+
+    private static let smallSide: CGFloat = 48
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if let link, link.preferredFrameRateRange != frameRate { link.preferredFrameRateRange = frameRate }
+    }
+
+    /// What the last frame drew: a frame that would draw the same is skipped.
+    private var drawn: Drawn?
+
+    private struct Drawn: Equatable {
+        let state: LedgerMascotState
+        let dark: Bool
+        let size: CGSize
+        let pose: LedgerMascotPose
+    }
+
+    @objc func tick() {
+        guard drawing(at: CACurrentMediaTime()) != drawn else { return }
+        setNeedsDisplay()
+    }
+
+    private func drawing(at now: CFTimeInterval) -> Drawn {
+        Drawn(state: state, dark: traitCollection.userInterfaceStyle == .dark, size: bounds.size,
+              pose: moving ? pose(at: now) : .rest)
+    }
 
     override func draw(_ rect: CGRect) {
         guard let cg = UIGraphicsGetCurrentContext() else { return }
+        let next = drawing(at: CACurrentMediaTime())
+        drawn = next
         var environment = EnvironmentValues()
-        let dark = traitCollection.userInterfaceStyle == .dark
-        environment.colorScheme = dark ? .dark : .light
+        environment.colorScheme = next.dark ? .dark : .light
         let size = min(bounds.width, bounds.height)
-        LedgerMascotDrawing(state: state, palette: dark ? .dark : .light, small: size < 30,
-                            pose: moving ? pose(at: CACurrentMediaTime()) : .rest)
+        LedgerMascotDrawing(state: state, palette: next.dark ? .dark : .light, small: size < 30, pose: next.pose)
             .draw(in: cg, size: bounds.size, environment: environment)
     }
 

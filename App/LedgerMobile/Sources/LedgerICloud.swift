@@ -152,9 +152,9 @@ final class LedgerICloudMonitor {
             center.addObserver(forName: .NSMetadataQueryDidUpdate, object: query, queue: .main) { [weak self] note in
                 let changed = (note.userInfo?[NSMetadataQueryUpdateChangedItemsKey] as? [NSMetadataItem] ?? [])
                     + (note.userInfo?[NSMetadataQueryUpdateAddedItemsKey] as? [NSMetadataItem] ?? [])
-                let paths = changed.compactMap { ($0.value(forAttribute: NSMetadataItemURLKey) as? URL)?.path }
-                guard !paths.isEmpty else { return }
-                Task { @MainActor in self?.notify(paths) }
+                let items = changed.compactMap(Self.signed)
+                guard !items.isEmpty else { return }
+                Task { @MainActor in self?.notify(items) }
             },
         ]
         self.query = query
@@ -164,11 +164,45 @@ final class LedgerICloudMonitor {
     private func stop() {
         query?.stop()
         query = nil
+        known = [:]
         for token in tokens { NotificationCenter.default.removeObserver(token) }
         tokens = []
     }
 
-    private func notify(_ paths: [String]) {
+    private func notify(_ items: [(path: String, signature: Signature)]) {
+        let paths = Self.changed(items, known: &known)
+        guard !paths.isEmpty else { return }
         for observer in observers.values { observer(paths) }
+    }
+
+    /// What a file's content is, as the query sees it. Upload progress is
+    /// left out: the query reports this device's own uploads as changes
+    /// several times each, and the assistant's sync, woken by them, scanned
+    /// its whole folder every few seconds while a turn ran.
+    struct Signature: Equatable {
+        var modified: Date?
+        var downloading: String?
+        var size: Int?
+    }
+
+    private var known: [String: Signature] = [:]
+
+    nonisolated private static func signed(_ item: NSMetadataItem) -> (path: String, signature: Signature)? {
+        guard let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL else { return nil }
+        return (url.path, Signature(
+            modified: item.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date,
+            downloading: item.value(forAttribute: NSMetadataUbiquitousItemDownloadingStatusKey) as? String,
+            size: (item.value(forAttribute: NSMetadataItemFSSizeKey) as? NSNumber)?.intValue))
+    }
+
+    /// The paths whose content changed since the query last reported them;
+    /// a path seen for the first time counts as changed.
+    nonisolated static func changed(_ items: [(path: String, signature: Signature)], known: inout [String: Signature]) -> [String] {
+        var paths: [String] = []
+        for item in items where known[item.path] != item.signature {
+            known[item.path] = item.signature
+            paths.append(item.path)
+        }
+        return paths
     }
 }

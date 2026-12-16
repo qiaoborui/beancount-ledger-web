@@ -92,6 +92,29 @@ final class LocalCanonicalStreamCacheTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: old.directory.path))
     }
 
+    /// An app update that leaves the Python runtime alone keeps the exported
+    /// streams, so its first launch does not export the ledger again; the
+    /// snapshots the earlier build's Go wrote are dropped.
+    func testUpdateWithTheSameRuntimeKeepsStreamsButNotSnapshots() throws {
+        let root = try makeRoot()
+        let old = LocalCanonicalStreamCache(runtimeRoot: root, fingerprint: "py-a", build: "app-a")
+        let (source, descriptor) = try stream("{\"type\":\"header\"}\n", in: root)
+        old.store(source, sourceVersion: version, descriptor: descriptor)
+        let snapshot = root.appendingPathComponent("model.snap1")
+        try Data("snapshot".utf8).write(to: snapshot)
+        old.storeSnapshot(snapshot, sourceVersion: version)
+        XCTAssertTrue(old.contains(version, format: .snapshot))
+
+        let new = LocalCanonicalStreamCache(runtimeRoot: root, fingerprint: "py-a", build: "app-b")
+        XCTAssertTrue(new.contains(version, format: .records))
+        XCTAssertFalse(new.contains(version, format: .snapshot))
+        XCTAssertTrue(new.restore(version, to: root.appendingPathComponent("restored.records")))
+        new.store(source, sourceVersion: String(repeating: "cd", count: 32), descriptor: descriptor)
+        let left = try FileManager.default.contentsOfDirectory(atPath: new.directory.path)
+        XCTAssertFalse(left.contains { $0.contains(".app-a.snap1") }, "\(left)")
+        XCTAssertTrue(new.contains(version, format: .records))
+    }
+
     func testKeepsOnlyTheMostRecentEntries() throws {
         let root = try makeRoot()
         let cache = LocalCanonicalStreamCache(runtimeRoot: root, fingerprint: "build-a")
@@ -157,11 +180,11 @@ final class LocalCanonicalStreamCacheTests: XCTestCase {
 
     func testTamperedSnapshotIsDroppedInsteadOfRestored() throws {
         let root = try makeRoot()
-        let cache = LocalCanonicalStreamCache(runtimeRoot: root, fingerprint: "build-a")
+        let cache = LocalCanonicalStreamCache(runtimeRoot: root, fingerprint: "build-a", build: "app-a")
         let snapshot = root.appendingPathComponent("model.snap1")
         try Data("original".utf8).write(to: snapshot)
         cache.storeSnapshot(snapshot, sourceVersion: version)
-        let cached = cache.directory.appendingPathComponent(version + ".snap1")
+        let cached = cache.directory.appendingPathComponent(version + ".app-a.snap1")
         try FileManager.default.removeItem(at: cached)
         try Data("tampered".utf8).write(to: cached)
         let output = root.appendingPathComponent("restored.snap1")

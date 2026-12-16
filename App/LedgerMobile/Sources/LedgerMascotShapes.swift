@@ -649,24 +649,20 @@ struct LedgerMascotPen {
 /// written.
 enum LedgerMascotPath {
     /// 豆豆 is drawn up to 30 times a second, from the same few dozen
-    /// strings (the eyes and mouth move in small steps): each is read once.
-    private final class Parsed {
-        let path: Path
-        init(_ path: Path) { self.path = path }
-    }
-
-    /// NSCache locks itself.
-    nonisolated(unsafe) private static let cache: NSCache<NSString, Parsed> = {
-        let cache = NSCache<NSString, Parsed>()
-        cache.countLimit = 512
-        return cache
-    }()
+    /// strings: each is read once. A Swift dictionary rather than NSCache,
+    /// whose lookups compared the bridged strings character by character and
+    /// were a third of each frame.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var cache: [String: Path] = [:]
+    private static let limit = 512
 
     static func parse(_ data: String) -> Path {
-        let key = data as NSString
-        if let parsed = cache.object(forKey: key) { return parsed.path }
+        if let path = lock.withLock({ cache[data] }) { return path }
         let path = read(data)
-        cache.setObject(Parsed(path), forKey: key)
+        lock.withLock {
+            if cache.count >= limit { cache.removeAll(keepingCapacity: true) }
+            cache[data] = path
+        }
         return path
     }
 
