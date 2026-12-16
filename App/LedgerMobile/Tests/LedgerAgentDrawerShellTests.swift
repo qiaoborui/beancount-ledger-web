@@ -103,6 +103,36 @@ final class LedgerAgentDrawerShellTests: XCTestCase {
         window.isHidden = true
     }
 
+    /// The drawer holds still under the page: the page slides off it to
+    /// open and back over it to close.
+    func testTheDrawerHoldsStillWhileThePageMoves() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let controller = LedgerAgentDrawerController()
+        let drawer = Drawer()
+        controller.setDrawerController(drawer)
+        controller.setPage(AnyView(Color.white))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        spin(0.3)
+
+        func assertStill(_ message: String) {
+            for _ in 0..<5 {
+                spin(0.06)
+                let tx = drawer.view.layer.presentation()?.affineTransform().tx ?? 0
+                XCTAssertEqual(tx, 0, accuracy: 0.001, message)
+            }
+        }
+        controller.setOpen(true, animated: true)
+        assertStill("the drawer moved while the page opened off it")
+        spin(0.6)
+        controller.setOpen(false, animated: true)
+        assertStill("the drawer moved while the page closed over it")
+        spin(0.6)
+        XCTAssertFalse(controller.isOpen)
+    }
+
     /// IOS-80: the icon bar is drawn by the tabs shell, outside the assistant
     /// page; the drawer slides the page aside, and the bar must take the
     /// page's transform instead of standing still over the drawer.
