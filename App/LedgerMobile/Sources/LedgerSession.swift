@@ -5921,9 +5921,14 @@ final class LedgerSession: ObservableObject {
     /// is busy, reject a second preparation without revoking the in-flight one.
     /// No partial batch is authorized.
     func prepareLocalTransactionAction(sources: [TransactionSource],
-                                       kind: LocalTransactionActionKind) async throws -> LocalTransactionAction {
+                                       kind: LocalTransactionActionKind,
+                                       allowsBatch: Bool = false) async throws -> LocalTransactionAction {
         let context = try localReadContext()
-        guard !sources.isEmpty, kind == .addTags || sources.count == 1,
+        // Several edits or deletions are authorized only for the batch path,
+        // which writes them as one revision (`performLocalTransactionBatch`).
+        guard !sources.isEmpty,
+              kind == .addTags || sources.count == 1
+                || (allowsBatch && sources.count <= TransactionBatchPlan.maximumCount),
               Set(sources.map(Self.transactionMutationKey)).count == sources.count,
               sources.allSatisfy({ $0.hash?.isEmpty == false }) else {
             throw LedgerTransactionMutationError.sourceUnavailable
@@ -5956,11 +5961,134 @@ final class LedgerSession: ObservableObject {
     }
 
     func updateLocalTransaction(action: LocalTransactionAction, entry: LedgerTransactionEntry) async throws {
+        // A batch action would otherwise write this entry over its first original only.
+        guard action.originals.count == 1 else { throw LedgerTransactionMutationError.sourceUnavailable }
         try await performLocalTransactionAction(action, kind: .edit, mutation: .edit(entry))
     }
 
     func deleteLocalTransaction(action: LocalTransactionAction, reason: String) async throws {
+        guard action.originals.count == 1 else { throw LedgerTransactionMutationError.sourceUnavailable }
         try await performLocalTransactionAction(action, kind: .delete, mutation: .delete, reason: reason)
+    }
+
+    /// The wide-screen table's 改分类 / 改收款方 / 去标签: hydrates the exact
+    /// originals from the pinned revision, plans each edit on its editable
+    /// entry (`TransactionBatchPlan`) and writes every change as one
+    /// validated revision. Rows the edit does not apply to are left alone and
+    /// reported in the returned plan; nothing is written when none apply.
+    @discardableResult
+    func applyTransactionBatchEdit(_ edit: TransactionBatchEdit,
+                                   to sources: [TransactionSource]) async throws -> TransactionBatchPlan {
+        guard isLocal else {
+            throw LedgerAPIError.incompatibleServer(String(localized: "批量修改只支持本机账本"))
+        }
+        guard sources.count <= TransactionBatchPlan.maximumCount else { throw TransactionBatchPlan.BatchError.tooMany }
+        let action = try await prepareLocalTransactionAction(sources: sources, kind: .edit, allowsBatch: true)
+        let plan = TransactionBatchPlan.make(action.originals, edit: edit)
+        guard !plan.changes.isEmpty else {
+            cancelLocalTransactionAction(action)
+            return plan
+        }
+        do {
+            try await performLocalTransactionBatch(action, kind: .edit,
+                items: plan.changes.map { LocalTransactionBatchItem.edit($0.original, $0.entry) })
+        } catch {
+            cancelLocalTransactionAction(action)
+            throw error
+        }
+        return plan
+    }
+
+    /// Deletes several transactions as one validated revision, each commented
+    /// out with the same reason, like a single deletion.
+    func deleteTransactions(_ sources: [TransactionSource], reason: String) async throws {
+        guard isLocal else {
+            throw LedgerAPIError.incompatibleServer(String(localized: "批量删除只支持本机账本"))
+        }
+        guard sources.count <= TransactionBatchPlan.maximumCount else { throw TransactionBatchPlan.BatchError.tooMany }
+        let action = try await prepareLocalTransactionAction(sources: sources, kind: .delete, allowsBatch: true)
+        do {
+            try await performLocalTransactionBatch(action, kind: .delete,
+                items: action.originals.map { LocalTransactionBatchItem.delete($0) }, reason: reason)
+        } catch {
+            cancelLocalTransactionAction(action)
+            throw error
+        }
+    }
+
+    private enum LocalTransactionBatchItem {
+        case edit(LedgerTransaction, LedgerTransactionEntry)
+        case delete(LedgerTransaction)
+
+        var original: LedgerTransaction {
+            switch self {
+            case let .edit(original, _): original
+            case let .delete(original): original
+            }
+        }
+    }
+
+    /// `performLocalTransactionAction` for several originals: the same
+    /// authority checks and optimistic overlays, published once, and one
+    /// repository commit for the whole batch.
+    private func performLocalTransactionBatch(_ action: LocalTransactionAction, kind: LocalTransactionActionKind,
+                                              items: [LocalTransactionBatchItem], reason: String = "") async throws {
+        func validate() throws {
+            try validateLocalRead(action.context)
+            guard localTransactionActionID == action.id, action.kind == kind else { throw CancellationError() }
+        }
+        try validate()
+        let authorized = Set(action.originals.map { Self.transactionMutationKey($0.source) })
+        let keys = items.map { Self.transactionMutationKey($0.original.source) }
+        guard !items.isEmpty, Set(keys).count == keys.count, keys.allSatisfy({ authorized.contains($0) }) else {
+            throw LedgerTransactionMutationError.sourceUnavailable
+        }
+        guard let repository = localRepository else { throw CancellationError() }
+        let revision = try await repository.workspace.currentRevision()
+        try validate()
+        guard revision?.id == action.context.revisionID else {
+            localTransactionActionID = nil
+            throw LocalLedgerWorkspace.WorkspaceError.staleRevision
+        }
+        // Validate the entire batch before changing any optimistic overlay.
+        guard !keys.contains(where: { transactionMutations[$0]?.phase.blocksFurtherWrites == true }) else {
+            throw LedgerTransactionMutationError.alreadyInProgress
+        }
+        localTransactionActionID = nil // Consume BEFORE begin resets the window generation.
+        let operationID = UUID()
+        var pendingStates = transactionMutationStates
+        var operations: [LocalLedgerRepository.TransactionBatchOperation] = []
+        for item in items {
+            let mutation: LedgerTransactionMutation
+            switch item {
+            case let .edit(original, entry):
+                mutation = LedgerTransactionMutation(operationID: operationID, original: original,
+                    projected: original.projecting(entry: entry), kind: .edit(entry), phase: .pending)
+                operations.append(.update(original.source, entry))
+            case let .delete(original):
+                mutation = LedgerTransactionMutation(operationID: operationID, original: original,
+                    projected: original, kind: .delete, phase: .pending)
+                operations.append(.delete(original.source, reason: reason))
+            }
+            let key = Self.transactionMutationKey(item.original.source)
+            try beginTransactionMutation(key: key, mutation: mutation, publishing: false)
+            pendingStates[key] = .pending
+        }
+        resetLocalTransactionWindow()
+        invalidateOverviewCategories()
+        if pendingStates != transactionMutationStates { transactionMutationStates = pendingStates }
+        let batch = operations
+        do {
+            let receipt: LocalLedgerRepository.TransactionCommitReceipt = try await performSensitiveRequest(validatesRequestGeneration: false) { _ in
+                // Never use mutable presentedRevisionID as the authority for this action.
+                try await repository.applyTransactionBatch(batch, expectedRevisionID: action.context.revisionID)
+            }
+            confirmTransactionMutations(keys: keys, operationID: operationID, receipt: receipt)
+            scheduleTransactionReconciliation()
+        } catch {
+            failTransactionMutations(keys: keys, operationID: operationID, error: error)
+            throw error
+        }
     }
 
     func addLocalTransactionTags(action: LocalTransactionAction, tags: [String]) async throws {
