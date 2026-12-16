@@ -279,8 +279,10 @@ extension LedgerMacTitlebar: NSToolbarDelegate {
     }
 
     nonisolated func toolbarWillAddItem(_ notification: Notification) {
+        // AppKit calls this on the main thread; the item never leaves it.
+        nonisolated(unsafe) let item = notification.userInfo?["item"] as? NSToolbarItem
         MainActor.assumeIsolated {
-            guard let item = notification.userInfo?["item"] as? NSToolbarItem else { return }
+            guard let item else { return }
             adopt(item)
         }
     }
