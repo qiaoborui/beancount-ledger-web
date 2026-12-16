@@ -589,7 +589,14 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         listView.isHidden = content != nil
         composer.isHidden = content != nil
 
+        // In a regular width the left edge is the split view's sidebar's, and
+        // history is a sheet: it moves right, and a folded sidebar comes back
+        // from the left as on every other page.
+        let regular = environment.horizontalSizeClass == .regular
+        let sidebar = isRoot && regular ? environment.ledgerSidebarControl : nil
+        bar.onShowSidebar = { sidebar?.toggle() }
         bar.apply(.init(showsBack: !isRoot && onBack != nil, showsHistory: settings.isReady,
+                        historyTrailing: regular, showsSidebar: sidebar?.hidden == true,
                         title: settings.isReady ? (model.conversationIsFresh ? String(localized: "新对话")
                                                    : model.sessions.title(of: conversation)) : nil,
                         showsNew: !model.conversationIsFresh, showsClose: onClose != nil))

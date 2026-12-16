@@ -305,15 +305,44 @@ struct LedgerShellPage: View {
     }
 }
 
+/// The split view's sidebar, for a root page that draws its own bar and so
+/// has no toolbar for `LedgerSidebarToggle` (账本助手).
+struct LedgerSidebarControl: Equatable, Sendable {
+    var hidden: Bool
+    var toggle: @MainActor @Sendable () -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.hidden == rhs.hidden }
+}
+
+private struct LedgerSidebarControlKey: EnvironmentKey {
+    static let defaultValue: LedgerSidebarControl? = nil
+}
+
+extension EnvironmentValues {
+    /// Set on the root page of a regular width; nil elsewhere.
+    var ledgerSidebarControl: LedgerSidebarControl? {
+        get { self[LedgerSidebarControlKey.self] }
+        set { self[LedgerSidebarControlKey.self] = newValue }
+    }
+}
+
 /// The button that brings a folded sidebar back, on the root page of a
 /// regular width; while the sidebar shows, its own header has the button.
 /// The split view's own button would sit in a navigation bar of UIKit's,
-/// which the page's SwiftUI stack replaces.
+/// which the page's SwiftUI stack replaces. A page that hides the navigation
+/// bar draws the same button in its own (`ledgerSidebarControl`).
 private struct LedgerSidebarToggle: ViewModifier {
     let state: LedgerShellState
     let shown: Bool
 
     func body(content: Content) -> some View {
+        let state = state
+        toolbar(content).environment(\.ledgerSidebarControl, shown ? LedgerSidebarControl(hidden: state.sidebarHidden) {
+            state.toggleSidebar()
+        } : nil)
+    }
+
+    @ViewBuilder private func toolbar(_ content: Content) -> some View {
         if shown, state.sidebarHidden {
             content.toolbar {
                 ToolbarItem(placement: .topBarLeading) {
