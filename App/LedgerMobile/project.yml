@@ -190,6 +190,9 @@ targets:
         SUPPORTS_MACCATALYST: YES
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        # The built-in Linux's VM exists for arm64 Macs only
+        # (scripts/build-swipterm-ios.sh), so Mac Catalyst builds are arm64.
+        EXCLUDED_ARCHS[sdk=macosx*]: x86_64
         # The built-in Linux's optional JIT (LEDGER_LINUX_JIT=1,
         # LedgerLinuxEngine.boot) maps MAP_JIT memory, which the hardened
         # runtime allows only with this exception.
