@@ -371,7 +371,7 @@ struct TabsBarPlacement<Content: View>: View {
 final class TabsMenu {
     private(set) var shown: Int?
     /// The tab whose name floats above the bar while a finger scrubs the
-    /// lens along it, and for a moment after a tap or a drag lands.
+    /// lens along it, and for a moment after the drag lands.
     private(set) var tip: Int?
     @ObservationIgnored private var tipTimer: Task<Void, Never>?
     private(set) var held: Namespace.ID?
@@ -526,8 +526,7 @@ private struct TabsMenuPanel: View {
 }
 
 /// The name of the page the lens is over, in a small capsule above it while
-/// a finger scrubs along the bar, and for a moment after a tap or a drag
-/// lands. It slides with the lens from tab to tab; nothing in it takes touches.
+/// a finger scrubs along the bar, and for a moment after the drag lands. It slides with the lens from tab to tab; nothing in it takes touches.
 private struct TabsTip: View {
     let menu: TabsMenu
     let titles: [String]

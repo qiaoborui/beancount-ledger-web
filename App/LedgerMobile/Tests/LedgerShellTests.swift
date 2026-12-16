@@ -10,16 +10,16 @@ import XCTest
 final class LedgerShellTests: XCTestCase {
     private var window: UIWindow!
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        try await super.setUp()
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         window = UIWindow(windowScene: scene)
     }
 
-    override func tearDown() {
-        window.isHidden = true
+    override func tearDown() async throws {
+        window?.isHidden = true
         window = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
