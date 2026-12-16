@@ -237,7 +237,9 @@ actor EmbeddedBeancountValidator {
     private func initializeIfNeeded() throws {
         #if canImport(BeancountRuntime)
         if !initialized {
-            let failure = Bundle.main.bundlePath.withCString { BRInitialize($0) }
+            // The bundle root on iOS; Contents/Resources on Mac Catalyst.
+            let root = Bundle.main.resourcePath ?? Bundle.main.bundlePath
+            let failure = root.withCString { BRInitialize($0) }
             if let failure {
                 defer { BRFree(failure) }
                 throw ValidationError(message: String(cString: failure))

@@ -455,5 +455,7 @@ enum LedgerLinuxEngine {
                           timeout: 30_000, maxOutput: 4 << 20)
         }
     }
+    #else
+    static var running: Bool { false }
     #endif
 }

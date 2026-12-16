@@ -77,19 +77,32 @@ targets:
       - sdk: libsqlite3.tbd
       - framework: ../../server/.build/ledgercore/LedgerCore.xcframework
         embed: false
-      # The built-in Linux engine (LedgerLinuxEngine).
+      # The built-in Linux engine (LedgerLinuxEngine). Its VM is iOS only, so
+      # Mac Catalyst builds compile the engine out (canImport(SwiptermKit)).
       - package: SwiptermKit
         product: SwiptermKit
+        platformFilter: iOS
       - package: SwiptermKit
         product: SwiptermKernel
+        platformFilter: iOS
       - framework: ../../server/.build/beancount-ios/BeancountRuntime.xcframework
         embed: false
+        platformFilter: iOS
       - framework: ../../server/.build/beancount-ios/upstream/Python.xcframework
         embed: true
+        platformFilter: iOS
+      # Mac Catalyst's Python and Beancount (scripts/build-beancount-catalyst.sh).
+      - framework: ../../server/.build/beancount-catalyst/BeancountRuntime.xcframework
+        embed: false
+        platformFilter: macOS
+      - framework: ../../server/.build/beancount-catalyst/Python.xcframework
+        embed: true
+        platformFilter: macOS
       - target: LedgerWidgets
         embed: true
       - target: LedgerShare
         embed: true
+        platformFilter: iOS
     postBuildScripts:
       - name: Stamp source commit
         script: bash "$SRCROOT/../../scripts/stamp-ios-build-commit.sh"

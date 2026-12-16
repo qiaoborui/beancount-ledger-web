@@ -2,9 +2,12 @@ import Foundation
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
 import ActivityKit
+#endif
 
 /// The Live Activity of one 账本助手 turn that runs while the app is away.
-struct LedgerAgentActivityAttributes: ActivityAttributes {
+/// Mac Catalyst has no Live Activities, but the background run still words
+/// its endings with `ContentState.Phase`.
+struct LedgerAgentActivityAttributes: Codable, Hashable {
     struct ContentState: Codable, Hashable, Sendable {
         enum Phase: String, Codable, Hashable, Sendable {
             case running, answered, review, failed, interrupted
@@ -18,4 +21,7 @@ struct LedgerAgentActivityAttributes: ActivityAttributes {
 
     let startedAt: Date
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+extension LedgerAgentActivityAttributes: ActivityAttributes {}
 #endif
