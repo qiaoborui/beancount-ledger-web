@@ -564,6 +564,26 @@ struct TransactionsView: View {
     @State private var preparingLegacyShare = false
     @State private var fileExport: LocalTransactionShareExport?
     @State private var fileExportOwner: LocalTransactionShareExport?
+    /// The page's width, which decides between the list and the table.
+    @State private var pageWidth: CGFloat = 0
+    @State private var tableSelection: Set<LedgerTransaction.ID> = []
+    @State private var tableSortOrder = [KeyPathComparator(\TransactionTableRow.date, order: .reverse)]
+    @State private var tableEditMode: EditMode = .inactive
+    @State private var tableBatch: TransactionTableBatchRequest?
+    @State private var openedTransactionID: LedgerTransaction.ID?
+    @State private var openedTransaction: LedgerTransaction?
+
+    /// From this width an iPad or a Mac window shows 流水 as a table with
+    /// columns (`TransactionLedgerTable`) instead of the two-line list.
+    static let tableMinimumWidth: CGFloat = 900
+
+    /// The table, on an iPad or a Mac with a regular width of at least
+    /// `tableMinimumWidth`. An iPhone always keeps the list.
+    private var usesTable: Bool {
+        UIDevice.current.userInterfaceIdiom != .phone
+            && horizontalSizeClass == .regular
+            && pageWidth >= Self.tableMinimumWidth
+    }
 
     private struct WindowRequestKey: Equatable {
         let revision: UUID?
@@ -1127,14 +1147,262 @@ struct TransactionsView: View {
         return String(localized: "已全部加载 \(count) 笔。长按查看更多操作，左滑可多选或删除，右滑可分享。")
     }
 
+    @ViewBuilder
+    private var pageContent: some View {
+        if usesTable {
+            transactionTable
+        } else {
+            // No ScrollViewReader: appended windows extend the list in place, so the
+            // reading position never resets when more rows arrive.
+            transactionList
+                .listStyle(.plain)
+                .listSectionSpacing(0)
+                .tint(BalancedPalette.ink)
+        }
+    }
+
+    // MARK: - Wide-screen table
+
+    /// The loaded rows in the table's sort. Sorting reorders what is loaded;
+    /// scrolling to the end still reads the next window.
+    private var tableRows: [TransactionTableRow] {
+        TransactionTableSorting.sorted(
+            TransactionTableSorting.rows(displayedTransactions, accountLabels: accountLabels),
+            using: tableSortOrder)
+    }
+
+    /// Sheets the list presents; the table's keys stay quiet under them.
+    private var anyListSheetPresented: Bool {
+        storagePresented || filterPresented || eventTagListPresented || tagEditorPresented || batchSharePresented
+            || duplicateTarget != nil || editingTarget != nil || deletionTarget != nil
+            || singleShareTarget != nil || fileExport != nil
+    }
+
+    private var tableCanWrite: Bool {
+        session.isLocal && session.phase == .ready && !session.privacyShielded
+    }
+
+    private func clearTablePresentation() {
+        tableBatch = nil
+        tableSelection.removeAll()
+        tableEditMode = .inactive
+    }
+
+    private var transactionTable: some View {
+        let labels = accountLabels
+        let rows = tableRows
+        let selectedRows = rows.filter { tableSelection.contains($0.id) }
+        let currency = session.ledger?.valuationCurrency ?? "CNY"
+        return VStack(spacing: 0) {
+            tableHeader(labels: labels, selectedRows: selectedRows, currency: currency)
+            if rows.isEmpty {
+                tableEmptyState
+            } else {
+                TransactionLedgerTable(
+                    rows: rows,
+                    selection: $tableSelection,
+                    sortOrder: $tableSortOrder,
+                    editMode: $tableEditMode,
+                    accountCurrency: currency,
+                    canWrite: tableCanWrite,
+                    onAction: { action, ids in performTableAction(action, ids: ids) },
+                    onReachEnd: {
+                        guard session.isLocal, session.localTransactionHasMore,
+                              !session.isLocalTransactionWindowLoading else { return }
+                        Task { await session.loadNextLocalTransactionWindow() }
+                    }
+                )
+            }
+            tableFooter(loadedCount: rows.count)
+        }
+        .background(BalancedPalette.page)
+    }
+
+    private func tableHeader(labels: [String: String], selectedRows: [TransactionTableRow], currency: String) -> some View {
+        let count: Int? = session.isLocal
+            ? session.localTransactionSummary?.matchedCount ?? session.localTransactionKindCountsHint(for: filters)?[filters.kind]
+            : displayedTransactions.count
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 18) {
+                HStack(spacing: 9) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 14))
+                    TextField("商户、备注或标签", text: $searchText)
+                        .balancedFont(size: 14).autocorrectionDisabled()
+                        .accessibilityIdentifier("transaction-quick-search")
+                    if !searchText.isEmpty {
+                        Button { searchText = ""; filters.query = "" } label: { Image(systemName: "xmark.circle") }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("清除流水搜索")
+                    }
+                }
+                .foregroundStyle(BalancedPalette.meta).padding(.horizontal, 12)
+                .frame(minHeight: 34)
+                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(maxWidth: 320)
+                BalancedTransactionFilterBar(kindFilter: $filters.kind, counts: displayedKindCounts)
+                    .frame(maxWidth: 420)
+                Spacer(minLength: 8)
+                Text((filters.account.flatMap { labels[$0] ?? $0 } ?? String(localized: "全部账户")) + " · "
+                     + (count.map { String(localized: "\($0) 笔") } ?? String(localized: "统计中")))
+                    .balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                    .lineLimit(1)
+                Button("筛选", systemImage: "line.3.horizontal.decrease") { filterPresented = true }
+                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.ink)
+                    .buttonStyle(.plain)
+                Button(tableEditMode.isEditing ? String(localized: "完成") : String(localized: "选择")) {
+                    tableEditMode = tableEditMode.isEditing ? .inactive : .active
+                    if !tableEditMode.isEditing { tableSelection.removeAll() }
+                }
+                .balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("transaction-table-select-mode")
+            }
+            if activeStructuredFilterCount > (filters.kind == .all ? 0 : 1) {
+                TransactionFilterChips(filters: $filters)
+            }
+            if let error = session.errorMessage {
+                StatusBanner(message: error, onDismiss: session.dismissError)
+            }
+            if let actionMessage {
+                StatusBanner(message: actionMessage, style: actionMessageStyle) { self.actionMessage = nil }
+            }
+            if session.isLocal, let error = session.localTransactionWindowError {
+                HStack {
+                    StatusBanner(message: error, onDismiss: {})
+                    Button("重新读取流水") { Task { await loadWindow() } }
+                }
+            }
+            if session.isLocal, let error = session.localTransactionSummaryError {
+                HStack {
+                    StatusBanner(message: error, onDismiss: {})
+                    Button("重新统计完整范围") { Task { await session.loadLocalTransactionSummary() } }
+                }
+            }
+            if !selectedRows.isEmpty {
+                TransactionTableSelectionBar(
+                    rows: selectedRows,
+                    accountCurrency: currency,
+                    canWrite: tableCanWrite,
+                    onAction: { performTableAction($0, ids: tableSelection) },
+                    onClear: { tableSelection.removeAll() }
+                )
+                .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .animation(reduceMotion ? nil : LedgerMotion.segment, value: selectedRows.isEmpty)
+    }
+
+    @ViewBuilder
+    private var tableEmptyState: some View {
+        if isAwaitingRows {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small).tint(BalancedPalette.meta)
+                Text("正在读取流水…")
+            }
+            .balancedFont(size: 12.5)
+            .foregroundStyle(BalancedPalette.meta)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("transaction-list-loading")
+        } else {
+            ContentUnavailableView(
+                filters.query.isEmpty && activeStructuredFilterCount == 0 ? "所选范围暂无流水" : "没有匹配的交易",
+                systemImage: "list.bullet.rectangle",
+                description: Text("调整时间范围或搜索条件。")
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// Loaded count, the next window, and what a sort covers.
+    private func tableFooter(loadedCount: Int) -> some View {
+        let loading = session.isLocalTransactionWindowLoading
+        let hasMore = session.isLocal && session.localTransactionHasMore
+        return HStack(spacing: 12) {
+            Text(hasMore
+                 ? String(localized: "已加载 \(loadedCount) 笔，排序和全选只作用于已加载的流水")
+                 : String(localized: "已全部加载 \(loadedCount) 笔"))
+                .balancedFont(size: 12).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+            Spacer(minLength: 8)
+            if hasMore {
+                Button {
+                    guard !loading else { return }
+                    Task { await session.loadNextLocalTransactionWindow() }
+                } label: {
+                    HStack(spacing: 6) {
+                        if loading { ProgressView().controlSize(.small) }
+                        Text(loading ? String(localized: "正在加载更多流水…") : String(localized: "继续加载"))
+                    }
+                }
+                .buttonStyle(.plain)
+                .balancedFont(size: 12).foregroundStyle(BalancedPalette.ink)
+                .disabled(loading)
+                .accessibilityIdentifier("transaction-load-more")
+            }
+        }
+        .padding(.horizontal, 20)
+        .frame(minHeight: 36)
+        .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 1) }
+    }
+
+    /// One entry point for the selection bar, the context menu and the keys.
+    private func performTableAction(_ action: TransactionTableAction, ids: Set<LedgerTransaction.ID>) {
+        guard !ids.isEmpty, session.phase == .ready, !session.privacyShielded else { return }
+        let rows = tableRows.filter { ids.contains($0.id) }
+        guard !rows.isEmpty else { return }
+        switch action {
+        case .open:
+            guard rows.count == 1 else { return }
+            openedTransaction = rows[0].transaction
+            openedTransactionID = rows[0].id
+        case .copy:
+            let text = TransactionTableTSV.text(rows, amountsVisible: session.amountsVisible)
+            UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [
+                .localOnly: true,
+                .expirationDate: Date().addingTimeInterval(120)
+            ])
+            confirmationFeedback &+= 1
+            actionMessageStyle = .confirmed
+            actionMessage = String(localized: "已复制 \(rows.count) 笔流水，可粘贴到 Numbers 或 Excel。")
+        case .category, .payee, .addTags, .removeTags, .delete:
+            guard tableCanWrite else { return }
+            let eligible = rows.map(\.transaction).filter(isTagEligible)
+            guard !eligible.isEmpty else {
+                actionMessageStyle = .failure
+                actionMessage = String(localized: "所选交易缺少并发校验信息或正在保存，暂无法修改。")
+                return
+            }
+            guard eligible.count <= TransactionBatchPlan.maximumCount else {
+                actionMessageStyle = .failure
+                actionMessage = TransactionBatchPlan.BatchError.tooMany.localizedDescription
+                return
+            }
+            let kind: TransactionTableBatchRequest.Kind
+            switch action {
+            case .category: kind = .category
+            case .payee: kind = .payee
+            case .addTags: kind = .addTags
+            case .removeTags: kind = .removeTags
+            default: kind = .delete
+            }
+            tableBatch = TransactionTableBatchRequest(kind: kind, transactions: eligible)
+        }
+    }
+
     private var navigationContent: some View {
-        // No ScrollViewReader: appended windows extend the list in place, so the
-        // reading position never resets when more rows arrive.
-        transactionList
-        .listStyle(.plain)
-        .listSectionSpacing(0)
-        .tint(BalancedPalette.ink)
-        .terminalPageChrome(String(localized: "流水"), isRoot: isRoot, showsTimeRange: true, actions: AnyView(transactionActions))
+        pageContent
+        // The table uses the whole width for its columns; the list keeps the
+        // readable column.
+        .terminalPageChrome(String(localized: "流水"), isRoot: isRoot, showsTimeRange: true, actions: AnyView(transactionActions),
+                            readableWidth: usesTable ? nil : LedgerLayout.readableContentWidth)
+        .navigationDestination(item: $openedTransactionID) { id in
+            if let transaction = openedTransaction, transaction.id == id {
+                TransactionDetailView(transaction: transaction)
+            }
+        }
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await session.refresh() }
         .task(id: windowRequestKey) {
@@ -1164,7 +1432,10 @@ struct TransactionsView: View {
             LedgerQuickEntryButton(accessibilityID: "transaction-create-local")
             Menu {
                 Button("筛选交易", systemImage: "line.3.horizontal.decrease") { filterPresented = true }
-                Button("多选流水", systemImage: "checkmark.circle") { beginSelection() }
+                Button("多选流水", systemImage: "checkmark.circle") {
+                    // The table selects in place; the list enters its selection mode.
+                    if usesTable { tableEditMode = .active } else { beginSelection() }
+                }
                     .accessibilityIdentifier("transaction-tag-selection")
                 if session.isLocal {
                     Button("存储与同步", systemImage: "internaldrive") { storagePresented = true }
@@ -1288,10 +1559,45 @@ struct TransactionsView: View {
 
     var body: some View {
         presentedContent
+            .sheet(item: $tableBatch) { request in
+                TransactionTableBatchSheet(request: request) { message in
+                    tableSelection.removeAll()
+                    tableEditMode = .inactive
+                    actionMessageStyle = .confirmed
+                    actionMessage = message
+                    confirmationFeedback &+= 1
+                }
+                .environmentObject(session)
+                .ledgerPrivacyProtectedSheet()
+            }
+            .background {
+                if usesTable {
+                    TransactionTableKeyCommands(
+                        enabled: tableBatch == nil && !anyListSheetPresented && session.phase == .ready
+                            && !session.privacyShielded,
+                        selectionCount: tableSelection.count,
+                        onSelectAll: { tableSelection = Set(displayedTransactions.map(\.id)) },
+                        onCopy: { performTableAction(.copy, ids: tableSelection) },
+                        onDelete: { performTableAction(.delete, ids: tableSelection) },
+                        onOpen: { performTableAction(.open, ids: tableSelection) },
+                        onClear: { tableSelection.removeAll() }
+                    )
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+            .onChange(of: usesTable) { _, table in
+                // Each layout has its own selection; switching drops the other's.
+                if table { endSelection() } else { tableSelection.removeAll(); tableEditMode = .inactive }
+            }
+            .onChange(of: windowRequestKey) { _, _ in
+                // A new range, filter or generation replaces the rows the
+                // selection named.
+                tableSelection.removeAll()
+            }
             .task(id: selectionReadKey) { await loadSelectionFacts(selectionReadKey) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
-                    if isSelecting {
+                    if isSelecting && !usesTable {
                         TransactionBatchActionBar(
                             selectedCount: selectedCount,
                             totalCount: session.isLocal ? (session.localTransactionSummary?.matchedCount ?? 0) : filteredTransactions.count,
@@ -1362,13 +1668,13 @@ struct TransactionsView: View {
         }
         .onChange(of: session.privacyShielded) { _, hidden in
             if hidden {
-                clearListActionPresentation()
+                clearListActionPresentation(); clearTablePresentation()
                 if session.isLocal { endSelection() }
             }
         }
         .onChange(of: session.phase) { _, phase in
             if phase != .ready {
-                clearListActionPresentation()
+                clearListActionPresentation(); clearTablePresentation()
                 if session.isLocal { endSelection() }
             }
         }

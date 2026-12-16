@@ -927,6 +927,66 @@ actor LocalLedgerRepository: LedgerRepository {
             body: json(LedgerTransactionTagsRequest(sources: sources, tags: tags)), expected: expectedRevisionID)
         return TransactionCommitReceipt(ledgerID: descriptor.id, baseRevisionID: expectedRevisionID, revisionID: committed.revision.id)
     }
+    /// One transaction of a batch the wide-screen table writes as a single
+    /// revision: an edit (the same PUT as a single edit) or a deletion (the
+    /// same DELETE, which comments the original out).
+    enum TransactionBatchOperation: Sendable {
+        case update(TransactionSource, LedgerTransactionEntry)
+        case delete(TransactionSource, reason: String)
+
+        var source: TransactionSource {
+            switch self {
+            case let .update(source, _), let .delete(source, _): source
+            }
+        }
+    }
+
+    /// Applies every operation to one staging copy and publishes them as one
+    /// revision after the whole staged ledger validates, so a batch either
+    /// lands complete or not at all. Operations run bottom-up within a file:
+    /// a deletion adds a comment line and an edit may change the block's
+    /// length, which would move the rows above it in the file otherwise. The
+    /// writer finds a moved block by its hash as well.
+    @discardableResult
+    func applyTransactionBatch(_ operations: [TransactionBatchOperation],
+                               expectedRevisionID: UUID) async throws -> TransactionCommitReceipt {
+        guard !operations.isEmpty else { throw LocalLedgerError.operationFailed(String(localized: "没有要写入的修改")) }
+        let ordered = operations.sorted { lhs, rhs in
+            if lhs.source.file != rhs.source.file { return lhs.source.file < rhs.source.file }
+            return lhs.source.line > rhs.source.line
+        }
+        let requests: [(method: String, body: BQLCell)] = try ordered.map { operation in
+            switch operation {
+            case let .update(source, entry):
+                return ("PUT", try json(LedgerTransactionUpdateRequest(source: source, entry: entry)))
+            case let .delete(source, reason):
+                return ("DELETE", try json(LedgerTransactionDeleteRequest(source: source, reason: reason)))
+            }
+        }
+        let engine = engine, validator = writeValidator, entrypoint = descriptor.entrypoint
+        let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path
+        let revision: LocalLedgerWorkspace.Revision
+        do {
+            revision = try await workspace.commit(expectedRevisionID: expectedRevisionID, changes: [], mutateStage: { root in
+                for request in requests {
+                    let data = try await engine.response(.init(workspaceRoot: root.path, runtimeRoot: runtimeRoot,
+                        entrypoint: entrypoint, method: request.method, path: "/api/ledger/transactions",
+                        body: request.body, staging: true))
+                    // Decode before publication; malformed replies cannot produce a successful financial write.
+                    _ = try data.decode(BQLCell.self)
+                }
+            }, validator: { root in try await validator(root, entrypoint) })
+        } catch {
+            await discardRetainedStageModel()
+            throw error
+        }
+        await promotePublishedGeneration(revision)
+        presentedRevisionID = revision.id
+        await storage.didCommit(revision)
+        NotificationCenter.default.post(name: Self.didSaveNotification, object: descriptor.id)
+        return TransactionCommitReceipt(ledgerID: descriptor.id, baseRevisionID: expectedRevisionID, revisionID: revision.id)
+    }
+
     func addTransaction(entry: LedgerTransactionEntry) async throws {
         let _: BQLCell = try await mutate("/api/ledger/append", method: "POST", body: json(entry))
     }

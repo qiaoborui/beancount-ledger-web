@@ -3319,6 +3319,16 @@
         }
       }
     },
+    "一次最多处理 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change at most %lld transactions at a time."
+          }
+        }
+      }
+    },
     "上一个版本" : {
       "localizations" : {
         "en" : {
@@ -5291,6 +5301,16 @@
         }
       }
     },
+    "以及另外 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and %lld more"
+          }
+        }
+      }
+    },
     "以后再说" : {
       "localizations" : {
         "en" : {
@@ -5749,6 +5769,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use example: %@"
+          }
+        }
+      }
+    },
+    "使用空格或逗号分隔多个标签。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separate tags with spaces or commas."
           }
         }
       }
@@ -6720,6 +6750,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select All"
+          }
+        }
+      }
+    },
+    "全选流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select All Transactions"
           }
         }
       }
@@ -8456,6 +8496,26 @@
         }
       }
     },
+    "删除 %lld 笔…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %lld…"
+          }
+        }
+      }
+    },
+    "删除 %lld 笔交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %lld Transactions"
+          }
+        }
+      }
+    },
     "删除 Key" : {
       "localizations" : {
         "en" : {
@@ -8472,6 +8532,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete “%@”?"
+          }
+        }
+      }
+    },
+    "删除…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete…"
           }
         }
       }
@@ -8512,6 +8582,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete Current Ledger"
+          }
+        }
+      }
+    },
+    "删除所选流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Selected Transactions"
           }
         }
       }
@@ -8796,6 +8876,16 @@
         }
       }
     },
+    "加标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Tags"
+          }
+        }
+      }
+    },
     "加油充电" : {
       "localizations" : {
         "en" : {
@@ -8972,6 +9062,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consulting"
+          }
+        }
+      }
+    },
+    "勾选要从这些交易上移除的标签。由 pushtag 带上的标签不在交易行里，不会被移除。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the tags to remove from these transactions. Tags applied by pushtag are not on the transaction line and stay."
           }
         }
       }
@@ -9316,6 +9416,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Update Key"
+          }
+        }
+      }
+    },
+    "去标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Tags"
           }
         }
       }
@@ -9671,6 +9781,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Just this day? Tap View: it starts and ends on this day."
+          }
+        }
+      }
+    },
+    "只改每笔交易唯一的支出或收入分类；支出只能改成支出分类，收入只能改成收入分类。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes each transaction's single expense or income category. Expenses move only to expense categories, income only to income categories."
           }
         }
       }
@@ -11340,6 +11460,16 @@
         }
       }
     },
+    "备注、金额和账户保持不变。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes, amounts and accounts stay the same."
+          }
+        }
+      }
+    },
     "备用零钱库" : {
       "localizations" : {
         "en" : {
@@ -11356,6 +11486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy"
+          }
+        }
+      }
+    },
+    "复制 %lld 笔为表格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy %lld as Table"
           }
         }
       }
@@ -11396,6 +11536,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy as Plain Text"
+          }
+        }
+      }
+    },
+    "复制为表格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy as Table"
           }
         }
       }
@@ -12551,6 +12701,26 @@
         }
       }
     },
+    "将修改 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld transactions will change."
+          }
+        }
+      }
+    },
+    "将修改 %lld 笔，跳过 %lld 笔（转账、多分类或无需修改）。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld will change; %lld are skipped (transfers, several categories, or already set)."
+          }
+        }
+      }
+    },
     "将写入" : {
       "localizations" : {
         "en" : {
@@ -12577,6 +12747,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Will create"
+          }
+        }
+      }
+    },
+    "将删除 %lld 笔交易，作为一次修改写入并校验。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld transactions will be deleted, validated and saved as one change."
           }
         }
       }
@@ -12639,6 +12819,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add to"
+          }
+        }
+      }
+    },
+    "将添加到 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Will be added to %lld transactions."
           }
         }
       }
@@ -13164,6 +13354,16 @@
         }
       }
     },
+    "已全部加载 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All %lld loaded"
+          }
+        }
+      }
+    },
     "已全部加载 %lld 笔。长按查看更多操作，左滑可多选或删除，右滑可分享。" : {
       "localizations" : {
         "en" : {
@@ -13252,6 +13452,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deleted artifact"
+          }
+        }
+      }
+    },
+    "已加载 %lld 笔，排序和全选只作用于已加载的流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld loaded. Sorting and Select All cover loaded transactions only"
           }
         }
       }
@@ -13384,6 +13594,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copied"
+          }
+        }
+      }
+    },
+    "已复制 %lld 笔流水，可粘贴到 Numbers 或 Excel。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied %lld transactions. Paste them into Numbers or Excel."
           }
         }
       }
@@ -14061,6 +14281,36 @@
         }
       }
     },
+    "已验证，并修改 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validated and changed %lld transactions."
+          }
+        }
+      }
+    },
+    "已验证，并修改 %lld 笔交易；%lld 笔不适用，未改动。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validated and changed %lld transactions; %lld did not apply and were left as they were."
+          }
+        }
+      }
+    },
+    "已验证，并删除 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validated and deleted %lld transactions."
+          }
+        }
+      }
+    },
     "币种" : {
       "localizations" : {
         "en" : {
@@ -14421,6 +14671,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "应用修改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply"
           }
         }
       }
@@ -15819,6 +16079,36 @@
         }
       }
     },
+    "所选交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected transactions"
+          }
+        }
+      }
+    },
+    "所选交易没有标签。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected transactions have no tags."
+          }
+        }
+      }
+    },
+    "所选交易缺少并发校验信息或正在保存，暂无法修改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected transactions are being saved or lack the information needed to change them safely."
+          }
+        }
+      }
+    },
     "所选交易缺少并发校验信息，暂无法添加标签。" : {
       "localizations" : {
         "en" : {
@@ -16136,6 +16426,16 @@
         }
       }
     },
+    "打开所选流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Selected Transaction"
+          }
+        }
+      }
+    },
     "打开流水" : {
       "localizations" : {
         "en" : {
@@ -16172,6 +16472,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open menu"
+          }
+        }
+      }
+    },
+    "打开详情" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Details"
           }
         }
       }
@@ -16266,6 +16576,46 @@
         }
       }
     },
+    "批量修改只支持本机账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch edits work only with a ledger on this device"
+          }
+        }
+      }
+    },
+    "批量删除只支持本机账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch deletion works only with a ledger on this device"
+          }
+        }
+      }
+    },
+    "批量改分类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Category"
+          }
+        }
+      }
+    },
+    "批量改收款方" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Payee"
+          }
+        }
+      }
+    },
     "批量标签" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -16283,6 +16633,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tag in Bulk"
+          }
+        }
+      }
+    },
+    "批量移除标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Tags"
           }
         }
       }
@@ -16824,6 +17184,16 @@
         }
       }
     },
+    "拷贝所选流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Selected Transactions"
+          }
+        }
+      }
+    },
     "拷贝文字" : {
       "localizations" : {
         "en" : {
@@ -17021,6 +17391,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "By account group · share of total assets"
+          }
+        }
+      }
+    },
+    "按账本里的最新内容，这些交易都不需要修改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the ledger's current version, none of these transactions need this change."
           }
         }
       }
@@ -18055,6 +18435,16 @@
         }
       }
     },
+    "收款方" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payee"
+          }
+        }
+      }
+    },
     "收款账户" : {
       "localizations" : {
         "en" : {
@@ -18175,6 +18565,16 @@
         }
       }
     },
+    "改分类…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Category…"
+          }
+        }
+      }
+    },
     "改分类、补记漏记、删重复；校验通过就写入，可以撤销" : {
       "localizations" : {
         "en" : {
@@ -18221,6 +18621,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changed files"
+          }
+        }
+      }
+    },
+    "改收款方" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payee"
+          }
+        }
+      }
+    },
+    "改收款方…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Payee…"
           }
         }
       }
@@ -18632,6 +19052,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Balance after assertion"
+          }
+        }
+      }
+    },
+    "新分类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New category"
           }
         }
       }
@@ -24148,6 +24578,16 @@
         }
       }
     },
+    "正在验证并写入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validating and saving"
+          }
+        }
+      }
+    },
     "正在验证并写入账本" : {
       "localizations" : {
         "en" : {
@@ -24842,6 +25282,16 @@
         }
       }
     },
+    "没有要写入的修改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no changes to write"
+          }
+        }
+      }
+    },
     "没有识别出文字" : {
       "localizations" : {
         "en" : {
@@ -25255,6 +25705,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add tags"
+          }
+        }
+      }
+    },
+    "添加标签…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Tags…"
           }
         }
       }
@@ -26573,6 +27033,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove tags"
+          }
+        }
+      }
+    },
+    "移除标签…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Tags…"
           }
         }
       }
@@ -33068,6 +33538,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Optional"
+          }
+        }
+      }
+    },
+    "选择" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select"
           }
         }
       }
