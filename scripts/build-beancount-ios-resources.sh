@@ -116,3 +116,14 @@ if [ -d "$FRAMEWORKS_DIR" ]; then
     remaining=$(ls -1d "$FRAMEWORKS_DIR"/*.framework 2>/dev/null | wc -l | tr -d ' ')
     echo "Pruned ${#PRUNE_FRAMEWORKS[@]} test frameworks; $remaining frameworks remain."
 fi
+
+# ---------------------------------------------------------------------------
+# Fingerprint of what the Python loader runs: the interpreter and its stdlib,
+# Beancount and its packages, the ledger_validator bridge, and this script
+# (which decides what of the stdlib ships). The app keys the ledger's exported
+# canonical stream and the loader's pickle by it, so an app update that leaves
+# all of these alone keeps them, where keying by the app build made the first
+# launch after every update load and export the whole ledger again.
+# ---------------------------------------------------------------------------
+"$ROOT/scripts/python-runtime-fingerprint.sh" > "$CODESIGNING_FOLDER_PATH/python/runtime-fingerprint"
+echo "Python runtime fingerprint $(cat "$CODESIGNING_FOLDER_PATH/python/runtime-fingerprint")"

@@ -248,10 +248,59 @@ final class LedgerAgentStepsView: UIView {
         let step = steps[index]
         let text = step.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !step.redacted, !text.isEmpty, let shown = thoughtTexts[index] else { return false }
-        shown.body.attributedText = Self.thought(text)
+        let thought = Self.thought(shownThought(text, index: index))
+        Self.write(thought, in: shown.body)
         shown.row?.accessibilityLabel = text
-        if live, display == .expanded { thoughtReveals[index]?.attach(shown.body) }
+        if live, display == .expanded { thoughtReveals[index]?.attach(shown.body, original: thought) }
         return true
+    }
+
+    /// Puts `text` in a text view, adding only what is new when the view
+    /// already holds the start of it: a thought being written grows on every
+    /// frame, and setting all of it again laid all of it out again, where
+    /// added text leaves the paragraphs before it laid out as they were.
+    static func write(_ text: NSAttributedString, in view: UITextView) {
+        let storage = view.textStorage
+        let held = storage.length
+        if held > 0, held < text.length,
+           (text.string as NSString).range(of: storage.string, options: [.anchored, .literal]).location == 0 {
+            storage.append(text.attributedSubstring(from: NSRange(location: held, length: text.length - held)))
+        } else if storage.length != text.length || storage.string != text.string {
+            view.attributedText = text
+        }
+    }
+
+    /// What a thought's text view holds. A closed thought of the running
+    /// turn shows only its latest line, so it gets only the end of the
+    /// thought: a reasoning model writes thoughts of 20,000 characters, and
+    /// laying out all of one on every frame it grew (to size the text view)
+    /// kept the main thread busy and the phone hot through a long turn. The
+    /// end starts at a paragraph, where lines break afresh, so the line shown
+    /// is the one the whole text ends with.
+    private func shownThought(_ text: String, index: Int) -> String {
+        guard live, display != .expanded, !openThoughts.contains(index) else { return text }
+        return Self.ending(of: text)
+    }
+
+    /// At most `limit` characters from the end of `text`, from the start of a
+    /// paragraph when one begins within them. Without one, the cut moves in
+    /// steps of half the limit, so between steps the text view only has text
+    /// added at its end: a cut that moved with every character replaced all
+    /// of its text on every frame. The limit is a few lines: the text view
+    /// is laid out whole (twice, for its size and its baseline) on each
+    /// frame it grows, and 600 characters of it there still came to a
+    /// quarter of the main thread through a long turn.
+    static func ending(of text: String, limit: Int = 160) -> String {
+        let count = text.count
+        guard count > limit else { return text }
+        let step = limit / 2
+        let cut = (count - limit + step - 1) / step * step
+        let start = text.index(text.startIndex, offsetBy: cut)
+        let tail = text[start...]
+        if let newline = tail.firstIndex(where: \.isNewline), tail.index(after: newline) < tail.endIndex {
+            return String(tail[tail.index(after: newline)...])
+        }
+        return String(tail)
     }
 
     private static func thought(_ text: String) -> NSAttributedString {
@@ -362,7 +411,7 @@ final class LedgerAgentStepsView: UIView {
         guard !text.isEmpty else { return row }
         let font = LedgerAgentRowType.font(13)
         let body = LedgerAgentReplyTextView()
-        body.attributedText = Self.thought(text)
+        body.attributedText = Self.thought(step.redacted ? text : shownThought(text, index: index))
         guard display != .expanded else {
             body.accessibilityIdentifier = "ledger-agent-thinking"
             row.addArrangedSubview(body)
@@ -381,6 +430,9 @@ final class LedgerAgentStepsView: UIView {
             self.change { self.openThoughts.formSymmetricDifference([index]) }
         }
         body.isUserInteractionEnabled = false
+        // Nothing here can be selected, and a selectable text view works out
+        // its selection again whenever its text changes.
+        body.isSelectable = false
         let clip = UIView()
         clip.clipsToBounds = true
         body.translatesAutoresizingMaskIntoConstraints = false
@@ -880,7 +932,8 @@ final class LedgerAgentReplyParts {
 
     func update(_ text: String, streaming: Bool, reveals revealing: Bool, onAsk: @escaping (String) -> Void,
                 context: LedgerAgentRowContext) {
-        let next = LedgerAgentReplyText.segments(text, ending: streaming ? .streaming : .finished)
+        let next = Self.shown(LedgerAgentReplyText.segments(text, ending: streaming ? .streaming : .finished),
+                              of: text, streaming: streaming)
         for (offset, segment) in next.enumerated() {
             if offset < segments.count, segments[offset] == segment { continue }
             let old = offset < views.count ? views[offset] : nil
@@ -892,7 +945,7 @@ final class LedgerAgentReplyParts {
                 if revealing {
                     let reveal = reveals[offset] ?? LedgerAgentTextReveal()
                     reveals[offset] = reveal
-                    reveal.attach(blockView)
+                    reveal.attach(blockView, original: blockView.prose)
                 }
             } else {
                 let leaf = old as? LedgerAgentLeafView ?? LedgerAgentLeafView()
@@ -913,6 +966,18 @@ final class LedgerAgentReplyParts {
         reveals = reveals.filter { $0.key < next.count }
         segments = next
     }
+
+    /// The segments drawn: a table being written leaves out the row still
+    /// on its line, so it is built again once a row, not each character.
+    static func shown(_ segments: [LedgerAgentReplyText.Segment], of text: String,
+                      streaming: Bool) -> [LedgerAgentReplyText.Segment] {
+        guard streaming, !text.hasSuffix("\n"), case let .table(header, rows)? = segments.last, !rows.isEmpty else {
+            return segments
+        }
+        var shown = segments
+        shown[shown.count - 1] = .table(header: header, rows: Array(rows.dropLast()))
+        return shown
+    }
 }
 
 /// New text writing in, a glyph at a time, as `LedgerAgentRevealText` draws
@@ -924,17 +989,28 @@ final class LedgerAgentReplyParts {
 @MainActor
 final class LedgerAgentTextReveal {
     private let store = LedgerAgentRevealStore()
-    private var texts: [(view: UITextView, original: NSAttributedString)] = []
+    private var texts: [(view: UITextView, original: NSAttributedString, count: Int)] = []
     /// Where each view's faded characters began last frame (UTF-16).
     private var touched: [ObjectIdentifier: Int] = [:]
     private var link: CADisplayLink?
 
     static var allowed: Bool { LedgerMotion.allowsAmbientMotion && !UIAccessibility.isReduceMotionEnabled }
 
-    func attach(_ root: UIView) {
+    /// `original` is the text of a single text view as set, without the
+    /// fading the reveal gives it: text added to a view that is fading keeps
+    /// that fading in its attributes.
+    func attach(_ root: UIView, original: NSAttributedString? = nil) {
         guard Self.allowed else { return }
-        texts = Self.textViews(in: root).map { ($0, $0.attributedText ?? NSAttributedString()) }
-        touched = [:]
+        let views = Self.textViews(in: root)
+        texts = views.map { view in
+            let text = views.count == 1 ? original ?? view.attributedText : view.attributedText
+            let shown = text ?? NSAttributedString()
+            return (view, shown, shown.string.count)
+        }
+        // Text added to a view keeps the fading it had: what faded there
+        // last frame is restored from where it began.
+        let kept = Set(views.map(ObjectIdentifier.init))
+        touched = touched.filter { kept.contains($0.key) }
         let now = Date.timeIntervalSinceReferenceDate
         store.note(texts.map(\.original.string).joined(), now: now)
         apply(now: now)
@@ -962,13 +1038,13 @@ final class LedgerAgentTextReveal {
     }
 
     private func apply(now: TimeInterval) {
-        let counts = texts.map(\.original.string.count)
+        let counts = texts.map(\.count)
         let appeared = store.appearances(glyphs: counts.reduce(0, +), now: now)
         func opacity(_ index: Int) -> Double {
             index < appeared.count ? LedgerAgentRevealStore.opacity(appeared: appeared[index], now: now) : 1
         }
         var base = 0
-        for (position, (view, original)) in texts.enumerated() {
+        for (position, (view, original, _)) in texts.enumerated() {
             defer { base += counts[position] }
             let string = original.string
             // Times grow along the text: the faded characters are its end.

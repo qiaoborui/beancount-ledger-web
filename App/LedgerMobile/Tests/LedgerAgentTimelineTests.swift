@@ -735,3 +735,80 @@ final class LedgerAgentTimelineTests: XCTestCase {
         XCTAssertEqual(LedgerAgentProcess.duration(seconds: -4), "0 秒")
     }
 }
+
+#if os(iOS)
+import UIKit
+
+extension LedgerAgentTimelineTests {
+    // MARK: A closed thought being written
+
+    /// A running turn's closed thought shows its last line, so its text view
+    /// holds only the end of it: from a paragraph's start when one begins in
+    /// the last 600 characters, else the last 600.
+    @MainActor
+    func testClosedLiveThoughtKeepsOnlyItsEnd() {
+        XCTAssertEqual(LedgerAgentStepsView.ending(of: "先按月汇总。"), "先按月汇总。")
+        let long = String(repeating: "按月汇总支出，", count: 200) + "\n再看三月的明细。"
+        XCTAssertEqual(LedgerAgentStepsView.ending(of: long), "再看三月的明细。")
+        // Without a paragraph, the cut moves in steps of 80: 1,400
+        // characters keep their last 120.
+        let unbroken = String(repeating: "很长的一段思考", count: 200)
+        XCTAssertEqual(LedgerAgentStepsView.ending(of: unbroken), String(unbroken.suffix(120)))
+        // A newline that ends the text starts no paragraph to show.
+        let trailing = String(repeating: "思考", count: 400) + "\n"
+        XCTAssertEqual(LedgerAgentStepsView.ending(of: trailing), String(trailing.suffix(81)))
+    }
+
+    /// Between steps of its cut, a growing thought's end only grows, so its
+    /// text view takes the new text at its end.
+    @MainActor
+    func testClosedLiveThoughtGrowsAtItsEndBetweenSteps() {
+        var text = String(repeating: "思", count: 200)
+        var previous = LedgerAgentStepsView.ending(of: text)
+        var replaced = 0
+        for _ in 0..<600 {
+            text += "考"
+            let next = LedgerAgentStepsView.ending(of: text)
+            XCTAssertLessThanOrEqual(next.count, 160)
+            XCTAssertTrue(text.hasSuffix(next))
+            if !next.hasPrefix(previous) { replaced += 1 }
+            previous = next
+        }
+        // 600 characters added, a new cut every 80.
+        XCTAssertEqual(replaced, 7)
+    }
+
+    /// A table being written shows its rows once each is whole.
+    @MainActor
+    func testStreamingTableShowsWholeRows() {
+        let head = "| 分类 | 金额 |\n|---|---|\n| 餐饮 | 2,310 |\n"
+        func rows(_ text: String, streaming: Bool = true) -> [[String]]? {
+            let shown = LedgerAgentReplyParts.shown(
+                LedgerAgentReplyText.segments(text, ending: streaming ? .streaming : .finished), of: text, streaming: streaming)
+            guard case let .table(_, rows)? = shown.last else { return nil }
+            return rows
+        }
+        XCTAssertEqual(rows(head + "| 交通 | 4"), [["餐饮", "2,310"]])
+        XCTAssertEqual(rows(head + "| 交通 | 420 |"), [["餐饮", "2,310"]])
+        XCTAssertEqual(rows(head + "| 交通 | 420 |\n"), [["餐饮", "2,310"], ["交通", "420"]])
+        // Finished, every row shows.
+        XCTAssertEqual(rows(head + "| 交通 | 420 |", streaming: false), [["餐饮", "2,310"], ["交通", "420"]])
+    }
+
+    /// A thought growing in its text view gets only its new text added; the
+    /// text before keeps what it had (the reveal's fading, its layout). Text
+    /// that does not start with what the view holds replaces it.
+    @MainActor
+    func testGrowingThoughtIsAddedToItsTextView() {
+        let view = UITextView()
+        LedgerAgentStepsView.write(NSAttributedString(string: "先按月"), in: view)
+        view.textStorage.addAttribute(.foregroundColor, value: UIColor.red, range: NSRange(location: 0, length: 1))
+        LedgerAgentStepsView.write(NSAttributedString(string: "先按月汇总支出"), in: view)
+        XCTAssertEqual(view.textStorage.string, "先按月汇总支出")
+        XCTAssertEqual(view.textStorage.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor, .red)
+        LedgerAgentStepsView.write(NSAttributedString(string: "再看三月"), in: view)
+        XCTAssertEqual(view.textStorage.string, "再看三月")
+        XCTAssertNil(view.textStorage.attribute(.foregroundColor, at: 0, effectiveRange: nil))
+    }
+}
+#endif

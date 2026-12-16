@@ -418,24 +418,33 @@ final class LedgerAgentReplyTextView: UITextView, UITextViewDelegate {
 final class LedgerAgentTextBlockView: UIView {
     private var block: LedgerAgentTextBlock?
     private var copyHaptic: UINotificationFeedbackGenerator?
+    /// The paragraph's text as set, without the fading a reveal gives its
+    /// newest characters.
+    private(set) var prose: NSAttributedString?
 
     func show(_ block: LedgerAgentTextBlock, context: LedgerAgentRowContext) {
-        // Prose being written takes its new text in place: a new text view
+        // Prose being written takes its new text in place, at its end when
+        // it only grew: a new text view, or all of the text set again, on
         // each frame of the stream cost more than the text.
         if case let .prose(string, secondary) = block, case let .prose(_, wasSecondary)? = self.block,
            secondary == wasSecondary, subviews.count == 1, let shown = subviews.first as? LedgerAgentReplyTextView {
             self.block = block
-            shown.attributedText = LedgerAgentReading.prose(string, color: secondary ? .secondaryLabel : .label)
+            let text = LedgerAgentReading.prose(string, color: secondary ? .secondaryLabel : .label)
+            prose = text
+            LedgerAgentStepsView.write(text, in: shown)
             shown.openLink = context.openLink
             return
         }
         self.block = block
+        prose = nil
         for view in subviews { view.removeFromSuperview() }
         accessibilityIdentifier = nil
         let content: UIView
         switch block {
         case let .prose(string, secondary):
-            content = text(LedgerAgentReading.prose(string, color: secondary ? .secondaryLabel : .label), context)
+            let text = LedgerAgentReading.prose(string, color: secondary ? .secondaryLabel : .label)
+            prose = text
+            content = self.text(text, context)
         case let .heading(level, string):
             let size: CGFloat = level == 1 ? 20 : level == 2 ? 18 : 16.5
             let view = text(LedgerAgentReading.inline(string, font: LedgerAgentReading.font(size, .semibold, relativeTo: .headline),

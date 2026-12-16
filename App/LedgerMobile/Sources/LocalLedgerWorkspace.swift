@@ -1712,21 +1712,25 @@ actor LocalLedgerWorkspace {
         guard try itemKind(at: directory) == .directory else {
             throw WorkspaceError.unsupportedItem(relativePrefix)
         }
-        for item in try fileManager.contentsOfDirectory(
+        // Each name read once: the sort compared `lastPathComponent`s, which
+        // were rebuilt on every comparison.
+        let items = try fileManager.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: nil,
             options: []
-        ).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+        ).map { (name: $0.lastPathComponent, url: $0) }.sorted { $0.name < $1.name }
+        for (name, item) in items {
             try Task.checkCancellation()
-            let relativePath = relativePrefix.isEmpty
-                ? item.lastPathComponent
-                : relativePrefix + "/" + item.lastPathComponent
+            let relativePath = relativePrefix.isEmpty ? name : relativePrefix + "/" + name
             try budget.addEntry(relativePath)
             _ = try validatedRelativePath(relativePath)
             guard aliases.insert(canonicalPathKey(relativePath)).inserted else {
                 throw WorkspaceError.duplicateRelativePath(relativePath)
             }
-            switch try itemKind(at: item) {
+            // One lstat gives both the kind and the file's stat; asking for
+            // each apart was half of every walk.
+            let (kind, known) = try entry(at: item)
+            switch kind {
             case .directory:
                 try validateTree(
                     at: item,
@@ -1736,7 +1740,7 @@ actor LocalLedgerWorkspace {
                     stats: &stats
                 )
             case .regularFile:
-                let stat = try PosixStat.at(item)
+                let stat = try known ?? PosixStat.at(item)
                 guard stat.size >= 0 else { throw WorkspaceError.treeLimitExceeded }
                 try budget.addBytes(stat.size)
                 stats[relativePath] = stat
@@ -1835,6 +1839,21 @@ actor LocalLedgerWorkspace {
         case regularFile
         case symbolicLink
         case other
+    }
+
+    /// What `itemKind(at:)` says of an item, with its stat where one lstat
+    /// gives both; an item that cannot be read fails as `itemKind` fails.
+    private func entry(at url: URL) throws -> (ItemKind, PosixStat?) {
+        #if canImport(Darwin)
+        guard let stat = try? PosixStat.at(url) else { return (try itemKind(at: url), nil) }
+        let kind: ItemKind = stat.isDirectory ? .directory
+            : stat.isRegularFile ? .regularFile
+            : stat.isSymbolicLink ? .symbolicLink
+            : .other
+        return (kind, stat)
+        #else
+        return (try itemKind(at: url), nil)
+        #endif
     }
 
     private func itemKind(at url: URL) throws -> ItemKind {

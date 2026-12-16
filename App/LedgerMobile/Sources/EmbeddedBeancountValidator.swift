@@ -59,8 +59,8 @@ actor EmbeddedBeancountValidator {
            (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil {
             _ = setenv(loaderCacheEnvironment, directory.path, 1)
             // The pickle holds objects of the bundled Python and Beancount, so
-            // it is keyed by this build as well as by the source bytes.
-            _ = setenv(loaderCacheRuntimeEnvironment, LocalCanonicalStreamCache.runtimeFingerprint, 1)
+            // it is keyed by that runtime as well as by the source bytes.
+            _ = setenv(loaderCacheRuntimeEnvironment, LocalCanonicalStreamCache.pythonFingerprint, 1)
         } else {
             _ = unsetenv(loaderCacheEnvironment)
             _ = unsetenv(loaderCacheRuntimeEnvironment)

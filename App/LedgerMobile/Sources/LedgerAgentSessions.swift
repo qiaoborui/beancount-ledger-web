@@ -584,6 +584,20 @@ final class LedgerAgentSessions: ObservableObject {
     /// a leading `!` leaves a change unwritten in it.
     /// `LEDGER_TEST_AGENT_ANSWER` is the answer each of them gets.
     private func seedTestHistory(_ storage: Storage) async {
+        // `LEDGER_TEST_AGENT_HISTORY_FILES=<path>|<path>|…`: saved
+        // conversations read from the Mac's disk as they are, for profiling a
+        // long conversation exported from a device.
+        if let paths = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_HISTORY_FILES"] {
+            let records = await Self.decodeOffMain(paths.split(separator: "|").compactMap {
+                FileManager.default.contents(atPath: String($0))
+            })
+            merge(records)
+            for record in records {
+                guard let data = try? Self.encoder.encode(record) else { continue }
+                try? await storage.save(record.id, data)
+            }
+            return
+        }
         guard let raw = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_HISTORY"] else { return }
         let now = Date()
         let answer = ProcessInfo.processInfo.environment["LEDGER_TEST_AGENT_ANSWER"] ?? "测试回答。"

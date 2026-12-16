@@ -9,10 +9,11 @@ final class AgentChatLayoutUITests: XCTestCase {
     private func launchAssistant(history: [String] = [], answer: String? = nil,
                                  steps: Int = 0, live: Int? = nil, pending: String? = nil,
                                  recap: String? = nil, extras: String? = nil, key: String? = "ui-test-key",
-                                 access: String = "lifetime", asksConsent: Bool = false) throws -> XCUIApplication {
+                                 access: String = "lifetime", asksConsent: Bool = false,
+                                 files: String? = nil, app given: XCUIApplication? = nil) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = given ?? XCUIApplication()
         app.launchArguments = ["--local-ui-testing", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
                                "-ledger.agent.suggestions", "NO", "-ledger.agent.assists", "NO",
                                "-ledger.agent.memory", "NO"]
@@ -29,6 +30,7 @@ final class AgentChatLayoutUITests: XCTestCase {
         }
         // Saved conversations to start from (`LedgerAgentSessions.seedTestHistory`).
         if !history.isEmpty { app.launchEnvironment["LEDGER_TEST_AGENT_HISTORY"] = history.joined(separator: "|") }
+        if let files { app.launchEnvironment["LEDGER_TEST_AGENT_HISTORY_FILES"] = files }
         if let answer { app.launchEnvironment["LEDGER_TEST_AGENT_ANSWER"] = answer }
         if steps > 0 { app.launchEnvironment["LEDGER_TEST_AGENT_STEPS"] = String(steps) }
         // An invented turn that holds at a stage (`LedgerAgentChatModel.testLiveTurn`).
@@ -841,5 +843,58 @@ final class AgentChatLayoutUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         shot("a-03-link")
         XCTAssertFalse(list.isHittable, "the link did not leave the conversation")
+    }
+
+    /// Scrolls through saved conversations exported from a device, newest
+    /// first, for profiling: `LEDGER_PROFILE_CONVERSATIONS=<path>|…` (passed
+    /// as `TEST_RUNNER_LEDGER_PROFILE_CONVERSATIONS`) names their JSON files.
+    /// Each opens from the history drawer by its title and is flung up and
+    /// down; the scroll hitch time is measured.
+    func testScrollExportedConversation() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let files = environment["LEDGER_PROFILE_CONVERSATIONS"] else {
+            throw XCTSkip("No exported conversation given")
+        }
+        // `LEDGER_PROFILE_LIVE_ROUNDS=n`: a question is sent in it, and an
+        // invented turn of n rounds runs while the list is scrolled
+        // (`LedgerAgentChatModel.testLiveTurn`, stage 6).
+        let liveRounds = environment["LEDGER_PROFILE_LIVE_ROUNDS"]
+        let app = XCUIApplication()
+        if let liveRounds { app.launchEnvironment["LEDGER_TEST_AGENT_LIVE_ROUNDS"] = liveRounds }
+        let launched = try launchAssistant(live: liveRounds == nil ? nil : 6, files: files, app: app)
+        XCTAssertTrue(input(launched).waitForExistence(timeout: 30), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        // `LEDGER_PROFILE_TITLE` empty: a new conversation, for a baseline.
+        if let title = environment["LEDGER_PROFILE_TITLE"], !title.isEmpty {
+            app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch.tap()
+            XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title))
+                .allElementsBoundByIndex.filter { $0.isHittable }.min { $0.frame.minX < $1.frame.minX }
+            try XCTUnwrap(row).tap()
+            XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForNonExistence(timeout: 10))
+        }
+        let list = app.descendants(matching: .any)["ledger-agent-list"].firstMatch
+        if liveRounds != nil {
+            input(app).tap()
+            app.typeText("再核对一遍")
+            app.buttons["ledger-agent-send"].tap()
+            Thread.sleep(forTimeInterval: 3)
+            shot("profile-sent")
+            XCTAssertTrue(app.descendants(matching: .any)["ledger-agent-running"].firstMatch.waitForExistence(timeout: 10),
+                          app.debugDescription)
+        }
+        Thread.sleep(forTimeInterval: 2)
+        // `LEDGER_PROFILE_GO=<path>`: waits for that file before scrolling,
+        // for a profiler to attach to the app first.
+        if let go = ProcessInfo.processInfo.environment["LEDGER_PROFILE_GO"] {
+            let deadline = Date().addingTimeInterval(120)
+            while !FileManager.default.fileExists(atPath: go), Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(metrics: [XCTOSSignpostMetric.scrollDecelerationMetric], options: options) {
+            for _ in 0..<4 { list.swipeDown(velocity: .fast) }
+            for _ in 0..<4 { list.swipeUp(velocity: .fast) }
+        }
     }
 }
