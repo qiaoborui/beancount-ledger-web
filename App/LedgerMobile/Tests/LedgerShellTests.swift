@@ -190,6 +190,37 @@ final class LedgerShellTests: XCTestCase {
         XCTAssertNil(gone.toolbar, "the toolbar leaves with the split view")
         XCTAssertTrue(gone.titleHidden)
     }
+
+    /// A page (账本助手) puts its title and buttons in the toolbar's row, after
+    /// the sidebar's button, and only that page takes them away again.
+    func testMacWindowToolbarHoldsAPageTitleAndButtons() throws {
+        let split = LedgerSplitController(sidebar: UIViewController(), state: LedgerShellState())
+        window.rootViewController = split
+        window.makeKeyAndVisible()
+        split.show(.overview)
+        settle()
+        let titlebar = LedgerMacTitlebar.shared
+        let scene = window.windowScene
+        let owner = NSObject()
+        let page = LedgerMacToolbarPage(title: "Conversation", buttons: [
+            .init(id: "test-history", symbol: "clock.arrow.circlepath", label: "History", action: {}),
+            .init(id: "test-more", symbol: "ellipsis.circle", label: "More", menuKey: "a", menu: { [] }),
+        ])
+        titlebar.setPage(page, owner: owner)
+        let prefix = LedgerMacTitlebar.pageItemPrefix
+        var shown = titlebar.contents(of: scene)
+        XCTAssertFalse(shown.titleHidden, "the page's title is the window's")
+        XCTAssertEqual(shown.items.first, LedgerMacTitlebar.sidebarItem.rawValue, "the sidebar's button still leads")
+        XCTAssertEqual(Array(shown.items.suffix(2)), [prefix + "test-history", prefix + "test-more"])
+        titlebar.setPage(nil, owner: NSObject())
+        XCTAssertEqual(titlebar.contents(of: scene).items.last, prefix + "test-more", "another page leaves them")
+        titlebar.setPage(nil, owner: owner)
+        shown = titlebar.contents(of: scene)
+        XCTAssertTrue(shown.titleHidden)
+        XCTAssertFalse(shown.items.contains { $0.hasPrefix(prefix) })
+        window.rootViewController = UIViewController()
+        settle()
+    }
     #endif
 }
 #endif

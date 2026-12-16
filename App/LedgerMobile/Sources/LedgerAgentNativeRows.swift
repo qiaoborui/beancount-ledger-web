@@ -126,6 +126,8 @@ final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
         edit.configuration = plain
         edit.accessibilityLabel = String(localized: "编辑后重新发送")
         edit.accessibilityIdentifier = "ledger-agent-edit-question"
+        // The glyph keeps to the row's trailing edge, under the bubble's.
+        if Self.pointerSized { edit.contentHorizontalAlignment = .trailing }
         edit.addAction(UIAction { [weak self] _ in self?.actions?.edit() }, for: .touchUpInside)
         addSubview(edit)
 
@@ -242,10 +244,14 @@ final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
         let bubbleWidth = contentWidth + Self.padding * 2
         layout.bubble = CGRect(x: width - bubbleWidth, y: 0, width: bubbleWidth, height: y)
 
-        // The row under it, right-aligned.
-        var x = width
-        let top = y + 4
-        let actionHeight: CGFloat = 32
+        // The row under it, right-aligned. With a pointer (a Mac) it is a
+        // smaller row close under the bubble, its glyphs in from the bubble's
+        // corner rather than floating in a 32pt touch square.
+        let pointer = Self.pointerSized
+        var x = width - (pointer ? Self.padding / 2 : 0)
+        let top = y + (pointer ? 2 : 4)
+        let actionHeight: CGFloat = pointer ? 24 : 32
+        let editWidth: CGFloat = pointer ? 24 : 32
         var any = false
         if content.versions > 1 {
             let size = versions.fittingSize
@@ -262,8 +268,8 @@ final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
             any = true
         }
         if content.showsEdit {
-            x -= 32
-            layout.edit = CGRect(x: x, y: top, width: 32, height: actionHeight)
+            x -= editWidth
+            layout.edit = CGRect(x: x, y: top, width: editWidth, height: actionHeight)
             any = true
         }
         layout.height = top + (any ? actionHeight : 0)
@@ -271,6 +277,14 @@ final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
     }
 
     func height(for width: CGFloat) -> CGFloat { layout(for: width).height }
+
+    private static var pointerSized: Bool {
+        #if targetEnvironment(macCatalyst)
+        true
+        #else
+        false
+        #endif
+    }
 
     private static func pixels(_ value: CGFloat) -> CGFloat {
         let scale = UIScreen.main.scale

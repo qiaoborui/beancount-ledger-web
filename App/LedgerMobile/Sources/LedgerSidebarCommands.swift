@@ -50,11 +50,37 @@ struct LedgerSidebarCommands: Commands {
     }
 }
 
+/// A button a page puts in the Mac window's toolbar, after the sidebar's
+/// (`LedgerMacTitlebar.setPage`): an action, or a pull-down menu built again
+/// when `menuKey` changes. Compared by what it shows.
+struct LedgerMacToolbarButton: Equatable {
+    let id: String
+    var symbol: String
+    var label: String
+    var menuKey: String?
+    var menu: (@MainActor () -> [UIMenuElement])?
+    var action: (@MainActor () -> Void)?
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.symbol == rhs.symbol && lhs.label == rhs.label && lhs.menuKey == rhs.menuKey
+            && (lhs.menu == nil) == (rhs.menu == nil)
+    }
+}
+
+/// What the page on screen shows in the Mac window's title bar: its title
+/// (the window's own, at the leading edge of the content's side of the
+/// toolbar) and its buttons at the trailing end, in the sidebar button's row.
+struct LedgerMacToolbarPage: Equatable {
+    var title: String?
+    var buttons: [LedgerMacToolbarButton]
+}
+
 /// The Mac's window: no title over the pages (each page names itself in its
 /// own bar, and the window's title drew over it), and a unified toolbar
 /// whose leading button folds the sidebar, as in Mail or Notes; it follows
 /// the sidebar's trailing edge while the sidebar shows. The pages' own
-/// sidebar buttons are left out on a Mac. Elsewhere this does nothing.
+/// sidebar buttons are left out on a Mac. A page may put its title and its
+/// buttons in the same row (`setPage`, 账本助手). Elsewhere this does nothing.
 @MainActor
 final class LedgerMacTitlebar: NSObject {
     static let shared = LedgerMacTitlebar()
@@ -70,8 +96,12 @@ final class LedgerMacTitlebar: NSObject {
     #if targetEnvironment(macCatalyst)
     nonisolated static let sidebarItem = NSToolbarItem.Identifier("com.qiaoborui.ledger.sidebar")
     nonisolated static let toolbarIdentifier = NSToolbar.Identifier("com.qiaoborui.ledger.main")
+    nonisolated static let pageItemPrefix = "com.qiaoborui.ledger.page."
     private weak var scene: UIWindowScene?
     #endif
+    /// The page that put its title and buttons in the toolbar, and what it put.
+    private weak var pageOwner: AnyObject?
+    private var page: LedgerMacToolbarPage?
 
     /// Hides the window's title, for every page of the app.
     func hideTitle(in scene: UIWindowScene?) {
@@ -88,21 +118,108 @@ final class LedgerMacTitlebar: NSObject {
         guard let scene, let titlebar = scene.titlebar else { return }
         hideTitle(in: scene)
         self.scene = scene
-        guard titlebar.toolbar?.identifier != Self.toolbarIdentifier else { return }
-        let toolbar = NSToolbar(identifier: Self.toolbarIdentifier)
-        toolbar.delegate = self
-        toolbar.displayMode = .iconOnly
-        toolbar.allowsUserCustomization = false
-        titlebar.toolbar = toolbar
+        if titlebar.toolbar?.identifier != Self.toolbarIdentifier {
+            let toolbar = NSToolbar(identifier: Self.toolbarIdentifier)
+            toolbar.delegate = self
+            toolbar.displayMode = .iconOnly
+            toolbar.allowsUserCustomization = false
+            titlebar.toolbar = toolbar
+        }
+        // The page on screen may have put its title there already.
+        syncPage()
         #endif
     }
 
     func uninstall() {
         #if targetEnvironment(macCatalyst)
-        scene?.titlebar?.toolbar = nil
+        if let titlebar = scene?.titlebar {
+            titlebar.toolbar = nil
+            titlebar.titleVisibility = .hidden
+        }
+        scene?.title = ""
         scene = nil
         #endif
     }
+
+    /// A page's title and buttons in the toolbar's row, beside the sidebar's
+    /// button, in place of a bar of the page's own; nil takes them away again,
+    /// only if `owner` put them there. Elsewhere than on a Mac this does
+    /// nothing.
+    func setPage(_ new: LedgerMacToolbarPage?, owner: AnyObject) {
+        #if targetEnvironment(macCatalyst)
+        if new == nil {
+            guard pageOwner === owner || pageOwner == nil else { return }
+            pageOwner = nil
+        } else {
+            pageOwner = owner
+        }
+        guard new != page else { return }
+        page = new
+        syncPage()
+        #endif
+    }
+
+    #if targetEnvironment(macCatalyst)
+    private var pageIdentifiers: [NSToolbarItem.Identifier] {
+        (page?.buttons ?? []).map { NSToolbarItem.Identifier(Self.pageItemPrefix + $0.id) }
+    }
+
+    nonisolated private static func isPageItem(_ identifier: NSToolbarItem.Identifier) -> Bool {
+        identifier.rawValue.hasPrefix(pageItemPrefix)
+    }
+
+    private func button(for identifier: NSToolbarItem.Identifier) -> LedgerMacToolbarButton? {
+        page?.buttons.first { Self.pageItemPrefix + $0.id == identifier.rawValue }
+    }
+
+    /// Brings the window's title and the toolbar's page items to `page`.
+    private func syncPage() {
+        guard let scene, let titlebar = scene.titlebar else { return }
+        scene.title = page?.title ?? ""
+        titlebar.titleVisibility = page?.title == nil ? .hidden : .visible
+        guard let toolbar = titlebar.toolbar, toolbar.identifier == Self.toolbarIdentifier else { return }
+        let wanted = pageIdentifiers
+        if toolbar.items.map(\.itemIdentifier).filter(Self.isPageItem) != wanted {
+            for index in toolbar.items.indices.reversed() where Self.isPageItem(toolbar.items[index].itemIdentifier) {
+                toolbar.removeItem(at: index)
+            }
+            for identifier in wanted { toolbar.insertItem(withItemIdentifier: identifier, at: toolbar.items.count) }
+        }
+        for item in toolbar.items where Self.isPageItem(item.itemIdentifier) { configure(item) }
+    }
+
+    private func configure(_ item: NSToolbarItem) {
+        guard let button = button(for: item.itemIdentifier) else { return }
+        item.image = UIImage(systemName: button.symbol)
+        item.label = button.label
+        item.toolTip = button.label
+        item.isBordered = true
+        if let menuItem = item as? NSMenuToolbarItem, let menu = button.menu {
+            menuItem.itemMenu = UIMenu(children: menu())
+        }
+    }
+
+    private func makePageItem(_ identifier: NSToolbarItem.Identifier) -> NSToolbarItem? {
+        guard let button = button(for: identifier) else { return nil }
+        let item: NSToolbarItem
+        if button.menu != nil {
+            let menuItem = NSMenuToolbarItem(itemIdentifier: identifier)
+            menuItem.showsIndicator = false
+            item = menuItem
+        } else {
+            item = NSToolbarItem(itemIdentifier: identifier)
+            item.target = self
+            item.action = #selector(pageItemClicked(_:))
+        }
+        configure(item)
+        return item
+    }
+
+    @objc private func pageItemClicked(_ sender: Any?) {
+        guard let item = sender as? NSToolbarItem else { return }
+        button(for: item.itemIdentifier)?.action?()
+    }
+    #endif
 
     @objc func toggleSidebar(_ sender: Any?) {
         LedgerSidebarCommand.shared.toggle()
@@ -128,7 +245,8 @@ final class LedgerMacTitlebar: NSObject {
 #if targetEnvironment(macCatalyst)
 extension LedgerMacTitlebar: NSToolbarDelegate {
     nonisolated func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.sidebarItem, .primarySidebarTrackingSeparatorItemIdentifier, .flexibleSpace]
+        let page = MainActor.assumeIsolated { pageIdentifiers }
+        return [Self.sidebarItem, .primarySidebarTrackingSeparatorItemIdentifier, .flexibleSpace] + page
     }
 
     nonisolated func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -137,6 +255,9 @@ extension LedgerMacTitlebar: NSToolbarDelegate {
 
     nonisolated func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
                              willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        if Self.isPageItem(itemIdentifier) {
+            return MainActor.assumeIsolated { makePageItem(itemIdentifier) }
+        }
         guard itemIdentifier == Self.sidebarItem else { return nil }
         return MainActor.assumeIsolated {
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)

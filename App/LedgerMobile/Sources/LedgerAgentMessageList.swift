@@ -80,6 +80,30 @@ final class LedgerAgentListModel: ObservableObject {
     func pause() { list?.hold() }
 }
 
+/// The column the conversation, its empty state and the composer share. On a
+/// phone it is the page's width; on a wide iPad or Mac window it stops
+/// growing at `width` and stays centred, as chat apps there do, so a line of
+/// a reply stays readable and the composer sits under the text it answers.
+enum LedgerAgentColumn {
+    /// The column's widest, its side margins included.
+    static let width: CGFloat = 800
+    /// The text's margin inside the column; the composer's capsule keeps
+    /// 16pt, a little outside the text on both sides.
+    static let textMargin: CGFloat = 20
+
+    /// What the column leaves on each side of a page `available` wide. A
+    /// phone, even a large one on its side, keeps the page's width.
+    static func extra(in available: CGFloat, idiom: UIUserInterfaceIdiom) -> CGFloat {
+        guard idiom != .phone else { return 0 }
+        return max(0, ((available - width) / 2).rounded(.down))
+    }
+
+    /// A side margin of `base` inside the column.
+    static func margin(in available: CGFloat, idiom: UIUserInterfaceIdiom, base: CGFloat) -> CGFloat {
+        base + extra(in: available, idiom: idiom)
+    }
+}
+
 /// The conversation as a UIKit list, the way FlowDown's `MessageListView`
 /// is one: cells keep their measured heights, only changed rows are drawn
 /// again, and following the reply is a matter of the scroll view's offset
@@ -126,13 +150,17 @@ final class LedgerAgentListView: UIView, UICollectionViewDelegate, UIGestureReco
     private var held: (offset: CGFloat, until: CFTimeInterval)?
 
     override init(frame: CGRect) {
-        let layout = UICollectionViewCompositionalLayout { _, _ in
+        let layout = UICollectionViewCompositionalLayout { _, environment in
             let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(120))
             let item = NSCollectionLayoutItem(layoutSize: size)
             let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
             let section = NSCollectionLayoutSection(group: group)
             section.interGroupSpacing = LedgerAgentListView.spacing
-            section.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 20, bottom: 8, trailing: 20)
+            // 20pt from the sides, in a column no wider than reads well.
+            let side = LedgerAgentColumn.margin(in: environment.container.effectiveContentSize.width,
+                                                idiom: environment.traitCollection.userInterfaceIdiom,
+                                                base: LedgerAgentColumn.textMargin)
+            section.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: side, bottom: 8, trailing: side)
             return section
         }
         collection = LedgerAgentListCollectionView(frame: frame, collectionViewLayout: layout)

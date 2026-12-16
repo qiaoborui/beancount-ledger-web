@@ -1030,31 +1030,153 @@ final class LedgerAgentChatModel: ObservableObject {
 
     // MARK: Attachments
 
-    static let dropTypes: [UTType] = [.image, .fileURL]
+    /// Whether a dragged item is a file the page takes as an attachment, or
+    /// turns away by name: something with a file's path, an image, a type
+    /// 「+」 offers, or anything named like a file. Text and links dragged
+    /// from a page are left to the field.
+    nonisolated static func isDroppableFile(_ provider: NSItemProvider) -> Bool {
+        let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
+        if types.contains(where: { $0.conforms(to: .fileURL) || $0.conforms(to: .image) }) { return true }
+        if types.contains(where: { type in
+            LedgerAgentAttachments.pickerTypes.contains { type.conforms(to: $0) } && !type.conforms(to: .plainText)
+        }) {
+            return true
+        }
+        let name = (provider.suggestedName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return !name.isEmpty && types.contains { $0.conforms(to: .data) && !$0.conforms(to: .url) }
+    }
 
-    /// Turns what another app is dragging into attachments. A drop carries
-    /// either a file path (Files) or image bytes (Photos, Safari), so both are
-    /// tried before an item is reported as unreadable.
+    /// Turns what another app is dragging into attachments, through the
+    /// same copying as the files 「+」 picks. A drop carries a file (Finder,
+    /// Files), a file's path, or image bytes (Photos, Safari); each is tried
+    /// before an item is reported. Files of a kind the assistant cannot read
+    /// are named in the composer's notice and the rest are still attached.
     func attachDropped(_ providers: [NSItemProvider]) {
-        guard !attaching, !providers.isEmpty else { return }
+        guard !providers.isEmpty else { return }
+        guard !attaching else {
+            attachError = String(localized: "正在添加附件，稍后再拖入。")
+            return
+        }
         Task { @MainActor in
             var picks: [LedgerAgentAttachPick] = []
+            var copies: [URL] = []
+            var unsupported: [String] = []
             var unreadable: [String] = []
             for (index, provider) in providers.enumerated() {
-                if let url = await Self.droppedFileURL(of: provider) {
-                    picks.append(.file(url))
-                } else if let data = await Self.droppedImageData(of: provider) {
-                    picks.append(.imageData(data, suggestedName: Self.droppedName(of: provider, index: index)))
-                } else {
-                    unreadable.append(provider.suggestedName ?? String(localized: "第 \(index + 1) 个文件"))
+                switch await Self.droppedPick(of: provider, index: index) {
+                case let .pick(pick, copy):
+                    picks.append(pick)
+                    if let copy { copies.append(copy) }
+                case let .unsupported(name):
+                    unsupported.append(name)
+                case let .unreadable(name):
+                    unreadable.append(name)
                 }
             }
-            if !picks.isEmpty { attach(picks) }
+            // The copies made for the drop go once they are in the
+            // conversation's folder.
+            let made = copies
+            let cleanUp: @MainActor () -> Void = {
+                for copy in made { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
+            }
+            if picks.isEmpty {
+                cleanUp()
+            } else if attaching {
+                cleanUp()
+                attachError = String(localized: "正在添加附件，稍后再拖入。")
+                return
+            } else {
+                attach(picks) { _ in cleanUp() }
+            }
+            var notes: [String] = []
+            if !unsupported.isEmpty {
+                notes.append(LedgerAgentAttachmentError.unsupported(unsupported.joined(separator: "、")).localizedDescription)
+            }
             if !unreadable.isEmpty {
-                attachError = LedgerAgentAttachmentError
-                    .unreadable(unreadable.joined(separator: "、")).localizedDescription
+                notes.append(LedgerAgentAttachmentError.unreadable(unreadable.joined(separator: "、")).localizedDescription)
+            }
+            if !notes.isEmpty { attachError = notes.joined(separator: "\n") }
+        }
+    }
+
+    private enum DroppedItem {
+        /// What to attach, and the copy made for it, if any.
+        case pick(LedgerAgentAttachPick, copy: URL?)
+        case unsupported(String)
+        case unreadable(String)
+    }
+
+    private static func droppedPick(of provider: NSItemProvider, index: Int) async -> DroppedItem {
+        let fallbackName = provider.suggestedName ?? String(localized: "第 \(index + 1) 个文件")
+        // A file of a type 「+」 offers, copied out of the drop under its name.
+        if let type = provider.registeredTypeIdentifiers.first(where: { identifier in
+            guard let type = UTType(identifier) else { return false }
+            return LedgerAgentAttachments.pickerTypes.contains { type.conforms(to: $0) }
+        }), let copy = await droppedFileCopy(of: provider, type: type) {
+            if LedgerAgentAttachments.kind(of: copy.lastPathComponent) != nil { return .pick(.file(copy), copy: copy) }
+            try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())
+        }
+        if let url = await droppedFileURL(of: provider) {
+            guard LedgerAgentAttachments.kind(of: url.lastPathComponent) != nil else {
+                return .unsupported(url.lastPathComponent)
+            }
+            return .pick(.file(url), copy: nil)
+        }
+        if let data = await droppedImageData(of: provider) {
+            return .pick(.imageData(data, suggestedName: droppedName(of: provider, index: index)), copy: nil)
+        }
+        // A file of another kind (a Word document, an archive): named in the
+        // notice, with what can be uploaded.
+        if let name = provider.suggestedName, !name.isEmpty,
+           provider.registeredTypeIdentifiers.contains(where: { UTType($0)?.conforms(to: .data) == true }) {
+            let ext = provider.registeredTypeIdentifiers.lazy.compactMap { UTType($0)?.preferredFilenameExtension }.first
+            let shown = (name as NSString).pathExtension.isEmpty ? name + (ext.map { "." + $0 } ?? "") : name
+            return .unsupported(shown)
+        }
+        return .unreadable(fallbackName)
+    }
+
+    /// A dropped file of `type`, copied to a folder of its own in the
+    /// temporary directory (the drop's own copy goes when the load returns),
+    /// under the name the file had, with the extension its type implies.
+    private static func droppedFileCopy(of provider: NSItemProvider, type: String) async -> URL? {
+        let suggested = provider.suggestedName
+        return await withCheckedContinuation { (continuation: CheckedContinuation<URL?, Never>) in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
+                guard let url else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                let manager = FileManager.default
+                let folder = manager.temporaryDirectory
+                    .appendingPathComponent("ledger-agent-drops", isDirectory: true)
+                    .appendingPathComponent(UUID().uuidString, isDirectory: true)
+                do {
+                    try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let name = droppedFileName(loaded: url.lastPathComponent, suggested: suggested, type: type)
+                    let copy = folder.appendingPathComponent(name)
+                    try manager.copyItem(at: url, to: copy)
+                    continuation.resume(returning: copy)
+                } catch {
+                    try? manager.removeItem(at: folder)
+                    continuation.resume(returning: nil)
+                }
             }
         }
+    }
+
+    /// The name the file had where it came from: the loaded copy's, when it
+    /// names a kind the assistant reads, else the source's suggested name
+    /// with the type's extension.
+    nonisolated static func droppedFileName(loaded: String, suggested: String?, type: String) -> String {
+        if LedgerAgentAttachments.kind(of: loaded) != nil { return loaded }
+        let ext = UTType(type)?.preferredFilenameExtension
+        var base = (suggested ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if base.isEmpty { base = (loaded as NSString).deletingPathExtension }
+        if base.isEmpty { base = "file" }
+        base = base.replacingOccurrences(of: "/", with: "_")
+        if let ext, LedgerAgentAttachments.kind(of: base) == nil { return base + "." + ext }
+        return base
     }
 
     private static func droppedFileURL(of provider: NSItemProvider) async -> URL? {
