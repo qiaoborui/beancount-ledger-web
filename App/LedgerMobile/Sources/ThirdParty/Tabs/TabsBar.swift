@@ -17,7 +17,7 @@
 //   menu opened (`selecting`) is gone with it.
 // - A finger dragging the lens changes the selection as it crosses each tab
 //   (`scrub`), not on release, and the tab's name floats above the lens
-//   (`TabsMenu.showTip`).
+//   (`TabsMenu.showTip`) while it drags; a tap shows no name.
 //
 // MIT License
 //
@@ -486,6 +486,8 @@ final class TabsControl: UISegmentedControl {
             return
         }
         guard press == nil else { return }
+        LedgerMotionProbe.shared.begin("tab-touch")
+        menu.touching = true
         press = (touches, event, true)
         (offset, downX) = (0, point.x)
         (moved, scrubbed) = (false, bar.selection)
@@ -568,6 +570,13 @@ final class TabsControl: UISegmentedControl {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { finish(touches, event, cancelled: true) }
 
     private func finish(_ touches: Set<UITouch>, _ event: UIEvent?, cancelled: Bool) {
+        LedgerMotionProbe.shared.end("tab-touch")
+        defer {
+            if menu.touching {
+                menu.touching = false
+                menu.touchEnded?()
+            }
+        }
         if let inMenu {
             self.inMenu = nil
             if cancelled { return menu.drag(to: nil) }
@@ -600,11 +609,10 @@ final class TabsControl: UISegmentedControl {
             menu.showTip(nil)
         } else {
             tell(touches) { super.touchesEnded(touches, with: event) }
-            // A tap on another tab, or a drag that went over some, names the
-            // page it landed on for a moment.
-            let changed = selectedSegmentIndex != bar.selection
+            // Only a drag shows the name (`scrub`); it lingers on the page it
+            // landed on for a moment. A tap changes page without it.
             bar.selection = selectedSegmentIndex
-            if changed || menu.tip != nil { menu.showTip(selectedSegmentIndex, hideAfter: .milliseconds(700)) }
+            if menu.tip != nil { menu.showTip(selectedSegmentIndex, hideAfter: .milliseconds(700)) }
         }
     }
 

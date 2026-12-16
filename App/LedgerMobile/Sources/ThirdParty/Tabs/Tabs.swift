@@ -3,11 +3,14 @@
 // App/LedgerMobile/THIRD_PARTY_NOTICES.md.
 //
 // Changes for this app, all to run on iOS 17 as well as iOS 26:
-// - No `@available(iOS 26.0, *)`. Before iOS 18 the tabs are the tab bar
-//   controller's view controllers instead of `UITab`s, each given its content
-//   the first time it is shown; before iOS 26 there is no scroll edge
+// - No `@available(iOS 26.0, *)`. Before iOS 26 there is no scroll edge
 //   interaction, the bar has the system bar material behind it, and the menu
 //   panel is the regular material instead of glass.
+// - No `Tabs.Root` SwiftUI view: the app's UIKit shell embeds
+//   `TabsController` directly and hands it `TabsPage`s, each a view
+//   controller made the first time its tab is shown (the tab bar
+//   controller's view controllers, not `UITab`s, on every iOS). The bar, the
+//   menu panel and the tip share one hosting view over the pages.
 // - The bar and the menu panel stay where they are when the keyboard is up,
 //   so the keyboard covers the bar rather than lifting it over the content.
 // - Choosing a menu row selects its tab (`TabsMenu.pick`); letting go of a
@@ -19,7 +22,7 @@
 // - Dragging the lens along the bar changes the page under it as the finger
 //   crosses each tab, not when it is let go (`TabsControl.scrub`), with the
 //   tab's name in a capsule above the lens (`TabsTip`); a change of page
-//   dissolves (`crossfade`).
+//   dissolves (`TabsDeck.select`).
 // - The bar's row (the window's home indicator inset) is pinned by
 //   `TabsBarPlacement`: the assistant's drawer moves the bar's whole view
 //   into a card, and the safe area UIKit works out from the moved frame
@@ -50,58 +53,376 @@
 #if os(iOS)
 import SwiftUI
 
-public enum Tabs {}
 
-extension Tabs {
-    public struct Root<Value: Hashable>: View {
-        private let controlled: Binding<Value>?
-        @State private var uncontrolled: Value?
-        private let tabs: [Tab<Value>]
-        private let items: [TabsBar.Item]
-        private let menus: [AnyView?]
-        @Environment(\.tabsStyle) private var style
+/// One page of a `TabsController`: its value, its icon in the bar, the rows
+/// its held tab offers, and its controller, made the first time the tab is
+/// shown.
+struct TabsPage<Value: Hashable> {
+    let value: Value
+    var item: TabsBar.Item
+    var menu: AnyView?
+    let make: () -> UIViewController
 
-        @State private var menu = TabsMenu()
+    init(value: Value, item: TabsBar.Item, menu: AnyView? = nil, make: @escaping () -> UIViewController) {
+        self.value = value
+        self.item = item
+        self.menu = menu
+        self.make = make
+        self.item.hasMenu = menu != nil
+    }
+}
 
-        public init(selection: Binding<Value>, @Builder<Value> content: () -> [Tab<Value>]) {
-            self.init(controlled: selection, tabs: content())
+/// The bar, the panel of a held tab and the name tip, in one hosting view
+/// over the pages. The bar's row is pinned (`TabsBarPlacement`); the panel
+/// and the tip lie over the whole view and take touches only while a menu
+/// is open (see `TabsRootView`).
+private struct TabsChrome: View {
+    let items: [TabsBar.Item]
+    let menus: [AnyView?]
+    let style: TabsBar.Style
+    let menu: TabsMenu
+    let selection: Int
+    let row: CGFloat
+    let select: (Int) -> Void
+    let barHeight: (CGFloat) -> Void
+
+    var body: some View {
+        TabsBarPlacement(bottom: row) {
+            TabsBar(items: items, style: style, menu: menu, selection: Binding { selection } set: { select($0) })
+                .id([CGFloat(items.count), style.spacing, style.pillSize.width, style.pillSize.height])
+                .padding(.top, 20)
+                .modifier(TabsBarGround())
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight($0) }
         }
+        .overlay { TabsMenuPanel(menu: menu, rows: menus, style: style) }
+        .overlay { TabsTip(menu: menu, titles: items.map(\.title), style: style) }
+    }
+}
 
-        public init(@Builder<Value> content: () -> [Tab<Value>]) {
-            self.init(controlled: nil, tabs: content())
+/// The tabs as a UIKit container: a deck (`TabsDeck`) holds the pages, each
+/// made the first time it is shown and kept after, and the bar
+/// (with its menus and tip) lies over them in a hosting view of its own,
+/// whose height the pages get as bottom safe area.
+final class TabsController<Value: Hashable>: UIViewController {
+    /// A tab chosen on the bar or by a menu row. The owner answers with
+    /// `show(_:selected:style:)`; the bar's lens has already moved.
+    var onSelect: ((Value) -> Void)?
+    /// The finger that was on the bar lifted (after any `onSelect` it made).
+    var onTouchEnd: (() -> Void)? {
+        get { menu.touchEnded }
+        set { menu.touchEnded = newValue }
+    }
+    /// A finger is on the bar, maybe dragging the lens across it.
+    var touching: Bool { menu.touching }
+
+    private let chrome = UIHostingController(rootView: AnyView(EmptyView()))
+    private let tabs = TabsDeck()
+    private let menu = TabsMenu()
+    private var pages: [TabsPage<Value>] = []
+    private var slots: [Value: TabsSlot] = [:]
+    private var order: [Value] = []
+    private var selected = 0
+    private var style = TabsBar.Style()
+    /// `UIScrollEdgeElementContainerInteraction` on iOS 26; nothing before.
+    private var edge: (any UIInteraction)?
+    private let edgeArea = UIView()
+    private lazy var edgeTop = edgeArea.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+    /// The row the bar's bottom sits above; nil until it has been put.
+    private var barRow: CGFloat?
+
+    /// The selected page's controller, once it has been made.
+    var selectedContent: UIViewController? {
+        order.indices.contains(selected) ? slots[order[selected]]?.content : nil
+    }
+
+    override func loadView() {
+        let view = TabsRootView()
+        view.bar = chrome.view
+        view.content = tabs.view
+        view.passes = { [unowned self] in menu.shown == nil }
+        self.view = view
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        edgeArea.isUserInteractionEnabled = false
+        if #available(iOS 26.0, *) {
+            let edge = UIScrollEdgeElementContainerInteraction()
+            edgeArea.addInteraction(edge)
+            edge.edge = .bottom
+            self.edge = edge
         }
-
-        private init(controlled: Binding<Value>?, tabs: [Tab<Value>]) {
-            self.controlled = controlled
-            assert(!tabs.isEmpty, "A Tabs.Root needs at least one Tabs.Tab.")
-            assert(Set(tabs.map(\.value)).count == tabs.count, "Each Tabs.Tab in a Tabs.Root needs its own value.")
-            self.tabs = tabs
-            items = tabs.map(\.item)
-            menus = tabs.map(\.menu)
+        let shape = UIImageView(image: UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in })
+        shape.frame = edgeArea.bounds
+        shape.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        edgeArea.addSubview(shape)
+        chrome.view.backgroundColor = .clear
+        // The bar stays where it is when the keyboard is up.
+        chrome.safeAreaRegions = .container
+        // The icon bar is the assistant page's chrome as well: its history
+        // drawer turns the page into a moving card, and the bar moves too.
+        LedgerAgentPageCardChrome.shared.attach(tabBar: chrome.view)
+        addChild(tabs)
+        addChild(chrome)
+        for view in [tabs.view!, chrome.view!] {
+            view.frame = self.view.bounds
+            view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         }
+        [tabs.view!, edgeArea, chrome.view!].forEach(view.addSubview)
+        tabs.didMove(toParent: self)
+        chrome.didMove(toParent: self)
+        edgeArea.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            edgeTop,
+            edgeArea.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            edgeArea.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            edgeArea.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+    }
 
-        public var body: some View {
-            let style = style.resolved
-            let selection = controlled ?? Binding { uncontrolled ?? tabs[0].value } set: { uncontrolled = $0 }
-            let selected = tabs.firstIndex { $0.value == selection.wrappedValue }
-            TabsContainer(tabs: tabs, selection: selected ?? 0) {
-                TabsBar(items: items, style: style, menu: menu,
-                        selection: Binding { selected ?? 0 } set: {
-                            let value = tabs[$0].value
-                            guard value != selection.wrappedValue else { return }
-                            selection.wrappedValue = value
-                        })
-                    .id([CGFloat(tabs.count), style.spacing, style.pillSize.width, style.pillSize.height])
-                    .padding(.top, 20)
-                    .modifier(TabsBarGround())
+    /// Shows `pages` with `value` selected. A page already made keeps its
+    /// controller (and so its navigation stack); one that is gone is let go.
+    func show(_ pages: [TabsPage<Value>], selected value: Value, style: TabsBar.Style) {
+        loadViewIfNeeded()
+        self.pages = pages
+        self.style = style
+        let values = pages.map(\.value)
+        if order != values {
+            order = values
+            slots = slots.filter { values.contains($0.key) }
+            tabs.slots = pages.map(slot(for:))
+        }
+        let index = values.firstIndex(of: value) ?? 0
+        if menu.shown != nil, menu.shown != index { menu.show(nil) }
+        let changed = index != selected || tabs.selectedIndex != index
+        selected = index
+        drawChrome()
+        guard changed, tabs.slots.indices.contains(index) else { return }
+        // A page shown for the first time is made now (unless `prebuild`
+        // made it). It is laid out in this same frame, and cut to rather
+        // than dissolved: a page fading in before it had drawn showed through.
+        let first = slots[values[index]]?.shown != true
+        tabs.select(index, fading: !first && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+        tabs.view.layoutIfNeeded()
+        followScrollView()
+        schedulePrebuild(after: 1.5)
+    }
+
+    private var prebuilding: DispatchWorkItem?
+
+    /// Makes the pages not shown yet, one at a time, while the app is idle:
+    /// a page made the first time a finger drags the lens over it took
+    /// 60–180 ms on a phone, under the finger. A page is made only in the run
+    /// loop's default mode (not while something scrolls or tracks a touch)
+    /// and not while a finger is on the bar.
+    private func schedulePrebuild(after delay: TimeInterval) {
+        prebuilding?.cancel()
+        guard tabs.slots.contains(where: { $0.content == nil }) else { return }
+        let work = DispatchWorkItem { [weak self] in
+            RunLoop.main.perform(inModes: [.default]) {
+                MainActor.assumeIsolated { self?.prebuildNext() }
             }
-            .ignoresSafeArea()
-            .overlay { TabsMenuPanel(menu: menu, rows: menus, style: style).ignoresSafeArea(.keyboard) }
-            .overlay { TabsTip(menu: menu, titles: items.map(\.title), style: style).ignoresSafeArea(.keyboard) }
-            .onChange(of: selection.wrappedValue) {
-                if menu.shown != selected { menu.show(nil) }
-            }
         }
+        prebuilding = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func prebuildNext() {
+        guard let index = tabs.slots.indices.first(where: { tabs.slots[$0].content == nil }) else { return }
+        guard view.window != nil, !menu.touching, presentedViewController == nil,
+              UIApplication.shared.applicationState == .active else { return schedulePrebuild(after: 1) }
+        let start = CACurrentMediaTime()
+        tabs.prepare(index)
+        LedgerMotionProbe.shared.note(String(format: "tab-prebuild %d %.1fms", index, (CACurrentMediaTime() - start) * 1000))
+        schedulePrebuild(after: 0.4)
+    }
+
+    private func slot(for page: TabsPage<Value>) -> TabsSlot {
+        if let slot = slots[page.value] { return slot }
+        let slot = TabsSlot(make: page.make)
+        slot.didLayout = { [unowned self] in followScrollView() }
+        slots[page.value] = slot
+        return slot
+    }
+
+    private func drawChrome() {
+        let row = view.window?.safeAreaInsets.bottom ?? view.safeAreaInsets.bottom
+        barRow = row
+        let values = pages.map(\.value)
+        chrome.rootView = AnyView(TabsChrome(
+            items: pages.map(\.item), menus: pages.map(\.menu), style: style.resolved, menu: menu,
+            selection: selected, row: row,
+            select: { [weak self] index in
+                guard let self, values.indices.contains(index), index != selected else { return }
+                onSelect?(values[index])
+            },
+            barHeight: { [weak self] height in self?.barHeight(height) }))
+    }
+
+    private func barHeight(_ height: CGFloat) {
+        guard tabs.additionalSafeAreaInsets.bottom != height else { return }
+        tabs.additionalSafeAreaInsets.bottom = height
+        edgeTop.constant = -height
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Pins the bar's row: the window's home indicator inset, not this
+        // view's safe area, which UIKit works out from the frame the
+        // assistant's drawer moves into a card (see `TabsBarPlacement`).
+        let row = view.window?.safeAreaInsets.bottom ?? view.safeAreaInsets.bottom
+        if row != barRow, !pages.isEmpty { drawChrome() }
+        followScrollView()
+    }
+
+    private func followScrollView() {
+        guard #available(iOS 26.0, *), let edge = edge as? UIScrollEdgeElementContainerInteraction else { return }
+        let scrollView = tabs.selectedViewController.flatMap(Self.scrollView(in:))
+        if edge.scrollView !== scrollView { edge.scrollView = scrollView }
+    }
+
+    private static func scrollView(in controller: UIViewController) -> UIScrollView? {
+        if let navigation = controller as? UINavigationController {
+            return navigation.topViewController.flatMap(scrollView(in:))
+        }
+        return controller.contentScrollView(for: .bottom) ?? controller.children.lazy.compactMap(scrollView(in:)).first
+    }
+}
+
+/// Touches on the chrome's own view (not the bar's control) go to the page
+/// under it, unless a menu is open: then the panel and its tap-to-close
+/// layer take them.
+private final class TabsRootView: UIView {
+    weak var bar: UIView?
+    weak var content: UIView?
+    var passes: () -> Bool = { true }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let view = super.hitTest(point, with: event)
+        guard view === bar, passes(), let content else { return view }
+        return content.hitTest(convert(point, to: content), with: event)
+    }
+}
+
+/// A tab's place in the hidden tab bar controller. Its page is made the
+/// first time the tab is shown.
+/// The pages, each in its slot; only the selected one shows. The others stay
+/// in the window, hidden: a page put back into the window (as
+/// `UITabBarController` does on every change) had its SwiftUI laid out again,
+/// 15–140 ms on a phone, under a finger dragging the lens across the bar.
+private final class TabsDeck: UIViewController {
+    var slots: [TabsSlot] = [] {
+        didSet {
+            for slot in oldValue where !slots.contains(where: { $0 === slot }) {
+                slot.willMove(toParent: nil)
+                slot.view.removeFromSuperview()
+                slot.removeFromParent()
+            }
+            selectedIndex = -1
+        }
+    }
+
+    private(set) var selectedIndex = -1
+
+    var selectedViewController: UIViewController? {
+        slots.indices.contains(selectedIndex) ? slots[selectedIndex] : nil
+    }
+
+    /// Shows the slot at `index`, putting it in (and so making its page) the
+    /// first time, and hides the others. `fading`, the page fades in over the
+    /// one it replaces, which is hidden once it has: no snapshot is made, so
+    /// a finger scrubbing across the bar, changing page every few frames,
+    /// never waits on one (a snapshot of a page took 8–15 ms on a phone).
+    func select(_ index: Int, fading: Bool = false) {
+        guard slots.indices.contains(index) else { return }
+        let previous = selectedViewController
+        let slot = slots[index]
+        put(slot)
+        slot.fill()
+        slot.shown = true
+        let fades = fading && previous != nil && previous !== slot
+        for other in slots where other.parent === self && other !== slot {
+            other.view.layer.removeAllAnimations()
+            other.view.alpha = 1
+            other.view.isHidden = !(fades && other === previous)
+        }
+        selectedIndex = index
+        slot.view.layer.removeAllAnimations()
+        slot.view.isHidden = false
+        guard fades, let previous else {
+            slot.view.alpha = 1
+            return
+        }
+        view.bringSubviewToFront(slot.view)
+        slot.view.alpha = 0
+        UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            slot.view.alpha = 1
+        } completion: { [weak self, weak previous] _ in
+            guard let self, selectedViewController === slot, let previous else { return }
+            previous.view.isHidden = true
+        }
+    }
+
+    /// Makes the page at `index` ahead of its first showing, hidden, and lays
+    /// it out, so that showing it is only unhiding it.
+    func prepare(_ index: Int) {
+        guard slots.indices.contains(index), index != selectedIndex else { return }
+        let slot = slots[index]
+        guard slot.content == nil else { return }
+        slot.view.isHidden = true
+        put(slot)
+        slot.fill()
+        slot.view.layoutIfNeeded()
+    }
+
+    private func put(_ slot: TabsSlot) {
+        guard slot.parent !== self else { return }
+        addChild(slot)
+        slot.view.frame = view.bounds
+        slot.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(slot.view)
+        slot.didMove(toParent: self)
+    }
+}
+
+private final class TabsSlot: UIViewController {
+    private let make: () -> UIViewController
+    private(set) var content: UIViewController?
+    /// The page has been the selected one at least once (and so has drawn).
+    var shown = false
+    var didLayout: (() -> Void)?
+
+    init(make: @escaping () -> UIViewController) {
+        self.make = make
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func viewWillAppear(_ animated: Bool) {
+        fill()
+        super.viewWillAppear(animated)
+    }
+
+    func fill() {
+        guard content == nil else { return }
+        let page = make()
+        addChild(page)
+        page.view.frame = view.bounds
+        page.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(page.view)
+        page.didMove(toParent: self)
+        content = page
+    }
+
+    override func contentScrollView(for edge: NSDirectionalRectEdge) -> UIScrollView? {
+        content?.contentScrollView(for: edge)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        didLayout?()
     }
 }
 
@@ -135,307 +456,12 @@ struct TabsBarPlacement<Content: View>: View {
     }
 }
 
-private struct TabsContainer<Value: Hashable, Bar: View>: UIViewControllerRepresentable {
-    let tabs: [Tabs.Tab<Value>]
-    let selection: Int
-    @ViewBuilder let bar: Bar
-
-    func makeUIViewController(context: Context) -> TabsController<Value> {
-        TabsController()
-    }
-
-    func updateUIViewController(_ controller: TabsController<Value>, context: Context) {
-        controller.show(tabs, selected: selection, bar: bar)
-    }
-}
-
-private final class TabsController<Value: Hashable>: UIViewController {
-    private let bar = UIHostingController(rootView: AnyView(EmptyView()))
-    private let tabs = UITabBarController()
-    private var content: [Value: AnyView] = [:]
-    private var hosts: [Value: TabsPanelHost] = [:]
-    /// `UIScrollEdgeElementContainerInteraction` on iOS 26; nothing before.
-    private var edge: (any UIInteraction)?
-    /// Before iOS 18, every tab's host exists from the start, so a tab's
-    /// content is only handed to it once the tab has been shown.
-    private var built: Set<Value> = []
-    private var order: [Value] = []
-    private let edgeArea = UIView()
-    private lazy var edgeTop = edgeArea.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
-    /// The bar's content without the row it sits above; see `placeBar`.
-    private var barContent = AnyView(EmptyView())
-    /// The row the bar's bottom sits above; nil until it has been put.
-    private var barRow: CGFloat?
-
-    override func loadView() {
-        let view = TabsRootView()
-        view.bar = bar.view
-        view.content = tabs.view
-        self.view = view
-    }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        if #available(iOS 18.0, *) {
-            tabs.mode = .tabBar
-            tabs.isTabBarHidden = true
-        } else {
-            tabs.tabBar.isHidden = true
-        }
-        edgeArea.isUserInteractionEnabled = false
-        if #available(iOS 26.0, *) {
-            let edge = UIScrollEdgeElementContainerInteraction()
-            edgeArea.addInteraction(edge)
-            edge.edge = .bottom
-            self.edge = edge
-        }
-        let shape = UIImageView(image: UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in })
-        shape.frame = edgeArea.bounds
-        shape.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        edgeArea.addSubview(shape)
-        bar.view.backgroundColor = .clear
-        // The icon bar is the assistant page's chrome as well: its history
-        // drawer turns the page into a moving card, and the bar moves too.
-        LedgerAgentPageCardChrome.shared.attach(tabBar: bar.view)
-        addChild(tabs)
-        addChild(bar)
-        for view in [tabs.view!, bar.view!] {
-            view.frame = self.view.bounds
-            view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        }
-        [tabs.view!, edgeArea, bar.view!].forEach(view.addSubview)
-        tabs.didMove(toParent: self)
-        bar.didMove(toParent: self)
-        edgeArea.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            edgeTop,
-            edgeArea.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            edgeArea.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            edgeArea.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-        ])
-    }
-
-    private func barHeight(_ height: CGFloat) {
-        tabs.additionalSafeAreaInsets.bottom = height
-        edgeTop.constant = -height
-    }
-
-    func show(_ tabs: [Tabs.Tab<Value>], selected: Int, bar: some View) {
-        barContent = AnyView(bar
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak self] in self?.barHeight($0) })
-        barRow = nil
-        placeBar()
-        content = Dictionary(tabs.map { ($0.value, $0.content) }) { $1 }
-        guard #available(iOS 18.0, *) else { return showBefore18(tabs, selected: selected) }
-        for (value, host) in hosts { host.show(content[value] ?? AnyView(EmptyView())) }
-        if self.tabs.tabs.map({ $0.userInfo as? Value }) != tabs.map(\.value) {
-            hosts = hosts.filter { content[$0.key] != nil }
-            self.tabs.tabs = tabs.enumerated().map { index, tab in
-                let item = UITab(title: tab.item.title, image: nil, identifier: "\(index)") { [unowned self] _ in
-                    host(for: tab.value)
-                }
-                item.userInfo = tab.value
-                return item
-            }
-        }
-        guard self.tabs.tabs.indices.contains(selected) else { return }
-        let tab = self.tabs.tabs[selected]
-        if self.tabs.selectedTab !== tab { crossfade { self.tabs.selectedTab = tab } }
-    }
-
-    /// A page change dissolves: a snapshot of the page just left lies over
-    /// the new one and fades out. Each change makes its own snapshot, so a
-    /// finger scrubbing across the bar, changing page every few frames, never
-    /// waits on an earlier fade. Nothing fades on the first frame or with
-    /// Reduce Motion on.
-    private func crossfade(_ change: () -> Void) {
-        guard view.window != nil, !UIAccessibility.isReduceMotionEnabled,
-              let snapshot = tabs.view.snapshotView(afterScreenUpdates: false) else { return change() }
-        snapshot.frame = tabs.view.frame
-        snapshot.isUserInteractionEnabled = false
-        view.insertSubview(snapshot, aboveSubview: tabs.view)
-        change()
-        UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-            snapshot.alpha = 0
-        } completion: { _ in
-            snapshot.removeFromSuperview()
-        }
-    }
-
-    /// Pins the bar's row: the window's home indicator inset, not this view's
-    /// safe area, which UIKit works out from the frame the assistant's drawer
-    /// moves into a card (see `TabsBarPlacement`).
-    private func placeBar() {
-        let row = view.window?.safeAreaInsets.bottom ?? view.safeAreaInsets.bottom
-        guard row != barRow else { return }
-        barRow = row
-        bar.rootView = AnyView(TabsBarPlacement(bottom: row) { barContent })
-    }
-
-    /// `UITab` is iOS 18: before it the tabs are view controllers, all made
-    /// at once, each given its content the first time it is shown.
-    private func showBefore18(_ tabs: [Tabs.Tab<Value>], selected: Int) {
-        let values = tabs.map(\.value)
-        if values.indices.contains(selected) { built.insert(values[selected]) }
-        for (value, host) in hosts where built.contains(value) { host.show(content[value] ?? AnyView(EmptyView())) }
-        if order != values {
-            order = values
-            hosts = hosts.filter { content[$0.key] != nil }
-            self.tabs.viewControllers = values.map(host(for:))
-        }
-        guard values.indices.contains(selected) else { return }
-        if self.tabs.selectedIndex != selected { crossfade { self.tabs.selectedIndex = selected } }
-    }
-
-    private func host(for value: Value) -> TabsPanelHost {
-        if let host = hosts[value] { return host }
-        var shown = content[value]
-        if #unavailable(iOS 18.0) {
-            if !built.contains(value) { shown = nil }
-        }
-        let host = TabsPanelHost(rootView: shown ?? AnyView(EmptyView()))
-        host.didLayout = { [unowned self] in followScrollView() }
-        hosts[value] = host
-        return host
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        placeBar()
-        followScrollView()
-    }
-
-    private func followScrollView() {
-        guard #available(iOS 26.0, *), let edge = edge as? UIScrollEdgeElementContainerInteraction else { return }
-        let scrollView = tabs.selectedViewController.flatMap(Self.scrollView(in:))
-        if edge.scrollView !== scrollView { edge.scrollView = scrollView }
-    }
-
-    private static func scrollView(in controller: UIViewController) -> UIScrollView? {
-        if let navigation = controller as? UINavigationController {
-            return navigation.topViewController.flatMap(scrollView(in:))
-        }
-        return controller.contentScrollView(for: .bottom) ?? controller.children.lazy.compactMap(scrollView(in:)).first
-    }
-}
-
-private final class TabsRootView: UIView {
-    weak var bar: UIView?
-    weak var content: UIView?
-
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        let view = super.hitTest(point, with: event)
-        guard view === bar, let content else { return view }
-        return content.hitTest(convert(point, to: content), with: event)
-    }
-}
-
-private final class TabsPanelHost: UIHostingController<AnyView> {
-    var didLayout: (() -> Void)?
-    private var waiting: AnyView?
-
-    func show(_ content: AnyView) {
-        if viewIfLoaded?.window != nil { rootView = content } else { waiting = content }
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        if let waiting { rootView = waiting; self.waiting = nil }
-        super.viewWillAppear(animated)
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        didLayout?()
-    }
-}
-
-extension EnvironmentValues {
-    @Entry var tabsStyle = TabsBar.Style()
-}
-
-public extension View {
-    func tabSpacing(_ spacing: CGFloat) -> some View { tabsStyle { $0.spacing = spacing; $0.spacedTabs = true } }
-
-    func indicatorSize(width: CGFloat, height: CGFloat) -> some View { tabsStyle { $0.pillSize = CGSize(width: width, height: height); $0.sizedPill = true } }
-
-    func indicatorColor(_ color: Color) -> some View { tabsStyle { $0.pillColor = UIColor(color) } }
-
-    func iconTint(_ tint: Color, selected: Color) -> some View {
-        tabsStyle { $0.tint = UIColor(tint); $0.selectedTint = UIColor(selected) }
-    }
-
-    func tabLabels(_ visibility: Visibility) -> some View { tabsStyle { $0.labels = visibility == .visible } }
-
-    func holdDelay(_ delay: Duration) -> some View { tabsStyle { $0.holdDelay = delay } }
-
-    func menuDelay(_ delay: Duration) -> some View { tabsStyle { $0.menuDelay = delay } }
-
-    func stretchReduction(_ amount: CGFloat) -> some View { tabsStyle { $0.stretchReduction = amount } }
-
-    private func tabsStyle(_ change: @escaping (inout TabsBar.Style) -> Void) -> some View {
-        transformEnvironment(\.tabsStyle, transform: change)
-    }
-}
-
-extension Tabs {
-    public struct Tab<Value: Hashable> {
-        let value: Value
-        var item: TabsBar.Item
-        let content: AnyView
-        var menu: AnyView?
-
-        public init(_ title: LocalizedStringResource, systemImage: String, selectedSystemImage: String? = nil,
-                    value: Value, @ViewBuilder content: () -> some View) {
-            let size = UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)
-            let image = UIImage(systemName: systemImage, withConfiguration: size) ?? UIImage()
-            let selected = UIImage(systemName: selectedSystemImage ?? systemImage + ".fill", withConfiguration: size) ?? image
-            self.init(title, uiImage: image, selectedUIImage: selected, value: value, content: content)
-        }
-
-        public init(_ title: LocalizedStringResource, image: ImageResource, selectedImage: ImageResource? = nil,
-                    value: Value, @ViewBuilder content: () -> some View) {
-            self.init(title, uiImage: UIImage(resource: image), selectedUIImage: selectedImage.map { UIImage(resource: $0) },
-                      value: value, content: content)
-        }
-
-        public init(_ title: LocalizedStringResource, image: String, selectedImage: String? = nil,
-                    value: Value, @ViewBuilder content: () -> some View) {
-            let normal = UIImage(named: image) ?? UIImage()
-            self.init(title, uiImage: normal, selectedUIImage: selectedImage.flatMap { UIImage(named: $0) },
-                      value: value, content: content)
-        }
-
-        public init(_ title: LocalizedStringResource, uiImage: UIImage, selectedUIImage: UIImage? = nil,
-                    value: Value, @ViewBuilder content: () -> some View) {
-            self.value = value
-            item = TabsBar.Item(title: String(localized: title), image: uiImage, selectedImage: selectedUIImage ?? uiImage)
-            self.content = AnyView(content())
-        }
-
-        public func contextMenu(@ViewBuilder menuItems: () -> some View) -> Tab {
-            var copy = self
-            copy.menu = AnyView(menuItems())
-            copy.item.hasMenu = true
-            return copy
-        }
-    }
-
-    @resultBuilder
-    public enum Builder<Value: Hashable> {
-        public static func buildExpression(_ tab: Tab<Value>) -> [Tab<Value>] { [tab] }
-        public static func buildBlock(_ tabs: [Tab<Value>]...) -> [Tab<Value>] { tabs.flatMap { $0 } }
-        public static func buildOptional(_ tabs: [Tab<Value>]?) -> [Tab<Value>] { tabs ?? [] }
-        public static func buildEither(first tabs: [Tab<Value>]) -> [Tab<Value>] { tabs }
-        public static func buildEither(second tabs: [Tab<Value>]) -> [Tab<Value>] { tabs }
-        public static func buildArray(_ tabs: [[Tab<Value>]]) -> [Tab<Value>] { tabs.flatMap { $0 } }
-    }
-}
 
 @MainActor @Observable
 final class TabsMenu {
     private(set) var shown: Int?
     /// The tab whose name floats above the bar while a finger scrubs the
-    /// lens along it, and for a moment after a tap or a drag lands.
+    /// lens along it, and for a moment after the drag lands.
     private(set) var tip: Int?
     @ObservationIgnored private var tipTimer: Task<Void, Never>?
     private(set) var held: Namespace.ID?
@@ -446,6 +472,9 @@ final class TabsMenu {
     @ObservationIgnored var rows: [Namespace.ID: (tab: Int, frame: CGRect, action: () -> Void)] = [:]
     /// Selects a menu's tab when one of its rows is chosen; set by the bar.
     @ObservationIgnored var pick: ((Int) -> Void)?
+    /// A finger is on the bar; `touchEnded` is called when it lifts.
+    @ObservationIgnored var touching = false
+    @ObservationIgnored var touchEnded: (() -> Void)?
 
     func show(_ tab: Int?) {
         guard shown != tab else { return }
@@ -590,8 +619,7 @@ private struct TabsMenuPanel: View {
 }
 
 /// The name of the page the lens is over, in a small capsule above it while
-/// a finger scrubs along the bar, and for a moment after a tap or a drag
-/// lands. It slides with the lens from tab to tab; nothing in it takes touches.
+/// a finger scrubs along the bar, and for a moment after the drag lands. It slides with the lens from tab to tab; nothing in it takes touches.
 private struct TabsTip: View {
     let menu: TabsMenu
     let titles: [String]

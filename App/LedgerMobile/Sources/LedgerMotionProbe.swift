@@ -63,6 +63,9 @@ final class LedgerMotionProbe {
                      span.frames, span.dropped, span.worst * 1000))
     }
 
+    /// A free-form line, such as how long one step took.
+    func note(_ line: String) { write(line) }
+
     /// A span that ends by itself after `seconds`.
     func mark(_ label: String, for seconds: TimeInterval) {
         begin(label)
@@ -122,6 +125,7 @@ final class LedgerMotionProbe {
     func begin(_ label: String) {}
     func end(_ label: String) {}
     func mark(_ label: String, for seconds: TimeInterval) {}
+    func note(_ line: String) {}
     #endif
 }
 #endif

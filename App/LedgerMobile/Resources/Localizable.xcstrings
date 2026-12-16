@@ -19547,6 +19547,16 @@
         }
       }
     },
+    "显示边栏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Sidebar"
+          }
+        }
+      }
+    },
     "显示金额" : {
       "localizations" : {
         "en" : {
@@ -34345,6 +34355,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hide net"
+          }
+        }
+      }
+    },
+    "隐藏边栏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Sidebar"
           }
         }
       }
