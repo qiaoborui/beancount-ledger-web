@@ -13,6 +13,11 @@ import UIKit
 /// bar does, and history (a sheet there, not a drawer) moves into the
 /// capsule on the right with a clock, so the two never look alike.
 ///
+/// On a Mac, as the window's split view's root page, the title and the
+/// buttons sit in the window's toolbar beside the sidebar's (`hidesRow`): the
+/// bar keeps only the room over the safe area, so the page has one row of
+/// controls, not two stacked ones.
+///
 /// On iOS 26 the controls are glass and the list scrolls under the bar through
 /// the system's scroll-edge effect; before it the bar is the page's own colour
 /// over a flat list.
@@ -29,6 +34,9 @@ final class LedgerAgentBarView: UIView {
         var title: String?
         var showsNew = false
         var showsClose = false
+        /// The window's toolbar holds the title and the buttons (a Mac):
+        /// the bar draws no row.
+        var hidesRow = false
     }
 
     static let contentHeight: CGFloat = 52
@@ -95,10 +103,14 @@ final class LedgerAgentBarView: UIView {
 
     /// The bar's own height: the status bar's room and the 52pt row.
     func setTopInset(_ inset: CGFloat) {
-        guard topInset != inset || heightConstraint.constant == 0 else { return }
         topInset = inset
-        heightConstraint.constant = inset + Self.contentHeight
+        let height = inset + rowRoom
+        if heightConstraint.constant != height { heightConstraint.constant = height }
     }
+
+    /// The room the row takes under the safe area: none when the window's
+    /// toolbar holds the controls.
+    var rowRoom: CGFloat { state.hidesRow ? 0 : Self.contentHeight }
 
     // MARK: Building
 
@@ -284,6 +296,11 @@ final class LedgerAgentBarView: UIView {
         titleLabel.isHidden = new.title == nil
         titleLabel.text = new.title
         closeButton.isHidden = !new.showsClose
+        if old.hidesRow != new.hidesRow {
+            for view in [leadingStack, cluster] { view.isHidden = new.hidesRow }
+            setTopInset(topInset)
+        }
+        if new.hidesRow { titleLabel.isHidden = true }
         if old.showsNew != new.showsNew {
             let change = {
                 self.newButton.isHidden = !new.showsNew

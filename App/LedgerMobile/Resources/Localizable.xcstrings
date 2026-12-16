@@ -23737,6 +23737,16 @@
         }
       }
     },
+    "正在添加附件，稍后再拖入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still adding attachments. Drop again in a moment."
+          }
+        }
+      }
+    },
     "正在生成…" : {
       "localizations" : {
         "en" : {
