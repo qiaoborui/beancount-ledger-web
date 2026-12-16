@@ -77,14 +77,12 @@ targets:
       - sdk: libsqlite3.tbd
       - framework: ../../server/.build/ledgercore/LedgerCore.xcframework
         embed: false
-      # The built-in Linux engine (LedgerLinuxEngine). Its VM is iOS only, so
-      # Mac Catalyst builds compile the engine out (canImport(SwiptermKit)).
+      # The built-in Linux engine (LedgerLinuxEngine). Mac Catalyst builds
+      # need LEDGERCORE_MACCATALYST=1 bash scripts/build-swipterm-ios.sh.
       - package: SwiptermKit
         product: SwiptermKit
-        platformFilter: iOS
       - package: SwiptermKit
         product: SwiptermKernel
-        platformFilter: iOS
       - framework: ../../server/.build/beancount-ios/BeancountRuntime.xcframework
         embed: false
         platformFilter: iOS
@@ -192,6 +190,10 @@ targets:
         SUPPORTS_MACCATALYST: YES
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        # The built-in Linux's optional JIT (LEDGER_LINUX_JIT=1,
+        # LedgerLinuxEngine.boot) maps MAP_JIT memory, which the hardened
+        # runtime allows only with this exception.
+        RUNTIME_EXCEPTION_ALLOW_JIT[sdk=macosx*]: YES
     scheme:
       # Purchases run against the local StoreKit configuration from Xcode,
       # so the 内置模型 subscription is testable without App Store Connect.
@@ -313,6 +315,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.qiaoborui.ledger.mobile.tests
         GENERATE_INFOPLIST_FILE: YES
+        # Runs on Mac Catalyst too, in the Catalyst App (LedgerLinuxEngineTests).
+        # Its macOS floor is the one iOS 17 maps to; left unset it is the SDK's,
+        # which xcodebuild test refuses on an older Mac.
+        SUPPORTS_MACCATALYST: YES
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
 
   LedgerMobileUITests:
     type: bundle.ui-testing

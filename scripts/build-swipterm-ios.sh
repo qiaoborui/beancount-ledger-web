@@ -21,6 +21,14 @@
 #
 # LibSwiptermKernel (the Linux kernel, built for the App and run natively) has
 # no Go in it and is used as published. Device and arm64 simulator only.
+#
+# LEDGERCORE_MACCATALYST=1 adds arm64 Mac Catalyst slices to all three
+# frameworks. SwiptermKit publishes macOS slices but no Catalyst ones; the C
+# objects of the macOS slices are re-marked as Catalyst objects
+# (scripts/retag-maccatalyst-objects.py). Those, not iOS objects compiled for
+# Catalyst, because the VM picks its JIT memory scheme by TARGET_OS_OSX: on a
+# Mac a MAP_JIT region (com.apple.security.cs.allow-jit under the hardened
+# runtime), where the iOS scheme wants a debugger attached on 26 and later.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/server/.build/swipterm-ios"
@@ -58,14 +66,30 @@ mkdir -p "$BUILD/published" "$FRAMEWORKS"
 unzip -q "$BUILD/downloads/LibSwipterm.xcframework.zip" -d "$BUILD/published"
 unzip -q "$BUILD/downloads/LibSwiptermKernel.xcframework.zip" -d "$FRAMEWORKS"
 
-# 2. The C objects of each slice, as libvmm.a where libswipterm's cgo looks.
-for pair in ios-arm64:iphoneos ios-arm64-simulator:iphonesimulator; do
-  slice="${pair%%:*}" sdk="${pair##*:}"
-  archive="$BUILD/published/LibSwipterm.xcframework/$slice/LibSwipterm.framework/LibSwipterm"
+CATALYST="${LEDGERCORE_MACCATALYST:-}"
+CATALYST_MIN_VERSION=17.0
+retag_catalyst() {
+  python3 "$ROOT/scripts/retag-maccatalyst-objects.py" "$CATALYST_MIN_VERSION" \
+    "$(xcrun --sdk iphoneos --show-sdk-version)" "$@"
+}
+
+# 2. The C objects of each slice, as libvmm.a where libswipterm's cgo looks
+#    (build/macosx for Mac Catalyst, which gomobile builds as GOOS=darwin).
+#    Each entry is slice:sdk:published slice.
+vmm_slices=(ios-arm64:iphoneos:ios-arm64 ios-arm64-simulator:iphonesimulator:ios-arm64-simulator)
+if [[ "$CATALYST" == "1" ]]; then
+  vmm_slices+=(ios-arm64-maccatalyst:macosx:macos-arm64)
+fi
+for triple in "${vmm_slices[@]}"; do
+  IFS=: read -r slice sdk published <<<"$triple"
+  archive="$BUILD/published/LibSwipterm.xcframework/$published/LibSwipterm.framework/LibSwipterm"
   work="$BUILD/objects/$slice"
   rm -rf "$work" && mkdir -p "$work"
   (cd "$work" && ar x "$archive")
   members=$(ar t "$archive" | grep -E '\.(c|S)\.o$|^initramfs\.o$')
+  if [[ "$sdk" == "macosx" ]]; then
+    (cd "$work" && retag_catalyst $members)
+  fi
   mkdir -p "$SOURCE/build/$sdk"
   rm -f "$SOURCE/build/$sdk/libvmm.a"
   (cd "$work" && xcrun libtool -static -no_warning_for_no_symbols -o "$SOURCE/build/$sdk/libvmm.a" $members)
@@ -75,16 +99,42 @@ done
 SWIPTERMKIT_ROOT="$SOURCE" bash "$ROOT/scripts/build-ledgercore-xcframework.sh"
 LEDGERCORE="$ROOT/server/.build/ledgercore/LedgerCore.xcframework"
 
+# A Mac Catalyst framework is a versioned bundle: its files go in Versions/A,
+# with the usual symlinks at the top.
+catalyst_bundle() {
+  local framework="$1" name="$2" entry
+  mkdir -p "$framework/Versions/A/Resources"
+  for entry in "$name" Headers Modules; do
+    mv "$framework/$entry" "$framework/Versions/A/"
+  done
+  mv "$framework/Info.plist" "$framework/Versions/A/Resources/"
+  ln -s A "$framework/Versions/Current"
+  for entry in "$name" Headers Modules Resources; do
+    ln -s "Versions/Current/$entry" "$framework/$entry"
+  done
+}
+# The Info.plist of a Catalyst slice: the published macOS one, for iOS 17.
+catalyst_plist() {
+  local plist="$1"
+  plutil -remove LSMinimumSystemVersion "$plist" 2>/dev/null || true
+  plutil -replace MinimumOSVersion -string "$CATALYST_MIN_VERSION" "$plist"
+}
+
 # 4. LibSwipterm: the C objects and the bind's headers for libswipterm.
-for pair in ios-arm64:iphoneos ios-arm64-simulator:iphonesimulator; do
-  slice="${pair%%:*}" sdk="${pair##*:}"
+for triple in "${vmm_slices[@]}"; do
+  IFS=: read -r slice sdk published <<<"$triple"
   framework="$BUILD/slices/$slice/LibSwipterm.framework"
   rm -rf "$framework" && mkdir -p "$framework/Headers" "$framework/Modules"
   cp "$SOURCE/build/$sdk/libvmm.a" "$framework/LibSwipterm"
   headers="$LEDGERCORE/$slice/LedgerCore.framework/Headers"
   [[ -f "$headers/Libswipterm.objc.h" ]] || { echo "LedgerCore's $slice slice has no libswipterm headers" >&2; exit 1; }
   cp "$headers"/{Libswipterm.objc.h,Universe.objc.h,ref.h} "$framework/Headers/"
-  cp "$BUILD/published/LibSwipterm.xcframework/$slice/LibSwipterm.framework/Info.plist" "$framework/"
+  if [[ "$sdk" == "macosx" ]]; then
+    cp "$BUILD/published/LibSwipterm.xcframework/$published/LibSwipterm.framework/Resources/Info.plist" "$framework/"
+    catalyst_plist "$framework/Info.plist"
+  else
+    cp "$BUILD/published/LibSwipterm.xcframework/$slice/LibSwipterm.framework/Info.plist" "$framework/"
+  fi
   cat > "$framework/Headers/LibSwipterm.h" <<'EOF'
 #ifndef __LibSwipterm_FRAMEWORK_H__
 #define __LibSwipterm_FRAMEWORK_H__
@@ -101,11 +151,42 @@ framework module "LibSwipterm" {
     export *
 }
 EOF
+  if [[ "$sdk" == "macosx" ]]; then
+    catalyst_bundle "$framework" LibSwipterm
+  fi
 done
-xcodebuild -create-xcframework \
-  -framework "$BUILD/slices/ios-arm64/LibSwipterm.framework" \
-  -framework "$BUILD/slices/ios-arm64-simulator/LibSwipterm.framework" \
+libswipterm_frameworks=()
+for triple in "${vmm_slices[@]}"; do
+  libswipterm_frameworks+=(-framework "$BUILD/slices/${triple%%:*}/LibSwipterm.framework")
+done
+xcodebuild -create-xcframework "${libswipterm_frameworks[@]}" \
   -output "$FRAMEWORKS/LibSwipterm.xcframework" >/dev/null
+
+# LibSwiptermKernel for Mac Catalyst: its macOS slice, re-marked.
+if [[ "$CATALYST" == "1" ]]; then
+  kernel="$FRAMEWORKS/LibSwiptermKernel.xcframework"
+  published="$kernel/macos-arm64/LibSwiptermKernel.framework"
+  framework="$BUILD/slices/ios-arm64-maccatalyst/LibSwiptermKernel.framework"
+  work="$BUILD/objects/kernel-maccatalyst"
+  rm -rf "$framework" "$work" && mkdir -p "$framework" "$work"
+  (cd "$work" && ar x "$published/LibSwiptermKernel")
+  members=$(ar t "$published/LibSwiptermKernel" | grep -v '^__\.SYMDEF')
+  (cd "$work" && retag_catalyst $members)
+  (cd "$work" && xcrun libtool -static -no_warning_for_no_symbols -o "$framework/LibSwiptermKernel" $members)
+  cp -R "$published/Headers/" "$framework/Headers"
+  cp -R "$published/Modules/" "$framework/Modules"
+  cp "$published/Resources/Info.plist" "$framework/Info.plist"
+  catalyst_plist "$framework/Info.plist"
+  catalyst_bundle "$framework" LibSwiptermKernel
+  kernel_frameworks=()
+  for slice in ios-arm64 ios-arm64-simulator macos-arm64; do
+    kernel_frameworks+=(-framework "$kernel/$slice/LibSwiptermKernel.framework")
+  done
+  xcodebuild -create-xcframework "${kernel_frameworks[@]}" -framework "$framework" \
+    -output "$BUILD/LibSwiptermKernel.xcframework" >/dev/null
+  rm -rf "$kernel"
+  mv "$BUILD/LibSwiptermKernel.xcframework" "$kernel"
+fi
 
 # The checkout's package, on the frameworks built here.
 python3 - "$SOURCE/Package.swift" <<'EOF'

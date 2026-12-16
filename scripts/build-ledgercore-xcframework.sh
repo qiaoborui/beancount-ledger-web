@@ -42,7 +42,8 @@ cd "${source_root}"
 go mod edit -go=1.26.0
 # scripts/build-swipterm-ios.sh: bind SwiptermKit's network stack into this
 # framework, so the App has one Go runtime. Its cgo links libvmm.a, which that
-# script extracts for the device and the arm64 simulator only.
+# script extracts for the device, the arm64 simulator and (with
+# LEDGERCORE_MACCATALYST=1) arm64 Mac Catalyst only.
 bind_targets="ios,iossimulator"
 bind_packages=(./mobilecore ./mobilegit ./mobileagent)
 if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
@@ -53,12 +54,21 @@ if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
     -require="$swiptermkit_require" \
     -replace=github.com/swipt-automation/SwiptermKit="${SWIPTERMKIT_ROOT}"
   bind_targets="ios/arm64,iossimulator/arm64"
+  if [[ "${LEDGERCORE_MACCATALYST:-}" == "1" ]]; then
+    # build-swipterm-ios.sh extracts a Mac Catalyst libvmm.a too, arm64 only.
+    bind_targets+=",maccatalyst/arm64"
+  fi
   bind_packages+=(github.com/swipt-automation/SwiptermKit/libswipterm)
   # gobind type-checks the packages for GOOS=ios with cgo on but without a C
   # compiler for it, and the network stack's VM binding is cgo only. Any iOS
   # clang does for type-checking; gomobile sets its own for the real build.
   export CGO_ENABLED=1
   export CC="$(xcrun --sdk iphoneos --find clang) -isysroot $(xcrun --sdk iphoneos --show-sdk-path) -arch arm64 -miphoneos-version-min=${IOS_MIN_VERSION}"
+fi
+# LEDGERCORE_MACCATALYST=1 adds a Mac Catalyst slice (scripts/build-beancount-catalyst.sh
+# builds the rest of the Catalyst App).
+if [[ "${LEDGERCORE_MACCATALYST:-}" == "1" && -z "${SWIPTERMKIT_ROOT:-}" ]]; then
+  bind_targets+=",maccatalyst"
 fi
 go mod edit \
   -require="golang.org/x/mobile@${GOMOBILE_VERSION}" \
@@ -81,46 +91,6 @@ fi
   -trimpath \
   -o "${staging_dir}/LedgerCore.xcframework" \
   "${bind_packages[@]}"
-
-# LEDGERCORE_MACCATALYST=1 adds a Mac Catalyst slice. It is bound separately
-# because SwiptermKit's VM (libvmm.a) exists for iOS only: the Catalyst slice
-# carries LedgerCore without the built-in Linux engine, and the App compiles
-# LedgerLinuxEngine out there (it has no SwiptermKit on Catalyst).
-if [[ "${LEDGERCORE_MACCATALYST:-}" == "1" ]]; then
-  catalyst_root="${staging_dir}/catalyst"
-  mkdir -p "${catalyst_root}"
-  cp -R "${server_root}/mobilecore" "${server_root}/mobilegit" "${server_root}/mobileagent" \
-    "${server_root}/agentmemory" "${catalyst_root}/"
-  mkdir -p "${catalyst_root}/internal"
-  cp -R "${server_root}/internal/." "${catalyst_root}/internal/"
-  cp "${server_root}/go.mod" "${server_root}/go.sum" "${catalyst_root}/"
-  (
-    cd "${catalyst_root}"
-    unset CC CGO_ENABLED
-    go mod edit -go=1.26.0
-    go mod edit \
-      -require="golang.org/x/mobile@${GOMOBILE_VERSION}" \
-      -require="golang.org/x/text@${XTEXT_VERSION}" \
-      -tool=golang.org/x/mobile/cmd/gobind
-    go get -tool "golang.org/x/mobile/cmd/gobind@${GOMOBILE_VERSION}"
-    "${tool_bin}/gomobile" bind \
-      -target=maccatalyst \
-      -iosversion="${IOS_MIN_VERSION}" \
-      -tags="${PIG_STRIP_TAGS}" \
-      -ldflags="-s -w" \
-      -trimpath \
-      -o "${staging_dir}/catalyst-out/LedgerCore.xcframework" \
-      ./mobilecore ./mobilegit ./mobileagent
-  )
-  slices=()
-  for framework in "${staging_dir}"/LedgerCore.xcframework/*/LedgerCore.framework \
-    "${staging_dir}"/catalyst-out/LedgerCore.xcframework/*/LedgerCore.framework; do
-    slices+=(-framework "${framework}")
-  done
-  xcodebuild -create-xcframework "${slices[@]}" -output "${staging_dir}/Merged.xcframework" >/dev/null
-  rm -rf "${staging_dir}/LedgerCore.xcframework"
-  mv "${staging_dir}/Merged.xcframework" "${staging_dir}/LedgerCore.xcframework"
-fi
 
 rm -rf "${output}"
 mv "${staging_dir}/LedgerCore.xcframework" "${output}"

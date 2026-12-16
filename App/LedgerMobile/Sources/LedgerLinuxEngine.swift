@@ -101,7 +101,9 @@ enum LedgerLinuxEngine {
     static func boot(root: URL, home: URL) throws {
         if state.lock.withLock({ state.runtime != nil }) { throw Failure(message: "already booted") }
         // JIT needs executable memory, which only a sideloaded build attached
-        // to a debugger (or the simulator) gets; off unless asked for.
+        // to a debugger (or the simulator) gets on iOS, and a MAP_JIT region
+        // on a Mac (com.apple.security.cs.allow-jit, project.yml); off unless
+        // asked for.
         if ProcessInfo.processInfo.environment["LEDGER_LINUX_JIT"] == "1" {
             do {
                 if !LinuxRuntime.isJITPrepared { try LinuxRuntime.prepareJIT() }
