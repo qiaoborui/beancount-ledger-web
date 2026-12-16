@@ -315,30 +315,32 @@ func buildLedgerBootstrap(snapshot *LedgerSnapshot, start, end string, unlocked 
 	if includeTransactions {
 		transactions = filterLedgerTransactionsDesc(snapshotTransactionsDesc(snapshotWithDrafts(snapshot, unlocked)), start, end, unlocked, nil)
 	}
+	expenseTrend, expenseForecast := monthlyExpenseTrendAndForecast(snapshot, end, today, valuationCurrency)
 	return BootstrapResult{
-		Start:               start,
-		End:                 end,
-		Summary:             summary,
-		Comparisons:         buildLedgerPeriodComparisons(snapshot, start, end, unlocked, valuationCurrency, allNetWorthRows, true, today),
-		Balances:            statusMap(unlocked, snapshot.Balances),
-		AccountBalances:     statusAccountBalances(unlocked, accountBalances),
-		NetWorthHistory:     netWorthRows,
-		NetWorthTrend:       NetWorthTrendPoints(allNetWorthRows),
-		MonthlyExpenseTrend: MonthlyExpenseTrend(snapshot.Transactions, snapshotPriceIndex(snapshot), end, today, valuationCurrency),
-		MonthEndNetWorth:    monthEndRows,
-		NetWorthWindows:     windows,
-		CreditCards:         creditCards,
-		Investments:         statusInvestments(unlocked, investments, includeInvestments),
-		Transactions:        transactions,
-		ReconciliationRows:  reconciliationRows,
-		Accounts:            snapshot.Accounts,
-		Commodities:         snapshot.Commodities,
-		Prices:              bootstrapPrices(snapshot, start, end, scopePrices),
-		ValuationCurrency:   valuationCurrency,
-		IncomeStatement:     incomeStatement,
-		AccountStatuses:     accountStatuses,
-		LedgerVersion:       snapshot.LedgerVersion,
-		SensitiveUnlocked:   unlocked,
+		Start:                  start,
+		End:                    end,
+		Summary:                summary,
+		Comparisons:            buildLedgerPeriodComparisons(snapshot, start, end, unlocked, valuationCurrency, allNetWorthRows, true, today),
+		Balances:               statusMap(unlocked, snapshot.Balances),
+		AccountBalances:        statusAccountBalances(unlocked, accountBalances),
+		NetWorthHistory:        netWorthRows,
+		NetWorthTrend:          NetWorthTrendPoints(allNetWorthRows),
+		MonthlyExpenseTrend:    expenseTrend,
+		MonthlyExpenseForecast: expenseForecast,
+		MonthEndNetWorth:       monthEndRows,
+		NetWorthWindows:        windows,
+		CreditCards:            creditCards,
+		Investments:            statusInvestments(unlocked, investments, includeInvestments),
+		Transactions:           transactions,
+		ReconciliationRows:     reconciliationRows,
+		Accounts:               snapshot.Accounts,
+		Commodities:            snapshot.Commodities,
+		Prices:                 bootstrapPrices(snapshot, start, end, scopePrices),
+		ValuationCurrency:      valuationCurrency,
+		IncomeStatement:        incomeStatement,
+		AccountStatuses:        accountStatuses,
+		LedgerVersion:          snapshot.LedgerVersion,
+		SensitiveUnlocked:      unlocked,
 	}
 }
 
@@ -357,30 +359,32 @@ func BuildLedgerBootstrapLite(snapshot *LedgerSnapshot, start, end string, unloc
 		NetIncome:          statusInt(unlocked, summary.Net),
 		ValuationCurrency:  valuationCurrency,
 	}
+	expenseTrend, expenseForecast := monthlyExpenseTrendAndForecast(snapshot, end, today, valuationCurrency)
 	return BootstrapResult{
-		Start:               start,
-		End:                 end,
-		Summary:             summary,
-		Comparisons:         buildLedgerPeriodComparisons(snapshot, start, end, unlocked, valuationCurrency, nil, false, today),
-		Balances:            statusMap(unlocked, snapshot.Balances),
-		AccountBalances:     statusAccountBalances(unlocked, snapshotAccountBalancesForRange(snapshot, start, end, valuationCurrency)),
-		NetWorthHistory:     []NetWorthPoint{},
-		NetWorthTrend:       []NetWorthPoint{},
-		MonthlyExpenseTrend: MonthlyExpenseTrend(snapshot.Transactions, snapshotPriceIndex(snapshot), end, today, valuationCurrency),
-		MonthEndNetWorth:    []NetWorthPoint{},
-		NetWorthWindows:     nil,
-		CreditCards:         []CreditCardAnalytics{},
-		Investments:         &InvestmentSummary{},
-		Transactions:        filterLedgerTransactionsDesc(snapshotTransactionsDesc(snapshotWithDrafts(snapshot, unlocked)), start, end, unlocked, nil),
-		ReconciliationRows:  []ReconciliationRow{},
-		Accounts:            snapshot.Accounts,
-		Commodities:         snapshot.Commodities,
-		Prices:              snapshot.Prices,
-		ValuationCurrency:   valuationCurrency,
-		IncomeStatement:     incomeStatement,
-		AccountStatuses:     []AccountStatus{},
-		LedgerVersion:       snapshot.LedgerVersion,
-		SensitiveUnlocked:   unlocked,
+		Start:                  start,
+		End:                    end,
+		Summary:                summary,
+		Comparisons:            buildLedgerPeriodComparisons(snapshot, start, end, unlocked, valuationCurrency, nil, false, today),
+		Balances:               statusMap(unlocked, snapshot.Balances),
+		AccountBalances:        statusAccountBalances(unlocked, snapshotAccountBalancesForRange(snapshot, start, end, valuationCurrency)),
+		NetWorthHistory:        []NetWorthPoint{},
+		NetWorthTrend:          []NetWorthPoint{},
+		MonthlyExpenseTrend:    expenseTrend,
+		MonthlyExpenseForecast: expenseForecast,
+		MonthEndNetWorth:       []NetWorthPoint{},
+		NetWorthWindows:        nil,
+		CreditCards:            []CreditCardAnalytics{},
+		Investments:            &InvestmentSummary{},
+		Transactions:           filterLedgerTransactionsDesc(snapshotTransactionsDesc(snapshotWithDrafts(snapshot, unlocked)), start, end, unlocked, nil),
+		ReconciliationRows:     []ReconciliationRow{},
+		Accounts:               snapshot.Accounts,
+		Commodities:            snapshot.Commodities,
+		Prices:                 snapshot.Prices,
+		ValuationCurrency:      valuationCurrency,
+		IncomeStatement:        incomeStatement,
+		AccountStatuses:        []AccountStatus{},
+		LedgerVersion:          snapshot.LedgerVersion,
+		SensitiveUnlocked:      unlocked,
 	}
 }
 
@@ -601,4 +605,10 @@ func scopedNetWorthSummary(snapshot *LedgerSnapshot, start, end string, unlocked
 	windows = &netWorthWindows
 	creditCards = CreditCardsInCurrency(snapshot.Transactions, snapshot.Balances, snapshot.Accounts, start, end, snapshot.Prices, valuationCurrency)
 	return netWorthRows, monthEndRows, windows, creditCards, allRows
+}
+
+func monthlyExpenseTrendAndForecast(snapshot *LedgerSnapshot, end, today, valuationCurrency string) ([]MonthlyExpensePoint, *MonthlyExpenseForecast) {
+	priceIndex := snapshotPriceIndex(snapshot)
+	trend := MonthlyExpenseTrend(snapshot.Transactions, priceIndex, end, today, valuationCurrency)
+	return trend, BuildMonthlyExpenseForecast(snapshot.Transactions, snapshot.BeanEntries, priceIndex, trend, today, valuationCurrency)
 }

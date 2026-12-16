@@ -124,7 +124,11 @@ private struct OverviewPage: View, Equatable {
         case .spendingTrend:
             // An older server sends no trend; the module stays out rather than claim an empty ledger.
             if !ledger.monthlyExpenseTrend.isEmpty {
-                OverviewSpendingTrend(points: ledger.monthlyExpenseTrend, currency: ledger.summary.currency)
+                OverviewSpendingTrend(
+                    points: ledger.monthlyExpenseTrend,
+                    forecast: ledger.monthlyExpenseForecast,
+                    currency: ledger.summary.currency
+                )
             }
         case .spendingCategories:
             spending(session.isLocal
@@ -670,10 +674,12 @@ private struct OverviewSpendingBreakdown {
 /// Monthly expense bars (design: docs/design/ios-balanced/home-trend.html, variant A).
 /// Only the selected bar carries the expense colour; the month in progress adds a
 /// dashed, hatched box for its month-end estimate, and a dotted rule marks the
-/// mean of the ended months.
+/// mean of the ended months. The estimate is the engine's forecast when it sent
+/// one, and a line under the summary says what went into it.
 private struct OverviewSpendingTrend: View {
     @EnvironmentObject private var session: LedgerSession
     let points: [LedgerMonthlyExpensePoint]
+    let forecast: LedgerMonthlyExpenseForecast?
     let currency: String
     @State private var window = OverviewExpenseTrend.windows[0]
     /// Nil follows the last bar, which is the period the page is showing.
@@ -684,7 +690,7 @@ private struct OverviewSpendingTrend: View {
     private static let labelHeight: CGFloat = 24
 
     var body: some View {
-        let trend = OverviewExpenseTrend(points: points, months: window, today: session.now)
+        let trend = OverviewExpenseTrend(points: points, months: window, today: session.now, forecast: forecast)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 14) {
                 Text("支出趋势").balancedFont(size: 15, weight: .medium).tracking(-0.12).foregroundStyle(BalancedPalette.ink)
@@ -746,18 +752,25 @@ private struct OverviewSpendingTrend: View {
             guard session.amountsVisible else { return nil }
             let change = trend.change(of: bar).map(Self.changeText)
             if inProgress, let projected = bar.projected {
-                let pace = Text(String(localized: "按当前节奏约 \(money(projected))"))
+                let pace = trend.forecast == nil
+                    ? Text(String(localized: "按当前节奏约 \(money(projected))"))
+                    : Text(String(localized: "预计全月约 \(money(projected))"))
                 guard let change else { return pace }
                 return pace + Text("，") + Text(change).foregroundColor(BalancedPalette.secondary)
             }
             return change.map { Text($0).foregroundColor(BalancedPalette.secondary) }
         }()
+        let basis = session.amountsVisible ? forecastBasis(trend.forecast) : nil
         return VStack(alignment: .leading, spacing: 2) {
             (figure + Text("  ") + Text(caption)).lineLimit(1).minimumScaleFactor(0.7)
             if let detail { detail.lineLimit(1).minimumScaleFactor(0.8) }
+            if inProgress, let basis {
+                Text(basis).balancedFont(size: 12).lineLimit(1).minimumScaleFactor(0.8)
+            }
         }
         .balancedFont(size: 13).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-        .frame(minHeight: 40, alignment: .topLeading)
+        // Room for the basis line whichever bar is selected, so picking a month does not move the chart.
+        .frame(minHeight: basis == nil ? 40 : 58, alignment: .topLeading)
         .padding(EdgeInsets(top: 4, leading: 20, bottom: 2, trailing: 20))
         .accessibilityElement(children: .combine)
     }
@@ -857,7 +870,8 @@ private struct OverviewSpendingTrend: View {
                 let months = trend.progress == nil ? trend.bars.count : trend.bars.count - 1
                 return String(localized: "近 \(months) 月均值") + " " + (session.amountsVisible ? money(average) : "••••")
             },
-            trend.bars.last?.projected == nil ? nil : String(localized: "虚线框为外推"),
+            trend.bars.last?.projected == nil ? nil
+                : trend.forecast == nil ? String(localized: "虚线框为外推") : String(localized: "虚线框为预估"),
         ].compactMap { $0 }
         return HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(notes.joined(separator: " · ")).balancedFont(size: 12).monospacedDigit().foregroundStyle(BalancedPalette.meta)
@@ -913,6 +927,26 @@ private struct OverviewSpendingTrend: View {
         }
         if let change = trend.change(of: bar) { parts.append(Self.changeText(change)) }
         return parts.joined(separator: "，")
+    }
+
+    /// What the engine counted once instead of running forward, e.g.
+    /// 含计划「迪士尼门票」¥1,200 · 大额 1 笔不外推. Nil when the estimate is the
+    /// daily pace alone.
+    private func forecastBasis(_ forecast: LedgerMonthlyExpenseForecast?) -> String? {
+        guard let forecast else { return nil }
+        var parts: [String] = []
+        if forecast.planned.count == 1, let item = forecast.planned.first {
+            parts.append(String(localized: "含计划「\(item.label)」\(money(item.amount))"))
+        } else if forecast.planned.count > 1 {
+            parts.append(String(localized: "含 \(forecast.planned.count) 笔计划 \(money(forecast.plannedTotal))"))
+        }
+        if forecast.recurringRemaining > 0 {
+            parts.append(String(localized: "待付固定支出 \(money(forecast.recurringRemaining))"))
+        }
+        if forecast.oneOffCount > 0 {
+            parts.append(String(localized: "大额 \(forecast.oneOffCount) 笔不外推"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private static func changeText(_ change: Double) -> String {

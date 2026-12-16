@@ -10339,6 +10339,26 @@
         }
       }
     },
+    "含 %lld 笔计划 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes %1$lld planned, %2$@"
+          }
+        }
+      }
+    },
+    "含计划「%@」%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes planned “%1$@” %2$@"
+          }
+        }
+      }
+    },
     "启动分页参数无效" : {
       "localizations" : {
         "en" : {
@@ -11596,6 +11616,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Type"
+          }
+        }
+      }
+    },
+    "大额 %lld 笔不外推" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld large purchases not run forward"
           }
         }
       }
@@ -15007,6 +15037,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Streaming subscriptions"
+          }
+        }
+      }
+    },
+    "待付固定支出 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in regular bills still due"
           }
         }
       }
@@ -28155,6 +28195,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dashed box is projected"
+          }
+        }
+      }
+    },
+    "虚线框为预估" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dashed box is the estimate"
           }
         }
       }

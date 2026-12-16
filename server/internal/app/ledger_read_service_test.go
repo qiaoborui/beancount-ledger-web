@@ -179,7 +179,7 @@ func TestBootstrapResultJSONContract(t *testing.T) {
 	}
 	wantFields := []string{
 		"start", "end", "summary", "comparisons", "balances", "accountBalances", "netWorthHistory",
-		"netWorthTrend", "monthlyExpenseTrend", "monthEndNetWorth", "netWorthWindows", "creditCards", "investments", "transactions",
+		"netWorthTrend", "monthlyExpenseTrend", "monthlyExpenseForecast", "monthEndNetWorth", "netWorthWindows", "creditCards", "investments", "transactions",
 		"reconciliationRows", "accounts", "commodities", "prices", "valuationCurrency",
 		"incomeStatement", "accountStatuses", "ledgerVersion", "sensitiveUnlocked",
 	}
@@ -191,7 +191,7 @@ func TestBootstrapResultJSONContract(t *testing.T) {
 			t.Fatalf("bootstrap JSON missing %q: %s", field, raw)
 		}
 	}
-	if string(fields["netWorthWindows"]) != "null" || string(fields["reconciliationRows"]) != "[]" || string(fields["sensitiveUnlocked"]) != "false" {
+	if string(fields["netWorthWindows"]) != "null" || string(fields["monthlyExpenseForecast"]) != "null" || string(fields["reconciliationRows"]) != "[]" || string(fields["sensitiveUnlocked"]) != "false" {
 		t.Fatalf("bootstrap JSON empty and privacy semantics changed: %s", raw)
 	}
 }

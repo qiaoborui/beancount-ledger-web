@@ -326,6 +326,48 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertNil(OverviewExpenseTrend(points: Self.sixMonths, months: 6, today: lastDay)?.bars.last?.projected)
     }
 
+    func testBootstrapDecodesTheExpenseForecast() throws {
+        let json = Self.trendBootstrapJSON(
+            netWorthTrend: nil,
+            monthlyExpenseTrend: #"""
+            [{ "month": "2026-08", "expense": 120 }],
+              "monthlyExpenseForecast": {
+                "month": "2026-08", "day": 10, "days": 31, "spent": 120, "projected": 900,
+                "oneOff": 50, "oneOffCount": 1, "recurringRemaining": 300, "dailyRate": 20,
+                "planned": [{ "date": "2026-08-20", "label": "迪士尼门票", "amount": 120000 }]
+              }
+            """#
+        )
+        let bootstrap = try JSONDecoder().decode(LedgerBootstrap.self, from: Data(json.utf8))
+        let forecast = try XCTUnwrap(bootstrap.monthlyExpenseForecast)
+        XCTAssertEqual(forecast.projected, 900)
+        XCTAssertEqual(forecast.planned.map(\.label), ["迪士尼门票"])
+        XCTAssertEqual(forecast.plannedTotal, 120_000)
+
+        let legacy = try JSONDecoder().decode(LedgerBootstrap.self, from: Data(Self.trendBootstrapJSON(netWorthTrend: nil).utf8))
+        XCTAssertNil(legacy.monthlyExpenseForecast)
+    }
+
+    func testExpenseTrendPrefersTheEngineForecastForTheMonthInProgress() throws {
+        let today = try XCTUnwrap(LedgerDateRange.parse("2026-11-10"))
+        let forecast = LedgerMonthlyExpenseForecast(month: "2026-11", day: 10, days: 30, spent: 3_000, projected: 7_500)
+        let trend = try XCTUnwrap(OverviewExpenseTrend(points: Self.sixMonths, months: 6, today: today, forecast: forecast))
+        XCTAssertEqual(trend.bars.last?.projected, 7_500)
+        XCTAssertEqual(trend.forecast, forecast)
+        XCTAssertEqual(try XCTUnwrap(trend.change(of: trend.bars[5])), -0.25, accuracy: 1e-9)
+
+        // The engine estimates from the first day; the straight-line fallback waits.
+        let early = try XCTUnwrap(LedgerDateRange.parse("2026-11-02"))
+        let earlyForecast = LedgerMonthlyExpenseForecast(month: "2026-11", day: 2, days: 30, spent: 3_000, projected: 8_000)
+        XCTAssertEqual(OverviewExpenseTrend(points: Self.sixMonths, months: 6, today: early, forecast: earlyForecast)?.bars.last?.projected, 8_000)
+
+        // A forecast for another month is ignored, and the pace takes over.
+        let stale = LedgerMonthlyExpenseForecast(month: "2026-10", day: 10, days: 31, spent: 3_000, projected: 1)
+        let fallback = try XCTUnwrap(OverviewExpenseTrend(points: Self.sixMonths, months: 6, today: today, forecast: stale))
+        XCTAssertNil(fallback.forecast)
+        XCTAssertEqual(fallback.bars.last?.projected, 9_000)
+    }
+
     func testExpenseTrendForAnEndedPeriodAveragesEveryBar() throws {
         let later = try XCTUnwrap(LedgerDateRange.parse("2027-01-15"))
         let trend = try XCTUnwrap(OverviewExpenseTrend(points: Self.sixMonths, months: 6, today: later))
