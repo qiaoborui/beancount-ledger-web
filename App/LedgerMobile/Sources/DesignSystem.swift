@@ -513,6 +513,8 @@ private struct LedgerPrivacyProtectedSheet: ViewModifier {
                     .zIndex(1)
             }
         }
+        // Esc closes the sheet from a Mac's or an iPad's keyboard.
+        .ledgerEscapeClosesSheet()
     }
 }
 

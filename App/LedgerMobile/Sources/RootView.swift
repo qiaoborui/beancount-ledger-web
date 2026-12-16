@@ -640,6 +640,8 @@ private struct MainTabView: View {
         LedgerShellHost(layout: layout, iconBar: layout.mode == .icon ? iconBar : nil, state: state,
                         session: session, active: active) { selection.wrappedValue = $0 }
         .ignoresSafeArea()
+        // What ⌘K, ⌘N, ⌘1…⌘9 and the menu bar may do now.
+        .ledgerKeyboardCommandContext(active: active)
         .ledgerTimeRangeSheet()
         // 记一笔 from the 快捷入口 widget or the app icon menu.
         .sheet(item: quickEntryBinding(.record)) { request in

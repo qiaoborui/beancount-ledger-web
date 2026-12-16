@@ -171,8 +171,12 @@ struct LedgerMobileApp: App {
                 #endif
         }
         #if os(iOS)
-        // 显示/隐藏边栏 (⌃⌘S) in the menu bar and on an iPad's keyboard.
-        .commands { LedgerSidebarCommands() }
+        // 显示/隐藏边栏 (⌃⌘S), ⌘K, ⌘N, ⌘1…⌘9 and the rest in the menu bar
+        // and on an iPad's keyboard.
+        .commands {
+            LedgerSidebarCommands()
+            LedgerKeyboardCommands()
+        }
         #endif
     }
 }

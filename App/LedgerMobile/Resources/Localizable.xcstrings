@@ -4435,6 +4435,16 @@
         }
       }
     },
+    "交易、账户、标签和文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions, accounts, tags and files"
+          }
+        }
+      }
+    },
     "交易信息" : {
       "localizations" : {
         "en" : {
@@ -8706,6 +8716,26 @@
         }
       }
     },
+    "前往" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go"
+          }
+        }
+      }
+    },
+    "前往页面、执行操作或查找账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to a page, run an action or find an account"
+          }
+        }
+      }
+    },
     "前移" : {
       "localizations" : {
         "en" : {
@@ -10199,6 +10229,16 @@
         }
       }
     },
+    "同步账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync Ledger"
+          }
+        }
+      }
+    },
     "同步这个 Git 工作区？" : {
       "localizations" : {
         "en" : {
@@ -10649,6 +10689,16 @@
         }
       }
     },
+    "命令面板…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command Palette…"
+          }
+        }
+      }
+    },
     "和助手说「以后都这样做」并讲清楚步骤，它会写成一份技能。" : {
       "localizations" : {
         "en" : {
@@ -11056,6 +11106,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search the ledger for ${query}"
+          }
+        }
+      }
+    },
+    "在账本中搜索“%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the ledger for “%@”"
           }
         }
       }
@@ -12447,6 +12507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Import bills"
+          }
+        }
+      }
+    },
+    "导入账单…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Statements…"
           }
         }
       }
@@ -22112,6 +22182,16 @@
         }
       }
     },
+    "查找…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find…"
+          }
+        }
+      }
+    },
     "查找流水、账户、标签和文件" : {
       "localizations" : {
         "en" : {
@@ -28956,6 +29036,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
+          }
+        }
+      }
+    },
+    "设置…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings…"
           }
         }
       }
