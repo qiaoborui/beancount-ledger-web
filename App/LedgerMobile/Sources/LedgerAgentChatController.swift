@@ -596,7 +596,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         let sidebar = isRoot && regular ? environment.ledgerSidebarControl : nil
         bar.onShowSidebar = { sidebar?.toggle() }
         bar.apply(.init(showsBack: !isRoot && onBack != nil, showsHistory: settings.isReady,
-                        historyTrailing: regular, showsSidebar: sidebar?.hidden == true,
+                        regular: regular, showsSidebar: sidebar?.hidden == true,
                         title: settings.isReady ? (model.conversationIsFresh ? String(localized: "新对话")
                                                    : model.sessions.title(of: conversation)) : nil,
                         showsNew: !model.conversationIsFresh, showsClose: onClose != nil))

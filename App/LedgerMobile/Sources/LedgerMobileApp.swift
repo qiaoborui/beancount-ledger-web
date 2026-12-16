@@ -162,7 +162,17 @@ struct LedgerMobileApp: App {
                 .onChange(of: session.isDemoMode, initial: true) { _, inDemo in
                     quickActions.installShortcutItems(inDemo: inDemo)
                 }
+                // A Mac's window draws no title over the pages' own bars.
+                .onAppear {
+                    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                        LedgerMacTitlebar.shared.hideTitle(in: scene)
+                    }
+                }
                 #endif
         }
+        #if os(iOS)
+        // 显示/隐藏边栏 (⌃⌘S) in the menu bar and on an iPad's keyboard.
+        .commands { LedgerSidebarCommands() }
+        #endif
     }
 }

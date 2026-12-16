@@ -19527,6 +19527,16 @@
         }
       }
     },
+    "显示或隐藏边栏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show or Hide Sidebar"
+          }
+        }
+      }
+    },
     "显示或隐藏这一项" : {
       "localizations" : {
         "en" : {
@@ -31803,6 +31813,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter the bill archive password"
+          }
+        }
+      }
+    },
+    "边栏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sidebar"
           }
         }
       }

@@ -296,6 +296,7 @@ final class LocalLedgerUITests: XCTestCase {
             XCTAssertLessThan(show.frame.maxX, history.frame.minX, "the sidebar's button leads, history trails")
             XCTAssertGreaterThan(history.frame.midX, app.windows.firstMatch.frame.midX, "history moved to the right")
             capture("ipad-\(name)-agent-sidebar-folded")
+            let agentButton = show.frame
             show.tap()
             XCTAssertTrue(sidebarRow.waitForExistence(timeout: 3), app.debugDescription)
             XCTAssertTrue(sidebarRow.isHittable, app.debugDescription)
@@ -308,8 +309,32 @@ final class LocalLedgerUITests: XCTestCase {
             XCTAssertTrue(sidebarRow.waitForNonExistence(timeout: 3), app.debugDescription)
             XCTAssertTrue(show.waitForExistence(timeout: 3), app.debugDescription)
             capture("ipad-\(name)-overview-sidebar-folded")
+            // 账本助手's own bar puts the button where the system's bar does.
+            let systemButton = show.frame
+            print("sidebar button \(name): agent \(agentButton) system \(systemButton)")
+            XCTAssertEqual(agentButton.midX, systemButton.midX, accuracy: 1, "\(agentButton) vs \(systemButton)")
+            XCTAssertEqual(agentButton.midY, systemButton.midY, accuracy: 1, "\(agentButton) vs \(systemButton)")
+            // Their sizes are compared on the screenshots: the system's
+            // button reports its glyph's frame, not its 44pt glass circle.
             show.tap()
             XCTAssertTrue(sidebarRow.waitForExistence(timeout: 3), app.debugDescription)
+        }
+
+        // A hardware keyboard: ⌃⌘S folds the sidebar and brings it back, on
+        // 账本助手 (also while typing in its composer) as elsewhere. The
+        // simulator drops the first key it is sent after the launch, so one
+        // ⌃⌘S goes first and whatever it did is undone.
+        app.buttons["sidebar-overview"].tap()
+        app.typeKey("s", modifierFlags: [.command, .control])
+        if !sidebarRow.waitForExistence(timeout: 2) { show.tap() }
+        XCTAssertTrue(sidebarRow.waitForExistence(timeout: 3), app.debugDescription)
+        for (page, typing) in [("sidebar-overview", false), ("sidebar-agent", false), ("sidebar-agent", true)] {
+            app.buttons[page].tap()
+            if typing { app.descendants(matching: .any)["ledger-agent-input"].firstMatch.tap() }
+            app.typeKey("s", modifierFlags: [.command, .control])
+            XCTAssertTrue(sidebarRow.waitForNonExistence(timeout: 3), "⌃⌘S did not fold the sidebar on \(page)")
+            app.typeKey("s", modifierFlags: [.command, .control])
+            XCTAssertTrue(sidebarRow.waitForExistence(timeout: 3), "⌃⌘S did not bring the sidebar back on \(page)")
         }
         #else
         throw XCTSkip("Uses isolated simulator ledger")
