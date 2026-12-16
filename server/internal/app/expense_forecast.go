@@ -126,9 +126,11 @@ func BuildMonthlyExpenseForecast(txns []Transaction, entries []BeanEntry, priceI
 	days := daysInMonth(todayDate.Year(), int(todayDate.Month()))
 	forecast := &MonthlyExpenseForecast{Month: month, Day: day, Days: days, Spent: last.Expense, Planned: planned}
 
+	// A refund is already netted in Spent; run forward it would read as a
+	// month of spending less, so it counts once like a one-off.
 	isDaily := func(txn forecastTxn) bool {
 		_, steady := recurring[txn.key]
-		return !steady && !txn.planned && txn.amount < oneOffMinimum
+		return !steady && !txn.planned && txn.amount > 0 && txn.amount < oneOffMinimum
 	}
 	dailySoFar := 0
 	for _, txn := range current {
@@ -138,12 +140,12 @@ func BuildMonthlyExpenseForecast(txns []Transaction, entries []BeanEntry, priceI
 			if txn.day <= day {
 				dailySoFar += txn.amount
 			}
-		case !steady:
+		case !steady && txn.amount > 0:
 			forecast.OneOff += txn.amount
 			forecast.OneOffCount++
 		}
 	}
-	forecast.RecurringRemaining = forecastRecurringRemaining(recurring, current)
+	forecast.RecurringRemaining = forecastRecurringRemaining(recurring, byMonth, history, current)
 
 	historyRates := make([]float64, len(history))
 	for i, m := range history {
@@ -256,16 +258,37 @@ func forecastRecurring(byMonth map[string][]forecastTxn, history []string, minim
 	return out
 }
 
-// forecastRecurringRemaining expects each recurring account's usual total
-// less what it has received this month. Payments are matched by account, not
-// payee, so a landlord renamed in the bank feed still counts as rent paid.
-func forecastRecurringRemaining(recurring map[string]forecastRecurringPayment, current []forecastTxn) int {
-	expected := map[string]int{}
+// forecastRecurringRemaining expects each recurring account's usual monthly
+// total less what it has received this month. Payments are matched by
+// account, not payee, so a landlord renamed in the bank feed still counts as
+// rent paid. The usual total is the median of what the account's recurring
+// payees came to in each history month, not the sum of the payees: a renamed
+// landlord is two recurring payees but one rent.
+func forecastRecurringRemaining(recurring map[string]forecastRecurringPayment, byMonth map[string][]forecastTxn, history []string, current []forecastTxn) int {
 	smallest := map[string]int{}
 	for _, payment := range recurring {
-		expected[payment.account] += payment.expected
 		if low, ok := smallest[payment.account]; !ok || payment.expected < low {
 			smallest[payment.account] = payment.expected
+		}
+	}
+	monthly := map[string][]int{}
+	for _, m := range history {
+		totals := map[string]int{}
+		for _, txn := range byMonth[m] {
+			if payment, ok := recurring[txn.key]; ok {
+				totals[payment.account] += txn.amount
+			}
+		}
+		for account, total := range totals {
+			if total > 0 {
+				monthly[account] = append(monthly[account], total)
+			}
+		}
+	}
+	expected := map[string]int{}
+	for account, totals := range monthly {
+		if len(totals) >= 2 {
+			expected[account] = medianInt(totals)
 		}
 	}
 	remaining := 0
