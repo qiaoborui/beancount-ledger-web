@@ -91,6 +91,38 @@ func TestExpenseForecastCountsLargePurchasesOnce(t *testing.T) {
 	}
 }
 
+// A refund is netted once; run forward it would shave every day left.
+func TestExpenseForecastDoesNotRunRefundsForward(t *testing.T) {
+	txns := append(steadyForecastLedger(10, true), expenseTestTxn("2026-04-06", "Canteen", "Expenses:Food", -5_000))
+	forecast := forecastFor(t, txns, nil, "2026-04-10")
+	if forecast.Spent != 395_000 || forecast.DailyRate != 10_000 || forecast.OneOffCount != 0 {
+		t.Fatalf("forecast = %+v, want spent 3950 at 100 a day and no one-off", *forecast)
+	}
+	if forecast.Projected != 395_000+20*10_000 {
+		t.Fatalf("projected = %d, want 5950", forecast.Projected)
+	}
+}
+
+// January's landlord is renamed in February, when January's late rent is
+// paid too: two recurring payees, but one rent to expect.
+func TestExpenseForecastExpectsARenamedRecurringPaymentOnce(t *testing.T) {
+	txns := []Transaction{
+		expenseTestTxn("2026-01-03", "Landlord", "Expenses:Housing:Rent", 300_000),
+		expenseTestTxn("2026-02-01", "Landlord", "Expenses:Housing:Rent", 300_000),
+		expenseTestTxn("2026-02-03", "New Lettings Co", "Expenses:Housing:Rent", 300_000),
+		expenseTestTxn("2026-03-03", "New Lettings Co", "Expenses:Housing:Rent", 300_000),
+	}
+	for month, days := range map[int]int{1: 31, 2: 28, 3: 31, 4: 2} {
+		for day := 1; day <= days; day++ {
+			txns = append(txns, expenseTestTxn(fmt.Sprintf("2026-%02d-%02d", month, day), "Canteen", "Expenses:Food", 10_000))
+		}
+	}
+	forecast := forecastFor(t, txns, nil, "2026-04-02")
+	if forecast.RecurringRemaining != 300_000 {
+		t.Fatalf("recurring remaining = %d, want one rent", forecast.RecurringRemaining)
+	}
+}
+
 func plannedEntries(t *testing.T, text ...string) []BeanEntry {
 	t.Helper()
 	lines := make([]BeanLine, 0, len(text))
