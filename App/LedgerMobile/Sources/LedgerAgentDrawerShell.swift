@@ -27,9 +27,9 @@ final class LedgerAgentPageCardChrome {
 /// translated, never scaled or laid out again at another size, so SwiftUI
 /// does no work while the drawer slides. In a compact width the page slides
 /// aside at full size, its corners rounded like the screen's and a light
-/// shadow on it, 40pt of it left on screen; the drawer comes in from 70pt
-/// under it, dimmed while the page covers it and brightening as it comes
-/// out. In a regular width the drawer slides over the page under a dim.
+/// shadow on it, 40pt of it left on screen; the drawer holds still under
+/// it, uncovered and covered again by the page, dimmed while the page covers
+/// it and brightening as it comes out. In a regular width the drawer slides over the page under a dim.
 /// Opening and closing each give a tap.
 ///
 /// A drag that goes mostly sideways opens it (from anywhere on a root page,
@@ -169,11 +169,10 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
     }
     private(set) var isOpen = false
 
-    /// How much of the page stays on screen, the gap between it and the
-    /// drawer, and how far the drawer slides in.
+    /// How much of the page stays on screen, and the gap between it and the
+    /// drawer.
     static let cardShowing: CGFloat = 40
     static let gutter: CGFloat = 20
-    static let parallax: CGFloat = 70
     /// A release faster than this goes the way it was thrown.
     static let flickSpeed: CGFloat = 400
     static let springDuration: TimeInterval = 0.5
@@ -517,7 +516,7 @@ final class LedgerAgentDrawerController: UIViewController, UIGestureRecognizerDe
         if pushes {
             card.transform = CGAffineTransform(translationX: offset, y: 0)
             card.layer.shadowRadius = 12
-            drawerView?.transform = CGAffineTransform(translationX: (shown - 1) * Self.parallax, y: 0)
+            drawerView?.transform = .identity
             let dim = traitCollection.userInterfaceStyle == .dark ? Self.drawerDimDark : Self.drawerDimLight
             drawerDim.alpha = dim * (1 - shown)
             // Clear but there: a view under 1% opacity takes no touches.
