@@ -486,6 +486,8 @@ final class TabsControl: UISegmentedControl {
             return
         }
         guard press == nil else { return }
+        LedgerMotionProbe.shared.begin("tab-touch")
+        menu.touching = true
         press = (touches, event, true)
         (offset, downX) = (0, point.x)
         (moved, scrubbed) = (false, bar.selection)
@@ -568,6 +570,13 @@ final class TabsControl: UISegmentedControl {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { finish(touches, event, cancelled: true) }
 
     private func finish(_ touches: Set<UITouch>, _ event: UIEvent?, cancelled: Bool) {
+        LedgerMotionProbe.shared.end("tab-touch")
+        defer {
+            if menu.touching {
+                menu.touching = false
+                menu.touchEnded?()
+            }
+        }
         if let inMenu {
             self.inMenu = nil
             if cancelled { return menu.drag(to: nil) }

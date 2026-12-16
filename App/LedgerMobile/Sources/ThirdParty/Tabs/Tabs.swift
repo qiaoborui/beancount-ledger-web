@@ -22,7 +22,7 @@
 // - Dragging the lens along the bar changes the page under it as the finger
 //   crosses each tab, not when it is let go (`TabsControl.scrub`), with the
 //   tab's name in a capsule above the lens (`TabsTip`); a change of page
-//   dissolves (`crossfade`).
+//   dissolves (`TabsDeck.select`).
 // - The bar's row (the window's home indicator inset) is pinned by
 //   `TabsBarPlacement`: the assistant's drawer moves the bar's whole view
 //   into a card, and the safe area UIKit works out from the moved frame
@@ -99,17 +99,24 @@ private struct TabsChrome: View {
     }
 }
 
-/// The tabs as a UIKit container: a hidden `UITabBarController` holds the
-/// pages, each made the first time it is shown and kept after, and the bar
+/// The tabs as a UIKit container: a deck (`TabsDeck`) holds the pages, each
+/// made the first time it is shown and kept after, and the bar
 /// (with its menus and tip) lies over them in a hosting view of its own,
 /// whose height the pages get as bottom safe area.
 final class TabsController<Value: Hashable>: UIViewController {
     /// A tab chosen on the bar or by a menu row. The owner answers with
     /// `show(_:selected:style:)`; the bar's lens has already moved.
     var onSelect: ((Value) -> Void)?
+    /// The finger that was on the bar lifted (after any `onSelect` it made).
+    var onTouchEnd: (() -> Void)? {
+        get { menu.touchEnded }
+        set { menu.touchEnded = newValue }
+    }
+    /// A finger is on the bar, maybe dragging the lens across it.
+    var touching: Bool { menu.touching }
 
     private let chrome = UIHostingController(rootView: AnyView(EmptyView()))
-    private let tabs = UITabBarController()
+    private let tabs = TabsDeck()
     private let menu = TabsMenu()
     private var pages: [TabsPage<Value>] = []
     private var slots: [Value: TabsSlot] = [:]
@@ -138,12 +145,6 @@ final class TabsController<Value: Hashable>: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        if #available(iOS 18.0, *) {
-            tabs.mode = .tabBar
-            tabs.isTabBarHidden = true
-        } else {
-            tabs.tabBar.isHidden = true
-        }
         edgeArea.isUserInteractionEnabled = false
         if #available(iOS 26.0, *) {
             let edge = UIScrollEdgeElementContainerInteraction()
@@ -189,23 +190,20 @@ final class TabsController<Value: Hashable>: UIViewController {
         if order != values {
             order = values
             slots = slots.filter { values.contains($0.key) }
-            tabs.viewControllers = pages.map(slot(for:))
+            tabs.slots = pages.map(slot(for:))
         }
         let index = values.firstIndex(of: value) ?? 0
         if menu.shown != nil, menu.shown != index { menu.show(nil) }
         let changed = index != selected || tabs.selectedIndex != index
         selected = index
         drawChrome()
-        guard changed, tabs.viewControllers?.indices.contains(index) == true else { return }
+        guard changed, tabs.slots.indices.contains(index) else { return }
         // A page shown for the first time is made now. It is laid out in
-        // this same frame, and cut to rather than dissolved: the snapshot
-        // fading over a page that had not drawn yet showed through it.
+        // this same frame, and cut to rather than dissolved: a page fading
+        // in before it had drawn showed through.
         let first = slots[values[index]]?.content == nil
-        let change = { [tabs] in
-            tabs.selectedIndex = index
-            tabs.view.layoutIfNeeded()
-        }
-        if first { change() } else { crossfade(change) }
+        tabs.select(index, fading: !first && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+        tabs.view.layoutIfNeeded()
         followScrollView()
     }
 
@@ -235,25 +233,6 @@ final class TabsController<Value: Hashable>: UIViewController {
         guard tabs.additionalSafeAreaInsets.bottom != height else { return }
         tabs.additionalSafeAreaInsets.bottom = height
         edgeTop.constant = -height
-    }
-
-    /// A page change dissolves: a snapshot of the page just left lies over
-    /// the new one and fades out. Each change makes its own snapshot, so a
-    /// finger scrubbing across the bar, changing page every few frames, never
-    /// waits on an earlier fade. Nothing fades on the first frame or with
-    /// Reduce Motion on.
-    private func crossfade(_ change: () -> Void) {
-        guard view.window != nil, !UIAccessibility.isReduceMotionEnabled,
-              let snapshot = tabs.view.snapshotView(afterScreenUpdates: false) else { return change() }
-        snapshot.frame = tabs.view.frame
-        snapshot.isUserInteractionEnabled = false
-        view.insertSubview(snapshot, aboveSubview: tabs.view)
-        change()
-        UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-            snapshot.alpha = 0
-        } completion: { _ in
-            snapshot.removeFromSuperview()
-        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -297,6 +276,69 @@ private final class TabsRootView: UIView {
 
 /// A tab's place in the hidden tab bar controller. Its page is made the
 /// first time the tab is shown.
+/// The pages, each in its slot; only the selected one shows. The others stay
+/// in the window, hidden: a page put back into the window (as
+/// `UITabBarController` does on every change) had its SwiftUI laid out again,
+/// 15–140 ms on a phone, under a finger dragging the lens across the bar.
+private final class TabsDeck: UIViewController {
+    var slots: [TabsSlot] = [] {
+        didSet {
+            for slot in oldValue where !slots.contains(where: { $0 === slot }) {
+                slot.willMove(toParent: nil)
+                slot.view.removeFromSuperview()
+                slot.removeFromParent()
+            }
+            selectedIndex = -1
+        }
+    }
+
+    private(set) var selectedIndex = -1
+
+    var selectedViewController: UIViewController? {
+        slots.indices.contains(selectedIndex) ? slots[selectedIndex] : nil
+    }
+
+    /// Shows the slot at `index`, putting it in (and so making its page) the
+    /// first time, and hides the others. `fading`, the page fades in over the
+    /// one it replaces, which is hidden once it has: no snapshot is made, so
+    /// a finger scrubbing across the bar, changing page every few frames,
+    /// never waits on one (a snapshot of a page took 8–15 ms on a phone).
+    func select(_ index: Int, fading: Bool = false) {
+        guard slots.indices.contains(index) else { return }
+        let previous = selectedViewController
+        let slot = slots[index]
+        if slot.parent !== self {
+            addChild(slot)
+            slot.view.frame = view.bounds
+            slot.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(slot.view)
+            slot.didMove(toParent: self)
+        }
+        slot.fill()
+        let fades = fading && previous != nil && previous !== slot
+        for other in slots where other.parent === self && other !== slot {
+            other.view.layer.removeAllAnimations()
+            other.view.alpha = 1
+            other.view.isHidden = !(fades && other === previous)
+        }
+        selectedIndex = index
+        slot.view.layer.removeAllAnimations()
+        slot.view.isHidden = false
+        guard fades, let previous else {
+            slot.view.alpha = 1
+            return
+        }
+        view.bringSubviewToFront(slot.view)
+        slot.view.alpha = 0
+        UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            slot.view.alpha = 1
+        } completion: { [weak self, weak previous] _ in
+            guard let self, selectedViewController === slot, let previous else { return }
+            previous.view.isHidden = true
+        }
+    }
+}
+
 private final class TabsSlot: UIViewController {
     private let make: () -> UIViewController
     private(set) var content: UIViewController?
@@ -315,7 +357,7 @@ private final class TabsSlot: UIViewController {
         super.viewWillAppear(animated)
     }
 
-    private func fill() {
+    func fill() {
         guard content == nil else { return }
         let page = make()
         addChild(page)
@@ -382,6 +424,9 @@ final class TabsMenu {
     @ObservationIgnored var rows: [Namespace.ID: (tab: Int, frame: CGRect, action: () -> Void)] = [:]
     /// Selects a menu's tab when one of its rows is chosen; set by the bar.
     @ObservationIgnored var pick: ((Int) -> Void)?
+    /// A finger is on the bar; `touchEnded` is called when it lifts.
+    @ObservationIgnored var touching = false
+    @ObservationIgnored var touchEnded: (() -> Void)?
 
     func show(_ tab: Int?) {
         guard shown != tab else { return }

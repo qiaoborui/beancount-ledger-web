@@ -170,24 +170,38 @@ final class LedgerShellController: UIViewController {
 
     private func makeIconTabs() -> UIViewController {
         let tabs = TabsController<LedgerDestination>()
-        tabs.onSelect = { [weak self] destination in
+        tabs.onSelect = { [weak self, weak tabs] destination in
             guard let self, var layout, destination != layout.selection else { return }
             LedgerFeedback.selection()
             // The page changes here, in the same touch, and the session
-            // hears of it once the finger rests: a finger dragging the lens
+            // hears of it once the finger lifts: a finger dragging the lens
             // across the bar crosses a tab every few frames, and each
             // `primaryDestinationID` change made every mounted page work
-            // its SwiftUI body out again under the finger.
+            // its SwiftUI body out again under the finger (60–80 ms on a
+            // phone), even when the finger only paused.
+            let start = CACurrentMediaTime()
             layout.selection = destination
             self.layout = layout
             apply(layout)
+            LedgerMotionProbe.shared.note(String(format: "tab-switch %@ %.1fms", destination.rawValue,
+                                                 (CACurrentMediaTime() - start) * 1000))
             pending = (destination, false)
             tellSession?.cancel()
-            let tell = DispatchWorkItem { [weak self] in self?.tellPending() }
-            tellSession = tell
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: tell)
+            if tabs?.touching != true { tellLater() }
+        }
+        tabs.onTouchEnd = { [weak self] in
+            guard let self, pending?.told == false else { return }
+            tellLater()
         }
         return tabs
+    }
+
+    /// Tells the session after the lens has settled.
+    private func tellLater() {
+        tellSession?.cancel()
+        let tell = DispatchWorkItem { [weak self] in self?.tellPending() }
+        tellSession = tell
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: tell)
     }
 
     private func tellNow() {
@@ -199,7 +213,10 @@ final class LedgerShellController: UIViewController {
     private func tellPending() {
         guard let tab = pending?.tab else { return }
         pending = (tab, true)
+        let start = CACurrentMediaTime()
         iconBar?.select(tab)
+        LedgerMotionProbe.shared.note(String(format: "tab-tell %@ %.1fms", tab.rawValue,
+                                             (CACurrentMediaTime() - start) * 1000))
     }
 
     private func makeSystemTabs() -> UIViewController {
