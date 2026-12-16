@@ -131,5 +131,65 @@ final class LedgerShellTests: XCTestCase {
         XCTAssertNotEqual(split.displayMode, .secondaryOnly)
         XCTAssertFalse(state.sidebarHidden)
     }
+
+    /// The menu bar's 显示/隐藏边栏 (⌃⌘S) acts on the split view on screen,
+    /// names what it will do, and is disabled once the split view is gone.
+    func testSidebarCommandFollowsTheSplitOnScreen() {
+        let state = LedgerShellState()
+        let split = LedgerSplitController(sidebar: UIViewController(), state: state)
+        split.traitOverrides.horizontalSizeClass = .regular
+        window.rootViewController = split
+        window.makeKeyAndVisible()
+        split.show(.overview)
+        settle()
+        let command = LedgerSidebarCommand.shared
+        XCTAssertTrue(command.available)
+        XCTAssertFalse(command.hidden)
+        command.toggle()
+        settle()
+        XCTAssertEqual(split.displayMode, .secondaryOnly)
+        XCTAssertTrue(command.hidden)
+        XCTAssertTrue(state.sidebarHidden)
+        command.toggle()
+        settle()
+        XCTAssertNotEqual(split.displayMode, .secondaryOnly)
+        XCTAssertFalse(command.hidden)
+        window.rootViewController = UIViewController()
+        settle()
+        XCTAssertFalse(command.available)
+    }
+
+    #if targetEnvironment(macCatalyst)
+    /// A Mac's window: no title, and a toolbar whose leading button folds the
+    /// sidebar; the sidebar's header has no button of its own there.
+    func testMacWindowToolbarFoldsTheSidebar() throws {
+        let state = LedgerShellState()
+        let sidebar = UIViewController()
+        let split = LedgerSplitController(sidebar: sidebar, state: state)
+        window.rootViewController = split
+        window.makeKeyAndVisible()
+        split.show(.overview)
+        settle()
+        XCTAssertNil(sidebar.navigationItem.rightBarButtonItem)
+        let titlebar = LedgerMacTitlebar.shared
+        let scene = window.windowScene
+        let shown = titlebar.contents(of: scene)
+        XCTAssertTrue(shown.titleHidden)
+        XCTAssertEqual(shown.toolbar, LedgerMacTitlebar.toolbarIdentifier)
+        XCTAssertEqual(shown.items.first, LedgerMacTitlebar.sidebarItem.rawValue, "the sidebar's button leads")
+        XCTAssertTrue(titlebar.clickSidebarItem(in: scene))
+        settle()
+        XCTAssertEqual(split.displayMode, .secondaryOnly)
+        XCTAssertTrue(state.sidebarHidden)
+        XCTAssertTrue(titlebar.clickSidebarItem(in: scene))
+        settle()
+        XCTAssertNotEqual(split.displayMode, .secondaryOnly)
+        window.rootViewController = UIViewController()
+        settle()
+        let gone = titlebar.contents(of: scene)
+        XCTAssertNil(gone.toolbar, "the toolbar leaves with the split view")
+        XCTAssertTrue(gone.titleHidden)
+    }
+    #endif
 }
 #endif

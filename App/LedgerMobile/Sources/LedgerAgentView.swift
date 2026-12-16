@@ -181,11 +181,14 @@ private struct LedgerAgentChatFeed: UIViewControllerRepresentable {
     let onBack: (() -> Void)?
     let tabSelected: Bool
     let session: LedgerSession
+    /// Read here so a folded or shown sidebar updates the bar.
+    @Environment(\.ledgerSidebarControl) private var sidebarControl
 
     func makeUIViewController(context: Context) -> UIViewController { UIViewController() }
 
     func updateUIViewController(_ anchor: UIViewController, context: Context) {
         var environment = context.environment
+        environment.ledgerSidebarControl = sidebarControl
         // Links in replies point into the ledger (a day's transactions, an
         // account, a search) and open the page they name.
         let session = self.session

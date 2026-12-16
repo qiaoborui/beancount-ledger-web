@@ -283,7 +283,7 @@ struct LedgerShellPage: View {
     private var stack: some View {
         NavigationStack {
             rootPage
-                .modifier(LedgerSidebarToggle(state: state, shown: sidebarToggle))
+                .modifier(LedgerSidebarToggle(state: state, requested: sidebarToggle))
         }
         .environment(\.ledgerIconTabBar, state.iconBar)
         .environment(\.ledgerTabSelected, state.selection == tab)
@@ -305,15 +305,47 @@ struct LedgerShellPage: View {
     }
 }
 
+/// The split view's sidebar, for a root page that draws its own bar and so
+/// has no toolbar for `LedgerSidebarToggle` (账本助手).
+struct LedgerSidebarControl: Equatable, Sendable {
+    var hidden: Bool
+    var toggle: @MainActor @Sendable () -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.hidden == rhs.hidden }
+}
+
+private struct LedgerSidebarControlKey: EnvironmentKey {
+    static let defaultValue: LedgerSidebarControl? = nil
+}
+
+extension EnvironmentValues {
+    /// Set on the root page of a regular width; nil elsewhere.
+    var ledgerSidebarControl: LedgerSidebarControl? {
+        get { self[LedgerSidebarControlKey.self] }
+        set { self[LedgerSidebarControlKey.self] = newValue }
+    }
+}
+
 /// The button that brings a folded sidebar back, on the root page of a
 /// regular width; while the sidebar shows, its own header has the button.
 /// The split view's own button would sit in a navigation bar of UIKit's,
-/// which the page's SwiftUI stack replaces.
+/// which the page's SwiftUI stack replaces. A page that hides the navigation
+/// bar draws the same button in its own (`ledgerSidebarControl`).
 private struct LedgerSidebarToggle: ViewModifier {
     let state: LedgerShellState
-    let shown: Bool
+    let requested: Bool
+
+    /// On a Mac the window's toolbar has the button (`LedgerMacTitlebar`).
+    private var shown: Bool { requested && !LedgerMacTitlebar.isMac }
 
     func body(content: Content) -> some View {
+        let state = state
+        toolbar(content).environment(\.ledgerSidebarControl, shown ? LedgerSidebarControl(hidden: state.sidebarHidden) {
+            state.toggleSidebar()
+        } : nil)
+    }
+
+    @ViewBuilder private func toolbar(_ content: Content) -> some View {
         if shown, state.sidebarHidden {
             content.toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -449,12 +481,15 @@ final class LedgerSplitController: UISplitViewController, UISplitViewControllerD
         if #available(iOS 26.0, *) { sidebar.view.backgroundColor = .clear }
         // Folds the sidebar away from its own header, as the system's
         // button does; the page's root offers it back (`LedgerSidebarToggle`).
-        let fold = UIBarButtonItem(image: UIImage(systemName: "sidebar.left"), primaryAction: UIAction { _ in
-            state.toggleSidebar()
-        })
-        fold.accessibilityLabel = String(localized: "隐藏边栏")
-        fold.accessibilityIdentifier = "ledger-sidebar-toggle"
-        sidebar.navigationItem.rightBarButtonItem = fold
+        // On a Mac the window's toolbar has the one button (`LedgerMacTitlebar`).
+        if !LedgerMacTitlebar.isMac {
+            let fold = UIBarButtonItem(image: UIImage(systemName: "sidebar.left"), primaryAction: UIAction { _ in
+                state.toggleSidebar()
+            })
+            fold.accessibilityLabel = String(localized: "隐藏边栏")
+            fold.accessibilityIdentifier = "ledger-sidebar-toggle"
+            sidebar.navigationItem.rightBarButtonItem = fold
+        }
         let primary = UINavigationController(rootViewController: sidebar)
         primary.navigationBar.prefersLargeTitles = false
         // The page draws its own navigation bar in its SwiftUI stack.
@@ -469,18 +504,35 @@ final class LedgerSplitController: UISplitViewController, UISplitViewControllerD
         preferredPrimaryColumnWidth = 250
         maximumPrimaryColumnWidth = 320
         delegate = self
-        state.toggleSidebar = { [weak self] in
-            guard let self else { return }
-            let hide = displayMode != .secondaryOnly
-            self.state.sidebarHidden = hide
-            UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.3) {
-                self.preferredDisplayMode = hide ? .secondaryOnly : .oneBesideSecondary
-            }
-        }
+        state.toggleSidebar = { [weak self] in self?.toggleSidebar() }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// Folds the sidebar away, or brings it back.
+    func toggleSidebar() {
+        let hide = displayMode != .secondaryOnly
+        state.sidebarHidden = hide
+        LedgerSidebarCommand.shared.hidden = hide
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.3) {
+            self.preferredDisplayMode = hide ? .secondaryOnly : .oneBesideSecondary
+        }
+    }
+
+    // The menu bar's 显示/隐藏边栏 (⌃⌘S) and, on a Mac, the window's toolbar
+    // act on the split view on screen.
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        LedgerSidebarCommand.shared.attach(self, hidden: displayMode == .secondaryOnly)
+        LedgerMacTitlebar.shared.install(in: view.window?.windowScene)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        LedgerSidebarCommand.shared.detach(self)
+        LedgerMacTitlebar.shared.uninstall()
+    }
 
     func show(_ selection: LedgerDestination) {
         let page = pages[selection] ?? makePage(selection)
@@ -491,6 +543,7 @@ final class LedgerSplitController: UISplitViewController, UISplitViewControllerD
     func splitViewController(_ svc: UISplitViewController, willChangeTo displayMode: UISplitViewController.DisplayMode) {
         let hidden = displayMode == .secondaryOnly
         if state.sidebarHidden != hidden { state.sidebarHidden = hidden }
+        if LedgerSidebarCommand.shared.hidden != hidden { LedgerSidebarCommand.shared.hidden = hidden }
     }
 
     func splitViewController(_ svc: UISplitViewController,

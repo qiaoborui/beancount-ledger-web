@@ -2,10 +2,16 @@
 import UIKit
 
 /// 账本助手's bar, drawn by UIKit: round buttons, no heading, a conversation's
-/// name between them as FlowDown centres it. History sits on the left (and a
-/// back chevron before it on a pushed page); 新对话 and the menu share one
-/// glass capsule on the right once the conversation has begun, and the close
-/// button joins them when the assistant is a full-screen sheet.
+/// name between them as FlowDown centres it. In a compact width history sits
+/// on the left as the drawer it opens does (and a back chevron before it on a
+/// pushed page); 新对话 and the menu share one glass capsule on the right once
+/// the conversation has begun, and the close button joins them when the
+/// assistant is a full-screen sheet.
+///
+/// In a regular width the left edge is the split view's sidebar's: its
+/// `sidebar.left` button brings a folded sidebar back, as every other page's
+/// bar does, and history (a sheet there, not a drawer) moves into the
+/// capsule on the right with a clock, so the two never look alike.
 ///
 /// On iOS 26 the controls are glass and the list scrolls under the bar through
 /// the system's scroll-edge effect; before it the bar is the page's own colour
@@ -15,6 +21,11 @@ final class LedgerAgentBarView: UIView {
     struct State: Equatable {
         var showsBack = false
         var showsHistory = false
+        /// A regular width: history in the capsule on the right, with a
+        /// clock, and the row where the system's bar puts its own.
+        var regular = false
+        /// The button that shows the folded split-view sidebar.
+        var showsSidebar = false
         var title: String?
         var showsNew = false
         var showsClose = false
@@ -24,6 +35,7 @@ final class LedgerAgentBarView: UIView {
 
     var onBack: () -> Void = {}
     var onHistory: () -> Void = {}
+    var onShowSidebar: () -> Void = {}
     var onNew: () -> Void = {}
     var onClose: () -> Void = {}
     /// What the menu holds, asked each time it opens.
@@ -31,6 +43,11 @@ final class LedgerAgentBarView: UIView {
 
     private let backButton = UIButton(type: .system)
     private let historyButton = UIButton(type: .system)
+    /// History in the capsule on the right, in a regular width.
+    private let trailingHistoryButton = UIButton(type: .system)
+    private let sidebarButton = UIButton(type: .system)
+    /// Back, the sidebar's button and history, on the left.
+    private let leadingStack = UIStackView()
     private let newButton = UIButton(type: .system)
     private let moreButton = UIButton(type: .system)
     private let closeButton = UIButton(type: .system)
@@ -71,9 +88,9 @@ final class LedgerAgentBarView: UIView {
     }
 
     private var rowLeading: NSLayoutConstraint?
-    /// History leads the row, or follows the back chevron when there is one.
-    private var historyAfterBack: NSLayoutConstraint!
-    private var historyFirst: NSLayoutConstraint!
+    private var rowHeight: NSLayoutConstraint!
+    private var rowBottom: NSLayoutConstraint!
+    private var leadingInset: NSLayoutConstraint!
     private var rowTrailing: NSLayoutConstraint?
 
     /// The bar's own height: the status bar's room and the 52pt row.
@@ -102,6 +119,19 @@ final class LedgerAgentBarView: UIView {
         configureCircle(historyButton, symbol: "sidebar.left", size: 17, label: String(localized: "历史对话"),
                         identifier: "ledger-agent-history", glass: LedgerGlass.isAvailable, plainDisc: !LedgerGlass.isAvailable)
         historyButton.addAction(UIAction { [weak self] _ in self?.onHistory() }, for: .touchUpInside)
+        configureCircle(trailingHistoryButton, symbol: "clock.arrow.circlepath", size: 17,
+                        label: String(localized: "历史对话"), identifier: "ledger-agent-history", glass: false,
+                        plainDisc: !LedgerGlass.isAvailable)
+        trailingHistoryButton.addAction(UIAction { [weak self] _ in self?.onHistory() }, for: .touchUpInside)
+        // The same button, name and place as on every other page of a
+        // regular width (`LedgerSidebarToggle`).
+        configureCircle(sidebarButton, symbol: "sidebar.left", size: 17, label: String(localized: "显示边栏"),
+                        identifier: "ledger-sidebar-toggle", glass: LedgerGlass.isAvailable,
+                        plainDisc: !LedgerGlass.isAvailable, diameter: LedgerGlass.isAvailable ? 44 : nil)
+        // The glyph a system bar button draws (17pt, large scale, regular).
+        sidebarButton.configuration?.preferredSymbolConfigurationForImage =
+            UIImage.SymbolConfiguration(pointSize: 17, weight: .regular, scale: .large)
+        sidebarButton.addAction(UIAction { [weak self] _ in self?.onShowSidebar() }, for: .touchUpInside)
 
         configureCircle(newButton, symbol: "square.and.pencil", size: 17, label: String(localized: "新对话"),
                         identifier: "ledger-agent-new", glass: false, plainDisc: !LedgerGlass.isAvailable)
@@ -125,7 +155,9 @@ final class LedgerAgentBarView: UIView {
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         // Nothing shows until `apply` says so.
-        for view in [backButton, historyButton, titleLabel, newButton, closeButton] { view.isHidden = true }
+        for view in [backButton, sidebarButton, historyButton, trailingHistoryButton, titleLabel, newButton, closeButton] {
+            view.isHidden = true
+        }
 
         // The trailing controls share one capsule on iOS 26; before it they
         // are separate discs 8pt apart.
@@ -133,7 +165,7 @@ final class LedgerAgentBarView: UIView {
         clusterStack.spacing = LedgerGlass.isAvailable ? 0 : 8
         clusterStack.alignment = .center
         clusterStack.translatesAutoresizingMaskIntoConstraints = false
-        for button in [newButton, moreButton, closeButton] { clusterStack.addArrangedSubview(button) }
+        for button in [trailingHistoryButton, newButton, moreButton, closeButton] { clusterStack.addArrangedSubview(button) }
         cluster.translatesAutoresizingMaskIntoConstraints = false
         let host: UIView
         if #available(iOS 26.0, *) {
@@ -162,7 +194,11 @@ final class LedgerAgentBarView: UIView {
             cluster.heightAnchor.constraint(equalToConstant: LedgerGlass.controlHeight),
         ])
 
-        for view in [backButton, historyButton, titleLabel, cluster] {
+        leadingStack.axis = .horizontal
+        leadingStack.spacing = 8
+        leadingStack.alignment = .center
+        for button in [backButton, sidebarButton, historyButton] { leadingStack.addArrangedSubview(button) }
+        for view in [leadingStack, titleLabel, cluster] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -175,31 +211,30 @@ final class LedgerAgentBarView: UIView {
         let trailing = row.trailingAnchor.constraint(equalTo: trailingAnchor)
         rowLeading = leading
         rowTrailing = trailing
-        historyAfterBack = historyButton.leadingAnchor.constraint(equalTo: backButton.trailingAnchor, constant: 8)
-        // The 40pt circle sits in a 44pt touch area 16pt from the edge.
-        historyFirst = historyButton.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18)
-        historyFirst.isActive = true
+        rowBottom = row.bottomAnchor.constraint(equalTo: bottomAnchor)
+        rowHeight = row.heightAnchor.constraint(equalToConstant: Self.contentHeight)
+        leadingInset = leadingStack.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18)
         NSLayoutConstraint.activate([
             leading,
             trailing,
-            row.bottomAnchor.constraint(equalTo: bottomAnchor),
-            row.heightAnchor.constraint(equalToConstant: Self.contentHeight),
+            rowBottom,
+            rowHeight,
 
-            backButton.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18),
-            backButton.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            historyButton.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            // The 40pt circle sits in a 44pt touch area 16pt from the edge.
+            leadingInset,
+            leadingStack.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             cluster.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -16),
             cluster.centerYAnchor.constraint(equalTo: row.centerYAnchor),
 
             titleLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             centered,
-            titleLabel.leadingAnchor.constraint(greaterThanOrEqualTo: historyButton.trailingAnchor, constant: 8),
+            titleLabel.leadingAnchor.constraint(greaterThanOrEqualTo: leadingStack.trailingAnchor, constant: 8),
             titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: cluster.leadingAnchor, constant: -8),
         ])
     }
 
     private func configureCircle(_ button: UIButton, symbol: String, size: CGFloat, label: String, identifier: String,
-                                 glass: Bool, plainDisc: Bool) {
+                                 glass: Bool, plainDisc: Bool, diameter: CGFloat? = nil) {
         var configuration: UIButton.Configuration
         if glass, #available(iOS 26.0, *) {
             configuration = .glass()
@@ -222,7 +257,7 @@ final class LedgerAgentBarView: UIView {
         button.accessibilityIdentifier = identifier
         button.translatesAutoresizingMaskIntoConstraints = false
         // 40pt to the eye, 44pt to the finger.
-        let visible: CGFloat = glass || plainDisc ? 40 : 44
+        let visible: CGFloat = diameter ?? (glass || plainDisc ? 40 : 44)
         NSLayoutConstraint.activate([
             button.widthAnchor.constraint(equalToConstant: visible),
             button.heightAnchor.constraint(equalToConstant: visible),
@@ -236,9 +271,16 @@ final class LedgerAgentBarView: UIView {
         let old = state
         state = new
         backButton.isHidden = !new.showsBack
-        historyFirst.isActive = !new.showsBack
-        historyAfterBack.isActive = new.showsBack
-        historyButton.isHidden = !new.showsHistory
+        sidebarButton.isHidden = !new.showsSidebar
+        historyButton.isHidden = !new.showsHistory || new.regular
+        trailingHistoryButton.isHidden = !new.showsHistory || !new.regular
+        // iPad's Liquid Glass bar (iOS 26): a 44pt row 8pt above the bottom
+        // of ours, its leading button 44pt wide 10pt from the edge. The
+        // sidebar's button matches the one every other page has there.
+        let matchesSystem = new.regular && LedgerGlass.isAvailable
+        rowHeight.constant = matchesSystem ? 44 : Self.contentHeight
+        rowBottom.constant = matchesSystem ? -8 : 0
+        leadingInset.constant = matchesSystem ? 10 : 18
         titleLabel.isHidden = new.title == nil
         titleLabel.text = new.title
         closeButton.isHidden = !new.showsClose
