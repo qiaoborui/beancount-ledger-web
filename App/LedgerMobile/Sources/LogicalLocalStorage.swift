@@ -1,7 +1,7 @@
 import Foundation
 
 struct LocalStorageSyncStatus: Equatable, Sendable {
-    enum Mode: String, Codable, Sendable { case device, git, folder }
+    enum Mode: String, Codable, Sendable { case device, git, folder, disk }
     enum Phase: String, Codable, Sendable { case localOnly, pending, synchronizing, synced, conflicted, failed }
     let mode: Mode
     let phase: Phase
@@ -30,6 +30,26 @@ struct LocalSyncPresentation: Equatable {
         if isBusy {
             title = String(localized: "正在同步")
             indicator = .syncing
+        } else if status?.mode == .disk {
+            // A linked Beancount folder: writes land in the folder, external
+            // edits reload on their own; the button opens storage settings.
+            switch status?.phase {
+            case .conflicted:
+                title = String(localized: "磁盘文件冲突")
+                indicator = .attention
+            case .failed:
+                title = String(localized: "磁盘上的修改未通过校验")
+                indicator = .attention
+            case .synchronizing:
+                title = String(localized: "正在读取磁盘文件夹")
+                indicator = .syncing
+            case .synced:
+                title = String(localized: "已与磁盘文件夹一致")
+                indicator = .synced
+            default:
+                title = String(localized: "等待写入磁盘文件夹")
+                indicator = .pending
+            }
         } else if !hasGit {
             title = String(localized: "已保存到本机")
             indicator = .local

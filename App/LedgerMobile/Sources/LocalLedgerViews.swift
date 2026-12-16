@@ -12,6 +12,7 @@ struct LedgerLibraryView: View {
     @State private var restoringBackup = false
     @State private var joiningFolder = false
     @State private var joiningICloud = false
+    @State private var openingDiskFolder = false
     @State private var editingLedger: LocalLedgerDescriptor?
     @State private var deletingLedger: LocalLedgerDescriptor?
     @State private var confirmingDelete = false
@@ -48,6 +49,17 @@ struct LedgerLibraryView: View {
                         .accessibilityIdentifier("local-ledger-create")
                     LibraryActionRow(title: String(localized: "导入账本文件夹"), detail: String(localized: "已有 .bean 文件，直接接管")) { importing = true }
                         .accessibilityIdentifier("local-ledger-import")
+                    #if targetEnvironment(macCatalyst)
+                    LibraryActionRow(title: String(localized: "打开 Beancount 文件夹"),
+                                     detail: String(localized: "文件夹就是账本，可同时用 VS Code 等编辑器修改")) { openingDiskFolder = true }
+                        .accessibilityIdentifier("local-ledger-open-disk-folder")
+                        .fileImporter(isPresented: $openingDiskFolder, allowedContentTypes: [.folder]) { result in
+                            switch result {
+                            case let .success(url): Task { await session.openDiskFolderLedger(url) }
+                            case let .failure(error): session.errorMessage = error.localizedDescription
+                            }
+                        }
+                    #endif
                     LibraryActionRow(title: String(localized: "从 Git 添加账本"), detail: String(localized: "用仓库做版本交换，多设备共用")) { addingGit = true }
                         .accessibilityIdentifier("local-ledger-add-git")
                     // A second importer on the list would replace the backup one, so this row owns it.
@@ -79,7 +91,7 @@ struct LedgerLibraryView: View {
                                                 .balancedFont(size: 15, weight: .text)
                                                 .foregroundStyle(BalancedPalette.ink)
                                             HStack(spacing: 4) {
-                                                Text(ledger.folder?.isICloudContainer == true ? "iCloud 同步"
+                                                Text(ledger.disk != nil ? "磁盘文件夹" : ledger.folder?.isICloudContainer == true ? "iCloud 同步"
                                                      : ledger.folder != nil ? "iCloud 云盘文件夹同步" : ledger.git != nil ? "Git 同步" : "仅本机")
                                                     .balancedFont(size: 12)
                                                 Text("·").balancedFont(size: 12)
@@ -503,7 +515,7 @@ struct EditLedgerSheet: View {
                 }
 
                 Section {
-                    LabeledContent(String(localized: "存储方式"), value: ledger.folder?.isICloudContainer == true ? String(localized: "iCloud 同步") : ledger.folder != nil ? String(localized: "iCloud 云盘文件夹同步") : ledger.git == nil ? String(localized: "本机独立存储") : String(localized: "Git 仓库协同"))
+                    LabeledContent(String(localized: "存储方式"), value: ledger.disk != nil ? String(localized: "磁盘文件夹") : ledger.folder?.isICloudContainer == true ? String(localized: "iCloud 同步") : ledger.folder != nil ? String(localized: "iCloud 云盘文件夹同步") : ledger.git == nil ? String(localized: "本机独立存储") : String(localized: "Git 仓库协同"))
                         .balancedFont(size: 14)
                     LabeledContent("创建时间", value: ledger.createdAt.formatted(date: .abbreviated, time: .shortened))
                         .balancedFont(size: 14)

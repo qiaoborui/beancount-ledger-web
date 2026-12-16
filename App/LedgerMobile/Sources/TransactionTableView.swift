@@ -79,6 +79,10 @@ struct TransactionLedgerTable: View {
         if !ids.isEmpty {
             if ids.count == 1 {
                 Button("打开详情", systemImage: "doc.text.magnifyingglass") { onAction(.open, ids) }
+                // A ledger linked to a folder on disk (Mac): Finder and the editor.
+                if let id = ids.first, let row = rows.first(where: { $0.id == id }) {
+                    LedgerDiskFolderSourceMenuItems(source: row.transaction.source)
+                }
             }
             Button(ids.count == 1 ? String(localized: "复制为表格") : String(localized: "复制 \(ids.count) 笔为表格"),
                    systemImage: "doc.on.doc") {

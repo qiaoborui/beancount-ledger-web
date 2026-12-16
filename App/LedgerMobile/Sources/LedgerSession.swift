@@ -90,7 +90,9 @@ final class LedgerSession: ObservableObject {
         case ready
     }
 
-    @Published private(set) var phase: Phase
+    @Published private(set) var phase: Phase {
+        didSet { if phase == .ready, oldValue != .ready { updateDiskFolderWatching() } }
+    }
     @Published private(set) var ledger: LedgerBootstrap? { didSet { overviewGeneration &+= 1 } }
     @Published private(set) var localOverviewCategories: LedgerOverviewCategories? { didSet { overviewGeneration &+= 1 } }
     /// Counts changes to what 概览 is drawn from (the ledger and its local
@@ -161,6 +163,14 @@ final class LedgerSession: ObservableObject {
     private var localSyncCoordinator: LocalLedgerAutoSyncCoordinator?
     private var localSaveObserver: AnyCancellable?
     private var iCloudObserver: UUID?
+    /// The open ledger's linked Beancount folder (`LocalDiskFolderConfiguration`).
+    private var diskFolderWatcher: DiskFolderWatcher?
+    private var diskFolderWatcherKey: String?
+    private var diskFolderObserver: AnyCancellable?
+    private var diskFolderReloadRunning = false
+    private var diskFolderReloadAgain = false
+    /// The quiet line about the linked folder: reloaded, or why not.
+    @Published private(set) var diskFolderNotice: LedgerDiskFolderNotice?
     private var localNetworkAvailable = true
     private var backgroundLocalSyncTask: Task<Bool, Never>?
     private static let backgroundGitAuthorizationKey = "ledger.mobile.background-git-authorization"
@@ -935,6 +945,7 @@ final class LedgerSession: ObservableObject {
                 !defaults.bool(forKey: Self.automaticSyncDisabledPrefix + $0.uuidString)
             } ?? true
             updateLocalSyncEligibility()
+            updateDiskFolderWatching()
         } catch {
             // An unreadable catalog still counts as read: the setup page
             // can show the error instead of a blank screen.
@@ -1430,6 +1441,7 @@ final class LedgerSession: ObservableObject {
     }
 
     private static func syncMode(of descriptor: LocalLedgerDescriptor?) -> LocalStorageSyncStatus.Mode {
+        if descriptor?.disk != nil { return .disk }
         if descriptor?.folder != nil { return .folder }
         return descriptor?.git == nil ? .device : .git
     }
@@ -3702,6 +3714,8 @@ final class LedgerSession: ObservableObject {
             finishLocalAuthenticationForegroundWaiters(cancelled: true)
         } else if isActive {
             finishLocalAuthenticationForegroundWaiters(cancelled: false)
+            // Whatever the editor did while the app was away is read now.
+            if !wasActive { diskFolderWatcher?.poke() }
             // 账本助手 data in the iCloud Drive folder, if the user turned it on.
             if phase == .ready, !isDemoMode, let repository = localRepository { LedgerAgentCloudSync.shared.attach(repository) }
         }
@@ -6523,4 +6537,173 @@ private extension LocalTransactionScan.Result {
              availableAccounts: availableAccounts, availableTags: availableTags, days: days,
              kindCounts: kindCounts, categories: categories)
     }
+}
+
+// MARK: - Linked Beancount folder
+
+extension LedgerSession {
+    /// The open ledger's linked Beancount folder, if it has one.
+    var localDiskFolderConfiguration: LocalDiskFolderConfiguration? {
+        guard case let .local(id) = location else { return nil }
+        return localLedgers.first(where: { $0.id == id })?.disk
+    }
+
+    /// The linked folder, resolved from its bookmark.
+    func localDiskFolderURL() -> URL? {
+        guard let disk = localDiskFolderConfiguration else { return nil }
+        return try? DiskFolderLocation.configured(disk).resolve()
+    }
+
+    /// A ledger file (a transaction's `source.file`) inside the linked folder.
+    func localDiskFileURL(for sourceFile: String) -> URL? {
+        guard let folder = localDiskFolderURL(), let path = DiskFolderPaths.relativeSourcePath(sourceFile) else { return nil }
+        return folder.appendingPathComponent(path)
+    }
+
+    /// Adds a Beancount folder on disk as a new ledger and opens it.
+    func openDiskFolderLedger(_ url: URL) async {
+        guard !isLocalOperationBusy, !isAuthenticationBusy, let localCatalog else { return }
+        isLocalOperationBusy = true
+        errorMessage = nil
+        let epoch = sessionEpoch
+        let expectedLocation = location
+        defer { isLocalOperationBusy = false }
+        do {
+            try await authenticateLocalLedger(epoch: epoch, location: expectedLocation)
+            try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
+            let descriptor = try await localCatalog.openDiskFolder(url)
+            try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
+            await refreshLocalLedgers()
+            try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
+            try await activateLocalLedger(descriptor)
+        } catch is CancellationError { } catch { errorMessage = error.localizedDescription }
+    }
+
+    /// Makes an empty folder the open ledger's source of truth and writes the
+    /// ledger's files into it.
+    func linkLocalDiskFolder(_ url: URL) async throws {
+        guard phase == .ready, !isStorageSyncBusy, case let .local(id) = location, let localCatalog else {
+            throw LocalLedgerError.operationFailed(String(localized: "请先解锁本地账本，等待当前同步结束。"))
+        }
+        isStorageSyncBusy = true
+        defer { isStorageSyncBusy = false }
+        let epoch = sessionEpoch
+        let descriptor = try await localCatalog.linkDiskFolder(ledgerID: id, folder: url)
+        guard epoch == sessionEpoch, location == .local(id) else { throw CancellationError() }
+        repositories[.local(id)] = localCatalog.repository(for: descriptor)
+        await refreshLocalLedgers()
+        if let repository = localRepository {
+            localSyncStatus = try await repository.synchronize()
+        }
+    }
+
+    /// Stops using the linked folder; its files and the ledger both stay.
+    func unlinkLocalDiskFolder() async throws {
+        guard phase == .ready, !isStorageSyncBusy, case let .local(id) = location, let localCatalog else {
+            throw LocalLedgerError.operationFailed(String(localized: "请先解锁本地账本，等待当前同步结束。"))
+        }
+        isStorageSyncBusy = true
+        defer { isStorageSyncBusy = false }
+        let epoch = sessionEpoch
+        let descriptor = try await localCatalog.unlinkDiskFolder(ledgerID: id)
+        guard epoch == sessionEpoch, location == .local(id) else { throw CancellationError() }
+        repositories[.local(id)] = localCatalog.repository(for: descriptor)
+        diskFolderNotice = nil
+        localSyncStatus = nil
+        await refreshLocalLedgers()
+    }
+
+    /// Starts watching the open ledger's linked folder, or stops when there
+    /// is none. A watcher already running for the same link is poked, which
+    /// catches up on whatever changed while the ledger was locked.
+    func updateDiskFolderWatching() {
+        let descriptor = currentLocalLedgerDescriptor
+        guard let descriptor, let disk = descriptor.disk, phase == .ready else {
+            if descriptor?.disk == nil { stopDiskFolderWatching() }
+            return
+        }
+        let key = descriptor.id.uuidString + ":" + disk.id.uuidString
+        if diskFolderWatcherKey == key, let diskFolderWatcher {
+            diskFolderWatcher.poke()
+            return
+        }
+        stopDiskFolderWatching()
+        guard let folder = try? DiskFolderLocation.configured(disk).resolve() else {
+            diskFolderNotice = LedgerDiskFolderNotice(kind: .unavailable,
+                message: LedgerBackupError.folderUnavailable.localizedDescription, date: ledgerNow())
+            return
+        }
+        let ledgerID = descriptor.id
+        let watcher = DiskFolderWatcher(folder: folder, configurationID: disk.id) { [weak self] in
+            Task { @MainActor [weak self] in await self?.reloadFromDiskFolder(ledgerID: ledgerID) }
+        }
+        diskFolderWatcher = watcher
+        diskFolderWatcherKey = key
+        diskFolderObserver = NotificationCenter.default.publisher(for: DiskFolderLocalStorage.didReconcileNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] notification in
+                guard let id = notification.object as? UUID, id == ledgerID else { return }
+                Task { @MainActor [weak self] in await self?.reloadFromDiskFolder(ledgerID: ledgerID) }
+            }
+        watcher.start()
+        // The folder may have changed while the app was closed.
+        Task { @MainActor [weak self] in await self?.reloadFromDiskFolder(ledgerID: ledgerID) }
+    }
+
+    private func stopDiskFolderWatching() {
+        diskFolderWatcher?.stop()
+        diskFolderWatcher = nil
+        diskFolderWatcherKey = nil
+        diskFolderObserver = nil
+    }
+
+    /// One pass between the linked folder and the ledger: external edits are
+    /// validated and become the ledger, the app's writes reach the folder.
+    /// The ledger on screen reloads only when its revision moved, so the
+    /// app's own writes never reload it.
+    func reloadFromDiskFolder(ledgerID: UUID) async {
+        guard location == .local(ledgerID), phase == .ready, !applicationBackground,
+              let repository = localRepository, let storage = repository.storage as? DiskFolderLocalStorage else {
+            if location != .local(ledgerID) { stopDiskFolderWatching() }
+            return
+        }
+        if diskFolderReloadRunning {
+            diskFolderReloadAgain = true
+            return
+        }
+        diskFolderReloadRunning = true
+        defer { diskFolderReloadRunning = false }
+        let epoch = sessionEpoch
+        repeat {
+            diskFolderReloadAgain = false
+            var notice: LedgerDiskFolderNotice?
+            do {
+                let outcome = try await storage.reconcile()
+                notice = LedgerDiskFolderNotice.make(imported: outcome.imported, conflicts: outcome.conflicts,
+                    failure: outcome.failure, at: ledgerNow())
+            } catch is CancellationError {
+                return
+            } catch {
+                notice = LedgerDiskFolderNotice(kind: .unavailable, message: error.localizedDescription, date: ledgerNow())
+            }
+            guard epoch == sessionEpoch, location == .local(ledgerID) else { return }
+            let status = try? await repository.storageStatus()
+            guard epoch == sessionEpoch, location == .local(ledgerID) else { return }
+            if let status { localSyncStatus = status }
+            if let notice {
+                diskFolderNotice = notice
+            } else if status?.phase == .synced, diskFolderNotice?.needsAttention == true {
+                // The editor fixed what was wrong.
+                diskFolderNotice = nil
+            }
+            let current = try? await repository.workspace.currentRevision()?.id
+            guard epoch == sessionEpoch, location == .local(ledgerID) else { return }
+            if phase == .ready, Self.automaticSyncRequiresRefresh(currentRevisionID: current,
+                                                                  presentedRevisionID: localPresentation?.revisionID) {
+                await refresh()
+            }
+        } while diskFolderReloadAgain && epoch == sessionEpoch && location == .local(ledgerID)
+    }
+
+    func dismissDiskFolderNotice() { diskFolderNotice = nil }
 }

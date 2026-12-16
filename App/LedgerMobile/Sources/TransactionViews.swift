@@ -121,6 +121,7 @@ private struct LedgerTransactionActions: ViewModifier {
                 Button("添加标签", systemImage: "tag") { present(.tags) }
                     .disabled(resolved.map { !canWrite($0) } ?? true)
                     .accessibilityIdentifier("transaction-context-tags")
+                LedgerDiskFolderSourceMenuItems(source: transaction.source)
                 Divider()
                 Button("删除", systemImage: "trash", role: .destructive) { present(.delete) }
                     .disabled(resolved.map { !canWrite($0) } ?? true)
@@ -2921,6 +2922,19 @@ struct TransactionDetailView: View {
                         if let h = transaction.source.hash, !h.isEmpty {
                             Text("哈希指纹 \(h.prefix(12))").balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
                         }
+                        #if targetEnvironment(macCatalyst)
+                        if session.localDiskFolderConfiguration != nil,
+                           let url = session.localDiskFileURL(for: transaction.source.file) {
+                            HStack(spacing: 8) {
+                                Button("用编辑器打开") {
+                                    Task { await LedgerDiskFolderActions.openInEditor(url, line: transaction.source.line) }
+                                }
+                                Button("在 Finder 中显示") { LedgerDiskFolderActions.revealInFinder(url) }
+                            }
+                            .buttonStyle(.balanced(.quiet))
+                            .padding(.top, 4)
+                        }
+                        #endif
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 8)

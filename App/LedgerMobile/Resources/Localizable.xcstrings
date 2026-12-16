@@ -736,6 +736,16 @@
         }
       }
     },
+    "%@ 在磁盘和 App 里都改过，App 暂不写入。请在“存储与同步”里选择保留哪一边。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ changed both on disk and in the app, so the app is not writing it. Choose which side to keep in Storage & Sync."
+          }
+        }
+      }
+    },
     "%@ 块不能写 query" : {
       "localizations" : {
         "en" : {
@@ -888,6 +898,16 @@
         }
       }
     },
+    "%@ 等 %lld 个文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and %2$lld files in all"
+          }
+        }
+      }
+    },
     "%@ 等 %lld 个调用" : {
       "localizations" : {
         "en" : {
@@ -914,6 +934,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ – %@ · %lld days · %@ daily avg"
+          }
+        }
+      }
+    },
+    "%@ 还在 iCloud 云盘里，尚未下载到本机。下载完成后会自动重新载入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is still in iCloud Drive and not on this Mac yet. The ledger reloads once it has downloaded."
           }
         }
       }
@@ -3039,6 +3069,9 @@
         }
       }
     },
+    "myeditor://open?path={path}&line={line}" : {
+      "shouldTranslate" : false
+    },
     "privacy-redacted" : {
       "localizations" : {
         "en" : {
@@ -3871,6 +3904,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Same as the daily average"
+          }
+        }
+      }
+    },
+    "与磁盘文件夹一致" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In step with folder on disk"
           }
         }
       }
@@ -6113,6 +6156,16 @@
         }
       }
     },
+    "保留 App 里的版本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the App’s Version"
+          }
+        }
+      }
+    },
     "保留原始分录、注释和元数据，直接追加交易" : {
       "localizations" : {
         "en" : {
@@ -6169,6 +6222,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "After keeping the draft, continue reviewing from Pending on the Import page. The original statement file is kept."
+          }
+        }
+      }
+    },
+    "保留账本和文件夹，停止同步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Ledger and Folder, Stop Syncing"
           }
         }
       }
@@ -7193,6 +7256,16 @@
         }
       }
     },
+    "关联磁盘上的空文件夹…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link an Empty Folder on Disk…"
+          }
+        }
+      }
+    },
     "关键词" : {
       "localizations" : {
         "en" : {
@@ -7757,6 +7830,16 @@
         }
       }
     },
+    "写回 App 里的版本并校验" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the App’s Version and Validate"
+          }
+        }
+      }
+    },
     "写在账本 skills/ 里，随 Git 同步" : {
       "localizations" : {
         "en" : {
@@ -7773,6 +7856,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ABC debit card"
+          }
+        }
+      }
+    },
+    "冲突文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflicting files"
           }
         }
       }
@@ -9631,6 +9724,26 @@
         }
       }
     },
+    "取消关联文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlink Folder"
+          }
+        }
+      }
+    },
+    "取消关联这个文件夹？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlink This Folder?"
+          }
+        }
+      }
+    },
     "取消当前" : {
       "localizations" : {
         "en" : {
@@ -10042,6 +10155,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Available"
+          }
+        }
+      }
+    },
+    "可用 {path}、{line}、{column} 和 {url}。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use {path}, {line}, {column} and {url}."
           }
         }
       }
@@ -11155,6 +11278,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Searches transactions, accounts, tags, and files in BeanPilot. Results appear only in the unlocked app."
+          }
+        }
+      }
+    },
+    "在 Finder 中显示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
           }
         }
       }
@@ -13324,6 +13457,16 @@
         }
       }
     },
+    "已与磁盘文件夹一致" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In step with folder on disk"
+          }
+        }
+      }
+    },
     "已为 %lld 笔交易添加标签" : {
       "localizations" : {
         "en" : {
@@ -13390,6 +13533,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tag removed from %lld transactions"
+          }
+        }
+      }
+    },
+    "已从磁盘重新载入：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reloaded from disk: %@"
           }
         }
       }
@@ -16505,6 +16658,16 @@
         }
       }
     },
+    "打开 Beancount 文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Beancount Folder"
+          }
+        }
+      }
+    },
     "打开事件与项目独立核算看板" : {
       "localizations" : {
         "en" : {
@@ -19042,6 +19205,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Folder"
+          }
+        }
+      }
+    },
+    "文件夹就是账本，可同时用 VS Code 等编辑器修改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder is the ledger; edit it in VS Code or any editor too"
+          }
+        }
+      }
+    },
+    "文件夹是账本的来源。外部编辑器保存后自动校验并重新载入，校验不通过时账本保持上一版；App 里的修改会写回对应文件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder is the ledger’s source of truth. An external save is validated and reloaded on its own; if it does not validate, the ledger stays on its previous version. Changes made in the app are written back to their files."
+          }
+        }
+      }
+    },
+    "文件夹里的文件保持原状，账本改为只存在本机。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder’s files stay as they are, and the ledger is kept on this device only."
           }
         }
       }
@@ -24638,6 +24831,16 @@
         }
       }
     },
+    "正在读取磁盘文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading folder on disk"
+          }
+        }
+      }
+    },
     "正在读取账户对账快照…" : {
       "localizations" : {
         "en" : {
@@ -25338,6 +25541,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No crash reports"
+          }
+        }
+      }
+    },
+    "没有找到入口文件。请在文件夹顶层放一个 main.bean，或只保留一个 .bean 文件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No entry file found. Put a main.bean at the top of the folder, or keep only one .bean file there."
           }
         }
       }
@@ -26645,6 +26858,26 @@
         }
       }
     },
+    "用编辑器打开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Editor"
+          }
+        }
+      }
+    },
+    "用编辑器打开 %@:%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %1$@:%2$lld in Editor"
+          }
+        }
+      }
+    },
     "用虚构的账本和 AI 记录展示全部功能" : {
       "localizations" : {
         "en" : {
@@ -26977,6 +27210,56 @@
         }
       }
     },
+    "磁盘上的修改未通过校验" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit on disk does not validate"
+          }
+        }
+      }
+    },
+    "磁盘上的修改未通过校验，账本保持上一版：\n%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The edit on disk does not pass validation; the ledger stays on its previous version:\n%@"
+          }
+        }
+      }
+    },
+    "磁盘上的文件还在变化，稍后会自动重新载入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files on disk are still changing; the ledger will reload shortly"
+          }
+        }
+      }
+    },
+    "磁盘文件冲突" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflict with files on disk"
+          }
+        }
+      }
+    },
+    "磁盘文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder on disk"
+          }
+        }
+      }
+    },
     "示例查询" : {
       "localizations" : {
         "en" : {
@@ -27267,6 +27550,16 @@
         }
       }
     },
+    "立即从磁盘重新载入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload from Disk Now"
+          }
+        }
+      }
+    },
     "立即同步" : {
       "localizations" : {
         "en" : {
@@ -27519,6 +27812,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Waiting for %@"
+          }
+        }
+      }
+    },
+    "等待写入磁盘文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to write to folder on disk"
           }
         }
       }
@@ -27800,6 +28103,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The system returned an unknown credential"
+          }
+        }
+      }
+    },
+    "系统默认应用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default app"
           }
         }
       }
@@ -28614,6 +28927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Custom"
+          }
+        }
+      }
+    },
+    "自定义 URL" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom URL"
           }
         }
       }
@@ -30008,6 +30331,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disconnect Git sync before switching to iCloud sync"
+          }
+        }
+      }
+    },
+    "请先断开 Git 或 iCloud 同步，再关联磁盘文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect Git or iCloud sync before linking a folder on disk"
           }
         }
       }
@@ -31674,6 +32007,16 @@
         }
       }
     },
+    "账本的文件会写进这个文件夹，之后可以同时用 VS Code、Vim 等编辑器修改。在外部保存后，App 会校验并自动重新载入；两边改了同一个文件时，不会互相覆盖。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ledger’s files are written into this folder, and you can then edit them in VS Code, Vim or any editor at the same time. After an external save the app validates and reloads on its own; when both sides change the same file, neither overwrites the other."
+          }
+        }
+      }
+    },
     "账本目录的文件数量、总大小或层级超过限制" : {
       "localizations" : {
         "en" : {
@@ -32322,6 +32665,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap to open Settings"
+          }
+        }
+      }
+    },
+    "载入磁盘上的版本并校验" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load the Version on Disk and Validate"
           }
         }
       }
@@ -33040,6 +33393,26 @@
         }
       }
     },
+    "这个文件夹已经在账本库里了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder is already in the library"
+          }
+        }
+      }
+    },
+    "这个文件夹里已有账本文件。请选择空文件夹，或在账本库用“打开 Beancount 文件夹”添加它。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder already has ledger files. Choose an empty folder, or add it with “Open Beancount Folder” in the library."
+          }
+        }
+      }
+    },
     "这个文件夹里还没有同步的账本。请先在已有账本的设备上开启 iCloud 云盘同步，等待上传完成后再试。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -33091,6 +33464,16 @@
         }
       }
     },
+    "这个模板生成不了有效的链接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This template does not make a valid link."
+          }
+        }
+      }
+    },
     "这个版本或这台设备现在用不了 App 的 iCloud 空间。请确认已登录 Apple 账户，并在“设置 › Apple 账户 › iCloud”里允许本 App 使用 iCloud 云盘。也可以选择 iCloud 云盘里的同步文件夹。" : {
       "localizations" : {
         "en" : {
@@ -33127,6 +33510,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This ledger doesn't support undo"
+          }
+        }
+      }
+    },
+    "这个账本已关联磁盘上的 Beancount 文件夹，请先在存储设置里取消关联" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ledger is linked to a Beancount folder on disk. Unlink it in storage settings first"
           }
         }
       }
@@ -34182,6 +34575,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configuration error"
+          }
+        }
+      }
+    },
+    "采用磁盘上的版本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the Version on Disk"
           }
         }
       }

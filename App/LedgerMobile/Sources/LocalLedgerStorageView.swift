@@ -22,6 +22,7 @@ struct LocalLedgerStorageView: View {
     private var usesICloudContainer: Bool { session.localFolderConfiguration?.isICloudContainer == true }
 
     private var providerTitle: String {
+        if session.localDiskFolderConfiguration != nil { return String(localized: "磁盘文件夹") }
         if usesICloudContainer { return "iCloud" }
         if session.localFolderConfiguration != nil { return String(localized: "iCloud 云盘文件夹") }
         return session.localGitConfiguration == nil ? String(localized: "本机目录") : String(localized: "Git 工作区")
@@ -74,10 +75,10 @@ struct LocalLedgerStorageView: View {
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                     }
-                    Button("保留这些文件的本机版本") { conflictChoice = true; confirmingResolution = true }
+                    Button(usesDiskFolder ? LocalizedStringKey("保留 App 里的版本") : LocalizedStringKey("保留这些文件的本机版本")) { conflictChoice = true; confirmingResolution = true }
                         .buttonStyle(.balanced(.outline))
                         .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    Button("采用这些文件的远端版本") { conflictChoice = false; confirmingResolution = true }
+                    Button(usesDiskFolder ? LocalizedStringKey("采用磁盘上的版本") : LocalizedStringKey("采用这些文件的远端版本")) { conflictChoice = false; confirmingResolution = true }
                         .buttonStyle(.balanced(.outline))
                         .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     Button("导出两边版本供检查") { Task { await exportConflicts() } }
@@ -90,7 +91,10 @@ struct LocalLedgerStorageView: View {
                     }
                 } header: { TerminalSectionLabel(text: String(localized: "需要处理的文件")).listRowBackground(BalancedPalette.page).listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
             }
-            if session.localGitConfiguration == nil {
+            if showsDiskFolderSection {
+                LocalDiskFolderSettingsSection()
+            }
+            if session.localGitConfiguration == nil, !usesDiskFolder {
                 Section {
                     if session.localFolderConfiguration == nil {
                         if iCloudAvailable == true {
@@ -118,7 +122,7 @@ struct LocalLedgerStorageView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
             }
-            if session.localFolderConfiguration == nil {
+            if session.localFolderConfiguration == nil, !usesDiskFolder {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("仓库地址").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
@@ -252,15 +256,39 @@ struct LocalLedgerStorageView: View {
             }
         }
         .confirmationDialog("确认处理上面列出的冲突文件？", isPresented: $confirmingResolution, titleVisibility: .visible) {
-            Button(conflictChoice == true ? "保留本机版本并校验" : "采用远端版本并校验") {
+            Button(conflictChoice == true
+                   ? (usesDiskFolder ? LocalizedStringKey("写回 App 里的版本并校验") : LocalizedStringKey("保留本机版本并校验"))
+                   : (usesDiskFolder ? LocalizedStringKey("载入磁盘上的版本并校验") : LocalizedStringKey("采用远端版本并校验"))) {
                 if let choice = conflictChoice { Task { await resolveConflicts(keepingLocal: choice) } }
             }
         } message: { Text("选择将应用于上面列出的所有冲突文件。通过完整账本校验后保存为本地新版本；开启自动同步时会继续上传。") }
         .privacySensitive()
     }
 
+    private var usesDiskFolder: Bool { session.localDiskFolderConfiguration != nil }
+
+    /// Linking a folder on disk is a Mac feature; a linked ledger shows its
+    /// section everywhere so it can be unlinked.
+    private var showsDiskFolderSection: Bool {
+        #if targetEnvironment(macCatalyst)
+        return usesDiskFolder || (session.localGitConfiguration == nil && session.localFolderConfiguration == nil)
+        #else
+        return usesDiskFolder
+        #endif
+    }
+
     private var statusTitle: String {
         if busy || session.isStorageSyncBusy { return String(localized: "正在处理") }
+        if usesDiskFolder {
+            switch status?.phase {
+            case .synced: return String(localized: "与磁盘文件夹一致")
+            case .pending: return String(localized: "等待写入磁盘文件夹")
+            case .synchronizing: return String(localized: "正在读取磁盘文件夹")
+            case .conflicted: return String(localized: "需要处理冲突")
+            case .failed: return String(localized: "磁盘上的修改未通过校验")
+            case .localOnly, nil: break
+            }
+        }
         switch status?.phase {
         case .localOnly: return String(localized: "已保存到本机")
         case .pending: return String(localized: "本机可用 · 等待同步")
