@@ -797,7 +797,7 @@ private struct OverviewReorderStack<Row: View>: View {
     @State private var slotShift: CGFloat = 0
     @State private var heights: [OverviewEntry: CGFloat] = [:]
 
-    private static let fallbackHeight: CGFloat = 52
+    private static var fallbackHeight: CGFloat { 52 }
 
     var body: some View {
         VStack(spacing: 0) {
