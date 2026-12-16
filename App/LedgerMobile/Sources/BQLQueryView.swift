@@ -9,7 +9,9 @@ struct BQLQueryView: View {
             BQLWorkbench()
         }
         .background(BalancedPalette.page)
-        .ledgerNavigation(String(localized: "BQL 查询"), isRoot: isRoot, showsTimeRange: true)
+        .ledgerNavigation(String(localized: "BQL 查询"), isRoot: isRoot, showsTimeRange: true,
+                          // Result tables have columns to spare; the query reads wide.
+                          readableWidth: LedgerLayout.regularContentWidth)
 
     }
 }

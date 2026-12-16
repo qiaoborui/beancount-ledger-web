@@ -72,6 +72,9 @@ struct TerminalPageChrome: ViewModifier {
     /// (`showsTitle` false), as FlowDown centres a conversation's name
     /// between its two buttons.
     var centerTitle: AnyView? = nil
+    /// The content column's widest on an iPad or a Mac (`ledgerReadableWidth`);
+    /// nil keeps the page full width.
+    var readableWidth: CGFloat? = LedgerLayout.readableContentWidth
 
     private var titleLabel: some View {
         Text(compactTitle ?? title)
@@ -153,6 +156,7 @@ struct TerminalPageChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .ledgerReadableWidth(readableWidth)
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
             .navigationTitle(showsTitle ? title : "")
@@ -354,7 +358,7 @@ private struct LedgerSubpageChrome: ViewModifier {
     func body(content: Content) -> some View {
         if barless {
             content
-                .terminalPageChrome(title, isRoot: false, showsSync: false, actions: actions)
+                .terminalPageChrome(title, isRoot: false, showsSync: false, actions: actions, readableWidth: nil)
                 .environment(\.colorScheme, dark ? .dark : colorSchemeOutside)
         } else {
             content
@@ -379,8 +383,8 @@ extension View {
 }
 
 extension View {
-    func terminalPageChrome(_ title: String, compactTitle: String? = nil, isRoot: Bool = true, showsTimeRange: Bool = false, showsSync: Bool = true, actions: AnyView? = nil, showsTitle: Bool = true, leadingActions: AnyView? = nil, centerTitle: AnyView? = nil) -> some View {
-        modifier(TerminalPageChrome(isRoot: isRoot, title: title, compactTitle: compactTitle, actions: actions, showsTimeRange: showsTimeRange, showsSync: showsSync, showsTitle: showsTitle, leadingActions: leadingActions, centerTitle: centerTitle))
+    func terminalPageChrome(_ title: String, compactTitle: String? = nil, isRoot: Bool = true, showsTimeRange: Bool = false, showsSync: Bool = true, actions: AnyView? = nil, showsTitle: Bool = true, leadingActions: AnyView? = nil, centerTitle: AnyView? = nil, readableWidth: CGFloat? = LedgerLayout.readableContentWidth) -> some View {
+        modifier(TerminalPageChrome(isRoot: isRoot, title: title, compactTitle: compactTitle, actions: actions, showsTimeRange: showsTimeRange, showsSync: showsSync, showsTitle: showsTitle, leadingActions: leadingActions, centerTitle: centerTitle, readableWidth: readableWidth))
     }
 }
 

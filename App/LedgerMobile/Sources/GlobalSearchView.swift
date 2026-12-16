@@ -4,6 +4,7 @@ struct GlobalSearchPage: View {
     @EnvironmentObject private var session: LedgerSession
     var body: some View {
         GlobalSearchView(query: $session.globalSearchQuery)
+            .ledgerReadableWidth()
             .searchable(text: $session.globalSearchQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索整个账本")
             .searchScopes($session.globalSearchScope, activation: .onSearchPresentation) {
                 ForEach(LedgerGlobalSearchScope.allCases) { scope in Text(scope.title).tag(scope) }
@@ -19,6 +20,7 @@ struct GlobalSearchTabPage: View {
     @EnvironmentObject private var session: LedgerSession
     var body: some View {
         GlobalSearchView(query: $session.globalSearchQuery, usesNativeSearchTab: true)
+            .ledgerReadableWidth()
             .searchable(text: $session.globalSearchQuery, prompt: "搜索整个账本")
             .onSubmit(of: .search) { session.recordGlobalSearch(session.globalSearchQuery) }
     }
@@ -96,7 +98,7 @@ struct GlobalSearchView: View {
                 }
                 if !hasSearch {
                     if !session.recentGlobalSearches.isEmpty {
-                        Section {
+                        LedgerScrollingSection {
                             ForEach(session.recentGlobalSearches, id: \.self) { recent in
                                 Button {
                                     query = recent
@@ -128,7 +130,7 @@ struct GlobalSearchView: View {
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                     }
-                    Section {
+                    LedgerScrollingSection {
                         searchHintRow(label: String(localized: "商户与摘要"), value: String(localized: "任意文字"))
                         searchHintRow(label: String(localized: "账户"), value: "Assets:Bank:CMB", valueMono: true)
                         searchHintRow(label: String(localized: "标签"), value: String(localized: "#装修"))
@@ -150,7 +152,7 @@ struct GlobalSearchView: View {
                     .listRowSeparator(.hidden)
                 } else {
                     if !results.destinations.isEmpty {
-                        Section {
+                        LedgerScrollingSection {
                             ForEach(results.destinations) { destination in
                                 NavigationLink { LedgerDestinationView(destination: destination).toolbar(.visible, for: .navigationBar).onAppear(perform: recordResultOpen) } label: {
                                     Label(destination.title, systemImage: destination.systemImage)
@@ -161,7 +163,7 @@ struct GlobalSearchView: View {
                     .listRowBackground(Color.clear)
                     }
                     if !results.accounts.isEmpty {
-                        Section {
+                        LedgerScrollingSection {
                             ForEach(results.accounts, id: \.account) { account in
                                 NavigationLink { AccountDetailView(account: account.account, currency: detailCurrency(for: account)).toolbar(.visible, for: .navigationBar).onAppear(perform: recordResultOpen) } label: {
                                     VStack(alignment: .leading, spacing: 2) {
@@ -174,7 +176,7 @@ struct GlobalSearchView: View {
                     .listRowBackground(Color.clear)
                     }
                     if !results.tags.isEmpty {
-                        Section {
+                        LedgerScrollingSection {
                             ForEach(results.tags, id: \.self) { tag in
                                 NavigationLink {
                                     if session.isLocal {
@@ -199,7 +201,7 @@ struct GlobalSearchView: View {
                     .listRowBackground(Color.clear)
                     }
                     if !results.transactions.isEmpty {
-                        Section {
+                        LedgerScrollingSection {
                             ForEach(results.transactions.prefix(session.isLocal ? 100 : limit)) { transaction in
                                 transactionLink(transaction).disabled(session.isLocal && localSearching)
                             }
@@ -222,7 +224,7 @@ struct GlobalSearchView: View {
                     .listRowBackground(Color.clear)
                     }
                     if !results.documents.isEmpty {
-                        Section {
+                        LedgerScrollingSection {
                             ForEach(results.documents) { document in
                                 NavigationLink {
                                     List {

@@ -14,6 +14,41 @@ struct OverviewView: View {
     }
 }
 
+/// The overview's sections in the order 自定义首页 keeps: one column at most
+/// `readableContentWidth` wide, or, once an iPad or Mac window gives the
+/// page `twoColumnMinWidth`, two columns filled left, right, left… so the
+/// order still reads across and then down. A section with nothing to show
+/// draws nothing in either layout. Reads the width itself so the equatable
+/// page above is not drawn again for it.
+private struct OverviewColumns<Cell: View>: View {
+    let entries: [OverviewEntry]
+    @ViewBuilder let cell: (OverviewEntry) -> Cell
+    @Environment(\.ledgerReadableContentWidth) private var contentWidth
+
+    var body: some View {
+        if let contentWidth, contentWidth >= LedgerLayout.twoColumnMinWidth {
+            HStack(alignment: .top, spacing: 8) {
+                column(0)
+                column(1)
+            }
+            .accessibilityIdentifier("overview-two-columns")
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(entries) { cell($0) }
+            }
+            .frame(maxWidth: LedgerLayout.readableContentWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func column(_ parity: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(entries.indices.filter { $0 % 2 == parity }.map { entries[$0] }) { cell($0) }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
 private struct OverviewPage: View, Equatable {
     /// Read, not observed: `inputs` says when to draw again.
     let session: LedgerSession
@@ -58,7 +93,7 @@ private struct OverviewPage: View, Equatable {
             VStack(alignment: .leading, spacing: 0) {
                 if let error = session.errorMessage { StatusBanner(message: error, onDismiss: session.dismissError).padding(.horizontal, 20).padding(.bottom, 16) }
                 if let ledger = session.ledger {
-                    ForEach(session.overviewEntries) { entry in
+                    OverviewColumns(entries: session.overviewEntries) { entry in
                         switch entry {
                         case let .section(section):
                             overviewSection(section, ledger: ledger, labels: labels)
@@ -68,14 +103,16 @@ private struct OverviewPage: View, Equatable {
                         }
                     }
                 } else { EmptyLedgerState(icon: "chart.line.uptrend.xyaxis", title: String(localized: "暂无财务数据"), detail: String(localized: "下拉刷新重新读取账本。")).padding(.horizontal, 20) }
-            }.padding(.bottom, 24).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity)
+            }.padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollContentBackground(.hidden).background(BalancedPalette.page)
         .terminalPageChrome(String(localized: "财务概览"), compactTitle: String(localized: "概览"), isRoot: isRoot, showsTimeRange: true,
                             actions: AnyView(HStack(spacing: 0) {
                                 customizeButton
                                 LedgerQuickEntryButton(accessibilityID: "overview-quick-entry")
-                            }))
+                            }),
+                            // Wide enough for two columns of sections (OverviewColumns).
+                            readableWidth: LedgerLayout.regularContentWidth)
         .refreshable { await Task { await session.refresh() }.value }
         .sheet(item: $comparisonDetails) { details in
             NavigationStack {

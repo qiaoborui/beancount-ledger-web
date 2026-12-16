@@ -1040,7 +1040,8 @@ struct TransactionsView: View {
             }
             ForEach(grouped, id: \.date) { group in
                 let parts = balancedDate(group.date)
-                Section {
+                // On a Mac the day heading scrolls with its rows (see LedgerScrollingSection).
+                LedgerScrollingSection {
                     ForEach(group.transactions) { transaction in
                         transactionRow(for: transaction, accountLabels: labels)
                     }
