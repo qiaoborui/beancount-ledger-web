@@ -190,14 +190,17 @@ build_framework() {
 
 if [[ "$needs_frameworks" == true ]]; then
   # The frameworks the app links: LedgerCore (gomobile) and the embedded
-  # Beancount runtime with its Python. They are built under server/.build,
-  # which the checkout step cleans, so in CI it is a link into the cache.
+  # Beancount runtime (Rust). They are built under server/.build, which the
+  # checkout step cleans, so in CI it is a link into the cache.
   if [[ -n "$cache_root" && ! -e "$server_build" && ! -L "$server_build" ]]; then
     mkdir -p "$cache_root/server-build"
     ln -s "$cache_root/server-build" "$server_build"
     linked_server_build=true
   fi
   echo "::group::Build LedgerCore, the Beancount runtime and the built-in Linux"
+  # The runtime builds with the pinned Rust, which the self-hosted Mac need
+  # not have; it is kept outside the runner user's own ~/.cargo.
+  eval "$(bash "$repo_root/.github/scripts/install-rust.sh")"
   build_framework beancount scripts/build-beancount-ios.sh \
     "$server_build/beancount-ios/BeancountRuntime.xcframework" \
     HEAD:App/LedgerMobile/Runtime

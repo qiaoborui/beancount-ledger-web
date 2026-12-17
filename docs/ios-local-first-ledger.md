@@ -13,8 +13,8 @@ Local repositories invoke the existing Go application services through an
 in-process JSON dispatcher. This transport opens no HTTP listener and has an
 explicit endpoint allowlist with no cloud, AI, Git, authentication or push routes.
 It uses app-private paths and ignores server environment configuration.
-Mutations operate on staging generations; embedded CPython and the canonical
-Beancount loader validate the complete workspace before atomic publication.
+Mutations operate on staging generations; the embedded pure-Rust Beancount
+runtime (rustledger) validates the complete workspace before atomic publication.
 The lightweight parser APIs remain available for diagnostics, while product
 financial writes use the canonical validator. Missing runtimes fail closed.
 
@@ -292,7 +292,7 @@ successful import publication.
 Run `BookkeepingPipelineTests`,
 `LocalLedgerRepositoryTests`, `LocalLedgerWorkspaceTests`, `LedgerImportModelsTests`
 and the native creation/import/settings UI tests. Synthetic integration tests use
-the app-linked Go engine and canonical Python Beancount runtime, including split
+the app-linked Go engine and embedded Beancount runtime, including split
 entries, precision, original-byte import, rejected directives/duplicates, failed
 validation and stale revisions.
 
@@ -318,9 +318,9 @@ line movement and supports semantic conflict detection.
 
 ## Validation and plugins
 
-iOS executes validation inside the app process. The packaged runtime calls
-`beancount.loader.load_file` with hardcore validations and returns structured
-filename, line, code, and message diagnostics.
+iOS executes validation inside the app process. The packaged pure-Rust runtime
+loads, books and validates the workspace with beancount-compatible semantics and
+returns structured filename, line, code, and message diagnostics.
 
 The validator checks every Beancount `plugin` directive before executing plugins.
 Only its explicit bundled safe-plugin allowlist is accepted. Unknown plugins,
@@ -329,10 +329,10 @@ with a compatibility error; the original source folder remains unchanged.
 Read-only opening of incompatible ledgers is future work. Canonical validation
 and the Go read-side limits both pass before a generation can become current.
 
-The runtime bundle contains Python, Beancount, required pure-Python packages,
-statically registered Beancount/regex extensions, and separately signed frameworks
-for Python standard-library binary extension modules. Release checks
-verify every embedded framework in the exported IPA.
+The runtime is a static Rust library (`rustledger` crates pinned by
+`Cargo.lock`) linked into the app executable. No Python interpreter or embedded
+framework is shipped; release checks reject an IPA that contains the retired
+Python runtime.
 
 ## Revision and sync semantics
 
@@ -413,10 +413,10 @@ directory points to Command Line Tools. The standalone framework builder uses
 Go 1.26 or newer, pins `golang.org/x/mobile`, and writes
 `server/.build/ledgercore/LedgerCore.xcframework`. Its slices support iOS arm64
 and iOS Simulator arm64/x86_64, with an iOS 17 deployment target. The generated
-framework is a static build input linked by the app. Xcode also links the native
-Beancount bridge, embeds Python, and packages/signs its standard-library extension
-frameworks through `build-beancount-ios-resources.sh`. Source files and build
-scripts are committed; generated binaries remain local build artifacts.
+framework is a static build input linked by the app. `scripts/build-beancount-ios.sh`
+builds the Rust runtime crate into `BeancountRuntime.xcframework`, also linked
+statically. Source files and build scripts are committed; generated binaries
+remain local build artifacts.
 The simulator smoke test links the generated Objective-C API and executes Go
 parsing, balance checks, and include-aware diagnostics in the simulator runtime.
 
@@ -429,19 +429,16 @@ The following gates apply to the complete local product milestone:
 - Ten-times-size example ledgers meet the launch and mutation performance
   budget recorded by the test run.
 - Widget and Share extensions retain reduced App Group access only.
-- SideStore/iLoader renewal preserves the workspace, active revision, Widget
-  namespace, and embedded framework signatures on a physical device.
+- SideStore/iLoader renewal preserves the workspace, active revision, and Widget
+  namespace on a physical device.
 - GitHub conflicts, iCloud conflict versions, and S3 ETag races preserve both
   revisions until the user resolves them.
 
 ## Distribution gate
 
-The current embedded runtime is for private local builds and device testing.
-Beancount 3.2.3 declares GPL-2.0-only and its regex dependency declares
-Apache-2.0 AND CNRI-Python. Those terms create an unresolved combined-binary
-redistribution issue; general willingness to use GPL does not resolve it.
-Public IPA redistribution stays gated pending compatible authorization or a
-verified dependency/architecture change, a complete dependency-license audit,
-and corresponding-source delivery. See `App/LedgerMobile/Runtime/THIRD_PARTY.md`
+The CPython, Python Beancount and regex combination has been removed from the
+app. The embedded runtime is now the GPL-3.0-only rustledger workspace; an owner
+distribution decision and a complete audit of the Rust and Go dependencies and
+their notices are still required. See `App/LedgerMobile/Runtime/THIRD_PARTY.md`
 for pinned sources and bundled notices. Publishing source changes and reporting
 private device test results must not be described as public binary release approval.

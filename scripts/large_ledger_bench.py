@@ -313,7 +313,8 @@ def _require_imports():
         import ledger_validator
     except ImportError as error:  # pragma: no cover - environment guidance
         raise SystemExit(
-            "benchmark needs beancount 3.2.3 in this interpreter: {}".format(error))
+            "the Python Beancount runtime was replaced by the Rust runtime; "
+            "Python-based bench/validate/checkpoint modes are retired: {}".format(error))
     return ledger_validator
 
 

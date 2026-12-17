@@ -53,7 +53,7 @@ struct LocalCanonicalStreamCache {
     private let build: String
     private let fileManager = FileManager.default
 
-    init(runtimeRoot: URL, fingerprint: String = Self.pythonFingerprint, build: String = Self.runtimeFingerprint) {
+    init(runtimeRoot: URL, fingerprint: String = Self.runtimeFingerprint, build: String = Self.runtimeFingerprint) {
         directory = runtimeRoot.appendingPathComponent("canonical-cache", isDirectory: true)
             .appendingPathComponent(fingerprint, isDirectory: true)
         self.build = build
@@ -271,20 +271,8 @@ struct LocalCanonicalStreamCache {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    /// The embedded Python runtime: the interpreter, Beancount and the
-    /// exporter, as the build hashed them into `python/runtime-fingerprint`
-    /// (scripts/python-runtime-fingerprint.sh). Without that file, the app
-    /// build's fingerprint.
-    static let pythonFingerprint: String = {
-        guard let url = Bundle.main.resourceURL?.appendingPathComponent("python/runtime-fingerprint"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return runtimeFingerprint }
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard value.count == 24, value.allSatisfy({ "0123456789abcdef".contains($0) }) else { return runtimeFingerprint }
-        return "py-" + value
-    }()
-
-    /// Changes whenever the installed app (and therefore its bundled Python,
-    /// Beancount, exporter and Go core) changes, including Debug rebuilds.
+    /// Changes whenever the installed app (and therefore its bundled Beancount
+    /// runtime and Go core) changes, including Debug rebuilds.
     static let runtimeFingerprint: String = {
         let bundle = Bundle.main
         let version = bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""

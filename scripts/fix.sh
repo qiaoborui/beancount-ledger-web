@@ -40,4 +40,14 @@ if $swift_changed; then
     echo "fix: SwiftLint skipped (needs Xcode, or Docker on Linux)"
   fi
 fi
+if [[ -f App/LedgerMobile/Runtime/rustledger-runtime/Cargo.toml ]]; then
+  rust_changed=false
+  for file in "${changed[@]+"${changed[@]}"}"; do
+    [[ "$file" == App/LedgerMobile/Runtime/rustledger-runtime/* ]] && rust_changed=true
+  done
+  if $rust_changed; then
+    cargo fmt --manifest-path App/LedgerMobile/Runtime/rustledger-runtime/Cargo.toml
+    echo "fix: cargo fmt on the embedded runtime"
+  fi
+fi
 echo "fix: done"
