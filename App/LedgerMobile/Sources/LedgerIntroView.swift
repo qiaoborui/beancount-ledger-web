@@ -282,9 +282,9 @@ private struct LedgerIntroRecordDemo: View {
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(BalancedPalette.page)
+                    .foregroundStyle(BalancedPalette.onFill)
                     .frame(width: 32, height: 32)
-                    .background(Circle().fill(typed == sentence.count ? BalancedPalette.ink : BalancedPalette.edge))
+                    .background(Circle().fill(typed == sentence.count ? BalancedPalette.fill : BalancedPalette.edge))
                     .scaleEffect(step == 1 ? 0.86 : 1)
             }
             .padding(.leading, 18)

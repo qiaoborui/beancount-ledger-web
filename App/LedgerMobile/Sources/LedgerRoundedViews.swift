@@ -100,11 +100,11 @@ struct LedgerRoundTick: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(on ? BalancedPalette.ink : Color.clear)
+            Circle().fill(on ? BalancedPalette.fill : Color.clear)
             Circle().stroke(on ? BalancedPalette.ink : BalancedPalette.edge, lineWidth: 1.5)
             if on {
                 Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(BalancedPalette.page)
+                    .foregroundStyle(BalancedPalette.onFill)
             }
         }
         .frame(width: 20, height: 20)
@@ -140,9 +140,9 @@ struct LedgerChatInputBar: View {
             } label: {
                 Image(systemName: isRunning ? "stop.fill" : "arrow.up")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(BalancedPalette.page)
+                    .foregroundStyle(BalancedPalette.onFill)
                     .frame(width: 40, height: 40)
-                    .background(Circle().fill(BalancedPalette.ink))
+                    .background(Circle().fill(BalancedPalette.fill))
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)

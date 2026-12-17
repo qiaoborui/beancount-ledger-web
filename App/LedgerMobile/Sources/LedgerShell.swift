@@ -288,7 +288,7 @@ struct LedgerShellPage: View {
         .environment(\.ledgerIconTabBar, state.iconBar)
         .environment(\.ledgerTabSelected, state.selection == tab)
         .ledgerSoftTopEdge()
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         .environmentObject(session)
     }
 
@@ -602,7 +602,7 @@ struct LedgerSidebarColumn: View {
             .modifier(LedgerSidebarChrome())
             .navigationBarTitleDisplayMode(.inline)
             .ledgerSoftTopEdge()
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .environmentObject(session))
     }
 }

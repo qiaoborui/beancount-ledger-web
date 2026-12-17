@@ -79,7 +79,7 @@ struct EventTagListView: View {
             .task(id: readKey) { if session.isLocal { await session.loadLocalEventTagSummaries() } }
             .navigationTitle("事件与项目核算")
             .navigationBarTitleDisplayMode(.inline)
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("关闭") { dismiss() }.balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
@@ -574,7 +574,7 @@ struct EventTagReportView: View {
                                     .fill(Color(uiColor: .tertiarySystemFill))
                                     .frame(height: 6)
                                 RoundedRectangle(cornerRadius: LedgerRadius.sm)
-                                    .fill(BalancedPalette.ink)
+                                    .fill(BalancedPalette.chartAccent)
                                     .frame(width: max(4, proxy.size.width * CGFloat(cat.percentage)), height: 6)
                             }
                         }
@@ -872,10 +872,10 @@ struct EventReportShareSheet: View {
                                 Text(previewIsPartial ? "分享 / 保存结算单长图（前 \(report.transactions.count) 笔）" : "分享 / 保存结算单长图")
                             }
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(BalancedPalette.onFill)
                             .frame(maxWidth: .infinity)
                             .frame(height: 46)
-                            .background(BalancedPalette.ink, in: RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
+                            .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
                         }
                         .buttonStyle(PressScaleButtonStyle())
 

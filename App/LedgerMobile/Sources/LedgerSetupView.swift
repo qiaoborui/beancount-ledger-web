@@ -326,22 +326,22 @@ struct LedgerSetupView: View {
         Button { choose(way, said: title) } label: {
             HStack(spacing: 14) {
                 Image(systemName: symbol).font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(prominent ? BalancedPalette.page : BalancedPalette.ink)
+                    .foregroundStyle(prominent ? BalancedPalette.onFill : BalancedPalette.ink)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(prominent ? BalancedPalette.page.opacity(0.14) : BalancedPalette.page))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).balancedFont(size: 16, weight: .medium)
-                        .foregroundStyle(prominent ? BalancedPalette.page : BalancedPalette.ink)
+                        .foregroundStyle(prominent ? BalancedPalette.onFill : BalancedPalette.ink)
                     Text(detail).balancedFont(size: 12.5)
                         .foregroundStyle(prominent ? BalancedPalette.page.opacity(0.7) : BalancedPalette.meta)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(prominent ? BalancedPalette.page.opacity(0.6) : BalancedPalette.edge)
+                    .foregroundStyle(prominent ? BalancedPalette.onFill.opacity(0.6) : BalancedPalette.edge)
             }
             .padding(16)
-            .background(prominent ? BalancedPalette.ink : BalancedPalette.sunken,
+            .background(prominent ? BalancedPalette.fill : BalancedPalette.sunken,
                         in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
@@ -497,7 +497,7 @@ struct LedgerSetupView: View {
             Button {
                 connectGit()
             } label: {
-                if session.isLocalOperationBusy { ProgressView().tint(BalancedPalette.page) } else { Text(gitFailure == nil ? "连接" : "再试一次") }
+                if session.isLocalOperationBusy { ProgressView().tint(BalancedPalette.onFill) } else { Text(gitFailure == nil ? "连接" : "再试一次") }
             }
             .buttonStyle(.balanced(.primary))
             .disabled(!canConnectGit)
@@ -816,7 +816,7 @@ struct LedgerSetupView: View {
                     .buttonStyle(.balanced())
                     .accessibilityIdentifier("ai-onboarding-review")
                 Button { create() } label: {
-                    if creating { ProgressView().tint(BalancedPalette.page) } else { Text("创建账本") }
+                    if creating { ProgressView().tint(BalancedPalette.onFill) } else { Text("创建账本") }
                 }
                 .buttonStyle(.balanced(.primary))
                 .disabled(busy)

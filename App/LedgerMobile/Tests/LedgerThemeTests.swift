@@ -8,9 +8,37 @@ final class LedgerThemeTests: XCTestCase {
         XCTAssertEqual(light.sunken, 0xF0F0F1)
         XCTAssertEqual(light.ink, 0x0B0B0C)
         let dark = LedgerTheme.tokens(dark: true)
-        XCTAssertEqual(dark.page, 0x0B0B0C)
-        XCTAssertEqual(dark.sunken, 0x19191B)
-        XCTAssertEqual(dark.ink, 0xF3F3F4)
+        XCTAssertEqual(dark.page, 0x161615)
+        XCTAssertEqual(dark.sunken, 0x22211F)
+        XCTAssertEqual(dark.ink, 0xE6E3DC)
+    }
+
+    /// 素白·夜 keeps night text below glare: legible, but well short of the
+    /// 17:1 of white on black.
+    func testDarkTextIsNotGlaring() {
+        let dark = LedgerTheme.tokens(dark: true)
+        XCTAssertLessThan(LedgerContrast.ratio(dark.ink, dark.page), 15)
+        XCTAssertGreaterThan(LedgerContrast.ratio(dark.ink, dark.page), 12)
+    }
+
+    /// By day selection and primary actions are both ink. At night a selection
+    /// is a grey step that still stands off its ground, and only a primary
+    /// action is filled in paper.
+    func testSelectionAndPrimaryFills() {
+        let light = LedgerTheme.tokens(dark: false)
+        XCTAssertEqual(light.mark, light.ink)
+        XCTAssertEqual(light.fill, light.ink)
+        XCTAssertEqual(light.onMark, light.page)
+        XCTAssertEqual(light.onFill, light.page)
+        for dark in [false, true] {
+            let t = LedgerTheme.tokens(dark: dark)
+            let label = "dark=\(dark)"
+            XCTAssertGreaterThanOrEqual(LedgerContrast.ratio(t.onMark, t.mark), 7, label)
+            XCTAssertGreaterThanOrEqual(LedgerContrast.ratio(t.onFill, t.fill), 7, label)
+            XCTAssertGreaterThanOrEqual(LedgerContrast.ratio(t.mark, t.sunken), 1.3, label)
+        }
+        let dark = LedgerTheme.tokens(dark: true)
+        XCTAssertLessThan(LedgerContrast.ratio(dark.mark, dark.page), 2, "a night selection is not a white block")
     }
 
     /// Text and control boundaries stay legible on both grounds.
@@ -50,7 +78,7 @@ final class LedgerThemeTests: XCTestCase {
     func testArtifactCSSFollowsTheSystemAppearance() {
         let css = LedgerTheme.css
         XCTAssertTrue(css.contains("--page:#FAFAFA;"))
-        XCTAssertTrue(css.contains("--page:#0B0B0C;"))
+        XCTAssertTrue(css.contains("--page:#161615;"))
         XCTAssertTrue(css.contains("color-scheme:light dark"))
         XCTAssertTrue(css.contains("@media (prefers-color-scheme:dark)"))
         XCTAssertTrue(LedgerAgentArtifactHTML.theme.contains(css))

@@ -200,7 +200,7 @@ struct PendingInboxView: View {
                         .foregroundStyle(BalancedPalette.ink)
                 }
             }
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .sheet(item: $editingCategoryTarget, onDismiss: revokeAction) { tx in
                 PendingCategorySuggestionSheet(
                     transaction: tx,
@@ -454,7 +454,7 @@ struct PendingInboxView: View {
         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
         .disabled(updating || actionID != nil || (session.isLocal && loading))
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button("补商户") { prepare(item.transaction, action: .payee) }.tint(BalancedPalette.ink)
+            Button("补商户") { prepare(item.transaction, action: .payee) }.tint(BalancedPalette.fill)
             if flagged {
                 // Through `prepare` so a local ledger reads the editable original
                 // and holds the write action before `markVerified` saves.

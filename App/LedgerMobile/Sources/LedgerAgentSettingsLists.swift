@@ -410,7 +410,7 @@ struct LedgerAgentModelPickerPage: View {
             .autocorrectionDisabled()
             .navigationTitle(settings.providerTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     if settings.listing {

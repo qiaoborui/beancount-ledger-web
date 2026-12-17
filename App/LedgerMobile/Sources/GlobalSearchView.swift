@@ -336,7 +336,7 @@ struct GlobalSearchView: View {
             .scrollContentBackground(.hidden)
         }
         .navigationTitle("搜索")
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(usesNativeSearchTab || drawsOwnField ? .hidden : .automatic, for: .navigationBar)
         .scrollContentBackground(.hidden)

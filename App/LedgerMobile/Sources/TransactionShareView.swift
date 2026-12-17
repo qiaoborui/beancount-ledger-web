@@ -500,10 +500,10 @@ struct TransactionShareSheet: View {
                 if let actionNotice {
                     Text(actionNotice)
                         .balancedFont(size: 13, weight: .medium)
-                        .foregroundStyle(BalancedPalette.page)
+                        .foregroundStyle(BalancedPalette.onFill)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .background(BalancedPalette.ink, in: RoundedRectangle(cornerRadius: 3))
+                        .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: 3))
                         .transition(.move(edge: .top).combined(with: .opacity))
                         .padding(.bottom, 6)
                 }
@@ -582,9 +582,9 @@ struct TransactionShareSheet: View {
                     ) {
                         Text("系统分享")
                             .balancedFont(size: 15, weight: .medium)
-                            .foregroundStyle(BalancedPalette.page)
+                            .foregroundStyle(BalancedPalette.onFill)
                             .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(BalancedPalette.ink, in: RoundedRectangle(cornerRadius: 3))
+                            .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: 3))
                     }
                     .buttonStyle(PressScaleButtonStyle())
                 } else {
@@ -592,13 +592,13 @@ struct TransactionShareSheet: View {
                         renderCard()
                     } label: {
                         HStack(spacing: 6) {
-                            ProgressView().tint(BalancedPalette.page)
+                            ProgressView().tint(BalancedPalette.onFill)
                             Text("生成图片中...")
                         }
                         .balancedFont(size: 15, weight: .medium)
-                        .foregroundStyle(BalancedPalette.page)
+                        .foregroundStyle(BalancedPalette.onFill)
                         .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(BalancedPalette.ink.opacity(0.6), in: RoundedRectangle(cornerRadius: 3))
+                        .background(BalancedPalette.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 3))
                     }
                     .disabled(true)
                 }
@@ -631,9 +631,9 @@ struct TransactionShareSheet: View {
                 ShareLink(item: shareText) {
                     Text("分享文字")
                         .balancedFont(size: 15, weight: .medium)
-                        .foregroundStyle(BalancedPalette.page)
+                        .foregroundStyle(BalancedPalette.onFill)
                         .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(BalancedPalette.ink, in: RoundedRectangle(cornerRadius: 3))
+                        .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: 3))
                 }
                 .buttonStyle(PressScaleButtonStyle())
             }

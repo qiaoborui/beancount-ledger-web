@@ -6,14 +6,14 @@ import WidgetKit
 /// the extension does not compile the app's design system. There is no accent:
 /// ink carries emphasis, and `expense` marks only the chart line, today and heat.
 enum LedgerWidgetColors {
-    static let page = Color.dynamic(light: 0xFBFAF8, dark: 0x121110)
-    static let sunken = Color.dynamic(light: 0xF1EFE9, dark: 0x1B1918)
-    static let ink = Color.dynamic(light: 0x14100C, dark: 0xF6F3EE)
-    static let secondary = Color.dynamic(light: 0x453E36, dark: 0xC4BCB0)
-    static let meta = Color.dynamic(light: 0x6F675A, dark: 0x9A9086)
-    static let rule = Color.dynamic(light: 0xE2DED4, dark: 0x2B2825)
-    static let ruleStrong = Color.dynamic(light: 0xC8C2B4, dark: 0x423C36)
-    static let expense = Color.dynamic(light: 0x96401F, dark: 0xCF7A52)
+    static let page = Color.dynamic(light: 0xFBFAF8, dark: 0x161615)
+    static let sunken = Color.dynamic(light: 0xF1EFE9, dark: 0x22211F)
+    static let ink = Color.dynamic(light: 0x14100C, dark: 0xE6E3DC)
+    static let secondary = Color.dynamic(light: 0x453E36, dark: 0xB4B0A8)
+    static let meta = Color.dynamic(light: 0x6F675A, dark: 0x8F8B83)
+    static let rule = Color.dynamic(light: 0xE2DED4, dark: 0x2A2927)
+    static let ruleStrong = Color.dynamic(light: 0xC8C2B4, dark: 0x3A3935)
+    static let expense = Color.dynamic(light: 0x96401F, dark: 0xEE8277)
 }
 
 private extension Color {

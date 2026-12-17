@@ -77,7 +77,7 @@ struct MoreView: View {
         }
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         .font(.subheadline)
         .accessibilityIdentifier("more-list")
         .terminalPageChrome(String(localized: "更多"), isRoot: true)
@@ -98,9 +98,9 @@ struct MoreView: View {
                 Text("拖动排序 · 点 − 移出").balancedFont(size: 12)
                 Button { setEditing(false) } label: {
                     Text("完成").balancedFont(size: 12.5, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.page)
+                        .foregroundStyle(BalancedPalette.onFill)
                         .padding(.horizontal, 10).frame(height: 24)
-                        .background(BalancedPalette.ink, in: Capsule())
+                        .background(BalancedPalette.fill, in: Capsule())
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -124,9 +124,9 @@ struct MoreView: View {
             HStack(spacing: 14) {
                 Text(String(settingsInitial))
                     .balancedFont(size: 20, weight: .semibold)
-                    .foregroundStyle(BalancedPalette.page)
+                    .foregroundStyle(BalancedPalette.onFill)
                     .frame(width: 52, height: 52)
-                    .background(BalancedPalette.ink, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("设置").balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink)
@@ -234,9 +234,9 @@ struct MoreView: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(filled ? BalancedPalette.page : BalancedPalette.ink)
+                .foregroundStyle(filled ? BalancedPalette.onFill : BalancedPalette.ink)
                 .frame(width: 30, height: 30)
-                .background(filled ? BalancedPalette.ink : LedgerCardPalette.well, in: Circle())
+                .background(filled ? BalancedPalette.fill : LedgerCardPalette.well, in: Circle())
                 .frame(width: 40, height: 44)
                 .contentShape(Rectangle())
         }
@@ -290,9 +290,9 @@ struct MoreView: View {
                 .accessibilityIdentifier("more-reset-layout")
                 Button { setEditing(false) } label: {
                     Text("完成").balancedFont(size: 14, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.page)
+                        .foregroundStyle(BalancedPalette.onFill)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(BalancedPalette.ink, in: Capsule())
+                        .background(BalancedPalette.fill, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("more-edit")

@@ -195,7 +195,7 @@ private struct LedgerTimeRangeSheet: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { dock }
             .background(BalancedPalette.page)
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .navigationTitle("时间范围")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -215,7 +215,7 @@ private struct LedgerTimeRangeSheet: View {
                 }
             }
         }
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         .task(id: wantedYears) { await loadYears(wantedYears) }
     }
 
@@ -350,10 +350,10 @@ private struct LedgerTimeRangeSheet: View {
                             }
                             .balancedFont(size: 14, weight: selected ? .medium : .regular)
                             .monospacedDigit()
-                            .foregroundStyle(selected ? BalancedPalette.page : BalancedPalette.meta)
+                            .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.meta)
                             .padding(.horizontal, 10)
                             .frame(minHeight: 32)
-                            .background(selected ? BalancedPalette.ink : .clear, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                            .background(selected ? BalancedPalette.mark : .clear, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
@@ -405,7 +405,7 @@ private struct LedgerTimeRangeSheet: View {
         let future = year > currentYear || (year == currentYear && month > currentMonth)
         let isCurrent = year == currentYear && month == currentMonth
         let amount = stats?.months[month - 1] ?? 0
-        let ink = selected ? BalancedPalette.page : BalancedPalette.ink
+        let ink = selected ? BalancedPalette.onMark : BalancedPalette.ink
         return Button {
             LedgerFeedback.selection()
             session.setDraftRange(.month(year: year, month: month))
@@ -437,7 +437,7 @@ private struct LedgerTimeRangeSheet: View {
             .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(selected ? BalancedPalette.ink : future ? .clear : BalancedPalette.sunken)
+                    .fill(selected ? BalancedPalette.mark : future ? .clear : BalancedPalette.sunken)
             }
             .overlay {
                 if future {
@@ -599,10 +599,10 @@ private struct LedgerTimeRangeSheet: View {
                         } label: {
                             Text(shortcut.title)
                                 .balancedFont(size: 13)
-                                .foregroundStyle(selected ? BalancedPalette.page : BalancedPalette.secondary)
+                                .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.secondary)
                                 .padding(.horizontal, 11)
                                 .frame(minHeight: 32)
-                                .background(selected ? BalancedPalette.ink : .clear, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                                .background(selected ? BalancedPalette.mark : .clear, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
                                 .overlay {
                                     RoundedRectangle(cornerRadius: 3, style: .continuous)
                                         .strokeBorder(selected ? BalancedPalette.ink : BalancedPalette.edge, lineWidth: 1)
@@ -758,11 +758,11 @@ private struct LedgerTimeRangeSheet: View {
                 Text(verbatim: String(calendar.component(.day, from: date)))
                     .balancedFont(size: 15, weight: isStart || isEnd ? .semibold : .regular)
                     .monospacedDigit()
-                    .foregroundStyle(isStart || isEnd ? BalancedPalette.page : BalancedPalette.ink)
+                    .foregroundStyle(isStart || isEnd ? BalancedPalette.onMark : BalancedPalette.ink)
                     .frame(width: 38, height: 38)
                     .background {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(isStart || isEnd ? BalancedPalette.ink : .clear)
+                            .fill(isStart || isEnd ? BalancedPalette.mark : .clear)
                     }
                     .overlay {
                         if isToday && !(isStart || isEnd) {
@@ -824,9 +824,9 @@ private struct LedgerTimeRangeSheet: View {
                     .balancedFont(size: 16, weight: .medium)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                    .foregroundStyle(BalancedPalette.page)
+                    .foregroundStyle(BalancedPalette.onFill)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(BalancedPalette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

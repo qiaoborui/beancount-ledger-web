@@ -24,6 +24,12 @@ enum BalancedPalette {
     static let well = Color(uiColor: .ledgerThemed(.well))
     /// A selected row on the `sunken` ground.
     static let selected = Color(uiColor: .ledgerThemed(.selected))
+    /// A selected chip, segment or day: ink by day, a grey step at night.
+    static let mark = Color(uiColor: .ledgerThemed(.mark))
+    static let onMark = Color(uiColor: .ledgerThemed(.onMark))
+    /// A primary action, a switch that is on, a tick: ink by day, paper at night.
+    static let fill = Color(uiColor: .ledgerThemed(.fill))
+    static let onFill = Color(uiColor: .ledgerThemed(.onFill))
 
     // Chart marks take `LedgerChartTokens`. Use these for data marks and
     // their legend keys only, never for text.
@@ -32,6 +38,8 @@ enum BalancedPalette {
     static let chartAccent = Color(uiColor: .ledgerThemed(.chartAccent))
     static let chartIncome = Color(uiColor: .ledgerThemed(.chartIncome))
     static let chartExpense = Color(uiColor: .ledgerThemed(.chartExpense))
+    /// Context marks beside a highlighted one.
+    static let chartMuted = Color(uiColor: .ledgerThemed(.chartMuted))
     private static let series = (0..<6).map { Color(uiColor: .ledgerThemed(.chartSeries($0))) }
     /// The `index`th series of a multi-series chart, wrapping after six.
     static func chartSeries(_ index: Int) -> Color {
@@ -409,11 +417,11 @@ struct BalancedMark: View {
     var body: some View {
         Text(title)
             .balancedFont(size: size - 1, weight: .medium)
-            .foregroundStyle(selected ? BalancedPalette.page : BalancedPalette.secondary)
+            .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.secondary)
             .lineLimit(1)
             .padding(.horizontal, 13)
             .frame(minHeight: 32)
-            .background(selected ? BalancedPalette.ink : BalancedPalette.sunken, in: Capsule(style: .continuous))
+            .background(selected ? BalancedPalette.mark : BalancedPalette.sunken, in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
     }
 }
@@ -485,7 +493,7 @@ private struct BalancedButtonBody<Label: View>: View {
     private var labelColor: Color {
         switch variant {
         case .outline: BalancedPalette.ink
-        case .primary: BalancedPalette.page
+        case .primary: BalancedPalette.onFill
         case .quiet: BalancedPalette.secondary
         case .risk: BalancedPalette.expense
         }
@@ -493,7 +501,7 @@ private struct BalancedButtonBody<Label: View>: View {
 
     private var backgroundColor: Color {
         switch variant {
-        case .primary: BalancedPalette.ink
+        case .primary: BalancedPalette.fill
         case .outline: BalancedPalette.sunken
         case .quiet, .risk: .clear
         }
@@ -589,9 +597,9 @@ struct BalancedToggleStyle: ToggleStyle {
             } label: {
                 ZStack(alignment: configuration.isOn ? .trailing : .leading) {
                     Capsule(style: .continuous)
-                        .fill(configuration.isOn ? BalancedPalette.ink : BalancedPalette.well)
+                        .fill(configuration.isOn ? BalancedPalette.fill : BalancedPalette.well)
                     Circle()
-                        .fill(configuration.isOn ? BalancedPalette.page : Color.white)
+                        .fill(configuration.isOn ? BalancedPalette.onFill : Color.white)
                         .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
                         .frame(width: 27, height: 27)
                         .padding(2)

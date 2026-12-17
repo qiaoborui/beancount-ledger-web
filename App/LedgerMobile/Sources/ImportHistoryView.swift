@@ -171,7 +171,7 @@ struct ImportHistoryView: View {
 
     private var loadingState: some View {
         VStack(spacing: 12) {
-            ProgressView().tint(BalancedPalette.ink)
+            ProgressView().tint(BalancedPalette.fill)
             Text("正在整理导入记录").balancedFont(size: 12, weight: .medium).foregroundStyle(BalancedPalette.meta)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -227,7 +227,7 @@ struct ImportHistoryView: View {
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
         .contentMargins(.top, LedgerLayout.pageTopInset, for: .scrollContent)
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         .refreshable { await refreshAll(replacingContent: false) }
         .privacySensitive()
         .accessibilityIdentifier("import-history-content")
@@ -262,7 +262,7 @@ struct ImportHistoryView: View {
             fileImporterPresented = true
         } label: {
             HStack(spacing: 8) {
-                if isReadingFile { ProgressView().controlSize(.small).tint(BalancedPalette.page) }
+                if isReadingFile { ProgressView().controlSize(.small).tint(BalancedPalette.onFill) }
                 Text(isReadingFile ? "正在读取文件..." : "选择账单文件")
             }
         }
@@ -447,7 +447,7 @@ struct ImportHistoryView: View {
     private var gmailStatusContent: some View {
         if isLoadingGmail, gmailStatus == nil {
             HStack(spacing: LedgerSpacing.md) {
-                ProgressView().tint(BalancedPalette.ink)
+                ProgressView().tint(BalancedPalette.fill)
                 Text("正在检查 Gmail 自动导入")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(BalancedPalette.secondary)
@@ -482,7 +482,7 @@ struct ImportHistoryView: View {
                     if status.connected, isLoadingGmail {
                         ProgressView()
                             .controlSize(.small)
-                            .tint(BalancedPalette.ink)
+                            .tint(BalancedPalette.fill)
                             .accessibilityLabel("正在刷新 Gmail 状态")
                     }
                 }
@@ -570,16 +570,16 @@ struct ImportHistoryView: View {
         } label: {
             HStack(spacing: LedgerSpacing.sm) {
                 if gmailAction == .sync {
-                    ProgressView().controlSize(.small).tint(BalancedPalette.page)
+                    ProgressView().controlSize(.small).tint(BalancedPalette.onFill)
                 } else {
                     Image(systemName: "arrow.clockwise")
                 }
                 Text(gmailAction == .sync ? "正在同步" : "立即同步")
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(BalancedPalette.page)
+            .foregroundStyle(BalancedPalette.onFill)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(BalancedPalette.ink)
+            .background(BalancedPalette.fill)
             .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -649,7 +649,7 @@ struct ImportHistoryView: View {
                     if gmailAction == .pending(item.id) {
                         ProgressView()
                             .controlSize(.small)
-                            .tint(BalancedPalette.ink)
+                            .tint(BalancedPalette.fill)
                     } else {
                         Text("核对")
                     }
@@ -678,7 +678,7 @@ struct ImportHistoryView: View {
         } else {
             ProgressView()
                 .controlSize(.small)
-                .tint(BalancedPalette.ink)
+                .tint(BalancedPalette.fill)
                 .frame(width: 44, height: 44)
                 .accessibilityLabel("账单处理中")
                 .accessibilityValue("处理中")

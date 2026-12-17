@@ -89,7 +89,7 @@ struct LocalLedgerBackupView: View {
         .overlay {
             if busy {
                 ProgressView("正在处理备份")
-                    .tint(BalancedPalette.ink)
+                    .tint(BalancedPalette.fill)
                     .balancedFont(size: 13.5)
                     .padding(16)
                     .background(BalancedPalette.page)

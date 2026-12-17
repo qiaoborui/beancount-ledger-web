@@ -146,7 +146,7 @@ private struct BQLWorkbench: View {
                 } label: {
                     HStack(spacing: LedgerSpacing.sm) {
                         if isRunning {
-                            ProgressView().tint(BalancedPalette.page)
+                            ProgressView().tint(BalancedPalette.onFill)
                         } else {
                             Image(systemName: "play.fill")
                                 .font(.system(size: 11, weight: .semibold))
@@ -154,10 +154,10 @@ private struct BQLWorkbench: View {
                         Text(isRunning ? "运行中" : "全部运行")
                             .ledgerScaledFont(size: 13, weight: .semibold)
                     }
-                    .foregroundStyle(BalancedPalette.page)
+                    .foregroundStyle(BalancedPalette.onFill)
                     .padding(.horizontal, LedgerSpacing.lg)
                     .frame(minHeight: 40)
-                    .background(BalancedPalette.ink)
+                    .background(BalancedPalette.fill)
                     .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
                 }
                 .buttonStyle(PressScaleButtonStyle())
@@ -224,7 +224,7 @@ private struct BQLWorkbench: View {
 
             if historyLoading {
                 HStack(spacing: LedgerSpacing.sm) {
-                    ProgressView().tint(BalancedPalette.ink)
+                    ProgressView().tint(BalancedPalette.fill)
                     Text("正在加载查询历史")
                         .ledgerScaledFont(size: 11, weight: .medium)
                         .foregroundStyle(BalancedPalette.secondary)
@@ -624,7 +624,7 @@ private struct BQLResultPanel: View {
                 }
             } else {
                 HStack(spacing: LedgerSpacing.sm) {
-                    ProgressView().tint(BalancedPalette.ink)
+                    ProgressView().tint(BalancedPalette.fill)
                     Text("正在运行这条查询")
                         .ledgerScaledFont(size: 12, weight: .medium)
                         .foregroundStyle(BalancedPalette.secondary)
@@ -645,9 +645,9 @@ private struct BQLResultPanel: View {
                 } label: {
                     Image(systemName: kind.systemImage)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(visibleView == kind ? BalancedPalette.page : BalancedPalette.secondary)
+                        .foregroundStyle(visibleView == kind ? BalancedPalette.onMark : BalancedPalette.secondary)
                         .frame(width: 34, height: 30)
-                        .background(visibleView == kind ? BalancedPalette.ink : BalancedPalette.page)
+                        .background(visibleView == kind ? BalancedPalette.mark : BalancedPalette.page)
                 }
                 .buttonStyle(PressScaleButtonStyle())
                 .disabled(!enabled)

@@ -142,9 +142,9 @@ struct LedgerRemindersSettingsView: View {
                 } label: {
                     Text(Self.weekdayName(weekday))
                         .balancedFont(size: 13, weight: isOn ? .medium : .text)
-                        .foregroundStyle(isOn ? BalancedPalette.page : BalancedPalette.ink)
+                        .foregroundStyle(isOn ? BalancedPalette.onMark : BalancedPalette.ink)
                         .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(isOn ? BalancedPalette.ink : Color.clear, in: Capsule())
+                        .background(isOn ? BalancedPalette.mark : Color.clear, in: Capsule())
                         .overlay(Capsule().stroke(BalancedPalette.rule, lineWidth: 1))
                         .contentShape(Capsule())
                 }

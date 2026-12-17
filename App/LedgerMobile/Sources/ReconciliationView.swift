@@ -264,7 +264,7 @@ struct ReconciliationView: View {
                 refreshState()
             } label: {
                 if isRefreshing {
-                    ProgressView().tint(BalancedPalette.ink).frame(width: 44, height: 44)
+                    ProgressView().tint(BalancedPalette.fill).frame(width: 44, height: 44)
                 } else {
                     Image(systemName: "arrow.clockwise").font(.system(size: 18)).foregroundStyle(BalancedPalette.ink).frame(width: 44, height: 44)
                 }
@@ -714,7 +714,7 @@ private struct ReconciliationDatePickerSheet: View {
         NavigationStack {
             DatePicker("对账日期", selection: $selection, displayedComponents: .date)
                 .datePickerStyle(.graphical)
-                .tint(BalancedPalette.ink)
+                .tint(BalancedPalette.fill)
                 .labelsHidden()
                 .padding(.horizontal, 20)
                 .background(BalancedPalette.page)
@@ -726,7 +726,7 @@ private struct ReconciliationDatePickerSheet: View {
                     }
                 }
         }
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
     }
 }
 
@@ -794,7 +794,7 @@ struct SingleAccountReconciliationSheet: View {
                 }
             }
         }
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         .ledgerPrivacyProtectedSheet()
         .task(id: readKey) { if session.isLocal { await loadSnapshot() } }
         .onChange(of: readable) { _, allowed in

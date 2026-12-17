@@ -868,7 +868,7 @@ extension View {
         background(BalancedPalette.page.ignoresSafeArea())
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .ledgerGlassNavigationBar()
             .toolbarColorScheme(nil, for: .navigationBar)
             .privacySensitive()

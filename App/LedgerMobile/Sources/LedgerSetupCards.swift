@@ -65,10 +65,10 @@ private struct LedgerToggleChip: View {
                 }
                 Text(title).balancedFont(size: 13.5)
             }
-            .foregroundStyle(on ? BalancedPalette.page : BalancedPalette.ink)
+            .foregroundStyle(on ? BalancedPalette.onMark : BalancedPalette.ink)
             .padding(.horizontal, 12)
             .frame(minHeight: 32)
-            .background(Capsule().fill(on ? BalancedPalette.ink : BalancedPalette.page))
+            .background(Capsule().fill(on ? BalancedPalette.mark : BalancedPalette.page))
             .overlay {
                 Capsule().stroke(on ? Color.clear : BalancedPalette.rule,
                                  style: StrokeStyle(lineWidth: 0.8, dash: adds && !on ? [3, 3] : []))

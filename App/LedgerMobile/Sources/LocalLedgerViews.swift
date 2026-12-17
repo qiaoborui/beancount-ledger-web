@@ -150,7 +150,7 @@ struct LedgerLibraryView: View {
                                 } label: {
                                     Label("编辑", systemImage: "pencil")
                                 }
-                                .tint(BalancedPalette.ink)
+                                .tint(BalancedPalette.fill)
                                 .accessibilityIdentifier("local-ledger-swipe-edit-\(ledger.id.uuidString)")
                             }
                             .contextMenu {
@@ -315,7 +315,7 @@ struct LocalLedgerSetupView: View {
             .overlay {
                 if session.isLocalOperationBusy {
                     ProgressView("正在校验账本")
-                        .tint(BalancedPalette.ink)
+                        .tint(BalancedPalette.fill)
                         .balancedFont(size: 13.5)
                         .foregroundStyle(BalancedPalette.ink)
                         .padding(16)
@@ -565,7 +565,7 @@ struct EditLedgerSheet: View {
             .overlay {
                 if saving {
                     ProgressView("正在保存修改")
-                        .tint(BalancedPalette.ink)
+                        .tint(BalancedPalette.fill)
                         .balancedFont(size: 13.5)
                         .foregroundStyle(BalancedPalette.ink)
                         .padding(16)
@@ -675,7 +675,7 @@ struct ICloudJoinSheet: View {
             .overlay {
                 if session.isLocalOperationBusy {
                     ProgressView("正在下载并校验账本")
-                        .tint(BalancedPalette.ink)
+                        .tint(BalancedPalette.fill)
                         .padding(16)
                         .background(BalancedPalette.page)
                 }

@@ -571,7 +571,7 @@ struct TerminalNativeChrome: ViewModifier {
         content
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .ledgerGlassNavigationBar()
             .ledgerSoftTopEdge()
             .toolbarColorScheme(nil, for: .navigationBar)
