@@ -1400,7 +1400,8 @@ struct TransactionsView: View {
         // The table uses the whole width for its columns; the list keeps the
         // readable column.
         .terminalPageChrome(String(localized: "流水"), isRoot: isRoot, showsTimeRange: true, actions: AnyView(transactionActions),
-                            readableWidth: usesTable ? nil : LedgerLayout.readableContentWidth)
+                            readableWidth: usesTable ? nil : LedgerLayout.readableContentWidth,
+                            macActions: transactionMacActions)
         .navigationDestination(item: $openedTransactionID) { id in
             if let transaction = openedTransaction, transaction.id == id {
                 TransactionDetailView(transaction: transaction)
@@ -1452,6 +1453,48 @@ struct TransactionsView: View {
             .accessibilityLabel("流水操作")
             .accessibilityIdentifier("transaction-actions")
         }
+    }
+
+    /// `transactionActions` in the Mac window's toolbar: 记一笔 and the
+    /// actions menu, or 完成 while the list selects.
+    private var transactionMacActions: [LedgerMacToolbarButton] {
+        if isSelecting {
+            return [LedgerMacToolbarButton(id: "transactions-done", symbol: "checkmark", label: String(localized: "完成多选"),
+                                           action: { endSelection() }, title: String(localized: "完成"))]
+        }
+        var buttons: [LedgerMacToolbarButton] = []
+        if session.isLocal { buttons.append(.record) }
+        let filter = $filterPresented
+        let storage = $storagePresented
+        let events = $eventTagListPresented
+        let tableEdit = $tableEditMode
+        let table = usesTable
+        let local = session.isLocal
+        buttons.append(LedgerMacToolbarButton(
+            id: "transactions-more", symbol: "ellipsis.circle", label: String(localized: "流水操作"),
+            menuKey: "\(table)|\(local)",
+            menu: {
+                var items: [UIMenuElement] = [
+                    UIAction(title: String(localized: "筛选交易"), image: UIImage(systemName: "line.3.horizontal.decrease")) { _ in
+                        filter.wrappedValue = true
+                    },
+                    UIAction(title: String(localized: "多选流水"), image: UIImage(systemName: "checkmark.circle")) { _ in
+                        // The table selects in place; the list enters its selection mode.
+                        if table { tableEdit.wrappedValue = .active } else { beginSelection() }
+                    },
+                ]
+                if local {
+                    items.append(UIAction(title: String(localized: "存储与同步"), image: UIImage(systemName: "internaldrive")) { _ in
+                        storage.wrappedValue = true
+                    })
+                }
+                items.append(UIAction(title: String(localized: "事件与项目核算"), image: UIImage(systemName: "tag")) { _ in
+                    events.wrappedValue = true
+                })
+                return items
+            },
+            enabled: actionRequestID == nil))
+        return buttons
     }
 
     private var presentedContent: some View {

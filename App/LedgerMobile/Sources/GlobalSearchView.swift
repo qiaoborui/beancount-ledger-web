@@ -2,17 +2,46 @@ import SwiftUI
 
 struct GlobalSearchPage: View {
     @EnvironmentObject private var session: LedgerSession
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #if targetEnvironment(macCatalyst)
+    @ObservedObject private var sidebar = LedgerSidebarCommand.shared
+    #endif
+    @State private var macPlacement = LedgerMacWindowPlacement.unknown
+
+    /// On a Mac the page names itself in the window's toolbar and draws no
+    /// navigation bar, so the field and its scopes sit at the top of the
+    /// page instead of in the bar's drawer (`LedgerMacWindowToolbar.swift`).
+    private var inWindowToolbar: Bool {
+        #if targetEnvironment(macCatalyst)
+        LedgerMacTitlebar.pageUsesWindowToolbar(isRoot: true, sizeClass: horizontalSizeClass,
+                                                sidebarAvailable: sidebar.available, placement: macPlacement)
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
-        GlobalSearchView(query: $session.globalSearchQuery)
-            // Wide enough for results as columns (GlobalSearchView.columns).
-            .ledgerReadableWidth(LedgerWideLayout.searchContentWidth)
-            .searchable(text: $session.globalSearchQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索整个账本")
-            .searchScopes($session.globalSearchScope, activation: .onSearchPresentation) {
-                ForEach(LedgerGlobalSearchScope.allCases) { scope in Text(scope.title).tag(scope) }
-            }
-            .onSubmit(of: .search) { session.recordGlobalSearch(session.globalSearchQuery) }
-            // ⌘F focuses the field.
-            .ledgerSearchFindTarget()
+        page.ledgerMacWindowToolbar(
+            inWindowToolbar ? LedgerMacToolbarPage(title: session.privacyShielded ? nil : String(localized: "搜索"), buttons: []) : nil,
+            placement: $macPlacement)
+    }
+
+    @ViewBuilder private var page: some View {
+        if inWindowToolbar {
+            GlobalSearchView(query: $session.globalSearchQuery, drawsOwnField: true)
+                .ledgerReadableWidth(LedgerWideLayout.searchContentWidth)
+        } else {
+            GlobalSearchView(query: $session.globalSearchQuery)
+                // Wide enough for results as columns (GlobalSearchView.columns).
+                .ledgerReadableWidth(LedgerWideLayout.searchContentWidth)
+                .searchable(text: $session.globalSearchQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索整个账本")
+                .searchScopes($session.globalSearchScope, activation: .onSearchPresentation) {
+                    ForEach(LedgerGlobalSearchScope.allCases) { scope in Text(scope.title).tag(scope) }
+                }
+                .onSubmit(of: .search) { session.recordGlobalSearch(session.globalSearchQuery) }
+                // ⌘F focuses the field.
+                .ledgerSearchFindTarget()
+        }
     }
 }
 
@@ -36,6 +65,9 @@ struct GlobalSearchView: View {
     @Binding var query: String
     // Native search owns the bottom field; show the root directly without a transient title bar.
     var usesNativeSearchTab = false
+    /// The page draws the field and its scopes itself, under no navigation
+    /// bar (a Mac, whose window toolbar names the page).
+    var drawsOwnField = false
     @State private var documents: [LedgerImportDocument] = []
     @State private var results = LedgerSearchResults()
     @State private var loading = false
@@ -306,7 +338,7 @@ struct GlobalSearchView: View {
         .navigationTitle("搜索")
         .tint(BalancedPalette.ink)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(usesNativeSearchTab ? .hidden : .automatic, for: .navigationBar)
+        .toolbar(usesNativeSearchTab || drawsOwnField ? .hidden : .automatic, for: .navigationBar)
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
         .scrollDismissesKeyboard(.interactively)
@@ -567,7 +599,11 @@ struct GlobalSearchView: View {
                 if usesNativeSearchTab {
                     Text("搜索").font(.largeTitle.bold())
                 }
-                Spacer()
+                if drawsOwnField {
+                    ownField
+                } else {
+                    Spacer()
+                }
                 Button { filtersPresented = true } label: {
                     Image(systemName: "line.3.horizontal.decrease")
                         .font(.system(size: 17, weight: .regular))
@@ -580,7 +616,7 @@ struct GlobalSearchView: View {
                 .accessibilityIdentifier("global-search-filters")
                 .disabled(session.isLocal && localTags == nil)
             }
-            if usesNativeSearchTab {
+            if usesNativeSearchTab || drawsOwnField {
                 Picker("搜索范围", selection: $session.globalSearchScope) {
                     ForEach(LedgerGlobalSearchScope.allCases) { scope in Text(scope.title).tag(scope) }
                 }
@@ -611,6 +647,33 @@ struct GlobalSearchView: View {
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 12)
+    }
+
+    /// The field of a page under no navigation bar (`drawsOwnField`). ⌘F
+    /// focuses it.
+    private var ownField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 14))
+                .foregroundStyle(BalancedPalette.secondary)
+            TextField("搜索整个账本", text: $query)
+                .textFieldStyle(.plain)
+                .submitLabel(.search)
+                .onSubmit { session.recordGlobalSearch(query) }
+                .ledgerFindTarget()
+                .accessibilityIdentifier("global-search-field")
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(BalancedPalette.meta)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("清除搜索")
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 34)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(BalancedPalette.sunken))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 0.5))
     }
 
     private func filterChip(_ title: String, remove: @escaping () -> Void) -> some View {

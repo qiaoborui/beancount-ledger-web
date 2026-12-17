@@ -112,7 +112,8 @@ private struct OverviewPage: View, Equatable {
                                 LedgerQuickEntryButton(accessibilityID: "overview-quick-entry")
                             }),
                             // Wide enough for two columns of sections (OverviewColumns).
-                            readableWidth: LedgerLayout.regularContentWidth)
+                            readableWidth: LedgerLayout.regularContentWidth,
+                            macActions: macActions)
         .refreshable { await Task { await session.refresh() }.value }
         .sheet(item: $comparisonDetails) { details in
             NavigationStack {
@@ -131,6 +132,18 @@ private struct OverviewPage: View, Equatable {
             }
             .ledgerPrivacyProtectedSheet()
         }
+    }
+
+    /// The bar's buttons, in the Mac window's toolbar.
+    private var macActions: [LedgerMacToolbarButton] {
+        let customize = $customizing
+        var buttons = [LedgerMacToolbarButton(id: "overview-customize", symbol: "slider.horizontal.3",
+                                              label: String(localized: "自定义首页"), action: {
+                                                  LedgerFeedback.light()
+                                                  customize.wrappedValue = true
+                                              })]
+        if session.isLocal { buttons.append(.record) }
+        return buttons
     }
 
     private var customizeButton: some View {
