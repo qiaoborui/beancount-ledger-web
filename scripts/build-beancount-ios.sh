@@ -18,6 +18,12 @@ if [[ "${LEDGERCORE_MACCATALYST:-}" == "1" ]]; then
 fi
 
 if ! command -v cargo >/dev/null 2>&1; then
+    # The self-hosted Mac runner has no system cargo: select the pinned
+    # toolchain from its own cache, as the CI test jobs do. The release and
+    # dev builds go through this script, so they get it too.
+    eval "$(bash "$ROOT/.github/scripts/install-rust.sh")"
+fi
+if ! command -v cargo >/dev/null 2>&1; then
     echo "Rust toolchain (cargo) is required to build the embedded runtime." >&2
     exit 1
 fi
