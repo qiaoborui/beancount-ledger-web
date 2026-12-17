@@ -453,10 +453,10 @@ struct EventTagReportView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(session.isLocal ? "事件独立核算 · 全部时间" : "事件独立核算")
-                        .font(.system(size: 12, weight: .semibold))
+                        .ledgerScaledFont(size: 12, weight: .semibold)
                         .foregroundStyle(BalancedPalette.secondary)
                     Text("#" + tag)
-                        .font(.system(size: 22, weight: .bold))
+                        .ledgerScaledFont(size: 22, weight: .bold)
                         .foregroundStyle(BalancedPalette.ink)
                 }
                 Spacer()
@@ -471,7 +471,7 @@ struct EventTagReportView: View {
 
             VStack(spacing: 4) {
                 Text("净支出金额")
-                    .font(.system(size: 12))
+                    .ledgerScaledFont(size: 12)
                     .foregroundStyle(BalancedPalette.secondary)
                 AmountLabel(
                     minorUnits: report.netSpend,
@@ -513,7 +513,7 @@ struct EventTagReportView: View {
                     Text(s == e ? s : String(localized: "\(s) 至 \(e)"))
                         .font(.system(size: 12, design: .monospaced))
                     Text("· 共 \(report.daysCount) 天")
-                        .font(.system(size: 12))
+                        .ledgerScaledFont(size: 12)
                 }
                 .foregroundStyle(BalancedPalette.secondary)
                 .padding(.top, 2)
@@ -531,7 +531,7 @@ struct EventTagReportView: View {
     private func metricColumn(title: String, value: String, color: Color) -> some View {
         VStack(spacing: 3) {
             Text(title)
-                .font(.system(size: 11))
+                .ledgerScaledFont(size: 11)
                 .foregroundStyle(BalancedPalette.secondary)
             Text(value)
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
@@ -544,11 +544,11 @@ struct EventTagReportView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("分类构成占比")
-                    .font(.system(size: 14, weight: .semibold))
+                    .ledgerScaledFont(size: 14, weight: .semibold)
                     .foregroundStyle(BalancedPalette.ink)
                 Spacer()
                 Text("\(report.categoryBreakdown.count) 个分类")
-                    .font(.system(size: 12))
+                    .ledgerScaledFont(size: 12)
                     .foregroundStyle(BalancedPalette.secondary)
             }
 
@@ -557,7 +557,7 @@ struct EventTagReportView: View {
                     VStack(spacing: 5) {
                         HStack {
                             Text(cat.label)
-                                .font(.system(size: 14, weight: .medium))
+                                .ledgerScaledFont(size: 14, weight: .medium)
                                 .foregroundStyle(BalancedPalette.ink)
                             Spacer()
                             Text(String(format: "%.1f%%", cat.percentage * 100))
@@ -596,7 +596,7 @@ struct EventTagReportView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("每日支出节奏")
-                    .font(.system(size: 14, weight: .semibold))
+                    .ledgerScaledFont(size: 14, weight: .semibold)
                     .foregroundStyle(BalancedPalette.ink)
                 Spacer()
                 if let selectedDate = selectedDailyDate,
@@ -606,7 +606,7 @@ struct EventTagReportView: View {
                         .foregroundStyle(BalancedPalette.ink)
                 } else {
                     Text("共 \(report.dailySeries.count) 天有消费")
-                        .font(.system(size: 12))
+                        .ledgerScaledFont(size: 12)
                         .foregroundStyle(BalancedPalette.secondary)
                 }
             }
@@ -630,7 +630,7 @@ struct EventTagReportView: View {
                     AxisValueLabel {
                         if let intVal = value.as(Double.self) {
                             Text("¥\(Int(intVal))")
-                                .font(.system(size: 10))
+                                .ledgerScaledFont(size: 10)
                                 .foregroundStyle(BalancedPalette.secondary)
                         }
                     }
@@ -710,7 +710,7 @@ struct EventTagReportView: View {
     private var transactionsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("交易明细")
-                .font(.system(size: 14, weight: .semibold))
+                .ledgerScaledFont(size: 14, weight: .semibold)
                 .foregroundStyle(BalancedPalette.ink)
                 .padding(.horizontal, 4)
 
@@ -718,7 +718,7 @@ struct EventTagReportView: View {
                 ForEach(groupedTransactions, id: \.date) { group in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(TransactionDateHeaderFormatter.format(group.date))
-                            .font(.system(size: 12, weight: .semibold))
+                            .ledgerScaledFont(size: 12, weight: .semibold)
                             .foregroundStyle(BalancedPalette.secondary)
                             .padding(.horizontal, 8)
                             .padding(.top, 4)
@@ -976,18 +976,18 @@ struct EventReportShareCard: View {
                             .font(.system(size: 14))
                             .foregroundStyle(BalancedPalette.ink)
                         Text("#" + report.tag)
-                            .font(.system(size: 16, weight: .bold))
+                            .ledgerScaledFont(size: 16, weight: .bold)
                             .foregroundStyle(BalancedPalette.ink)
                     }
                     Spacer()
                     Text("事件财务结算单")
-                        .font(.system(size: 12, weight: .medium))
+                        .ledgerScaledFont(size: 12, weight: .medium)
                         .foregroundStyle(BalancedPalette.secondary)
                 }
 
                 VStack(spacing: 4) {
                     Text("结算总支出")
-                        .font(.system(size: 12))
+                        .ledgerScaledFont(size: 12)
                         .foregroundStyle(BalancedPalette.secondary)
                     AmountLabel(
                         minorUnits: report.netSpend,
@@ -1017,13 +1017,13 @@ struct EventReportShareCard: View {
             if !report.categoryBreakdown.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("分类构成")
-                        .font(.system(size: 12, weight: .semibold))
+                        .ledgerScaledFont(size: 12, weight: .semibold)
                         .foregroundStyle(BalancedPalette.secondary)
 
                     ForEach(Array(report.categoryBreakdown.prefix(5))) { cat in
                         HStack {
                             Text(cat.label)
-                                .font(.system(size: 13, weight: .medium))
+                                .ledgerScaledFont(size: 13, weight: .medium)
                                 .foregroundStyle(BalancedPalette.ink)
                             Spacer()
                             Text(String(format: "%.1f%%", cat.percentage * 100))
@@ -1047,11 +1047,11 @@ struct EventReportShareCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("精选流水")
-                        .font(.system(size: 12, weight: .semibold))
+                        .ledgerScaledFont(size: 12, weight: .semibold)
                         .foregroundStyle(BalancedPalette.secondary)
                     Spacer()
                     Text("共 \(report.transactions.count) 笔")
-                        .font(.system(size: 11))
+                        .ledgerScaledFont(size: 11)
                         .foregroundStyle(BalancedPalette.secondary)
                 }
 
@@ -1060,11 +1060,11 @@ struct EventReportShareCard: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(p.title)
-                                .font(.system(size: 13, weight: .medium))
+                                .ledgerScaledFont(size: 13, weight: .medium)
                                 .foregroundStyle(BalancedPalette.ink)
                                 .lineLimit(1)
                             Text(tx.date)
-                                .font(.system(size: 10))
+                                .ledgerScaledFont(size: 10)
                                 .foregroundStyle(BalancedPalette.secondary)
                         }
                         Spacer()
@@ -1091,12 +1091,12 @@ struct EventReportShareCard: View {
                         Image(systemName: "waveform.path.ecg")
                             .font(.system(size: 10))
                         Text("Beancount Ledger Web")
-                            .font(.system(size: 10, weight: .medium))
+                            .ledgerScaledFont(size: 10, weight: .medium)
                     }
                     .foregroundStyle(BalancedPalette.secondary)
                     Spacer()
                     Text(Date().formatted(.dateTime.year().month().day()))
-                        .font(.system(size: 10))
+                        .ledgerScaledFont(size: 10)
                         .foregroundStyle(BalancedPalette.secondary)
                 }
                 .padding(.horizontal, 18)

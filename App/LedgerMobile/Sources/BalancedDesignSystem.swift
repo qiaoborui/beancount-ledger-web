@@ -84,8 +84,10 @@ enum BalancedWeight {
 }
 
 enum BalancedTypeScale {
+    /// Scaled for the app's text size when one is chosen (文字与界面大小,
+    /// `LedgerTextSizeOverride`), else for the system's Dynamic Type.
     static func scaled(_ size: CGFloat, relativeTo style: Font.TextStyle) -> CGFloat {
-        UIFontMetrics(forTextStyle: style.uiTextStyle).scaledValue(for: size)
+        LedgerTextSizeOverride.scaledValue(size, style: style.uiTextStyle)
     }
 }
 
@@ -243,8 +245,12 @@ struct BalancedFontModifier: ViewModifier {
     let size: CGFloat
     let weight: BalancedWeight
     let relativeTo: Font.TextStyle
+    /// Read so the text is set again when the size changes (the system's,
+    /// or the app's own: `LedgerTextSizeCenter`).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
+        let _ = dynamicTypeSize
         content.font(weight.font(size: size, relativeTo: relativeTo))
     }
 }
@@ -254,9 +260,48 @@ struct BalancedMonoFontModifier: ViewModifier {
     let size: CGFloat
     let weight: BalancedMonoWeight
     let relativeTo: Font.TextStyle
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
-        content.font(.system(size: BalancedTypeScale.scaled(size, relativeTo: relativeTo), weight: weight == .medium ? .medium : .regular, design: .monospaced))
+        let _ = dynamicTypeSize
+        return content.font(.system(size: BalancedTypeScale.scaled(size, relativeTo: relativeTo), weight: weight == .medium ? .medium : .regular, design: .monospaced))
+    }
+}
+
+/// Text once set at a fixed system size, scaled with the text size (the
+/// system's Dynamic Type or 文字与界面大小) up to the largest non-
+/// accessibility size, so the denser pages keep their layout there.
+private struct LedgerScaledFontModifier: ViewModifier {
+    let size: CGFloat
+    let weight: Font.Weight
+    let design: Font.Design
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        // A plain ratio from the environment's size: building a trait
+        // collection here, in every body, read the accessibility settings
+        // on a Mac and crashed at launch.
+        content.font(.system(size: (size * Self.ratio(min(dynamicTypeSize, .xxxLarge))).rounded(.toNearestOrEven),
+                             weight: weight, design: design))
+    }
+
+    private static func ratio(_ size: DynamicTypeSize) -> CGFloat {
+        switch size {
+        case .xSmall: 14.0 / 17
+        case .small: 15.0 / 17
+        case .medium: 16.0 / 17
+        case .xLarge: 19.0 / 17
+        case .xxLarge: 21.0 / 17
+        case .xxxLarge: 23.0 / 17
+        default: 1
+        }
+    }
+}
+
+extension View {
+    /// `.font(.system(size:weight:design:))` that follows the text size.
+    func ledgerScaledFont(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
+        modifier(LedgerScaledFontModifier(size: size, weight: weight, design: design))
     }
 }
 
@@ -291,9 +336,12 @@ struct BalancedAmount: View {
     var prefix = ""
     var showsCurrency = false
     var currencyScale: CGFloat? = nil
+    /// Read so the amount is set again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        Group {
+        let _ = dynamicTypeSize
+        return Group {
             if let currencyScale, showsCurrency, session.amountsVisible {
                 scaledCurrencyText(scale: currencyScale)
             } else {

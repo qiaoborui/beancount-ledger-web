@@ -126,6 +126,8 @@ struct RootView: View {
             // the banner must stay below the privacy cover and the launch
             // view, which sit on the animation scope above.
             LedgerSaveToastOverlay()
+            // Problems with a ledger's linked Beancount folder (Mac).
+            LedgerDiskFolderNoticeOverlay()
         }
         // Balanced has no accent colour (docs/design/ios-balanced/README.md):
         // every native control that doesn't set its own explicit tint — a
@@ -640,6 +642,8 @@ private struct MainTabView: View {
         LedgerShellHost(layout: layout, iconBar: layout.mode == .icon ? iconBar : nil, state: state,
                         session: session, active: active) { selection.wrappedValue = $0 }
         .ignoresSafeArea()
+        // What ⌘K, ⌘N, ⌘1…⌘9 and the menu bar may do now.
+        .ledgerKeyboardCommandContext(active: active)
         .ledgerTimeRangeSheet()
         // 记一笔 from the 快捷入口 widget or the app icon menu.
         .sheet(item: quickEntryBinding(.record)) { request in

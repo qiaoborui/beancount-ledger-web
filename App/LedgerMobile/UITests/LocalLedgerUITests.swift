@@ -214,7 +214,7 @@ final class LocalLedgerUITests: XCTestCase {
 
         // The other way round: the sidebar hidden with its own button, then
         // history, then the sidebar shown again.
-        app.buttons["Hide Sidebar"].tap()
+        app.buttons.matching(NSPredicate(format: "label == %@", "隐藏边栏")).firstMatch.tap()
         XCTAssertTrue(sidebarRow.waitForNonExistence(timeout: 3), app.debugDescription)
         history.tap()
         XCTAssertTrue(list.waitForExistence(timeout: 10), app.debugDescription)
@@ -223,10 +223,119 @@ final class LocalLedgerUITests: XCTestCase {
         XCTAssertFalse(drawerDim.exists)
         newConversation.tap()
         XCTAssertTrue(list.waitForNonExistence(timeout: 5), app.debugDescription)
-        app.buttons["Show Sidebar"].tap()
+        app.buttons.matching(NSPredicate(format: "label == %@", "显示边栏")).firstMatch.tap()
         XCTAssertTrue(sidebarRow.waitForExistence(timeout: 3), app.debugDescription)
         sidebarRow.tap()
         XCTAssertTrue(app.staticTexts["财务概览"].waitForExistence(timeout: 10), app.debugDescription)
+        #else
+        throw XCTSkip("Uses isolated simulator ledger")
+        #endif
+    }
+
+    /// On iPad the sidebar folded from its header comes back from the page,
+    /// on 账本助手 as on any other page, in both orientations. 账本助手 draws
+    /// its own bar, so it once had no 显示边栏 and its history button (the
+    /// same `sidebar.left` glyph, in the same place) was the only thing there:
+    /// a folded sidebar could not be opened again. History now sits on the
+    /// right, apart from the sidebar's button on the left.
+    func testPadFoldedSidebarComesBackOnEveryPage() throws {
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"]?.hasPrefix("iPad") == true else {
+            throw XCTSkip("Regular-width split view only")
+        }
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-ui-testing"]
+        app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
+        app.launch()
+        XCTAssertTrue(app.revealLedgerSetupMenu())
+        app.buttons["local-ledger-create"].tap()
+        app.buttons["local-ledger-confirm-create"].tap()
+        XCTAssertTrue(app.staticTexts["财务概览"].waitForExistence(timeout: 30), app.debugDescription)
+        app.terminate()
+        // The history button shows only with a model set up.
+        app.launchEnvironment["LEDGER_TEST_AGENT_KEY"] = "ui-test-key"
+        app.launchEnvironment["LEDGER_TEST_ASSISTANT_ACCESS"] = "lifetime"
+        app.launchArguments += ["-ledger.agent.suggestions", "NO", "-ledger.agent.assists", "NO",
+                                "-ledger.agent.memory", "NO"]
+        app.launch()
+
+        func capture(_ name: String) {
+            Thread.sleep(forTimeInterval: 0.8)
+            let screenshot = XCUIScreen.main.screenshot()
+            let shot = XCTAttachment(screenshot: screenshot)
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+            guard let dir = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"] else { return }
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: dir + "/" + name + ".png"))
+        }
+        func button(_ label: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+        }
+        let sidebarRow = app.buttons["sidebar-overview"]
+        let hide = button("隐藏边栏")
+        let show = button("显示边栏")
+        let history = button("历史对话")
+
+        for (orientation, name) in [(UIDeviceOrientation.portrait, "portrait"), (.landscapeLeft, "landscape")] {
+            XCUIDevice.shared.orientation = orientation
+            app.buttons["sidebar-agent"].tap()
+            XCTAssertTrue(history.waitForExistence(timeout: 30), app.debugDescription)
+            XCTAssertTrue(sidebarRow.waitForExistence(timeout: 5), app.debugDescription)
+            XCTAssertFalse(show.exists, "a shown sidebar offers 显示边栏")
+            capture("ipad-\(name)-agent-sidebar-open")
+
+            // 账本助手: fold the sidebar, then bring it back from the page.
+            hide.tap()
+            XCTAssertTrue(sidebarRow.waitForNonExistence(timeout: 3), app.debugDescription)
+            XCTAssertTrue(show.waitForExistence(timeout: 3), "no way back to the folded sidebar on 账本助手")
+            XCTAssertTrue(history.exists)
+            XCTAssertLessThan(show.frame.maxX, history.frame.minX, "the sidebar's button leads, history trails")
+            XCTAssertGreaterThan(history.frame.midX, app.windows.firstMatch.frame.midX, "history moved to the right")
+            capture("ipad-\(name)-agent-sidebar-folded")
+            let agentButton = show.frame
+            show.tap()
+            XCTAssertTrue(sidebarRow.waitForExistence(timeout: 3), app.debugDescription)
+            XCTAssertTrue(sidebarRow.isHittable, app.debugDescription)
+
+            // Another page: the same.
+            sidebarRow.tap()
+            XCTAssertTrue(app.staticTexts["财务概览"].waitForExistence(timeout: 10), app.debugDescription)
+            capture("ipad-\(name)-overview-sidebar-open")
+            hide.tap()
+            XCTAssertTrue(sidebarRow.waitForNonExistence(timeout: 3), app.debugDescription)
+            XCTAssertTrue(show.waitForExistence(timeout: 3), app.debugDescription)
+            capture("ipad-\(name)-overview-sidebar-folded")
+            // 账本助手's own bar puts the button where the system's bar does.
+            let systemButton = show.frame
+            print("sidebar button \(name): agent \(agentButton) system \(systemButton)")
+            XCTAssertEqual(agentButton.midX, systemButton.midX, accuracy: 1, "\(agentButton) vs \(systemButton)")
+            XCTAssertEqual(agentButton.midY, systemButton.midY, accuracy: 1, "\(agentButton) vs \(systemButton)")
+            // Their sizes are compared on the screenshots: the system's
+            // button reports its glyph's frame, not its 44pt glass circle.
+            show.tap()
+            XCTAssertTrue(sidebarRow.waitForExistence(timeout: 3), app.debugDescription)
+        }
+
+        // A hardware keyboard: ⌃⌘S folds the sidebar and brings it back, on
+        // 账本助手 (also while typing in its composer) as elsewhere. The
+        // simulator drops the first key it is sent after the launch, so one
+        // ⌃⌘S goes first and whatever it did is undone.
+        app.buttons["sidebar-overview"].tap()
+        app.typeKey("s", modifierFlags: [.command, .control])
+        if !sidebarRow.waitForExistence(timeout: 2) { show.tap() }
+        XCTAssertTrue(sidebarRow.waitForExistence(timeout: 3), app.debugDescription)
+        for (page, typing) in [("sidebar-overview", false), ("sidebar-agent", false), ("sidebar-agent", true)] {
+            app.buttons[page].tap()
+            if typing { app.descendants(matching: .any)["ledger-agent-input"].firstMatch.tap() }
+            app.typeKey("s", modifierFlags: [.command, .control])
+            XCTAssertTrue(sidebarRow.waitForNonExistence(timeout: 3), "⌃⌘S did not fold the sidebar on \(page)")
+            app.typeKey("s", modifierFlags: [.command, .control])
+            XCTAssertTrue(sidebarRow.waitForExistence(timeout: 3), "⌃⌘S did not bring the sidebar back on \(page)")
+        }
         #else
         throw XCTSkip("Uses isolated simulator ledger")
         #endif

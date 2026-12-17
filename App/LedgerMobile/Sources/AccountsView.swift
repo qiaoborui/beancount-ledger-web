@@ -43,9 +43,37 @@ struct AccountsView: View {
     @State private var trendRange: NetWorthTrendRange = .all
     @State private var showingReconciliationView = false
     @State private var showingAddAccount = false
+
+    /// The actions menu, in the Mac window's toolbar.
+    private var macActions: [LedgerMacToolbarButton] {
+        let add = $showingAddAccount
+        let reconcile = $showingReconciliationView
+        return [LedgerMacToolbarButton(id: "accounts-more", symbol: "ellipsis.circle", label: String(localized: "账户操作"),
+                                       menu: {
+                                           [UIAction(title: String(localized: "新建账户")) { _ in add.wrappedValue = true },
+                                            UIAction(title: String(localized: "账户对账")) { _ in reconcile.wrappedValue = true }]
+                                       })]
+    }
     @State private var selectedAccountForReconciliation: AccountBalanceRow? = nil
     @ObservedObject private var groupExpansion = AccountGroupExpansion.shared
+    /// The page's own width, which decides between the pushed list and the
+    /// list beside the selected account (`splits`).
+    @State private var pageWidth: CGFloat = 0
+    /// The account shown beside the list; nil shows the net-worth overview.
+    @State private var selectedAccount: AccountSelection?
     var isRoot = true
+
+    private struct AccountSelection: Hashable {
+        let account: String
+        let currency: String
+    }
+
+    /// An iPad or a Mac window wide enough for the list beside the selected
+    /// account's detail, the way Mail and Finder read; narrower, the list
+    /// pushes the detail as on an iPhone.
+    private var splits: Bool {
+        LedgerWideLayout.splitsAccounts(width: pageWidth, isPhone: LedgerWideLayout.isPhone)
+    }
 
     /// Outer margin of a group card, and the inner padding of its content.
     private static let cardMargin: CGFloat = 16
@@ -91,67 +119,95 @@ struct AccountsView: View {
         let allSections = self.allSections
         let sections = allSections.filter { selectedFilter.matches(section: $0) }
         let totals = self.totals(in: allSections)
+        VStack(spacing: 0) {
+            if splits {
+                HStack(spacing: 0) {
+                    accountList(history: history, allSections: allSections, sections: sections, totals: totals,
+                                sidebar: true)
+                        .frame(width: LedgerWideLayout.accountListWidth(pageWidth: pageWidth))
+                    BalancedPalette.rule.frame(width: 1)
+                        .ignoresSafeArea(edges: .bottom)
+                    splitDetail(history: history, allSections: allSections, totals: totals)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            } else {
+                accountList(history: history, allSections: allSections, sections: sections, totals: totals,
+                            sidebar: false)
+                    .ledgerReadableWidth()
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+        // The split page measures and lays out its own width, so the chrome
+        // adds no readable column; the pushed list takes one above.
+        .terminalPageChrome(String(localized: "账户"), isRoot: isRoot, showsTimeRange: true, actions: AnyView(
+            Menu {
+                Button("新建账户") { showingAddAccount = true }
+                    .accessibilityIdentifier("accounts-add-button")
+                Button("账户对账") { showingReconciliationView = true }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 16)).foregroundStyle(BalancedPalette.ink).frame(width: 44, height: 44)
+            }.accessibilityLabel("账户操作")
+        ), readableWidth: nil, macActions: macActions)
+        // Beside the list an account opened from elsewhere (a link, 账本助手)
+        // is selected there instead of pushed over the split.
+        .navigationDestination(item: splits ? Binding<LedgerExternalAccount?>.constant(nil) : $session.externalAccount) { account in
+            AccountDetailView(account: account.account, currency: account.currency)
+        }
+        .onChange(of: session.externalAccount, initial: true) { _, target in selectExternal(target) }
+        .onChange(of: splits) { _, _ in selectExternal(session.externalAccount) }
+        .sheet(isPresented: $showingAddAccount) { AddAccountView().ledgerPrivacyProtectedSheet() }
+        .sheet(isPresented: $showingReconciliationView) { NavigationStack { ReconciliationView() } }
+        .sheet(item: $selectedAccountForReconciliation) { row in
+            SingleAccountReconciliationSheet(account: row.account, label: row.label, currency: row.nativeCurrency)
+        }
+    }
+
+    private func selectExternal(_ target: LedgerExternalAccount?) {
+        guard splits, let target else { return }
+        selectedAccount = AccountSelection(account: target.account, currency: target.currency)
+        session.externalAccount = nil
+    }
+
+    /// The account list: the whole page when narrow, the leading pane beside
+    /// the detail when `sidebar`. There the net-worth figure and its chart
+    /// move to the detail pane (the overview), and the list opens with one
+    /// row that selects that overview.
+    private func accountList(history: [LedgerNetWorthPoint], allSections: [AccountBalanceSection],
+                             sections: [AccountBalanceSection], totals: BalanceSheetTotals,
+                             sidebar: Bool) -> some View {
         List {
             if let error = session.errorMessage {
                 Section { StatusBanner(message: error, onDismiss: session.dismissError) }
             }
-            Section {
-                netWorthHeader(totals)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 12, trailing: 12))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                if history.count >= 2 {
-                    AccountsNetWorthChart(points: trendRange.series(history), currency: valuationCurrency,
-                                          amountsVisible: session.amountsVisible)
-                        .frame(height: 168)
-                        .frame(maxWidth: .infinity)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12))
-                        .listRowSeparator(.hidden)
+            if sidebar {
+                Section {
+                    overviewRow(totals, accountCount: allSections.reduce(0) { $0 + $1.rows.count })
+                }
+            } else {
+                Section {
+                    netWorthHeader(totals)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 12, trailing: 12))
                         .listRowBackground(Color.clear)
-                    trendRangePicker
-                        .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 0, trailing: 16))
                         .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
+                    if history.count >= 2 {
+                        AccountsNetWorthChart(points: trendRange.series(history), currency: valuationCurrency,
+                                              amountsVisible: session.amountsVisible)
+                            .frame(height: 168)
+                            .frame(maxWidth: .infinity)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                        trendRangePicker
+                            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 0, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                    }
                 }
             }
 
             Section {
-                let filterBar = HStack(spacing: 22) {
-                    ForEach(AccountFilterCategory.allCases) { filter in
-                        let count = filter == .all
-                            ? allSections.reduce(0) { $0 + $1.rows.count }
-                            : allSections.filter { filter.matches(section: $0) }.reduce(0) { $0 + $1.rows.count }
-                        Button {
-                            LedgerFeedback.selection()
-                            withLedgerAnimation(LedgerMotion.segment) {
-                                selectedFilter = filter
-                                // Picking one category means looking at its accounts:
-                                // open the groups it shows. 全部 leaves them as they are.
-                                if filter != .all {
-                                    groupExpansion.expand(allSections.filter { filter.matches(section: $0) }.map(\.id))
-                                }
-                            }
-                        } label: {
-                            VStack(spacing: 7) {
-                                HStack(spacing: 4) {
-                                    Text(filter.title).balancedFont(size: 13, weight: selectedFilter == filter ? .medium : .regular).lineLimit(1).fixedSize()
-                                    Text("\(count)").balancedFont(size: 11).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                                }
-                                .foregroundStyle(selectedFilter == filter ? BalancedPalette.ink : BalancedPalette.meta)
-                                Rectangle().fill(selectedFilter == filter ? BalancedPalette.ink : .clear).frame(height: 2)
-                            }
-                            .frame(minHeight: 44)
-                        }.buttonStyle(.plain)
-                        .accessibilityAddTraits(selectedFilter == filter ? .isSelected : [])
-                    }
-                }
-                // At accessibility text sizes the five filters no longer fit the width;
-                // scroll them instead of truncating every label to "…".
-                ViewThatFits(in: .horizontal) {
-                    filterBar.padding(.horizontal, 20)
-                    ScrollView(.horizontal, showsIndicators: false) { filterBar.padding(.horizontal, 20) }
-                }
-                .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: 0))
+                filterBar(allSections, sidebar: sidebar)
+                    .listRowInsets(EdgeInsets(top: sidebar ? 4 : 12, leading: 0, bottom: 0, trailing: 0))
             }
             .listRowBackground(Color.clear).listRowSeparator(.hidden)
 
@@ -160,7 +216,7 @@ struct AccountsView: View {
             // rounded surface, so every account keeps its native swipe actions.
             Section {
                 ForEach(sections) { section in
-                    groupCard(section, assets: totals.assets)
+                    groupCard(section, assets: totals.assets, sidebar: sidebar)
                 }
             }
             if sections.isEmpty {
@@ -175,24 +231,190 @@ struct AccountsView: View {
         .listSectionSpacing(0)
         .tint(BalancedPalette.ink)
         .accessibilityIdentifier("accounts-list")
-        .terminalPageChrome(String(localized: "账户"), isRoot: isRoot, showsTimeRange: true, actions: AnyView(
-            Menu {
-                Button("新建账户") { showingAddAccount = true }
-                    .accessibilityIdentifier("accounts-add-button")
-                Button("账户对账") { showingReconciliationView = true }
-            } label: {
-                Image(systemName: "ellipsis").font(.system(size: 16)).foregroundStyle(BalancedPalette.ink).frame(width: 44, height: 44)
-            }.accessibilityLabel("账户操作")
-        ))
-        .navigationDestination(item: $session.externalAccount) { account in
-            AccountDetailView(account: account.account, currency: account.currency)
-        }
-        .sheet(isPresented: $showingAddAccount) { AddAccountView().ledgerPrivacyProtectedSheet() }
-        .sheet(isPresented: $showingReconciliationView) { NavigationStack { ReconciliationView() } }
-        .sheet(item: $selectedAccountForReconciliation) { row in
-            SingleAccountReconciliationSheet(account: row.account, label: row.label, currency: row.nativeCurrency)
-        }
         .refreshable { await session.refresh() }
+    }
+
+    private func filterBar(_ allSections: [AccountBalanceSection], sidebar: Bool) -> some View {
+        let filterBar = HStack(spacing: sidebar ? 16 : 22) {
+            ForEach(AccountFilterCategory.allCases) { filter in
+                let count = filter == .all
+                    ? allSections.reduce(0) { $0 + $1.rows.count }
+                    : allSections.filter { filter.matches(section: $0) }.reduce(0) { $0 + $1.rows.count }
+                Button {
+                    LedgerFeedback.selection()
+                    withLedgerAnimation(LedgerMotion.segment) {
+                        selectedFilter = filter
+                        // Picking one category means looking at its accounts:
+                        // open the groups it shows. 全部 leaves them as they are.
+                        if filter != .all {
+                            groupExpansion.expand(allSections.filter { filter.matches(section: $0) }.map(\.id))
+                        }
+                    }
+                } label: {
+                    VStack(spacing: 7) {
+                        HStack(spacing: 4) {
+                            Text(filter.title).balancedFont(size: 13, weight: selectedFilter == filter ? .medium : .regular).lineLimit(1).fixedSize()
+                            Text("\(count)").balancedFont(size: 11).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                        }
+                        .foregroundStyle(selectedFilter == filter ? BalancedPalette.ink : BalancedPalette.meta)
+                        Rectangle().fill(selectedFilter == filter ? BalancedPalette.ink : .clear).frame(height: 2)
+                    }
+                    .frame(minHeight: 44)
+                }.buttonStyle(.plain)
+                .accessibilityAddTraits(selectedFilter == filter ? .isSelected : [])
+            }
+        }
+        // At accessibility text sizes (or in the narrow list beside the
+        // detail) the five filters may not fit the width; scroll them
+        // instead of truncating every label to "…".
+        return ViewThatFits(in: .horizontal) {
+            filterBar.padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) { filterBar.padding(.horizontal, 20) }
+        }
+    }
+
+    // MARK: Split (iPad and Mac)
+
+    private var netWorthTitle: String {
+        session.accountPeriodBalancesAvailable && (session.ledger?.periodAccountBalancesAvailable ?? false)
+            ? String(localized: "期末净资产") : String(localized: "当前净资产")
+    }
+
+    /// The list's first row beside the detail: net worth, selecting the
+    /// overview (trend and groups) in the detail pane.
+    private func overviewRow(_ totals: BalanceSheetTotals, accountCount: Int) -> some View {
+        let selected = selectedAccount == nil
+        return Button {
+            withLedgerAnimation(LedgerMotion.selection) { selectedAccount = nil }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.line.uptrend.xyaxis")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(BalancedPalette.ink)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(BalancedPalette.well))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(netWorthTitle).balancedFont(size: 16, weight: .text).foregroundStyle(BalancedPalette.ink)
+                        .lineLimit(1)
+                    Text("\(accountCount) 个账户").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(session.amountsVisible ? MoneyText.format(minorUnits: totals.netWorth, currency: valuationCurrency) : "••••••")
+                    .balancedFont(size: 16, weight: .medium)
+                    .monospacedDigit()
+                    .foregroundStyle(BalancedPalette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityLabel(session.amountsVisible
+                        ? MoneyText.format(minorUnits: totals.netWorth, currency: valuationCurrency)
+                        : String(localized: "金额已隐藏"))
+            }
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+        .listRowBackground(selectionBackground(selected))
+        .listRowSeparator(.hidden)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("accounts-overview-row")
+    }
+
+    @ViewBuilder
+    private func splitDetail(history: [LedgerNetWorthPoint], allSections: [AccountBalanceSection],
+                             totals: BalanceSheetTotals) -> some View {
+        if let selectedAccount {
+            AccountDetailView(account: selectedAccount.account, currency: selectedAccount.currency, embedded: true)
+                .id(selectedAccount)
+        } else {
+            overviewPane(history: history, allSections: allSections, totals: totals)
+        }
+    }
+
+    /// The detail pane with no account selected: net worth with its trend
+    /// at full width, then every group with its share of assets. A group
+    /// opens itself in the list.
+    private func overviewPane(history: [LedgerNetWorthPoint], allSections: [AccountBalanceSection],
+                              totals: BalanceSheetTotals) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                netWorthHeader(totals)
+                if history.count >= 2 {
+                    AccountsNetWorthChart(points: trendRange.series(history), currency: valuationCurrency,
+                                          amountsVisible: session.amountsVisible)
+                        .frame(height: 260)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 16)
+                    trendRangePicker
+                        .frame(maxWidth: 480)
+                        .padding(.top, 12)
+                }
+                groupSummary(allSections, assets: totals.assets)
+                    .padding(.top, 32)
+            }
+            .padding(.horizontal, 32)
+            .padding(.top, 16)
+            .padding(.bottom, 32)
+            .frame(maxWidth: LedgerLayout.regularContentWidth - 160, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .background(BalancedPalette.page)
+        .refreshable { await session.refresh() }
+    }
+
+    private func groupSummary(_ allSections: [AccountBalanceSection], assets: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("账户分组").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Spacer(minLength: 8)
+                Text("占资产").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+            }
+            .padding(.bottom, 10)
+            .accessibilityAddTraits(.isHeader)
+            BalancedPalette.rule.frame(height: 1)
+            ForEach(allSections) { section in
+                let total = groupTotal(section)
+                Button {
+                    withLedgerAnimation(LedgerMotion.disclose) {
+                        selectedFilter = .all
+                        groupExpansion.expand([section.id])
+                    }
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 16) {
+                        Text(section.title).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("\(section.rows.count) 个账户").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                            .lineLimit(1)
+                        Text(session.amountsVisible ? MoneyText.format(minorUnits: total, currency: valuationCurrency) : "••••••")
+                            .balancedFont(size: 15, weight: .medium).monospacedDigit().foregroundStyle(BalancedPalette.ink)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .frame(width: 160, alignment: .trailing)
+                        Text(groupShareText(total, assets: assets))
+                            .balancedFont(size: 13).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                            .frame(width: 64, alignment: .trailing)
+                    }
+                    .padding(.vertical, 12)
+                    .frame(minHeight: 44)
+                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(Text("在列表中展开"))
+            }
+        }
+    }
+
+    /// A group's share of assets, masked with the amounts; a dash for a
+    /// group that holds none (debts) or when there are no assets.
+    private func groupShareText(_ total: Int, assets: Int) -> String {
+        guard session.amountsVisible else { return "—" }
+        guard total > 0, assets > 0 else { return "—" }
+        return String(format: "%.1f%%", Double(total) / Double(assets) * 100)
     }
 
     // MARK: Net worth
@@ -271,16 +493,67 @@ struct AccountsView: View {
 
     /// A group card: the header row, then, once expanded, one List row per
     /// account. Collapsed, the header is the whole card, so it rounds both ends.
+    /// Beside the detail (`sidebar`) the groups are plain headed runs of rows
+    /// on the page, with the selected account on a `sunken` ground, as a
+    /// source list reads.
     @ViewBuilder
-    private func groupCard(_ section: AccountBalanceSection, assets: Int) -> some View {
+    private func groupCard(_ section: AccountBalanceSection, assets: Int, sidebar: Bool = false) -> some View {
         let expanded = groupExpansion.isExpanded(section.id)
-        groupHeader(section, assets: assets, expanded: expanded)
-            .listRowInsets(EdgeInsets(top: Self.cardGap, leading: Self.cardMargin + Self.cardPadding,
-                                      bottom: 0, trailing: Self.cardMargin + Self.cardPadding))
-            .listRowBackground(cardBackground(top: true, bottom: !expanded, topGap: Self.cardGap))
+        if sidebar {
+            groupHeader(section, assets: assets, expanded: expanded, compact: true)
+                .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 0, trailing: 20))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            if expanded {
+                sidebarAccountRows(section)
+            }
+        } else {
+            groupHeader(section, assets: assets, expanded: expanded)
+                .listRowInsets(EdgeInsets(top: Self.cardGap, leading: Self.cardMargin + Self.cardPadding,
+                                          bottom: 0, trailing: Self.cardMargin + Self.cardPadding))
+                .listRowBackground(cardBackground(top: true, bottom: !expanded, topGap: Self.cardGap))
+                .listRowSeparator(.hidden)
+            if expanded {
+                accountRows(section)
+            }
+        }
+    }
+
+    /// The selected row's ground in the list beside the detail.
+    private func selectionBackground(_ selected: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(selected ? BalancedPalette.sunken : Color.clear)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 1)
+    }
+
+    @ViewBuilder
+    private func sidebarAccountRows(_ section: AccountBalanceSection) -> some View {
+        ForEach(section.rows, id: \.id) { row in
+            let selection = AccountSelection(account: row.account, currency: row.nativeCurrency)
+            let selected = selectedAccount == selection
+            Button {
+                withLedgerAnimation(LedgerMotion.selection) { selectedAccount = selection }
+            } label: {
+                AccountRowView(row: row)
+                    .frame(minHeight: 52)
+            }
+            .buttonStyle(.plain)
+            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+            .listRowBackground(selectionBackground(selected))
             .listRowSeparator(.hidden)
-        if expanded {
-            accountRows(section)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("account-link-" + row.account + "-" + row.nativeCurrency)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button { selectedAccountForReconciliation = row } label: {
+                    Label("校对余额", systemImage: "checkmark.seal")
+                }.tint(BalancedPalette.ink)
+            }
+            .contextMenu {
+                Button { selectedAccountForReconciliation = row } label: {
+                    Label("校对余额 (对账)", systemImage: "checkmark.seal")
+                }
+            }
         }
     }
 
@@ -318,29 +591,31 @@ struct AccountsView: View {
         }
     }
 
-    private func groupHeader(_ section: AccountBalanceSection, assets: Int, expanded: Bool) -> some View {
+    private func groupHeader(_ section: AccountBalanceSection, assets: Int, expanded: Bool,
+                             compact: Bool = false) -> some View {
         let total = groupTotal(section)
         let share = assetShareText(total, assets: assets)
         return Button {
             withLedgerAnimation(LedgerMotion.disclose) { groupExpansion.toggle(section.id) }
         } label: {
-            groupHeaderLabel(section, total: total, share: share, expanded: expanded)
+            groupHeaderLabel(section, total: total, share: share, expanded: expanded, compact: compact)
         }
         .buttonStyle(.plain)
         .accessibilityValue(expanded ? Text("已展开") : Text("已收起"))
         .accessibilityIdentifier("account-group-\(section.id)")
     }
 
-    private func groupHeaderLabel(_ section: AccountBalanceSection, total: Int, share: String?, expanded: Bool) -> some View {
+    private func groupHeaderLabel(_ section: AccountBalanceSection, total: Int, share: String?, expanded: Bool,
+                                  compact: Bool = false) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Text(section.title)
-                .balancedFont(size: 17, weight: .medium)
+                .balancedFont(size: compact ? 15 : 17, weight: .medium)
                 .foregroundStyle(BalancedPalette.ink)
                 .lineLimit(1)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(session.amountsVisible ? MoneyText.format(minorUnits: total, currency: valuationCurrency) : "••••••")
-                    .balancedFont(size: 17, weight: .medium)
+                    .balancedFont(size: compact ? 15 : 17, weight: .medium)
                     .monospacedDigit()
                     .foregroundStyle(BalancedPalette.ink)
                     .lineLimit(1)
@@ -359,7 +634,7 @@ struct AccountsView: View {
                 .rotationEffect(.degrees(expanded ? 90 : 0))
                 .accessibilityHidden(true)
         }
-        .frame(minHeight: 56)
+        .frame(minHeight: compact ? 48 : 56)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -594,6 +869,16 @@ struct AccountDetailView: View {
     @EnvironmentObject private var session: LedgerSession
     let account: String
     let currency: String
+    /// Shown beside 账户's list on a wide iPad or Mac window: the page draws
+    /// no bar of its own (账户's bar stays), and 校对 sits in the balance card.
+    var embedded = false
+    /// The detail's own width, read only when `embedded`.
+    @State private var paneWidth: CGFloat = 0
+
+    /// Beside the list and wide enough: the balance card beside the trend.
+    private var sideBySide: Bool {
+        embedded && LedgerWideLayout.accountDetailSideBySide(paneWidth: paneWidth, isPhone: LedgerWideLayout.isPhone)
+    }
 
     @State private var detail: LedgerAccountDetail?
     @State private var errorMessage: String?
@@ -686,12 +971,8 @@ struct AccountDetailView: View {
         }
         .environment(\.ledgerChartRevealMemory, chartReveals)
         .background(BalancedPalette.page)
-        .terminalPageChrome(detail?.label ?? String(localized: "账户详情"), compactTitle: String(localized: "账户详情"), isRoot: false, showsTimeRange: true, actions: AnyView(
-            Button { showingReconcileSheet = true } label: {
-                Image(systemName: "checkmark.seal").font(.system(size: 16))
-                    .foregroundStyle(BalancedPalette.ink).frame(width: 44, height: 44)
-            }.accessibilityLabel("校对余额")
-        ))
+        .modifier(AccountDetailChrome(embedded: embedded, title: detail?.label ?? String(localized: "账户详情"),
+                                      onReconcile: { showingReconcileSheet = true }))
         .sheet(isPresented: $showingReconcileSheet, onDismiss: {
             reloadToken += 1
         }) {
@@ -747,37 +1028,26 @@ struct AccountDetailView: View {
         let visibleRows: [LedgerAccountDetailRow] = session.isLocal && !accumulatedRows.isEmpty ? accumulatedRows : detail.rows
         return ScrollView {
             LazyVStack(spacing: LedgerSpacing.md) {
-                AccountDetailHero(
-                    detail: detail,
-                    range: displayedRange,
-                    onReconcile: { showingReconcileSheet = true }
-                )
-
-                if let errorMessage {
-                    StatusBanner(message: errorMessage) {
-                        self.errorMessage = nil
+                if sideBySide {
+                    HStack(alignment: .top, spacing: LedgerSpacing.lg) {
+                        AccountDetailHero(
+                            detail: detail,
+                            range: displayedRange,
+                            onReconcile: { showingReconcileSheet = true }
+                        )
+                        .frame(width: 320)
+                        VStack(spacing: LedgerSpacing.md) { trendBlock(detail) }
+                            .frame(maxWidth: .infinity)
                     }
-                    if session.isLocal {
-                        Button("重试账户流水") { reloadToken += 1 }
-                            .accessibilityIdentifier("account-history-retry")
-                    }
-                }
-
-                if session.isLocal {
-                    if let completeTrend, completedTrendRequest == trendKey {
-                        AccountBalanceTrendPanel(detail: completeTrend.detail, range: session.selectedRange,
-                            completePoints: completeTrend.points)
-                    } else if let trendError {
-                        Text("余额趋势读取失败：\(trendError)").foregroundStyle(.secondary)
-                        Button("重试余额趋势") { reloadToken += 1 }
-                    } else if trendLoading {
-                        ProgressView("正在读取完整余额趋势…")
-                    } else {
-                        Text("余额趋势需要重新读取。").foregroundStyle(.secondary)
-                        Button("重新读取余额趋势") { reloadToken += 1 }
-                    }
+                    errorBlock
                 } else {
-                    AccountBalanceTrendPanel(detail: detail, range: session.selectedRange)
+                    AccountDetailHero(
+                        detail: detail,
+                        range: displayedRange,
+                        onReconcile: { showingReconcileSheet = true }
+                    )
+                    errorBlock
+                    trendBlock(detail)
                 }
 
                 HStack(alignment: .firstTextBaseline) {
@@ -834,9 +1104,45 @@ struct AccountDetailView: View {
             .padding(.bottom, LedgerSpacing.xxl)
             .ledgerAdaptivePageWidth()
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+            if embedded { paneWidth = width }
+        }
         .refreshable {
             if session.isLocal { resetHistory(); reloadToken += 1 }
             else { await load(replacingContent: false) }
+        }
+    }
+
+    @ViewBuilder
+    private var errorBlock: some View {
+        if let errorMessage {
+            StatusBanner(message: errorMessage) {
+                self.errorMessage = nil
+            }
+            if session.isLocal {
+                Button("重试账户流水") { reloadToken += 1 }
+                    .accessibilityIdentifier("account-history-retry")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func trendBlock(_ detail: LedgerAccountDetail) -> some View {
+        if session.isLocal {
+            if let completeTrend, completedTrendRequest == trendKey {
+                AccountBalanceTrendPanel(detail: completeTrend.detail, range: session.selectedRange,
+                    completePoints: completeTrend.points)
+            } else if let trendError {
+                Text("余额趋势读取失败：\(trendError)").foregroundStyle(.secondary)
+                Button("重试余额趋势") { reloadToken += 1 }
+            } else if trendLoading {
+                ProgressView("正在读取完整余额趋势…")
+            } else {
+                Text("余额趋势需要重新读取。").foregroundStyle(.secondary)
+                Button("重新读取余额趋势") { reloadToken += 1 }
+            }
+        } else {
+            AccountBalanceTrendPanel(detail: detail, range: session.selectedRange)
         }
     }
 
@@ -962,6 +1268,29 @@ struct AccountDetailView: View {
             return
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+/// The account detail's bar when pushed; none beside 账户's list, whose bar
+/// already carries the period and the page's actions.
+private struct AccountDetailChrome: ViewModifier {
+    let embedded: Bool
+    let title: String
+    let onReconcile: () -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if embedded {
+            content
+        } else {
+            content.terminalPageChrome(title, compactTitle: String(localized: "账户详情"), isRoot: false,
+                                       showsTimeRange: true, actions: AnyView(
+                Button(action: onReconcile) {
+                    Image(systemName: "checkmark.seal").font(.system(size: 16))
+                        .foregroundStyle(BalancedPalette.ink).frame(width: 44, height: 44)
+                }.accessibilityLabel("校对余额")
+            ))
         }
     }
 }

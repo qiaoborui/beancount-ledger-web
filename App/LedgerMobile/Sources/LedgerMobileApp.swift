@@ -36,6 +36,9 @@ struct LedgerMobileApp: App {
         RemovedFeatureCredentials.purgeOnce()
         let session = LedgerSession.appSession()
         _session = StateObject(wrappedValue: session)
+        #if os(iOS)
+        LedgerSheetSession.current = session
+        #endif
         LocalLedgerBackgroundSyncService.shared.configure { [weak session] in
             let synced = await session?.performBackgroundLocalSync() ?? false
             #if os(iOS)
@@ -75,6 +78,10 @@ struct LedgerMobileApp: App {
                 // UI tests that capture the dark appearance: a simulator's
                 // own appearance cannot be relied on from the test runner.
                 .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--ui-test-dark") ? .dark : nil)
+                #if os(iOS)
+                // 文字与界面大小 (设置 › 显示, ⌘+ ⌘- ⌘0).
+                .ledgerTextSize()
+                #endif
                 .environmentObject(session)
                 .task {
                     session.startLocalAutomaticSyncServices()
@@ -162,7 +169,22 @@ struct LedgerMobileApp: App {
                 .onChange(of: session.isDemoMode, initial: true) { _, inDemo in
                     quickActions.installShortcutItems(inDemo: inDemo)
                 }
+                // A Mac's window draws no title over the pages' own bars.
+                .onAppear {
+                    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                        LedgerMacTitlebar.shared.hideTitle(in: scene)
+                    }
+                }
                 #endif
         }
+        #if os(iOS)
+        // 显示/隐藏边栏 (⌃⌘S), ⌘K, ⌘N, ⌘1…⌘9 and the rest in the menu bar
+        // and on an iPad's keyboard.
+        .commands {
+            LedgerSidebarCommands()
+            LedgerKeyboardCommands()
+            LedgerTextSizeCommands()
+        }
+        #endif
     }
 }

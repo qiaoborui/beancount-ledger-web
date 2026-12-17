@@ -1,3 +1,6 @@
+// Mac Catalyst's StoreKitTest has no Swift overlay (only the Objective-C
+// buyProduct(productIdentifier:)), so these run on iOS only.
+#if !targetEnvironment(macCatalyst)
 import StoreKit
 import StoreKitTest
 import XCTest
@@ -219,3 +222,4 @@ final class LedgerAssistantStoreKitTests: XCTestCase {
         XCTAssertLessThan(took, 3)
     }
 }
+#endif

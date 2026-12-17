@@ -267,11 +267,20 @@ extension frameworks. Rebuild LedgerCore after Go engine changes and
 BeancountRuntime after runtime changes (`make install-dev` and the other build
 scripts seed the slow frameworks from the main checkout's `server/.build`).
 
-The current embedded dependency slices support iOS arm64 and iOS Simulator
-arm64/x86_64; a Rust toolchain with those targets is needed only to rebuild the
-runtime. Mac Catalyst requires additional compatible slices and packaging work.
-Use the iOS or simulator destinations for this local build. `project.yml`
-retains historical Catalyst settings; local Catalyst support remains pending.
+The default dependency slices support iOS arm64 and iOS Simulator arm64/x86_64;
+a Rust toolchain with those targets is needed only to rebuild the runtime. For
+an arm64 Mac Catalyst build, add Catalyst slices first:
+
+```bash
+LEDGERCORE_MACCATALYST=1 bash scripts/build-swipterm-ios.sh  # LedgerCore + built-in Linux
+LEDGERCORE_MACCATALYST=1 bash scripts/build-beancount-ios.sh # Beancount runtime (aarch64-apple-ios-macabi)
+```
+
+then build with `-destination 'platform=macOS,variant=Mac Catalyst'` (signed:
+the keychain and app group entitlements need the team). SwiptermKit publishes
+no Catalyst slices; the first script re-marks its macOS objects as Catalyst
+ones (`scripts/retag-maccatalyst-objects.py`). The built-in Linux's JIT stays
+off unless `LEDGER_LINUX_JIT=1`, as on iOS; on a Mac it needs no debugger.
 
 ### Install a dev build on a phone
 

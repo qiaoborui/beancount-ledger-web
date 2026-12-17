@@ -33,6 +33,11 @@ enum LedgerLayout {
     static let transactionVerticalInset: CGFloat = 10
     static let sidebarWidth: CGFloat = 208
     static let regularContentWidth: CGFloat = 1120
+    /// The widest a reading page's text runs on an iPad or a Mac, so a name
+    /// and its amount stay within one glance (`ledgerReadableWidth`).
+    static let readableContentWidth: CGFloat = 760
+    /// From this content width the overview sets its sections in two columns.
+    static let twoColumnMinWidth: CGFloat = 960
     static let regularPagePadding: CGFloat = 24
     static let compactTabBarClearance: CGFloat = 24
 }
@@ -325,16 +330,20 @@ private struct LedgerNavigation: ViewModifier {
     let isRoot: Bool
     let showsTimeRange: Bool
     let showsSync: Bool
+    let readableWidth: CGFloat?
 
     func body(content: Content) -> some View {
-        content.terminalPageChrome(title, isRoot: isRoot, showsTimeRange: showsTimeRange, showsSync: showsSync)
+        content.terminalPageChrome(title, isRoot: isRoot, showsTimeRange: showsTimeRange, showsSync: showsSync,
+                                   readableWidth: readableWidth)
     }
 
 }
 
 extension View {
-    func ledgerNavigation(_ title: String, isRoot: Bool = true, showsTimeRange: Bool = false, showsSync: Bool = true) -> some View {
-        modifier(LedgerNavigation(title: title, isRoot: isRoot, showsTimeRange: showsTimeRange, showsSync: showsSync))
+    func ledgerNavigation(_ title: String, isRoot: Bool = true, showsTimeRange: Bool = false, showsSync: Bool = true,
+                          readableWidth: CGFloat? = LedgerLayout.readableContentWidth) -> some View {
+        modifier(LedgerNavigation(title: title, isRoot: isRoot, showsTimeRange: showsTimeRange, showsSync: showsSync,
+                                  readableWidth: readableWidth))
     }
 
     /// Reading surfaces use compact ruled lists in the shared terminal palette.
@@ -399,13 +408,148 @@ private struct LedgerAdaptivePageWidth: ViewModifier {
     }
 }
 
+private struct LedgerReadableContentWidthKey: EnvironmentKey {
+    static let defaultValue: CGFloat? = nil
+}
+
+extension EnvironmentValues {
+    /// The width a page's content runs at under `ledgerReadableWidth`, on an
+    /// iPad or a Mac; nil on an iPhone and outside such a page.
+    var ledgerReadableContentWidth: CGFloat? {
+        get { self[LedgerReadableContentWidthKey.self] }
+        set { self[LedgerReadableContentWidthKey.self] = newValue }
+    }
+}
+
+/// Centres a page's content in a column at most `maxWidth` wide on an iPad
+/// or a Mac, without narrowing the page itself: the spare width becomes
+/// horizontal safe area, so a List's row grounds, separators and swipe
+/// actions and a ScrollView's indicators still reach the window's edges
+/// while the rows' text and amounts sit within the column. An iPhone (any
+/// orientation) and a page narrower than `maxWidth` are left as they were.
+/// The width is read from the modified view's own frame, which the safe
+/// area padding does not change, so the margin never feeds back into it.
+private struct LedgerReadableWidth: ViewModifier {
+    let maxWidth: CGFloat?
+    @State private var width: CGFloat = 0
+
+    private var applies: Bool { maxWidth != nil && UIDevice.current.userInterfaceIdiom != .phone }
+
+    private var margin: CGFloat {
+        guard applies, let maxWidth, width > maxWidth else { return 0 }
+        return ((width - maxWidth) / 2).rounded(.down)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.ledgerReadableContentWidth, applies && width > 0 ? width - margin * 2 : nil)
+            .safeAreaPadding(.horizontal, margin)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
 extension View {
     func ledgerAdaptivePageWidth() -> some View {
         modifier(LedgerAdaptivePageWidth())
     }
 
-    func ledgerPrivacyProtectedSheet() -> some View {
-        modifier(LedgerPrivacyProtectedSheet())
+    /// See `LedgerReadableWidth`. Page chrome applies it to every reading
+    /// page; nil leaves the page full width.
+    func ledgerReadableWidth(_ maxWidth: CGFloat? = LedgerLayout.readableContentWidth) -> some View {
+        modifier(LedgerReadableWidth(maxWidth: maxWidth))
+    }
+
+    /// Also hands the sheet the app's session: on a Mac (Catalyst, macOS 27)
+    /// a sheet presented from the shell came up without the environment
+    /// object and crashed on first read.
+    @ViewBuilder func ledgerPrivacyProtectedSheet() -> some View {
+        if let session = LedgerSheetSession.current {
+            modifier(LedgerPrivacyProtectedSheet()).environmentObject(session)
+        } else {
+            modifier(LedgerPrivacyProtectedSheet())
+        }
+    }
+}
+
+/// The app's session, for sheets (`ledgerPrivacyProtectedSheet`). Set once at
+/// launch on the main thread.
+@MainActor
+enum LedgerSheetSession {
+    static weak var current: LedgerSession?
+}
+
+/// A plain List section whose heading is a row on a Mac, so it scrolls away
+/// with its rows instead of pinning. Mac Catalyst drew the top scroll edge
+/// effect down to the lowest section header on screen, not only under a
+/// pinned one, and on a tall window that washed out every row above it
+/// (流水's first days under a white haze). iPhone and iPad keep the pinned
+/// header. List row modifiers on the section reach the heading row too.
+struct LedgerScrollingSection<Content: View, Header: View>: View {
+    private let content: Content
+    private let header: Header
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.content = content()
+        self.header = header()
+    }
+
+    var body: some View {
+        #if targetEnvironment(macCatalyst)
+        Section {
+            header
+                .textCase(nil)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .listRowSeparator(.hidden)
+                .accessibilityAddTraits(.isHeader)
+            content
+        }
+        #else
+        Section {
+            content
+        } header: {
+            header
+        }
+        #endif
+    }
+}
+
+extension LedgerWideLayout {
+    /// The device is an iPhone: every wide layout stays off there, whatever
+    /// the width (see `LedgerWideLayout`).
+    @MainActor static var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+}
+
+/// Two columns of report sections side by side once the readable column is
+/// at least `LedgerWideLayout.twoColumnMinWidth` wide (an iPad or a Mac),
+/// otherwise the leading content above the trailing content, exactly as a
+/// single column would stack them. The columns align at the top and keep
+/// their own heights, so neither stretches to meet the other.
+struct LedgerWideColumns<Leading: View, Trailing: View>: View {
+    @Environment(\.ledgerReadableContentWidth) private var contentWidth
+    var spacing: CGFloat = 32
+    private let leading: Leading
+    private let trailing: Trailing
+
+    init(spacing: CGFloat = 32, @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing) {
+        self.spacing = spacing
+        self.leading = leading()
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        if LedgerWideLayout.columns(contentWidth: contentWidth, isPhone: LedgerWideLayout.isPhone) == 2 {
+            HStack(alignment: .top, spacing: spacing) {
+                VStack(alignment: .leading, spacing: 0) { leading }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 0) { trailing }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                leading
+                trailing
+            }
+        }
     }
 }
 
@@ -423,6 +567,8 @@ private struct LedgerPrivacyProtectedSheet: ViewModifier {
                     .zIndex(1)
             }
         }
+        // Esc closes the sheet from a Mac's or an iPad's keyboard.
+        .ledgerEscapeClosesSheet()
     }
 }
 

@@ -293,6 +293,8 @@ final class TabsControl: UISegmentedControl {
     /// A `UIUpdateLink` on iOS 18 and later, a `CADisplayLink` before.
     private lazy var link: AnyObject = {
         let rate = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        // Mac Catalyst has no UIUpdateLink; it keeps the CADisplayLink.
+        #if !targetEnvironment(macCatalyst)
         if #available(iOS 18.0, *) {
             let link = UIUpdateLink(view: self)
             link.addAction(to: .afterCATransactionCommit) { [unowned self] _, _ in tick() }
@@ -300,6 +302,7 @@ final class TabsControl: UISegmentedControl {
             link.preferredFrameRateRange = rate
             return link
         }
+        #endif
         let link = CADisplayLink(target: TabsLinkTarget(self), selector: #selector(TabsLinkTarget.tick))
         link.preferredFrameRateRange = rate
         link.add(to: .main, forMode: .common)
@@ -307,9 +310,13 @@ final class TabsControl: UISegmentedControl {
     }()
 
     private func linkEnabled(_ enabled: Bool) {
+        #if !targetEnvironment(macCatalyst)
         if #available(iOS 18.0, *), let link = link as? UIUpdateLink {
             link.isEnabled = enabled
-        } else if let link = link as? CADisplayLink {
+            return
+        }
+        #endif
+        if let link = link as? CADisplayLink {
             link.isPaused = !enabled
         }
     }

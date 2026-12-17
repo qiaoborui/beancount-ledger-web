@@ -25,6 +25,33 @@ final class LedgerAgentAttachmentsTests: XCTestCase {
         XCTAssertNil(LedgerAgentAttachments.kind(of: "archive.zip"))
     }
 
+    #if os(iOS)
+    /// Files dragged onto 账本助手 are taken, a readable kind or not (the
+    /// other kinds are named in the notice); text from a page is not.
+    func testDropsTakeFilesNotText() {
+        let pdf = NSItemProvider(item: Data() as NSData, typeIdentifier: UTType.pdf.identifier)
+        XCTAssertTrue(LedgerAgentChatModel.isDroppableFile(pdf))
+        let sheet = NSItemProvider(item: Data() as NSData, typeIdentifier: "org.openxmlformats.spreadsheetml.sheet")
+        XCTAssertTrue(LedgerAgentChatModel.isDroppableFile(sheet))
+        let document = NSItemProvider(item: Data() as NSData, typeIdentifier: "org.openxmlformats.wordprocessingml.document")
+        document.suggestedName = "contract.docx"
+        XCTAssertTrue(LedgerAgentChatModel.isDroppableFile(document))
+        XCTAssertFalse(LedgerAgentChatModel.isDroppableFile(NSItemProvider(object: "some text" as NSString)))
+    }
+
+    /// A dropped file keeps its own name, or gets the extension its type
+    /// implies, so the attachment reads as the file it was.
+    func testDroppedFilesKeepTheirNames() {
+        XCTAssertEqual(LedgerAgentChatModel.droppedFileName(loaded: "Bill.PDF", suggested: nil, type: UTType.pdf.identifier),
+                       "Bill.PDF")
+        XCTAssertEqual(LedgerAgentChatModel.droppedFileName(loaded: "tmp123", suggested: "statement",
+                                                            type: UTType.commaSeparatedText.identifier),
+                       "statement.csv")
+        XCTAssertEqual(LedgerAgentChatModel.droppedFileName(loaded: "scan", suggested: " ", type: UTType.pdf.identifier),
+                       "scan.pdf")
+    }
+    #endif
+
     /// Pieces OCR returns on one visual line stay one line, left to right,
     /// so a statement table keeps its rows.
     func testRecognizedPiecesBecomeLines() {

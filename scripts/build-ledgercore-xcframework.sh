@@ -42,7 +42,8 @@ cd "${source_root}"
 go mod edit -go=1.26.0
 # scripts/build-swipterm-ios.sh: bind SwiptermKit's network stack into this
 # framework, so the App has one Go runtime. Its cgo links libvmm.a, which that
-# script extracts for the device and the arm64 simulator only.
+# script extracts for the device, the arm64 simulator and (with
+# LEDGERCORE_MACCATALYST=1) arm64 Mac Catalyst only.
 bind_targets="ios,iossimulator"
 bind_packages=(./mobilecore ./mobilegit ./mobileagent)
 if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
@@ -53,12 +54,21 @@ if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
     -require="$swiptermkit_require" \
     -replace=github.com/swipt-automation/SwiptermKit="${SWIPTERMKIT_ROOT}"
   bind_targets="ios/arm64,iossimulator/arm64"
+  if [[ "${LEDGERCORE_MACCATALYST:-}" == "1" ]]; then
+    # build-swipterm-ios.sh extracts a Mac Catalyst libvmm.a too, arm64 only.
+    bind_targets+=",maccatalyst/arm64"
+  fi
   bind_packages+=(github.com/swipt-automation/SwiptermKit/libswipterm)
   # gobind type-checks the packages for GOOS=ios with cgo on but without a C
   # compiler for it, and the network stack's VM binding is cgo only. Any iOS
   # clang does for type-checking; gomobile sets its own for the real build.
   export CGO_ENABLED=1
   export CC="$(xcrun --sdk iphoneos --find clang) -isysroot $(xcrun --sdk iphoneos --show-sdk-path) -arch arm64 -miphoneos-version-min=${IOS_MIN_VERSION}"
+fi
+# LEDGERCORE_MACCATALYST=1 adds a Mac Catalyst slice (scripts/build-beancount-ios.sh
+# adds the Beancount runtime's).
+if [[ "${LEDGERCORE_MACCATALYST:-}" == "1" && -z "${SWIPTERMKIT_ROOT:-}" ]]; then
+  bind_targets+=",maccatalyst"
 fi
 go mod edit \
   -require="golang.org/x/mobile@${GOMOBILE_VERSION}" \

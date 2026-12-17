@@ -29,10 +29,13 @@ struct SettingsView: View {
                 if session.agentIsTab {
                     launchPageRow
                 }
+                // A Mac window always has the sidebar, never the bottom tab bar.
+                #if !targetEnvironment(macCatalyst)
                 SettingsRow(icon: "dock.rectangle", title: String(localized: "底部标签栏"), value: compactTabSummary) {
                     compactTabConfigurationPresented = true
                 }
                 .accessibilityIdentifier("settings-compact-tabs")
+                #endif
                 SettingsRow(icon: "square.grid.2x2", title: String(localized: "首页模块"), value: String(localized: "已显示 \(session.overviewSections.count)/\(OverviewSection.allCases.count)")) {
                     overviewSectionsPresented = true
                 }
@@ -53,6 +56,18 @@ struct SettingsView: View {
                     Text("完全退出并重新打开应用后生效。小组件和分享扩展跟随系统语言。")
                         .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                }
+            }
+            // 文字与界面大小: on a Mac and an iPad (LedgerTextSizeCenter).
+            if LedgerTextSizeCenter.isOffered {
+                Section {
+                    LedgerTextSizePicker()
+                        .padding(.vertical, 8)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .listRowBackground(BalancedPalette.sunken)
+                } header: {
+                    TerminalSectionLabel(text: String(localized: "显示")).listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
             }
@@ -262,7 +277,10 @@ struct SettingsView: View {
         .listSectionSpacing(20)
         .contentMargins(.top, 12, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, 52)
-        .ledgerNavigation(String(localized: "设置"), isRoot: isRoot)
+        // On an iPad or a Mac: one centred column of grouped rows, the width
+        // of a Mac settings window, rather than rows stretched to the edges.
+        .ledgerNavigation(String(localized: "设置"), isRoot: isRoot,
+                          readableWidth: LedgerWideLayout.settingsContentWidth)
         .onAppear { reportSettings = LedgerReportSettings.load() }
         .sheet(isPresented: $overviewSectionsPresented) {
             OverviewSectionConfigurationView(initialEntries: session.overviewEntries) { entries in
@@ -605,6 +623,12 @@ struct OverviewSectionConfigurationView: View {
     @State private var entries: [OverviewEntry]
     /// Saved native artifacts, newest first, by id: what can be pinned.
     @State private var artifacts: [LedgerAgentArtifactRecord] = []
+    /// The List's reorder controls, everywhere but a Mac (OverviewReorderStack).
+    #if targetEnvironment(macCatalyst)
+    @State private var editMode: EditMode = .inactive
+    #else
+    @State private var editMode: EditMode = .active
+    #endif
 
     let onSave: ([OverviewEntry]) -> Void
 
@@ -625,33 +649,24 @@ struct OverviewSectionConfigurationView: View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(entries) { entry in
-                        HStack(spacing: 12) {
-                            label(entry)
-                            Spacer(minLength: 8)
-                            Button {
-                                guard entries.count > 1 else { return }
-                                entries.removeAll { $0 == entry }
-                            } label: {
-                                Image(systemName: "minus.circle.fill")
-                                    .font(.system(size: 17, weight: .medium))
-                                    .foregroundStyle(entries.count > 1 ? BalancedPalette.expense : BalancedPalette.meta)
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(entries.count <= 1)
-                            .accessibilityLabel("隐藏\(title(entry))")
-                            .accessibilityIdentifier("overview-section-remove-\(entry.rawValue)")
-                        }
-                        .frame(minHeight: 52)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                    #if targetEnvironment(macCatalyst)
+                    // A Mac's pointer never starts the List's reorder drag, so the
+                    // rows sit in one stack with grips of their own.
+                    OverviewReorderStack(entries: $entries) { entry in shownRow(entry) }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 8))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
+                    #else
+                    ForEach(entries) { entry in
+                        shownRow(entry)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                     }
                     .onMove { source, destination in
                         entries.move(fromOffsets: source, toOffset: destination)
                     }
+                    #endif
                 } header: {
                     TerminalSectionLabel(text: String(localized: "已显示 \(shownSections)/\(OverviewSection.allCases.count)"))
                         .listRowBackground(BalancedPalette.page)
@@ -701,7 +716,7 @@ struct OverviewSectionConfigurationView: View {
                 }
             }
             .accessibilityIdentifier("overview-section-list")
-            .environment(\.editMode, .constant(.active))
+            .environment(\.editMode, $editMode)
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
             .navigationTitle("自定义首页")
@@ -749,6 +764,29 @@ struct OverviewSectionConfigurationView: View {
         }
     }
 
+    /// A shown section: its label and the button that hides it.
+    private func shownRow(_ entry: OverviewEntry) -> some View {
+        HStack(spacing: 12) {
+            label(entry)
+            Spacer(minLength: 8)
+            Button {
+                guard entries.count > 1 else { return }
+                entries.removeAll { $0 == entry }
+            } label: {
+                Image(systemName: "minus.circle.fill")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(entries.count > 1 ? BalancedPalette.expense : BalancedPalette.meta)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(entries.count <= 1)
+            .accessibilityLabel("隐藏\(title(entry))")
+            .accessibilityIdentifier("overview-section-remove-\(entry.rawValue)")
+        }
+        .frame(minHeight: 52)
+    }
+
     private func label(_ entry: OverviewEntry) -> some View {
         HStack(spacing: 12) {
             Image(systemName: entry.section?.systemImage ?? "rectangle.stack")
@@ -761,6 +799,117 @@ struct OverviewSectionConfigurationView: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// 自定义首页's shown sections on a Mac. The List's reorder controls (edit
+/// mode and `onMove`) never start a drag under a pointer there, so the rows
+/// sit in one List row and each grip takes a plain drag instead: the dragged
+/// row follows the pointer and trades places with a neighbour once it is
+/// past half of it. 上移 / 下移 are in each row's context menu and its
+/// accessibility actions as well.
+private struct OverviewReorderStack<Row: View>: View {
+    @Binding var entries: [OverviewEntry]
+    @ViewBuilder let row: (OverviewEntry) -> Row
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dragged: OverviewEntry?
+    /// The dragged row's distance from its current slot.
+    @State private var offset: CGFloat = 0
+    /// How far the dragged row's slot has moved since the drag began.
+    @State private var slotShift: CGFloat = 0
+    @State private var heights: [OverviewEntry: CGFloat] = [:]
+
+    private static var fallbackHeight: CGFloat { 52 }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(entries) { entry in
+                let isDragged = dragged == entry
+                HStack(spacing: 4) {
+                    row(entry)
+                    grip(entry)
+                }
+                .background(isDragged ? BalancedPalette.sunken : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .offset(y: isDragged ? offset : 0)
+                .zIndex(isDragged ? 1 : 0)
+                // The dragged row's slot jumps with each trade while its offset
+                // takes the jump back, so it must not animate.
+                .transaction { if isDragged { $0.animation = nil } }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[entry] = $0 }
+                .contextMenu {
+                    Button("上移", systemImage: "arrow.up") { move(entry, by: -1) }
+                        .disabled(entries.first == entry)
+                    Button("下移", systemImage: "arrow.down") { move(entry, by: 1) }
+                        .disabled(entries.last == entry)
+                }
+                .accessibilityAction(named: Text("上移")) { move(entry, by: -1) }
+                .accessibilityAction(named: Text("下移")) { move(entry, by: 1) }
+            }
+        }
+    }
+
+    private func grip(_ entry: OverviewEntry) -> some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(BalancedPalette.meta)
+            .frame(width: 36, height: 44)
+            .contentShape(Rectangle())
+            // Global space: the grip itself moves as rows trade places.
+            .gesture(
+                DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                    .onChanged { value in drag(entry, translation: value.translation.height) }
+                    .onEnded { _ in endDrag() }
+            )
+            .accessibilityHidden(true)
+            .accessibilityIdentifier("overview-section-grip-\(entry.rawValue)")
+    }
+
+    private func height(_ entry: OverviewEntry) -> CGFloat {
+        heights[entry] ?? Self.fallbackHeight
+    }
+
+    private func drag(_ entry: OverviewEntry, translation: CGFloat) {
+        if dragged != entry {
+            dragged = entry
+            slotShift = 0
+        }
+        guard var index = entries.firstIndex(of: entry) else { return }
+        var distance = translation - slotShift
+        var reordered = entries
+        while distance > 0, index + 1 < reordered.count, distance > height(reordered[index + 1]) / 2 {
+            let step = height(reordered[index + 1])
+            reordered.swapAt(index, index + 1)
+            slotShift += step
+            distance -= step
+            index += 1
+        }
+        while distance < 0, index > 0, -distance > height(reordered[index - 1]) / 2 {
+            let step = height(reordered[index - 1])
+            reordered.swapAt(index, index - 1)
+            slotShift -= step
+            distance += step
+            index -= 1
+        }
+        if reordered != entries {
+            withAnimation(reduceMotion ? nil : LedgerMotion.segment) { entries = reordered }
+        }
+        offset = distance
+    }
+
+    private func endDrag() {
+        withAnimation(reduceMotion ? nil : LedgerMotion.segment) {
+            dragged = nil
+            offset = 0
+        }
+        slotShift = 0
+    }
+
+    private func move(_ entry: OverviewEntry, by step: Int) {
+        guard let index = entries.firstIndex(of: entry) else { return }
+        let target = index + step
+        guard entries.indices.contains(target) else { return }
+        withAnimation(reduceMotion ? nil : LedgerMotion.segment) { entries.swapAt(index, target) }
     }
 }
 
@@ -861,7 +1010,9 @@ private struct SettingsNavRow<Destination: View>: View {
     @ViewBuilder let destination: () -> Destination
 
     var body: some View {
-        NavigationLink { destination() } label: {
+        // The pages settings opens use the system bar without the page
+        // chrome's column, so they keep the same centred column here.
+        NavigationLink { destination().ledgerReadableWidth(LedgerWideLayout.settingsContentWidth) } label: {
             HStack(spacing: 12) {
                 if let icon { SettingsIcon(name: icon) }
                 Text(title).balancedFont(size: 16).foregroundStyle(BalancedPalette.ink)

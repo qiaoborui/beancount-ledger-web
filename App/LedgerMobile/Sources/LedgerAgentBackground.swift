@@ -105,7 +105,9 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
         holdGrace()
         startHeartbeat()
         let subtitle = concealsContent ? String(localized: "正在处理你的问题") : question
+        #if !targetEnvironment(macCatalyst)
         if #available(iOS 26.0, *), submitContinued(subtitle: subtitle) { return }
+        #endif
         startActivity()
     }
 
@@ -114,10 +116,12 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
         thawedAt = nil
         let detail = !concealsContent ? step.title
             : count == 0 ? String(localized: "正在准备") : String(localized: "正在处理（第 \(count) 步）")
+        #if !targetEnvironment(macCatalyst)
         if #available(iOS 26.0, *), let task = continued as? BGContinuedProcessingTask {
             task.updateTitle(String(localized: "账本助手正在处理"), subtitle: detail)
             advanceProgress(task, stepped: true)
         }
+        #endif
         updateActivity(.init(phase: .running, detail: detail, steps: count))
     }
 
@@ -130,6 +134,7 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
             interruptionCause = String(localized: "App 在后台的时间用完了")
         }
         let summary = Self.summary(ending, concealed: concealsContent, cause: interruptionCause)
+        #if !targetEnvironment(macCatalyst)
         if #available(iOS 26.0, *), let task = continued as? BGContinuedProcessingTask {
             task.updateTitle(summary.title, subtitle: summary.body)
             task.progress.completedUnitCount = task.progress.totalUnitCount
@@ -137,6 +142,7 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
             continued = nil
             continuedID = nil
         }
+        #endif
         if let phase = summary.phase {
             endActivity(.init(phase: phase, detail: summary.body, steps: steps), immediately: seen)
         } else {
@@ -234,9 +240,11 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
                     self.expire(String(localized: "App 在后台被系统暂停，连接断开了"))
                     return
                 }
+                #if !targetEnvironment(macCatalyst)
                 if #available(iOS 26.0, *), let task = self.continued as? BGContinuedProcessingTask {
                     self.advanceProgress(task, stepped: false)
                 }
+                #endif
             }
         }
     }
@@ -248,11 +256,15 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
         keepAlive.onRegained = nil
         keepAlive.stop()
         if let continuedID {
+            #if !targetEnvironment(macCatalyst)
             if #available(iOS 26.0, *), let task = continued as? BGContinuedProcessingTask {
                 task.setTaskCompleted(success: false)
             } else {
                 BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: continuedID)
             }
+            #else
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: continuedID)
+            #endif
         }
         continued = nil
         continuedID = nil
@@ -262,6 +274,7 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
         }
     }
 
+    #if !targetEnvironment(macCatalyst)
     // MARK: Continued processing (iOS 26)
 
     /// Asks for a continued task that starts now; false when the system
@@ -345,6 +358,7 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
     private final class TaskBox: @unchecked Sendable {
         var task: BGTask?
     }
+    #endif
 
     // MARK: Live Activity (fallback)
 

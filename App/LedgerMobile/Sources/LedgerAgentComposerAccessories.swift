@@ -195,7 +195,7 @@ final class LedgerVoiceClockLabel: UILabel {
     init(recorder: LedgerAgentVoiceRecorder, color: UIColor) {
         self.recorder = recorder
         super.init(frame: .zero)
-        let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: 14)
+        let size = LedgerTextSizeOverride.scaledValue(14, style: .body)
         font = .monospacedDigitSystemFont(ofSize: size, weight: .regular)
         textColor = color
         setContentHuggingPriority(.required, for: .horizontal)

@@ -736,6 +736,16 @@
         }
       }
     },
+    "%@ 在磁盘和 App 里都改过，App 暂不写入。请在“存储与同步”里选择保留哪一边。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ changed both on disk and in the app, so the app is not writing it. Choose which side to keep in Storage & Sync."
+          }
+        }
+      }
+    },
     "%@ 块不能写 query" : {
       "localizations" : {
         "en" : {
@@ -888,6 +898,16 @@
         }
       }
     },
+    "%@ 等 %lld 个文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and %2$lld files in all"
+          }
+        }
+      }
+    },
     "%@ 等 %lld 个调用" : {
       "localizations" : {
         "en" : {
@@ -914,6 +934,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ – %@ · %lld days · %@ daily avg"
+          }
+        }
+      }
+    },
+    "%@ 还在 iCloud 云盘里，尚未下载到本机。下载完成后会自动重新载入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is still in iCloud Drive and not on this Mac yet. The ledger reloads once it has downloaded."
           }
         }
       }
@@ -1282,6 +1312,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld holdings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld 个对话" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversation"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversations"
                 }
               }
             }
@@ -2892,6 +2944,16 @@
         }
       }
     },
+    "PDF、CSV、Excel 或图片，可以一次拖入多个" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF, CSV, Excel or images — drop several at once"
+          }
+        }
+      }
+    },
     "Rust 依赖" : {
       "localizations" : {
         "en" : {
@@ -3048,6 +3110,9 @@
           }
         }
       }
+    },
+    "myeditor://open?path={path}&line={line}" : {
+      "shouldTranslate" : false
     },
     "privacy-redacted" : {
       "localizations" : {
@@ -3339,6 +3404,16 @@
         }
       }
     },
+    "一次最多处理 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change at most %lld transactions at a time."
+          }
+        }
+      }
+    },
     "上一个版本" : {
       "localizations" : {
         "en" : {
@@ -3535,6 +3610,16 @@
         }
       }
     },
+    "上移" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Up"
+          }
+        }
+      }
+    },
     "上级科目" : {
       "localizations" : {
         "en" : {
@@ -3671,6 +3756,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You'll be asked before your next question"
+          }
+        }
+      }
+    },
+    "下移" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Down"
           }
         }
       }
@@ -3851,6 +3946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Same as the daily average"
+          }
+        }
+      }
+    },
+    "与磁盘文件夹一致" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In step with folder on disk"
           }
         }
       }
@@ -4165,6 +4270,16 @@
         }
       }
     },
+    "也可在菜单栏「显示」中用 ⌘+、⌘- 和 ⌘0 调整。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can also use ⌘+, ⌘- and ⌘0 in the View menu."
+          }
+        }
+      }
+    },
     "书籍读物" : {
       "localizations" : {
         "en" : {
@@ -4446,6 +4561,16 @@
       }
     },
     "交易、账户、标签与文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions, accounts, tags and files"
+          }
+        }
+      }
+    },
+    "交易、账户、标签和文件" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5311,6 +5436,16 @@
         }
       }
     },
+    "以及另外 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and %lld more"
+          }
+        }
+      }
+    },
     "以后再说" : {
       "localizations" : {
         "en" : {
@@ -5773,6 +5908,16 @@
         }
       }
     },
+    "使用空格或逗号分隔多个标签。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separate tags with spaces or commas."
+          }
+        }
+      }
+    },
     "使用空格或逗号分隔多个标签。选中的标签会加到这批流水上，用来做跨月的事件报表。" : {
       "localizations" : {
         "en" : {
@@ -6063,6 +6208,16 @@
         }
       }
     },
+    "保留 App 里的版本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the App’s Version"
+          }
+        }
+      }
+    },
     "保留原始分录、注释和元数据，直接追加交易" : {
       "localizations" : {
         "en" : {
@@ -6119,6 +6274,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "After keeping the draft, continue reviewing from Pending on the Import page. The original statement file is kept."
+          }
+        }
+      }
+    },
+    "保留账本和文件夹，停止同步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Ledger and Folder, Stop Syncing"
           }
         }
       }
@@ -6418,6 +6583,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stop syncing?"
+          }
+        }
+      }
+    },
+    "停止生成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Generating"
           }
         }
       }
@@ -6740,6 +6915,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select All"
+          }
+        }
+      }
+    },
+    "全选流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select All Transactions"
           }
         }
       }
@@ -7119,6 +7304,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A skill that is off is left out of the assistant's list each turn and cannot be used; the switch applies to this device only. Skills belong to the ledger and changes sync through Git. Built-in skills can be edited or deleted too: just tell the assistant."
+          }
+        }
+      }
+    },
+    "关联磁盘上的空文件夹…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link an Empty Folder on Disk…"
           }
         }
       }
@@ -7717,6 +7912,16 @@
         }
       }
     },
+    "写回 App 里的版本并校验" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the App’s Version and Validate"
+          }
+        }
+      }
+    },
     "写在账本 skills/ 里，随 Git 同步" : {
       "localizations" : {
         "en" : {
@@ -7733,6 +7938,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ABC debit card"
+          }
+        }
+      }
+    },
+    "冲突文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflicting files"
           }
         }
       }
@@ -8506,6 +8721,26 @@
         }
       }
     },
+    "删除 %lld 笔…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %lld…"
+          }
+        }
+      }
+    },
+    "删除 %lld 笔交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %lld Transactions"
+          }
+        }
+      }
+    },
     "删除 Key" : {
       "localizations" : {
         "en" : {
@@ -8522,6 +8757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete “%@”?"
+          }
+        }
+      }
+    },
+    "删除…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete…"
           }
         }
       }
@@ -8562,6 +8807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete Current Ledger"
+          }
+        }
+      }
+    },
+    "删除所选流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Selected Transactions"
           }
         }
       }
@@ -8622,6 +8877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete this artifact?"
+          }
+        }
+      }
+    },
+    "删除这个对话？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this conversation?"
           }
         }
       }
@@ -8756,6 +9021,26 @@
         }
       }
     },
+    "前往" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go"
+          }
+        }
+      }
+    },
+    "前往页面、执行操作或查找账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to a page, run an action or find an account"
+          }
+        }
+      }
+    },
     "前移" : {
       "localizations" : {
         "en" : {
@@ -8842,6 +9127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Crypto wallet"
+          }
+        }
+      }
+    },
+    "加标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Tags"
           }
         }
       }
@@ -9022,6 +9317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consulting"
+          }
+        }
+      }
+    },
+    "勾选要从这些交易上移除的标签。由 pushtag 带上的标签不在交易行里，不会被移除。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the tags to remove from these transactions. Tags applied by pushtag are not on the transaction line and stay."
           }
         }
       }
@@ -9370,6 +9675,16 @@
         }
       }
     },
+    "去标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Tags"
+          }
+        }
+      }
+    },
     "去系统设置打开，提醒才会出现。" : {
       "localizations" : {
         "en" : {
@@ -9497,6 +9812,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deselect All"
+          }
+        }
+      }
+    },
+    "取消关联文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlink Folder"
+          }
+        }
+      }
+    },
+    "取消关联这个文件夹？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlink This Folder?"
           }
         }
       }
@@ -9725,6 +10060,26 @@
         }
       }
     },
+    "只改变本 App；跟随系统时使用系统的“文字大小”。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes this app only. System uses the system's Text Size."
+          }
+        }
+      }
+    },
+    "只改每笔交易唯一的支出或收入分类；支出只能改成支出分类，收入只能改成收入分类。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes each transaction's single expense or income category. Expenses move only to expense categories, income only to income categories."
+          }
+        }
+      }
+    },
     "只放每次都用得上的规则；超过约 3 KB 时助手会把成块的细节挪进下面的记忆文件。" : {
       "localizations" : {
         "en" : {
@@ -9902,6 +10257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Available"
+          }
+        }
+      }
+    },
+    "可用 {path}、{line}、{column} 和 {url}。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use {path}, {line}, {column} and {url}."
           }
         }
       }
@@ -10245,6 +10610,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sync records are damaged. Reconfigure the repository connection; the local ledger is still available"
+          }
+        }
+      }
+    },
+    "同步账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync Ledger"
           }
         }
       }
@@ -10699,6 +11074,16 @@
         }
       }
     },
+    "命令面板…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command Palette…"
+          }
+        }
+      }
+    },
     "和助手说「以后都这样做」并讲清楚步骤，它会写成一份技能。" : {
       "localizations" : {
         "en" : {
@@ -10999,6 +11384,16 @@
         }
       }
     },
+    "在 Finder 中显示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
+          }
+        }
+      }
+    },
     "在 iCloud 云盘里新建或选一个文件夹，比如「账本助手」。之后聊天记录、记忆和产物会自动存一份到那里，删掉 App 也不会丢；重装后回到这里选同一个文件夹就能找回。别的设备选同一个文件夹，会合并成同一份记录。" : {
       "localizations" : {
         "en" : {
@@ -11046,6 +11441,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Just pick one below."
+          }
+        }
+      }
+    },
+    "在列表中展开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expands in the list"
           }
         }
       }
@@ -11106,6 +11511,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search the ledger for ${query}"
+          }
+        }
+      }
+    },
+    "在账本中搜索“%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the ledger for “%@”"
           }
         }
       }
@@ -11390,6 +11805,16 @@
         }
       }
     },
+    "备注、金额和账户保持不变。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes, amounts and accounts stay the same."
+          }
+        }
+      }
+    },
     "备用零钱库" : {
       "localizations" : {
         "en" : {
@@ -11406,6 +11831,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy"
+          }
+        }
+      }
+    },
+    "复制 %lld 笔为表格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy %lld as Table"
           }
         }
       }
@@ -11446,6 +11881,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy as Plain Text"
+          }
+        }
+      }
+    },
+    "复制为表格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy as Table"
           }
         }
       }
@@ -12160,6 +12605,16 @@
         }
       }
     },
+    "实际大小" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actual Size"
+          }
+        }
+      }
+    },
     "宠物主粮" : {
       "localizations" : {
         "en" : {
@@ -12501,6 +12956,16 @@
         }
       }
     },
+    "导入账单…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Statements…"
+          }
+        }
+      }
+    },
     "导入账单后，归档文件会显示在这里。" : {
       "localizations" : {
         "en" : {
@@ -12601,6 +13066,26 @@
         }
       }
     },
+    "将修改 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld transactions will change."
+          }
+        }
+      }
+    },
+    "将修改 %lld 笔，跳过 %lld 笔（转账、多分类或无需修改）。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld will change; %lld are skipped (transfers, several categories, or already set)."
+          }
+        }
+      }
+    },
     "将写入" : {
       "localizations" : {
         "en" : {
@@ -12627,6 +13112,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Will create"
+          }
+        }
+      }
+    },
+    "将删除 %lld 笔交易，作为一次修改写入并校验。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld transactions will be deleted, validated and saved as one change."
           }
         }
       }
@@ -12689,6 +13184,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add to"
+          }
+        }
+      }
+    },
+    "将添加到 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Will be added to %lld transactions."
           }
         }
       }
@@ -13074,6 +13579,16 @@
         }
       }
     },
+    "已与磁盘文件夹一致" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In step with folder on disk"
+          }
+        }
+      }
+    },
     "已为 %lld 笔交易添加标签" : {
       "localizations" : {
         "en" : {
@@ -13144,6 +13659,16 @@
         }
       }
     },
+    "已从磁盘重新载入：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reloaded from disk: %@"
+          }
+        }
+      }
+    },
     "已保存" : {
       "localizations" : {
         "en" : {
@@ -13210,6 +13735,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deactivated"
+          }
+        }
+      }
+    },
+    "已全部加载 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All %lld loaded"
           }
         }
       }
@@ -13302,6 +13837,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deleted artifact"
+          }
+        }
+      }
+    },
+    "已加载 %lld 笔，排序和全选只作用于已加载的流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld loaded. Sorting and Select All cover loaded transactions only"
           }
         }
       }
@@ -13434,6 +13979,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copied"
+          }
+        }
+      }
+    },
+    "已复制 %lld 笔流水，可粘贴到 Numbers 或 Excel。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied %lld transactions. Paste them into Numbers or Excel."
           }
         }
       }
@@ -14111,6 +14666,36 @@
         }
       }
     },
+    "已验证，并修改 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validated and changed %lld transactions."
+          }
+        }
+      }
+    },
+    "已验证，并修改 %lld 笔交易；%lld 笔不适用，未改动。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validated and changed %lld transactions; %lld did not apply and were left as they were."
+          }
+        }
+      }
+    },
+    "已验证，并删除 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validated and deleted %lld transactions."
+          }
+        }
+      }
+    },
     "币种" : {
       "localizations" : {
         "en" : {
@@ -14168,6 +14753,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Currency mix"
+          }
+        }
+      }
+    },
+    "市值" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Market value"
           }
         }
       }
@@ -14471,6 +15066,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "应用修改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply"
           }
         }
       }
@@ -15889,6 +16494,36 @@
         }
       }
     },
+    "所选交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected transactions"
+          }
+        }
+      }
+    },
+    "所选交易没有标签。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected transactions have no tags."
+          }
+        }
+      }
+    },
+    "所选交易缺少并发校验信息或正在保存，暂无法修改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected transactions are being saved or lack the information needed to change them safely."
+          }
+        }
+      }
+    },
     "所选交易缺少并发校验信息，暂无法添加标签。" : {
       "localizations" : {
         "en" : {
@@ -16175,6 +16810,16 @@
         }
       }
     },
+    "打开 Beancount 文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Beancount Folder"
+          }
+        }
+      }
+    },
     "打开事件与项目独立核算看板" : {
       "localizations" : {
         "en" : {
@@ -16202,6 +16847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens on the first ledger page in the tab bar"
+          }
+        }
+      }
+    },
+    "打开所选流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Selected Transaction"
           }
         }
       }
@@ -16242,6 +16897,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open menu"
+          }
+        }
+      }
+    },
+    "打开详情" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Details"
           }
         }
       }
@@ -16336,6 +17001,46 @@
         }
       }
     },
+    "批量修改只支持本机账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch edits work only with a ledger on this device"
+          }
+        }
+      }
+    },
+    "批量删除只支持本机账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch deletion works only with a ledger on this device"
+          }
+        }
+      }
+    },
+    "批量改分类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Category"
+          }
+        }
+      }
+    },
+    "批量改收款方" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Payee"
+          }
+        }
+      }
+    },
     "批量标签" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -16353,6 +17058,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tag in Bulk"
+          }
+        }
+      }
+    },
+    "批量移除标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Tags"
           }
         }
       }
@@ -16894,6 +17609,16 @@
         }
       }
     },
+    "拷贝所选流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Selected Transactions"
+          }
+        }
+      }
+    },
     "拷贝文字" : {
       "localizations" : {
         "en" : {
@@ -16910,6 +17635,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Holdings and returns"
+          }
+        }
+      }
+    },
+    "持仓分布" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allocation"
           }
         }
       }
@@ -17034,6 +17769,16 @@
         }
       }
     },
+    "按市值" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By market value"
+          }
+        }
+      }
+    },
     "按当前节奏约 %@" : {
       "localizations" : {
         "en" : {
@@ -17091,6 +17836,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "By account group · share of total assets"
+          }
+        }
+      }
+    },
+    "按账本里的最新内容，这些交易都不需要修改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the ledger's current version, none of these transactions need this change."
           }
         }
       }
@@ -17371,6 +18126,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search failed: "
+          }
+        }
+      }
+    },
+    "搜索对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search conversations"
           }
         }
       }
@@ -18135,6 +18900,16 @@
         }
       }
     },
+    "收款方" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payee"
+          }
+        }
+      }
+    },
     "收款账户" : {
       "localizations" : {
         "en" : {
@@ -18255,6 +19030,16 @@
         }
       }
     },
+    "改分类…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Category…"
+          }
+        }
+      }
+    },
     "改分类、补记漏记、删重复；校验通过就写入，可以撤销" : {
       "localizations" : {
         "en" : {
@@ -18301,6 +19086,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changed files"
+          }
+        }
+      }
+    },
+    "改收款方" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payee"
+          }
+        }
+      }
+    },
+    "改收款方…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Payee…"
           }
         }
       }
@@ -18371,6 +19176,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add to Home"
+          }
+        }
+      }
+    },
+    "放大" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom In"
           }
         }
       }
@@ -18486,6 +19301,16 @@
         }
       }
     },
+    "数量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quantity"
+          }
+        }
+      }
+    },
     "整个系统（/）" : {
       "localizations" : {
         "en" : {
@@ -18596,6 +19421,36 @@
         }
       }
     },
+    "文件夹就是账本，可同时用 VS Code 等编辑器修改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder is the ledger; edit it in VS Code or any editor too"
+          }
+        }
+      }
+    },
+    "文件夹是账本的来源。外部编辑器保存后自动校验并重新载入，校验不通过时账本保持上一版；App 里的修改会写回对应文件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder is the ledger’s source of truth. An external save is validated and reloaded on its own; if it does not validate, the ledger stays on its previous version. Changes made in the app are written back to their files."
+          }
+        }
+      }
+    },
+    "文件夹里的文件保持原状，账本改为只存在本机。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder’s files stay as they are, and the ledger is kept on this device only."
+          }
+        }
+      }
+    },
     "文件数量超过限制" : {
       "localizations" : {
         "en" : {
@@ -18666,6 +19521,16 @@
         }
       }
     },
+    "文字与界面大小" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text & Interface Size"
+          }
+        }
+      }
+    },
     "文字清单" : {
       "localizations" : {
         "en" : {
@@ -18712,6 +19577,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Balance after assertion"
+          }
+        }
+      }
+    },
+    "新分类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New category"
           }
         }
       }
@@ -19617,6 +20492,26 @@
         }
       }
     },
+    "显示历史对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Conversations"
+          }
+        }
+      }
+    },
+    "显示或隐藏边栏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show or Hide Sidebar"
+          }
+        }
+      }
+    },
     "显示或隐藏这一项" : {
       "localizations" : {
         "en" : {
@@ -20097,6 +20992,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "More Options"
+          }
+        }
+      }
+    },
+    "更大" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largest"
           }
         }
       }
@@ -22162,6 +23067,16 @@
         }
       }
     },
+    "松开以添加附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release to add attachments"
+          }
+        }
+      }
+    },
     "松开插入" : {
       "localizations" : {
         "en" : {
@@ -22198,6 +23113,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Income, spending and categories over a period"
+          }
+        }
+      }
+    },
+    "查找…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find…"
           }
         }
       }
@@ -22651,6 +23576,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mark as Reviewed"
+          }
+        }
+      }
+    },
+    "标准" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
           }
         }
       }
@@ -23827,6 +24762,16 @@
         }
       }
     },
+    "正在添加附件，稍后再拖入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still adding attachments. Drop again in a moment."
+          }
+        }
+      }
+    },
     "正在生成…" : {
       "localizations" : {
         "en" : {
@@ -24158,6 +25103,16 @@
         }
       }
     },
+    "正在读取磁盘文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading folder on disk"
+          }
+        }
+      }
+    },
     "正在读取账户对账快照…" : {
       "localizations" : {
         "en" : {
@@ -24219,6 +25174,16 @@
       }
     },
     "正在验证并保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validating and saving"
+          }
+        }
+      }
+    },
+    "正在验证并写入" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24852,6 +25817,16 @@
         }
       }
     },
+    "没有找到入口文件。请在文件夹顶层放一个 main.bean，或只保留一个 .bean 文件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No entry file found. Put a main.bean at the top of the folder, or keep only one .bean file there."
+          }
+        }
+      }
+    },
     "没有找到相关的产物" : {
       "localizations" : {
         "en" : {
@@ -24918,6 +25893,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No matching results"
+          }
+        }
+      }
+    },
+    "没有要写入的修改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no changes to write"
           }
         }
       }
@@ -25339,6 +26324,16 @@
         }
       }
     },
+    "添加标签…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Tags…"
+          }
+        }
+      }
+    },
     "添加账户" : {
       "localizations" : {
         "en" : {
@@ -25405,6 +26400,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clear history"
+          }
+        }
+      }
+    },
+    "清空历史…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear History…"
           }
         }
       }
@@ -26135,6 +27140,26 @@
         }
       }
     },
+    "用编辑器打开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Editor"
+          }
+        }
+      }
+    },
+    "用编辑器打开 %@:%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %1$@:%2$lld in Editor"
+          }
+        }
+      }
+    },
     "用虚构的账本和 AI 记录展示全部功能" : {
       "localizations" : {
         "en" : {
@@ -26251,6 +27276,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign In to Ledger"
+          }
+        }
+      }
+    },
+    "盈亏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gain/loss"
           }
         }
       }
@@ -26477,6 +27512,56 @@
         }
       }
     },
+    "磁盘上的修改未通过校验" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit on disk does not validate"
+          }
+        }
+      }
+    },
+    "磁盘上的修改未通过校验，账本保持上一版：\n%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The edit on disk does not pass validation; the ledger stays on its previous version:\n%@"
+          }
+        }
+      }
+    },
+    "磁盘上的文件还在变化，稍后会自动重新载入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files on disk are still changing; the ledger will reload shortly"
+          }
+        }
+      }
+    },
+    "磁盘文件冲突" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflict with files on disk"
+          }
+        }
+      }
+    },
+    "磁盘文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder on disk"
+          }
+        }
+      }
+    },
     "示例查询" : {
       "localizations" : {
         "en" : {
@@ -26667,6 +27752,16 @@
         }
       }
     },
+    "移除标签…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Tags…"
+          }
+        }
+      }
+    },
     "移除筛选：%@" : {
       "localizations" : {
         "en" : {
@@ -26753,6 +27848,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Immediately"
+          }
+        }
+      }
+    },
+    "立即从磁盘重新载入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload from Disk Now"
           }
         }
       }
@@ -27029,6 +28134,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Waiting for %@"
+          }
+        }
+      }
+    },
+    "等待写入磁盘文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to write to folder on disk"
           }
         }
       }
@@ -27310,6 +28425,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The system returned an unknown credential"
+          }
+        }
+      }
+    },
+    "系统默认应用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default app"
           }
         }
       }
@@ -27712,6 +28837,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit page"
+          }
+        }
+      }
+    },
+    "缩小" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom Out"
           }
         }
       }
@@ -28134,6 +29269,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Custom"
+          }
+        }
+      }
+    },
+    "自定义 URL" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom URL"
           }
         }
       }
@@ -29100,6 +30245,16 @@
         }
       }
     },
+    "设置…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings…"
+          }
+        }
+      }
+    },
     "设置模型" : {
       "localizations" : {
         "en" : {
@@ -29538,6 +30693,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disconnect Git sync before switching to iCloud sync"
+          }
+        }
+      }
+    },
+    "请先断开 Git 或 iCloud 同步，再关联磁盘文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect Git or iCloud sync before linking a folder on disk"
           }
         }
       }
@@ -30308,6 +31473,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Account balance trend chart. Tap or drag to inspect values."
+          }
+        }
+      }
+    },
+    "账户分组" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account groups"
           }
         }
       }
@@ -31224,6 +32399,16 @@
         }
       }
     },
+    "账本的文件会写进这个文件夹，之后可以同时用 VS Code、Vim 等编辑器修改。在外部保存后，App 会校验并自动重新载入；两边改了同一个文件时，不会互相覆盖。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ledger’s files are written into this folder, and you can then edit them in VS Code, Vim or any editor at the same time. After an external save the app validates and reloads on its own; when both sides change the same file, neither overwrites the other."
+          }
+        }
+      }
+    },
     "账本目录的文件数量、总大小或层级超过限制" : {
       "localizations" : {
         "en" : {
@@ -31886,6 +33071,16 @@
         }
       }
     },
+    "载入磁盘上的版本并校验" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load the Version on Disk and Validate"
+          }
+        }
+      }
+    },
     "较上月末 %@" : {
       "localizations" : {
         "en" : {
@@ -31912,6 +33107,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "vs. previous"
+          }
+        }
+      }
+    },
+    "较大" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Larger"
+          }
+        }
+      }
+    },
+    "较小" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaller"
           }
         }
       }
@@ -31993,6 +33208,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter the bill archive password"
+          }
+        }
+      }
+    },
+    "边栏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sidebar"
           }
         }
       }
@@ -32380,6 +33605,16 @@
         }
       }
     },
+    "还没有对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No conversations yet"
+          }
+        }
+      }
+    },
     "还没有导入记录" : {
       "localizations" : {
         "en" : {
@@ -32600,6 +33835,26 @@
         }
       }
     },
+    "这个文件夹已经在账本库里了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder is already in the library"
+          }
+        }
+      }
+    },
+    "这个文件夹里已有账本文件。请选择空文件夹，或在账本库用“打开 Beancount 文件夹”添加它。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder already has ledger files. Choose an empty folder, or add it with “Open Beancount Folder” in the library."
+          }
+        }
+      }
+    },
     "这个文件夹里还没有同步的账本。请先在已有账本的设备上开启 iCloud 云盘同步，等待上传完成后再试。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -32651,6 +33906,16 @@
         }
       }
     },
+    "这个模板生成不了有效的链接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This template does not make a valid link."
+          }
+        }
+      }
+    },
     "这个版本或这台设备现在用不了 App 的 iCloud 空间。请确认已登录 Apple 账户，并在“设置 › Apple 账户 › iCloud”里允许本 App 使用 iCloud 云盘。也可以选择 iCloud 云盘里的同步文件夹。" : {
       "localizations" : {
         "en" : {
@@ -32687,6 +33952,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This ledger doesn't support undo"
+          }
+        }
+      }
+    },
+    "这个账本已关联磁盘上的 Beancount 文件夹，请先在存储设置里取消关联" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ledger is linked to a Beancount folder on disk. Unlink it in storage settings first"
           }
         }
       }
@@ -33242,6 +34517,16 @@
         }
       }
     },
+    "选择" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select"
+          }
+        }
+      }
+    },
     "选择 %@ 的标签操作" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -33736,6 +35021,16 @@
         }
       }
     },
+    "采用磁盘上的版本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the Version on Disk"
+          }
+        }
+      }
+    },
     "采用这些文件的远端版本" : {
       "localizations" : {
         "en" : {
@@ -33762,6 +35057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rename"
+          }
+        }
+      }
+    },
+    "重命名…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename…"
           }
         }
       }
@@ -34535,6 +35840,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hide transaction details"
+          }
+        }
+      }
+    },
+    "隐藏历史对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Conversations"
           }
         }
       }

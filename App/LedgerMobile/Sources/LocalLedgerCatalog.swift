@@ -8,15 +8,19 @@ struct LocalLedgerDescriptor: Codable, Equatable, Hashable, Identifiable, Sendab
     let git: LocalGitConfiguration?
     /// Set instead of `git` for a ledger synced through an iCloud Drive folder.
     let folder: LocalFolderSyncConfiguration?
+    /// Set, alone, for a ledger whose source of truth is a Beancount folder on
+    /// disk that an external editor works in too (`DiskFolderLocalStorage`).
+    let disk: LocalDiskFolderConfiguration?
 
     init(id: UUID, name: String, entrypoint: String, createdAt: Date, git: LocalGitConfiguration? = nil,
-         folder: LocalFolderSyncConfiguration? = nil) {
+         folder: LocalFolderSyncConfiguration? = nil, disk: LocalDiskFolderConfiguration? = nil) {
         self.id = id
         self.name = name
         self.entrypoint = entrypoint
         self.createdAt = createdAt
         self.git = git
         self.folder = folder
+        self.disk = disk
     }
 
     /// Names this ledger's sync state and automatic-sync preferences.
@@ -73,12 +77,15 @@ actor LocalLedgerCatalog {
     private let folderLocation: (@Sendable (LocalFolderSyncConfiguration) -> FolderSyncLocation)?
     /// `Documents/Ledgers` in the app's iCloud container; tests pass a plain directory.
     private let iCloudLedgers: @Sendable () -> URL?
+    /// Tests resolve linked Beancount folders to plain directories.
+    private let diskLocation: (@Sendable (LocalDiskFolderConfiguration) -> DiskFolderLocation)?
 
     init(rootDirectory: URL, engine: any LocalLedgerEngine = EmbeddedLocalLedgerEngine.shared,
          gitTransport: any LocalGitTransport = EmbeddedLocalGitTransport(),
          gitCredentials: any LocalGitCredentialStoring = DeviceLocalGitCredentialStore(),
          folderLocation: (@Sendable (LocalFolderSyncConfiguration) -> FolderSyncLocation)? = nil,
          iCloudLedgers: @escaping @Sendable () -> URL? = { LedgerICloud.ledgersDirectory() },
+         diskLocation: (@Sendable (LocalDiskFolderConfiguration) -> DiskFolderLocation)? = nil,
          validator: Validator? = nil) {
         self.rootDirectory = rootDirectory.standardizedFileURL
         self.engine = engine
@@ -92,6 +99,7 @@ actor LocalLedgerCatalog {
         self.gitCredentials = gitCredentials
         self.folderLocation = folderLocation
         self.iCloudLedgers = iCloudLedgers
+        self.diskLocation = diskLocation
     }
 
     static func appManaged() throws -> LocalLedgerCatalog {
@@ -125,6 +133,11 @@ actor LocalLedgerCatalog {
 
     private nonisolated func storage(for descriptor: LocalLedgerDescriptor) -> any LogicalLocalStorage {
         let workspace = LocalLedgerWorkspace(rootDirectory: rootDirectory.appendingPathComponent(descriptor.id.uuidString))
+        if let disk = descriptor.disk {
+            return DiskFolderLocalStorage(workspace: workspace, configuration: disk, ledgerID: descriptor.id,
+                entrypoint: descriptor.entrypoint, location: diskLocation?(disk),
+                validator: publicationValidator(for: descriptor))
+        }
         if let git = descriptor.git {
             return GitLocalStorage(workspace: workspace, configuration: git, transport: gitTransport, credentials: gitCredentials)
         }
@@ -145,6 +158,7 @@ actor LocalLedgerCatalog {
         guard old.git == nil else {
             throw LocalStorageError.invalidGitConfiguration(String(localized: "请先断开 Git 同步，再改用 iCloud 云盘同步"))
         }
+        guard old.disk == nil else { throw LocalStorageError.invalidGitConfiguration(Self.diskLinkedMessage) }
         let folder = try makeFolderConfiguration(url, deviceName: deviceName) { marker in
             if let marker, marker.entrypoint != old.entrypoint {
                 throw LocalStorageError.invalidGitConfiguration(String(localized: "该同步文件夹属于入口文件为 \(marker.entrypoint) 的账本"))
@@ -176,6 +190,7 @@ actor LocalLedgerCatalog {
         guard old.git == nil else {
             throw LocalStorageError.invalidGitConfiguration(String(localized: "请先断开 Git 同步，再改用 iCloud 同步"))
         }
+        guard old.disk == nil else { throw LocalStorageError.invalidGitConfiguration(Self.diskLinkedMessage) }
         if let current = old.folder, current.isICloudContainer { return old }
         guard iCloudLedgers() != nil else { throw LedgerBackupError.iCloudUnavailable }
         let folder = LocalFolderSyncConfiguration(id: UUID(), bookmark: Data(), folderName: "iCloud",
@@ -244,6 +259,103 @@ actor LocalLedgerCatalog {
             folderName: FileManager.default.displayName(atPath: url.path), deviceName: deviceName)
     }
 
+    nonisolated static let diskLinkedMessage = String(localized: "这个账本已关联磁盘上的 Beancount 文件夹，请先在存储设置里取消关联")
+
+    /// Adds the Beancount folder at `url` as a new ledger whose source of
+    /// truth stays that folder (`DiskFolderLocalStorage`). Its tracked files
+    /// are copied and validated like any import; the folder is only read.
+    /// The entry file defaults to `DiskFolderPaths.entrypoint`.
+    func openDiskFolder(_ url: URL, name: String? = nil, entrypoint: String? = nil) async throws -> LocalLedgerDescriptor {
+        let granted = url.startAccessingSecurityScopedResource()
+        defer { if granted { url.stopAccessingSecurityScopedResource() } }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw LedgerBackupError.folderUnavailable
+        }
+        let folderPath = url.standardizedFileURL.path
+        if try list().contains(where: { $0.disk?.path == folderPath }) {
+            throw LocalStorageError.invalidGitConfiguration(String(localized: "这个文件夹已经在账本库里了"))
+        }
+        let stamps = try DiskFolderDigest.stamps(in: url)
+        guard let entry = entrypoint ?? DiskFolderPaths.entrypoint(among: Array(stamps.keys)),
+              stamps[entry] != nil else { throw DiskFolderError.noEntrypoint }
+        let staging = FileManager.default.temporaryDirectory
+            .appendingPathComponent("disk-folder-import-" + UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        var digests: [String: String] = [:]
+        for path in stamps.keys.sorted() {
+            let data = try FolderFiles.read(url.appendingPathComponent(path))
+            let target = staging.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: target)
+            digests[path] = DiskFolderDigest.sha256(data)
+        }
+        let folderName = FileManager.default.displayName(atPath: url.path)
+        let plain = try makeDescriptor(name: String((name ?? folderName).prefix(120)), entrypoint: entry)
+        let disk = LocalDiskFolderConfiguration(id: UUID(), bookmark: try DiskFolderLocation.makeBookmark(for: url),
+            folderName: folderName, path: folderPath)
+        let descriptor = LocalLedgerDescriptor(id: plain.id, name: plain.name, entrypoint: plain.entrypoint,
+            createdAt: plain.createdAt, disk: disk)
+        let validate = publicationValidator(for: descriptor)
+        let entrypointPath = descriptor.entrypoint
+        do {
+            try await workspace(for: descriptor).importLedger(from: staging) { root in
+                do { try await validate(root, entrypointPath) } catch {
+                    throw DiskFolderError.validation(DiskFolderMessages.relativize(error.localizedDescription, root: root))
+                }
+            }
+            guard let provider = self.storage(for: descriptor) as? DiskFolderLocalStorage else {
+                throw LocalStorageError.corruptSyncState
+            }
+            try await provider.adoptBase(digests)
+            try persist(descriptor)
+            return descriptor
+        } catch {
+            try? FileManager.default.removeItem(at: rootDirectory.appendingPathComponent(descriptor.id.uuidString))
+            throw error
+        }
+    }
+
+    /// Makes an empty folder (hidden items such as `.git` aside) the source of
+    /// truth of an existing ledger. The session's first pass writes the
+    /// ledger's files into it.
+    func linkDiskFolder(ledgerID: UUID, folder url: URL) throws -> LocalLedgerDescriptor {
+        guard let old = try list().first(where: { $0.id == ledgerID }) else {
+            throw LocalStorageError.invalidGitConfiguration(String(localized: "找不到要配置的本地账本"))
+        }
+        guard old.git == nil, old.folder == nil else {
+            throw LocalStorageError.invalidGitConfiguration(String(localized: "请先断开 Git 或 iCloud 同步，再关联磁盘文件夹"))
+        }
+        let granted = url.startAccessingSecurityScopedResource()
+        defer { if granted { url.stopAccessingSecurityScopedResource() } }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw LedgerBackupError.folderUnavailable
+        }
+        guard try DiskFolderDigest.stamps(in: url).isEmpty else { throw DiskFolderError.notEmpty }
+        let disk = LocalDiskFolderConfiguration(id: UUID(), bookmark: try DiskFolderLocation.makeBookmark(for: url),
+            folderName: FileManager.default.displayName(atPath: url.path), path: url.standardizedFileURL.path)
+        let updated = LocalLedgerDescriptor(id: old.id, name: old.name, entrypoint: old.entrypoint,
+            createdAt: old.createdAt, disk: disk)
+        try persist(updated)
+        return updated
+    }
+
+    /// Stops using the folder. The folder's files and the ledger both stay.
+    func unlinkDiskFolder(ledgerID: UUID) throws -> LocalLedgerDescriptor {
+        guard let old = try list().first(where: { $0.id == ledgerID }) else {
+            throw LocalStorageError.invalidGitConfiguration(String(localized: "找不到要配置的本地账本"))
+        }
+        let updated = LocalLedgerDescriptor(id: old.id, name: old.name, entrypoint: old.entrypoint, createdAt: old.createdAt)
+        try persist(updated)
+        if let disk = old.disk {
+            try? FileManager.default.removeItem(at: rootDirectory.appendingPathComponent(old.id.uuidString)
+                .appendingPathComponent("disk-folder", isDirectory: true)
+                .appendingPathComponent(disk.id.uuidString + ".json"))
+        }
+        return updated
+    }
+
     /// Saves configuration; the session schedules synchronization after publication.
     func configureGit(ledgerID: UUID, repositoryURL: String, branch: String = "main",
                       credential: LocalGitCredential? = nil) throws -> LocalLedgerDescriptor {
@@ -253,6 +365,7 @@ actor LocalLedgerCatalog {
         guard old.folder == nil else {
             throw LocalStorageError.invalidGitConfiguration(String(localized: "请先关闭 iCloud 同步，再连接 Git 仓库"))
         }
+        guard old.disk == nil else { throw LocalStorageError.invalidGitConfiguration(Self.diskLinkedMessage) }
         let candidate = try LocalGitConfiguration(repositoryURL: repositoryURL, branch: branch)
         let git: LocalGitConfiguration
         if let current = old.git, current.repositoryURL == candidate.repositoryURL, current.branch == candidate.branch {
@@ -316,7 +429,8 @@ actor LocalLedgerCatalog {
             entrypoint: targetEntrypoint,
             createdAt: old.createdAt,
             git: old.git,
-            folder: old.folder
+            folder: old.folder,
+            disk: old.disk
         )
 
         if targetEntrypoint != old.entrypoint {

@@ -53,7 +53,12 @@ struct TerminalPageChrome: ViewModifier {
     /// Set inside 账本助手's drawer card: the page draws its own bar in a
     /// regular width too, since the system bar would not move with the card.
     @Environment(\.ledgerChromeDrawsOwnBar) private var drawsOwnBar
-    private var systemBar: Bool { horizontalSizeClass == .regular && !drawsOwnBar }
+    private var systemBar: Bool { horizontalSizeClass == .regular && !drawsOwnBar && !inWindowToolbar }
+    #if targetEnvironment(macCatalyst)
+    @ObservedObject private var sidebar = LedgerSidebarCommand.shared
+    #endif
+    @State private var macPlacement = LedgerMacWindowPlacement.unknown
+    @State private var macStoragePresented = false
     var isRoot = true
     @EnvironmentObject private var session: LedgerSession
     let title: String
@@ -72,6 +77,71 @@ struct TerminalPageChrome: ViewModifier {
     /// (`showsTitle` false), as FlowDown centres a conversation's name
     /// between its two buttons.
     var centerTitle: AnyView? = nil
+    /// The content column's widest on an iPad or a Mac (`ledgerReadableWidth`);
+    /// nil keeps the page full width.
+    var readableWidth: CGFloat? = LedgerLayout.readableContentWidth
+    /// `actions` as the Mac window toolbar's buttons. A page with actions but
+    /// none of these keeps them in a slim row over its content there.
+    var macActions: [LedgerMacToolbarButton]? = nil
+
+    /// On a Mac a root page in the window's split view puts its title and
+    /// controls in the window's toolbar and draws no bar of its own
+    /// (`LedgerMacWindowToolbar.swift`). 账本助手 (no title) does that itself.
+    private var inWindowToolbar: Bool {
+        #if targetEnvironment(macCatalyst)
+        showsTitle && !drawsOwnBar && LedgerMacTitlebar.pageUsesWindowToolbar(
+            isRoot: isRoot, sizeClass: horizontalSizeClass, sidebarAvailable: sidebar.available, placement: macPlacement)
+        #else
+        false
+        #endif
+    }
+
+    /// What the window's toolbar shows for this page: its title (hidden
+    /// while the app hides what is in it), the period, the sync status and
+    /// the page's own buttons, in the order the bar has them.
+    private var macPage: LedgerMacToolbarPage? {
+        guard inWindowToolbar else { return nil }
+        let session = self.session
+        var buttons: [LedgerMacToolbarButton] = []
+        if showsTimeRange {
+            let range = session.selectedRange
+            let shown = range.preset == .custom ? String(localized: "自定义") : range.displayTitle
+            buttons.append(LedgerMacToolbarButton(
+                id: "range", symbol: "calendar", label: String(localized: "选择时间范围，当前为\(range.displayTitle)"),
+                action: { session.presentRangePicker() }, title: shown + " ▾",
+                enabled: !session.isRangeLoading && !session.isValuationCurrencyLoading))
+        }
+        if showsSyncButton {
+            if session.isLocal {
+                let presentation = TerminalSyncButton.presentation(session)
+                let presented = $macStoragePresented
+                buttons.append(LedgerMacToolbarButton(
+                    id: "sync", symbol: TerminalSyncButton.symbol(presentation.indicator), label: presentation.title,
+                    action: { presented.wrappedValue = true }))
+            } else {
+                buttons.append(LedgerMacToolbarButton(
+                    id: "sync", symbol: "arrow.clockwise", label: String(localized: "刷新账本"),
+                    action: { Task { await session.refresh() } }, enabled: session.phase == .ready))
+            }
+        }
+        buttons += macActions ?? []
+        return LedgerMacToolbarPage(title: session.privacyShielded ? nil : compactTitle ?? title, buttons: buttons)
+    }
+
+    /// Under the window's toolbar: a little room above the content, and the
+    /// page's actions in a slim row when it has no toolbar buttons for them.
+    @ViewBuilder private var windowToolbarStrip: some View {
+        if macActions == nil, let actions {
+            HStack(spacing: 8) {
+                Spacer(minLength: 4)
+                actions
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 44)
+        } else {
+            Color.clear.frame(height: 8)
+        }
+    }
 
     private var titleLabel: some View {
         Text(compactTitle ?? title)
@@ -153,6 +223,7 @@ struct TerminalPageChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .ledgerReadableWidth(readableWidth)
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
             .navigationTitle(showsTitle ? title : "")
@@ -163,6 +234,10 @@ struct TerminalPageChrome: ViewModifier {
                 }
             }
             .toolbar(systemBar ? .visible : .hidden, for: .navigationBar)
+            .ledgerMacWindowToolbar(macPage, placement: $macPlacement)
+            .sheet(isPresented: $macStoragePresented) {
+                LedgerStorageSheet().ledgerPrivacyProtectedSheet()
+            }
             .toolbar {
                 if systemBar {
                     if !showsTitle, let leadingActions {
@@ -179,7 +254,9 @@ struct TerminalPageChrome: ViewModifier {
             }
             .ledgerSoftTopEdge()
             .ledgerGlassTopBar {
-                if !systemBar {
+                if inWindowToolbar {
+                    windowToolbarStrip
+                } else if !systemBar {
                     // `.appbar` (styles.css): `padding: 4px var(--pad) 10px`
                     // with `--pad: 20px`, so a root title sits at x=20. `.back`
                     // is a 44×44 hit target with `margin-left: -8px`, pulling
@@ -354,7 +431,7 @@ private struct LedgerSubpageChrome: ViewModifier {
     func body(content: Content) -> some View {
         if barless {
             content
-                .terminalPageChrome(title, isRoot: false, showsSync: false, actions: actions)
+                .terminalPageChrome(title, isRoot: false, showsSync: false, actions: actions, readableWidth: nil)
                 .environment(\.colorScheme, dark ? .dark : colorSchemeOutside)
         } else {
             content
@@ -379,8 +456,8 @@ extension View {
 }
 
 extension View {
-    func terminalPageChrome(_ title: String, compactTitle: String? = nil, isRoot: Bool = true, showsTimeRange: Bool = false, showsSync: Bool = true, actions: AnyView? = nil, showsTitle: Bool = true, leadingActions: AnyView? = nil, centerTitle: AnyView? = nil) -> some View {
-        modifier(TerminalPageChrome(isRoot: isRoot, title: title, compactTitle: compactTitle, actions: actions, showsTimeRange: showsTimeRange, showsSync: showsSync, showsTitle: showsTitle, leadingActions: leadingActions, centerTitle: centerTitle))
+    func terminalPageChrome(_ title: String, compactTitle: String? = nil, isRoot: Bool = true, showsTimeRange: Bool = false, showsSync: Bool = true, actions: AnyView? = nil, showsTitle: Bool = true, leadingActions: AnyView? = nil, centerTitle: AnyView? = nil, readableWidth: CGFloat? = LedgerLayout.readableContentWidth, macActions: [LedgerMacToolbarButton]? = nil) -> some View {
+        modifier(TerminalPageChrome(isRoot: isRoot, title: title, compactTitle: compactTitle, actions: actions, showsTimeRange: showsTimeRange, showsSync: showsSync, showsTitle: showsTitle, leadingActions: leadingActions, centerTitle: centerTitle, readableWidth: readableWidth, macActions: macActions))
     }
 }
 
@@ -392,15 +469,19 @@ private struct TerminalSyncButton: View {
     @EnvironmentObject private var session: LedgerSession
     @State private var detailsPresented = false
 
-    private var presentation: LocalSyncPresentation {
+    private var presentation: LocalSyncPresentation { Self.presentation(session) }
+
+    private var symbol: String { Self.symbol(presentation.indicator) }
+
+    static func presentation(_ session: LedgerSession) -> LocalSyncPresentation {
         LocalSyncPresentation(status: session.localSyncStatus,
             hasGit: session.hasLocalRemoteSync,
             busy: session.isStorageSyncBusy,
             automaticEnabled: session.localAutomaticSyncEnabled)
     }
 
-    private var symbol: String {
-        switch presentation.indicator {
+    static func symbol(_ indicator: LocalSyncPresentation.Indicator) -> String {
+        switch indicator {
         case .local, .synced: "checkmark"
         case .syncing: "arrow.triangle.2.circlepath"
         case .pending: "square.and.arrow.up"

@@ -87,6 +87,10 @@ struct ReconciliationView: View {
     @State private var successFeedback = 0
     @State private var successMessage: String?
     @State private var isRefreshing = false
+
+    private func refreshState() {
+        Task { isRefreshing = true; await session.refresh(); isRefreshing = false }
+    }
     @State private var localRows: [LedgerReconciliationRow]?
     @State private var localError: String?
     @State private var completedLocalReadKey: String?
@@ -257,7 +261,7 @@ struct ReconciliationView: View {
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索账户名或路径")
         .terminalPageChrome(String(localized: "对账"), isRoot: isRoot, showsSync: false, actions: AnyView(
             Button {
-                Task { isRefreshing = true; await session.refresh(); isRefreshing = false }
+                refreshState()
             } label: {
                 if isRefreshing {
                     ProgressView().tint(BalancedPalette.ink).frame(width: 44, height: 44)
@@ -266,7 +270,9 @@ struct ReconciliationView: View {
                 }
             }
             .accessibilityLabel("刷新对账状态")
-        ))
+        ), macActions: [LedgerMacToolbarButton(id: "reconciliation-refresh", symbol: "arrow.clockwise",
+                                               label: String(localized: "刷新对账状态"), action: { refreshState() },
+                                               enabled: !isRefreshing)])
         .sensoryFeedback(.success, trigger: successFeedback)
         .task(id: localReadKey) { await loadLocalRows() }
         .onChange(of: localReadable) { _, allowed in

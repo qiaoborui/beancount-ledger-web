@@ -56,7 +56,12 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
     private var guideBottom: NSLayoutConstraint!
     private var guideLeading: NSLayoutConstraint!
     private var guideTrailing: NSLayoutConstraint!
+    /// The composer's sides, in the conversation's column (`LedgerAgentColumn`).
+    private var composerLeading: NSLayoutConstraint!
+    private var composerTrailing: NSLayoutConstraint!
     private var stateContent: StateContent?
+    /// The page's title and buttons are in the Mac window's toolbar.
+    private var inWindowToolbar = false
 
     // MARK: What the last render saw
 
@@ -192,14 +197,17 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         keyboard.usesBottomSafeArea = false
         let followsKeyboard = composer.bottomAnchor.constraint(equalTo: keyboard.topAnchor)
         followsKeyboard.priority = .defaultHigh
+        composerLeading = composer.leadingAnchor.constraint(equalTo: pageGuide.leadingAnchor)
+        composerTrailing = pageGuide.trailingAnchor.constraint(equalTo: composer.trailingAnchor)
         NSLayoutConstraint.activate([
-            composer.leadingAnchor.constraint(equalTo: pageGuide.leadingAnchor),
-            composer.trailingAnchor.constraint(equalTo: pageGuide.trailingAnchor),
+            composerLeading,
+            composerTrailing,
             followsKeyboard,
-            composer.bottomAnchor.constraint(lessThanOrEqualTo: pageGuide.bottomAnchor),
+            composer.bottomAnchor.constraint(lessThanOrEqualTo: pageGuide.bottomAnchor,
+                                             constant: -LedgerAgentColumn.bottomExtra),
         ])
         NSLayoutConstraint.activate([
-            jumpButton.trailingAnchor.constraint(equalTo: pageGuide.trailingAnchor, constant: -16),
+            jumpButton.trailingAnchor.constraint(equalTo: composer.trailingAnchor, constant: -16),
             jumpButton.bottomAnchor.constraint(equalTo: composer.topAnchor, constant: -10),
             jumpButton.widthAnchor.constraint(equalToConstant: 40),
             jumpButton.heightAnchor.constraint(equalToConstant: 40),
@@ -213,7 +221,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         ])
         bar.attach(scrollView: listView.scrollView)
         bar.onBack = { [weak self] in self?.onBack?() }
-        bar.onHistory = { [weak self] in self?.model.drawer.open() }
+        bar.onHistory = { [weak self] in self?.model.drawer.toggle() }
         bar.onNew = { [weak self] in
             self?.model.mascots.holdPlace()
             self?.model.sessions.startNew()
@@ -238,6 +246,13 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         model.$copies.dropFirst().removeDuplicates().sink { _ in
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         }.store(in: &bag)
+        // On a Mac the page's controls move into the window's toolbar while
+        // the split view that has one is on screen.
+        if LedgerMacTitlebar.isMac {
+            LedgerSidebarCommand.shared.$available.removeDuplicates().sink { [weak self] _ in
+                self?.scheduleRender()
+            }.store(in: &bag)
+        }
         observeScene()
         applyInsets()
         render()
@@ -248,6 +263,11 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         model.appeared()
         model.tabSelected = tabSelected
         render()
+        #if targetEnvironment(macCatalyst)
+        // A Mac has no keyboard to raise: the field takes the typing as soon
+        // as the page shows, as a chat app's does.
+        if stateContent == nil, tabSelected, presentedViewController == nil { composer.setFocus(true) }
+        #endif
         Task { await LedgerAssistantStore.shared.refreshAllowanceIfStale() }
     }
 
@@ -255,7 +275,10 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         super.viewDidDisappear(animated)
         // A page covered by one pushed over it is not gone: only leaving the
         // screen for good (or for another tab) lets go of the conversation.
-        if view.window == nil { model.disappeared() }
+        if view.window == nil {
+            model.disappeared()
+            LedgerMacTitlebar.shared.setPage(nil, owner: self)
+        }
     }
 
     private func observeScene() {
@@ -295,10 +318,28 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         view.setNeedsLayout()
     }
 
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        // The composer keeps to the conversation's column on a wide window.
+        guard composerLeading != nil else { return }
+        let extra = columnExtra
+        if composerLeading.constant != extra {
+            composerLeading.constant = extra
+            composerTrailing.constant = extra
+        }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateListInsets()
         layoutEmptyState()
+        if !dropHint.isHidden { layoutDropBorder() }
+    }
+
+    /// What the conversation's column leaves on each side of the page.
+    private var columnExtra: CGFloat {
+        LedgerAgentColumn.extra(in: view.bounds.width - pageInsets.left - pageInsets.right,
+                                idiom: traitCollection.userInterfaceIdiom)
     }
 
     /// The bar and the composer (and the keyboard) are over the list: it keeps
@@ -325,7 +366,8 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         guard emptyShown else { return }
         let roomTop = bar.frame.maxY
         let roomBottom = composer.frame.minY
-        let width = view.bounds.width - pageInsets.left - pageInsets.right - 40
+        let extra = columnExtra
+        let width = view.bounds.width - pageInsets.left - pageInsets.right - 40 - extra * 2
         guard width > 0, roomBottom > roomTop else { return }
         let fit = CGSize(width: width, height: UIView.layoutFittingCompressedSize.height)
         func height(of host: UIView) -> CGFloat {
@@ -354,7 +396,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         if up { y = min(restY, roomTop + room / 2 - headHeight / 2) }
         // Never under the bar.
         y = max(y, roomTop + Self.upMargin)
-        let x = pageInsets.left + 20
+        let x = pageInsets.left + 20 + extra
         greetingHost.frame = CGRect(x: x, y: y, width: width, height: headHeight)
         if showsStarters {
             startersHost.frame = CGRect(x: x, y: y + headHeight + Self.spacing, width: width, height: startersHeight - Self.spacing)
@@ -424,77 +466,125 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         }
     }
 
-    /// Shown while a drag hovers the conversation, so the user can let go.
+    /// Shown over the whole page while files are dragged over it, as a
+    /// Mac chat app does: the page fades back, and a dashed frame inside its
+    /// edges says what letting go does. It sits over the bar and the composer
+    /// too, and takes no touches.
     private func buildDropHint() {
         dropHint.translatesAutoresizingMaskIntoConstraints = false
-        dropHint.backgroundColor = LedgerAgentPalette.groundTopUI.withAlphaComponent(0.6)
+        dropHint.backgroundColor = LedgerAgentPalette.groundTopUI.withAlphaComponent(0.88)
         dropHint.isUserInteractionEnabled = false
         dropHint.isAccessibilityElement = false
         dropHint.alpha = 0
         dropHint.isHidden = true
-        let card = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
-        card.translatesAutoresizingMaskIntoConstraints = false
-        card.layer.cornerRadius = 20
-        card.layer.cornerCurve = .continuous
-        card.clipsToBounds = true
-        let icon = UIImageView(image: UIImage(systemName: "photo.badge.plus",
-                                              withConfiguration: UIImage.SymbolConfiguration(pointSize: 24, weight: .medium)))
+        dropFrame.translatesAutoresizingMaskIntoConstraints = false
+        dropFrame.backgroundColor = UIColor.label.withAlphaComponent(0.03)
+        dropFrame.layer.cornerRadius = Self.dropCorner
+        dropFrame.layer.cornerCurve = .continuous
+        dropBorder.fillColor = nil
+        dropBorder.lineWidth = 2
+        dropBorder.lineDashPattern = [8, 6]
+        dropFrame.layer.addSublayer(dropBorder)
+        let icon = UIImageView(image: UIImage(systemName: "arrow.down.doc",
+                                              withConfiguration: UIImage.SymbolConfiguration(pointSize: 36, weight: .regular)))
         icon.tintColor = .label
-        let label = UILabel()
-        label.text = String(localized: "松开以添加图片或账单")
-        label.font = .systemFont(ofSize: 14, weight: .medium)
-        label.textColor = .label
-        let stack = UIStackView(arrangedSubviews: [icon, label])
+        icon.contentMode = .center
+        let title = UILabel()
+        title.text = String(localized: "松开以添加附件")
+        title.font = .systemFont(ofSize: 17, weight: .semibold)
+        title.textColor = .label
+        let detail = UILabel()
+        detail.text = String(localized: "PDF、CSV、Excel 或图片，可以一次拖入多个")
+        detail.font = .systemFont(ofSize: 13)
+        detail.textColor = .secondaryLabel
+        detail.numberOfLines = 0
+        detail.textAlignment = .center
+        let stack = UIStackView(arrangedSubviews: [icon, title, detail])
         stack.axis = .vertical
-        stack.spacing = 10
+        stack.spacing = 8
+        stack.setCustomSpacing(14, after: icon)
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
-        card.contentView.addSubview(stack)
-        let border = CAShapeLayer()
-        border.fillColor = nil
-        border.strokeColor = UIColor.systemGray3.cgColor
-        border.lineWidth = 1.5
-        border.lineDashPattern = [6, 4]
-        card.layer.addSublayer(border)
-        dropBorder = border
-        dropCard = card
-        dropHint.addSubview(card)
+        dropFrame.addSubview(stack)
+        dropHint.addSubview(dropFrame)
         view.addSubview(dropHint)
+        // Inside the page's safe area, 12pt in from its edges.
         NSLayoutConstraint.activate([
             dropHint.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             dropHint.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             dropHint.topAnchor.constraint(equalTo: view.topAnchor),
             dropHint.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            card.centerXAnchor.constraint(equalTo: dropHint.centerXAnchor),
-            card.centerYAnchor.constraint(equalTo: dropHint.centerYAnchor),
-            stack.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 24),
-            stack.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -24),
-            stack.topAnchor.constraint(equalTo: card.contentView.topAnchor, constant: 20),
-            stack.bottomAnchor.constraint(equalTo: card.contentView.bottomAnchor, constant: -20),
+            dropFrame.leadingAnchor.constraint(equalTo: pageGuide.leadingAnchor, constant: 12),
+            pageGuide.trailingAnchor.constraint(equalTo: dropFrame.trailingAnchor, constant: 12),
+            dropFrame.topAnchor.constraint(equalTo: pageGuide.topAnchor, constant: 12),
+            pageGuide.bottomAnchor.constraint(equalTo: dropFrame.bottomAnchor, constant: 12),
+            stack.centerXAnchor.constraint(equalTo: dropFrame.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: dropFrame.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: dropFrame.leadingAnchor, constant: 24),
+            dropFrame.trailingAnchor.constraint(greaterThanOrEqualTo: stack.trailingAnchor, constant: 24),
         ])
     }
 
-    private var dropBorder: CAShapeLayer?
-    private var dropCard: UIVisualEffectView?
+    private static let dropCorner: CGFloat = 20
+    private let dropFrame = UIView()
+    private let dropBorder = CAShapeLayer()
+
+    /// The dashed edge follows the frame's size and the light or dark look.
+    private func layoutDropBorder() {
+        guard !dropFrame.bounds.isEmpty else { return }
+        dropBorder.frame = dropFrame.bounds
+        dropBorder.path = UIBezierPath(roundedRect: dropFrame.bounds.insetBy(dx: 1, dy: 1),
+                                       cornerRadius: Self.dropCorner - 1).cgPath
+        dropBorder.strokeColor = UIColor.secondaryLabel.resolvedColor(with: traitCollection).cgColor
+    }
 
     private func setDropHint(_ shown: Bool) {
         guard dropHint.isHidden == shown else { return }
-        if shown { dropHint.isHidden = false }
-        if let card = dropCard {
-            dropBorder?.path = UIBezierPath(roundedRect: card.bounds.isEmpty ? CGRect(x: 0, y: 0, width: 200, height: 100) : card.bounds,
-                                            cornerRadius: 20).cgPath
+        if shown {
+            dropHint.isHidden = false
+            // Over everything the page shows, the bar and the composer too.
+            view.bringSubviewToFront(dropHint)
+            // Laid out before it fades in, so its dashed edge has its size.
+            dropHint.layoutIfNeeded()
+            layoutDropBorder()
         }
-        UIView.animate(withDuration: 0.2) {
+        let duration = UIAccessibility.isReduceMotionEnabled ? 0 : 0.18
+        UIView.animate(withDuration: duration) {
             self.dropHint.alpha = shown ? 1 : 0
         } completion: { _ in
             if !shown { self.dropHint.isHidden = true }
         }
     }
 
+    // MARK: Keys
+
+    /// Esc stops a reply being written, from the field or anywhere on the
+    /// page, as in a Mac chat app (Return sends and ⇧Return starts a new
+    /// line in the field itself). Offered only while a reply runs.
+    override var keyCommands: [UIKeyCommand]? {
+        let stop = UIKeyCommand(title: String(localized: "停止生成"), action: #selector(stopFromKeyboard),
+                                input: UIKeyCommand.inputEscape)
+        stop.wantsPriorityOverSystemBehavior = true
+        return (super.keyCommands ?? []) + [stop]
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(stopFromKeyboard) { return stateContent == nil && model.conversation.isRunning }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    @objc private func stopFromKeyboard() {
+        guard model.conversation.isRunning else { return }
+        model.conversation.stop()
+    }
+
     // MARK: Drops
 
+    /// Files from Finder, Files, Photos or another app; not text or a link,
+    /// which the field takes, nor what is dragged within the page.
     func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
-        session.hasItemsConforming(toTypeIdentifiers: LedgerAgentChatModel.dropTypes.map(\.identifier))
+        session.localDragSession == nil && stateContent == nil
+            && session.items.contains { LedgerAgentChatModel.isDroppableFile($0.itemProvider) }
     }
 
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {
@@ -522,7 +612,75 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         model.attachDropped(providers)
     }
 
+    // MARK: The Mac window's toolbar
+
+    /// On a Mac, the root page of the window's split view puts its title and
+    /// buttons in the window's toolbar, in the sidebar button's row, and draws
+    /// no row of its own: one bar, not two stacked ones. A sheet or a pushed
+    /// page keeps its own bar.
+    private var usesWindowToolbar: Bool {
+        LedgerMacTitlebar.isMac && isRoot && onClose == nil && onBack == nil && tabSelected
+            && view.window != nil && environment.horizontalSizeClass == .regular
+            && LedgerSidebarCommand.shared.available
+    }
+
+    private func updateWindowToolbar(_ shown: Bool, title: String?) {
+        if shown != inWindowToolbar {
+            inWindowToolbar = shown
+            statePage?.setInsets(stateInsets)
+            view.setNeedsLayout()
+        }
+        guard shown else {
+            LedgerMacTitlebar.shared.setPage(nil, owner: self)
+            return
+        }
+        let model = self.model
+        var buttons: [LedgerMacToolbarButton] = []
+        if model.settings.isReady {
+            // Shows or hides the conversation column on the window's right,
+            // under this button (`LedgerAgentHistoryColumn`).
+            buttons.append(.init(id: "agent-history", symbol: "sidebar.right", label: String(localized: "历史对话"),
+                                 action: { [weak self] in self?.model.drawer.toggle() }))
+        }
+        if !model.conversationIsFresh {
+            buttons.append(.init(id: "agent-new", symbol: "square.and.pencil", label: String(localized: "新对话"),
+                                 action: { [weak self] in
+                                     self?.model.mascots.holdPlace()
+                                     self?.model.sessions.startNew()
+                                 }))
+        }
+        let conversation = model.conversation
+        let menuKey = "\(model.drawer.usesSheet)|\(model.conversationIsFresh)|\(conversation.retitling)|\(retitleBlocked)|\(conversation.id)"
+        buttons.append(.init(id: "agent-more", symbol: "ellipsis.circle", label: String(localized: "更多"), menuKey: menuKey,
+                             menu: { [weak self] in self?.moreMenuItems() ?? [] }))
+        // The conversation's name is the window's title; hidden while the
+        // app hides what is in it.
+        let shownTitle = model.session.privacyShielded ? nil : title
+        LedgerMacTitlebar.shared.setPage(LedgerMacToolbarPage(title: shownTitle, buttons: buttons), owner: self)
+    }
+
+    /// The assistant's places, which the iPhone's drawer lists above the
+    /// conversations, are in the 更多 menu in a regular width (iPad, Mac):
+    /// the conversation column there holds conversations only.
+    private func placesMenu() -> UIMenuElement? {
+        guard model.drawer.usesSheet else { return nil }
+        let drawer = model.drawer
+        let places = LedgerAgentDrawerRoute.available.map { route in
+            let action = UIAction(title: route.name, image: UIImage(systemName: route.symbol)) { _ in drawer.route = route }
+            action.accessibilityIdentifier = "ledger-agent-drawer-\(route.rawValue)"
+            return action
+        }
+        return UIMenu(title: String(localized: "工具"), options: .displayInline, children: places)
+    }
+
     // MARK: The bar's menu
+
+    /// 重新生成标题 waits for an answer, a key and an unlocked app.
+    private var retitleBlocked: Bool {
+        let conversation = model.conversation
+        return conversation.retitling || conversation.isRunning || conversation.answerCount == 0
+            || !model.settings.hasKey || model.session.privacyShielded
+    }
 
     private func moreMenuItems() -> [UIMenuElement] {
         let model = self.model
@@ -531,8 +689,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         // What is done to this conversation; 新对话 is its own button beside
         // this menu.
         if !model.conversationIsFresh {
-            let blocked = conversation.retitling || conversation.isRunning || conversation.answerCount == 0
-                || !model.settings.hasKey || model.session.privacyShielded
+            let blocked = retitleBlocked
             let retitle = UIAction(title: conversation.retitling ? String(localized: "正在生成标题…") : String(localized: "重新生成标题"),
                                    image: UIImage(systemName: "arrow.clockwise"),
                                    attributes: blocked ? .disabled : []) { _ in model.retitle() }
@@ -543,6 +700,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             rename.accessibilityIdentifier = "ledger-agent-rename"
             items.append(UIMenu(options: .displayInline, children: [retitle, rename]))
         }
+        if let places = placesMenu() { items.append(places) }
         let settings = UIAction(title: String(localized: "助手设置"), image: UIImage(systemName: "slider.horizontal.3")) { _ in
             model.present(.settings(modelOnly: false))
         }
@@ -589,10 +747,20 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         listView.isHidden = content != nil
         composer.isHidden = content != nil
 
+        // In a regular width the left edge is the split view's sidebar's, and
+        // history is a sheet: it moves right, and a folded sidebar comes back
+        // from the left as on every other page.
+        let regular = environment.horizontalSizeClass == .regular
+        let sidebar = isRoot && regular ? environment.ledgerSidebarControl : nil
+        bar.onShowSidebar = { sidebar?.toggle() }
+        let title = settings.isReady ? (model.conversationIsFresh ? String(localized: "新对话")
+                                        : model.sessions.title(of: conversation)) : nil
+        let toolbar = usesWindowToolbar
         bar.apply(.init(showsBack: !isRoot && onBack != nil, showsHistory: settings.isReady,
-                        title: settings.isReady ? (model.conversationIsFresh ? String(localized: "新对话")
-                                                   : model.sessions.title(of: conversation)) : nil,
-                        showsNew: !model.conversationIsFresh, showsClose: onClose != nil))
+                        regular: regular, showsSidebar: sidebar?.hidden == true,
+                        title: title, showsNew: !model.conversationIsFresh, showsClose: onClose != nil,
+                        hidesRow: toolbar))
+        updateWindowToolbar(toolbar, title: title)
 
         // The rows, worked out again only when what they show may have
         // changed: the conversation, or the page state a row reads. The page
@@ -663,7 +831,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
     /// Under the page's bar, over the tab bar.
     private var stateInsets: UIEdgeInsets {
         let insets = pageInsets
-        return UIEdgeInsets(top: insets.top + LedgerAgentBarView.contentHeight, left: insets.left,
+        return UIEdgeInsets(top: insets.top + bar.rowRoom, left: insets.left,
                             bottom: insets.bottom, right: insets.right)
     }
 

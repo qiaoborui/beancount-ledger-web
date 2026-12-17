@@ -26,7 +26,7 @@ enum LedgerUI {
     }
 
     static func mono(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> UIFont {
-        .monospacedSystemFont(ofSize: UIFontMetrics(forTextStyle: .footnote).scaledValue(for: size), weight: weight)
+        .monospacedSystemFont(ofSize: LedgerTextSizeOverride.scaledValue(size, style: .footnote), weight: weight)
     }
 
     static func label(_ text: String = "", font: UIFont, color: UIColor, lines: Int = 0, lineSpacing: CGFloat = 0,

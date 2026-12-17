@@ -150,7 +150,7 @@ else
       # Bundles the runtime crates' licences; build-beancount-ios.sh runs it.
       scripts/collect-rust-runtime-licenses.py)
         mark ios_app ;;
-      scripts/build-ledgercore-xcframework.sh|scripts/build-swipterm-ios.sh|scripts/build-linux-ios.sh|scripts/stamp-ios-build-commit.sh)
+      scripts/build-ledgercore-xcframework.sh|scripts/build-swipterm-ios.sh|scripts/retag-maccatalyst-objects.py|scripts/build-linux-ios.sh|scripts/stamp-ios-build-commit.sh)
         mark ios_app ;;
 
       scripts/build-ios-ipa.sh|scripts/build-ios-team-signed.sh|scripts/ios-release-version.sh|scripts/test_ios_private_ipa.py|scripts/publish-sidestore-release.py|scripts/test_sidestore_publish.py)

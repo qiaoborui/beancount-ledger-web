@@ -510,7 +510,7 @@ final class LedgerAgentTextBlockView: UIView {
             let row = UIView()
             let marker = UILabel()
             let numbered = item.marker.hasSuffix(".")
-            marker.font = .monospacedDigitSystemFont(ofSize: UIFontMetrics(forTextStyle: .body).scaledValue(for: BalancedReading.size),
+            marker.font = .monospacedDigitSystemFont(ofSize: LedgerTextSizeOverride.scaledValue(BalancedReading.size, style: .body),
                                                      weight: numbered ? .medium : .regular)
             marker.text = item.marker
             marker.textColor = .secondaryLabel
@@ -599,7 +599,7 @@ final class LedgerAgentTextBlockView: UIView {
         codeText.backgroundColor = .clear
         codeText.textContainerInset = .zero
         codeText.textContainer.lineFragmentPadding = 0
-        codeText.font = .monospacedSystemFont(ofSize: UIFontMetrics(forTextStyle: .footnote).scaledValue(for: 12.5), weight: .regular)
+        codeText.font = .monospacedSystemFont(ofSize: LedgerTextSizeOverride.scaledValue(12.5, style: .footnote), weight: .regular)
         codeText.textColor = .label
         codeText.text = code
         // Its own width: the band scrolls rather than wraps.
@@ -662,7 +662,7 @@ final class LedgerAgentTableBlockView: UIView {
         let columns = header.count
         trailing = (0..<columns).map { Self.isAmountColumn($0, rows) }
         let headerFont = LedgerAgentRowType.font(13, .medium)
-        let cellFont = UIFont.monospacedDigitSystemFont(ofSize: UIFontMetrics(forTextStyle: .body).scaledValue(for: 14), weight: .regular)
+        let cellFont = UIFont.monospacedDigitSystemFont(ofSize: LedgerTextSizeOverride.scaledValue(14, style: .body), weight: .regular)
         func cell(_ text: String, font: UIFont, color: UIColor) -> UILabel {
             let label = UILabel()
             label.attributedText = LedgerAgentReading.inline(text, font: font, color: color)
