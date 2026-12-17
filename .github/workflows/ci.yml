@@ -538,17 +538,18 @@ jobs:
     name: iOS Beancount runtime (Rust)
     needs: plan
     if: ${{ needs.plan.outputs.ios_runtime == 'true' }}
-    # The embedded Beancount runtime is pure Rust, so its tests need only a
-    # pinned Rust toolchain and run on a hosted runner rather than the
+    # The embedded Beancount runtime is pure Rust, so its tests need only the
+    # pinned Rust toolchain (.github/scripts/install-rust.sh, the same one the
+    # Mac builds the app with) and run on a hosted runner rather than the
     # self-hosted Mac.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Rust
-        run: rustup toolchain install 1.97.1 --profile minimal
       - name: Test
         working-directory: App/LedgerMobile/Runtime/rustledger-runtime
-        run: cargo +1.97.1 test --locked
+        run: |
+          eval "$(bash "$GITHUB_WORKSPACE/.github/scripts/install-rust.sh")"
+          cargo test --locked
 
   release:
     name: Release tooling

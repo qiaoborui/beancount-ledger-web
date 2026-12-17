@@ -145,8 +145,11 @@ else
         mark ios ;;
       # Build steps of the app scheme: the frameworks it links, and the scripts
       # its build phases run.
-      scripts/build-beancount-ios.sh|scripts/build-beancount-ios-smoke.sh)
+      scripts/build-beancount-ios.sh|scripts/build-beancount-ios-smoke.sh|.github/scripts/install-rust.sh)
         mark ios_runtime ios_app ;;
+      # Bundles the runtime crates' licences; build-beancount-ios.sh runs it.
+      scripts/collect-rust-runtime-licenses.py)
+        mark ios_app ;;
       scripts/build-ledgercore-xcframework.sh|scripts/build-swipterm-ios.sh|scripts/build-linux-ios.sh|scripts/stamp-ios-build-commit.sh)
         mark ios_app ;;
 
