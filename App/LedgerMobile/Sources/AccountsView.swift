@@ -43,6 +43,17 @@ struct AccountsView: View {
     @State private var trendRange: NetWorthTrendRange = .all
     @State private var showingReconciliationView = false
     @State private var showingAddAccount = false
+
+    /// The actions menu, in the Mac window's toolbar.
+    private var macActions: [LedgerMacToolbarButton] {
+        let add = $showingAddAccount
+        let reconcile = $showingReconciliationView
+        return [LedgerMacToolbarButton(id: "accounts-more", symbol: "ellipsis.circle", label: String(localized: "账户操作"),
+                                       menu: {
+                                           [UIAction(title: String(localized: "新建账户")) { _ in add.wrappedValue = true },
+                                            UIAction(title: String(localized: "账户对账")) { _ in reconcile.wrappedValue = true }]
+                                       })]
+    }
     @State private var selectedAccountForReconciliation: AccountBalanceRow? = nil
     @ObservedObject private var groupExpansion = AccountGroupExpansion.shared
     /// The page's own width, which decides between the pushed list and the
@@ -136,7 +147,7 @@ struct AccountsView: View {
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 16)).foregroundStyle(BalancedPalette.ink).frame(width: 44, height: 44)
             }.accessibilityLabel("账户操作")
-        ), readableWidth: nil)
+        ), readableWidth: nil, macActions: macActions)
         // Beside the list an account opened from elsewhere (a link, 账本助手)
         // is selected there instead of pushed over the split.
         .navigationDestination(item: splits ? Binding<LedgerExternalAccount?>.constant(nil) : $session.externalAccount) { account in

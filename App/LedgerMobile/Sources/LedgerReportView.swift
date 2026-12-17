@@ -44,7 +44,8 @@ struct LedgerReportView: View {
     var body: some View {
         content
             .background(BalancedPalette.page)
-            .terminalPageChrome(String(localized: "周报 / 月报"), isRoot: isRoot, showsSync: false, actions: AnyView(actions))
+            .terminalPageChrome(String(localized: "周报 / 月报"), isRoot: isRoot, showsSync: false, actions: AnyView(actions),
+                                macActions: macActions)
             .toolbar {
                 if let onClose {
                     ToolbarItem(placement: .cancellationAction) {
@@ -87,12 +88,27 @@ struct LedgerReportView: View {
             }
     }
 
+    private func exportReceipt() {
+        guard let data, loadedKey == key else { return }
+        exportSnapshot = ReportExportSnapshot(data: data, periodLabel: reportCalendar.label(data.period),
+            sections: settings.visibleSections.filter(\.appearsOnReceipt))
+    }
+
+    /// `actions` in the Mac window's toolbar.
+    private var macActions: [LedgerMacToolbarButton] {
+        let presented = $settingsPresented
+        return [
+            LedgerMacToolbarButton(id: "report-export", symbol: "square.and.arrow.up", label: String(localized: "导出小票"),
+                                   action: { exportReceipt() }, enabled: data != nil && loadedKey == key),
+            LedgerMacToolbarButton(id: "report-settings", symbol: "slider.horizontal.3", label: String(localized: "报告设置"),
+                                   action: { presented.wrappedValue = true }),
+        ]
+    }
+
     private var actions: some View {
         HStack(spacing: 4) {
             Button {
-                guard let data, loadedKey == key else { return }
-                exportSnapshot = ReportExportSnapshot(data: data, periodLabel: reportCalendar.label(data.period),
-                    sections: settings.visibleSections.filter(\.appearsOnReceipt))
+                exportReceipt()
             } label: {
                 Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
             }

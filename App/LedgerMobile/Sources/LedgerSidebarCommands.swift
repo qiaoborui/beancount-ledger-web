@@ -67,10 +67,13 @@ struct LedgerMacToolbarButton: Equatable {
     var menuKey: String?
     var menu: (@MainActor () -> [UIMenuElement])?
     var action: (@MainActor () -> Void)?
+    /// Drawn as this text rather than the symbol (the period, 完成).
+    var title: String?
+    var enabled = true
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.id == rhs.id && lhs.symbol == rhs.symbol && lhs.label == rhs.label && lhs.menuKey == rhs.menuKey
-            && (lhs.menu == nil) == (rhs.menu == nil)
+            && (lhs.menu == nil) == (rhs.menu == nil) && lhs.title == rhs.title && lhs.enabled == rhs.enabled
     }
 }
 
@@ -87,7 +90,8 @@ struct LedgerMacToolbarPage: Equatable {
 /// whose leading button folds the sidebar, as in Mail or Notes; it follows
 /// the sidebar's trailing edge while the sidebar shows. The pages' own
 /// sidebar buttons are left out on a Mac. A page may put its title and its
-/// buttons in the same row (`setPage`, 账本助手). Elsewhere this does nothing.
+/// buttons in the same row (`setPage`): 账本助手, and every root page through
+/// its chrome (`LedgerMacWindowToolbar.swift`). Elsewhere this does nothing.
 @MainActor
 final class LedgerMacTitlebar: NSObject {
     static let shared = LedgerMacTitlebar()
@@ -213,8 +217,15 @@ final class LedgerMacTitlebar: NSObject {
 
     private func configure(_ item: NSToolbarItem) {
         guard let button = button(for: item.itemIdentifier) else { return }
-        item.image = UIImage(systemName: button.symbol)
+        if let title = button.title {
+            item.image = nil
+            item.title = title
+        } else {
+            item.title = ""
+            item.image = UIImage(systemName: button.symbol)
+        }
         item.label = button.label
+        item.isEnabled = button.enabled
         item.toolTip = button.label
         item.isBordered = true
         if let menuItem = item as? NSMenuToolbarItem, let menu = button.menu {
