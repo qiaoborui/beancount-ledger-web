@@ -156,6 +156,52 @@ fn include_escape_symlink_pythonpath_and_documents_are_rejected() {
 }
 
 #[test]
+fn symlinks_inside_the_workspace_are_rejected_wherever_they_sit() {
+    // Preflight no longer asks realpath: walking every component is what
+    // finds a symlink, including ones that stay inside the workspace and ones
+    // met after other paths in the same directory were already checked.
+    let rejected = |payload: &Value| {
+        error_messages(payload)
+            .iter()
+            .any(|message| message.contains("符号链接"))
+    };
+    let workspace = Workspace::with(&[
+        ("books/real.bean", BASE),
+        ("real/2026.bean", ""),
+        ("docs/r.pdf", "pdf"),
+    ]);
+    symlink(
+        workspace.root.join("books/real.bean"),
+        workspace.root.join("books/link.bean"),
+    )
+    .unwrap();
+    symlink(workspace.root.join("real"), workspace.root.join("years")).unwrap();
+    symlink(
+        workspace.root.join("docs"),
+        workspace.root.join("linked-docs"),
+    )
+    .unwrap();
+
+    // A file symlink in a directory whose other file was checked first.
+    assert!(rejected(&workspace.validate(
+        "include \"books/real.bean\"\ninclude \"books/link.bean\"\n"
+    )));
+    // A directory symlink in the middle of the path.
+    assert!(rejected(
+        &workspace.validate("include \"years/2026.bean\"\n")
+    ));
+    // A document reached through a directory symlink.
+    assert!(rejected(&workspace.validate(&format!(
+        "{BASE}2026-01-02 document Assets:Cash \"linked-docs/r.pdf\"\n"
+    ))));
+    // The entry file itself.
+    let entry = json(&validate_json(workspace.root_str(), "books/link.bean"));
+    assert!(rejected(&entry), "{entry}");
+    // The same ledger without the links still loads.
+    assert!(errors(&workspace.validate("include \"books/real.bean\"\n")).is_empty());
+}
+
+#[test]
 fn preflight_policy_rejections_cover_documents_and_encrypted_ledgers() {
     let workspace = Workspace::new();
     workspace.write(

@@ -67,7 +67,7 @@ fn validate_impl(workspace: &str, entry_file: &str, export: Export) -> Result<St
     let entry = preflight::confined(&root, &root.join(entry_file))?;
     let checked = preflight::preflight(&root, &entry)?;
     let include_option = canonical::include_option(&root, &checked.files);
-    let loaded = canonical::load_ledger(&root, &entry)?;
+    let loaded = canonical::load_ledger(&root, &entry, checked.verified)?;
     if !loaded.errors.is_empty() {
         return Ok(serde_json::json!({ "errors": loaded.errors }).to_string());
     }

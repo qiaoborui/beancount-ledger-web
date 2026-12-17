@@ -7,7 +7,8 @@ use rustledger_core::{
     is_source_file_id,
 };
 use rustledger_loader::{
-    Ledger, LoadOptions, Loader, Options, SourceMap, parse_errors_to_ledger_errors, process,
+    DiskFileSystem, FileSystem, Ledger, LoadError, LoadOptions, Loader, Options, SourceMap,
+    SourceText, parse_errors_to_ledger_errors, process,
 };
 use serde_json::{Map, Value, json};
 
@@ -47,7 +48,62 @@ pub struct Timings {
     pub validate_ms: f64,
 }
 
-pub fn load_ledger(root: &Path, entry: &Path) -> Result<Loaded, Diagnostic> {
+/// The disk, except that a path preflight already walked (every component
+/// exists and none is a symlink, below a root that is a real path) is its own
+/// real path. `DiskFileSystem::normalize` would `realpath` it again, which on
+/// iOS opens the file and was most of a load's time.
+#[derive(Debug)]
+struct VerifiedDisk {
+    verified: std::collections::HashSet<PathBuf>,
+}
+
+impl FileSystem for VerifiedDisk {
+    fn read(&self, path: &Path) -> Result<SourceText, LoadError> {
+        DiskFileSystem.read(path)
+    }
+
+    fn exists(&self, path: &Path) -> bool {
+        DiskFileSystem.exists(path)
+    }
+
+    fn dir_exists(&self, path: &Path) -> bool {
+        DiskFileSystem.dir_exists(path)
+    }
+
+    fn is_encrypted(&self, path: &Path) -> bool {
+        DiskFileSystem.is_encrypted(path)
+    }
+
+    fn normalize(&self, path: &Path) -> PathBuf {
+        let lexical = crate::preflight::absolute(path);
+        if self.verified.contains(&lexical) {
+            return lexical;
+        }
+        DiskFileSystem.normalize(path)
+    }
+
+    fn normalize_lexical(&self, path: &Path) -> PathBuf {
+        DiskFileSystem.normalize_lexical(path)
+    }
+
+    fn supports_parallel_read(&self) -> bool {
+        DiskFileSystem.supports_parallel_read()
+    }
+
+    fn glob(&self, pattern: &str) -> Result<Vec<PathBuf>, String> {
+        DiskFileSystem.glob(pattern)
+    }
+
+    fn decrypt(&self, path: &Path) -> Result<SourceText, LoadError> {
+        DiskFileSystem.decrypt(path)
+    }
+}
+
+pub fn load_ledger(
+    root: &Path,
+    entry: &Path,
+    verified: std::collections::HashSet<PathBuf>,
+) -> Result<Loaded, Diagnostic> {
     let mut options = LoadOptions::default();
     options.native_plugins_only = true;
     options.path_security = true;
@@ -59,6 +115,7 @@ pub fn load_ledger(root: &Path, entry: &Path) -> Result<Loaded, Diagnostic> {
     // loader falls back to the entry file's directory, which rejects a
     // `books/main.bean` entry including `../common/accounts.bean`.
     let mut loader = Loader::new()
+        .with_filesystem(Box::new(VerifiedDisk { verified }))
         .with_path_security(true)
         .with_root_dir(root.to_path_buf());
     let mut raw = loader

@@ -29,6 +29,9 @@ const POLICY_KEYWORDS: &[&[u8]] = &[
 
 pub struct PreflightResult {
     pub files: HashSet<PathBuf>,
+    /// Every path (directories and files) under the root that was seen to
+    /// exist and not be a symlink, so its real path is the path itself.
+    pub verified: HashSet<PathBuf>,
 }
 
 pub fn resolve_root(workspace: &str) -> Result<PathBuf, Diagnostic> {
@@ -59,26 +62,55 @@ pub(crate) fn absolute(path: &Path) -> PathBuf {
     out
 }
 
-pub fn confined(root: &Path, path: &Path) -> Result<PathBuf, Diagnostic> {
-    let candidate = absolute(path);
-    let relative = candidate
-        .strip_prefix(root)
-        .map_err(|_| Diagnostic::message("账本引用超出本地目录"))?;
-    let mut current = root.to_path_buf();
-    for part in relative.components() {
-        current.push(part.as_os_str());
-        if let Ok(meta) = fs::symlink_metadata(&current)
-            && meta.file_type().is_symlink()
-        {
-            return Err(Diagnostic::message("账本引用包含符号链接"));
+/// Confines paths to the workspace, remembering what it has already checked.
+///
+/// A path is refused when it leaves the root lexically or when any component
+/// below the root is a symlink. The root is already a real path, so a path
+/// whose every component exists and is no symlink is its own real path:
+/// `realpath` could only tell what the component walk already did, and on iOS
+/// it is the costly call (it opens the file), so it is not made. Components
+/// are checked once per run rather than once per path.
+pub struct Confiner {
+    root: PathBuf,
+    verified: HashSet<PathBuf>,
+}
+
+impl Confiner {
+    pub fn new(root: &Path) -> Self {
+        Self {
+            root: root.to_path_buf(),
+            verified: HashSet::from([root.to_path_buf()]),
         }
     }
-    if let Ok(resolved) = fs::canonicalize(&candidate)
-        && !resolved.starts_with(root)
-    {
-        return Err(Diagnostic::message("账本引用超出本地目录"));
+
+    pub fn confine(&mut self, path: &Path) -> Result<PathBuf, Diagnostic> {
+        let candidate = absolute(path);
+        let relative = candidate
+            .strip_prefix(&self.root)
+            .map_err(|_| Diagnostic::message("账本引用超出本地目录"))?;
+        let mut current = self.root.clone();
+        for part in relative.components() {
+            current.push(part.as_os_str());
+            if self.verified.contains(&current) {
+                continue;
+            }
+            match fs::symlink_metadata(&current) {
+                Ok(meta) if meta.file_type().is_symlink() => {
+                    return Err(Diagnostic::message("账本引用包含符号链接"));
+                }
+                Ok(_) => {
+                    self.verified.insert(current.clone());
+                }
+                // Nothing below a missing component exists either.
+                Err(_) => break,
+            }
+        }
+        Ok(candidate)
     }
-    Ok(candidate)
+}
+
+pub fn confined(root: &Path, path: &Path) -> Result<PathBuf, Diagnostic> {
+    Confiner::new(root).confine(path)
 }
 
 fn may_declare_policy(bytes: &[u8]) -> bool {
@@ -94,10 +126,11 @@ fn is_true(value: &str) -> bool {
 }
 
 pub fn preflight(root: &Path, entry: &Path) -> Result<PreflightResult, Diagnostic> {
+    let mut confiner = Confiner::new(root);
     let mut pending = vec![entry.to_path_buf()];
     let mut seen: HashSet<PathBuf> = HashSet::new();
     while let Some(next) = pending.pop() {
-        let filename = confined(root, &next)?;
+        let filename = confiner.confine(&next)?;
         if !seen.insert(filename.clone()) {
             continue;
         }
@@ -124,7 +157,7 @@ pub fn preflight(root: &Path, entry: &Path) -> Result<PreflightResult, Diagnosti
                 ));
             }
             if key == "documents" {
-                confined(root, &filename.parent().unwrap_or(root).join(value))?;
+                confiner.confine(&filename.parent().unwrap_or(root).join(value))?;
             }
         }
         for (name, _config, _span) in &parsed.plugins {
@@ -134,23 +167,23 @@ pub fn preflight(root: &Path, entry: &Path) -> Result<PreflightResult, Diagnosti
         }
         for directive in &parsed.directives {
             if let rustledger_core::Directive::Document(document) = &directive.value {
-                confined(
-                    root,
-                    &filename.parent().unwrap_or(root).join(&document.path),
-                )?;
+                confiner.confine(&filename.parent().unwrap_or(root).join(&document.path))?;
             }
         }
         let parent = filename.parent().unwrap_or(root).to_path_buf();
         for (include, _span) in &parsed.includes {
-            let pattern = confined(root, &parent.join(include))?;
+            let pattern = confiner.confine(&parent.join(include))?;
             let pattern_text = pattern.to_string_lossy();
             let matches: Vec<PathBuf> = glob::glob(&pattern_text)
                 .map(|paths| paths.filter_map(Result::ok).collect())
                 .unwrap_or_default();
             for path in matches {
-                pending.push(confined(root, &path)?);
+                pending.push(confiner.confine(&path)?);
             }
         }
     }
-    Ok(PreflightResult { files: seen })
+    Ok(PreflightResult {
+        files: seen,
+        verified: confiner.verified,
+    })
 }
