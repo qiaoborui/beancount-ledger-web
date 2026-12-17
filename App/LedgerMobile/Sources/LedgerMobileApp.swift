@@ -76,6 +76,10 @@ struct LedgerMobileApp: App {
                 // own appearance cannot be relied on from the test runner.
                 .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--ui-test-dark") ? .dark : nil)
                 .environmentObject(session)
+                #if os(iOS)
+                // 文字与界面大小 (设置 › 显示, ⌘+ ⌘- ⌘0).
+                .ledgerTextSize()
+                #endif
                 .task {
                     session.startLocalAutomaticSyncServices()
                     await session.updateActivity(
@@ -176,6 +180,7 @@ struct LedgerMobileApp: App {
         .commands {
             LedgerSidebarCommands()
             LedgerKeyboardCommands()
+            LedgerTextSizeCommands()
         }
         #endif
     }

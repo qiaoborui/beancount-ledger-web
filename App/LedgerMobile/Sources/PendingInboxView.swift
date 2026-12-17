@@ -987,7 +987,7 @@ struct QuickPayeeEditorSheet: View {
 
                 Section {
                     TextField("交易备注说明（可选）", text: $narration)
-                        .font(.system(size: 15))
+                        .ledgerScaledFont(size: 15)
                 } header: {
                     Text("交易备注 (Narration)")
                 }

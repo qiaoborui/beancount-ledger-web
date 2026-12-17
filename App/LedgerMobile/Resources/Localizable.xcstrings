@@ -4250,6 +4250,16 @@
         }
       }
     },
+    "也可在菜单栏「显示」中用 ⌘+、⌘- 和 ⌘0 调整。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can also use ⌘+, ⌘- and ⌘0 in the View menu."
+          }
+        }
+      }
+    },
     "书籍读物" : {
       "localizations" : {
         "en" : {
@@ -10000,6 +10010,16 @@
         }
       }
     },
+    "只改变本 App；跟随系统时使用系统的“文字大小”。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes this app only. System uses the system's Text Size."
+          }
+        }
+      }
+    },
     "只改每笔交易唯一的支出或收入分类；支出只能改成支出分类，收入只能改成收入分类。" : {
       "localizations" : {
         "en" : {
@@ -12531,6 +12551,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actual balance"
+          }
+        }
+      }
+    },
+    "实际大小" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actual Size"
           }
         }
       }
@@ -19070,6 +19100,16 @@
         }
       }
     },
+    "放大" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom In"
+          }
+        }
+      }
+    },
     "放弃交易修改？" : {
       "localizations" : {
         "en" : {
@@ -19397,6 +19437,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Files (/root)"
+          }
+        }
+      }
+    },
+    "文字与界面大小" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text & Interface Size"
           }
         }
       }
@@ -20852,6 +20902,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "More Options"
+          }
+        }
+      }
+    },
+    "更大" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largest"
           }
         }
       }
@@ -23416,6 +23476,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mark as Reviewed"
+          }
+        }
+      }
+    },
+    "标准" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
           }
         }
       }
@@ -28631,6 +28701,16 @@
         }
       }
     },
+    "缩小" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom Out"
+          }
+        }
+      }
+    },
     "缺商户" : {
       "localizations" : {
         "en" : {
@@ -32837,6 +32917,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "vs. previous"
+          }
+        }
+      }
+    },
+    "较大" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Larger"
+          }
+        }
+      }
+    },
+    "较小" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaller"
           }
         }
       }

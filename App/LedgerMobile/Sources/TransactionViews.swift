@@ -2252,14 +2252,14 @@ struct TransactionContextLine: View {
             : AnyLayout(HStackLayout(spacing: 4))
         layout {
             Text(category)
-                .font(.system(size: 12, weight: .medium))
+                .ledgerScaledFont(size: 12, weight: .medium)
                 .foregroundStyle(BalancedPalette.secondary)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .layoutPriority(1)
                 .accessibilityIdentifier("transaction-category-\(transaction.source.line)")
             if !note.isEmpty {
                 Text("· \(note)")
-                    .font(.system(size: 12))
+                    .ledgerScaledFont(size: 12)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -2324,7 +2324,7 @@ struct TransactionRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 headingLayout {
                     Text(presentation.title)
-                        .font(.system(size: 15, weight: .medium))
+                        .ledgerScaledFont(size: 15, weight: .medium)
                         .foregroundStyle(BalancedPalette.ink)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)

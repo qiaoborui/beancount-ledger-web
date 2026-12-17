@@ -28,11 +28,11 @@ final class LedgerAgentListCell: UICollectionViewCell {
 enum LedgerAgentRowType {
     static func font(_ size: CGFloat, _ weight: UIFont.Weight = .regular,
                      relativeTo style: UIFont.TextStyle = .body) -> UIFont {
-        .systemFont(ofSize: UIFontMetrics(forTextStyle: style).scaledValue(for: size), weight: weight)
+        .systemFont(ofSize: UIFontMetrics(forTextStyle: style).scaledValue(for: size, compatibleWith: LedgerTextSizeOverride.traits), weight: weight)
     }
 
     static func mono(_ size: CGFloat) -> UIFont {
-        .monospacedSystemFont(ofSize: UIFontMetrics(forTextStyle: .footnote).scaledValue(for: size), weight: .regular)
+        .monospacedSystemFont(ofSize: UIFontMetrics(forTextStyle: .footnote).scaledValue(for: size, compatibleWith: LedgerTextSizeOverride.traits), weight: .regular)
     }
 
     static func symbol(_ name: String, size: CGFloat, weight: UIImage.SymbolWeight = .regular) -> UIImage? {

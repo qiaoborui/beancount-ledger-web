@@ -59,6 +59,18 @@ struct SettingsView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
             }
+            // 文字与界面大小: on a Mac and an iPad (LedgerTextSizeCenter).
+            if LedgerTextSizeCenter.isOffered {
+                Section {
+                    LedgerTextSizePicker()
+                        .padding(.vertical, 8)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .listRowBackground(BalancedPalette.sunken)
+                } header: {
+                    TerminalSectionLabel(text: String(localized: "显示")).listRowBackground(BalancedPalette.page)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                }
+            }
             Section {
                 if session.isLocal {
                     Toggle(isOn: Binding(

@@ -83,7 +83,7 @@ struct LedgerAnalysisView: View {
                     VStack(spacing: LedgerSpacing.md) {
                         ProgressView().tint(BalancedPalette.ink)
                         Text("正在整理\(kind.title)数据")
-                            .font(.system(size: 12, weight: .medium))
+                            .ledgerScaledFont(size: 12, weight: .medium)
                             .foregroundStyle(BalancedPalette.secondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -247,7 +247,7 @@ private struct IncomeExpenseAnalysisContent: View {
                                 .font(.system(size: 13))
                                 .foregroundStyle(BalancedPalette.ink)
                             Text("事件与项目独立核算")
-                                .font(.system(size: 15, weight: .semibold))
+                                .ledgerScaledFont(size: 15, weight: .semibold)
                                 .foregroundStyle(BalancedPalette.ink)
                         }
                         Spacer()
@@ -266,11 +266,11 @@ private struct IncomeExpenseAnalysisContent: View {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("#" + summary.tag)
-                                            .font(.system(size: 14, weight: .semibold))
+                                            .ledgerScaledFont(size: 14, weight: .semibold)
                                             .foregroundStyle(BalancedPalette.ink)
                                         if let start = summary.startDate, let end = summary.endDate {
                                             Text(start == end ? start : "\(start) ~ \(end)")
-                                                .font(.system(size: 11))
+                                                .ledgerScaledFont(size: 11)
                                                 .foregroundStyle(BalancedPalette.secondary)
                                         }
                                     }
@@ -280,7 +280,7 @@ private struct IncomeExpenseAnalysisContent: View {
                                             .font(.system(size: 14, weight: .bold, design: .monospaced))
                                             .foregroundStyle(BalancedPalette.expense)
                                         Text("\(summary.transactionCount) 笔")
-                                            .font(.system(size: 11))
+                                            .ledgerScaledFont(size: 11)
                                             .foregroundStyle(BalancedPalette.secondary)
                                     }
                                     Image(systemName: "chevron.right")
@@ -672,7 +672,7 @@ private struct AnalysisMetricCell: View {
             VStack(alignment: .leading, spacing: LedgerSpacing.sm) {
                 HStack {
                     Text(metric.title)
-                        .font(.system(size: 11, weight: .semibold))
+                        .ledgerScaledFont(size: 11, weight: .semibold)
                         .foregroundStyle(BalancedPalette.secondary)
                     if onTap != nil {
                         Spacer()
@@ -694,7 +694,7 @@ private struct AnalysisMetricCell: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     Text(metric.placeholder)
-                        .font(.system(size: 14, weight: .semibold))
+                        .ledgerScaledFont(size: 14, weight: .semibold)
                         .foregroundStyle(BalancedPalette.secondary)
                         .lineLimit(1)
                 }
@@ -753,8 +753,8 @@ private struct AnalysisAmountRow: View {
     var body: some View {
         HStack(spacing: LedgerSpacing.md) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                Text(detail).font(.system(size: 10)).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
+                Text(title).ledgerScaledFont(size: 13, weight: .semibold).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                Text(detail).ledgerScaledFont(size: 10).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             AmountLabel(minorUnits: amount, currency: currency, font: .system(size: 13, weight: .semibold), color: color)
@@ -792,11 +792,11 @@ private struct InvestmentHoldingRow: View {
         HStack(alignment: .top, spacing: LedgerSpacing.md) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(holding.commodityName.isEmpty ? holding.commodity : holding.commodityName)
-                    .font(.system(size: 13, weight: .semibold))
+                    .ledgerScaledFont(size: 13, weight: .semibold)
                     .foregroundStyle(BalancedPalette.ink)
                     .lineLimit(2)
                 Text("\(holding.commodity) · \(quantityText) · \(holding.accountCount) 个账户")
-                    .font(.system(size: 10))
+                    .ledgerScaledFont(size: 10)
                     .foregroundStyle(BalancedPalette.secondary)
                     .lineLimit(1)
             }
@@ -813,7 +813,7 @@ private struct InvestmentHoldingRow: View {
                     .lineLimit(1)
                 } else {
                     Text("暂无估值")
-                        .font(.system(size: 11, weight: .semibold))
+                        .ledgerScaledFont(size: 11, weight: .semibold)
                         .foregroundStyle(BalancedPalette.secondary)
                 }
 
@@ -829,7 +829,7 @@ private struct InvestmentHoldingRow: View {
                         .lineLimit(1)
                 } else if holding.totalCostValueCny == nil {
                     Text("成本缺失")
-                        .font(.system(size: 9, weight: .medium))
+                        .ledgerScaledFont(size: 9, weight: .medium)
                         .foregroundStyle(BalancedPalette.secondary)
                 }
             }
@@ -850,7 +850,7 @@ private struct AnalysisChartLegend: View {
                 HStack(spacing: 6) {
                     Circle().fill(item.1).frame(width: 7, height: 7)
                     Text(item.0)
-                        .font(.system(size: 10, weight: .medium))
+                        .ledgerScaledFont(size: 10, weight: .medium)
                         .foregroundStyle(BalancedPalette.secondary)
                 }
             }
@@ -869,7 +869,7 @@ private struct AnalysisEmptyContent: View {
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(BalancedPalette.ink)
             Text(message)
-                .font(.system(size: 12, weight: .medium))
+                .ledgerScaledFont(size: 12, weight: .medium)
                 .foregroundStyle(BalancedPalette.secondary)
         }
         .frame(maxWidth: .infinity, minHeight: 160)
@@ -887,7 +887,7 @@ private struct AnalysisEmptyRow: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(BalancedPalette.ink)
             Text(message)
-                .font(.system(size: 12, weight: .medium))
+                .ledgerScaledFont(size: 12, weight: .medium)
                 .foregroundStyle(BalancedPalette.secondary)
             Spacer(minLength: 0)
         }
@@ -917,7 +917,7 @@ private struct RankedAmountPanel: View {
                     } label: {
                         VStack(spacing: 6) {
                             HStack {
-                                Text(row.0).font(.system(size: 12, weight: .medium)).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                                Text(row.0).ledgerScaledFont(size: 12, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                                 Spacer()
                                 AmountLabel(minorUnits: row.1, currency: currency, font: .system(size: 11, weight: .semibold), color: color)
                                 if onSelect != nil {
@@ -961,7 +961,7 @@ private struct IncomeNodePanel: View {
                     } label: {
                         HStack(alignment: .top, spacing: LedgerSpacing.md) {
                             Text(node.label)
-                                .font(.system(size: node.depth == 0 ? 13 : 12, weight: node.depth == 0 ? .semibold : .regular))
+                                .ledgerScaledFont(size: node.depth == 0 ? 13 : 12, weight: node.depth == 0 ? .semibold : .regular)
                                 .foregroundStyle(node.depth == 0 ? BalancedPalette.ink : BalancedPalette.secondary)
                                 .padding(.leading, min(CGFloat(node.depth), 3) * LedgerSpacing.md)
                                 .lineLimit(2)
@@ -1102,7 +1102,7 @@ struct CookieCategoryDonutCard: View {
                             }
                         } label: {
                             Text(tab.title)
-                                .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                                .ledgerScaledFont(size: 12.5, weight: isSelected ? .semibold : .medium)
                                 .foregroundStyle(isSelected ? Color.white : BalancedPalette.ink)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 5)
@@ -1120,7 +1120,7 @@ struct CookieCategoryDonutCard: View {
                 Spacer()
 
                 Text(session.selectedRange.displayTitle)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .ledgerScaledFont(size: 11.5, weight: .medium)
                     .foregroundStyle(BalancedPalette.secondary)
             }
 
@@ -1130,7 +1130,7 @@ struct CookieCategoryDonutCard: View {
                         .font(.system(size: 28))
                         .foregroundStyle(BalancedPalette.secondary)
                     Text("当前期间暂无\(selectedTab.title)记录")
-                        .font(.system(size: 13))
+                        .ledgerScaledFont(size: 13)
                         .foregroundStyle(BalancedPalette.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 140)
@@ -1152,7 +1152,7 @@ struct CookieCategoryDonutCard: View {
                 .overlay {
                     VStack(spacing: 3) {
                         Text(selectedTab == .expense ? "总支出" : "总收入")
-                            .font(.system(size: 11, weight: .medium))
+                            .ledgerScaledFont(size: 11, weight: .medium)
                             .foregroundStyle(BalancedPalette.secondary)
 
                         AmountLabel(
@@ -1164,7 +1164,7 @@ struct CookieCategoryDonutCard: View {
                         .lineLimit(1)
 
                         Text("\(slices.count) 项占比")
-                            .font(.system(size: 10))
+                            .ledgerScaledFont(size: 10)
                             .foregroundStyle(BalancedPalette.secondary)
                     }
                 }
@@ -1187,7 +1187,7 @@ struct CookieCategoryDonutCard: View {
                                     .fill(slice.color)
                                     .frame(width: 8, height: 8)
                                 Text(slice.label)
-                                    .font(.system(size: 12, weight: .medium))
+                                    .ledgerScaledFont(size: 12, weight: .medium)
                                     .foregroundStyle(BalancedPalette.ink)
                                     .lineLimit(1)
                                 Spacer()
@@ -1260,11 +1260,11 @@ struct CookieRankedCategoryPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .ledgerScaledFont(size: 15, weight: .semibold)
                     .foregroundStyle(BalancedPalette.ink)
                 Spacer()
                 Text("前 \(min(positiveItems.count, 8)) 项 · 点击查看流水")
-                    .font(.system(size: 11.5))
+                    .ledgerScaledFont(size: 11.5)
                     .foregroundStyle(BalancedPalette.secondary)
             }
 
@@ -1304,11 +1304,11 @@ struct CookieRankedCategoryPanel: View {
                                 // Category info
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(visual.categoryLabel)
-                                        .font(.system(size: 14, weight: .medium))
+                                        .ledgerScaledFont(size: 14, weight: .medium)
                                         .foregroundStyle(BalancedPalette.ink)
                                         .lineLimit(1)
                                     Text("\(item.txCount) 笔")
-                                        .font(.system(size: 11))
+                                        .ledgerScaledFont(size: 11)
                                         .foregroundStyle(BalancedPalette.secondary)
                                 }
 

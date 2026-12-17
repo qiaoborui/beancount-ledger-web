@@ -90,7 +90,7 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
     private var lastSendRunning: Bool?
     private var applying = false
 
-    private var bodyFont: UIFont { UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 15)) }
+    private var bodyFont: UIFont { UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 15), compatibleWith: LedgerTextSizeOverride.traits) }
     private var cornerRadius: CGFloat { Self.dockHeight / 2 }
     /// One line of the field: the line and 11pt above and below it, as
     /// SwiftUI's field was. The dock's 52pt is the rounder figure its corner
