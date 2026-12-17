@@ -499,6 +499,46 @@ struct LedgerScrollingSection<Content: View, Header: View>: View {
     }
 }
 
+extension LedgerWideLayout {
+    /// The device is an iPhone: every wide layout stays off there, whatever
+    /// the width (see `LedgerWideLayout`).
+    @MainActor static var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+}
+
+/// Two columns of report sections side by side once the readable column is
+/// at least `LedgerWideLayout.twoColumnMinWidth` wide (an iPad or a Mac),
+/// otherwise the leading content above the trailing content, exactly as a
+/// single column would stack them. The columns align at the top and keep
+/// their own heights, so neither stretches to meet the other.
+struct LedgerWideColumns<Leading: View, Trailing: View>: View {
+    @Environment(\.ledgerReadableContentWidth) private var contentWidth
+    var spacing: CGFloat = 32
+    private let leading: Leading
+    private let trailing: Trailing
+
+    init(spacing: CGFloat = 32, @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing) {
+        self.spacing = spacing
+        self.leading = leading()
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        if LedgerWideLayout.columns(contentWidth: contentWidth, isPhone: LedgerWideLayout.isPhone) == 2 {
+            HStack(alignment: .top, spacing: spacing) {
+                VStack(alignment: .leading, spacing: 0) { leading }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 0) { trailing }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                leading
+                trailing
+            }
+        }
+    }
+}
+
 private struct LedgerPrivacyProtectedSheet: ViewModifier {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.scenePhase) private var scenePhase

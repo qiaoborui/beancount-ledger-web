@@ -29,10 +29,13 @@ struct SettingsView: View {
                 if session.agentIsTab {
                     launchPageRow
                 }
+                // A Mac window always has the sidebar, never the bottom tab bar.
+                #if !targetEnvironment(macCatalyst)
                 SettingsRow(icon: "dock.rectangle", title: String(localized: "底部标签栏"), value: compactTabSummary) {
                     compactTabConfigurationPresented = true
                 }
                 .accessibilityIdentifier("settings-compact-tabs")
+                #endif
                 SettingsRow(icon: "square.grid.2x2", title: String(localized: "首页模块"), value: String(localized: "已显示 \(session.overviewSections.count)/\(OverviewSection.allCases.count)")) {
                     overviewSectionsPresented = true
                 }
@@ -258,7 +261,10 @@ struct SettingsView: View {
         .listSectionSpacing(20)
         .contentMargins(.top, 12, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, 52)
-        .ledgerNavigation(String(localized: "设置"), isRoot: isRoot)
+        // On an iPad or a Mac: one centred column of grouped rows, the width
+        // of a Mac settings window, rather than rows stretched to the edges.
+        .ledgerNavigation(String(localized: "设置"), isRoot: isRoot,
+                          readableWidth: LedgerWideLayout.settingsContentWidth)
         .onAppear { reportSettings = LedgerReportSettings.load() }
         .sheet(isPresented: $overviewSectionsPresented) {
             OverviewSectionConfigurationView(initialEntries: session.overviewEntries) { entries in
@@ -988,7 +994,9 @@ private struct SettingsNavRow<Destination: View>: View {
     @ViewBuilder let destination: () -> Destination
 
     var body: some View {
-        NavigationLink { destination() } label: {
+        // The pages settings opens use the system bar without the page
+        // chrome's column, so they keep the same centred column here.
+        NavigationLink { destination().ledgerReadableWidth(LedgerWideLayout.settingsContentWidth) } label: {
             HStack(spacing: 12) {
                 if let icon { SettingsIcon(name: icon) }
                 Text(title).balancedFont(size: 16).foregroundStyle(BalancedPalette.ink)

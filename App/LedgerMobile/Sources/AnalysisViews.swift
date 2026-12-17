@@ -92,7 +92,10 @@ struct LedgerAnalysisView: View {
             .environment(\.ledgerChartRevealMemory, chartReveals)
         }
         .background(BalancedPalette.page)
-        .terminalPageChrome(kind.title, isRoot: isRoot, showsTimeRange: true)
+        // Reports set their sections in two columns and holdings as a table
+        // (TerminalAnalysisViews.swift), so they take the wide column.
+        .terminalPageChrome(kind.title, isRoot: isRoot, showsTimeRange: true,
+                            readableWidth: LedgerWideLayout.analysisContentWidth)
         .task(id: requestKey) {
             await load(replacingContent: resource == nil)
         }
