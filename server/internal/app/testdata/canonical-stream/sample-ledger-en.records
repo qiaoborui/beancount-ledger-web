@@ -1,0 +1,907 @@
+{"type":"header","version":1}
+{"type":"option","key":"filename","value":"main.bean"}
+{"type":"option","key":"include","value":"transactions/2026/07.bean"}
+{"type":"option","key":"title","value":"Preview Beancount Ledger"}
+{"type":"option","key":"name_assets","value":"Assets"}
+{"type":"option","key":"name_liabilities","value":"Liabilities"}
+{"type":"option","key":"name_equity","value":"Equity"}
+{"type":"option","key":"name_income","value":"Income"}
+{"type":"option","key":"name_expenses","value":"Expenses"}
+{"type":"option","key":"account_previous_balances","value":"Opening-Balances"}
+{"type":"option","key":"account_previous_earnings","value":"Earnings:Previous"}
+{"type":"option","key":"account_previous_conversions","value":"Conversions:Previous"}
+{"type":"option","key":"account_current_earnings","value":"Earnings:Current"}
+{"type":"option","key":"account_current_conversions","value":"Conversions:Current"}
+{"type":"option","key":"account_unrealized_gains","value":"Earnings:Unrealized"}
+{"type":"option","key":"conversion_currency","value":"NOTHING"}
+{"type":"option","key":"operating_currency","value":"CNY"}
+{"type":"option","key":"plugin_processing_mode","value":"default"}
+{"type":"commodity","value":"CNY"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":3,"Metadata":{"alias":"Main checking / salary account","group":"cash"},"Account":"Assets:CN:Bank:PrimaryChecking","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":7,"Metadata":{"alias":"HSBC Hong Kong HKD account","group":"cash"},"Account":"Assets:HK:HSBC:HKD","Currencies":["HKD"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":11,"Metadata":{"alias":"HSBC Hong Kong USD account","group":"cash"},"Account":"Assets:HK:HSBC:USD","Currencies":["USD"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":15,"Metadata":{"alias":"Backup checking","group":"cash"},"Account":"Assets:CN:Bank:SecondaryChecking","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":19,"Metadata":{"alias":"Bank money-market fund","group":"wealth"},"Account":"Assets:CN:Bank:MoneyMarket","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":23,"Metadata":{"alias":"Digital bank money-market fund","group":"wealth"},"Account":"Assets:CN:DigitalBank:Yulibao","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":27,"Metadata":{"alias":"Digital bank short-term fund","group":"wealth"},"Account":"Assets:CN:DigitalBank:Investments:ShortTerm","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":31,"Metadata":{"alias":"Digital bank monthly fund","group":"wealth"},"Account":"Assets:CN:DigitalBank:Investments:Monthly","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":35,"Metadata":{"alias":"WeChat balance"},"Account":"Assets:CN:Wechat:Balance","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":38,"Metadata":{"alias":"Alipay balance / Yu'ebao cash"},"Account":"Assets:CN:Alipay:Balance","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":41,"Metadata":{"alias":"Meituan balance"},"Account":"Assets:CN:Meituan:Balance","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":44,"Metadata":{"alias":"Alipay funds / holdings","group":"wealth"},"Account":"Assets:CN:Alipay:Fund","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":48,"Metadata":{"alias":"Housing fund account","group":"wealth"},"Account":"Assets:CN:HousingFund","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":52,"Metadata":{"alias":"Friends' shares / owed to me"},"Account":"Assets:Receivable:Friends","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":55,"Metadata":{"alias":"Credit card"},"Account":"Liabilities:CN:CreditCard","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":58,"Metadata":{"alias":"HSBC Hong Kong credit card"},"Account":"Liabilities:HK:HSBC:CreditCard"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":61,"Metadata":{"alias":"Owed to friends"},"Account":"Liabilities:Payable:Friends","Currencies":["CNY"]}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":64,"Metadata":{"alias":"Salary"},"Account":"Income:Salary"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":66,"Metadata":{"alias":"Bonus"},"Account":"Income:Bonus"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":68,"Metadata":{"alias":"Housing fund contribution"},"Account":"Income:Benefits:HousingFund"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":70,"Metadata":{"alias":"Bank interest"},"Account":"Income:Interest:Bank"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":72,"Metadata":{"alias":"Alipay fund returns"},"Account":"Income:Interest:AlipayFund"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":74,"Metadata":{"alias":"Side income"},"Account":"Income:SideProject"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":76,"Metadata":{"alias":"Rental income"},"Account":"Income:Rental"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":78,"Metadata":{"alias":"Reimbursements"},"Account":"Income:Reimbursement"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":80,"Metadata":{"alias":"Red envelopes received"},"Account":"Income:Social:RedPacket"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":82,"Metadata":{"alias":"Gift money received"},"Account":"Income:Social:Gift"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":84,"Metadata":{"alias":"Other income"},"Account":"Income:Other"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":87,"Metadata":{"alias":"Dining"},"Account":"Expenses:Food:Meals"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":89,"Metadata":{"alias":"Drinks and coffee"},"Account":"Expenses:Food:Drinks"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":91,"Metadata":{"alias":"Groceries and household items"},"Account":"Expenses:Food:Groceries"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":94,"Metadata":{"alias":"Public transport"},"Account":"Expenses:Transport:Public"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":96,"Metadata":{"alias":"Taxi"},"Account":"Expenses:Transport:Taxi"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":98,"Metadata":{"alias":"Parking"},"Account":"Expenses:Transport:Parking"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":100,"Metadata":{"alias":"Car rental"},"Account":"Expenses:Transport:CarRental"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":102,"Metadata":{"alias":"Other transport"},"Account":"Expenses:Transport:Other"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":105,"Metadata":{"alias":"Rent"},"Account":"Expenses:Housing:Rent"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":107,"Metadata":{"alias":"Utilities"},"Account":"Expenses:Housing:Utilities"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":109,"Metadata":{"alias":"Property fee"},"Account":"Expenses:Housing:Property"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":111,"Metadata":{"alias":"Other housing"},"Account":"Expenses:Housing:Other"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":114,"Metadata":{"alias":"Hotels and stays"},"Account":"Expenses:Accommodation:Hotel"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":117,"Metadata":{"alias":"Mobile plan"},"Account":"Expenses:Communication:Mobile"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":119,"Metadata":{"alias":"Broadband"},"Account":"Expenses:Communication:Internet"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":122,"Metadata":{"alias":"Everyday shopping"},"Account":"Expenses:Shopping:Daily"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":124,"Metadata":{"alias":"Clothing and shoes"},"Account":"Expenses:Shopping:Clothing"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":126,"Metadata":{"alias":"Electronics"},"Account":"Expenses:Shopping:Electronics"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":128,"Metadata":{"alias":"Gift shopping"},"Account":"Expenses:Shopping:Gifts"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":130,"Metadata":{"alias":"Other shopping"},"Account":"Expenses:Shopping:Other"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":133,"Metadata":{"alias":"Red envelopes given"},"Account":"Expenses:Social:RedPacket"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":135,"Metadata":{"alias":"Gift money given"},"Account":"Expenses:Social:Gift"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":137,"Metadata":{"alias":"Treated friends to dinner"},"Account":"Expenses:Social:Treat"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":140,"Metadata":{"alias":"Digital subscriptions"},"Account":"Expenses:Digital:Subscription"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":142,"Metadata":{"alias":"Gadgets"},"Account":"Expenses:Digital:Devices"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":144,"Metadata":{"alias":"Medical"},"Account":"Expenses:Health:Medical"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":146,"Metadata":{"alias":"Pharmacy"},"Account":"Expenses:Health:Pharmacy"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":148,"Metadata":{"alias":"Fitness"},"Account":"Expenses:Health:Fitness"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":150,"Metadata":{"alias":"Entertainment"},"Account":"Expenses:Entertainment"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":152,"Metadata":{"alias":"Fees"},"Account":"Expenses:Fees"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":154,"Metadata":{"alias":"Investment loss"},"Account":"Expenses:Investment:Loss"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":156,"Metadata":{"alias":"Uncategorized spending"},"Account":"Expenses:Unknown"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":159,"Metadata":{"alias":"Opening balance"},"Account":"Equity:Opening-Balances"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"open","Date":"2026-01-01","File":"accounts.bean","Line":161,"Metadata":{"alias":"Balance adjustment"},"Account":"Equity:Balance-Adjustments"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"commodity","Date":"2026-01-01","File":"commodities.bean","Line":1,"Metadata":{},"Currency":"CNY"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":1,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"Main checking opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"30000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-30000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"commodity","Date":"2026-01-01","File":"commodities.bean","Line":2,"Metadata":{},"Currency":"HKD"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"price","Date":"2026-01-01","File":"prices.bean","Line":2,"Metadata":{},"Currency":"HKD","AmountValue":{"Number":"0.920000","Currency":"CNY"},"QuoteCurrency":"CNY"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"commodity","Date":"2026-01-01","File":"commodities.bean","Line":3,"Metadata":{},"Currency":"USD"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"price","Date":"2026-01-01","File":"prices.bean","Line":3,"Metadata":{},"Currency":"USD","AmountValue":{"Number":"7.100000","Currency":"CNY"},"QuoteCurrency":"CNY"}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":5,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"Backup checking opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:SecondaryChecking","Quantity":{"Number":"5000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-5000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":9,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"Bank money-market opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:MoneyMarket","Quantity":{"Number":"20000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-20000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":13,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"Digital bank money-market opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Yulibao","Quantity":{"Number":"6000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-6000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":17,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"Short-term fund opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Investments:ShortTerm","Quantity":{"Number":"12000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-12000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":21,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"Monthly fund opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Investments:Monthly","Quantity":{"Number":"15000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-15000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":25,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"WeChat balance opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"650.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-650.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":29,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"Alipay balance opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"1200.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-1200.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":33,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"Alipay funds opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Fund","Quantity":{"Number":"8000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-8000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":37,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"Housing fund opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:HousingFund","Quantity":{"Number":"50000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-50000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-01","File":"transactions/2026/01.bean","Line":41,"Metadata":{},"Flag":"*","Payee":"Opening","Narration":"Credit card previous statement","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-2800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"2800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-03","File":"transactions/2026/01.bean","Line":45,"Metadata":{},"Flag":"*","Payee":"Supermarket","Narration":"New Year shopping","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-218.60","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Groceries","Quantity":{"Number":"218.60","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-05","File":"transactions/2026/01.bean","Line":49,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Salary","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"14800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Salary","Quantity":{"Number":"-14800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-05","File":"transactions/2026/01.bean","Line":53,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Housing fund contribution","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:HousingFund","Quantity":{"Number":"1800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Benefits:HousingFund","Quantity":{"Number":"-1800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-07","File":"transactions/2026/01.bean","Line":57,"Metadata":{},"Flag":"*","Payee":"Coffee shop","Narration":"Latte","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-26.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Drinks","Quantity":{"Number":"26.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-09","File":"transactions/2026/01.bean","Line":61,"Metadata":{},"Flag":"*","Payee":"Food delivery","Narration":"Lunch","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-42.50","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"42.50","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-11","File":"transactions/2026/01.bean","Line":65,"Metadata":{},"Flag":"*","Payee":"Carrier","Narration":"Mobile plan","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-99.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Mobile","Quantity":{"Number":"99.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-12","File":"transactions/2026/01.bean","Line":69,"Metadata":{},"Flag":"*","Payee":"Broadband provider","Narration":"Home broadband","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-120.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Internet","Quantity":{"Number":"120.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-14","File":"transactions/2026/01.bean","Line":73,"Metadata":{},"Flag":"*","Payee":"Online store","Narration":"New Year supplies","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-268.80","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Daily","Quantity":{"Number":"268.80","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-16","File":"transactions/2026/01.bean","Line":77,"Metadata":{},"Flag":"*","Payee":"Dinner with friends","Narration":"Hotpot","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-268.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"268.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-18","File":"transactions/2026/01.bean","Line":81,"Metadata":{},"Flag":"*","Payee":"Credit card payment","Narration":"Pay previous statement","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-3000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"3000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-20","File":"transactions/2026/01.bean","Line":85,"Metadata":{},"Flag":"*","Payee":"Client A","Narration":"Consulting fee","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"1200.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:SideProject","Quantity":{"Number":"-1200.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-22","File":"transactions/2026/01.bean","Line":89,"Metadata":{},"Flag":"*","Payee":"Pharmacy","Narration":"Medicine cabinet","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-83.40","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Health:Pharmacy","Quantity":{"Number":"83.40","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-25","File":"transactions/2026/01.bean","Line":93,"Metadata":{},"Flag":"*","Payee":"Bank","Narration":"Savings interest","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"7.88","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-7.88","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-01-28","File":"transactions/2026/01.bean","Line":97,"Metadata":{},"Flag":"*","Payee":"Video streaming","Narration":"Monthly subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-35.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"35.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-02","File":"transactions/2026/02.bean","Line":1,"Metadata":{},"Flag":"*","Payee":"Supermarket","Narration":"Lunar New Year shopping","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-486.20","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Groceries","Quantity":{"Number":"486.20","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-05","File":"transactions/2026/02.bean","Line":5,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Salary","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"15000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Salary","Quantity":{"Number":"-15000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-05","File":"transactions/2026/02.bean","Line":9,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Housing fund contribution","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:HousingFund","Quantity":{"Number":"1800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Benefits:HousingFund","Quantity":{"Number":"-1800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-06","File":"transactions/2026/02.bean","Line":13,"Metadata":{},"Flag":"*","Payee":"Gift money from family","Narration":"Lunar New Year gift money","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"600.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Social:RedPacket","Quantity":{"Number":"-600.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-07","File":"transactions/2026/02.bean","Line":17,"Metadata":{},"Flag":"*","Payee":"Gift money from family","Narration":"Gift money sent","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-520.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Social:RedPacket","Quantity":{"Number":"520.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-09","File":"transactions/2026/02.bean","Line":21,"Metadata":{},"Flag":"*","Payee":"Coffee shop","Narration":"Americano","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-22.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Drinks","Quantity":{"Number":"22.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-10","File":"transactions/2026/02.bean","Line":25,"Metadata":{},"Flag":"*","Payee":"Train tickets","Narration":"High-speed rail home","Tags":["travel","trip-2026-spring-festival"],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-368.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Public","Quantity":{"Number":"368.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-12","File":"transactions/2026/02.bean","Line":29,"Metadata":{},"Flag":"*","Payee":"Hotel","Narration":"Short stay","Tags":["travel","trip-2026-spring-festival"],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-520.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Accommodation:Hotel","Quantity":{"Number":"520.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-14","File":"transactions/2026/02.bean","Line":33,"Metadata":{},"Flag":"*","Payee":"Restaurant","Narration":"Family dinner","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-428.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"428.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-16","File":"transactions/2026/02.bean","Line":37,"Metadata":{},"Flag":"*","Payee":"Credit card payment","Narration":"Pay January statement","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-1800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"1800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-18","File":"transactions/2026/02.bean","Line":41,"Metadata":{},"Flag":"*","Payee":"Carrier","Narration":"Mobile plan","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-99.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Mobile","Quantity":{"Number":"99.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-19","File":"transactions/2026/02.bean","Line":45,"Metadata":{},"Flag":"*","Payee":"Broadband provider","Narration":"Home broadband","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-120.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Internet","Quantity":{"Number":"120.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-20","File":"transactions/2026/02.bean","Line":49,"Metadata":{},"Flag":"*","Payee":"Clothing store","Narration":"Spring clothes","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-356.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Clothing","Quantity":{"Number":"356.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-22","File":"transactions/2026/02.bean","Line":53,"Metadata":{},"Flag":"*","Payee":"Gym","Narration":"Monthly pass","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-299.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Health:Fitness","Quantity":{"Number":"299.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-24","File":"transactions/2026/02.bean","Line":57,"Metadata":{},"Flag":"*","Payee":"Bank fund","Narration":"Buy money-market fund","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-5000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:MoneyMarket","Quantity":{"Number":"5000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-25","File":"transactions/2026/02.bean","Line":61,"Metadata":{},"Flag":"*","Payee":"Bank","Narration":"Savings interest","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"8.16","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-8.16","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-02-28","File":"transactions/2026/02.bean","Line":65,"Metadata":{},"Flag":"*","Payee":"Video streaming","Narration":"Monthly subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-35.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"35.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-01","File":"transactions/2026/03.bean","Line":1,"Metadata":{},"Flag":"*","Payee":"Supermarket","Narration":"Groceries for the week","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-176.40","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Groceries","Quantity":{"Number":"176.40","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-03","File":"transactions/2026/03.bean","Line":5,"Metadata":{},"Flag":"*","Payee":"Metro","Narration":"Commute","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-7.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Public","Quantity":{"Number":"7.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-05","File":"transactions/2026/03.bean","Line":9,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Salary","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"15200.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Salary","Quantity":{"Number":"-15200.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-05","File":"transactions/2026/03.bean","Line":13,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Housing fund contribution","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:HousingFund","Quantity":{"Number":"1800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Benefits:HousingFund","Quantity":{"Number":"-1800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-07","File":"transactions/2026/03.bean","Line":17,"Metadata":{},"Flag":"*","Payee":"Food delivery","Narration":"Lunch","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-58.20","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"58.20","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-08","File":"transactions/2026/03.bean","Line":21,"Metadata":{},"Flag":"*","Payee":"Coffee shop","Narration":"Latte","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-28.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Drinks","Quantity":{"Number":"28.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-10","File":"transactions/2026/03.bean","Line":25,"Metadata":{},"Flag":"*","Payee":"Online store","Narration":"Home storage","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-312.90","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Daily","Quantity":{"Number":"312.90","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-12","File":"transactions/2026/03.bean","Line":29,"Metadata":{},"Flag":"*","Payee":"Carrier","Narration":"Mobile plan","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-99.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Mobile","Quantity":{"Number":"99.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-13","File":"transactions/2026/03.bean","Line":33,"Metadata":{},"Flag":"*","Payee":"Broadband provider","Narration":"Home broadband","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-120.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Internet","Quantity":{"Number":"120.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-15","File":"transactions/2026/03.bean","Line":37,"Metadata":{},"Flag":"*","Payee":"Credit card payment","Narration":"Pay February statement","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-2400.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"2400.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-16","File":"transactions/2026/03.bean","Line":41,"Metadata":{},"Flag":"*","Payee":"Hospital","Narration":"Dental check-up","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-460.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Health:Medical","Quantity":{"Number":"460.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-17","File":"transactions/2026/03.bean","Line":45,"Metadata":{},"Flag":"*","Payee":"Expense reimbursement","Narration":"Dental insurance claim","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"200.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Reimbursement","Quantity":{"Number":"-200.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-19","File":"transactions/2026/03.bean","Line":49,"Metadata":{},"Flag":"*","Payee":"Friend's birthday","Narration":"Gifts","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-320.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Social:Gift","Quantity":{"Number":"320.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-21","File":"transactions/2026/03.bean","Line":53,"Metadata":{},"Flag":"*","Payee":"Ride-hailing","Narration":"Ride home after overtime","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-76.50","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Taxi","Quantity":{"Number":"76.50","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-24","File":"transactions/2026/03.bean","Line":57,"Metadata":{},"Flag":"*","Payee":"Alipay funds","Narration":"Regular investment","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-1200.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Fund","Quantity":{"Number":"1200.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-25","File":"transactions/2026/03.bean","Line":61,"Metadata":{},"Flag":"*","Payee":"Bank","Narration":"Savings interest","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"8.74","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-8.74","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-26","File":"transactions/2026/03.bean","Line":65,"Metadata":{},"Flag":"*","Payee":"AI service","Narration":"AI model subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-148.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"148.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-29","File":"transactions/2026/03.bean","Line":69,"Metadata":{},"Flag":"*","Payee":"Electronics store","Narration":"Monitor arm","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-269.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Electronics","Quantity":{"Number":"269.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-03-31","File":"transactions/2026/03.bean","Line":73,"Metadata":{},"Flag":"*","Payee":"Video streaming","Narration":"Monthly subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-35.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"35.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-01","File":"transactions/2026/04.bean","Line":1,"Metadata":{},"Flag":"*","Payee":"Supermarket","Narration":"Fruit and milk","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-138.60","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Groceries","Quantity":{"Number":"138.60","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-03","File":"transactions/2026/04.bean","Line":5,"Metadata":{},"Flag":"*","Payee":"Metro","Narration":"Commute","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-7.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Public","Quantity":{"Number":"7.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-05","File":"transactions/2026/04.bean","Line":9,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Salary","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"15000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Salary","Quantity":{"Number":"-15000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-05","File":"transactions/2026/04.bean","Line":13,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Housing fund contribution","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:HousingFund","Quantity":{"Number":"1800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Benefits:HousingFund","Quantity":{"Number":"-1800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-07","File":"transactions/2026/04.bean","Line":17,"Metadata":{},"Flag":"*","Payee":"Coffee shop","Narration":"Iced americano","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-24.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Drinks","Quantity":{"Number":"24.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-08","File":"transactions/2026/04.bean","Line":21,"Metadata":{},"Flag":"*","Payee":"Food delivery","Narration":"Lunch","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-49.80","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"49.80","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-10","File":"transactions/2026/04.bean","Line":25,"Metadata":{},"Flag":"*","Payee":"Carrier","Narration":"Mobile plan","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-99.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Mobile","Quantity":{"Number":"99.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-12","File":"transactions/2026/04.bean","Line":29,"Metadata":{},"Flag":"*","Payee":"Broadband provider","Narration":"Home broadband","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-120.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Internet","Quantity":{"Number":"120.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-13","File":"transactions/2026/04.bean","Line":33,"Metadata":{},"Flag":"*","Payee":"Car rental app","Narration":"Short car rental","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-298.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:CarRental","Quantity":{"Number":"298.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-15","File":"transactions/2026/04.bean","Line":37,"Metadata":{},"Flag":"*","Payee":"Credit card payment","Narration":"Pay March statement","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-2200.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"2200.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-16","File":"transactions/2026/04.bean","Line":41,"Metadata":{},"Flag":"*","Payee":"Property management","Narration":"Utilities","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-218.80","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Housing:Utilities","Quantity":{"Number":"218.80","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-18","File":"transactions/2026/04.bean","Line":45,"Metadata":{},"Flag":"*","Payee":"Gym","Narration":"Monthly pass","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-299.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Health:Fitness","Quantity":{"Number":"299.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-20","File":"transactions/2026/04.bean","Line":49,"Metadata":{},"Flag":"*","Payee":"Client B","Narration":"Final payment for a small project","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"2200.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:SideProject","Quantity":{"Number":"-2200.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-21","File":"transactions/2026/04.bean","Line":53,"Metadata":{},"Flag":"*","Payee":"Bookstore","Narration":"Tech book","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-128.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Other","Quantity":{"Number":"128.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-23","File":"transactions/2026/04.bean","Line":57,"Metadata":{},"Flag":"*","Payee":"Clothing store","Narration":"Spring clothes","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-288.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Clothing","Quantity":{"Number":"288.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-24","File":"transactions/2026/04.bean","Line":61,"Metadata":{},"Flag":"*","Payee":"Digital bank","Narration":"Add to money-market fund","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-4500.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Yulibao","Quantity":{"Number":"4500.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-25","File":"transactions/2026/04.bean","Line":65,"Metadata":{},"Flag":"*","Payee":"Bank","Narration":"Savings interest","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"8.95","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-8.95","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-27","File":"transactions/2026/04.bean","Line":69,"Metadata":{},"Flag":"*","Payee":"Dinner with friends","Narration":"Paid for afternoon tea","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-198.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Social:Treat","Quantity":{"Number":"66.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:Receivable:Friends","Quantity":{"Number":"132.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-28","File":"transactions/2026/04.bean","Line":74,"Metadata":{},"Flag":"*","Payee":"Transfer from a friend","Narration":"Afternoon tea split repaid","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"132.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:Receivable:Friends","Quantity":{"Number":"-132.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-04-30","File":"transactions/2026/04.bean","Line":78,"Metadata":{},"Flag":"*","Payee":"Video streaming","Narration":"Monthly subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-35.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"35.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-02","File":"transactions/2026/05.bean","Line":1,"Metadata":{},"Flag":"*","Payee":"Coffee shop","Narration":"Latte","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-28.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Drinks","Quantity":{"Number":"28.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-02","File":"transactions/2026/05.bean","Line":5,"Metadata":{},"Flag":"*","Payee":"Convenience store","Narration":"Breakfast","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-18.50","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"18.50","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-02","File":"transactions/2026/05.bean","Line":9,"Metadata":{},"Flag":"*","Payee":"Metro","Narration":"Commute","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-7.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Public","Quantity":{"Number":"7.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-03","File":"transactions/2026/05.bean","Line":13,"Metadata":{},"Flag":"*","Payee":"Food delivery","Narration":"Lunch","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-46.80","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"46.80","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-04","File":"transactions/2026/05.bean","Line":17,"Metadata":{},"Flag":"*","Payee":"Fresh market","Narration":"Fruit and milk","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-86.20","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Groceries","Quantity":{"Number":"86.20","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-04","File":"transactions/2026/05.bean","Line":21,"Metadata":{},"Flag":"*","Payee":"Carrier","Narration":"Mobile plan","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-99.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Mobile","Quantity":{"Number":"99.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-05","File":"transactions/2026/05.bean","Line":25,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Salary","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"15000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Salary","Quantity":{"Number":"-15000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-05","File":"transactions/2026/05.bean","Line":29,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Housing fund contribution","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:HousingFund","Quantity":{"Number":"1800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Benefits:HousingFund","Quantity":{"Number":"-1800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-06","File":"transactions/2026/05.bean","Line":33,"Metadata":{},"Flag":"*","Payee":"Digital bank","Narration":"Move to money-market fund","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-3000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Yulibao","Quantity":{"Number":"3000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-07","File":"transactions/2026/05.bean","Line":37,"Metadata":{},"Flag":"*","Payee":"Japanese diner","Narration":"Dinner","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-168.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"168.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-08","File":"transactions/2026/05.bean","Line":41,"Metadata":{},"Flag":"*","Payee":"Investment platform","Narration":"Money-market returns","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Yulibao","Quantity":{"Number":"12.34","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-12.34","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-09","File":"transactions/2026/05.bean","Line":45,"Metadata":{},"Flag":"*","Payee":"Gym","Narration":"Monthly pass","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-299.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Health:Fitness","Quantity":{"Number":"299.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-10","File":"transactions/2026/05.bean","Line":49,"Metadata":{},"Flag":"*","Payee":"Supermarket","Narration":"Household items","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-128.50","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Daily","Quantity":{"Number":"128.50","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-11","File":"transactions/2026/05.bean","Line":53,"Metadata":{},"Flag":"*","Payee":"Ride-hailing","Narration":"Ride home after overtime","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-63.40","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Taxi","Quantity":{"Number":"63.40","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-12","File":"transactions/2026/05.bean","Line":57,"Metadata":{},"Flag":"*","Payee":"Broadband provider","Narration":"Home broadband","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-120.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Internet","Quantity":{"Number":"120.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-13","File":"transactions/2026/05.bean","Line":61,"Metadata":{},"Flag":"*","Payee":"AI service","Narration":"AI model subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-148.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"148.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-14","File":"transactions/2026/05.bean","Line":65,"Metadata":{},"Flag":"*","Payee":"Wet market","Narration":"Dinner groceries","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-74.30","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Groceries","Quantity":{"Number":"74.30","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-15","File":"transactions/2026/05.bean","Line":69,"Metadata":{},"Flag":"*","Payee":"Credit card payment","Narration":"Pay previous statement","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-3200.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"3200.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-16","File":"transactions/2026/05.bean","Line":73,"Metadata":{},"Flag":"*","Payee":"Dinner with friends","Narration":"Paid dinner for four","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-456.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Social:Treat","Quantity":{"Number":"114.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:Receivable:Friends","Quantity":{"Number":"342.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-17","File":"transactions/2026/05.bean","Line":78,"Metadata":{},"Flag":"*","Payee":"Transfer from a friend","Narration":"Dinner split repaid","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"342.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:Receivable:Friends","Quantity":{"Number":"-342.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-18","File":"transactions/2026/05.bean","Line":82,"Metadata":{},"Flag":"*","Payee":"Property management","Narration":"Utilities","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-236.80","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Housing:Utilities","Quantity":{"Number":"236.80","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-19","File":"transactions/2026/05.bean","Line":86,"Metadata":{},"Flag":"*","Payee":"Clothing store","Narration":"Summer clothes","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-389.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Clothing","Quantity":{"Number":"389.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-20","File":"transactions/2026/05.bean","Line":90,"Metadata":{},"Flag":"*","Payee":"Client A","Narration":"Final payment for a small project","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"2600.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:SideProject","Quantity":{"Number":"-2600.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-21","File":"transactions/2026/05.bean","Line":94,"Metadata":{},"Flag":"*","Payee":"Parking lot","Narration":"Weekend parking","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-32.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Parking","Quantity":{"Number":"32.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-22","File":"transactions/2026/05.bean","Line":98,"Metadata":{},"Flag":"*","Payee":"Pharmacy","Narration":"Cold medicine","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-57.60","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Health:Pharmacy","Quantity":{"Number":"57.60","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-23","File":"transactions/2026/05.bean","Line":102,"Metadata":{},"Flag":"*","Payee":"Friend's birthday","Narration":"Gifts","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-268.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Social:Gift","Quantity":{"Number":"268.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-24","File":"transactions/2026/05.bean","Line":106,"Metadata":{},"Flag":"*","Payee":"Digital bank","Narration":"Buy short-term fund","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-5000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Investments:ShortTerm","Quantity":{"Number":"5000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-25","File":"transactions/2026/05.bean","Line":110,"Metadata":{},"Flag":"*","Payee":"Bank","Narration":"Savings interest","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"8.91","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-8.91","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-26","File":"transactions/2026/05.bean","Line":114,"Metadata":{},"Flag":"*","Payee":"Friend paid for me","Narration":"Weekend guesthouse","Tags":["travel","trip-2026-weekend"],"Links":[]}}
+{"type":"posting","posting":{"account":"Expenses:Accommodation:Hotel","Quantity":{"Number":"320.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:Payable:Friends","Quantity":{"Number":"-320.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-27","File":"transactions/2026/05.bean","Line":118,"Metadata":{},"Flag":"*","Payee":"Transfer from a friend","Narration":"Repaid guesthouse share","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-320.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:Payable:Friends","Quantity":{"Number":"320.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-28","File":"transactions/2026/05.bean","Line":122,"Metadata":{},"Flag":"*","Payee":"Car rental app","Narration":"Short car rental","Tags":["travel","trip-2026-weekend"],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-286.50","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:CarRental","Quantity":{"Number":"286.50","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-29","File":"transactions/2026/05.bean","Line":126,"Metadata":{},"Flag":"*","Payee":"Electronics store","Narration":"Mechanical keyboard","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-499.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Electronics","Quantity":{"Number":"499.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-30","File":"transactions/2026/05.bean","Line":130,"Metadata":{},"Flag":"*","Payee":"Gift money from family","Narration":"Holiday red envelope","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"200.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Social:RedPacket","Quantity":{"Number":"-200.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-05-31","File":"transactions/2026/05.bean","Line":134,"Metadata":{},"Flag":"*","Payee":"Video streaming","Narration":"Monthly subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-35.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"35.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-01","File":"transactions/2026/06.bean","Line":1,"Metadata":{},"Flag":"*","Payee":"Supermarket","Narration":"Groceries for the week","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-156.80","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Groceries","Quantity":{"Number":"156.80","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-01","File":"transactions/2026/06.bean","Line":5,"Metadata":{},"Flag":"*","Payee":"Metro","Narration":"Commute","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-7.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Public","Quantity":{"Number":"7.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-02","File":"transactions/2026/06.bean","Line":9,"Metadata":{},"Flag":"*","Payee":"Coffee shop","Narration":"Iced americano","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-24.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Drinks","Quantity":{"Number":"24.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-03","File":"transactions/2026/06.bean","Line":13,"Metadata":{},"Flag":"*","Payee":"Food delivery","Narration":"Lunch","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-52.30","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"52.30","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-04","File":"transactions/2026/06.bean","Line":17,"Metadata":{},"Flag":"*","Payee":"Carrier","Narration":"Mobile plan","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-99.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Mobile","Quantity":{"Number":"99.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-05","File":"transactions/2026/06.bean","Line":21,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Salary","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"15000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Salary","Quantity":{"Number":"-15000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-05","File":"transactions/2026/06.bean","Line":25,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Housing fund contribution","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:HousingFund","Quantity":{"Number":"1800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Benefits:HousingFund","Quantity":{"Number":"-1800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-06","File":"transactions/2026/06.bean","Line":29,"Metadata":{},"Flag":"*","Payee":"Bank fund","Narration":"Redeem part of money-market fund","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"5000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:MoneyMarket","Quantity":{"Number":"-5000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-07","File":"transactions/2026/06.bean","Line":33,"Metadata":{},"Flag":"*","Payee":"Mall restaurant","Narration":"Family dinner","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-328.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"328.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-08","File":"transactions/2026/06.bean","Line":37,"Metadata":{},"Flag":"*","Payee":"Investment platform","Narration":"Money-market returns","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Yulibao","Quantity":{"Number":"15.67","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-15.67","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-09","File":"transactions/2026/06.bean","Line":41,"Metadata":{},"Flag":"*","Payee":"Ride-hailing","Narration":"Ride to the airport","Tags":["travel","trip-2026-weekend"],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-118.60","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Taxi","Quantity":{"Number":"118.60","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-10","File":"transactions/2026/06.bean","Line":45,"Metadata":{},"Flag":"*","Payee":"Hotel","Narration":"Weekend stay","Tags":["travel","trip-2026-weekend"],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-680.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Accommodation:Hotel","Quantity":{"Number":"680.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-11","File":"transactions/2026/06.bean","Line":49,"Metadata":{},"Flag":"*","Payee":"Train tickets","Narration":"Intercity travel","Tags":["travel","trip-2026-weekend"],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-247.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Public","Quantity":{"Number":"247.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-12","File":"transactions/2026/06.bean","Line":53,"Metadata":{},"Flag":"*","Payee":"Broadband provider","Narration":"Home broadband","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-120.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Internet","Quantity":{"Number":"120.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-13","File":"transactions/2026/06.bean","Line":57,"Metadata":{},"Flag":"*","Payee":"App Store","Narration":"Cloud storage subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-21.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"21.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-14","File":"transactions/2026/06.bean","Line":61,"Metadata":{},"Flag":"*","Payee":"Wet market","Narration":"Fruit and vegetables","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-93.20","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Groceries","Quantity":{"Number":"93.20","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-15","File":"transactions/2026/06.bean","Line":65,"Metadata":{},"Flag":"*","Payee":"Credit card payment","Narration":"Pay May statement","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-2600.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"2600.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-16","File":"transactions/2026/06.bean","Line":69,"Metadata":{},"Flag":"*","Payee":"Property management","Narration":"Property fee","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-420.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Housing:Property","Quantity":{"Number":"420.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-17","File":"transactions/2026/06.bean","Line":73,"Metadata":{},"Flag":"*","Payee":"Hospital","Narration":"Outpatient visit","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-312.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Health:Medical","Quantity":{"Number":"312.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-18","File":"transactions/2026/06.bean","Line":77,"Metadata":{},"Flag":"*","Payee":"Expense reimbursement","Narration":"Outpatient insurance claim","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"180.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Reimbursement","Quantity":{"Number":"-180.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-18","File":"transactions/2026/06.bean","Line":81,"Metadata":{},"Flag":"*","Payee":"Alipay","Narration":"Top-up","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-2000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"2000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-19","File":"transactions/2026/06.bean","Line":85,"Metadata":{},"Flag":"*","Payee":"Online store","Narration":"Home supplies","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-219.90","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Daily","Quantity":{"Number":"219.90","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-20","File":"transactions/2026/06.bean","Line":89,"Metadata":{},"Flag":"*","Payee":"Client B","Narration":"Consulting fee","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"1800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:SideProject","Quantity":{"Number":"-1800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-21","File":"transactions/2026/06.bean","Line":93,"Metadata":{},"Flag":"*","Payee":"Friend's wedding","Narration":"Gift money","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-1000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Social:Gift","Quantity":{"Number":"1000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-22","File":"transactions/2026/06.bean","Line":97,"Metadata":{},"Flag":"*","Payee":"Gym","Narration":"Personal training","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-360.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Health:Fitness","Quantity":{"Number":"360.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-23","File":"transactions/2026/06.bean","Line":101,"Metadata":{},"Flag":"*","Payee":"Parking lot","Narration":"Short-stay parking","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-18.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Parking","Quantity":{"Number":"18.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-24","File":"transactions/2026/06.bean","Line":105,"Metadata":{},"Flag":"*","Payee":"Alipay funds","Narration":"Regular investment","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-1000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Fund","Quantity":{"Number":"1000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-25","File":"transactions/2026/06.bean","Line":109,"Metadata":{},"Flag":"*","Payee":"Bank","Narration":"Savings interest","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"9.43","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-9.43","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-26","File":"transactions/2026/06.bean","Line":113,"Metadata":{},"Flag":"*","Payee":"Monthly fund","Narration":"Buy","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-4000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Investments:Monthly","Quantity":{"Number":"4000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-26","File":"transactions/2026/06.bean","Line":117,"Metadata":{},"Flag":"*","Payee":"WeChat Pay","Narration":"Wallet top-up","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-500.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"500.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-27","File":"transactions/2026/06.bean","Line":121,"Metadata":{},"Flag":"*","Payee":"Dinner with friends","Narration":"Paid dinner for three","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-288.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Social:Treat","Quantity":{"Number":"96.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:Receivable:Friends","Quantity":{"Number":"192.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-28","File":"transactions/2026/06.bean","Line":126,"Metadata":{},"Flag":"*","Payee":"Transfer from a friend","Narration":"Dinner split repaid","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"192.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:Receivable:Friends","Quantity":{"Number":"-192.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-29","File":"transactions/2026/06.bean","Line":130,"Metadata":{},"Flag":"*","Payee":"Clothing store","Narration":"Shirt","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-259.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Clothing","Quantity":{"Number":"259.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-30","File":"transactions/2026/06.bean","Line":134,"Metadata":{},"Flag":"*","Payee":"Alipay funds","Narration":"Cash dividend","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"36.50","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:AlipayFund","Quantity":{"Number":"-36.50","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-06-30","File":"transactions/2026/06.bean","Line":138,"Metadata":{},"Flag":"*","Payee":"Video streaming","Narration":"Monthly subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-35.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"35.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-01","File":"transactions/2026/07.bean","Line":1,"Metadata":{},"Flag":"*","Payee":"Supermarket","Narration":"Breakfast and fruit","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-132.40","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Groceries","Quantity":{"Number":"132.40","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-02","File":"transactions/2026/07.bean","Line":5,"Metadata":{},"Flag":"*","Payee":"Coffee shop","Narration":"Latte","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-28.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Drinks","Quantity":{"Number":"28.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-03","File":"transactions/2026/07.bean","Line":9,"Metadata":{},"Flag":"*","Payee":"Metro","Narration":"Commute","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-7.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Public","Quantity":{"Number":"7.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-04","File":"transactions/2026/07.bean","Line":13,"Metadata":{},"Flag":"*","Payee":"Carrier","Narration":"Mobile plan","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-99.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Mobile","Quantity":{"Number":"99.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-05","File":"transactions/2026/07.bean","Line":17,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Salary","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"15000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Salary","Quantity":{"Number":"-15000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-05","File":"transactions/2026/07.bean","Line":21,"Metadata":{},"Flag":"*","Payee":"Example Co.","Narration":"Housing fund contribution","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:HousingFund","Quantity":{"Number":"1800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Benefits:HousingFund","Quantity":{"Number":"-1800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-06","File":"transactions/2026/07.bean","Line":25,"Metadata":{},"Flag":"*","Payee":"Food delivery","Narration":"Lunch","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-48.60","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"48.60","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-07","File":"transactions/2026/07.bean","Line":29,"Metadata":{},"Flag":"*","Payee":"Digital bank","Narration":"Short-term fund matured","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"5018.80","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Investments:ShortTerm","Quantity":{"Number":"-5000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-18.80","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-08","File":"transactions/2026/07.bean","Line":34,"Metadata":{},"Flag":"*","Payee":"Investment platform","Narration":"Money-market returns","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Yulibao","Quantity":{"Number":"16.12","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-16.12","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-09","File":"transactions/2026/07.bean","Line":38,"Metadata":{},"Flag":"*","Payee":"Ride-hailing","Narration":"Taxi in the rain","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-72.50","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Taxi","Quantity":{"Number":"72.50","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-10","File":"transactions/2026/07.bean","Line":42,"Metadata":{},"Flag":"*","Payee":"Online store","Narration":"Summer essentials","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-188.70","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Daily","Quantity":{"Number":"188.70","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-11","File":"transactions/2026/07.bean","Line":46,"Metadata":{},"Flag":"*","Payee":"Broadband provider","Narration":"Home broadband","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-120.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Communication:Internet","Quantity":{"Number":"120.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-12","File":"transactions/2026/07.bean","Line":50,"Metadata":{},"Flag":"*","Payee":"Friend paid for me","Narration":"Concert tickets","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Expenses:Entertainment","Quantity":{"Number":"580.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:Payable:Friends","Quantity":{"Number":"-580.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-12","File":"transactions/2026/07.bean","Line":54,"Metadata":{},"Flag":"*","Payee":"WeChat Pay","Narration":"Wallet top-up","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-800.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"800.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-13","File":"transactions/2026/07.bean","Line":58,"Metadata":{},"Flag":"*","Payee":"Transfer from a friend","Narration":"Repaid ticket share","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-580.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:Payable:Friends","Quantity":{"Number":"580.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-14","File":"transactions/2026/07.bean","Line":62,"Metadata":{},"Flag":"*","Payee":"Credit card payment","Narration":"Pay June statement","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-2500.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"2500.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-15","File":"transactions/2026/07.bean","Line":66,"Metadata":{},"Flag":"*","Payee":"Health check center","Narration":"Annual check-up","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-780.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Health:Medical","Quantity":{"Number":"780.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-16","File":"transactions/2026/07.bean","Line":70,"Metadata":{},"Flag":"*","Payee":"Expense reimbursement","Narration":"Health check allowance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"300.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Reimbursement","Quantity":{"Number":"-300.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-17","File":"transactions/2026/07.bean","Line":74,"Metadata":{},"Flag":"*","Payee":"Bookstore","Narration":"Tech book","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-96.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Other","Quantity":{"Number":"96.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-18","File":"transactions/2026/07.bean","Line":78,"Metadata":{},"Flag":"*","Payee":"Family restaurant","Narration":"Weekend dinner","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-268.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"268.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-19","File":"transactions/2026/07.bean","Line":82,"Metadata":{},"Flag":"*","Payee":"Car rental app","Narration":"Suburban trip","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-336.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:CarRental","Quantity":{"Number":"336.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-20","File":"transactions/2026/07.bean","Line":86,"Metadata":{},"Flag":"*","Payee":"Client C","Narration":"Automation script fee","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"3200.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:SideProject","Quantity":{"Number":"-3200.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-21","File":"transactions/2026/07.bean","Line":90,"Metadata":{},"Flag":"*","Payee":"Parking lot","Narration":"Mall parking","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-24.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Transport:Parking","Quantity":{"Number":"24.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-22","File":"transactions/2026/07.bean","Line":94,"Metadata":{},"Flag":"*","Payee":"Pharmacy","Narration":"Vitamins","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-68.80","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Health:Pharmacy","Quantity":{"Number":"68.80","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-23","File":"transactions/2026/07.bean","Line":98,"Metadata":{},"Flag":"*","Payee":"Transfer from family","Narration":"Birthday gift money","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"300.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Social:RedPacket","Quantity":{"Number":"-300.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-24","File":"transactions/2026/07.bean","Line":102,"Metadata":{},"Flag":"*","Payee":"Digital bank","Narration":"Add to money-market fund","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"-6000.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:CN:DigitalBank:Yulibao","Quantity":{"Number":"6000.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-25","File":"transactions/2026/07.bean","Line":106,"Metadata":{},"Flag":"*","Payee":"Bank","Narration":"Savings interest","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Bank:PrimaryChecking","Quantity":{"Number":"10.12","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:Bank","Quantity":{"Number":"-10.12","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-26","File":"transactions/2026/07.bean","Line":110,"Metadata":{},"Flag":"*","Payee":"AI service","Narration":"AI model subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-148.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"148.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-27","File":"transactions/2026/07.bean","Line":114,"Metadata":{},"Flag":"*","Payee":"Dinner with friends","Narration":"Paid for afternoon tea","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"-216.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Social:Treat","Quantity":{"Number":"72.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:Receivable:Friends","Quantity":{"Number":"144.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-28","File":"transactions/2026/07.bean","Line":119,"Metadata":{},"Flag":"*","Payee":"Transfer from a friend","Narration":"Afternoon tea split repaid","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Wechat:Balance","Quantity":{"Number":"144.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Assets:Receivable:Friends","Quantity":{"Number":"-144.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-29","File":"transactions/2026/07.bean","Line":123,"Metadata":{},"Flag":"*","Payee":"Electronics store","Narration":"External drive","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Liabilities:CN:CreditCard","Quantity":{"Number":"-699.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Shopping:Electronics","Quantity":{"Number":"699.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-30","File":"transactions/2026/07.bean","Line":127,"Metadata":{},"Flag":"*","Payee":"Alipay funds","Narration":"Cash dividend","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"42.80","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Income:Interest:AlipayFund","Quantity":{"Number":"-42.80","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-31","File":"transactions/2026/07.bean","Line":131,"Metadata":{},"Flag":"*","Payee":"Video streaming","Narration":"Monthly subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:CN:Alipay:Balance","Quantity":{"Number":"-35.00","Currency":"CNY"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"35.00","Currency":"CNY"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-31","File":"transactions/2026/07.bean","Line":135,"Metadata":{},"Flag":"*","Payee":"HSBC Hong Kong","Narration":"HKD account opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:HK:HSBC:HKD","Quantity":{"Number":"1500.00","Currency":"HKD"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-1500.00","Currency":"HKD"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-31","File":"transactions/2026/07.bean","Line":139,"Metadata":{},"Flag":"*","Payee":"HSBC Hong Kong","Narration":"USD account opening balance","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:HK:HSBC:USD","Quantity":{"Number":"200.00","Currency":"USD"}}}
+{"type":"posting","posting":{"account":"Equity:Opening-Balances","Quantity":{"Number":"-200.00","Currency":"USD"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-31","File":"transactions/2026/07.bean","Line":143,"Metadata":{},"Flag":"*","Payee":"Hong Kong diner","Narration":"Dinner in HKD","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:HK:HSBC:HKD","Quantity":{"Number":"-98.00","Currency":"HKD"}}}
+{"type":"posting","posting":{"account":"Expenses:Food:Meals","Quantity":{"Number":"98.00","Currency":"HKD"}}}
+{"type":"end_entry"}
+{"type":"entry","entry":{"Kind":"transaction","Date":"2026-07-31","File":"transactions/2026/07.bean","Line":147,"Metadata":{},"Flag":"*","Payee":"Cloud Service","Narration":"USD subscription","Tags":[],"Links":[]}}
+{"type":"posting","posting":{"account":"Assets:HK:HSBC:USD","Quantity":{"Number":"-18.00","Currency":"USD"}}}
+{"type":"posting","posting":{"account":"Expenses:Digital:Subscription","Quantity":{"Number":"18.00","Currency":"USD"}}}
+{"type":"end_entry"}
+{"type":"footer","entries":254,"sha256":"473ce1073bac81fdad15a2e76e0802d786d245c519e777b65dcf3d490d8e024b"}

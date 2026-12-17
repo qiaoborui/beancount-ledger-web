@@ -9,7 +9,6 @@ package app
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
 	"math"
@@ -19,7 +18,7 @@ import (
 const (
 	snapshotMagicLength  = 8
 	snapshotHeaderPrefix = snapshotMagicLength + 2 + 2 + 4 // magic, format, flags, header length
-	snapshotSectionSize  = 10                               // u16 kind + u32 offset + u32 length
+	snapshotSectionSize  = 10                              // u16 kind + u32 offset + u32 length
 	snapshotDigestLength = 32
 )
 
@@ -244,7 +243,7 @@ func DecodeCanonicalSnapshot(data []byte) (*snapshotData, error) {
 	if trailerCount != entryCount || trailer.remaining() != snapshotDigestLength {
 		return nil, errSnapshotInvalid
 	}
-	wantDigest := sha256.Sum256(data[:trailerStart])
+	wantDigest := localSHA256Sum(data[:trailerStart])
 	if !bytes.Equal(wantDigest[:], data[trailerStart+4:]) {
 		return nil, errSnapshotInvalid
 	}
@@ -531,7 +530,7 @@ func (decoder *snapshotEntryDecoder) entry(reader *snapshotReader) (BeanEntry, e
 		}
 	}
 	for _, field := range []struct {
-		flag  uint64
+		flag   uint64
 		target *string
 	}{
 		{entryFlagPayee, &entry.Payee},

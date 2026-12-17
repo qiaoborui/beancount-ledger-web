@@ -58,7 +58,13 @@ func writeCanonicalSnapshot(cfg Config, model *LocalCanonicalModel, streamName, 
 }
 
 // writeLocalFileAtomic creates the file through a temporary sibling and renames
-// it into place, so a reader never observes a partially written snapshot.
+// it into place, so a running reader never observes a partially written
+// snapshot.
+//
+// It does not fsync. A snapshot is a cache whose trailer digest covers every
+// byte, and the shell also verifies its SHA-256 before reusing it, so one torn
+// by a power loss is rejected and the model is rebuilt from the exporter. On
+// iOS the fsync (F_FULLFSYNC) cost 6 to 26 ms on every registration.
 func writeLocalFileAtomic(directory, target string, payload []byte) error {
 	temp, err := os.CreateTemp(directory, ".snapshot-")
 	if err != nil {
@@ -71,10 +77,6 @@ func writeLocalFileAtomic(directory, target string, payload []byte) error {
 		}
 	}()
 	if _, err := temp.Write(payload); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Sync(); err != nil {
 		temp.Close()
 		return err
 	}

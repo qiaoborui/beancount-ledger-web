@@ -219,13 +219,6 @@ func RegisterLocalModel(input LocalRequest, streamName, expectedVersion string) 
 	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() > localCanonicalStreamLimit {
 		return "", errors.New("canonical stream is not a bounded regular file")
 	}
-	before, err := ledgerVersion(cfg)
-	if err != nil {
-		return "", err
-	}
-	if before.Version != expectedVersion {
-		return "", errors.New("source changed before canonical registration")
-	}
 	file, err := os.Open(path)
 	if err != nil {
 		return "", err
@@ -242,13 +235,18 @@ func RegisterLocalModel(input LocalRequest, streamName, expectedVersion string) 
 	if err != nil {
 		return "", err
 	}
+	// The source is checked once, after the model is loaded: the model is bound
+	// only if the tree still has expectedVersion at that point, and the stamps
+	// recorded by this same walk are what later requests revalidate. A check
+	// before loading as well could only fail earlier, and on iOS each walk
+	// costs one lstat per included file.
 	stamps := &localSourceStamps{}
 	after, err := ledgerVersionStamped(cfg, stamps)
 	if err != nil {
 		return "", err
 	}
 	if after.Version != expectedVersion {
-		return "", errors.New("source changed during canonical registration")
+		return "", errors.New("source changed before or during canonical registration")
 	}
 	handle, err := newLocalModelHandle()
 	if err != nil {
