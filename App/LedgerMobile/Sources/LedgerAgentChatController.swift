@@ -222,6 +222,11 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         bar.attach(scrollView: listView.scrollView)
         bar.onBack = { [weak self] in self?.onBack?() }
         bar.onHistory = { [weak self] in self?.model.drawer.open() }
+        #if targetEnvironment(macCatalyst)
+        // On a Mac a regular width's history is a popover under its button.
+        model.drawer.popover = (open: { [weak self] in self?.toggleMacHistory() },
+                                close: { [weak self] in self?.closeMacHistory() })
+        #endif
         bar.onNew = { [weak self] in
             self?.model.mascots.holdPlace()
             self?.model.sessions.startNew()
@@ -657,6 +662,61 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         LedgerMacTitlebar.shared.setPage(LedgerMacToolbarPage(title: shownTitle, buttons: buttons), owner: self)
     }
 
+    #if targetEnvironment(macCatalyst)
+    // MARK: History on a Mac
+
+    private weak var macHistory: LedgerAgentMacHistoryController?
+
+    /// Opens the history's popover under the toolbar's clock (or the bar's,
+    /// when the page draws its own), or closes it if it is up.
+    private func toggleMacHistory() {
+        if let shown = macHistory, shown.presentingViewController != nil {
+            closeMacHistory()
+            return
+        }
+        guard !LedgerAgentMacHistoryController.justClosed else { return }
+        let model = self.model
+        guard model.settings.isReady, presentedViewController == nil,
+              LedgerAgentMacHistoryController.mayOpen(model.session) else { return }
+        let history = LedgerAgentMacHistoryController(session: model.session, onNew: {
+            model.mascots.holdPlace()
+            model.sessions.startNew()
+        })
+        guard let popover = history.popoverPresentationController else { return }
+        if inWindowToolbar, let item = LedgerMacTitlebar.shared.toolbarItem(forButton: "agent-history") {
+            popover.sourceItem = item
+        } else if let anchor = bar.historyAnchor {
+            popover.sourceView = anchor
+            popover.sourceRect = anchor.bounds
+        } else {
+            popover.sourceView = view
+            popover.sourceRect = CGRect(x: view.bounds.maxX - 60, y: view.safeAreaInsets.top, width: 1, height: 1)
+        }
+        macHistory = history
+        present(history, animated: true)
+    }
+
+    private func closeMacHistory() {
+        guard let shown = macHistory, let presenting = shown.presentingViewController,
+              !shown.isBeingDismissed else { return }
+        presenting.dismiss(animated: true)
+    }
+
+    /// The assistant's places, which the iPhone's drawer lists above the
+    /// conversations, are in the 更多 menu on a Mac: the history popover
+    /// holds conversations only.
+    private func placesMenu() -> UIMenuElement? {
+        guard model.drawer.usesSheet else { return nil }
+        let drawer = model.drawer
+        let places = LedgerAgentDrawerRoute.available.map { route in
+            let action = UIAction(title: route.name, image: UIImage(systemName: route.symbol)) { _ in drawer.route = route }
+            action.accessibilityIdentifier = "ledger-agent-drawer-\(route.rawValue)"
+            return action
+        }
+        return UIMenu(title: String(localized: "工具"), options: .displayInline, children: places)
+    }
+    #endif
+
     // MARK: The bar's menu
 
     /// 重新生成标题 waits for an answer, a key and an unlocked app.
@@ -684,6 +744,9 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             rename.accessibilityIdentifier = "ledger-agent-rename"
             items.append(UIMenu(options: .displayInline, children: [retitle, rename]))
         }
+        #if targetEnvironment(macCatalyst)
+        if let places = placesMenu() { items.append(places) }
+        #endif
         let settings = UIAction(title: String(localized: "助手设置"), image: UIImage(systemName: "slider.horizontal.3")) { _ in
             model.present(.settings(modelOnly: false))
         }

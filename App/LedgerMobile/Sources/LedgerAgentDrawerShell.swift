@@ -97,6 +97,10 @@ final class LedgerAgentDrawerState: ObservableObject {
     var openSettings: () -> Void = {}
     var revise: (LedgerAgentArtifactSpec) -> Void = { _ in }
     var ask: (String) -> Void = { _ in }
+    /// Set by the chat page on a Mac: history in a regular width is a
+    /// popover under its button there (`LedgerAgentMacHistoryController`),
+    /// which the page presents and closes itself, rather than the sheet.
+    var popover: (open: () -> Void, close: () -> Void)?
     /// Up from its open until its dismissal finished: nothing else can be
     /// presented or pushed under a sheet on its way out.
     private var sheetUp = false
@@ -111,7 +115,9 @@ final class LedgerAgentDrawerState: ObservableObject {
     var isPresented: Bool { usesSheet ? sheetUp : controller?.isOpen ?? false }
 
     func open() {
-        if usesSheet {
+        if usesSheet, let popover {
+            popover.open()
+        } else if usesSheet {
             sheetUp = true
             sheetShown = true
         } else {
@@ -120,7 +126,9 @@ final class LedgerAgentDrawerState: ObservableObject {
     }
 
     func close(animated: Bool = true) {
-        if usesSheet {
+        if usesSheet, let popover {
+            popover.close()
+        } else if usesSheet {
             if sheetShown { sheetShown = false }
         } else {
             controller?.setOpen(false, animated: animated)

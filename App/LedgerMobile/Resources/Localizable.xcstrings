@@ -1309,6 +1309,28 @@
         }
       }
     },
+    "%lld 个对话" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversation"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversations"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld 个已关闭" : {
       "localizations" : {
         "en" : {
@@ -8795,6 +8817,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete this artifact?"
+          }
+        }
+      }
+    },
+    "删除这个对话？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this conversation?"
           }
         }
       }
@@ -17944,6 +17976,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search failed: "
+          }
+        }
+      }
+    },
+    "搜索对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search conversations"
           }
         }
       }

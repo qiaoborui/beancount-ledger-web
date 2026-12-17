@@ -231,6 +231,12 @@ final class LedgerMacTitlebar: NSObject {
         return item
     }
 
+    /// The toolbar item of a page's button, for a popover to point at
+    /// (`UIPopoverPresentationController.sourceItem`).
+    func toolbarItem(forButton id: String) -> NSToolbarItem? {
+        scene?.titlebar?.toolbar?.items.first { $0.itemIdentifier.rawValue == Self.pageItemPrefix + id }
+    }
+
     @objc private func pageItemClicked(_ sender: Any?) {
         guard let item = sender as? NSToolbarItem else { return }
         button(for: item.itemIdentifier)?.action?()

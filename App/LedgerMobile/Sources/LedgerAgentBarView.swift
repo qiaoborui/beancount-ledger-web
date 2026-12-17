@@ -53,6 +53,12 @@ final class LedgerAgentBarView: UIView {
     private let historyButton = UIButton(type: .system)
     /// History in the capsule on the right, in a regular width.
     private let trailingHistoryButton = UIButton(type: .system)
+    /// What the history's popover points at, when the bar shows its row.
+    var historyAnchor: UIView? {
+        if !trailingHistoryButton.isHidden, trailingHistoryButton.window != nil { return trailingHistoryButton }
+        if !historyButton.isHidden, historyButton.window != nil { return historyButton }
+        return nil
+    }
     private let sidebarButton = UIButton(type: .system)
     /// Back, the sidebar's button and history, on the left.
     private let leadingStack = UIStackView()
