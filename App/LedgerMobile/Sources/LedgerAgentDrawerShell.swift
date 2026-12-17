@@ -76,19 +76,18 @@ struct LedgerAgentDrawerShell: UIViewControllerRepresentable {
 
 /// The drawer's state, shared by the chat page (its history button), the
 /// drawer's content and the stack that pushes the places picked in it.
-/// `route` is published, and `sheetShown` for a regular width; opening and
-/// closing the drawer never redraws SwiftUI.
+/// `route` is published; opening and closing the drawer never redraws
+/// SwiftUI.
 ///
-/// In a regular width (iPad) history is a sheet instead of this drawer: the
-/// split view's sidebar already holds the left edge there, and a second
-/// panel beside it put two left columns on screen with the page showing
-/// through the drawer. `usesSheet` says which one the history button opens.
+/// In a regular width (iPad, Mac) history is the conversation column on the
+/// page's right instead of this drawer (`LedgerAgentHistoryColumn`): the
+/// split view's sidebar already holds the left edge there. `usesSheet` (the
+/// name it had when that was a sheet) says a regular width; the history
+/// button then shows or hides the column.
 @MainActor
 final class LedgerAgentDrawerState: ObservableObject {
     /// A place picked at the top of the drawer, pushed on the page's stack.
     @Published var route: LedgerAgentDrawerRoute?
-    /// History as a sheet over the page, in a regular width.
-    @Published var sheetShown = false
     /// Set by `LedgerAgentView` for a regular width.
     var usesSheet = false
     fileprivate weak var controller: LedgerAgentDrawerController?
@@ -97,59 +96,41 @@ final class LedgerAgentDrawerState: ObservableObject {
     var openSettings: () -> Void = {}
     var revise: (LedgerAgentArtifactSpec) -> Void = { _ in }
     var ask: (String) -> Void = { _ in }
-    /// Set by the chat page on a Mac: history in a regular width is a
-    /// popover under its button there (`LedgerAgentMacHistoryController`),
-    /// which the page presents and closes itself, rather than the sheet.
-    var popover: (open: () -> Void, close: () -> Void)?
-    /// Up from its open until its dismissal finished: nothing else can be
-    /// presented or pushed under a sheet on its way out.
-    private var sheetUp = false
-    private var afterSheet: (() -> Void)?
 
     init() {
         actions.close = { [weak self] in self?.close() }
-        actions.openSettings = { [weak self] in self?.afterClosing { self?.openSettings() } }
-        actions.openRoute = { [weak self] route in self?.afterClosing { self?.route = route } }
+        actions.openSettings = { [weak self] in self?.openSettings() }
+        actions.openRoute = { [weak self] route in self?.route = route }
     }
 
-    var isPresented: Bool { usesSheet ? sheetUp : controller?.isOpen ?? false }
+    /// The drawer is out. The column is part of the page, never "over" it.
+    var isPresented: Bool { usesSheet ? false : controller?.isOpen ?? false }
 
     func open() {
-        if usesSheet, let popover {
-            popover.open()
-        } else if usesSheet {
-            sheetUp = true
-            sheetShown = true
+        if usesSheet {
+            LedgerAgentHistoryColumnState.shared.show()
+        } else {
+            controller?.setOpen(true, animated: true)
+        }
+    }
+
+    /// The history button: the drawer opens; the column shows or hides.
+    func toggle() {
+        if usesSheet {
+            LedgerAgentHistoryColumnState.shared.toggle()
         } else {
             controller?.setOpen(true, animated: true)
         }
     }
 
     func close(animated: Bool = true) {
-        if usesSheet, let popover {
-            popover.close()
-        } else if usesSheet {
-            if sheetShown { sheetShown = false }
+        if usesSheet {
+            // Only a column floating over a narrow page goes; one beside the
+            // conversation stays.
+            LedgerAgentHistoryColumnState.shared.closeOverlay()
         } else {
             controller?.setOpen(false, animated: animated)
         }
-    }
-
-    /// Runs `action` once history is out of the way: at once beside the
-    /// drawer, which a pushed page or a sheet simply covers, and after the
-    /// dismissal of the history sheet.
-    private func afterClosing(_ action: @escaping () -> Void) {
-        guard usesSheet, sheetUp else { return action() }
-        afterSheet = action
-        close()
-    }
-
-    /// The history sheet has gone; what waited for it runs now.
-    func sheetDismissed() {
-        sheetUp = false
-        let action = afterSheet
-        afterSheet = nil
-        action?()
     }
 }
 

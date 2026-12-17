@@ -38,6 +38,7 @@ final class LedgerSidebarCommand: ObservableObject {
 /// for a `NavigationSplitView`, which this app's UIKit split view is not.
 struct LedgerSidebarCommands: Commands {
     @ObservedObject var command = LedgerSidebarCommand.shared
+    @ObservedObject var history = LedgerAgentHistoryColumnState.shared
 
     var body: some Commands {
         CommandGroup(replacing: .sidebar) {
@@ -46,6 +47,12 @@ struct LedgerSidebarCommands: Commands {
             }
             .keyboardShortcut("s", modifiers: [.command, .control])
             .disabled(!command.available)
+            // 账本助手's conversation column, on the page's right.
+            Button(history.visible ? String(localized: "隐藏历史对话") : String(localized: "显示历史对话")) {
+                history.toggle()
+            }
+            .keyboardShortcut("h", modifiers: [.command, .shift])
+            .disabled(!history.available)
         }
     }
 }
@@ -229,12 +236,6 @@ final class LedgerMacTitlebar: NSObject {
         }
         configure(item)
         return item
-    }
-
-    /// The toolbar item of a page's button, for a popover to point at
-    /// (`UIPopoverPresentationController.sourceItem`).
-    func toolbarItem(forButton id: String) -> NSToolbarItem? {
-        scene?.titlebar?.toolbar?.items.first { $0.itemIdentifier.rawValue == Self.pageItemPrefix + id }
     }
 
     @objc private func pageItemClicked(_ sender: Any?) {

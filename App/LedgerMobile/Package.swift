@@ -104,6 +104,7 @@ let package = Package(
                 "LedgerGlassTabsTests.swift",
                 "LedgerSidebarTests.swift",
                 "LedgerAgentArtifactExportTests.swift",
+                "LedgerAgentHistoryColumnSnapshotTests.swift",
                 // LedgerLinuxMachine belongs to the app target only.
                 "LedgerLinuxDownloadTests.swift",
                 "LedgerLinuxEngineTests.swift",

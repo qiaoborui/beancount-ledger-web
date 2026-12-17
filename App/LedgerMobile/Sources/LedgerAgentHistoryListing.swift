@@ -83,18 +83,37 @@ struct LedgerAgentHistoryListing: Equatable, Sendable {
     /// The short time beside a row's name, in the locale's own pattern.
     static func shortTime(of date: Date, now: Date = Date(), calendar: Calendar = .current,
                           locale: Locale = .current) -> String {
-        let template = switch timeStyle(of: date, now: now, calendar: calendar) {
-        case .time: "jmm"
-        case .weekday: "EEE"
-        case .monthDay: "MMMd"
-        case .date: "yMd"
+        TimeFormatter(calendar: calendar, locale: locale).string(of: date, now: now)
+    }
+
+    /// `shortTime` for many rows: one formatter per pattern, not per row.
+    final class TimeFormatter {
+        private let calendar: Calendar
+        private let locale: Locale
+        private var formatters: [TimeStyle: DateFormatter] = [:]
+
+        init(calendar: Calendar = .current, locale: Locale = .current) {
+            self.calendar = calendar
+            self.locale = locale
         }
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.locale = locale
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: date)
+
+        func string(of date: Date, now: Date) -> String {
+            let style = LedgerAgentHistoryListing.timeStyle(of: date, now: now, calendar: calendar)
+            if let formatter = formatters[style] { return formatter.string(from: date) }
+            let formatter = DateFormatter()
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.locale = locale
+            let template = switch style {
+            case .time: "jmm"
+            case .weekday: "EEE"
+            case .monthDay: "MMMd"
+            case .date: "yMd"
+            }
+            formatter.setLocalizedDateFormatFromTemplate(template)
+            formatters[style] = formatter
+            return formatter.string(from: date)
+        }
     }
 
     /// The row ↑ (`by` -1) or ↓ (`by` 1) of `current`: from nothing, ↓ picks
@@ -114,5 +133,67 @@ struct LedgerAgentHistoryListing: Equatable, Sendable {
     static func initialCursor(current: UUID, searching: Bool, in order: [UUID]) -> UUID? {
         if !searching, order.contains(current) { return current }
         return order.first
+    }
+}
+
+/// One row of the conversation column, as plain values: built from the
+/// saved history by `LedgerAgentHistoryColumnContent.init(_:query:…)`, or
+/// written out directly (the column's snapshot test).
+struct LedgerAgentHistoryEntry: Equatable, Identifiable, Sendable {
+    let id: UUID
+    var title: String
+    /// The last reply, on one line.
+    var preview: String
+    /// 14:05, 周三, 11月3日 (`LedgerAgentHistoryListing.shortTime`).
+    var time: String
+    /// The conversation on screen.
+    var current = false
+    var pinned = false
+    /// Answering now.
+    var running = false
+    /// A change on its card was never written.
+    var unwritten = false
+}
+
+/// What the conversation column lists: sections of rows, and how many are
+/// saved (rows none, saved some: nothing matched the search). Equatable, so
+/// the column is drawn again only when a row changed.
+struct LedgerAgentHistoryColumnContent: Equatable, Sendable {
+    struct Group: Equatable, Identifiable, Sendable {
+        let section: LedgerAgentHistoryListing.Section
+        var entries: [LedgerAgentHistoryEntry]
+        var id: LedgerAgentHistoryListing.Section { section }
+    }
+
+    var groups: [Group]
+    /// Saved conversations, search aside.
+    var total: Int
+
+    static let empty = Self(groups: [], total: 0)
+
+    var hasHistory: Bool { total > 0 }
+    var isEmpty: Bool { groups.isEmpty }
+    /// Every listed row, top to bottom: the order ↑ and ↓ walk.
+    var order: [UUID] { groups.flatMap { $0.entries.map(\.id) } }
+
+    init(groups: [Group], total: Int) {
+        self.groups = groups
+        self.total = total
+    }
+
+    init(_ items: [LedgerAgentSavedConversation], query: String, current: UUID, running: Set<UUID>,
+         now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current) {
+        let listing = LedgerAgentHistoryListing(items, query: query, now: now, calendar: calendar)
+        let times = LedgerAgentHistoryListing.TimeFormatter(calendar: calendar, locale: locale)
+        total = items.count
+        groups = listing.groups.map { group in
+            Group(section: group.section, entries: group.items.map { item in
+                LedgerAgentHistoryEntry(
+                    id: item.id, title: item.title, preview: item.summary,
+                    time: times.string(of: item.lastActive, now: now),
+                    current: item.id == current, pinned: item.pinnedAt != nil,
+                    running: running.contains(item.id), unwritten: item.unwrittenChange)
+            })
+        }
     }
 }
