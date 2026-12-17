@@ -459,9 +459,23 @@ extension View {
         modifier(LedgerReadableWidth(maxWidth: maxWidth))
     }
 
-    func ledgerPrivacyProtectedSheet() -> some View {
-        modifier(LedgerPrivacyProtectedSheet())
+    /// Also hands the sheet the app's session: on a Mac (Catalyst, macOS 27)
+    /// a sheet presented from the shell came up without the environment
+    /// object and crashed on first read.
+    @ViewBuilder func ledgerPrivacyProtectedSheet() -> some View {
+        if let session = LedgerSheetSession.current {
+            modifier(LedgerPrivacyProtectedSheet()).environmentObject(session)
+        } else {
+            modifier(LedgerPrivacyProtectedSheet())
+        }
     }
+}
+
+/// The app's session, for sheets (`ledgerPrivacyProtectedSheet`). Set once at
+/// launch on the main thread.
+@MainActor
+enum LedgerSheetSession {
+    static weak var current: LedgerSession?
 }
 
 /// A plain List section whose heading is a row on a Mac, so it scrolls away

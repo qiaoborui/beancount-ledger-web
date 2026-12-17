@@ -36,6 +36,9 @@ struct LedgerMobileApp: App {
         RemovedFeatureCredentials.purgeOnce()
         let session = LedgerSession.appSession()
         _session = StateObject(wrappedValue: session)
+        #if os(iOS)
+        LedgerSheetSession.current = session
+        #endif
         LocalLedgerBackgroundSyncService.shared.configure { [weak session] in
             let synced = await session?.performBackgroundLocalSync() ?? false
             #if os(iOS)
@@ -75,11 +78,11 @@ struct LedgerMobileApp: App {
                 // UI tests that capture the dark appearance: a simulator's
                 // own appearance cannot be relied on from the test runner.
                 .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--ui-test-dark") ? .dark : nil)
-                .environmentObject(session)
                 #if os(iOS)
                 // 文字与界面大小 (设置 › 显示, ⌘+ ⌘- ⌘0).
                 .ledgerTextSize()
                 #endif
+                .environmentObject(session)
                 .task {
                     session.startLocalAutomaticSyncServices()
                     await session.updateActivity(
