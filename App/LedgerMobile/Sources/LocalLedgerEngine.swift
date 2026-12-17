@@ -533,12 +533,10 @@ actor EmbeddedLocalLedgerEngine: LocalLedgerEngine {
     /// visible to a committed read:
     /// - `model-source` hashes the staged tree. The Go source memo it shares
     ///   with reads is mutex-guarded and keyed by full stat identity.
-    /// - The Python export runs on `EmbeddedBeancountValidator`, whose
-    ///   interpreter only validation and registration use; committed reads
-    ///   never enter Python. Its loader-cache environment variables are read by
-    ///   Python only, and the Go runtime keeps its own copy of the environment
-    ///   from process start. Output goes to a fresh scratch file that only lane
-    ///   holders create, list or delete.
+    /// - The export runs on `EmbeddedBeancountValidator`, whose Rust runtime
+    ///   only validation and registration use; committed reads never enter it.
+    ///   Output goes to a fresh scratch file that only lane holders create,
+    ///   list or delete.
     /// - The stream cache and the stage registration belong to lane holders
     ///   too: committed reads resolve committed handles only, never the stage
     ///   slot, and never read the stream cache.

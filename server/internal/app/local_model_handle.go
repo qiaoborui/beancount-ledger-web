@@ -265,7 +265,8 @@ func RegisterLocalModel(input LocalRequest, streamName, expectedVersion string) 
 	_, _ = writeCanonicalSnapshot(cfg, model, streamName, expectedVersion, snapshotExporterID(), "")
 	// Bound the caches this registration just wrote and looked at. Every source
 	// version produces a new entry, so without this a frequently edited ledger
-	// keeps one snapshot and one pickle per version forever.
+	// keeps one snapshot per version forever. It also deletes the caches the
+	// Python runtime left behind.
 	trimRuntimeCaches(cfg.RuntimeDir)
 	localModels.Lock()
 	defer localModels.Unlock()

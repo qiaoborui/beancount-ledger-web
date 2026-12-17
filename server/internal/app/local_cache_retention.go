@@ -2,23 +2,25 @@ package app
 
 // Disk retention for the canonical read caches.
 //
-// Two caches now live under a ledger's runtime directory:
+// One cache lives under a ledger's runtime directory:
 //
 //   - canonical-stream/<version>.snap1 (or .records): the decoded model, ~8.4MB
 //     for a 100k ledger.
-//   - loader-cache/<digest>.picklecache: beancount's pinned load result, ~28MB
-//     for the same ledger.
 //
-// Both are pure caches: the exporter stream is authoritative and anything
-// missing is rebuilt. They are also unbounded by nature, because every source
-// version produces a new entry, so a ledger that is edited often would keep one
-// copy per version forever. This trims them to the most recent entries.
+// It is a pure cache: the exporter stream is authoritative and anything missing
+// is rebuilt. It is also unbounded by nature, because every source version
+// produces a new entry, so a ledger that is edited often would keep one copy per
+// version forever. This trims it to the most recent entries.
+//
+// Builds that embedded Python Beancount also kept loader-cache (pickled load
+// results, ~28MB each at 100k), parse-cache and booking-checkpoint here. The
+// Rust runtime reads none of them and nothing writes them any more, so they are
+// removed outright instead of being left on the device forever.
 
 import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 )
 
 const (
@@ -26,17 +28,17 @@ const (
 	// recently viewed version or range does not rebuild, without letting a
 	// frequently edited ledger accumulate a copy per version.
 	localCanonicalCacheEntries = 3
-	// The loader cache entry is the expensive one (~28MB on a 100k ledger), and
-	// a single ledger rarely alternates between more than a couple of versions.
-	localLoaderCacheEntries = 2
 	// Absolute ceiling for one ledger's runtime caches. Older entries are dropped
 	// first; a single entry larger than this is kept, because rebuilding it would
 	// cost more than the space it holds.
 	localRuntimeCacheBudget = 160 << 20
 )
 
-// trimRuntimeCaches drops the least recently used entries of the two canonical
-// caches. It never fails a caller: these files are rebuildable caches, so a
+// legacyRuntimeCacheDirectories are the Python runtime's cache directories.
+var legacyRuntimeCacheDirectories = []string{"loader-cache", "parse-cache", "booking-checkpoint"}
+
+// trimRuntimeCaches removes the Python runtime's leftover caches and drops the
+// least recently used canonical snapshots. It never fails a caller: these files are rebuildable caches, so a
 // cleanup problem must not affect a read or a write.
 func trimRuntimeCaches(runtimeDir string) {
 	if runtimeDir == "" {
@@ -44,9 +46,20 @@ func trimRuntimeCaches(runtimeDir string) {
 	}
 	trimCacheDirectory(filepath.Join(runtimeDir, "canonical-stream"), localCanonicalCacheEntries,
 		func(name string) bool { _, ok := localCanonicalStem(name); return ok })
-	trimCacheDirectory(filepath.Join(runtimeDir, "loader-cache"), localLoaderCacheEntries,
-		func(name string) bool { return strings.HasSuffix(name, ".picklecache") })
+	removeLegacyRuntimeCaches(runtimeDir)
 	trimRuntimeCacheBudget(runtimeDir)
+}
+
+// removeLegacyRuntimeCaches deletes the Python runtime's cache directories. Only
+// a real directory with one of those exact names is removed; a symlink in its
+// place is left alone rather than followed.
+func removeLegacyRuntimeCaches(runtimeDir string) {
+	for _, name := range legacyRuntimeCacheDirectories {
+		path := filepath.Join(runtimeDir, name)
+		if info, err := os.Lstat(path); err == nil && info.IsDir() {
+			_ = os.RemoveAll(path)
+		}
+	}
 }
 
 type cacheEntry struct {
@@ -92,25 +105,18 @@ func listCacheEntries(directory string, want func(string) bool) []cacheEntry {
 	return entries
 }
 
-// trimRuntimeCacheBudget enforces the per-ledger ceiling across both caches.
+// trimRuntimeCacheBudget enforces the per-ledger ceiling on the snapshots.
 // The most recent canonical-stream entry is always kept: dropping it would force
 // a full re-read of the stream on the next request, which is the exact cost the
 // snapshot exists to avoid.
 func trimRuntimeCacheBudget(runtimeDir string) {
 	streamDir := filepath.Join(runtimeDir, "canonical-stream")
-	loaderDir := filepath.Join(runtimeDir, "loader-cache")
 	stream := listCacheEntries(streamDir, func(name string) bool {
 		_, ok := localCanonicalStem(name)
 		return ok
 	})
-	loader := listCacheEntries(loaderDir, func(name string) bool {
-		return strings.HasSuffix(name, ".picklecache")
-	})
 	total := int64(0)
 	for _, entry := range stream {
-		total += entry.size
-	}
-	for _, entry := range loader {
 		total += entry.size
 	}
 	if total <= localRuntimeCacheBudget {
@@ -123,13 +129,13 @@ func trimRuntimeCacheBudget(runtimeDir string) {
 		}
 	}
 	// Oldest first; skip the newest stream entry so the snapshot survives.
-	all := append(append([]cacheEntry{}, stream...), loader...)
+	all := append([]cacheEntry{}, stream...)
 	sort.Slice(all, func(i, j int) bool { return all[i].modTime < all[j].modTime })
 	for _, entry := range all {
 		if total <= localRuntimeCacheBudget {
 			return
 		}
-		if entry.modTime == newestStream && strings.HasPrefix(entry.path, streamDir+string(filepath.Separator)) {
+		if entry.modTime == newestStream {
 			continue
 		}
 		if err := os.Remove(entry.path); err == nil {
