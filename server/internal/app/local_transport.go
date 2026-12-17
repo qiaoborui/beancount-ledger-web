@@ -418,7 +418,7 @@ func localConfig(input LocalRequest) (Config, error) {
 		if err := validateLocalDirectory(directory, true); err != nil {
 			return Config{}, err
 		}
-		if err := scanLocalTree(directory, true); err != nil {
+		if err := scanLocalRuntimeTree(directory); err != nil {
 			return Config{}, err
 		}
 	}
@@ -445,7 +445,35 @@ func validateLocalDirectory(path string, allowMissing bool) error {
 	return nil
 }
 
+// localAssistantRuntimeDirectories are the runtime directories the app's ledger
+// assistant owns: draft ledgers (agent/<id>/workspace), conversations, their
+// attachments and artifacts, memory and sync state. Go never opens anything
+// inside them, so they are neither scanned nor copied into a staged runtime.
+// A real user's assistant keeps thousands of files there, and walking them on
+// every request cost tens of milliseconds on iOS. The entry itself is still
+// checked: a symlink or other file type under one of these names is rejected.
+var localAssistantRuntimeDirectories = map[string]bool{
+	"agent": true, "agent-history": true, "agent-attachments": true,
+	"agent-artifacts": true, "agent-memory": true, "agent-sync": true,
+}
+
+func isLocalAssistantRuntimeDirectory(runtimeRoot, path string, entry fs.DirEntry) bool {
+	return entry.IsDir() && localAssistantRuntimeDirectories[entry.Name()] && filepath.Dir(path) == filepath.Clean(runtimeRoot)
+}
+
+// scanLocalRuntimeTree is scanLocalTree for a runtime directory: entries may
+// disappear during enumeration, and the assistant's directories are skipped.
+func scanLocalRuntimeTree(root string) error {
+	return walkLocalTree(root, true, func(path string, entry fs.DirEntry) bool {
+		return isLocalAssistantRuntimeDirectory(root, path, entry)
+	})
+}
+
 func scanLocalTree(root string, allowDisappearing bool) error {
+	return walkLocalTree(root, allowDisappearing, nil)
+}
+
+func walkLocalTree(root string, allowDisappearing bool, skip func(string, fs.DirEntry) bool) error {
 	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		// Import preview cleanup can remove runtime entries during enumeration.
 		// The immutable workspace and all mandatory ancestors remain strict.
@@ -460,6 +488,9 @@ func scanLocalTree(root string, allowDisappearing bool) error {
 		}
 		if !entry.IsDir() && !entry.Type().IsRegular() {
 			return errors.New("unsupported local workspace file type")
+		}
+		if skip != nil && skip(path, entry) {
+			return filepath.SkipDir
 		}
 		return nil
 	})
@@ -481,6 +512,9 @@ func copyLocalRuntime(source, destination string) error {
 		// never an import receipt. Do not copy/read orphaned huge stream files,
 		// nor the bridge's content-addressed cache of earlier exports.
 		if (relative == "canonical-stream" || relative == "canonical-cache") && entry.IsDir() {
+			return filepath.SkipDir
+		}
+		if isLocalAssistantRuntimeDirectory(source, path, entry) {
 			return filepath.SkipDir
 		}
 		target := filepath.Join(destination, relative)
@@ -521,10 +555,11 @@ func walkLocalLedgerSource(cfg Config, collectLines bool) ([]BeanLine, []fileSta
 // the source without traversing includes or hashing.
 func walkLocalLedgerSourceStamped(cfg Config, collectLines bool, stamps *localSourceStamps) ([]BeanLine, []fileStat, error) {
 	seen := map[string]bool{}
+	prefetch := newLocalSourcePrefetch(cfg.LedgerRoot)
 	var lines []BeanLine
 	var stats []fileStat
 	totalBytes := 0
-	var visit func(string) error
+	var visit func(full, plainInclude string) error
 	visitInclude := func(full, include string) error {
 		if filepath.IsAbs(include) {
 			return errors.New("absolute ledger includes are unsupported in local workspaces")
@@ -539,6 +574,11 @@ func walkLocalLedgerSourceStamped(cfg Config, collectLines bool, stamps *localSo
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return errors.New("ledger include escapes the workspace")
 		}
+		if !strings.ContainsAny(pattern, `*?[\`) {
+			// filepath.Glob would only Lstat this plain path, and visit does
+			// that anyway: skip the second stat, which costs real time on iOS.
+			return visit(pattern, include)
+		}
 		matches, err := filepath.Glob(pattern)
 		if err != nil {
 			return err
@@ -547,13 +587,16 @@ func walkLocalLedgerSourceStamped(cfg Config, collectLines bool, stamps *localSo
 			return fmt.Errorf("ledger include has no matching files: %s", include)
 		}
 		for _, file := range matches {
-			if err := visit(file); err != nil {
+			if err := visit(file, ""); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	visit = func(full string) error {
+	// plainInclude names the include directive when full came from a path with
+	// no glob characters; a missing file then reports the same error Glob's
+	// empty match would.
+	visit = func(full, plainInclude string) error {
 		relative, err := filepath.Rel(cfg.LedgerRoot, full)
 		if err != nil || !fs.ValidPath(filepath.ToSlash(relative)) {
 			return errors.New("ledger include escapes the workspace")
@@ -567,6 +610,9 @@ func walkLocalLedgerSourceStamped(cfg Config, collectLines bool, stamps *localSo
 		}
 		info, err := os.Lstat(full)
 		if err != nil {
+			if plainInclude != "" {
+				return fmt.Errorf("ledger include has no matching files: %s", plainInclude)
+			}
 			return err
 		}
 		if !info.Mode().IsRegular() || info.Size() > 8<<20 {
@@ -595,15 +641,21 @@ func walkLocalLedgerSourceStamped(cfg Config, collectLines bool, stamps *localSo
 				return nil
 			}
 		}
-		raw, err := os.ReadFile(full)
-		if err != nil {
-			return err
+		raw, prefetched := []byte(nil), false
+		if memoizable {
+			raw, prefetched = prefetch.take(full, memoKey)
+		}
+		if !prefetched {
+			if raw, err = os.ReadFile(full); err != nil {
+				return err
+			}
 		}
 		totalBytes += len(raw)
 		if totalBytes > 64<<20 {
 			return errors.New("local ledger exceeds 64 MiB")
 		}
-		facts := localSourceFacts{size: len(raw), contentHash: sha256.Sum256(raw)}
+		prefetch.includes(full, raw)
+		facts := localSourceFacts{size: len(raw), contentHash: localSHA256Sum(raw)}
 		stats = append(stats, fileStat{relative: filepath.ToSlash(relative), contentHash: facts.contentHash, mtimeMs: info.ModTime().UnixMilli()})
 		index := 0
 		for line := range strings.SplitSeq(string(raw), "\n") {
@@ -628,7 +680,7 @@ func walkLocalLedgerSourceStamped(cfg Config, collectLines bool, stamps *localSo
 		}
 		return nil
 	}
-	err := visit(mainBeanPath(cfg))
+	err := visit(mainBeanPath(cfg), "")
 	return lines, stats, err
 }
 

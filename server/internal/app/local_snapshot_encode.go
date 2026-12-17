@@ -10,7 +10,6 @@ package app
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/binary"
 	"math"
 	"sort"
@@ -138,7 +137,7 @@ func assembleSnapshot(model *LocalCanonicalModel, sections []snapshotSectionBody
 		cursor += 10
 	}
 
-	digest := sha256.Sum256(body.Bytes())
+	digest := localSHA256Sum(body.Bytes())
 	_ = binary.Write(&body, binary.BigEndian, uint32(len(model.Entries)))
 	body.Write(digest[:])
 	return body.Bytes(), nil

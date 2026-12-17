@@ -26,9 +26,27 @@ type localSourceMemoKey struct {
 
 const localSourceMemoLimit = 8192
 
+// localSourceMemoIdentity is the part of a key that identifies the file's
+// content. The path is left out: a file's facts do not depend on where it is,
+// and publishing a stage renames its directory into a generation, which keeps
+// every inode and ctime but changes every path. With the path in the key, the
+// first request on each new generation re-read the whole ledger.
+type localSourceMemoIdentity struct {
+	device       uint64
+	inode        uint64
+	size         int64
+	modifiedNsec int64
+	changedNsec  int64
+}
+
+func (key localSourceMemoKey) identity() localSourceMemoIdentity {
+	return localSourceMemoIdentity{device: key.device, inode: key.inode, size: key.size,
+		modifiedNsec: key.modifiedNsec, changedNsec: key.changedNsec}
+}
+
 var localSourceMemo struct {
 	sync.Mutex
-	entries map[localSourceMemoKey]localSourceFacts
+	entries map[localSourceMemoIdentity]localSourceFacts
 }
 
 func localSourceMemoKeyFor(path string, info os.FileInfo) (localSourceMemoKey, bool) {
@@ -43,7 +61,7 @@ func localSourceMemoKeyFor(path string, info os.FileInfo) (localSourceMemoKey, b
 func localSourceMemoLookup(key localSourceMemoKey) (localSourceFacts, bool) {
 	localSourceMemo.Lock()
 	defer localSourceMemo.Unlock()
-	facts, ok := localSourceMemo.entries[key]
+	facts, ok := localSourceMemo.entries[key.identity()]
 	return facts, ok
 }
 
@@ -51,10 +69,10 @@ func localSourceMemoStore(key localSourceMemoKey, facts localSourceFacts) {
 	localSourceMemo.Lock()
 	defer localSourceMemo.Unlock()
 	if localSourceMemo.entries == nil || len(localSourceMemo.entries) >= localSourceMemoLimit {
-		localSourceMemo.entries = map[localSourceMemoKey]localSourceFacts{}
+		localSourceMemo.entries = map[localSourceMemoIdentity]localSourceFacts{}
 	}
 	facts.includes = append([]string(nil), facts.includes...)
-	localSourceMemo.entries[key] = facts
+	localSourceMemo.entries[key.identity()] = facts
 }
 
 // localSourceStamps is the set of stat identities that produced one verified
