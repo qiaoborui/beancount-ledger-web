@@ -15,7 +15,7 @@ final class LedgerAgentHistoryColumnState: ObservableObject {
     static let shared = LedgerAgentHistoryColumnState()
 
     /// The column's width.
-    static let width: CGFloat = 288
+    static let width: CGFloat = isMac ? 340 : 288
     /// The page keeps the column beside the conversation from this width.
     static let inlineMinimumWidth: CGFloat = width + 520
     private static let shownKey = "ledgerAgentHistoryColumnShown"
@@ -90,6 +90,9 @@ struct LedgerAgentHistoryColumnActions {
     var close: (() -> Void)?
 }
 
+// Catalyst runs this app in the iPad idiom, scaled to 77% on a Mac, so the
+// column keeps iPad type sizes there (Mac-sized type would shrink twice) and
+// is a little wider to make up for the scaling.
 private let isMac: Bool = {
     #if targetEnvironment(macCatalyst)
     true
@@ -136,12 +139,12 @@ struct LedgerAgentHistoryColumn: View {
     @State private var clearing = false
     @Environment(\.displayScale) private var displayScale
 
-    @ScaledMetric(relativeTo: .headline) private var headerSize: CGFloat = isMac ? 13 : 17
-    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = isMac ? 13 : 15
-    @ScaledMetric(relativeTo: .footnote) private var previewSize: CGFloat = isMac ? 12 : 13
-    @ScaledMetric(relativeTo: .caption2) private var timeSize: CGFloat = isMac ? 11 : 12
-    @ScaledMetric(relativeTo: .caption) private var sectionSize: CGFloat = isMac ? 11 : 12
-    @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = isMac ? 28 : 36
+    @ScaledMetric(relativeTo: .headline) private var headerSize: CGFloat = 17
+    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = 15
+    @ScaledMetric(relativeTo: .footnote) private var previewSize: CGFloat = 13
+    @ScaledMetric(relativeTo: .caption2) private var timeSize: CGFloat = 12
+    @ScaledMetric(relativeTo: .caption) private var sectionSize: CGFloat = 12
+    @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = 36
 
     /// The header's row: the Mac toolbar's height under it, the assistant
     /// bar's (52pt) on an iPad so the two read as one row.
@@ -263,7 +266,7 @@ struct LedgerAgentHistoryColumn: View {
     private var searchField: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: isMac ? 11 : 13, weight: .medium))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(BalancedPalette.meta)
                 .accessibilityHidden(true)
             TextField(String(localized: "搜索对话"), text: $query)
@@ -292,7 +295,7 @@ struct LedgerAgentHistoryColumn: View {
                     query = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: isMac ? 12 : 15))
+                        .font(.system(size: 15))
                         .foregroundStyle(BalancedPalette.meta)
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
@@ -411,7 +414,7 @@ struct LedgerAgentHistoryColumn: View {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Image(systemName: content.hasHistory ? "magnifyingglass" : "bubble.left.and.text.bubble.right")
-                .font(.system(size: isMac ? 24 : 28, weight: .light))
+                .font(.system(size: 28, weight: .light))
                 .foregroundStyle(BalancedPalette.meta)
             Text(content.hasHistory ? String(localized: "没有匹配的对话。") : String(localized: "还没有对话"))
                 .font(.system(size: previewSize, weight: .medium))
@@ -505,8 +508,8 @@ private struct LedgerAgentColumnIcon: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: isMac ? 13 : 16, weight: .regular))
-            .frame(width: isMac ? 28 : 36, height: isMac ? 28 : 36)
+            .font(.system(size: 16, weight: .regular))
+            .frame(width: 36, height: 36)
             .contentShape(Rectangle())
     }
 }
