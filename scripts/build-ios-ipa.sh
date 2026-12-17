@@ -170,6 +170,10 @@ assert len(versions) == 1, versions
 frameworks = list((app / "Frameworks").glob("*.framework")) if (app / "Frameworks").is_dir() else []
 assert not (app / "python").exists(), "the retired Python runtime must not be bundled"
 assert not (app / "Frameworks/Python.framework").exists(), "Python.framework must not be bundled"
+notices = app / "BeancountRuntime-licenses"
+for required in ("CRATES.md", "THIRD_PARTY.md"):
+    assert (notices / required).is_file(), f"runtime licence notice missing: {required}"
+assert list(notices.glob("rustledger-core-*/rustledger-LICENSE")), "rustledger's GPL-3.0 text is missing"
 for framework in frameworks:
     with (framework / "Info.plist").open("rb") as source:
         info = plistlib.load(source)

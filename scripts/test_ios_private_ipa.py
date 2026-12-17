@@ -74,6 +74,9 @@ class PrivateIPATests(unittest.TestCase):
         self.assertNotIn("Python.xcframework", script)
         self.assertNotIn("ledger_validator.py", script)
         self.assertIn("the retired Python runtime must not be bundled", script)
+        # The statically linked crates' licence texts ship in the app.
+        self.assertIn("BeancountRuntime-licenses", script)
+        self.assertIn("rustledger-LICENSE", script)
 
     def test_release_version_comes_from_the_tag_on_head(self):
         """The tag declares the version and the build; project.yml is not involved."""

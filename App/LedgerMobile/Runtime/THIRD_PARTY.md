@@ -6,7 +6,8 @@ earlier builds carried are no longer bundled. This document changes no
 repository license.
 
 * rustledger 0.25.0, copyright rustledger contributors:
-  GPL-3.0-only, as declared by the workspace and crate manifests and LICENSE.
+  GPL-3.0-only, as declared by the workspace and crate manifests and LICENSE
+  (bundled in the app with each rustledger crate's notices).
   Source: https://github.com/rustledger/rustledger/tree/v0.25.0 . The app links
   these crates statically through `App/LedgerMobile/Runtime/rustledger-runtime`
   (`Cargo.lock` pins the exact versions and checksums):
@@ -17,10 +18,16 @@ repository license.
   canonical stream exporter now run in this runtime.
 * Rust dependencies include crates under MIT and/or Apache-2.0 terms
   (for example rust_decimal, serde, serde_json, sha2, glob, rayon, bigdecimal
-  and thiserror) and jiff under Unlicense/MIT. Their exact versions and
-  licenses are recorded by `Cargo.lock` and each crate's manifest; a complete
-  third-party notice audit of the transitive set remains required before
-  public redistribution.
+  and thiserror), jiff under Unlicense/MIT, and two MPL-2.0 crates. Their
+  exact versions are pinned by `Cargo.lock`. `scripts/build-beancount-ios.sh`
+  runs `scripts/collect-rust-runtime-licenses.py`, which copies the licence
+  files of every crate linked for iOS (normal dependencies of the resolved
+  graph), with an index `CRATES.md` and this document, into the app's
+  `BeancountRuntime-licenses` folder; `scripts/build-ios-ipa.sh` refuses a
+  package without them. rustledger's crates are published without a licence
+  file, so its GPL-3.0 LICENSE from v0.25.0 is vendored as
+  `App/LedgerMobile/Runtime/licenses/rustledger-LICENSE`, and the collector
+  fails on any other crate that ships none.
 * go-git v5.16.5: Apache-2.0, declared in its LICENSE.
   Source: https://github.com/go-git/go-git/tree/v5.16.5 . The Git storage bridge
   links this dependency through the pinned Go module graph in `server/go.mod`

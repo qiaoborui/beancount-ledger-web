@@ -72,6 +72,12 @@ targets:
         type: folder
         buildPhase: resources
         optional: true
+      # Licence texts of every crate in the embedded Beancount runtime, from
+      # scripts/build-beancount-ios.sh. Optional for the same reason.
+      - path: ../../server/.build/beancount-ios/BeancountRuntime-licenses
+        type: folder
+        buildPhase: resources
+        optional: true
     dependencies:
       - sdk: libresolv.tbd
       - sdk: libsqlite3.tbd

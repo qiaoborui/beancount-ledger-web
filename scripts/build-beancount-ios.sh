@@ -49,4 +49,7 @@ xcodebuild -create-xcframework \
     -library "$BUILD/iphoneos-arm64/libBeancountRuntime.a" -headers "$BUILD/headers" \
     -library "$BUILD/iphonesimulator-universal/libBeancountRuntime.a" -headers "$BUILD/headers" \
     -output "$BUILD/BeancountRuntime.xcframework"
+# The app bundles every linked crate's licence text (project.yml copies this
+# folder; build-ios-ipa.sh checks it is in the package).
+python3 "$ROOT/scripts/collect-rust-runtime-licenses.py" "$CRATE/Cargo.toml" "$BUILD/BeancountRuntime-licenses"
 echo "Built $BUILD/BeancountRuntime.xcframework"
