@@ -38,7 +38,12 @@ pub fn load_ledger(root: &Path, entry: &Path) -> Result<Loaded, Diagnostic> {
     options.run_plugins = true;
 
     let started = Instant::now();
-    let mut loader = Loader::new().with_path_security(true);
+    // Bound includes by the workspace, as preflight does. Without a root the
+    // loader falls back to the entry file's directory, which rejects a
+    // `books/main.bean` entry including `../common/accounts.bean`.
+    let mut loader = Loader::new()
+        .with_path_security(true)
+        .with_root_dir(root.to_path_buf());
     let mut raw = loader
         .load(entry)
         .map_err(|e| Diagnostic::message(e.to_string()))?;

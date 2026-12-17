@@ -634,3 +634,30 @@ fn c_abi_validate_and_free() {
     assert_eq!(diagnostics.len(), 1);
     assert!(diagnostics[0].get("filename").is_none());
 }
+
+#[test]
+fn entry_in_subdirectory_may_include_files_elsewhere_in_the_workspace() {
+    // The workspace, not the entry file's directory, bounds includes: a Git
+    // ledger may name `books/main.bean` as its entry and share `common/`.
+    let workspace = Workspace::with(&[
+        ("common/accounts.bean", BASE),
+        (
+            "books/main.bean",
+            "include \"../common/accounts.bean\"\n2026-01-01 * \"Lunch\"\n  Assets:Cash -10 CNY\n  Expenses:Food 10 CNY\n",
+        ),
+    ]);
+    let payload = json(&validate_json(workspace.root_str(), "books/main.bean"));
+    assert!(errors(&payload).is_empty(), "{payload}");
+    let opens = payload["canonical"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["Kind"] == "open")
+        .map(|entry| entry["File"].as_str().unwrap().to_string())
+        .collect::<Vec<_>>();
+    assert_eq!(opens, ["common/accounts.bean", "common/accounts.bean"]);
+    // Leaving the workspace from a subdirectory entry is still refused.
+    workspace.write("books/escape.bean", "include \"../../*.bean\"\n");
+    let escaped = json(&validate_json(workspace.root_str(), "books/escape.bean"));
+    assert!(!errors(&escaped).is_empty());
+}
