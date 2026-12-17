@@ -11343,6 +11343,16 @@
         }
       }
     },
+    "在列表中展开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expands in the list"
+          }
+        }
+      }
+    },
     "在本机账本中直接记一笔交易，不打开 App。记录会标记为待核对（!），出现在「待整理」中。需先在 BeanPilot 设置中为一个本机账本开启「快捷指令记账」。" : {
       "localizations" : {
         "en" : {
@@ -14635,6 +14645,16 @@
         }
       }
     },
+    "市值" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Market value"
+          }
+        }
+      }
+    },
     "市值减持仓成本" : {
       "localizations" : {
         "en" : {
@@ -17487,6 +17507,16 @@
         }
       }
     },
+    "持仓分布" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allocation"
+          }
+        }
+      }
+    },
     "持仓市值" : {
       "localizations" : {
         "en" : {
@@ -17603,6 +17633,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quarterly totals · transfers excluded"
+          }
+        }
+      }
+    },
+    "按市值" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By market value"
           }
         }
       }
@@ -19095,6 +19135,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Electronics"
+          }
+        }
+      }
+    },
+    "数量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quantity"
           }
         }
       }
@@ -26988,6 +27038,16 @@
         }
       }
     },
+    "盈亏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gain/loss"
+          }
+        }
+      }
+    },
     "目录里没有的模型，思考强度最高给到「高」，不支持时由服务端忽略。" : {
       "localizations" : {
         "en" : {
@@ -31111,6 +31171,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Account balance trend chart. Tap or drag to inspect values."
+          }
+        }
+      }
+    },
+    "账户分组" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account groups"
           }
         }
       }

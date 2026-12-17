@@ -32,9 +32,12 @@ struct TransactionLedgerTable: View {
         let lastID = rows.last?.id
         Table(rows, selection: $selection, sortOrder: $sortOrder) {
             TableColumn("日期", value: \.date) { row in
-                dateCell(row, startsDay: dayStarts.contains(row.id))
+                HStack(spacing: 8) {
+                    if Self.drawsOwnCheckboxes && editMode.isEditing { checkbox(row) }
+                    dateCell(row, startsDay: dayStarts.contains(row.id))
+                }
             }
-            .width(min: 84, ideal: 104, max: 140)
+            .width(min: 84, ideal: Self.drawsOwnCheckboxes ? 128 : 104, max: 170)
             TableColumn("收款方", value: \.payee) { row in
                 Text(row.payee).balancedFont(size: 13.5, weight: .text)
                     .foregroundStyle(BalancedPalette.ink).lineLimit(1)
@@ -63,7 +66,12 @@ struct TransactionLedgerTable: View {
             }
             .width(min: 90, ideal: 120, max: 180)
         }
-        .environment(\.editMode, $editMode)
+        .environment(\.editMode, tableEditMode)
+        // The app's tint is ink, and the table fills a selected row with its
+        // tint: black by day and near white at night, which swallowed the
+        // ink payee and amount on it. `selected` is the soft grey band the
+        // history drawer uses, with every column still legible on it.
+        .tint(BalancedPalette.selected)
         .contextMenu(forSelectionType: LedgerTransaction.ID.self) { ids in
             menu(for: ids)
         } primaryAction: { ids in
@@ -103,6 +111,38 @@ struct TransactionLedgerTable: View {
             }
             .disabled(!canWrite)
         }
+    }
+
+    /// A Mac window draws its own check circles in 选择 mode and keeps the
+    /// table out of edit mode: the system's circles were filled with the
+    /// tint, and clicks there did not add one row at a time. Each circle
+    /// toggles its own row; ⌘-click and ⇧-click still extend the selection
+    /// as anywhere on a Mac. An iPad keeps the system's edit mode, where a
+    /// tap toggles the row.
+    #if targetEnvironment(macCatalyst)
+    private static let drawsOwnCheckboxes = true
+    #else
+    private static let drawsOwnCheckboxes = false
+    #endif
+
+    private var tableEditMode: Binding<EditMode> {
+        Self.drawsOwnCheckboxes ? .constant(.inactive) : $editMode
+    }
+
+    private func checkbox(_ row: TransactionTableRow) -> some View {
+        let checked = selection.contains(row.id)
+        return Button {
+            if checked { selection.remove(row.id) } else { selection.insert(row.id) }
+        } label: {
+            Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 15))
+                .foregroundStyle(checked ? BalancedPalette.ink : BalancedPalette.edge)
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(checked ? String(localized: "取消选择") : String(localized: "选择"))
+        .accessibilityIdentifier("transaction-table-check-\(row.transaction.source.line)")
     }
 
     private func dateCell(_ row: TransactionTableRow, startsDay: Bool) -> some View {

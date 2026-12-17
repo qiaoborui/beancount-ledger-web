@@ -4,7 +4,8 @@ struct GlobalSearchPage: View {
     @EnvironmentObject private var session: LedgerSession
     var body: some View {
         GlobalSearchView(query: $session.globalSearchQuery)
-            .ledgerReadableWidth()
+            // Wide enough for results as columns (GlobalSearchView.columns).
+            .ledgerReadableWidth(LedgerWideLayout.searchContentWidth)
             .searchable(text: $session.globalSearchQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索整个账本")
             .searchScopes($session.globalSearchScope, activation: .onSearchPresentation) {
                 ForEach(LedgerGlobalSearchScope.allCases) { scope in Text(scope.title).tag(scope) }
@@ -22,7 +23,7 @@ struct GlobalSearchTabPage: View {
     @EnvironmentObject private var session: LedgerSession
     var body: some View {
         GlobalSearchView(query: $session.globalSearchQuery, usesNativeSearchTab: true)
-            .ledgerReadableWidth()
+            .ledgerReadableWidth(LedgerWideLayout.searchContentWidth)
             .searchable(text: $session.globalSearchQuery, prompt: "搜索整个账本")
             .onSubmit(of: .search) { session.recordGlobalSearch(session.globalSearchQuery) }
     }
@@ -30,6 +31,8 @@ struct GlobalSearchTabPage: View {
 
 struct GlobalSearchView: View {
     @EnvironmentObject private var session: LedgerSession
+    @Environment(\.ledgerReadableContentWidth) private var contentWidth
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var query: String
     // Native search owns the bottom field; show the root directly without a transient title bar.
     var usesNativeSearchTab = false
@@ -67,6 +70,15 @@ struct GlobalSearchView: View {
     private var hasSearch: Bool {
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || session.globalSearchScope != .all || !session.globalSearchFilters.isEmpty
+    }
+
+    /// An iPad or a Mac column wide enough for results as aligned columns:
+    /// transactions read date · payee · category · accounts · amount under a
+    /// column header, accounts and files put their path in its own column.
+    /// Accessibility text sizes keep the two-line rows.
+    private var columns: Bool {
+        LedgerWideLayout.usesSearchColumns(contentWidth: contentWidth, isPhone: LedgerWideLayout.isPhone)
+            && !dynamicTypeSize.isAccessibilitySize
     }
 
     private var allTags: [String] {
@@ -168,9 +180,23 @@ struct GlobalSearchView: View {
                         LedgerScrollingSection {
                             ForEach(results.accounts, id: \.account) { account in
                                 NavigationLink { AccountDetailView(account: account.account, currency: detailCurrency(for: account)).toolbar(.visible, for: .navigationBar).onAppear(perform: recordResultOpen) } label: {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(account.label).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                        Text(account.account).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                                    if columns {
+                                        HStack(alignment: .firstTextBaseline, spacing: GlobalSearchColumns.spacing) {
+                                            Text(account.label).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                                .lineLimit(1)
+                                                .frame(width: GlobalSearchColumns.name, alignment: .leading)
+                                            Text(account.account).balancedMono(size: 12).foregroundStyle(BalancedPalette.meta)
+                                                .lineLimit(1).truncationMode(.middle)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                            Text(account.currency).balancedMono(size: 12).foregroundStyle(BalancedPalette.meta)
+                                                .frame(width: GlobalSearchColumns.amount, alignment: .trailing)
+                                        }
+                                        .frame(minHeight: 36)
+                                    } else {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(account.label).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                            Text(account.account).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                                        }
                                     }
                                 }
                             }
@@ -204,6 +230,11 @@ struct GlobalSearchView: View {
                     }
                     if !results.transactions.isEmpty {
                         LedgerScrollingSection {
+                            if columns {
+                                GlobalSearchColumnsHeader()
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
+                            }
                             ForEach(results.transactions.prefix(session.isLocal ? 100 : limit)) { transaction in
                                 transactionLink(transaction).disabled(session.isLocal && localSearching)
                             }
@@ -239,9 +270,27 @@ struct GlobalSearchView: View {
                                         .onAppear(perform: recordResultOpen)
                                         .toolbar(.visible, for: .navigationBar)
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(document.name ?? String(localized: "账单归档")).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                        Text(document.path ?? "").balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                                    if columns {
+                                        HStack(alignment: .firstTextBaseline, spacing: GlobalSearchColumns.spacing) {
+                                            Text(document.name ?? String(localized: "账单归档")).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                                .lineLimit(1)
+                                                .frame(width: GlobalSearchColumns.name, alignment: .leading)
+                                            Text(document.provider ?? String(localized: "其他")).balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary)
+                                                .lineLimit(1)
+                                                .frame(width: GlobalSearchColumns.category, alignment: .leading)
+                                            Text(document.path ?? "").balancedMono(size: 12).foregroundStyle(BalancedPalette.meta)
+                                                .lineLimit(1).truncationMode(.middle)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                            Text(LedgerImportHistory.coverageText(document)).balancedFont(size: 12.5).monospacedDigit()
+                                                .foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                                                .fixedSize()
+                                        }
+                                        .frame(minHeight: 36)
+                                    } else {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(document.name ?? String(localized: "账单归档")).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                            Text(document.path ?? "").balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                                        }
                                     }
                                 }
                             }
@@ -311,7 +360,14 @@ struct GlobalSearchView: View {
     /// private to that file.
     private func transactionLink(_ transaction: LedgerTransaction) -> some View {
         NavigationLink { TransactionDetailView(transaction: transaction).toolbar(.visible, for: .navigationBar).onAppear(perform: recordResultOpen) } label: {
-            GlobalSearchTransactionRow(transaction: transaction, accountLabels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? []))
+            let accountLabels = TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
+            if columns {
+                GlobalSearchTransactionColumnsRow(
+                    row: TransactionTableRow(transaction: transaction, sequence: 0, accountLabels: accountLabels),
+                    ledgerCurrency: session.ledger?.valuationCurrency ?? "CNY")
+            } else {
+                GlobalSearchTransactionRow(transaction: transaction, accountLabels: accountLabels)
+            }
         }
         // `.txn` carries no disclosure chevron in the design — the row is the
         // tap target, the amount is the right edge.
@@ -731,6 +787,95 @@ private struct GlobalSearchTransactionRow: View {
         .padding(.vertical, 11)
         .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
         .contentShape(Rectangle())
+    }
+}
+
+/// Column widths of search results on a wide page (`GlobalSearchView.columns`).
+/// The payee column takes what is left, so the amount column stays one
+/// right-hand edge however long a payee is.
+enum GlobalSearchColumns {
+    static let spacing: CGFloat = 14
+    static let date: CGFloat = 96
+    static let category: CGFloat = 120
+    static let accounts: CGFloat = 200
+    static let amount: CGFloat = 120
+    /// An account's or a file's name, before its path.
+    static let name: CGFloat = 240
+}
+
+/// The column titles above transaction results on a wide page.
+private struct GlobalSearchColumnsHeader: View {
+    var body: some View {
+        HStack(spacing: GlobalSearchColumns.spacing) {
+            title("日期").frame(width: GlobalSearchColumns.date, alignment: .leading)
+            title("收款方").frame(maxWidth: .infinity, alignment: .leading)
+            title("分类").frame(width: GlobalSearchColumns.category, alignment: .leading)
+            title("账户").frame(width: GlobalSearchColumns.accounts, alignment: .leading)
+            title("金额").frame(width: GlobalSearchColumns.amount, alignment: .trailing)
+        }
+        .padding(.vertical, 2)
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .accessibilityHidden(true)
+    }
+
+    private func title(_ key: LocalizedStringKey) -> some View {
+        Text(key).balancedFont(size: 12, weight: .medium).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+    }
+}
+
+/// A transaction result as one line of columns, the way 流水's table reads
+/// it (`TransactionTableRow`): the date with its weekday, payee with the
+/// note and tags beneath, category, money flow, and a right-aligned
+/// tabular amount with the list's sign, income colour and masking.
+private struct GlobalSearchTransactionColumnsRow: View {
+    @EnvironmentObject private var session: LedgerSession
+    let row: TransactionTableRow
+    let ledgerCurrency: String
+
+    private var amountText: String {
+        guard session.amountsVisible else { return "••••••" }
+        let sign = row.kind == .expense ? "−" : row.kind == .income ? "+" : ""
+        return sign + MoneyText.format(minorUnits: abs(row.signedMinorUnits), currency: row.currency,
+                                       showsCurrency: row.currency != ledgerCurrency)
+    }
+
+    private var detail: String {
+        [row.note, row.tagText].filter { !$0.isEmpty }.joined(separator: "  ")
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: GlobalSearchColumns.spacing) {
+            Text(TransactionLedgerTable.dateLabel(row.date))
+                .balancedFont(size: 13).monospacedDigit().foregroundStyle(BalancedPalette.secondary)
+                .lineLimit(1)
+                .frame(width: GlobalSearchColumns.date, alignment: .leading)
+                .accessibilityLabel(TransactionDateHeaderFormatter.format(row.date))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(row.payee).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                if !detail.isEmpty {
+                    Text(detail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(row.isRefund ? String(localized: "退款") + " · " + row.category : row.category)
+                .balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
+                .frame(width: GlobalSearchColumns.category, alignment: .leading)
+            Text(row.accounts)
+                .balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
+                .truncationMode(.middle)
+                .frame(width: GlobalSearchColumns.accounts, alignment: .leading)
+            Text(amountText)
+                .font(BalancedWeight.medium.font(size: 14, relativeTo: .body))
+                .monospacedDigit()
+                .foregroundStyle(row.kind == .income ? BalancedPalette.income : BalancedPalette.ink)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(width: GlobalSearchColumns.amount, alignment: .trailing)
+                .accessibilityLabel(session.amountsVisible ? amountText : String(localized: "金额已隐藏"))
+        }
+        .padding(.vertical, 9)
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
