@@ -45,7 +45,36 @@ extension UIContentSizeCategory {
 /// assistant's UIKit rows): the chosen one, or nil for the system's. Set on
 /// the main thread by `LedgerTextSizeCenter`; read wherever a font is made.
 enum LedgerTextSizeOverride {
-    nonisolated(unsafe) static var traits: UITraitCollection?
+    nonisolated(unsafe) static var traits: UITraitCollection? {
+        didSet { ratio = traits.map { ratio(for: $0.preferredContentSizeCategory) } }
+    }
+    /// The chosen size against 标准, as body text grows on iOS (17pt at
+    /// Large). Fonts scale by this when a size is chosen, rather than asking
+    /// `UIFontMetrics` with a made-up trait collection: on a Mac that path
+    /// read the accessibility settings during a view's body and crashed.
+    nonisolated(unsafe) private(set) static var ratio: CGFloat?
+
+    private static func ratio(for category: UIContentSizeCategory) -> CGFloat {
+        switch category {
+        case .extraSmall: 14.0 / 17
+        case .small: 15.0 / 17
+        case .medium: 16.0 / 17
+        case .extraLarge: 19.0 / 17
+        case .extraExtraLarge: 21.0 / 17
+        case .extraExtraExtraLarge: 23.0 / 17
+        default: 1
+        }
+    }
+
+    static func scaledValue(_ value: CGFloat, style: UIFont.TextStyle) -> CGFloat {
+        if let ratio { return (value * ratio).rounded(.toNearestOrEven) }
+        return UIFontMetrics(forTextStyle: style).scaledValue(for: value)
+    }
+
+    static func scaledFont(_ font: UIFont, style: UIFont.TextStyle) -> UIFont {
+        if let ratio { return font.withSize((font.pointSize * ratio).rounded(.toNearestOrEven)) }
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+    }
 }
 
 /// 文字与界面大小: holds the chosen size, keeps it in the defaults, and puts
@@ -63,17 +92,37 @@ final class LedgerTextSizeCenter: ObservableObject {
     /// nil follows the system (never on a Mac).
     @Published private(set) var selection: LedgerTextSize?
     private let defaults: UserDefaults
+    /// The system's size, read once and on its change notification rather
+    /// than inside view or menu bodies: on a Mac that getter reads the
+    /// accessibility settings' observable record, which crashed at launch
+    /// when SwiftUI asked for it while building the menu bar.
+    private var systemCategoryIndex = 3
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let stored = Self.isOffered ? defaults.string(forKey: LedgerTextSize.defaultsKey) : LedgerTextSize.systemValue
         selection = Self.isOffered ? LedgerTextSize.resolve(stored: stored, isMac: Self.isMac) : nil
         LedgerTextSizeOverride.traits = selection.map { UITraitCollection(preferredContentSizeCategory: $0.contentSizeCategory) }
+        if selection == nil {
+            Task { @MainActor [weak self] in self?.readSystemSize() }
+            NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil,
+                                                   queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.readSystemSize() }
+            }
+        }
+    }
+
+    private func readSystemSize() {
+        let index = UIApplication.shared.preferredContentSizeCategory.ledgerLadderIndex
+        if index != systemCategoryIndex {
+            systemCategoryIndex = index
+            objectWillChange.send()
+        }
     }
 
     /// The size in effect, the system's included.
     var effective: LedgerTextSize {
-        selection ?? LedgerTextSize.nearest(categoryIndex: UIApplication.shared.preferredContentSizeCategory.ledgerLadderIndex)
+        selection ?? LedgerTextSize.nearest(categoryIndex: systemCategoryIndex)
     }
 
     var canGrow: Bool { Self.isOffered && effective.canGrow }
@@ -92,7 +141,7 @@ final class LedgerTextSizeCenter: ObservableObject {
     func step(by delta: Int) {
         guard Self.isOffered else { return }
         select(LedgerTextSize.step(from: selection,
-                                   systemCategoryIndex: UIApplication.shared.preferredContentSizeCategory.ledgerLadderIndex,
+                                   systemCategoryIndex: systemCategoryIndex,
                                    by: delta))
     }
 
@@ -116,6 +165,13 @@ final class LedgerTextSizeCenter: ObservableObject {
     }
 
     private func apply(to window: UIWindow) {
+        // On a Mac a window's content size override crashes the app the next
+        // time the accessibility settings are read (macOS 27, Catalyst). There
+        // SwiftUI's `.dynamicTypeSize` and `LedgerTextSizeOverride.ratio`
+        // carry the size; UIKit's own preferred fonts stay at the system's.
+        #if targetEnvironment(macCatalyst)
+        return
+        #else
         if let selection {
             if window.traitOverrides.preferredContentSizeCategory != selection.contentSizeCategory {
                 window.traitOverrides.preferredContentSizeCategory = selection.contentSizeCategory
@@ -123,6 +179,7 @@ final class LedgerTextSizeCenter: ObservableObject {
         } else if window.traitOverrides.contains(UITraitPreferredContentSizeCategory.self) {
             window.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
         }
+        #endif
     }
 }
 

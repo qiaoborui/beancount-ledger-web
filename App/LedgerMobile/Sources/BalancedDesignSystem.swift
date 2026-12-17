@@ -87,7 +87,7 @@ enum BalancedTypeScale {
     /// Scaled for the app's text size when one is chosen (文字与界面大小,
     /// `LedgerTextSizeOverride`), else for the system's Dynamic Type.
     static func scaled(_ size: CGFloat, relativeTo style: Font.TextStyle) -> CGFloat {
-        UIFontMetrics(forTextStyle: style.uiTextStyle).scaledValue(for: size, compatibleWith: LedgerTextSizeOverride.traits)
+        LedgerTextSizeOverride.scaledValue(size, style: style.uiTextStyle)
     }
 }
 
@@ -278,9 +278,23 @@ private struct LedgerScaledFontModifier: ViewModifier {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
-        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(min(dynamicTypeSize, .xxxLarge)))
-        content.font(.system(size: UIFontMetrics(forTextStyle: .body).scaledValue(for: size, compatibleWith: traits),
+        // A plain ratio from the environment's size: building a trait
+        // collection here, in every body, read the accessibility settings
+        // on a Mac and crashed at launch.
+        content.font(.system(size: (size * Self.ratio(min(dynamicTypeSize, .xxxLarge))).rounded(.toNearestOrEven),
                              weight: weight, design: design))
+    }
+
+    private static func ratio(_ size: DynamicTypeSize) -> CGFloat {
+        switch size {
+        case .xSmall: 14.0 / 17
+        case .small: 15.0 / 17
+        case .medium: 16.0 / 17
+        case .xLarge: 19.0 / 17
+        case .xxLarge: 21.0 / 17
+        case .xxxLarge: 23.0 / 17
+        default: 1
+        }
     }
 }
 

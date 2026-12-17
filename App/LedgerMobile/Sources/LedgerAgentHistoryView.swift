@@ -140,7 +140,7 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
 
     private static func font(_ size: CGFloat, _ weight: UIFont.Weight = .regular,
                              relativeTo style: UIFont.TextStyle = .body) -> UIFont {
-        UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: weight), compatibleWith: LedgerTextSizeOverride.traits)
+        LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: size, weight: weight), style: style)
     }
 
     private static func symbol(_ name: String, size: CGFloat, weight: UIImage.SymbolWeight = .regular) -> UIImage? {
@@ -727,7 +727,7 @@ final class LedgerAgentHistoryRowCell: UICollectionViewListCell {
         pill.layer.cornerCurve = .continuous
         icon.tintColor = .label
         icon.contentMode = .center
-        label.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 17), compatibleWith: LedgerTextSizeOverride.traits)
+        label.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: 17), style: .body)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = .label
         label.lineBreakMode = .byTruncatingTail
@@ -839,7 +839,7 @@ final class LedgerAgentHistoryTextCell: UICollectionViewListCell {
 
     func show(_ text: String, size: CGFloat, insets: NSDirectionalEdgeInsets, header: Bool) {
         label.text = text
-        label.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: size), compatibleWith: LedgerTextSizeOverride.traits)
+        label.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: size), style: .body)
         label.accessibilityTraits = header ? .header : .staticText
         NSLayoutConstraint.deactivate(edges)
         edges = [
