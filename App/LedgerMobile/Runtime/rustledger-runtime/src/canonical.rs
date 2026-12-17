@@ -14,12 +14,29 @@ use serde_json::{Map, Value, json};
 use crate::Diagnostic;
 
 pub struct Loaded {
+    /// The processed ledger. Its directives are moved into `directives`.
     pub ledger: Ledger,
     /// Booked directives with synthesized pad transactions in Python beancount's order.
     pub directives: Vec<Spanned<Directive>>,
-    pub ranks: Vec<usize>,
+    /// Where each of `directives` comes from, index for index.
+    pub places: Vec<Place>,
+    /// Display filenames (relative to the workspace) that `Place::file` indexes.
+    pub files: Vec<String>,
     pub errors: Vec<Diagnostic>,
     pub timings: Timings,
+}
+
+/// A directive's source location, worked out once per directive: sorting and
+/// every export read it, and resolving it means a line lookup and a path.
+#[derive(Clone, Copy)]
+pub struct Place {
+    /// Index into `Loaded::files`.
+    pub file: usize,
+    /// 1-based line, as beancount's `lineno`.
+    pub line: usize,
+    /// Beancount parse rank: 0 for plugin locations, then source files in
+    /// breadth-first parse order.
+    pub rank: usize,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -88,19 +105,24 @@ pub fn load_ledger(root: &Path, entry: &Path) -> Result<Loaded, Diagnostic> {
         errors.push(Diagnostic::at(warning.message.clone(), filename, lineno));
     }
 
-    let ranks = ledger.source_map.parse_ranks();
-    let mut directives = order_directives(root, &ledger, &ranks);
+    let mut ledger = ledger;
+    let directives = std::mem::take(&mut ledger.directives);
+    let (directives, places, files) = {
+        let mut resolver = Places::new(root, &ledger.source_map);
+        let (directives, places) = order_directives(&ledger, directives, &mut resolver);
+        (directives, places, resolver.files)
+    };
     let timings = Timings {
         parse_ms: parse_elapsed,
         booking_ms: process_elapsed,
         plugins_ms: 0.0,
         validate_ms: 0.0,
     };
-    directives.shrink_to_fit();
     Ok(Loaded {
         ledger,
         directives,
-        ranks,
+        places,
+        files,
         errors,
         timings,
     })
@@ -129,28 +151,80 @@ fn relative_error_path(root: &Path, path: &Path) -> String {
     text.into_owned()
 }
 
-/// (display filename, 1-based line, beancount parse rank; 0 for plugin locations)
-fn location(
-    source_map: &SourceMap,
-    ranks: &[usize],
-    spanned: &Spanned<Directive>,
-) -> (String, usize, usize) {
-    let file_id = spanned.file_id;
-    if is_source_file_id(file_id) {
-        if let Some(file) = source_map.get(file_id as usize) {
-            let line = file.line_col(spanned.span.start()).0;
-            let rank = ranks
+/// Resolves directives' places, converting each file's path to its display
+/// name once rather than once per directive.
+struct Places<'a> {
+    root: &'a Path,
+    source_map: &'a SourceMap,
+    ranks: Vec<usize>,
+    /// By file id: the index into `files`, and for a placeholder (a plugin
+    /// location, which has one line per id) its line.
+    resolved: std::collections::HashMap<u16, (usize, usize)>,
+    files: Vec<String>,
+}
+
+impl<'a> Places<'a> {
+    fn new(root: &'a Path, source_map: &'a SourceMap) -> Self {
+        Self {
+            root,
+            source_map,
+            ranks: source_map.parse_ranks(),
+            resolved: std::collections::HashMap::new(),
+            files: Vec::new(),
+        }
+    }
+
+    fn file(&mut self, path: &Path) -> usize {
+        self.files
+            .push(relative_source(self.root, &path.to_string_lossy()));
+        self.files.len() - 1
+    }
+
+    fn place(&mut self, spanned: &Spanned<Directive>) -> Place {
+        let file_id = spanned.file_id;
+        if is_source_file_id(file_id)
+            && let Some(source) = self.source_map.get(file_id as usize)
+        {
+            let file = match self.resolved.get(&file_id) {
+                Some(&(file, _)) => file,
+                None => {
+                    let file = self.file(&source.path);
+                    self.resolved.insert(file_id, (file, 0));
+                    file
+                }
+            };
+            let rank = self
+                .ranks
                 .get(file_id as usize)
                 .copied()
                 .unwrap_or(file_id as usize)
                 + 1;
-            return (file.path.to_string_lossy().into_owned(), line, rank);
+            return Place {
+                file,
+                line: source.line_col(spanned.span.start()).0,
+                rank,
+            };
+        }
+        let (file, line) = match self.resolved.get(&file_id) {
+            Some(&resolved) => resolved,
+            None => {
+                let resolved = match self.source_map.placeholder(file_id) {
+                    Some((path, line)) => (self.file(&path), line as usize),
+                    None => {
+                        self.files.push(String::new());
+                        (self.files.len() - 1, 0)
+                    }
+                };
+                self.resolved.insert(file_id, resolved);
+                resolved
+            }
+        };
+        Place {
+            file,
+            line,
+            rank: 0,
         }
     }
-    if let Some((path, line)) = source_map.placeholder(file_id) {
-        return (path.to_string_lossy().into_owned(), line as usize, 0);
-    }
-    (String::new(), 0, 0)
 }
 
 fn python_sort_order(directive: &Directive) -> i8 {
@@ -165,75 +239,91 @@ fn python_sort_order(directive: &Directive) -> i8 {
 
 /// Beancount order: stable sort by (date, sort order, line), over the parse
 /// encounter order (breadth-first files, source order within a file).
-fn order_directives(root: &Path, ledger: &Ledger, ranks: &[usize]) -> Vec<Spanned<Directive>> {
-    let _ = root;
-    // Parse encounter order: plugin locations (rank 0) first, then source
-    // files in breadth-first parse order, then each file's source order.
-    let mut ordered: Vec<Spanned<Directive>> = ledger.directives.clone();
-    ordered.sort_by_key(|spanned| {
-        let (_, line, rank) = location(&ledger.source_map, ranks, spanned);
-        (rank, line, spanned.file_id, spanned.span.start())
-    });
-    // Beancount's entry_sortkey: stable sort by (date, sort order, line).
-    ordered.sort_by_key(|spanned| {
-        let (_, line, _) = location(&ledger.source_map, ranks, spanned);
+fn order_directives(
+    ledger: &Ledger,
+    directives: Vec<Spanned<Directive>>,
+    places: &mut Places,
+) -> (Vec<Spanned<Directive>>, Vec<Place>) {
+    let mut keyed: Vec<(Spanned<Directive>, Place)> = directives
+        .into_iter()
+        .map(|spanned| {
+            let place = places.place(&spanned);
+            (spanned, place)
+        })
+        .collect();
+    // Beancount's entry_sortkey (date, sort order, line), stable over parse
+    // encounter order: plugin locations (rank 0) first, then source files in
+    // breadth-first parse order, then each file's source order. One stable
+    // sort on the combined key gives the same order as sorting by encounter
+    // and then stably by entry_sortkey.
+    keyed.sort_by_key(|(spanned, place)| {
         (
             spanned.value.date(),
             python_sort_order(&spanned.value),
-            line,
+            place.line,
+            place.rank,
+            spanned.file_id,
+            spanned.span.start(),
         )
     });
     // Apply padding exactly as beancount's pad plugin does: after the sorted
     // entries, each pad's synthesized transaction sits directly after it.
     let padding = ledger.options.padding();
-    if padding.is_inserted() {
-        let plain: Vec<Directive> = ordered.iter().map(|s| s.value.clone()).collect();
-        let positions: Vec<rustledger_booking::SourcePosition> = ordered
-            .iter()
-            .enumerate()
-            .map(|(index, spanned)| {
-                let (_, line, rank) = location(&ledger.source_map, ranks, spanned);
-                if rank == 0 && line == 0 {
-                    rustledger_booking::SourcePosition::at_index(index)
-                } else {
-                    rustledger_booking::SourcePosition::new(line, rank)
-                }
-            })
-            .collect();
-        let result = rustledger_booking::process_pads_at(&plain, &positions, padding);
-        let mut synth_by_pad: std::collections::HashMap<usize, Vec<Transaction>> =
-            std::collections::HashMap::new();
-        for (mut txn, origin) in result
-            .padding_transactions
-            .into_iter()
-            .zip(result.padding_origins.into_iter())
-        {
-            if let Some(spanned_pad) = ordered.get(origin.pad)
-                && let Directive::Pad(pad) = &spanned_pad.value
-            {
-                txn.meta = pad.meta.clone();
-            }
-            synth_by_pad.entry(origin.pad).or_default().push(txn);
-        }
-        let mut merged = Vec::with_capacity(ordered.len() + 8);
-        for (index, spanned) in ordered.into_iter().enumerate() {
-            let is_pad = matches!(spanned.value, Directive::Pad(_));
-            let span = spanned.span;
-            let file_id = spanned.file_id;
-            merged.push(spanned);
-            if is_pad && let Some(synths) = synth_by_pad.remove(&index) {
-                for synth in synths {
-                    merged.push(Spanned {
-                        value: Directive::Transaction(synth),
-                        span,
-                        file_id,
-                    });
-                }
-            }
-        }
-        ordered = merged;
+    let has_pads = keyed
+        .iter()
+        .any(|(spanned, _)| matches!(spanned.value, Directive::Pad(_)));
+    if !padding.is_inserted() || !has_pads {
+        return keyed.into_iter().unzip();
     }
-    ordered
+    let plain: Vec<Directive> = keyed.iter().map(|(s, _)| s.value.clone()).collect();
+    let positions: Vec<rustledger_booking::SourcePosition> = keyed
+        .iter()
+        .enumerate()
+        .map(|(index, (_, place))| {
+            if place.rank == 0 && place.line == 0 {
+                rustledger_booking::SourcePosition::at_index(index)
+            } else {
+                rustledger_booking::SourcePosition::new(place.line, place.rank)
+            }
+        })
+        .collect();
+    let result = rustledger_booking::process_pads_at(&plain, &positions, padding);
+    drop(plain);
+    let mut synth_by_pad: std::collections::HashMap<usize, Vec<Transaction>> =
+        std::collections::HashMap::new();
+    for (mut txn, origin) in result
+        .padding_transactions
+        .into_iter()
+        .zip(result.padding_origins)
+    {
+        if let Some((spanned_pad, _)) = keyed.get(origin.pad)
+            && let Directive::Pad(pad) = &spanned_pad.value
+        {
+            txn.meta = pad.meta.clone();
+        }
+        synth_by_pad.entry(origin.pad).or_default().push(txn);
+    }
+    let total = keyed.len() + synth_by_pad.values().map(Vec::len).sum::<usize>();
+    let mut merged = Vec::with_capacity(total);
+    let mut merged_places = Vec::with_capacity(total);
+    for (index, (spanned, place)) in keyed.into_iter().enumerate() {
+        let is_pad = matches!(spanned.value, Directive::Pad(_));
+        let span = spanned.span;
+        let file_id = spanned.file_id;
+        merged.push(spanned);
+        merged_places.push(place);
+        if is_pad && let Some(synths) = synth_by_pad.remove(&index) {
+            for synth in synths {
+                merged.push(Spanned {
+                    value: Directive::Transaction(synth),
+                    span,
+                    file_id,
+                });
+                merged_places.push(place);
+            }
+        }
+    }
+    (merged, merged_places)
 }
 
 fn relative_source(root: &Path, filename: &str) -> String {
@@ -305,13 +395,11 @@ fn strings_json(values: impl IntoIterator<Item = String>) -> Value {
 
 pub fn canonical_entry(
     root: &Path,
-    source_map: &SourceMap,
-    ranks: &[usize],
+    filename: &str,
+    line: usize,
     spanned: &Spanned<Directive>,
     include_postings: bool,
 ) -> Value {
-    let (absolute_filename, line, _) = location(source_map, ranks, spanned);
-    let filename = relative_source(root, &absolute_filename);
     let mut result = Map::new();
     let directive = &spanned.value;
     let (kind, date, meta) = match directive {
@@ -330,7 +418,7 @@ pub fn canonical_entry(
     };
     result.insert("Kind".into(), Value::String(kind.into()));
     result.insert("Date".into(), Value::String(date.to_string()));
-    result.insert("File".into(), Value::String(filename));
+    result.insert("File".into(), Value::String(filename.to_owned()));
     result.insert("Line".into(), json!(line as u64));
     result.insert("Metadata".into(), metadata_json(meta));
 
@@ -445,9 +533,14 @@ pub fn canonical_entry(
             let document_path = if Path::new(&document.path).is_absolute() {
                 document.path.clone()
             } else {
-                let base = Path::new(&absolute_filename)
-                    .parent()
-                    .unwrap_or_else(|| Path::new(""));
+                // `filename` is relative to the workspace when the file is
+                // inside it, as every loaded source file is.
+                let source = if filename.is_empty() {
+                    PathBuf::new()
+                } else {
+                    root.join(filename)
+                };
+                let base = source.parent().unwrap_or_else(|| Path::new(""));
                 crate::preflight::absolute(&base.join(&document.path))
                     .to_string_lossy()
                     .into_owned()
@@ -640,14 +733,9 @@ pub fn canonical_model(
     let entries: Vec<Value> = loaded
         .directives
         .iter()
-        .map(|spanned| {
-            canonical_entry(
-                root,
-                &loaded.ledger.source_map,
-                &loaded.ranks,
-                spanned,
-                true,
-            )
+        .zip(&loaded.places)
+        .map(|(spanned, place)| {
+            canonical_entry(root, &loaded.files[place.file], place.line, spanned, true)
         })
         .collect();
     model.insert("entries".into(), Value::Array(entries));

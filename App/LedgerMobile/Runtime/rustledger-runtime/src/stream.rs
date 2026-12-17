@@ -2,6 +2,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -10,6 +11,9 @@ use crate::canonical::{self, Loaded};
 
 pub const STREAM_RECORD_LIMIT: usize = 1 << 20;
 pub const STREAM_TOTAL_LIMIT: usize = 256 << 20;
+/// Directives encoded in parallel at a time: enough to keep every core busy,
+/// few enough that the encoded lines held at once stay small.
+const ENCODE_CHUNK: usize = 2048;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Default)]
 pub struct Timings {
@@ -44,6 +48,8 @@ struct Writer<W: Write> {
     digest: Sha256,
     total: usize,
     count: usize,
+    /// Reused for every record so a line costs no allocation of its own.
+    line: Vec<u8>,
 }
 
 impl<W: Write> Writer<W> {
@@ -69,9 +75,16 @@ impl<W: Write> Writer<W> {
     }
 
     fn emit(&mut self, value: &serde_json::Value, hashed: bool) -> Result<(), Diagnostic> {
-        let mut line = serde_json::to_vec(value).map_err(|e| Diagnostic::message(e.to_string()))?;
-        line.push(b'\n');
-        self.emit_line(&line, hashed)
+        let mut line = std::mem::take(&mut self.line);
+        line.clear();
+        let written = serde_json::to_writer(&mut line, value)
+            .map_err(|e| Diagnostic::message(e.to_string()))
+            .and_then(|()| {
+                line.push(b'\n');
+                self.emit_line(&line, hashed)
+            });
+        self.line = line;
+        written
     }
 }
 
@@ -109,6 +122,7 @@ pub fn write_stream(
         digest: Sha256::new(),
         total: 0,
         count: 0,
+        line: Vec::with_capacity(4096),
     };
     match write_records(&mut writer, root, entry, loaded, include_option) {
         Ok(()) => {
@@ -179,31 +193,67 @@ fn write_records<W: Write>(
             true,
         )?;
     }
-    for spanned in &loaded.directives {
-        let entry_json = canonical::canonical_entry(
-            root,
-            &loaded.ledger.source_map,
-            &loaded.ranks,
-            spanned,
-            false,
-        );
-        writer.emit(
-            &serde_json::json!({"type": "entry", "entry": entry_json}),
-            true,
-        )?;
-        if let rustledger_core::Directive::Transaction(txn) = &spanned.value {
-            for posting in &txn.postings {
-                let posting_json = canonical::canonical_posting(&posting.value);
-                writer.emit(
-                    &serde_json::json!({"type": "posting", "posting": posting_json}),
-                    true,
-                )?;
+    // Encoding a directive's lines is most of the export and independent per
+    // directive, so chunks are encoded in parallel; writing and hashing stay
+    // in order, so the stream is the same bytes as a sequential export.
+    for (directives, places) in loaded
+        .directives
+        .chunks(ENCODE_CHUNK)
+        .zip(loaded.places.chunks(ENCODE_CHUNK))
+    {
+        let encoded: Vec<Result<Encoded, Diagnostic>> = directives
+            .par_iter()
+            .zip(places.par_iter())
+            .map(|(spanned, place)| encode_directive(root, loaded, spanned, place))
+            .collect();
+        for directive in encoded {
+            let directive = directive?;
+            let mut start = 0;
+            for &end in &directive.ends {
+                writer.emit_line(&directive.bytes[start..end], true)?;
+                start = end;
             }
+            writer.count += 1;
         }
-        writer.emit(&serde_json::json!({"type": "end_entry"}), true)?;
-        writer.count += 1;
     }
     Ok(())
+}
+
+/// A directive's stream lines (its entry, postings and end_entry), each
+/// ending in a newline, back to back; `ends` marks where each line stops.
+struct Encoded {
+    bytes: Vec<u8>,
+    ends: Vec<usize>,
+}
+
+fn encode_directive(
+    root: &Path,
+    loaded: &Loaded,
+    spanned: &rustledger_core::Spanned<rustledger_core::Directive>,
+    place: &canonical::Place,
+) -> Result<Encoded, Diagnostic> {
+    let mut encoded = Encoded {
+        bytes: Vec::with_capacity(512),
+        ends: Vec::new(),
+    };
+    let mut push = |value: &serde_json::Value| -> Result<(), Diagnostic> {
+        serde_json::to_writer(&mut encoded.bytes, value)
+            .map_err(|e| Diagnostic::message(e.to_string()))?;
+        encoded.bytes.push(b'\n');
+        encoded.ends.push(encoded.bytes.len());
+        Ok(())
+    };
+    let entry_json =
+        canonical::canonical_entry(root, &loaded.files[place.file], place.line, spanned, false);
+    push(&serde_json::json!({"type": "entry", "entry": entry_json}))?;
+    if let rustledger_core::Directive::Transaction(txn) = &spanned.value {
+        for posting in &txn.postings {
+            let posting_json = canonical::canonical_posting(&posting.value);
+            push(&serde_json::json!({"type": "posting", "posting": posting_json}))?;
+        }
+    }
+    push(&serde_json::json!({"type": "end_entry"}))?;
+    Ok(encoded)
 }
 
 use std::os::unix::fs::OpenOptionsExt;

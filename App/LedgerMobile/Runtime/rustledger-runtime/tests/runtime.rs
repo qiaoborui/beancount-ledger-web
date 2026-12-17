@@ -366,6 +366,25 @@ fn document_directive_export_resolves_absolute_path() {
 }
 
 #[test]
+fn document_in_an_included_file_resolves_against_that_file() {
+    // A relative document path is relative to the file that names it, which
+    // here is in a subdirectory rather than beside the entry file.
+    let workspace = Workspace::with(&[
+        ("books/2026/r.pdf", "pdf"),
+        (
+            "books/2026/jan.bean",
+            "2026-01-02 document Assets:Cash \"r.pdf\"\n",
+        ),
+    ]);
+    let result = workspace.validate(&format!("{BASE}include \"books/2026/jan.bean\"\n"));
+    assert!(errors(&result).is_empty(), "{result}");
+    let document = entry_by_kind(&result, "document");
+    let expected = fs::canonicalize(workspace.root.join("books/2026/r.pdf")).unwrap();
+    assert_eq!(document["Filename"], expected.to_str().unwrap());
+    assert_eq!(document["File"], "books/2026/jan.bean");
+}
+
+#[test]
 fn documents_option_discovers_files_and_reports_missing_root() {
     let workspace = Workspace::new();
     workspace.write("docs/receipt.pdf", "pdf");
