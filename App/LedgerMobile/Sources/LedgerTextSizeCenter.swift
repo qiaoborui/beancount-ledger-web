@@ -97,6 +97,7 @@ final class LedgerTextSizeCenter: ObservableObject {
     /// accessibility settings' observable record, which crashed at launch
     /// when SwiftUI asked for it while building the menu bar.
     private var systemCategoryIndex = 3
+    private var systemSizeObserver: NSObjectProtocol?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -105,7 +106,7 @@ final class LedgerTextSizeCenter: ObservableObject {
         LedgerTextSizeOverride.traits = selection.map { UITraitCollection(preferredContentSizeCategory: $0.contentSizeCategory) }
         if selection == nil {
             Task { @MainActor [weak self] in self?.readSystemSize() }
-            NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil,
+            systemSizeObserver = NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil,
                                                    queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.readSystemSize() }
             }
