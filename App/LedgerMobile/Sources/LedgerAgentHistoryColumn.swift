@@ -15,7 +15,7 @@ final class LedgerAgentHistoryColumnState: ObservableObject {
     static let shared = LedgerAgentHistoryColumnState()
 
     /// The column's width.
-    static let width: CGFloat = isMac ? 340 : 288
+    static let width: CGFloat = isMac ? 400 : 288
     /// The page keeps the column beside the conversation from this width.
     static let inlineMinimumWidth: CGFloat = width + 520
     private static let shownKey = "ledgerAgentHistoryColumnShown"
@@ -139,12 +139,12 @@ struct LedgerAgentHistoryColumn: View {
     @State private var clearing = false
     @Environment(\.displayScale) private var displayScale
 
-    @ScaledMetric(relativeTo: .headline) private var headerSize: CGFloat = 17
-    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = 15
-    @ScaledMetric(relativeTo: .footnote) private var previewSize: CGFloat = 13
-    @ScaledMetric(relativeTo: .caption2) private var timeSize: CGFloat = 12
-    @ScaledMetric(relativeTo: .caption) private var sectionSize: CGFloat = 12
-    @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = 36
+    @ScaledMetric(relativeTo: .headline) private var headerSize: CGFloat = isMac ? 19 : 17
+    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = isMac ? 17 : 15
+    @ScaledMetric(relativeTo: .footnote) private var previewSize: CGFloat = isMac ? 15 : 13
+    @ScaledMetric(relativeTo: .caption2) private var timeSize: CGFloat = isMac ? 14 : 12
+    @ScaledMetric(relativeTo: .caption) private var sectionSize: CGFloat = isMac ? 14 : 12
+    @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = isMac ? 40 : 36
 
     /// The header's row: the Mac toolbar's height under it, the assistant
     /// bar's (52pt) on an iPad so the two read as one row.
@@ -320,7 +320,7 @@ struct LedgerAgentHistoryColumn: View {
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 1, pinnedViews: [.sectionHeaders]) {
+                LazyVStack(alignment: .leading, spacing: isMac ? 4 : 1, pinnedViews: [.sectionHeaders]) {
                     ForEach(Array(content.groups.enumerated()), id: \.element.id) { index, group in
                         Section {
                             ForEach(group.entries) { entry in
@@ -352,7 +352,7 @@ struct LedgerAgentHistoryColumn: View {
             .font(.system(size: sectionSize, weight: .semibold))
             .foregroundStyle(BalancedPalette.meta)
             .padding(.leading, 10)
-            .padding(.top, first ? 8 : 16)
+            .padding(.top, first ? 8 : (isMac ? 22 : 16))
             .padding(.bottom, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(BalancedPalette.sunken)
@@ -457,7 +457,7 @@ struct LedgerAgentHistoryColumnRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: isMac ? 5 : 2) {
                 Text(entry.title.isEmpty ? String(localized: "新对话") : entry.title)
                     .font(.system(size: titleSize, weight: .medium))
                     .foregroundStyle(BalancedPalette.ink)
@@ -479,8 +479,8 @@ struct LedgerAgentHistoryColumnRow: View {
             }
             .padding(.top, 1)
         }
-        .padding(.vertical, 9)
-        .padding(.horizontal, 10)
+        .padding(.vertical, isMac ? 13 : 9)
+        .padding(.horizontal, isMac ? 14 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(fill))
         .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
