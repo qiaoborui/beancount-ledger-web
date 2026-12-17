@@ -84,7 +84,7 @@ if on swift_lint; then
 fi
 
 if on ios_runtime; then
-  run "Beancount runtime validator" bash -c 'cd App/LedgerMobile/Runtime && python3 -m unittest test_ledger_validator'
+  run "Beancount runtime" bash -c 'cd App/LedgerMobile/Runtime/rustledger-runtime && cargo test --locked'
 fi
 
 if on release; then

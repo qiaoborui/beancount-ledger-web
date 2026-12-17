@@ -1,42 +1,26 @@
 # Embedded iOS Beancount runtime
 
-The iOS build embeds these components. Their original licenses and copyright
-notices remain applicable. Beancount declares GPL-2.0-only; regex declares
-Apache-2.0 AND CNRI-Python. Apache-2.0 and GPL-2.0-only impose incompatible
-conditions on distribution of a combined derivative work. This build has an
-unresolved redistribution licensing issue: publishing source alone does not
-resolve it. Obtain compatible permission or replace the affected dependencies
-before redistributing a combined application. Other linked dependencies also
-need an audit before distribution. This document changes no repository license.
-The current scripts support private local builds and tests. Manual GitHub Actions
-builds upload a short-lived private artifact for authorized repository users and
-retain a local copy on the owner's Mac. Public IPA release is gated until the
-combined-work licensing issue and dependency notice audit are resolved.
+The iOS build embeds the pure-Rust rustledger workspace. The CPython
+interpreter, upstream Python Beancount, regex and their C extensions that
+earlier builds carried are no longer bundled. This document changes no
+repository license.
 
-As of 2026-11-08 the owner has chosen to publish IPAs through a public
-SideStore source (`scripts/publish-sidestore-release.py`, repository
-`qiaoborui/beancount-ledger-releases`) before this issue is resolved. That
-decision does not resolve it: the licensing issue and the notice audit
-described above still apply to every published IPA.
-
-* Beancount 3.2.3, copyright Martin Blais and contributors: GPL-2.0-only,
-  explicitly declared in pyproject.toml and README.rst.
-  Source: https://pypi.org/project/beancount/3.2.3/ . The unmodified source
-  archive and its COPYING file are fetched by `scripts/build-beancount-ios.sh`.
-* CPython 3.14 from BeeWare Python-Apple-support 3.14-b11: Python Software
-  Foundation License and the notices in the bundled Python `LICENSE.txt`.
-  Source/build recipes: https://github.com/beeware/Python-Apple-support/tree/3.14-b11 .
-  The Python standard-library LICENSE.txt is also copied into the bundle's
-  python/app_packages/licenses/CPython.txt. The BeeWare support/build scripts
-  use the MIT license, copied as Python-Apple-support.txt. The binary support
-  archive also embeds third-party standard-library libraries; its sole license
-  file is the CPython license, so a complete audit of those additional notices
-  remains required before public redistribution.
-* regex 2025.11.3, copyright Matthew Barnett and contributors:
-  Apache-2.0 AND CNRI-Python, explicitly declared in PKG-INFO. LICENSE.txt
-  assigns CNRI terms to the original code and Apache 2.0 to additions; these
-  are cumulative terms, rather than a choice of alternative licenses.
-  Source: https://pypi.org/project/regex/2025.11.3/ .
+* rustledger 0.25.0, copyright rustledger contributors:
+  GPL-3.0-only, as declared by the workspace and crate manifests and LICENSE.
+  Source: https://github.com/rustledger/rustledger/tree/v0.25.0 . The app links
+  these crates statically through `App/LedgerMobile/Runtime/rustledger-runtime`
+  (`Cargo.lock` pins the exact versions and checksums):
+  rustledger-loader, rustledger-core, rustledger-booking, rustledger-parser,
+  rustledger-plugin, rustledger-plugin-types, rustledger-validate,
+  rustledger-ops, rustledger-budget, and their transitive Rust dependencies.
+  The canonical Beancount validation, booking, native built-in plugins and
+  canonical stream exporter now run in this runtime.
+* Rust dependencies include crates under MIT and/or Apache-2.0 terms
+  (for example rust_decimal, serde, serde_json, sha2, glob, rayon, bigdecimal
+  and thiserror) and jiff under Unlicense/MIT. Their exact versions and
+  licenses are recorded by `Cargo.lock` and each crate's manifest; a complete
+  third-party notice audit of the transitive set remains required before
+  public redistribution.
 * go-git v5.16.5: Apache-2.0, declared in its LICENSE.
   Source: https://github.com/go-git/go-git/tree/v5.16.5 . The Git storage bridge
   links this dependency through the pinned Go module graph in `server/go.mod`
@@ -62,19 +46,24 @@ described above still apply to every published IPA.
   `App/LedgerMobile/Resources/Terminal/` with its license as xterm-LICENSE.txt;
   the terminal page loads them from the app bundle.
 
-The build pins SHA-256 checksums for all three archives, compiles the canonical
-Beancount and regex C extensions into a static XCFramework, and registers both
-with CPython before initialization. Validation calls the upstream loader with
-HARDCORE_VALIDATIONS, matching bean-check, after local include/plugin policy
-checks. Runtime code runs within the application process. Build tools require
-Xcode, Python 3, Bison 3.8+, and Flex 2.6.4+ (`brew install bison flex`).
+`scripts/build-beancount-ios.sh` builds the Rust crate for iOS arm64 and the
+iOS simulator (arm64/x86_64) with the pinned `Cargo.lock` and packages the
+static archive as `BeancountRuntime.xcframework`; Xcode links it into the app
+executable. Build tools require Xcode and Rust 1.97.1+ with the three iOS
+targets (the script installs missing rustup targets). Build artifacts live under
+ignored `server/.build/beancount-ios/`.
 
-The runtime supports iOS arm64 and simulator arm64/x86_64. Build artifacts live
-under ignored `server/.build/beancount-ios/`. Xcode must link BeancountRuntime,
-embed and sign Python.xcframework, and run build-beancount-ios-resources.sh as a
-post-build phase before the application is signed. Simulator/device smoke tests
-must execute the actual interpreter before an IPA is described as validated.
+The runtime supports ledgers whose `include`/glob references stay inside the
+ledger directory without symlinks, rejects encrypted (`.gpg`/`.asc`) inputs,
+only runs the application's native built-in plugins (the allowlist in
+`ledger-runtime`), and rejects `insert_pythonpath`. Arbitrary Python or WASM
+plugins, plugin configs that evaluate Python, external include/document paths,
+encrypted ledger inputs, and imported pickle caches are outside this runtime's
+supported ledger format. Validation errors block commits.
 
-Imported arbitrary Python plugins, plugin configs that evaluate Python, external
-include/document paths, encrypted ledger inputs, and imported pickle caches are
-outside this runtime's supported ledger format. Validation errors block commits.
+The previous combined-work question around Beancount's GPL-2.0-only and
+regex's Apache-2.0 AND CNRI-Python terms is removed with those components, but
+the GPL-3.0-only runtime and the remaining combined-application terms still
+need an owner distribution decision and a complete notice audit. The owner's
+decision to publish private IPAs through SideStore (`scripts/publish-sidestore-release.py`,
+repository `qiaoborui/beancount-ledger-releases`) does not resolve that audit.

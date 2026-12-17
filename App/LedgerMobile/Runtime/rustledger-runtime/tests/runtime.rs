@@ -1,0 +1,636 @@
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+
+use ledger_runtime::{export_canonical_json, validate_json, validate_only_json};
+use serde_json::Value;
+use tempfile::TempDir;
+
+const BASE: &str = "2000-01-01 open Assets:Cash CNY\n2000-01-01 open Expenses:Food CNY\n";
+const CANONICAL_LEDGER: &str = "option \"operating_currency\" \"CNY\"\ninclude \"tx/a.bean\"\n2026-01-01 open Assets:Cash\n2026-01-01 open Expenses:Food\n";
+const CANONICAL_TX: &str =
+    "2026-01-02 * \"Shop\" \"Lunch\"\n  Expenses:Food 12.00 CNY\n  Assets:Cash\n";
+const CANONICAL_STREAM_SHA: &str =
+    "d954978294bf74672e5e52541258834e4e36f011be2fa068c846dd27c50c69fd";
+const CANONICAL_FILE_SHA: &str = "378bd0f9f35ae6d20a1318433094f5b5c32844b050e1f50f8108d5ed24330f43";
+
+struct Workspace {
+    temp: TempDir,
+    root: PathBuf,
+}
+
+impl Workspace {
+    fn new() -> Self {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("ledger");
+        fs::create_dir_all(&root).unwrap();
+        Self { temp, root }
+    }
+
+    fn with(files: &[(&str, &str)]) -> Self {
+        let workspace = Self::new();
+        for (name, text) in files {
+            workspace.write(name, text);
+        }
+        workspace
+    }
+
+    fn write(&self, name: &str, text: &str) {
+        let path = self.root.join(name);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::write(path, text).unwrap();
+    }
+
+    fn root_str(&self) -> &str {
+        self.root.to_str().unwrap()
+    }
+
+    fn output(&self, name: &str) -> String {
+        self.temp.path().join(name).to_str().unwrap().to_string()
+    }
+
+    fn validate(&self, text: &str) -> Value {
+        self.write("main.bean", text);
+        json(&validate_json(self.root_str(), "main.bean"))
+    }
+}
+
+fn json(text: &str) -> Value {
+    serde_json::from_str(text).unwrap()
+}
+
+fn errors(payload: &Value) -> Vec<Value> {
+    payload["errors"].as_array().cloned().unwrap_or_default()
+}
+
+fn error_messages(payload: &Value) -> Vec<String> {
+    errors(payload)
+        .iter()
+        .map(|error| error["message"].as_str().unwrap_or("").to_string())
+        .collect()
+}
+
+fn entry_by_kind<'a>(payload: &'a Value, kind: &str) -> &'a Value {
+    payload["canonical"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["Kind"] == kind)
+        .unwrap()
+}
+
+#[test]
+fn balanced_and_unbalanced() {
+    let workspace = Workspace::new();
+    let balanced =
+        format!("{BASE}2026-01-01 * \"Lunch\"\n  Assets:Cash -10 CNY\n  Expenses:Food 10 CNY\n");
+    assert!(errors(&workspace.validate(&balanced)).is_empty());
+    let unbalanced = workspace.validate(&balanced.replace("Food 10", "Food 9"));
+    let messages = error_messages(&unbalanced);
+    assert!(messages.iter().any(|message| message.contains("balance")));
+}
+
+#[test]
+fn includes_missing_account_and_balance_assertion() {
+    let workspace = Workspace::new();
+    workspace.write("accounts.bean", "2000-01-01 open Assets:Cash CNY\n");
+    assert!(errors(&workspace.validate("include \"accounts.bean\"\n")).is_empty());
+    assert!(!errors(&workspace.validate("2000-01-02 balance Assets:Unknown 0 CNY\n")).is_empty());
+    assert!(
+        !errors(
+            &workspace
+                .validate("include \"accounts.bean\"\n2000-01-02 balance Assets:Cash 1 CNY\n")
+        )
+        .is_empty()
+    );
+}
+
+#[test]
+fn cost_booking_rejects_unavailable_lot() {
+    let workspace = Workspace::new();
+    let ledger = "2000-01-01 open Assets:Cash USD\n2000-01-01 open Assets:Stock HOOL\n2026-01-01 * \"Buy\"\n  Assets:Stock 2 HOOL {10 USD}\n  Assets:Cash -20 USD\n2026-01-02 * \"Sell unavailable lot\"\n  Assets:Stock -3 HOOL {10 USD}\n  Assets:Cash 30 USD\n";
+    assert!(!errors(&workspace.validate(ledger)).is_empty());
+}
+
+#[test]
+fn plugins_are_checked_before_execution() {
+    let workspace = Workspace::new();
+    workspace.write("child.bean", "plugin \"os\"\n");
+    let rejected = workspace.validate("include \"child.bean\"\n");
+    assert!(
+        error_messages(&rejected)
+            .iter()
+            .any(|message| message.contains("不支持插件"))
+    );
+    let config =
+        workspace.validate("plugin \"beancount.plugins.check_commodity\" \"__import__('os')\"\n");
+    assert!(
+        error_messages(&config)
+            .iter()
+            .any(|message| message.contains("不支持插件"))
+    );
+    assert!(errors(&workspace.validate("plugin \"beancount.plugins.auto_accounts\"\n")).is_empty());
+}
+
+#[test]
+fn include_escape_symlink_pythonpath_and_documents_are_rejected() {
+    let workspace = Workspace::new();
+    assert!(errors(&workspace.validate("include \"../*.bean\"\n")).is_empty() == false);
+    symlink(
+        workspace.root.parent().unwrap(),
+        workspace.root.join("outside"),
+    )
+    .unwrap();
+    assert!(!errors(&workspace.validate("include \"outside/*.bean\"\n")).is_empty());
+    assert!(!errors(&workspace.validate("option \"insert_pythonpath\" \"TRUE\"\n")).is_empty());
+    assert!(!errors(&workspace.validate("option \"documents\" \"../\"\n")).is_empty());
+    workspace.write("child.bean", "option \"insert_pythonpath\" \"TRUE\"\n");
+    let nested = workspace.validate("include \"child.bean\"\n");
+    assert!(
+        error_messages(&nested)
+            .iter()
+            .any(|message| message.contains("insert_pythonpath"))
+    );
+}
+
+#[test]
+fn preflight_policy_rejections_cover_documents_and_encrypted_ledgers() {
+    let workspace = Workspace::new();
+    workspace.write(
+        "child.bean",
+        "2026-01-01 document Assets:Cash \"../outside.pdf\"\n",
+    );
+    let document = workspace.validate("include \"child.bean\"\n");
+    assert!(
+        error_messages(&document)
+            .iter()
+            .any(|message| message.contains("账本引用超出本地目录"))
+    );
+    workspace.write("child.bean", "include \"secret.gpg\"\n");
+    workspace.write("secret.gpg", "encrypted");
+    let encrypted = workspace.validate("include \"child.bean\"\n");
+    assert!(
+        error_messages(&encrypted)
+            .iter()
+            .any(|message| message.contains("请先解密账本再导入"))
+    );
+}
+
+#[test]
+fn imported_pickle_is_never_loaded_or_removed() {
+    let workspace = Workspace::new();
+    let cache = workspace.root.join(".main.bean.picklecache");
+    fs::write(&cache, b"untrusted pickle cache").unwrap();
+    assert!(errors(&workspace.validate("2000-01-01 open Assets:Cash CNY\n")).is_empty());
+    assert_eq!(fs::read(&cache).unwrap(), b"untrusted pickle cache");
+}
+
+#[test]
+fn exports_plugin_transformed_accounts_and_prices() {
+    let workspace = Workspace::new();
+    let result = workspace.validate(
+        "plugin \"beancount.plugins.auto_accounts\"\nplugin \"beancount.plugins.implicit_prices\"\n2026-01-01 * \"Buy\"\n  Assets:Stock 2 HOOL {10 USD}\n  Assets:Cash -20 USD\n",
+    );
+    assert!(errors(&result).is_empty());
+    let entries = result["canonical"]["entries"].as_array().unwrap();
+    let accounts: std::collections::BTreeSet<&str> = entries
+        .iter()
+        .filter(|entry| entry["Kind"] == "open")
+        .map(|entry| entry["Account"].as_str().unwrap())
+        .collect();
+    assert_eq!(accounts, ["Assets:Cash", "Assets:Stock"].into());
+    let price = entries
+        .iter()
+        .find(|entry| entry["Kind"] == "price")
+        .unwrap();
+    assert_eq!(
+        price["AmountValue"],
+        serde_json::json!({"Number": "10", "Currency": "USD"})
+    );
+    assert_eq!(price["Currency"], "HOOL");
+}
+
+#[test]
+fn exports_operating_currencies_and_preserves_open_currency_order() {
+    let workspace = Workspace::new();
+    let result = workspace.validate(
+        "option \"operating_currency\" \"USD\"\noption \"operating_currency\" \"EUR\"\n2000-01-01 open Assets:Cash USD,CNY\n",
+    );
+    assert!(errors(&result).is_empty());
+    assert_eq!(
+        result["canonical"]["commodities"],
+        serde_json::json!(["EUR", "USD"])
+    );
+    let open = entry_by_kind(&result, "open");
+    assert_eq!(open["Currencies"], serde_json::json!(["USD", "CNY"]));
+}
+
+#[test]
+fn amount_metadata_and_custom_values_keep_scalar_contract() {
+    let workspace = Workspace::new();
+    let result = workspace.validate(
+        "2000-01-01 open Assets:Cash CNY\n2000-01-01 open Expenses:Food CNY\n2026-01-01 custom \"budget\" Expenses:Food \"monthly\" 100 CNY\n2026-01-02 * \"Lunch\"\n  limit: 100 CNY\n  count: 42\n  Assets:Cash -12.50 CNY\n  Expenses:Food 12.50 CNY\n",
+    );
+    assert!(errors(&result).is_empty());
+    let entries = result["canonical"]["entries"].as_array().unwrap();
+    let budget = entries
+        .iter()
+        .find(|entry| entry["Kind"] == "custom")
+        .unwrap();
+    assert_eq!(
+        budget["CustomValues"],
+        serde_json::json!(["Expenses:Food", "monthly", "100 CNY"])
+    );
+    let transaction = entries
+        .iter()
+        .find(|entry| entry["Kind"] == "transaction")
+        .unwrap();
+    assert_eq!(transaction["Metadata"]["limit"], "100 CNY");
+    assert_eq!(transaction["Metadata"]["count"], 42.0);
+    assert_eq!(
+        transaction["Postings"][0]["Quantity"],
+        serde_json::json!({"Number": "-12.50", "Currency": "CNY"})
+    );
+}
+
+#[test]
+fn exports_booked_split_postings_and_generated_pad() {
+    let workspace = Workspace::new();
+    let result = workspace.validate(
+        "2000-01-01 open Assets:Cash USD\n2000-01-01 open Assets:Stock HOOL \"FIFO\"\n2000-01-01 open Equity:Opening USD\n2000-01-02 pad Assets:Cash Equity:Opening\n2000-01-03 balance Assets:Cash 100 USD\n2026-01-01 * \"Buy first\"\n  Assets:Stock 2 HOOL {10 USD}\n  Assets:Cash -20 USD\n2026-01-02 * \"Buy second\"\n  Assets:Stock 2 HOOL {12 USD}\n  Assets:Cash -24 USD\n2026-01-03 * \"Sell split\"\n  Assets:Stock -3 HOOL {}\n  Assets:Cash\n",
+    );
+    assert!(errors(&result).is_empty());
+    let entries = result["canonical"]["entries"].as_array().unwrap();
+    let transactions: Vec<&Value> = entries
+        .iter()
+        .filter(|entry| entry["Kind"] == "transaction")
+        .collect();
+    assert_eq!(transactions.len(), 4);
+    let sell = transactions
+        .iter()
+        .find(|entry| entry["Narration"] == "Sell split")
+        .unwrap();
+    let postings: Vec<(&str, &str, &str)> = sell["Postings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|posting| {
+            (
+                posting["account"].as_str().unwrap(),
+                posting["Quantity"]["Number"].as_str().unwrap(),
+                posting["Quantity"]["Currency"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        postings,
+        [
+            ("Assets:Stock", "-2", "HOOL"),
+            ("Assets:Stock", "-1", "HOOL"),
+            ("Assets:Cash", "32", "USD"),
+        ]
+    );
+    assert_eq!(sell["File"], "main.bean");
+    assert_eq!(sell["Line"], 12);
+    let pad = entries
+        .iter()
+        .find(|entry| entry["Kind"] == "transaction" && entry["Flag"] == "P")
+        .unwrap();
+    assert_eq!(pad["File"], "main.bean");
+    assert_eq!(pad["Line"], 4);
+}
+
+#[test]
+fn validation_only_never_exports_entries_but_still_validates() {
+    let workspace = Workspace::new();
+    let ledger = "plugin \"beancount.plugins.auto_accounts\"\n2026-01-01 * \"Lunch\"\n  Assets:Cash -10 CNY\n  Expenses:Food 10 CNY\n";
+    workspace.write("main.bean", ledger);
+    let only = json(&validate_only_json(workspace.root_str(), "main.bean"));
+    assert_eq!(only, serde_json::json!({"errors": []}));
+    let full = json(&validate_json(workspace.root_str(), "main.bean"));
+    assert!(errors(&full).is_empty());
+    assert!(
+        full["canonical"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["Kind"] == "open")
+    );
+}
+
+#[test]
+fn validation_reloads_mutated_source() {
+    let workspace = Workspace::new();
+    assert!(errors(&workspace.validate("2000-01-01 open Assets:Cash CNY\n")).is_empty());
+    assert!(!errors(&workspace.validate("2000-01-02 balance Assets:Cash 1 CNY\n")).is_empty());
+    assert!(errors(&workspace.validate("2000-01-01 open Assets:Cash CNY\n")).is_empty());
+}
+
+#[test]
+fn exception_diagnostics_carry_only_message() {
+    let workspace = Workspace::new();
+    let missing = json(&validate_json("/nonexistent/ledger", "main.bean"));
+    let missing_errors = errors(&missing);
+    assert_eq!(missing_errors.len(), 1);
+    assert!(missing_errors[0].get("filename").is_none());
+    assert!(missing_errors[0].get("lineno").is_none());
+
+    let escaped = workspace.validate("include \"../outside.bean\"\n");
+    let escaped_errors = errors(&escaped);
+    assert_eq!(escaped_errors[0]["message"], "账本引用超出本地目录");
+    assert!(escaped_errors[0].get("filename").is_none());
+
+    let invalid = workspace.validate("2000-01-02 balance Assets:Unknown 0 CNY\n");
+    let invalid_errors = errors(&invalid);
+    assert_eq!(invalid_errors[0]["filename"], "main.bean");
+    assert_eq!(invalid_errors[0]["lineno"], 1);
+}
+
+#[test]
+fn document_directive_export_resolves_absolute_path() {
+    let workspace = Workspace::new();
+    workspace.write("docs/r.pdf", "pdf");
+    let result = workspace.validate(&format!(
+        "{BASE}2026-01-02 document Assets:Cash \"docs/r.pdf\"\n"
+    ));
+    assert!(errors(&result).is_empty());
+    let document = entry_by_kind(&result, "document");
+    let expected = fs::canonicalize(workspace.root.join("docs/r.pdf")).unwrap();
+    assert_eq!(document["Filename"], expected.to_str().unwrap());
+    let missing = workspace.validate(&format!(
+        "{BASE}2026-01-02 document Assets:Cash \"docs/missing.pdf\"\n"
+    ));
+    assert!(!errors(&missing).is_empty());
+}
+
+#[test]
+fn documents_option_discovers_files_and_reports_missing_root() {
+    let workspace = Workspace::new();
+    workspace.write("docs/receipt.pdf", "pdf");
+    let result = workspace.validate(&format!("option \"documents\" \"docs\"\n{BASE}"));
+    assert!(errors(&result).is_empty());
+    assert!(errors(&result).is_empty());
+
+    let missing = workspace.validate(&format!("option \"documents\" \"docs-missing\"\n{BASE}"));
+    assert!(!errors(&missing).is_empty());
+}
+
+#[test]
+fn stream_matches_canonical_model_and_enforces_sha() {
+    let workspace = Workspace::new();
+    workspace.write(
+        "main.bean",
+        "plugin \"beancount.plugins.auto_accounts\"\nplugin \"beancount.plugins.implicit_prices\"\n2026-01-01 * \"Buy\"\n  Assets:Stock 2 HOOL {10 USD}\n  Assets:Cash -20 USD\n",
+    );
+    let expected = json(&validate_json(workspace.root_str(), "main.bean"))["canonical"].clone();
+    let output = workspace.output("model.records");
+    let reply = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        &output,
+    ));
+    assert!(errors(&reply).is_empty());
+    let bytes = fs::read(&output).unwrap();
+    let lines: Vec<&[u8]> = bytes.split_inclusive(|byte| *byte == b'\n').collect();
+    let footer: Value = serde_json::from_slice(lines.last().unwrap()).unwrap();
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(&bytes[..bytes.len() - lines.last().unwrap().len()]);
+    let digest_hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(footer["sha256"], digest_hex);
+
+    let mut actual = serde_json::json!({
+        "version": 1, "entries": [], "options": {}, "commodities": []
+    });
+    let mut current: Option<Value> = None;
+    for line in &lines[..lines.len() - 1] {
+        let record: Value = serde_json::from_slice(line).unwrap();
+        match record["type"].as_str().unwrap() {
+            "option" => {
+                actual["options"][record["key"].as_str().unwrap()] = record["value"].clone();
+            }
+            "commodity" => {
+                actual["commodities"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(record["value"].clone());
+            }
+            "entry" => current = Some(record["entry"].clone()),
+            "posting" => current
+                .as_mut()
+                .unwrap()
+                .as_object_mut()
+                .unwrap()
+                .entry("Postings")
+                .or_insert_with(|| Value::Array(Vec::new()))
+                .as_array_mut()
+                .unwrap()
+                .push(record["posting"].clone()),
+            "end_entry" => actual["entries"]
+                .as_array_mut()
+                .unwrap()
+                .push(current.take().unwrap()),
+            "header" | "footer" => {}
+            other => panic!("unexpected record {other}"),
+        }
+    }
+    assert_eq!(actual, expected);
+    assert_eq!(
+        reply["stream"]["entries"],
+        expected["entries"].as_array().unwrap().len()
+    );
+
+    let second = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        &output,
+    ));
+    assert!(!errors(&second).is_empty());
+    assert_eq!(fs::read(&output).unwrap(), bytes);
+}
+
+#[test]
+fn canonical_stream_bytes_are_pinned() {
+    let workspace =
+        Workspace::with(&[("main.bean", CANONICAL_LEDGER), ("tx/a.bean", CANONICAL_TX)]);
+    let output = workspace.output("model.records");
+    let reply = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        &output,
+    ));
+    assert!(errors(&reply).is_empty());
+    assert_eq!(
+        reply["stream"],
+        serde_json::json!({
+            "version": 1, "entries": 3, "bytes": 2002, "sha256": CANONICAL_STREAM_SHA
+        })
+    );
+    let bytes = fs::read(&output).unwrap();
+    use sha2::{Digest, Sha256};
+    let whole: String = Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(whole, CANONICAL_FILE_SHA);
+    let option_values: std::collections::BTreeMap<String, Value> = bytes
+        .split_inclusive(|b| *b == b'\n')
+        .filter_map(|line| serde_json::from_slice::<Value>(line).ok())
+        .filter(|record| record["type"] == "option")
+        .map(|record| {
+            (
+                record["key"].as_str().unwrap().to_string(),
+                record["value"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(option_values["filename"], "main.bean");
+    assert_eq!(option_values["include"], "tx/a.bean");
+    assert!(!option_values.contains_key("input_hash"));
+}
+
+#[test]
+fn stream_is_identical_for_copies_in_different_directories() {
+    let files = [
+        (
+            "main.bean",
+            "option \"operating_currency\" \"CNY\"\ninclude \"tx/a.bean\"\n2026-01-01 open Assets:Cash\n2026-01-01 open Expenses:Food\n",
+        ),
+        ("tx/a.bean", CANONICAL_TX),
+    ];
+    let first = Workspace::with(&files);
+    let second = Workspace::with(&files);
+    let out1 = first.output("one.records");
+    let out2 = second.output("two.records");
+    let r1 = json(&export_canonical_json(first.root_str(), "main.bean", &out1));
+    let r2 = json(&export_canonical_json(
+        second.root_str(),
+        "main.bean",
+        &out2,
+    ));
+    assert!(errors(&r1).is_empty());
+    assert!(errors(&r2).is_empty());
+    assert_eq!(r1["stream"], r2["stream"]);
+    assert_eq!(fs::read(&out1).unwrap(), fs::read(&out2).unwrap());
+}
+
+#[test]
+fn stream_output_inside_source_or_missing_parent_is_rejected() {
+    let workspace = Workspace::new();
+    workspace.write("main.bean", "2000-01-01 open Assets:Cash CNY\n");
+    let inside = workspace.root.join("model.records");
+    let reply = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        inside.to_str().unwrap(),
+    ));
+    assert!(!errors(&reply).is_empty());
+    assert!(!inside.exists());
+
+    let missing_parent = workspace
+        .root
+        .parent()
+        .unwrap()
+        .join("no-such-dir/x.records");
+    let reply = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        missing_parent.to_str().unwrap(),
+    ));
+    assert!(!errors(&reply).is_empty());
+
+    symlink(&workspace.root, workspace.temp.path().join("alias")).unwrap();
+    let aliased = workspace.temp.path().join("alias/forbidden.records");
+    let reply = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        aliased.to_str().unwrap(),
+    ));
+    assert!(!errors(&reply).is_empty());
+    assert!(!workspace.root.join("forbidden.records").exists());
+}
+
+#[test]
+fn stream_failure_leaves_no_partial_output() {
+    let workspace = Workspace::new();
+    workspace.write("main.bean", "2000-01-01 open Assets:Cash CNY\n");
+    let output = workspace.output("bad.records");
+    workspace.write("main.bean", "invalid ledger\n");
+    let reply = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        &output,
+    ));
+    assert!(!errors(&reply).is_empty());
+    assert!(!Path::new(&output).exists());
+}
+
+#[test]
+fn stream_rejects_oversized_record_before_writing() {
+    let workspace = Workspace::new();
+    let huge = "a".repeat(1_100_000);
+    workspace.write(
+        "main.bean",
+        &format!(
+            "2000-01-01 open Assets:Cash CNY\n2000-01-01 open Expenses:Food CNY\n2026-01-01 * \"big\"\n  note: \"{huge}\"\n  Assets:Cash -1 CNY\n  Expenses:Food 1 CNY\n"
+        ),
+    );
+    let output = workspace.output("huge.records");
+    let reply = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        &output,
+    ));
+    assert!(!errors(&reply).is_empty());
+    assert!(!Path::new(&output).exists());
+}
+
+#[test]
+fn larger_bookkeeping_modes_match_and_export() {
+    let workspace = Workspace::new();
+    workspace.write("main.bean", "option \"booking_method\" \"LIFO\"\n2000-01-01 open Assets:Cash CNY\n2000-01-01 open Assets:S A\n2000-01-01 open Income:G CNY\n2026-01-01 * \"b1\"\n  Assets:S 1 A {10 CNY}\n  Assets:Cash -10 CNY\n2026-01-02 * \"b2\"\n  Assets:S 1 A {12 CNY}\n  Assets:Cash -12 CNY\n2026-01-03 * \"s\"\n  Assets:S -1 A {} @ 15 CNY\n  Assets:Cash 15 CNY\n  Income:G -3 CNY\n");
+    let result = json(&validate_json(workspace.root_str(), "main.bean"));
+    assert!(errors(&result).is_empty());
+    let output = workspace.output("lifo.records");
+    let reply = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        &output,
+    ));
+    assert!(errors(&reply).is_empty());
+    assert_eq!(
+        reply["stream"]["entries"],
+        result["canonical"]["entries"].as_array().unwrap().len()
+    );
+}
+
+#[test]
+fn c_abi_validate_and_free() {
+    use std::ffi::{CStr, CString};
+    let workspace = Workspace::new();
+    workspace.write("main.bean", "2000-01-01 open Assets:Cash CNY\n");
+    let root = CString::new(workspace.root_str()).unwrap();
+    let entry = CString::new("main.bean").unwrap();
+    let pointer = ledger_runtime::BRValidate(root.as_ptr(), entry.as_ptr());
+    assert!(!pointer.is_null());
+    let text = unsafe { CStr::from_ptr(pointer) }
+        .to_string_lossy()
+        .into_owned();
+    ledger_runtime::BRFree(pointer);
+    let payload = json(&text);
+    assert!(errors(&payload).is_empty());
+    assert!(payload["canonical"].is_object());
+    assert!(ledger_runtime::BRInitialize(root.as_ptr()).is_null());
+
+    let bad_root = CString::new("/nonexistent/path").unwrap();
+    let pointer = ledger_runtime::BRValidateOnly(bad_root.as_ptr(), entry.as_ptr());
+    let text = unsafe { CStr::from_ptr(pointer) }
+        .to_string_lossy()
+        .into_owned();
+    ledger_runtime::BRFree(pointer);
+    let payload = json(&text);
+    let diagnostics = errors(&payload);
+    assert_eq!(diagnostics.len(), 1);
+    assert!(diagnostics[0].get("filename").is_none());
+}

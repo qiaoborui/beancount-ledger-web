@@ -72,7 +72,7 @@ class PlanComponentsTests(unittest.TestCase):
             "App/LedgerMobile/WidgetTests/LedgerWidgetVisualTests.swift": {"ios_widgets", "swift_lint"},
             "App/LedgerMobile/project.yml": {"ios_app", "ios_widgets"},
             "App/LedgerMobile/Package.swift": {"ios"},
-            "App/LedgerMobile/Runtime/ledger_validator.py": {"ios_runtime", "ledgercore", "ios_app"},
+            "App/LedgerMobile/Runtime/rustledger-runtime/src/lib.rs": {"ios_runtime", "ledgercore", "ios_app"},
             "scripts/build-ledgercore-xcframework.sh": {"ios_app"},
             "scripts/build-linux-ios.sh": {"ios_app"},
             "App/LedgerMobile/Linux/LedgerLinux.c": {"ios_app"},

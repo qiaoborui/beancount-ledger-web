@@ -1,3 +1,10 @@
+> **2026-12 更新**：App 内置的 Python/Beancount runtime 已替换为纯 Rust 的
+> `App/LedgerMobile/Runtime/rustledger-runtime`（rustledger 0.25）。原来的
+> `App/LedgerMobile/Runtime/ledger_validator.py` 与 `python-runtime-fingerprint.sh` 已删除。
+> `large_ledger_bench.py` 的 `generate` / `assemble` / `verify` 仍可用于生成和校验
+> 合成账本；依赖 Python 运行时 import 的 `validate` / `bench` / `checkpoint` 模式已停用。
+> App 内计时仍使用 `LEDGER_VALIDATION_TIMINGS`，由 Rust runtime 读取。
+
 # scripts
 
 通用账本辅助脚本、部署/打包脚本，以及本目录下的性能基准工具。
@@ -15,9 +22,9 @@ App 内的 signpost 与 Python 计时是产品默认开启的（用于真机验�
 
 ### 前置条件
 
-- Python 3.12（或任意 3.8+），并安装 **beancount 3.2.3**（与 App 内置版本一致）。
-  如果本机有 App 运行时用的 test-venv，也可以直接用它的解释器。
-- Go 工具链（只有 Go 段需要；`--no-go` 可跳过）。
+- Python 3（只用于生成/组装合成账本与打包录制）；旧的 beancount 3.2.3 解释器
+  仅 `bench`/`validate`/`checkpoint` 等已停用模式需要，不再随仓库提供。
+- Go 工具链（Go 段需要；`--no-go` 可跳过）。
 
 ### 生成指定档位
 

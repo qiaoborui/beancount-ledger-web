@@ -69,8 +69,11 @@ class PrivateIPATests(unittest.TestCase):
         for builder in ("build-swipterm-ios.sh", "build-beancount-ios.sh", "build-linux-ios.sh"):
             self.assertLess(script.index(builder), archive)
         self.assertLess(script.index('"$framework"'), script.index('sign_bundle "$app"'))
-        for required in ("Python.framework", "ledger_validator.py", "licenses/Beancount-GPL-2.0.txt"):
-            self.assertIn(required, script)
+        # The runtime is a static Rust library linked into the executable: the
+        # package must not require or embed Python/Beancount.
+        self.assertNotIn("Python.xcframework", script)
+        self.assertNotIn("ledger_validator.py", script)
+        self.assertIn("the retired Python runtime must not be bundled", script)
 
     def test_release_version_comes_from_the_tag_on_head(self):
         """The tag declares the version and the build; project.yml is not involved."""

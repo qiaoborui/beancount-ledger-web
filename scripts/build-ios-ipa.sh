@@ -39,7 +39,7 @@ else
 fi
 echo "Packaging version $marketing_version, build $build_number."
 
-# Build generated inputs from this checkout, including a fresh Python bridge.
+# Build generated inputs from this checkout, including a fresh runtime library.
 bash "$repo_root/scripts/build-beancount-ios.sh"
 # The Alpine root filesystem and the licence folder.
 bash "$repo_root/scripts/build-linux-ios.sh"
@@ -88,14 +88,11 @@ mkdir "$build_dir/Payload"
 ditto "$archive/Products/Applications/LedgerMobile.app" "$build_dir/Payload/LedgerMobile.app"
 app="$build_dir/Payload/LedgerMobile.app"
 
-# Xcode's unsigned archive leaves Python and its extension frameworks unsigned.
-# Sign inner bundles first; SideStore will replace these ad-hoc signatures.
+# Sign any embedded framework bundles first; SideStore will replace these
+# ad-hoc signatures. The Beancount runtime is a static library linked into the
+# app executable, so a normal build ships no frameworks.
 shopt -s nullglob
 frameworks=("$app/Frameworks/"*.framework)
-if [[ ${#frameworks[@]} == 0 || ! -d "$app/Frameworks/Python.framework" ]]; then
-  echo 'Embedded Python frameworks are missing from the archive.' >&2
-  exit 1
-fi
 for framework in "${frameworks[@]}"; do
   if [[ -L "$framework" ]]; then
     echo 'Unexpected framework symlink in the device archive.' >&2
@@ -170,21 +167,16 @@ for bundle, identifier in expected.items():
         "group.com.qiaoborui.ledger.mobile"
     ], bundle
 assert len(versions) == 1, versions
-frameworks = list((app / "Frameworks").glob("*.framework"))
-assert (app / "Frameworks/Python.framework").is_dir()
+frameworks = list((app / "Frameworks").glob("*.framework")) if (app / "Frameworks").is_dir() else []
+assert not (app / "python").exists(), "the retired Python runtime must not be bundled"
+assert not (app / "Frameworks/Python.framework").exists(), "Python.framework must not be bundled"
 for framework in frameworks:
     with (framework / "Info.plist").open("rb") as source:
         info = plistlib.load(source)
     subprocess.run(["lipo", "-verify_arch", "arm64", str(framework / info["CFBundleExecutable"])], check=True)
     subprocess.run(["codesign", "--verify", "--strict", str(framework)], check=True)
-packages = app / "python/app_packages"
-for required in ("ledger_validator.py", "beancount/loader.py", "regex/__init__.py",
-                 "licenses/Beancount-GPL-2.0.txt", "licenses/regex.txt", "licenses/CPython.txt"):
-    assert (packages / required).is_file(), required
-assert (app / "python/lib/python3.14").is_dir(), "Python standard library is missing"
 print(f"Verified app, both extensions, App Groups and {len(frameworks)} embedded framework signatures.")
 PY
-cmp "$repo_root/App/LedgerMobile/Runtime/ledger_validator.py" "$app/python/app_packages/ledger_validator.py"
 
 version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")"
 build="$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")"
