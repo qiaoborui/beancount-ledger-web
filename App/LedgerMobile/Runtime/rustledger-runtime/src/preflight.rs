@@ -173,6 +173,16 @@ pub fn preflight(root: &Path, entry: &Path) -> Result<PreflightResult, Diagnosti
         let parent = filename.parent().unwrap_or(root).to_path_buf();
         for (include, _span) in &parsed.includes {
             let pattern = confiner.confine(&parent.join(include))?;
+            // A plain path names one file, as the loader reads it. Globbing
+            // it anyway would stat every component from `/`, which on iOS
+            // was most of preflight; confining it already found whether it
+            // exists (a missing file is left for the loader to report).
+            if !rustledger_loader::is_glob_pattern(include) {
+                if confiner.verified.contains(&pattern) {
+                    pending.push(pattern);
+                }
+                continue;
+            }
             let pattern_text = pattern.to_string_lossy();
             let matches: Vec<PathBuf> = glob::glob(&pattern_text)
                 .map(|paths| paths.filter_map(Result::ok).collect())

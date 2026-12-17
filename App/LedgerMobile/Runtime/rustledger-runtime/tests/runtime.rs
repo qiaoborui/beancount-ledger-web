@@ -97,6 +97,8 @@ fn includes_missing_account_and_balance_assertion() {
     let workspace = Workspace::new();
     workspace.write("accounts.bean", "2000-01-01 open Assets:Cash CNY\n");
     assert!(errors(&workspace.validate("include \"accounts.bean\"\n")).is_empty());
+    // A plain include of a file that is not there is an error, not skipped.
+    assert!(!errors(&workspace.validate("include \"missing.bean\"\n")).is_empty());
     assert!(!errors(&workspace.validate("2000-01-02 balance Assets:Unknown 0 CNY\n")).is_empty());
     assert!(
         !errors(
