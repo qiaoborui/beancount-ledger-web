@@ -16,12 +16,12 @@ import Darwin
 /// iOS, the `os_proc_available_memory` headroom, emitting peak events at the end
 /// of each outermost interval.
 ///
-/// The Python loader breakdown arrives through the canonical stream descriptor:
-/// `EmbeddedBeancountValidator` asks `ledger_validator.py` for timings by
-/// setting `LEDGER_VALIDATION_TIMINGS=1` before an export (the Python default
-/// stays quiet and byte-identical), then turns the four values into signpost
-/// events. This file builds on macOS too: `os_proc_available_memory` is
-/// iOS-only, so the macOS sampler reports footprint only.
+/// The loader breakdown arrives through the canonical stream descriptor:
+/// `EmbeddedBeancountValidator` sets `LEDGER_VALIDATION_TIMINGS=1` before an
+/// export, and the embedded Rust runtime includes the four stage values in the
+/// descriptor without changing the exported stream bytes. This file builds on
+/// macOS too: `os_proc_available_memory` is iOS-only, so the macOS sampler
+/// reports footprint only.
 enum LocalLedgerPerformance {
     enum Segment: Sendable {
         case canonicalValidate
@@ -105,12 +105,12 @@ enum LocalLedgerPerformance {
     /// while recording is off.
     static let recorder = LocalLedgerPerformanceRecorder.shared
 
-    // MARK: - Python loader breakdown
+    // MARK: - Loader breakdown
 
-    /// Enables `loader.log_timings` collection for this process. The app calls
-    /// this on every export so the signposts carry the loader breakdown; the
-    /// Python module itself stays silent unless this (or the tool) turns it on,
-    /// and `LEDGER_VALIDATION_TIMINGS=0` keeps the default off.
+    /// Enables loader timing collection for this process. The app calls this
+    /// on every export so the signposts carry the runtime breakdown; the
+    /// embedded runtime stays silent unless this (or a tool) turns it on, and
+    /// `LEDGER_VALIDATION_TIMINGS=0` keeps the default off.
     static func preparePythonTimings() {
         #if canImport(Darwin)
         guard ProcessInfo.processInfo.environment[pythonTimingsEnvironment] == nil else { return }
@@ -118,8 +118,8 @@ enum LocalLedgerPerformance {
         #endif
     }
 
-    /// Events carry the duration already measured by beancount; they are point
-    /// events because the Python-side duration is only known once a stage ends.
+    /// Events carry the duration already measured by the embedded runtime; they
+    /// are point events because the stage duration is only known once it ends.
     static func recordPythonTimings(_ timings: [String: Double]) {
         for (stage, milliseconds) in timings.sorted(by: { $0.key < $1.key }) {
             guard let segment = Segment(pythonStage: stage) else { continue }

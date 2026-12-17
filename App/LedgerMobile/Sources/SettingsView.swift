@@ -224,6 +224,10 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings-replay-intro")
                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 .listRowBackground(BalancedPalette.sunken)
+                SettingsNavRow(icon: "heart.text.square", title: String(localized: "开源许可与致谢")) {
+                    AcknowledgementsView()
+                }
+                .accessibilityIdentifier("settings-acknowledgements")
                 HStack(spacing: 12) {
                     SettingsIcon(name: "info.circle")
                     Text("版本").balancedFont(size: 16).foregroundStyle(BalancedPalette.ink)

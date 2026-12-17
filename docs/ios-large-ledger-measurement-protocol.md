@@ -1,3 +1,9 @@
+> **历史文档说明（2026-12）**：App 内置的 Python/Beancount runtime 已替换为纯 Rust 的
+> rustledger runtime，`ledger_validator.py` 已删除。下文中依赖 Python 导出的
+> `large_ledger_bench.py` 子命令（`bench` / `checkpoint` / `validate` 的 Python 路径）
+> 不再适用；`generate` / `assemble` / `verify` 仍可用于合成账本与导入预算校验。
+> App 内的 signpost 名称与 `LEDGER_VALIDATION_TIMINGS` 环境变量保持兼容。
+
 # iOS 大账本真机测量协议
 
 - 任务 `20261024-ios-large-ledger-scaling`；配套 `docs/plans/20261024-ios-large-ledger-scaling.md`

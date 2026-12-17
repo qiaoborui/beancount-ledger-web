@@ -65,8 +65,8 @@ if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
   export CGO_ENABLED=1
   export CC="$(xcrun --sdk iphoneos --find clang) -isysroot $(xcrun --sdk iphoneos --show-sdk-path) -arch arm64 -miphoneos-version-min=${IOS_MIN_VERSION}"
 fi
-# LEDGERCORE_MACCATALYST=1 adds a Mac Catalyst slice (scripts/build-beancount-catalyst.sh
-# builds the rest of the Catalyst App).
+# LEDGERCORE_MACCATALYST=1 adds a Mac Catalyst slice (scripts/build-beancount-ios.sh
+# adds the Beancount runtime's).
 if [[ "${LEDGERCORE_MACCATALYST:-}" == "1" && -z "${SWIPTERMKIT_ROOT:-}" ]]; then
   bind_targets+=",maccatalyst"
 fi

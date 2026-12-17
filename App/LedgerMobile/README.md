@@ -6,8 +6,8 @@ Settings provides ledger switching and storage configuration.
 
 The app keeps an independent copy in the application's private container
 and works without a server. The embedded Go engine handles ledger queries and
-staged edits inside the app process. Embedded CPython and the canonical
-Beancount parser validate staged changes before an atomic generation switch
+staged edits inside the app process. The embedded pure-Rust Beancount runtime
+(rustledger) validates staged changes before an atomic generation switch
 publishes them. Local creation, opening, and unlocking use the device's Face ID,
 Touch ID, or passcode through LocalAuthentication; a device passcode is required.
 The production composition creates only local repositories. Git is an optional
@@ -231,16 +231,19 @@ sync, or the user taps 立即同步.
 
 Build all three native dependencies before generating or building the Xcode
 project. Prerequisites are Xcode, XcodeGen, Go (including toolchain download
-support), Python 3, Bison 3.8+, and Flex 2.6.4+. On this development machine Xcode
-is installed as `Xcode-beta.app`; set `DEVELOPER_DIR` to your installation.
-The scripts download pinned build inputs and keep artifacts under ignored
-`server/.build/`. Network access is needed to obtain build dependencies.
+support), and Rust 1.97.1+ with the iOS targets (`aarch64-apple-ios`,
+`aarch64-apple-ios-sim`, `x86_64-apple-ios`; the build script adds missing
+rustup targets). On this development machine Xcode is installed as
+`Xcode-beta.app`; set `DEVELOPER_DIR` to your installation. The scripts
+download pinned build inputs and keep artifacts under ignored
+`server/.build/`. Network access is needed for the first Cargo fetch and
+rustup target installs.
 
 From the repository root:
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
-brew install xcodegen bison flex
+brew install xcodegen
 bash scripts/build-ledgercore-xcframework.sh
 bash scripts/build-beancount-ios.sh
 
@@ -256,19 +259,21 @@ xcodebuild \
     build-for-testing
 ```
 
-The resulting dependencies are `LedgerCore.xcframework`,
-`BeancountRuntime.xcframework`, and `Python.xcframework`. The project links the
-first two statically, embeds Python, and runs
-`scripts/build-beancount-ios-resources.sh` to package the standard library,
-Python extension frameworks, and license notices before app signing. Rebuild
-LedgerCore after Go engine changes and BeancountRuntime after runtime changes.
+The resulting dependencies are `LedgerCore.xcframework` and
+`BeancountRuntime.xcframework`, both static libraries linked into the app
+executable. `BeancountRuntime.xcframework` is built from the Rust crate under
+`Runtime/rustledger-runtime/`; the app bundles no Python interpreter or
+extension frameworks. Rebuild LedgerCore after Go engine changes and
+BeancountRuntime after runtime changes (`make install-dev` and the other build
+scripts seed the slow frameworks from the main checkout's `server/.build`).
 
-The default dependency slices support iOS arm64 and iOS Simulator arm64. For
+The default dependency slices support iOS arm64 and iOS Simulator arm64/x86_64;
+a Rust toolchain with those targets is needed only to rebuild the runtime. For
 an arm64 Mac Catalyst build, add Catalyst slices first:
 
 ```bash
 LEDGERCORE_MACCATALYST=1 bash scripts/build-swipterm-ios.sh  # LedgerCore + built-in Linux
-bash scripts/build-beancount-catalyst.sh                     # Python + Beancount
+LEDGERCORE_MACCATALYST=1 bash scripts/build-beancount-ios.sh # Beancount runtime (aarch64-apple-ios-macabi)
 ```
 
 then build with `-destination 'platform=macOS,variant=Mac Catalyst'` (signed:
@@ -308,8 +313,8 @@ install.
 ## Local integration and UI tests
 
 After building the three dependencies and generating the project, run the real
-Go + CPython integration tests in the app host, alongside workspace, repository,
-and session regressions:
+Go + embedded Beancount runtime integration tests in the app host, alongside
+workspace, repository, and session regressions:
 
 ```bash
 cd App/LedgerMobile
@@ -351,8 +356,9 @@ device authentication independently. The simulator-only local UI test skips on
 physical devices.
 
 From the repository root, `bash scripts/build-beancount-ios-smoke.sh` builds and
-runs a small interpreter smoke app on an already booted simulator. It checks
-valid/invalid transactions, balance assertions, and rejected plugin/path input.
+runs a small smoke app linked against the embedded runtime on an already booted
+simulator. It checks valid/invalid transactions, balance assertions, and
+rejected plugin/path input.
 `swift test` in `App/LedgerMobile` covers portable code; the embedded runtime
 and App Group checks require the corresponding app-host environment.
 
@@ -403,17 +409,17 @@ dot. Conflicts require explicit resolution before synchronization resumes.
 
 These notes cover installation and renewal of a private local build. Public
 binary distribution remains gated by [the runtime licensing issue](Runtime/THIRD_PARTY.md).
-Keep the embedded Python framework and standard-library extension frameworks
-when packaging or re-signing; they must receive valid signatures with the app.
+The embedded Beancount runtime is statically linked into the app executable;
+there are no Python or extension frameworks to sign separately.
 ### Private packaging
 
 Releases are packaged by `.github/workflows/ios-release.yml` when a release tag
 is pushed (see `.agents/skills/ios-release/SKILL.md`); the same script
 also runs on the Mac by hand. HEAD must carry the newest `v<X.Y.Z>` tag: the app
 gets that version and the build number `MAJOR*10000 + MINOR*100 + PATCH`,
-overriding the development values in `project.yml`. The script builds the embedded Go and Beancount frameworks, archives the app, and signs
-Python and all standard-library extension frameworks before signing the app and
-its Widget/Share extensions. The output directory also receives a SHA-256
+overriding the development values in `project.yml`. The script builds the embedded Go and Beancount frameworks, archives the app,
+and signs the app and its Widget/Share extensions; the runtime is a static
+library inside the executable. The output directory also receives a SHA-256
 checksum and `build-info.txt` with the source commit, app version and actual
 Xcode/SDK versions. Import the `.ipa` into SideStore using **+**.
 
@@ -454,8 +460,8 @@ The workflow uses a dedicated Apple Silicon Mac runner with labels
 `/Applications`, including beta releases, through the job's `DEVELOPER_DIR`.
 The Mac's global Xcode selection stays available to other local work. Install
 Xcode updates on the runner and complete Apple's first-launch setup before
-building. Install XcodeGen, Bison and Flex with Homebrew, plus Go 1.26 or newer
-and Python 3 on the runner's PATH (`brew install xcodegen bison flex`).
+building. Install XcodeGen with Homebrew, plus Go 1.26 or newer and Rust 1.97.1+
+with the iOS targets on the runner's PATH (`brew install xcodegen`, rustup).
 Register the runner with this repository and the `ledger-ios` label, then run
 its bundled `svc.sh install` and `svc.sh start` as the macOS login user. The Mac
 must stay awake and the runner service must remain online to accept builds.

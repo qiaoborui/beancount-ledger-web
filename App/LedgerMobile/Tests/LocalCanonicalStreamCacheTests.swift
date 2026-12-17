@@ -227,60 +227,6 @@ final class LocalCanonicalStreamCacheTests: XCTestCase {
         }
     }
 
-    /// Only committed generations get a pickle cache; a stage is moved into
-    /// `generations` after one validation, so its pickle could never be reused.
-    func testLoaderCacheIsOnlyOfferedToGenerations() throws {
-        let ledger = try makeRoot().appendingPathComponent("ledger-id")
-        let generation = ledger.appendingPathComponent("generations/0001/workspace")
-        let stage = ledger.appendingPathComponent("staging/0002/workspace")
-        for directory in [generation, stage] {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        }
-        let expected = ledger.appendingPathComponent("runtime/loader-cache").resolvingSymlinksInPath().standardizedFileURL
-        XCTAssertEqual(EmbeddedBeancountValidator.loaderCacheDirectory(for: generation)?
-            .resolvingSymlinksInPath().standardizedFileURL.path, expected.path)
-        XCTAssertNil(EmbeddedBeancountValidator.loaderCacheDirectory(for: stage))
-        XCTAssertNil(EmbeddedBeancountValidator.loaderCacheDirectory(for: ledger))
-    }
-
-    /// The booking checkpoint is shared by a ledger's stages and generations,
-    /// because a write's preview validates the stage.
-    func testBookingCheckpointIsSharedByStagesAndGenerations() throws {
-        let ledger = try makeRoot().appendingPathComponent("ledger-id")
-        let generation = ledger.appendingPathComponent("generations/0001/workspace")
-        let stage = ledger.appendingPathComponent("staging/0002/workspace")
-        for directory in [generation, stage] {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        }
-        let expected = ledger.appendingPathComponent("runtime/booking-checkpoint").resolvingSymlinksInPath().standardizedFileURL
-        for workspace in [generation, stage] {
-            XCTAssertEqual(EmbeddedBeancountValidator.bookingCheckpointDirectory(for: workspace)?
-                .resolvingSymlinksInPath().standardizedFileURL.path, expected.path)
-        }
-        XCTAssertNil(EmbeddedBeancountValidator.bookingCheckpointDirectory(for: ledger))
-        XCTAssertNil(EmbeddedBeancountValidator.bookingCheckpointDirectory(
-            for: ledger.appendingPathComponent("imports/0003/workspace")))
-    }
-
-    /// The parse cache is shared the same way: a stage and the generation it
-    /// becomes have the same files, under different directories.
-    func testParseCacheIsSharedByStagesAndGenerations() throws {
-        let ledger = try makeRoot().appendingPathComponent("ledger-id")
-        let generation = ledger.appendingPathComponent("generations/0001/workspace")
-        let stage = ledger.appendingPathComponent("staging/0002/workspace")
-        for directory in [generation, stage] {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        }
-        let expected = ledger.appendingPathComponent("runtime/parse-cache").resolvingSymlinksInPath().standardizedFileURL
-        for workspace in [generation, stage] {
-            XCTAssertEqual(EmbeddedBeancountValidator.parseCacheDirectory(for: workspace)?
-                .resolvingSymlinksInPath().standardizedFileURL.path, expected.path)
-        }
-        XCTAssertNil(EmbeddedBeancountValidator.parseCacheDirectory(for: ledger))
-        XCTAssertNil(EmbeddedBeancountValidator.parseCacheDirectory(
-            for: ledger.appendingPathComponent("imports/0003/workspace")))
-    }
-
     /// End to end through the bundled runtimes: an invalid ledger is still
     /// rejected with its location, and the published generation reuses the
     /// stream its validation exported.

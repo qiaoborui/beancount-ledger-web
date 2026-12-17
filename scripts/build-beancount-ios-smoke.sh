@@ -1,24 +1,18 @@
 #!/bin/bash
+# Runs the embedded Rust Beancount runtime in the iOS Simulator and checks its
+# native validate/export entrypoints.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/server/.build/beancount-ios"
-export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode-beta.app/Contents/Developer}"
 APP="$BUILD/BeancountSmoke.app"
-PYTHON="$BUILD/upstream/Python.xcframework/ios-arm64_x86_64-simulator"
-mkdir -p "$APP/Frameworks"
+mkdir -p "$APP"
 cp "$ROOT/App/LedgerMobile/Runtime/Smoke/Info.plist" "$APP/Info.plist"
-rsync -a "$PYTHON/Python.framework" "$APP/Frameworks/"
 xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator \
     -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" -fobjc-arc \
-    -I"$ROOT/App/LedgerMobile/Runtime" -F"$PYTHON" \
+    -I"$ROOT/App/LedgerMobile/Runtime" \
     "$ROOT/App/LedgerMobile/Runtime/Smoke/main.m" \
-    "$BUILD/iphonesimulator-arm64/libBeancountRuntime.a" -framework Foundation -framework Python \
-    -Wl,-rpath,@executable_path/Frameworks -o "$APP/BeancountSmoke"
-PROJECT_DIR="$ROOT/App/LedgerMobile" CODESIGNING_FOLDER_PATH="$APP" \
-    EFFECTIVE_PLATFORM_NAME=-iphonesimulator CURRENT_ARCH=arm64 \
-    PRODUCT_BUNDLE_IDENTIFIER=com.qiaoborui.ledger.runtime-smoke \
-    bash "$ROOT/scripts/build-beancount-ios-resources.sh"
-codesign --force --sign - "$APP/Frameworks/Python.framework"
+    "$BUILD/iphonesimulator-arm64/libBeancountRuntime.a" -framework Foundation \
+    -o "$APP/BeancountSmoke"
 codesign --force --sign - "$APP"
 xcrun simctl install booted "$APP"
 xcrun simctl launch --console booted com.qiaoborui.ledger.runtime-smoke

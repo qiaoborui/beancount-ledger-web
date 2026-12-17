@@ -1265,6 +1265,16 @@
         }
       }
     },
+    "%lld 个 crate · MIT、Apache-2.0 等" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld crates · MIT, Apache-2.0 and others"
+          }
+        }
+      }
+    },
     "%lld 个分类" : {
       "localizations" : {
         "en" : {
@@ -2940,6 +2950,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PDF, CSV, Excel or images — drop several at once"
+          }
+        }
+      }
+    },
+    "Rust 依赖" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rust dependencies"
           }
         }
       }
@@ -7656,6 +7676,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The built-in Linux couldn't run this command (%d)."
+          }
+        }
+      }
+    },
+    "内置 Linux 的 Alpine 根文件系统在使用时才下载，不随 App 分发，其中的软件包遵循各自的许可证。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The built-in Linux's Alpine root filesystem is downloaded only when used and is not distributed with the app; its packages follow their own licenses."
+          }
+        }
+      }
+    },
+    "内置 Linux 的终端 · MIT" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in Linux terminal · MIT"
+          }
+        }
+      }
+    },
+    "内置 Linux 的运行环境 · GPL" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in Linux runtime · GPL"
           }
         }
       }
@@ -15272,6 +15322,26 @@
         }
       }
     },
+    "开源许可" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Source Licenses"
+          }
+        }
+      }
+    },
+    "开源许可与致谢" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licenses & Acknowledgements"
+          }
+        }
+      }
+    },
     "开账" : {
       "localizations" : {
         "en" : {
@@ -18010,6 +18080,16 @@
         }
       }
     },
+    "搜索 crate 或许可证" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search crates or licenses"
+          }
+        }
+      }
+    },
     "搜索产物" : {
       "localizations" : {
         "en" : {
@@ -20051,6 +20131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Can't read the ledger export folder"
+          }
+        }
+      }
+    },
+    "无法读取这个文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file could not be read"
           }
         }
       }
@@ -22923,6 +23013,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Source"
+          }
+        }
+      }
+    },
+    "来源、版本与许可证说明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sources, versions and licenses"
           }
         }
       }
@@ -27110,6 +27210,16 @@
         }
       }
     },
+    "界面字体 · SIL Open Font License" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interface font · SIL Open Font License"
+          }
+        }
+      }
+    },
     "留存" : {
       "localizations" : {
         "en" : {
@@ -27998,6 +28108,26 @@
         }
       }
     },
+    "第三方组件说明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Third-party notices"
+          }
+        }
+      }
+    },
+    "等宽字体 · SIL Open Font License" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monospaced font · SIL Open Font License"
+          }
+        }
+      }
+    },
     "等待%@" : {
       "localizations" : {
         "en" : {
@@ -28386,6 +28516,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The terminal couldn't open (%d)."
+          }
+        }
+      }
+    },
+    "终端显示 · MIT" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal display · MIT"
           }
         }
       }
@@ -29254,6 +29394,16 @@
         }
       }
     },
+    "致谢" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledgements"
+          }
+        }
+      }
+    },
     "节日馈赠" : {
       "localizations" : {
         "en" : {
@@ -29500,6 +29650,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Table"
+          }
+        }
+      }
+    },
+    "衬线字体 · SIL Open Font License" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serif font · SIL Open Font License"
           }
         }
       }
@@ -32008,12 +32168,32 @@
         }
       }
     },
+    "账本引擎的 Rust 依赖" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger engine's Rust dependencies"
+          }
+        }
+      }
+    },
     "账本引擎诊断" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ledger engine diagnostics"
+          }
+        }
+      }
+    },
+    "账本引擎静态链接了这些 crate，每个 crate 自带的许可证原文都在 App 里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ledger engine links these crates statically; each crate's own license text ships in the app."
           }
         }
       }
@@ -32255,6 +32435,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ledger structure"
+          }
+        }
+      }
+    },
+    "账本解析、记账与校验 · GPL-3.0" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger parsing, booking and validation · GPL-3.0"
           }
         }
       }
@@ -33581,6 +33771,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This isn’t a BeanPilot backup file"
+          }
+        }
+      }
+    },
+    "这个 App 建立在 Beancount 的纯文本复式记账格式和它的社区之上。感谢 Martin Blais 设计了 Beancount，感谢 rustledger 的作者们把它用 Rust 重新实现，也感谢下面每个开源项目的维护者。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app is built on Beancount's plain-text double-entry format and its community. Thanks to Martin Blais for designing Beancount, to the rustledger authors for reimplementing it in Rust, and to the maintainers of every open-source project below."
           }
         }
       }

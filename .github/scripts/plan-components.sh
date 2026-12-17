@@ -12,7 +12,7 @@
 #   ios_widgets  Xcode build of the widget extension and its tests (self-hosted Mac)
 #   ios_e2e      the e2e tests in e2e/ on a simulator (self-hosted Mac); a pull
 #                request runs the ones it changed (.github/scripts/e2e-select.sh)
-#   ios_runtime  Python ledger validator bundled into the app
+#   ios_runtime  Rust ledger runtime bundled into the app
 #   release      IPA packaging and SideStore publishing script tests
 #
 # The XCUITest UI tests are not an area: a manual run of ci.yml opts into them.
@@ -145,7 +145,12 @@ else
         mark ios ;;
       # Build steps of the app scheme: the frameworks it links, and the scripts
       # its build phases run.
-      scripts/build-ledgercore-xcframework.sh|scripts/build-swipterm-ios.sh|scripts/retag-maccatalyst-objects.py|scripts/build-beancount-ios.sh|scripts/build-linux-ios.sh|scripts/build-beancount-ios-resources.sh|scripts/stamp-ios-build-commit.sh)
+      scripts/build-beancount-ios.sh|scripts/build-beancount-ios-smoke.sh|.github/scripts/install-rust.sh)
+        mark ios_runtime ios_app ;;
+      # Bundles the runtime crates' licences; build-beancount-ios.sh runs it.
+      scripts/collect-rust-runtime-licenses.py)
+        mark ios_app ;;
+      scripts/build-ledgercore-xcframework.sh|scripts/build-swipterm-ios.sh|scripts/retag-maccatalyst-objects.py|scripts/build-linux-ios.sh|scripts/stamp-ios-build-commit.sh)
         mark ios_app ;;
 
       scripts/build-ios-ipa.sh|scripts/build-ios-team-signed.sh|scripts/ios-release-version.sh|scripts/test_ios_private_ipa.py|scripts/publish-sidestore-release.py|scripts/test_sidestore_publish.py)
