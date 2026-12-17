@@ -33,7 +33,7 @@ struct InstitutionPickerSheet: View {
                                         onSelectCustom()
                                     }
                                     .buttonStyle(.borderedProminent)
-                                    .tint(BalancedPalette.ink)
+                                    .tint(BalancedPalette.fill)
                                     .padding(.top, 4)
                                 }
                             }

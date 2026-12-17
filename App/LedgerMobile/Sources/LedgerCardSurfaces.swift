@@ -75,9 +75,9 @@ struct LedgerIconWell: View {
     var body: some View {
         Image(systemName: systemImage)
             .font(.system(size: size * 0.48, weight: .regular))
-            .foregroundStyle(inverted ? BalancedPalette.page : BalancedPalette.ink)
+            .foregroundStyle(inverted ? BalancedPalette.onFill : BalancedPalette.ink)
             .frame(width: size, height: size)
-            .background(inverted ? BalancedPalette.ink : LedgerCardPalette.well,
+            .background(inverted ? BalancedPalette.fill : LedgerCardPalette.well,
                         in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
             .accessibilityHidden(true)
     }
@@ -177,11 +177,11 @@ struct LedgerCardSegments<Value: Hashable>: View {
                 } label: {
                     Text(title(option))
                         .balancedFont(size: 13, weight: selected ? .semibold : .regular)
-                        .foregroundStyle(selected ? BalancedPalette.page : BalancedPalette.meta)
+                        .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.meta)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(selected ? BalancedPalette.ink : .clear,
+                        .background(selected ? BalancedPalette.mark : .clear,
                                     in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                         .contentShape(Rectangle())
                 }

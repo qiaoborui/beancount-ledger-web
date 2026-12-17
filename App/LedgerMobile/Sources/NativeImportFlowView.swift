@@ -424,7 +424,7 @@ struct NativeImportFlowView: View {
                 case .done:
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(BalancedPalette.ink)
                 case .running:
-                    ProgressView().controlSize(.small).tint(BalancedPalette.ink)
+                    ProgressView().controlSize(.small).tint(BalancedPalette.fill)
                 case .waiting:
                     Image(systemName: "circle").foregroundStyle(BalancedPalette.edge)
                 }
@@ -482,7 +482,7 @@ struct NativeImportFlowView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .listRowSeparatorTint(BalancedPalette.rule)
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         .disabled(isPreparing)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("native-import-preparation")
@@ -511,7 +511,7 @@ struct NativeImportFlowView: View {
                     Text(provider.label).tag(Optional(provider.id))
                 }
             }
-            .balancedFont(size: 15).tint(BalancedPalette.ink)
+            .balancedFont(size: 15).tint(BalancedPalette.fill)
             .accessibilityIdentifier("import-provider-menu")
         } header: {
             TerminalSectionLabel(text: String(localized: "解析选项")).listRowBackground(BalancedPalette.page)
@@ -537,7 +537,7 @@ struct NativeImportFlowView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .navigationTitle("解析选项")
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -707,7 +707,7 @@ struct NativeImportFlowView: View {
         }
         .ledgerReadingList()
         .contentMargins(.top, LedgerLayout.pageTopInset, for: .scrollContent)
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         .disabled(isCommitting)
         .accessibilityIdentifier("native-import-preview")
         .scrollDismissesKeyboard(.interactively)
@@ -787,7 +787,7 @@ struct NativeImportFlowView: View {
             } label: {
                 Text(previewDetailTitle(preview)).balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary)
             }
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .listRowBackground(BalancedPalette.page)
             .accessibilityIdentifier("import-preview-details")
         }
@@ -1025,7 +1025,7 @@ struct NativeImportFlowView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("批量修改")
             .navigationBarTitleDisplayMode(.inline)
@@ -1092,7 +1092,7 @@ struct NativeImportFlowView: View {
                 } label: {
                     ZStack {
                         Text(commitButtonTitle).opacity(isCommitting ? 0 : 1).lineLimit(1).minimumScaleFactor(0.8)
-                        if isCommitting { ProgressView().tint(BalancedPalette.page) }
+                        if isCommitting { ProgressView().tint(BalancedPalette.onFill) }
                     }
                 }
                 .buttonStyle(.balanced(.primary))
@@ -1284,7 +1284,7 @@ struct NativeImportFlowView: View {
                 .lineLimit(2)
             }
             Spacer(minLength: 0)
-            if busy { ProgressView().controlSize(.small).tint(BalancedPalette.ink) }
+            if busy { ProgressView().controlSize(.small).tint(BalancedPalette.fill) }
         }
         .padding(.horizontal, 20)
         .frame(minHeight: 56)

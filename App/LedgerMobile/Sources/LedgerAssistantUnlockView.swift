@@ -244,9 +244,9 @@ struct LedgerAssistantUnlockView: View {
                 .accessibilityIdentifier("assistant-purchasing-\(product.id)")
         } else {
             Text(Self.priceText(product)).balancedFont(size: 13, weight: .semibold)
-                .foregroundStyle(BalancedPalette.page)
+                .foregroundStyle(BalancedPalette.onFill)
                 .padding(.horizontal, 12).frame(minHeight: 32)
-                .background(BalancedPalette.ink, in: Capsule())
+                .background(BalancedPalette.fill, in: Capsule())
         }
     }
 

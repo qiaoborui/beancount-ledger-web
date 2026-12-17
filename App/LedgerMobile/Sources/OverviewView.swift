@@ -767,9 +767,9 @@ private struct OverviewSpendingTrend: View {
                     withLedgerAnimation(LedgerMotion.segment) { window = months; selection = nil }
                 } label: {
                     Text(String(localized: "\(months) 月")).balancedFont(size: 12).monospacedDigit()
-                        .foregroundStyle(isOn ? BalancedPalette.page : BalancedPalette.secondary)
+                        .foregroundStyle(isOn ? BalancedPalette.onMark : BalancedPalette.secondary)
                         .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(isOn ? BalancedPalette.ink : Color.clear, in: Capsule(style: .continuous))
+                        .background(isOn ? BalancedPalette.mark : Color.clear, in: Capsule(style: .continuous))
                         .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -840,7 +840,7 @@ private struct OverviewSpendingTrend: View {
                     BalancedPalette.ruleStrong.frame(width: width, height: 1).offset(y: base)
                     ForEach(Array(trend.bars.enumerated()), id: \.element.id) { index, bar in
                         let isSelected = bar == selected
-                        let fill = isSelected ? BalancedPalette.chartExpense : BalancedPalette.edge
+                        let fill = isSelected ? BalancedPalette.chartExpense : BalancedPalette.chartMuted
                         let left = band * CGFloat(index) + (band - barWidth) / 2
                         if let projected = bar.projected, projected > bar.expense {
                             let top = UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)

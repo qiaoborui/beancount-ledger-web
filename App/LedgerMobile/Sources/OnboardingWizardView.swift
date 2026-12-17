@@ -191,7 +191,7 @@ struct OnboardingWizardView: View {
                         Color.black.opacity(0.2).ignoresSafeArea()
                         VStack(spacing: 12) {
                             ProgressView()
-                                .tint(BalancedPalette.ink)
+                                .tint(BalancedPalette.fill)
                             Text("正在生成并校验账本...")
                                 .balancedFont(size: 13.5)
                                 .foregroundStyle(BalancedPalette.ink)
@@ -642,7 +642,7 @@ private struct OnboardingCheckbox: View {
     var body: some View {
         Button(action: action) {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(isOn ? BalancedPalette.ink : Color.clear)
+                .fill(isOn ? BalancedPalette.fill : Color.clear)
                 .overlay {
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
                         .stroke(isOn ? BalancedPalette.ink : BalancedPalette.edge, lineWidth: 1)
@@ -652,7 +652,7 @@ private struct OnboardingCheckbox: View {
                     if isOn {
                         Image(systemName: "checkmark")
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(BalancedPalette.page)
+                            .foregroundStyle(BalancedPalette.onFill)
                     }
                 }
         }

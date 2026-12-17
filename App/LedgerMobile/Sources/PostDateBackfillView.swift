@@ -47,7 +47,7 @@ struct PostDateBackfillView: View {
                 }
             }
             .ledgerReadingList()
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .privacySensitive()
             .refreshable { await scan() }
             .navigationTitle("补写汇丰记账日")

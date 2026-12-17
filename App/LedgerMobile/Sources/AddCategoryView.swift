@@ -225,7 +225,7 @@ struct AddCategoryView: View {
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)
-            .tint(BalancedPalette.ink)
+            .tint(BalancedPalette.fill)
             .onChange(of: selectedKind) { _, newKind in
                 if let firstSection = CategoryPresets.sections(for: newKind).first {
                     selectedSection = firstSection

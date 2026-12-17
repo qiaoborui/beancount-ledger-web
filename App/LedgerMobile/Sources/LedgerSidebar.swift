@@ -175,7 +175,7 @@ struct LedgerSidebarChrome: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             content
-                .tint(BalancedPalette.ink)
+                .tint(BalancedPalette.fill)
                 .toolbarColorScheme(nil, for: .navigationBar)
         } else {
             content.terminalNativeChrome()

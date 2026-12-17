@@ -1160,7 +1160,7 @@ struct TransactionsView: View {
             transactionList
                 .listStyle(.plain)
                 .listSectionSpacing(0)
-                .tint(BalancedPalette.ink)
+                .tint(BalancedPalette.fill)
         }
     }
 
@@ -1778,7 +1778,7 @@ struct TransactionsView: View {
                 } label: {
                     Label("分享", systemImage: "square.and.arrow.up")
                 }
-                .tint(BalancedPalette.ink)
+                .tint(BalancedPalette.fill)
 
                 if session.isLocal {
                     Button {
@@ -1787,7 +1787,7 @@ struct TransactionsView: View {
                     } label: {
                         Label("再记一笔", systemImage: "plus.square.on.square")
                     }
-                    .tint(BalancedPalette.ink)
+                    .tint(BalancedPalette.fill)
                 }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -1817,7 +1817,7 @@ struct TransactionsView: View {
                 } label: {
                     Label("多选", systemImage: "checklist")
                 }
-                .tint(BalancedPalette.ink)
+                .tint(BalancedPalette.fill)
             }
         }
     }
@@ -2235,7 +2235,7 @@ private struct TransactionFilterSheet: View {
                 }
             }
         }
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
     }
 }
 
@@ -2453,10 +2453,10 @@ private struct TransactionBatchActionBar: View {
                 }
             } primaryAction: { onShare() }
             .font(.system(.footnote, design: .default, weight: .semibold))
-            .foregroundStyle(BalancedPalette.page)
+            .foregroundStyle(BalancedPalette.onFill)
             .padding(.horizontal, 12)
             .frame(minHeight: 38)
-            .background(selectedCount > 0 ? BalancedPalette.ink : BalancedPalette.secondary.opacity(0.35))
+            .background(selectedCount > 0 ? BalancedPalette.fill : BalancedPalette.secondary.opacity(0.35))
             .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
             .disabled(selectedCount == 0)
             .accessibilityLabel("合并分享")
@@ -3737,15 +3737,15 @@ struct CookieKeypadView: View {
             ZStack {
                 if saving {
                     ProgressView()
-                        .tint(BalancedPalette.page)
+                        .tint(BalancedPalette.onFill)
                 } else {
                     Text(actionTitle)
                         .balancedFont(size: 17, weight: .medium)
-                        .foregroundStyle(BalancedPalette.page)
+                        .foregroundStyle(BalancedPalette.onFill)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(BalancedPalette.ink)
+            .background(BalancedPalette.fill)
 
         }
         .disabled(saving)
@@ -4693,7 +4693,7 @@ struct CookieFastTransactionEditorBody: View {
 
                 DatePicker("选择日期", selection: $date, displayedComponents: .date)
                     .datePickerStyle(.graphical)
-                    .tint(BalancedPalette.ink)
+                    .tint(BalancedPalette.fill)
                     .padding(.horizontal)
 
                 Spacer()
@@ -4721,10 +4721,10 @@ struct CookieFastTransactionEditorBody: View {
         } label: {
             Text(title)
                 .balancedFont(size: 13, weight: isSameDay ? .medium : .regular)
-                .foregroundStyle(isSameDay ? BalancedPalette.page : BalancedPalette.secondary)
+                .foregroundStyle(isSameDay ? BalancedPalette.onMark : BalancedPalette.secondary)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 32)
-                .background(isSameDay ? BalancedPalette.ink : BalancedPalette.sunken, in: Capsule(style: .continuous))
+                .background(isSameDay ? BalancedPalette.mark : BalancedPalette.sunken, in: Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
     }

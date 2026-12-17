@@ -72,16 +72,16 @@ struct LedgerAnalysisView: View {
                         EmptyLedgerState(icon: "exclamationmark.triangle", title: String(localized: "分析数据加载失败"), detail: errorMessage)
                         Button("重新加载") { reloadToken += 1 }
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(BalancedPalette.page)
+                            .foregroundStyle(BalancedPalette.onFill)
                             .padding(.horizontal, LedgerSpacing.xl)
                             .frame(minHeight: 44)
-                            .background(BalancedPalette.ink)
+                            .background(BalancedPalette.fill)
                             .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
                             .buttonStyle(PressScaleButtonStyle())
                     }
                 } else {
                     VStack(spacing: LedgerSpacing.md) {
-                        ProgressView().tint(BalancedPalette.ink)
+                        ProgressView().tint(BalancedPalette.fill)
                         Text("正在整理\(kind.title)数据")
                             .ledgerScaledFont(size: 12, weight: .medium)
                             .foregroundStyle(BalancedPalette.secondary)

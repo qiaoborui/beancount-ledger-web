@@ -138,7 +138,7 @@ struct RootView: View {
         // (the DEBUG-only testing buttons in the `#if targetEnvironment(simulator)`
         // overlay below pick up whatever tint is active and have no
         // foregroundStyle override of their own).
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         // Remote startup cross-fades its connecting surface into the shell. The
         // local path is excluded here because it presents one authenticated frame;
         // its cover lifts on the scope above instead.
@@ -176,7 +176,7 @@ struct RootView: View {
         // sheet does not cover x=0, so a label that draws wider than its own
         // hit box leaks a sliver of blue glyph through the corner gap in
         // d09/d10 screenshots. Two things were wrong — the overlay is applied
-        // *outside* the `.tint(BalancedPalette.ink)` above, so its default
+        // *outside* the `.tint(BalancedPalette.fill)` above, so its default
         // button style still drew in the system accent; and the label had no
         // frame, so it drew outside its own hit box. Give each button a real
         // 44×44 hit target with a clear label and its own ink tint.
@@ -203,7 +203,7 @@ struct RootView: View {
                         .frame(width: 44, height: 44, alignment: .leading)
                 }
                 .accessibilityIdentifier("test-import-pagination-ledger")
-                .tint(BalancedPalette.ink)
+                .tint(BalancedPalette.fill)
             }
             if testingPaginationReady {
                 Text("Fixture ready").font(.system(size: 1)).foregroundStyle(.clear).accessibilityIdentifier("pagination-fixture-ready")
@@ -215,7 +215,7 @@ struct RootView: View {
                         .frame(width: 44, height: 44, alignment: .leading)
                 }
                 .accessibilityIdentifier("test-open-pending-inbox")
-                .tint(BalancedPalette.ink)
+                .tint(BalancedPalette.fill)
             }
         }
         .sheet(isPresented: $testingPendingInbox) {

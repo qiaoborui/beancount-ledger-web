@@ -56,7 +56,7 @@ struct CategoriesManagementView: View {
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(BalancedPalette.page)
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         .accessibilityIdentifier("categories-list")
         .terminalPageChrome(String(localized: "分类管理"), isRoot: false, actions: AnyView(
             Button { showingAddCategory = true } label: {
@@ -115,10 +115,10 @@ struct CategoriesManagementView: View {
             if !isSearching {
                 Button { showingAddCategory = true } label: {
                     Text("新建分类").balancedFont(size: 14, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.page)
+                        .foregroundStyle(BalancedPalette.onFill)
                         .padding(.horizontal, 20)
                         .frame(minHeight: 44)
-                        .background(BalancedPalette.ink, in: Capsule())
+                        .background(BalancedPalette.fill, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("category-empty-add")

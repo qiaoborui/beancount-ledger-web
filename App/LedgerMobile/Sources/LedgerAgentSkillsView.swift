@@ -200,7 +200,7 @@ struct LedgerAgentSkillsView: View {
             Toggle("", isOn: Binding(get: { settings.isEnabled(skill.name) },
                                      set: { settings.setEnabled($0, name: skill.name) }))
                 .labelsHidden()
-                .tint(BalancedPalette.ink)
+                .tint(BalancedPalette.fill)
                 .accessibilityLabel(Text(skill.name))
                 .accessibilityIdentifier("ledger-agent-skill-toggle-\(skill.name)")
         }
@@ -265,7 +265,7 @@ struct LedgerAgentSkillBodyView: View {
                         Toggle("让助手使用", isOn: Binding(get: { settings.isEnabled(skill.name) },
                                                          set: { settings.setEnabled($0, name: skill.name) }))
                             .labelsHidden()
-                            .tint(BalancedPalette.ink)
+                            .tint(BalancedPalette.fill)
                             .accessibilityIdentifier("ledger-agent-skill-detail-toggle")
                     }
                     .padding(.horizontal, 14)

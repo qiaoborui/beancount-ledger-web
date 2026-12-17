@@ -151,7 +151,7 @@ private struct TerminalReportChart: View {
                             amount: netOnly ? point.net : point.income, currency: currency,
                             annotation: netOnly ? "" : MoneyText.format(minorUnits: point.expense, currency: currency))
                     }
-                }.terminalFont(size: 12).tint(BalancedPalette.ink)
+                }.terminalFont(size: 12).tint(BalancedPalette.fill)
             }
         }.padding(.vertical, 12)
     }
@@ -1074,7 +1074,7 @@ private struct InvestmentAllocationBars: View {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(BalancedPalette.sunken)
-                    Capsule().fill(bar.leads ? BalancedPalette.ink : BalancedPalette.edge)
+                    Capsule().fill(bar.leads ? BalancedPalette.chartAccent : BalancedPalette.chartMuted)
                         .frame(width: max(3, proxy.size.width * min(1, bar.share)))
                 }
             }

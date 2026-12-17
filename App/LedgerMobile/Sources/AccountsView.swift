@@ -229,7 +229,7 @@ struct AccountsView: View {
         .background(BalancedPalette.page)
         .listStyle(.plain)
         .listSectionSpacing(0)
-        .tint(BalancedPalette.ink)
+        .tint(BalancedPalette.fill)
         .accessibilityIdentifier("accounts-list")
         .refreshable { await session.refresh() }
     }
@@ -547,7 +547,7 @@ struct AccountsView: View {
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button { selectedAccountForReconciliation = row } label: {
                     Label("校对余额", systemImage: "checkmark.seal")
-                }.tint(BalancedPalette.ink)
+                }.tint(BalancedPalette.fill)
             }
             .contextMenu {
                 Button { selectedAccountForReconciliation = row } label: {
@@ -581,7 +581,7 @@ struct AccountsView: View {
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button { selectedAccountForReconciliation = row } label: {
                     Label("校对余额", systemImage: "checkmark.seal")
-                }.tint(BalancedPalette.ink)
+                }.tint(BalancedPalette.fill)
             }
             .contextMenu {
                 Button { selectedAccountForReconciliation = row } label: {
@@ -948,10 +948,10 @@ struct AccountDetailView: View {
                         reloadToken += 1
                     }
                     .font(.system(.subheadline, design: .default, weight: .semibold))
-                    .foregroundStyle(BalancedPalette.page)
+                    .foregroundStyle(BalancedPalette.onFill)
                     .padding(.horizontal, LedgerSpacing.xl)
                     .frame(minHeight: 44)
-                    .background(BalancedPalette.ink)
+                    .background(BalancedPalette.fill)
                     .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
                     .buttonStyle(PressScaleButtonStyle())
                     .padding(.bottom, LedgerSpacing.xxl)
@@ -961,7 +961,7 @@ struct AccountDetailView: View {
             } else {
                 VStack(spacing: LedgerSpacing.md) {
                     ProgressView()
-                        .tint(BalancedPalette.ink)
+                        .tint(BalancedPalette.fill)
                     Text("正在加载账户详情")
                         .font(.system(.caption, design: .default, weight: .medium))
                         .foregroundStyle(BalancedPalette.secondary)

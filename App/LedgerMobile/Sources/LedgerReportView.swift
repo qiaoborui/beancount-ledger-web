@@ -147,7 +147,7 @@ struct LedgerReportView: View {
                                 .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
                         }
                     } else if errorMessage == nil {
-                        ProgressView().tint(BalancedPalette.ink).frame(maxWidth: .infinity, minHeight: 160)
+                        ProgressView().tint(BalancedPalette.fill).frame(maxWidth: .infinity, minHeight: 160)
                     }
                 }
                 .padding(.horizontal, horizontalSizeClass == .regular ? 0 : 20)

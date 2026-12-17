@@ -296,9 +296,9 @@ struct LedgerBrandMark: View {
     private func mark(scale: CGFloat) -> some View {
         Image(systemName: "waveform.path.ecg")
             .font(.system(size: size * 0.46, weight: .medium))
-            .foregroundStyle(BalancedPalette.page)
+            .foregroundStyle(BalancedPalette.onFill)
             .frame(width: size, height: size)
-            .background(BalancedPalette.ink)
+            .background(BalancedPalette.fill)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
             .scaleEffect(scale)
             .accessibilityHidden(true)
@@ -821,12 +821,12 @@ struct PrimaryButtonLabel: View {
             .minimumScaleFactor(0.82)
             .padding(.horizontal, 16)
             .opacity(loading ? 0 : 1)
-            .overlay { if loading { ProgressView().tint(BalancedPalette.page) } }
+            .overlay { if loading { ProgressView().tint(BalancedPalette.onFill) } }
             .accessibilityLabel(title)
             .accessibilityValue(loading ? "处理中" : "")
-        .foregroundStyle(BalancedPalette.page)
+        .foregroundStyle(BalancedPalette.onFill)
         .frame(maxWidth: .infinity, minHeight: 48)
-        .background(BalancedPalette.ink)
+        .background(BalancedPalette.fill)
         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
     }
 }
