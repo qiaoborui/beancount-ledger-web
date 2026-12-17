@@ -109,6 +109,34 @@ final class LedgerAgentHistoryListingTests: XCTestCase {
         XCTAssertNil(LedgerAgentHistoryListing.step(from: a, by: 1, in: []))
     }
 
+    func testColumnContentMarksTheCurrentRunningAndUnwrittenRows() {
+        var unwritten = Self.record("午饭改分类", Self.day(0, hour: 12), answer: "已改好，等你确认。")
+        unwritten.unwrittenChange = true
+        let current = Self.record("房租对一下", Self.day(0, hour: 14), answer: "房租已对上。")
+        let running = Self.record("记一张小票", Self.day(-1))
+        var pinned = Self.record("年度预算", Self.day(-40))
+        pinned.pinnedAt = Self.day(-3)
+        let content = LedgerAgentHistoryColumnContent(
+            [unwritten, current, running, pinned], query: "", current: current.id, running: [running.id],
+            now: Self.now, calendar: Self.calendar, locale: Locale(identifier: "zh_Hans_CN"))
+        XCTAssertEqual(content.total, 4)
+        XCTAssertEqual(content.groups.map(\.section), [.pinned, .today, .yesterday])
+        XCTAssertEqual(content.order, [pinned.id, current.id, unwritten.id, running.id])
+        let rows = Dictionary(uniqueKeysWithValues: content.groups.flatMap(\.entries).map { ($0.id, $0) })
+        XCTAssertEqual(rows[current.id]?.current, true)
+        XCTAssertEqual(rows[current.id]?.preview, "房租已对上。")
+        XCTAssertEqual(rows[unwritten.id]?.unwritten, true)
+        XCTAssertEqual(rows[running.id]?.running, true)
+        XCTAssertEqual(rows[pinned.id]?.pinned, true)
+        XCTAssertEqual(rows.values.filter(\.current).count, 1)
+
+        let none = LedgerAgentHistoryColumnContent([current], query: "旅行", current: current.id, running: [],
+                                                   now: Self.now, calendar: Self.calendar)
+        XCTAssertTrue(none.isEmpty)
+        XCTAssertTrue(none.hasHistory)
+        XCTAssertFalse(LedgerAgentHistoryColumnContent.empty.hasHistory)
+    }
+
     func testCursorStartsOnTheConversationOnScreenUnlessSearching() {
         let a = UUID(), b = UUID()
         XCTAssertEqual(LedgerAgentHistoryListing.initialCursor(current: b, searching: false, in: [a, b]), b)

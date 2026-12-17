@@ -10,8 +10,9 @@ import UIKit
 ///
 /// In a regular width the left edge is the split view's sidebar's: its
 /// `sidebar.left` button brings a folded sidebar back, as every other page's
-/// bar does, and history (a sheet there, not a drawer) moves into the
-/// capsule on the right with a clock, so the two never look alike.
+/// bar does, and history (the conversation column on the right there, not a
+/// drawer) moves into the capsule on the right as `sidebar.right`, over the
+/// column it shows and hides.
 ///
 /// On a Mac, as the window's split view's root page, the title and the
 /// buttons sit in the window's toolbar beside the sidebar's (`hidesRow`): the
@@ -53,12 +54,6 @@ final class LedgerAgentBarView: UIView {
     private let historyButton = UIButton(type: .system)
     /// History in the capsule on the right, in a regular width.
     private let trailingHistoryButton = UIButton(type: .system)
-    /// What the history's popover points at, when the bar shows its row.
-    var historyAnchor: UIView? {
-        if !trailingHistoryButton.isHidden, trailingHistoryButton.window != nil { return trailingHistoryButton }
-        if !historyButton.isHidden, historyButton.window != nil { return historyButton }
-        return nil
-    }
     private let sidebarButton = UIButton(type: .system)
     /// Back, the sidebar's button and history, on the left.
     private let leadingStack = UIStackView()
@@ -137,7 +132,7 @@ final class LedgerAgentBarView: UIView {
         configureCircle(historyButton, symbol: "sidebar.left", size: 17, label: String(localized: "历史对话"),
                         identifier: "ledger-agent-history", glass: LedgerGlass.isAvailable, plainDisc: !LedgerGlass.isAvailable)
         historyButton.addAction(UIAction { [weak self] _ in self?.onHistory() }, for: .touchUpInside)
-        configureCircle(trailingHistoryButton, symbol: "clock.arrow.circlepath", size: 17,
+        configureCircle(trailingHistoryButton, symbol: "sidebar.right", size: 17,
                         label: String(localized: "历史对话"), identifier: "ledger-agent-history", glass: false,
                         plainDisc: !LedgerGlass.isAvailable)
         trailingHistoryButton.addAction(UIAction { [weak self] _ in self?.onHistory() }, for: .touchUpInside)

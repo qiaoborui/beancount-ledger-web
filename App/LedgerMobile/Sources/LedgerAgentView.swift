@@ -81,19 +81,15 @@ struct LedgerAgentView: View {
     /// History beside the page. In a compact width it is a drawer the page
     /// moves aside for, into a card; a drag from the leading edge opens it on
     /// a root page, and a pushed one leaves that edge to the system's back
-    /// swipe, as does a page pushed from it. In a regular width it is a
-    /// sheet: one panel on the left at a time, the split view's sidebar.
+    /// swipe, as does a page pushed from it. In a regular width it is the
+    /// conversation column on the right (the left is the split view's
+    /// sidebar's), beside the conversation or, on a narrow page, over it.
     @ViewBuilder private func history(_ page: LedgerAgentChatController) -> some View {
         if regular {
-            LedgerAgentChatPage(controller: page)
-                .ignoresSafeArea()
-                .sheet(isPresented: $drawer.sheetShown, onDismiss: drawer.sheetDismissed) {
-                    // Built at each open, so a search starts empty.
-                    LedgerAgentHistorySheet(session: session, actions: drawer.actions)
-                        .ignoresSafeArea(.container, edges: .bottom)
-                        .background(LedgerAgentPalette.page.ignoresSafeArea())
-                        .ledgerPrivacyProtectedSheet()
-                }
+            LedgerAgentRegularLayout(page: page, ready: settings.isReady) {
+                mascots.holdPlace()
+                LedgerAgentSessions.shared.startNew()
+            }
         } else {
             LedgerAgentDrawerShell(state: drawer, edgeOpens: isRoot && settings.isReady && drawer.route == nil,
                                    page: page, drawer: chat.history(session: session, drawer: drawer))
@@ -156,6 +152,62 @@ final class LedgerAgentChatHolder: ObservableObject {
         let controller = LedgerAgentChatController(model: model, isRoot: isRoot)
         made = controller
         return controller
+    }
+}
+
+/// A regular width's page: the conversation, and the conversation column
+/// on its right (`LedgerAgentHistoryColumnState`). The column sits beside
+/// the conversation, which narrows for it, when the page is at least
+/// `inlineMinimumWidth` wide; on a narrower one it floats over the
+/// conversation's right side with a shadow and no dimming, and a click
+/// beside it puts it away. It slides from the right edge, or just appears
+/// with Reduce Motion.
+private struct LedgerAgentRegularLayout: View {
+    let page: LedgerAgentChatController
+    let ready: Bool
+    let onNew: () -> Void
+    @ObservedObject private var column = LedgerAgentHistoryColumnState.shared
+
+    var body: some View {
+        GeometryReader { proxy in
+            let fits = proxy.size.width >= LedgerAgentHistoryColumnState.inlineMinimumWidth
+            HStack(spacing: 0) {
+                LedgerAgentChatPage(controller: page)
+                    .ignoresSafeArea()
+                if ready, fits, column.shown {
+                    LedgerAgentHistoryColumnHost(onNew: onNew)
+                        .frame(width: LedgerAgentHistoryColumnState.width)
+                        .transition(.move(edge: .trailing))
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if ready, !fits, column.overlayShown {
+                    ZStack(alignment: .trailing) {
+                        // Takes a click beside the column, which closes it,
+                        // without darkening the page.
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { column.closeOverlay() }
+                            .ignoresSafeArea()
+                        LedgerAgentHistoryColumnHost(floating: true, onNew: onNew)
+                            .frame(width: LedgerAgentHistoryColumnState.width)
+                            .shadow(color: .black.opacity(0.14), radius: 18, x: -4, y: 0)
+                            .transition(.move(edge: .trailing))
+                    }
+                }
+            }
+            .onChange(of: fits, initial: true) { _, fits in
+                if column.fitsInline != fits {
+                    column.closeOverlay()
+                    column.fitsInline = fits
+                }
+            }
+        }
+        .onChange(of: ready, initial: true) { _, ready in column.available = ready }
+        .onDisappear {
+            column.available = false
+            column.closeOverlay()
+        }
     }
 }
 

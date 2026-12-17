@@ -20302,6 +20302,16 @@
         }
       }
     },
+    "显示历史对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Conversations"
+          }
+        }
+      }
+    },
     "显示或隐藏边栏" : {
       "localizations" : {
         "en" : {
@@ -26170,6 +26180,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clear history"
+          }
+        }
+      }
+    },
+    "清空历史…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear History…"
           }
         }
       }
@@ -33225,6 +33245,16 @@
         }
       }
     },
+    "还没有对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No conversations yet"
+          }
+        }
+      }
+    },
     "还没有导入记录" : {
       "localizations" : {
         "en" : {
@@ -34661,6 +34691,16 @@
         }
       }
     },
+    "重命名…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename…"
+          }
+        }
+      }
+    },
     "重命名对话" : {
       "localizations" : {
         "en" : {
@@ -35430,6 +35470,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hide transaction details"
+          }
+        }
+      }
+    },
+    "隐藏历史对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Conversations"
           }
         }
       }

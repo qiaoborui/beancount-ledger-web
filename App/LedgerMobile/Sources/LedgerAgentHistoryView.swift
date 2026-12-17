@@ -852,19 +852,6 @@ final class LedgerAgentHistoryTextCell: UICollectionViewListCell {
     }
 }
 
-/// History as a sheet, in a regular width: built at each open, so a search
-/// starts empty.
-struct LedgerAgentHistorySheet: UIViewControllerRepresentable {
-    let session: LedgerSession
-    let actions: LedgerAgentDrawerActions
-
-    func makeUIViewController(context: Context) -> LedgerAgentHistoryController {
-        LedgerAgentHistoryController(session: session, actions: actions)
-    }
-
-    func updateUIViewController(_ controller: LedgerAgentHistoryController, context: Context) {}
-}
-
 /// A row of the history list below its places: a section's title or a
 /// conversation, keyed so that a conversation keeps its key in either
 /// section.
