@@ -870,7 +870,7 @@ struct AccountDetailView: View {
     let account: String
     let currency: String
     /// Shown beside 账户's list on a wide iPad or Mac window: the page draws
-    /// no bar of its own (账户's bar stays), and 校对 sits in the balance card.
+    /// no bar of its own (账户's bar stays).
     var embedded = false
     /// The detail's own width, read only when `embedded`.
     @State private var paneWidth: CGFloat = 0
@@ -971,8 +971,7 @@ struct AccountDetailView: View {
         }
         .environment(\.ledgerChartRevealMemory, chartReveals)
         .background(BalancedPalette.page)
-        .modifier(AccountDetailChrome(embedded: embedded, title: detail?.label ?? String(localized: "账户详情"),
-                                      onReconcile: { showingReconcileSheet = true }))
+        .modifier(AccountDetailChrome(embedded: embedded, title: detail?.label ?? String(localized: "账户详情")))
         .sheet(isPresented: $showingReconcileSheet, onDismiss: {
             reloadToken += 1
         }) {
@@ -1052,25 +1051,34 @@ struct AccountDetailView: View {
 
                 HStack(alignment: .firstTextBaseline) {
                     Text("账户流水")
-                        .font(.system(.body, design: .default, weight: .semibold))
+                        .balancedFont(size: 17, weight: .semibold)
                         .foregroundStyle(BalancedPalette.ink)
                     Spacer()
                     Text("\(session.isLocal && !accumulatedRows.isEmpty ? accumulatedRows.count : (localWindow?.page.rowCount ?? detail.rows.count)) 笔")
-                        .font(.system(.caption2, design: .default, weight: .medium).monospacedDigit())
-                        .foregroundStyle(BalancedPalette.secondary)
+                        .balancedFont(size: 12.5)
+                        .monospacedDigit()
+                        .foregroundStyle(BalancedPalette.meta)
                 }
-                .padding(.top, LedgerSpacing.sm)
+                .padding(.top, LedgerSpacing.md)
 
                 if visibleRows.isEmpty {
-                    Text("这个账户暂无关联流水。")
-                        .font(.system(.footnote, design: .default))
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 48)
+                    VStack(spacing: LedgerSpacing.sm) {
+                        Image(systemName: "tray")
+                            .font(.system(size: 22, weight: .light))
+                            .foregroundStyle(BalancedPalette.meta)
+                        Text("这个账户暂无关联流水。")
+                            .balancedFont(size: 13)
+                            .foregroundStyle(BalancedPalette.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
                 } else {
-                    LedgerPanel {
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array((session.isLocal ? visibleRows : Array(detail.rows.reversed())).enumerated()), id: \.element.id) { index, row in
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        // By position: a date can recur if the rows are not strictly in order.
+                        ForEach(Array(Self.historyDays(session.isLocal ? visibleRows : Array(detail.rows.reversed())).enumerated()),
+                                id: \.offset) { _, day in
+                            AccountHistoryDayHeader(date: day.date)
+                            ForEach(day.rows) { row in
                                 NavigationLink {
                                     TransactionDetailView(transaction: row.transaction)
                                 } label: {
@@ -1080,12 +1088,6 @@ struct AccountDetailView: View {
                                 .ledgerTransactionActions(row.transaction)
                                 .disabled(session.isLocal && pageLoading)
                                 .accessibilityIdentifier("account-history-row-" + row.transaction.id)
-
-                                if index < visibleRows.count - 1 {
-                                    Divider()
-                                        .overlay(BalancedPalette.rule)
-                                        .padding(.leading, LedgerSpacing.lg)
-                                }
                             }
                         }
                     }
@@ -1177,6 +1179,16 @@ struct AccountDetailView: View {
         }
         .accessibilityIdentifier("account-history-load-more")
         .accessibilityLabel(busy ? "正在加载更多账户流水" : "继续加载更多账户流水")
+    }
+
+    /// Rows run in date order, so consecutive rows of one date form its day.
+    private static func historyDays(_ rows: [LedgerAccountDetailRow]) -> [(date: String, rows: [LedgerAccountDetailRow])] {
+        var days: [(date: String, rows: [LedgerAccountDetailRow])] = []
+        for row in rows {
+            if days.last?.date == row.date { days[days.count - 1].rows.append(row) }
+            else { days.append((row.date, [row])) }
+        }
+        return days
     }
 
     private func resetHistory() {
@@ -1273,11 +1285,11 @@ struct AccountDetailView: View {
 }
 
 /// The account detail's bar when pushed; none beside 账户's list, whose bar
-/// already carries the period and the page's actions.
+/// already carries the period and the page's actions. 校对 sits in the
+/// balance card either way, so the bar holds only the period and sync.
 private struct AccountDetailChrome: ViewModifier {
     let embedded: Bool
     let title: String
-    let onReconcile: () -> Void
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -1285,12 +1297,7 @@ private struct AccountDetailChrome: ViewModifier {
             content
         } else {
             content.terminalPageChrome(title, compactTitle: String(localized: "账户详情"), isRoot: false,
-                                       showsTimeRange: true, actions: AnyView(
-                Button(action: onReconcile) {
-                    Image(systemName: "checkmark.seal").font(.system(size: 16))
-                        .foregroundStyle(BalancedPalette.ink).frame(width: 44, height: 44)
-                }.accessibilityLabel("校对余额")
-            ))
+                                       showsTimeRange: true)
         }
     }
 }
@@ -1309,6 +1316,7 @@ private struct AccountDetailRequestKey: Hashable {
 }
 
 private struct AccountDetailHero: View {
+    @EnvironmentObject private var session: LedgerSession
     let detail: LedgerAccountDetail
     let range: LedgerDateRange
     var onReconcile: (() -> Void)? = nil
@@ -1325,118 +1333,140 @@ private struct AccountDetailHero: View {
         detail.periodChange ?? (closingBalance - openingBalance)
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: LedgerSpacing.lg) {
-            HStack(alignment: .top, spacing: LedgerSpacing.md) {
-                Image(systemName: AccountGroupSymbol.symbol(for: detail.group))
-                    .font(.system(.headline, design: .default, weight: .semibold))
-                    .foregroundStyle(BalancedPalette.ink)
-                    .frame(width: 46, height: 46)
-                    .background(BalancedPalette.sunken)
-                    .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
+    private var isLiability: Bool { detail.account.hasPrefix("Liabilities:") }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: LedgerSpacing.sm) {
-                        Text(AccountGroupSymbol.title(for: detail.group))
-                        Text("·")
-                        Text(detail.currency)
-                    }
-                    .font(.system(.caption2, design: .default, weight: .medium))
-                    .foregroundStyle(BalancedPalette.secondary)
+    /// Alias (when it differs from the label), group and currency.
+    private var subtitle: String {
+        var parts: [String] = []
+        if let alias = detail.alias, alias != detail.label { parts.append(alias) }
+        parts.append(AccountGroupSymbol.title(for: detail.group))
+        parts.append(detail.currency)
+        return parts.joined(separator: " · ")
+    }
+
+    private var changeColor: Color {
+        periodChange > 0 ? BalancedPalette.income : periodChange < 0 ? BalancedPalette.expense : BalancedPalette.secondary
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: LedgerSpacing.md) {
+                Image(systemName: AccountGroupSymbol.symbol(for: detail.group))
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(BalancedPalette.ink)
+                    .frame(width: 40, height: 40)
+                    .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(detail.label)
+                        .balancedFont(size: 17, weight: .semibold)
+                        .foregroundStyle(BalancedPalette.ink)
+                        .lineLimit(2)
+                    Text(subtitle)
+                        .balancedFont(size: 12.5)
+                        .foregroundStyle(BalancedPalette.meta)
+                        .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if !detail.active {
                     Text("已关闭")
-                        .font(.system(.caption2, design: .default, weight: .semibold))
+                        .balancedFont(size: 12, weight: .medium)
                         .foregroundStyle(BalancedPalette.secondary)
-                        .padding(.horizontal, 8)
-                        .frame(minHeight: 26)
-                        .background(BalancedPalette.sunken)
-                        .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm))
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 24)
+                        .background(BalancedPalette.page, in: Capsule(style: .continuous))
                 }
             }
 
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(detail.account.hasPrefix("Liabilities:") ? "期末待还" : "期末余额")
-                        .font(.system(.caption2, design: .default, weight: .semibold))
-                        .foregroundStyle(BalancedPalette.secondary)
+            Text(isLiability ? "期末待还" : "期末余额")
+                .balancedFont(size: 12.5, weight: .medium)
+                .foregroundStyle(BalancedPalette.meta)
+                .padding(.top, 24)
+            BalancedKeyTotalText.value(
+                minorUnits: closingBalance,
+                currency: detail.currency,
+                color: isLiability ? BalancedPalette.expense : BalancedPalette.ink,
+                amountsVisible: session.amountsVisible,
+                size: 34,
+                currencyScale: 0.55
+            )
+            .tracking(-0.8)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.top, 2)
+            .accessibilityLabel(session.amountsVisible
+                ? MoneyText.format(minorUnits: closingBalance, currency: detail.currency)
+                : String(localized: "金额已隐藏"))
+
+            HStack(spacing: LedgerSpacing.sm) {
+                HStack(spacing: 3) {
+                    Image(systemName: periodChange > 0 ? "arrow.up.right" : periodChange < 0 ? "arrow.down.right" : "equal")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(changeColor)
+                        .accessibilityHidden(true)
                     AmountLabel(
-                        minorUnits: closingBalance,
+                        minorUnits: abs(periodChange),
                         currency: detail.currency,
-                        font: BalancedWeight.medium.font(size: 21, relativeTo: .title2),
-                        color: detail.account.hasPrefix("Liabilities:")
-                            ? BalancedPalette.expense
-                            : BalancedPalette.ink
+                        prefix: periodChange > 0 ? "+" : periodChange < 0 ? "−" : "",
+                        font: BalancedWeight.medium.font(size: 12.5, relativeTo: .caption),
+                        color: changeColor
                     )
-                    .tracking(-0.75)
                     .lineLimit(1)
                 }
+                .padding(.horizontal, 9)
+                .frame(minHeight: 24)
+                .background(changeColor.opacity(0.12), in: Capsule(style: .continuous))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text("期间变化"))
 
-                if let onReconcile {
-                    Spacer()
-                    Button(action: onReconcile) {
-                        Text("校对")
-                            .balancedFont(size: 13)
-                            .foregroundStyle(BalancedPalette.secondary)
-                            .padding(.bottom, 1)
-                            .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-                            .frame(minHeight: 44)
-                    }
-                    .accessibilityLabel("校对余额")
-                }
-            }
-
-            HStack(spacing: LedgerSpacing.xl) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("期初余额")
-                        .font(.system(.caption2, design: .default, weight: .semibold))
-                        .foregroundStyle(BalancedPalette.secondary)
+                HStack(spacing: 4) {
+                    Text("期初")
+                        .balancedFont(size: 12.5)
+                        .foregroundStyle(BalancedPalette.meta)
                     AmountLabel(
                         minorUnits: openingBalance,
                         currency: detail.currency,
-                        font: BalancedWeight.text.font(size: 12, relativeTo: .caption),
+                        font: BalancedWeight.text.font(size: 12.5, relativeTo: .caption),
                         color: BalancedPalette.secondary
                     )
                     .lineLimit(1)
                 }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("期间变化")
-                        .font(.system(.caption2, design: .default, weight: .semibold))
-                        .foregroundStyle(BalancedPalette.secondary)
-                    AmountLabel(
-                        minorUnits: periodChange,
-                        currency: detail.currency,
-                        prefix: periodChange > 0 ? "+" : "",
-                        font: BalancedWeight.text.font(size: 12, relativeTo: .caption),
-                        color: periodChange >= 0 ? BalancedPalette.income : BalancedPalette.expense
-                    )
-                    .lineLimit(1)
-                }
-
-                Spacer(minLength: 0)
+                .accessibilityElement(children: .combine)
             }
+            .padding(.top, 10)
 
-            VStack(alignment: .leading, spacing: 3) {
-                if let alias = detail.alias, alias != detail.label {
-                    Text(alias)
-                        .font(.system(.caption2, design: .default, weight: .medium))
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Text(detail.label).terminalFont(size: 14, weight: .semibold)
+            BalancedPalette.rule.frame(height: 1).padding(.top, 18)
+
+            HStack(alignment: .center, spacing: LedgerSpacing.md) {
                 Text(detail.account)
-                    .font(.system(.caption2, design: .default, weight: .medium).monospaced())
-                    .foregroundStyle(BalancedPalette.secondary)
+                    .balancedMono(size: 11.5)
+                    .foregroundStyle(BalancedPalette.meta)
+                    .lineLimit(2)
                     .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let onReconcile {
+                    Button(action: onReconcile) {
+                        Label("校对", systemImage: "checkmark.seal")
+                            .balancedFont(size: 13, weight: .medium)
+                            .foregroundStyle(BalancedPalette.ink)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 32)
+                            .background(BalancedPalette.page, in: Capsule(style: .continuous))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .accessibilityLabel("校对余额")
+                }
             }
+            .padding(.top, 6)
         }
-        .padding(LedgerSpacing.lg)
-        .background(BalancedPalette.sunken)
-        .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 8)
+        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 
@@ -1456,142 +1486,126 @@ private struct AccountBalanceTrendPanel: View {
         LedgerChartAxis(labels: points.map(\.date), referenceLabel: points.first?.date)
     }
 
-    private var periodChange: Int? {
-        detail.periodChange ?? points.first.flatMap { first in
-            points.last.map { $0.balance - first.balance }
-        }
+    /// The value scale: the balances' own range with a little air, so a
+    /// large balance that barely moves still reads as a line, not a block.
+    private var yDomain: ClosedRange<Double> {
+        let values = points.map { Double($0.balance) }
+        guard let low = values.min(), let high = values.max() else { return 0...1 }
+        let span = max(high - low, max(abs(high) / 50, 100))
+        return (low - span * 0.18)...(high + span * 0.12)
     }
 
     var body: some View {
-        LedgerPanel {
-            VStack(alignment: .leading, spacing: LedgerSpacing.md) {
-                HStack(alignment: .firstTextBaseline, spacing: LedgerSpacing.md) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("余额趋势")
-                            .font(.system(.body, design: .default, weight: .semibold))
-                            .tracking(-0.15)
-                            .foregroundStyle(BalancedPalette.ink)
-                        Text("所选期间 · 原币余额").terminalFont(size: 11).foregroundStyle(BalancedPalette.secondary)
-                    }
-                    Spacer()
-                    if let periodChange {
-                        VStack(alignment: .trailing, spacing: 3) {
-                            Text("期间变化")
-                                .font(.system(.caption2, design: .default, weight: .semibold))
-                                .foregroundStyle(BalancedPalette.secondary)
-                            AmountLabel(
-                                minorUnits: periodChange,
-                                currency: detail.currency,
-                                prefix: periodChange > 0 ? "+" : "",
-                                font: BalancedWeight.medium.font(size: 11.5, relativeTo: .caption2),
-                                color: periodChange >= 0 ? BalancedPalette.income : BalancedPalette.expense
-                            )
-                            .lineLimit(1)
-                        }
-                    }
-                }
-
-                if points.isEmpty {
-                    trendEmptyState
-                } else if session.amountsVisible {
-                    trendChart
-                } else {
-                    hiddenTrendState
-                }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: LedgerSpacing.md) {
+                Text("余额趋势")
+                    .balancedFont(size: 15, weight: .semibold)
+                    .foregroundStyle(BalancedPalette.ink)
+                Spacer(minLength: 0)
+                headerReading
             }
-            .padding(LedgerSpacing.lg)
+            .frame(minHeight: 22)
+
+            if points.isEmpty {
+                trendEmptyState
+            } else if session.amountsVisible {
+                trendChart
+            } else {
+                hiddenTrendState
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
+        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    /// The touched day's balance while the chart is held, else the span drawn.
+    @ViewBuilder
+    private var headerReading: some View {
+        if session.amountsVisible, let selectedIndex, points.indices.contains(selectedIndex) {
+            let point = points[selectedIndex]
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(point.date.replacingOccurrences(of: "-", with: "/"))
+                    .balancedFont(size: 12.5)
+                    .monospacedDigit()
+                    .foregroundStyle(BalancedPalette.meta)
+                AmountLabel(
+                    minorUnits: point.balance,
+                    currency: detail.currency,
+                    font: BalancedWeight.medium.font(size: 13, relativeTo: .footnote),
+                    color: BalancedPalette.ink
+                )
+                .lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("account-balance-chart-selection")
+        } else {
+            Text(rangeLabel)
+                .balancedFont(size: 12.5)
+                .monospacedDigit()
+                .foregroundStyle(BalancedPalette.meta)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
     }
 
     private var trendChart: some View {
-        ZStack(alignment: .topTrailing) {
-            Chart {
-                ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                    let x = axis.position(at: index)
-                    AreaMark(
-                        x: .value("日期", x),
-                        y: .value("余额", point.balance)
-                    )
-                    .foregroundStyle(BalancedPalette.chartAccent.opacity(0.10))
-                    .interpolationMethod(.stepEnd)
+        let domain = yDomain
+        return Chart {
+            ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
+                let x = axis.position(at: index)
+                AreaMark(
+                    x: .value("日期", x),
+                    yStart: .value("基线", domain.lowerBound),
+                    yEnd: .value("余额", Double(point.balance))
+                )
+                .foregroundStyle(LinearGradient(
+                    colors: [BalancedPalette.chartAccent.opacity(0.14), BalancedPalette.chartAccent.opacity(0)],
+                    startPoint: .top, endPoint: .bottom))
+                .interpolationMethod(.stepEnd)
 
-                    LineMark(
-                        x: .value("日期", x),
-                        y: .value("余额", point.balance)
-                    )
-                    .foregroundStyle(BalancedPalette.chartAccent)
-                    .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-                    .interpolationMethod(.stepEnd)
-
-                    if points.count <= 12 {
-                        PointMark(
-                            x: .value("日期", x),
-                            y: .value("余额", point.balance)
-                        )
-                        .foregroundStyle(BalancedPalette.chartAccent)
-                        .symbolSize(18)
-                    }
-                }
-
-                if let selectedIndex, points.indices.contains(selectedIndex) {
-                    let point = points[selectedIndex]
-                    let x = axis.position(at: selectedIndex)
-                    RuleMark(x: .value("选中日期", x))
-                        .foregroundStyle(BalancedPalette.ruleStrong)
-                    PointMark(x: .value("选中日期", x), y: .value("选中余额", point.balance))
-                        .foregroundStyle(BalancedPalette.chartAccent)
-                        .symbolSize(52)
-                }
+                LineMark(
+                    x: .value("日期", x),
+                    y: .value("余额", Double(point.balance))
+                )
+                .foregroundStyle(BalancedPalette.chartAccent)
+                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .interpolationMethod(.stepEnd)
             }
-            .chartXScale(domain: axis.domain)
-            .chartXAxis {
-                AxisMarks(position: .bottom, values: axis.tickPositions(maxCount: 5)) { value in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                        .foregroundStyle(BalancedPalette.rule)
-                    AxisTick().foregroundStyle(BalancedPalette.ruleStrong)
-                    AxisValueLabel(collisionResolution: .disabled) {
-                        if let position = value.as(Double.self) {
-                            Text(axis.shortLabel(nearestTo: position))
-                                .font(.system(.caption2, design: .default, weight: .medium).monospacedDigit())
-                                .foregroundStyle(BalancedPalette.secondary)
-                        }
-                    }
-                }
-            }
-            .chartYAxis(.hidden)
-            .chartOverlay { proxy in selectionOverlay(proxy: proxy) }
-            .ledgerChartReveal("balance-trend")
-            .privacySensitive()
-            .accessibilityLabel("账户余额趋势图，可点按或拖动查看数据")
-            .accessibilityValue(axis.usesTimeScale ? "真实时间轴" : "有序分类轴")
-            .accessibilityIdentifier("account-balance-trend-chart")
 
             if let selectedIndex, points.indices.contains(selectedIndex) {
                 let point = points[selectedIndex]
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(point.date)
-                        .font(.system(.caption2, design: .default, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(BalancedPalette.secondary)
-                    AmountLabel(
-                        minorUnits: point.balance,
-                        currency: detail.currency,
-                        font: BalancedWeight.medium.font(size: 11.5, relativeTo: .caption2),
-                        color: BalancedPalette.ink
-                    )
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(BalancedPalette.sunken.opacity(0.96))
-                .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.xs, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: LedgerRadius.xs, style: .continuous)
-                        .stroke(BalancedPalette.rule, lineWidth: 1)
-                }
-                .allowsHitTesting(false)
-                .accessibilityIdentifier("account-balance-chart-selection")
+                let x = axis.position(at: selectedIndex)
+                RuleMark(x: .value("选中日期", x))
+                    .foregroundStyle(BalancedPalette.ruleStrong)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                PointMark(x: .value("选中日期", x), y: .value("选中余额", Double(point.balance)))
+                    .foregroundStyle(BalancedPalette.chartAccent)
+                    .symbolSize(48)
             }
         }
-        .frame(height: 210)
+        .chartXScale(domain: axis.domain)
+        .chartYScale(domain: domain)
+        .chartXAxis {
+            AxisMarks(position: .bottom, values: axis.tickPositions(maxCount: 5)) { value in
+                AxisValueLabel(collisionResolution: .disabled) {
+                    if let position = value.as(Double.self) {
+                        Text(axis.shortLabel(nearestTo: position))
+                            .balancedFont(size: 11)
+                            .monospacedDigit()
+                            .foregroundStyle(BalancedPalette.meta)
+                    }
+                }
+            }
+        }
+        .chartYAxis(.hidden)
+        .chartOverlay { proxy in selectionOverlay(proxy: proxy) }
+        .ledgerChartReveal("balance-trend")
+        .privacySensitive()
+        .accessibilityLabel("账户余额趋势图，可点按或拖动查看数据")
+        .accessibilityValue(axis.usesTimeScale ? "真实时间轴" : "有序分类轴")
+        .accessibilityIdentifier("account-balance-trend-chart")
+        .frame(height: 170)
     }
 
     private var trendEmptyState: some View {
@@ -1618,8 +1632,11 @@ private struct AccountBalanceTrendPanel: View {
         .frame(maxWidth: .infinity, minHeight: 160, alignment: .center)
     }
 
+    /// The dates the line covers, which for a local ledger may run past the period.
     private var rangeLabel: String {
-        String(localized: "\(range.start.replacingOccurrences(of: "-", with: "/")) 至 \(range.end.replacingOccurrences(of: "-", with: "/"))")
+        let start = (points.first?.date ?? range.start).replacingOccurrences(of: "-", with: "/")
+        let end = (points.last?.date ?? range.end).replacingOccurrences(of: "-", with: "/")
+        return start == end ? start : "\(start) – \(end)"
     }
 
     private func selectionOverlay(proxy: ChartProxy) -> some View {
@@ -1643,6 +1660,7 @@ private struct AccountBalanceTrendPanel: View {
 }
 
 private struct AccountHistoryRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let row: LedgerAccountDetailRow
     let currency: String
     let accountLabels: [String: String]
@@ -1654,48 +1672,79 @@ private struct AccountHistoryRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: LedgerSpacing.md) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: LedgerSpacing.md))
+        layout {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(.subheadline, design: .default, weight: .semibold))
+                    .balancedFont(size: 15.5, weight: .text)
                     .foregroundStyle(BalancedPalette.ink)
-                    .lineLimit(1)
-                HStack(spacing: LedgerSpacing.sm) {
-                    Text(row.date)
-                        .font(.system(.caption2, design: .default, weight: .medium).monospacedDigit())
-                    TransactionContextLine(transaction: row.transaction, accountLabels: accountLabels)
-                }
-                .font(.system(.caption2, design: .default))
-                .foregroundStyle(BalancedPalette.secondary)
+                    .lineLimit(2)
+                TransactionContextLine(transaction: row.transaction, accountLabels: accountLabels)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            VStack(alignment: .trailing, spacing: 3) {
+            // As in 流水: only money in takes colour, money out keeps ink and a minus.
+            VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
                 AmountLabel(
-                    minorUnits: row.change,
+                    minorUnits: abs(row.change),
                     currency: currency,
-                    prefix: row.change > 0 ? "+" : "",
-                    font: BalancedWeight.medium.font(size: 13, relativeTo: .footnote),
-                    color: row.change >= 0 ? BalancedPalette.income : BalancedPalette.expense
+                    prefix: row.change > 0 ? "+" : row.change < 0 ? "−" : "",
+                    font: BalancedWeight.medium.font(size: 15.5, relativeTo: .body),
+                    color: row.change > 0 ? BalancedPalette.income : BalancedPalette.ink
                 )
                 .lineLimit(1)
-                AmountLabel(
-                    minorUnits: row.balance,
-                    currency: currency,
-                    font: BalancedWeight.text.font(size: 11.5, relativeTo: .caption2),
-                    color: BalancedPalette.secondary
-                )
-                .lineLimit(1)
+                HStack(spacing: 3) {
+                    Text("余额")
+                        .balancedFont(size: 12)
+                        .foregroundStyle(BalancedPalette.meta)
+                    AmountLabel(
+                        minorUnits: row.balance,
+                        currency: currency,
+                        font: BalancedWeight.text.font(size: 12, relativeTo: .caption),
+                        color: BalancedPalette.meta
+                    )
+                    .lineLimit(1)
+                }
             }
-
-            Image(systemName: "chevron.right")
-                .font(.system(.caption2, design: .default, weight: .semibold))
-                .foregroundStyle(BalancedPalette.secondary)
         }
-        .padding(.horizontal, LedgerSpacing.lg)
-        .padding(.vertical, LedgerLayout.transactionVerticalInset)
+        .padding(.vertical, 11)
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A day in the account's history: date and weekday, then a rule to the edge,
+/// as 流水's day headings read.
+private struct AccountHistoryDayHeader: View {
+    let date: String
+
+    private var parts: (date: String, weekday: String) {
+        guard let day = LedgerDateRange.parse(date) else { return (date, "") }
+        let components = LedgerDateRange.calendar.dateComponents([.year, .month, .day, .weekday], from: day)
+        guard let year = components.year, let month = components.month, let dayNumber = components.day,
+              let weekday = components.weekday else { return (date, "") }
+        let thisYear = LedgerDateRange.calendar.component(.year, from: Date())
+        let label = year == thisYear
+            ? String(format: "%02d/%02d", month, dayNumber)
+            : String(format: "%d/%02d/%02d", year, month, dayNumber)
+        return (label, LedgerDateLabel.weekday(number: weekday))
+    }
+
+    var body: some View {
+        let parts = parts
+        HStack(alignment: .center, spacing: 10) {
+            (Text(parts.date).font(BalancedWeight.semibold.font(size: 12.5, relativeTo: .caption)).foregroundColor(BalancedPalette.secondary)
+             + Text(" " + parts.weekday).font(BalancedWeight.regular.font(size: 12.5, relativeTo: .caption)).foregroundColor(BalancedPalette.meta))
+                .monospacedDigit()
+            BalancedPalette.rule.frame(height: 1)
+        }
+        .frame(minHeight: 20)
+        .padding(.top, 12)
+        .padding(.bottom, 2)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
