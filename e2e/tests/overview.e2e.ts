@@ -100,6 +100,10 @@ test('native tabs scroll and search navigation', async ({ app, screen }) => {
   await expect(date(screen)).toBeHidden();
   await tapTab(screen, '搜索');
   await expect(searchField(screen)).toBeVisible();
+  // From iOS 27 the search tab is the bar's prominent tab: choosing it
+  // brings up the floating search field in place of the tab row.
+  await tapTab(screen, '概览');
+  await expect(date(screen)).toBeVisible();
   await expect(screen.getByRole('tablist').getByRole('tab')).toHaveCount(5);
 });
 
