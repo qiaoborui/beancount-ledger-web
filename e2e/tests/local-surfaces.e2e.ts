@@ -4,7 +4,7 @@ import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { createEmptyLedger, openLocal, relaunch } from './local.ts';
-import { dismissOpenInAlert, backButton, scrollClearOfTabBar, tabBar, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+import { dismissOpenInAlert, backButton, scrollClearOfTabBar, tabBar, swipeUntilVisible, tabLocator, tapTab, tapUntil } from './support.ts';
 
 // An alert an earlier test left up would block this file's launches.
 test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
@@ -50,8 +50,11 @@ test('local-only overview hides sync, a configured one opens its details', async
   await openSettings(screen);
   const storage = screen.getByRole('button', '存储与同步').or(screen.getByTestId('local-storage-settings')).first();
   await swipeUntilVisible(screen, storage, 'up', 5);
-  await storage.tap();
+  // A long swipe can carry the row under the navigation bar, where a tap
+  // lands on the bar; bring it into the open first.
+  await scrollClearOfTabBar(screen, storage);
   const repository = screen.getByTestId('local-git-url');
+  await tapUntil(storage, () => repository.isVisible());
   await expect(repository).toBeVisible();
   await repository.fill('https://example.invalid/ledger.git');
   await repository.press('Enter');
@@ -141,17 +144,18 @@ test('local settings and imports expose device features', async ({ device, scree
   await expect(screen.getByText('服务器', { exact: true })).toHaveCount(0);
   await expect(screen.getByTestId('settings-widget-background-refresh')).toHaveCount(0);
 
-  await storage.tap();
+  const gitURL = screen.getByTestId('local-git-url');
+  await scrollClearOfTabBar(screen, storage);
+  await tapUntil(storage, () => gitURL.isVisible());
   await expect(screen.getByText('存储与同步').first()).toBeVisible();
   // The combined row label uses the locale's list separator, so match the value.
   await expect(screen.getByText(/^状态.*已保存到本机/).first()).toBeVisible();
-  await expect(screen.getByTestId('local-git-url')).toBeVisible();
+  await expect(gitURL).toBeVisible();
   await expect(screen.getByTestId('local-git-branch')).toBeVisible();
   await expect(screen.getByTestId('local-git-save')).toBeDisabled();
   await expect(screen.getByTestId('local-git-sync')).toHaveCount(0);
   // Isolated fixture sessions keep networking disabled: this exercises the
   // persisted automatic-sync control without reaching a remote repository.
-  const gitURL = screen.getByTestId('local-git-url');
   await gitURL.fill('https://example.invalid/auto-sync-fixture.git');
   await gitURL.press('Enter');
   const saveGit = screen.getByTestId('local-git-save');
@@ -168,8 +172,10 @@ test('local settings and imports expose device features', async ({ device, scree
 
   const files = screen.getByTestId('settings-local-files');
   await swipeUntilVisible(screen, files, 'up');
-  await files.tap();
-  await expect(screen.getByRole('button', 'main.bean')).toBeVisible();
+  const mainBean = screen.getByRole('button', 'main.bean');
+  await scrollClearOfTabBar(screen, files);
+  await tapUntil(files, () => mainBean.isVisible());
+  await expect(mainBean).toBeVisible();
   await expect(screen.getByRole('button', '准备导出账本')).toBeVisible();
   await screen.getByRole('button', 'main.bean').tap();
   await expect(screen.getByTestId('local-ledger-file-editor')).toBeVisible();

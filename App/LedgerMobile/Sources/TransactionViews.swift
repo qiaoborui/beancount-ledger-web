@@ -565,8 +565,8 @@ struct TransactionsView: View {
     @State private var preparingLegacyShare = false
     @State private var fileExport: LocalTransactionShareExport?
     @State private var fileExportOwner: LocalTransactionShareExport?
-    /// The page's width, which decides between the list and the table.
-    @State private var pageWidth: CGFloat = 0
+    /// Whether the page is wide enough for the table (`tableMinimumWidth`).
+    @State private var pageFitsTable = false
     @State private var tableSelection: Set<LedgerTransaction.ID> = []
     @State private var tableSortOrder = [KeyPathComparator(\TransactionTableRow.date, order: .reverse)]
     @State private var tableEditMode: EditMode = .inactive
@@ -583,7 +583,7 @@ struct TransactionsView: View {
     private var usesTable: Bool {
         UIDevice.current.userInterfaceIdiom != .phone
             && horizontalSizeClass == .regular
-            && pageWidth >= Self.tableMinimumWidth
+            && pageFitsTable
     }
 
     private struct WindowRequestKey: Equatable {
@@ -1630,7 +1630,13 @@ struct TransactionsView: View {
                     )
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+            // Measured by a background view rather than on this chain: an
+            // `onGeometryChange` wrapping the sheets' presenter rebuilt the
+            // open tag sheet when a write began, which lost what was typed.
+            .background {
+                Color.clear
+                    .onGeometryChange(for: Bool.self) { $0.size.width >= Self.tableMinimumWidth } action: { pageFitsTable = $0 }
+            }
             .onChange(of: usesTable) { _, table in
                 // Each layout has its own selection; switching drops the other's.
                 if table { endSelection() } else { tableSelection.removeAll(); tableEditMode = .inactive }

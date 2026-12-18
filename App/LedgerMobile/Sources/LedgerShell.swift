@@ -388,7 +388,11 @@ final class LedgerSystemTabsController: UITabBarController, UITabBarControllerDe
             self.values = values
             pages = pages.filter { values.contains($0.key) }
             if #available(iOS 18.0, *) {
-                tabs = values.map(tab(for:))
+                // A destination that stays in the bar keeps its UITab: its view
+                // controller is already that tab's, and UIKit refuses a
+                // controller shared between two tabs while setTabs runs.
+                let existing = Dictionary(tabs.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
+                tabs = values.map { value in existing[value.rawValue] ?? tab(for: value) }
                 // iOS 26 sets a search tab apart by itself; from iOS 27 only
                 // the prominent tab is.
                 if #available(iOS 27.0, *) { prominentTabIdentifier = LedgerDestination.search.rawValue }
