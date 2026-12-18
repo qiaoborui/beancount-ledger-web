@@ -93,9 +93,16 @@ async function startRelay(script: Reply[]) {
 /** The sample ledger, where the stand-in model's change lands on real accounts. */
 async function openSample(screen: import('e2e').Screen) {
   const sample = screen.getByTestId('local-ledger-open-sample');
+  const overview = screen.getByText('财务概览');
   await swipeUntilVisible(screen, sample, 'up', 6);
-  await sample.tap();
-  await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 40_000 });
+  // A tap can land while the launch cover is still lifting; tap again until
+  // the sample ledger opens.
+  for (let i = 0; i < 3; i++) {
+    await sample.tap();
+    if (await expect(overview).toBeVisible({ timeout: i === 2 ? 40_000 : 5_000 }).then(() => true, () => false)) return;
+    if (!(await sample.isVisible())) break;
+  }
+  await expect(overview).toBeVisible({ timeout: 40_000 });
 }
 
 async function ask(screen: import('e2e').Screen, question: string) {

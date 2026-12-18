@@ -551,9 +551,13 @@ private struct MainTabView: View {
                     .compactSelection(in: directDestinations)
             },
             set: { destination in
+                // A route to a page that is not a tab (an external link, say)
+                // selects 更多; keep that page rather than overwriting it with
+                // the 更多 root before MoreView has restored its route.
+                let current = LedgerDestination.stored(session.primaryDestinationID)
                 let overflow = moreDestination.flatMap {
                     $0.isCompactOverflow(in: directDestinations) ? $0 : nil
-                }
+                } ?? (current.isCompactOverflow(in: directDestinations) ? current : nil)
                 session.primaryDestinationID = destination == .settings
                     ? (overflow ?? .settings).rawValue
                     : destination.rawValue

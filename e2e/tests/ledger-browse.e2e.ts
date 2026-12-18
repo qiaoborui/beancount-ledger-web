@@ -128,7 +128,8 @@ test('search keeps its query across tabs and detail navigation', async ({ app, s
   await expect(search).toBeVisible({ timeout: 3_000 });
   await search.fill('不存在的交易');
   await expect(screen.getByText(/不存在的交易/).first()).toBeVisible({ timeout: 3_000 });
-  await search.clear();
+  await screen.getByRole('button', '清除文本').tap();
+  await expect(search).toHaveValue('');
   await search.fill('城市');
   await search.press('Enter');
   const row = screen.getByTestId('transaction-row-88').first();
@@ -265,8 +266,9 @@ test('read-only navigation and responsive surfaces', async ({ app, device, scree
   await scrollClearOfTabBar(screen, longAccount);
   await longAccount.tap();
   await expect(screen.getByText(/期末余额/).first()).toBeVisible({ timeout: 3_000 });
-  await expect(screen.getByText(longName)).toHaveCount(1);
-  await expect(screen.getByText('期初余额').first()).toBeAttached();
+  // The name heads the balance card and titles the navigation bar.
+  await expect(screen.getByText(longName).first()).toBeVisible();
+  await expect(screen.getByText('期初').first()).toBeAttached();
   await expect(screen.getByText('期间变化').first()).toBeAttached();
   await expect(rangeButton(screen).first()).toBeAttached();
   const trend = screen.getByTestId('account-balance-trend-chart').first();
