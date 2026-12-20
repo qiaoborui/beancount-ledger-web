@@ -78,7 +78,7 @@ struct SettingsView: View {
                         set: { enabled in Task { await session.setLocalPrivacyProtectionEnabled(enabled) } }
                     )) {
                         // "设备密码" is Chinese, so it takes no space; "Face ID 保护" keeps one.
-                        SettingsRowLabel(icon: session.biometricKind == .unavailable ? "lock.shield" : "faceid", title: session.biometricKind == .unavailable ? String(localized: "设备密码保护") : String(localized: "\(session.biometricTitle) 保护"), detail: String(localized: "打开账本时验证身份"))
+                        SettingsRowLabel(icon: session.unlockKind == .unavailable ? "lock.shield" : "faceid", title: session.unlockKind == .unavailable ? String(localized: "设备密码保护") : String(localized: "\(session.biometricTitle) 保护"), detail: String(localized: "打开账本时验证身份"))
                     }
                     .disabled(session.isBiometricSettingBusy || session.isAuthenticationBusy)
                     .accessibilityIdentifier("settings-local-authentication")

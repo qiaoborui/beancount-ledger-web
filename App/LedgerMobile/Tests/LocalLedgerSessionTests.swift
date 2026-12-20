@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 import Combine
+import LocalAuthentication
 @testable import LedgerMobile
 
 enum SyntheticBootstrapPage {
@@ -484,6 +485,44 @@ final class LocalLedgerSessionTests: XCTestCase {
         await session.openLocalLedger(original)
         XCTAssertFalse(session.localPrivacyProtectionEnabled)
         XCTAssertEqual(fixture.authenticator.calls, calls + 1)
+    }
+
+    func testLocalLedgerNeverFallsBackToTheDevicePasscode() {
+        for kind in [LedgerBiometricKind.faceID, .touchID, .opticID] {
+            XCTAssertEqual(SystemLocalLedgerAuthenticator.policy(for: kind), .deviceOwnerAuthenticationWithBiometrics)
+        }
+        XCTAssertEqual(SystemLocalLedgerAuthenticator.policy(for: .unavailable), .deviceOwnerAuthentication,
+                       "a device without biometric hardware has only its password")
+
+        func mapped(_ code: LAError.Code, _ policy: LAPolicy = .deviceOwnerAuthenticationWithBiometrics)
+            -> LocalLedgerAuthenticationError? {
+            LocalLedgerAuthenticationError.from(LAError(code), policy: policy) as? LocalLedgerAuthenticationError
+        }
+        XCTAssertEqual(mapped(.authenticationFailed), .notRecognized)
+        XCTAssertEqual(mapped(.biometryLockout), .biometricsLockedOut)
+        XCTAssertEqual(mapped(.biometryNotAvailable), .biometricsUnavailable)
+        XCTAssertEqual(mapped(.biometryNotEnrolled), .biometricsUnavailable)
+        XCTAssertEqual(mapped(.passcodeNotSet), .biometricsUnavailable)
+        XCTAssertEqual(mapped(.passcodeNotSet, .deviceOwnerAuthentication), .devicePasscodeRequired)
+        XCTAssertEqual(mapped(.userCancel), .cancelled)
+    }
+
+    func testFailedUnlocksHaveNoLimit() async throws {
+        let fixture = try await openedResumeFixture()
+        let session = fixture.session, authenticator = fixture.authenticator
+        defer { session.chooseLedger() }
+        await session.lock()
+        authenticator.rejects = true
+        let calls = authenticator.calls
+        for attempt in 1...12 {
+            await session.unlockLocalLedger()
+            XCTAssertEqual(authenticator.calls, calls + attempt)
+            XCTAssertEqual(session.phase, .locked(authenticated: true))
+            XCTAssertTrue(session.canUseBiometricUnlock)
+        }
+        authenticator.rejects = false
+        await session.unlockLocalLedger()
+        XCTAssertEqual(session.phase, .ready)
     }
 
     func testPrivacySettingAuthenticationCannotCompleteAfterLedgerSwitch() async throws {

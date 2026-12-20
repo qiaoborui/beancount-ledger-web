@@ -220,8 +220,8 @@ Repository results retain the current `LedgerModels` data shapes while the
 migration is active. This lets existing native screens move to local data
 without a second presentation model.
 
-Local mode uses device-owner authentication (biometrics with device passcode
-fallback), privacy shielding, and per-ledger lock intervals. Authentication and
+Local mode uses biometric authentication (no device passcode fallback; only a
+device without biometric hardware uses its password), privacy shielding, and per-ledger lock intervals. Authentication and
 import completion recheck the session identity and foreground state before
 activation. Preferences use a private `ledger-local://<UUID>` identity; that
 identity is never sent to URLSession. Widget network credentials are suspended
