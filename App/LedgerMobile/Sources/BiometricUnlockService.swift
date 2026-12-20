@@ -59,6 +59,19 @@ final class SystemBiometricCredentialStore: BiometricCredentialStore {
         guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
             return .unavailable
         }
+        return Self.kind(of: context)
+    }
+
+    /// The device's biometrics even while they can't be used: locked out after
+    /// failed attempts, not set up, or not allowed for this app.
+    static var hardwareKind: LedgerBiometricKind {
+        let context = LAContext()
+        // `biometryType` is only set once a policy has been checked.
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        return kind(of: context)
+    }
+
+    private static func kind(of context: LAContext) -> LedgerBiometricKind {
         switch context.biometryType {
         case .faceID: return .faceID
         case .touchID: return .touchID

@@ -264,6 +264,19 @@ if not best:
 print(best[1])
 ')"
 echo "Simulator: $simulator"
+# A system alert (a permission or deep-link prompt) an earlier run left open
+# stays on screen across installs and makes the app under test inactive, so
+# tests that expect an active host app (the shell's idle tab prebuild) fail.
+# e2e reboots the simulator itself in e2e/run-ios.sh; every other mode starts
+# from a fresh boot here.
+if [[ "$mode" != e2e ]]; then
+  xcrun simctl shutdown "$simulator" 2>/dev/null || true
+  for _ in $(seq 120); do
+    xcrun simctl list devices | grep -q "$simulator) (Shutdown)" && break
+    sleep 1
+  done
+  xcrun simctl bootstatus "$simulator" -b >/dev/null || { sleep 10; xcrun simctl bootstatus "$simulator" -b >/dev/null; }
+fi
 # Switch off the simulator's background services the app never needs, so the
 # tests share the Mac with less (no-op without simslim; see the script).
 bash "$repo_root/.github/scripts/slim-simulator.sh" "$simulator"

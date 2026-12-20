@@ -8,8 +8,8 @@ The app keeps an independent copy in the application's private container
 and works without a server. The embedded Go engine handles ledger queries and
 staged edits inside the app process. The embedded pure-Rust Beancount runtime
 (rustledger) validates staged changes before an atomic generation switch
-publishes them. Local creation, opening, and unlocking use the device's Face ID,
-Touch ID, or passcode through LocalAuthentication; a device passcode is required.
+publishes them. Local creation, opening, and unlocking use the device's Face ID
+or Touch ID through LocalAuthentication, never its passcode.
 The production composition creates only local repositories. Git is an optional
 `LogicalLocalStorage` provider: local reads and writes finish on device, while an
 explicit synchronization exchanges validated versions with an HTTPS Git remote.
@@ -82,7 +82,7 @@ See [DESIGN.md](DESIGN.md) for the shared navigation, typography, and privacy ru
 - Follow the system light and dark appearance. There is no colour scheme picker.
 - Record a transaction from Shortcuts (「记一笔」) without opening the app, for
   Wallet, message, NFC or Back Tap automations and Siri. Settings → 快捷指令记账
-  opts one on-device ledger in after Face ID or the passcode; the target stays
+  opts one on-device ledger in after Face ID or Touch ID; the target stays
   set when another ledger is opened. Each run is one validated commit flagged
   `!` with `source: "shortcuts"`, so it lands in 待整理 → 待核对. Accounts are
   matched on device from the merchant's history and keywords, falling back to
@@ -125,7 +125,9 @@ See [DESIGN.md](DESIGN.md) for the shared navigation, typography, and privacy ru
   device date displays a refresh prompt.
 - The optional `insights` widget payload carries week, year, and 12-week history
   with its own timestamp, populated from local reports.
-- Unlock through Face ID, Touch ID, or the device passcode. Cold launch requests
+- Unlock through Face ID or Touch ID, with no limit on attempts in the app; the
+  device passcode never opens a ledger. After repeated failures the system pauses
+  biometrics until the device is locked and unlocked. Cold launch requests
   authentication automatically; returning after the lock interval does the same.
   Canceling leaves a manual retry available.
 - Choose an automatic lock interval per ledger: immediately, 1, 5, 15, or 30
@@ -399,7 +401,7 @@ DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
     -only-testing:LedgerMobileUITests
 ```
 
-The app requires iOS 17 or later and a device passcode for local ledger access.
+The app requires iOS 17 or later, with Face ID or Touch ID set up for local ledger access.
 Git synchronization supports HTTPS remotes, an explicit branch, and optional
 username/token credentials. Adding a Git ledger only reads the remote. Later
 synchronization runs automatically when enabled, or immediately from the status
@@ -478,7 +480,7 @@ Release device archive receives ad-hoc signatures that preserve App Group
 entitlements for the installer's discovery step. SideStore supplies the final
 Apple ID signature, provisioning profiles and Keychain groups. Keep both
 extensions when SideStore asks, and renew with the same Apple ID. Local ledger
-access uses Face ID, Touch ID, or the device passcode.
+access uses Face ID or Touch ID.
 
 ### Paid team signing and TestFlight
 

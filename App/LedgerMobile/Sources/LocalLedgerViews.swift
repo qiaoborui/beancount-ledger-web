@@ -280,7 +280,7 @@ struct LocalLedgerSetupView: View {
                     }
                 } header: { TerminalSectionLabel(text: String(localized: "账本信息")).listRowBackground(BalancedPalette.page) }
                 Section {
-                    Text("存储在这台设备 · 设备密码与生物识别保护")
+                    Text("存储在这台设备 · 生物识别保护")
                         .balancedFont(size: 13.5)
                         .foregroundStyle(BalancedPalette.secondary)
                 } footer: {

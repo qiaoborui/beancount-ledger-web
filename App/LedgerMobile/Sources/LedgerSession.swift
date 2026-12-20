@@ -852,14 +852,23 @@ final class LedgerSession: ObservableObject {
         }
     }
 
+    /// What opens the current ledger. A local one asks for the device's
+    /// biometrics even while they are locked out or switched off.
+    var unlockKind: LedgerBiometricKind {
+        let kind = biometricKind
+        return isLocal && kind == .unavailable ? SystemBiometricCredentialStore.hardwareKind : kind
+    }
+
     var biometricTitle: String {
-        if isLocal, biometricKind == .unavailable { return String(localized: "设备密码") }
-        return biometricKind.title
+        let kind = unlockKind
+        if isLocal, kind == .unavailable { return String(localized: "设备密码") }
+        return kind.title
     }
 
     var biometricSystemImage: String {
-        if isLocal, biometricKind == .unavailable { return "lock.shield" }
-        return biometricKind == .touchID ? "touchid" : "faceid"
+        let kind = unlockKind
+        if isLocal, kind == .unavailable { return "lock.shield" }
+        return kind == .touchID ? "touchid" : "faceid"
     }
 
     var hasBiometricUnlock: Bool {
@@ -3725,7 +3734,7 @@ final class LedgerSession: ObservableObject {
             if phase == .ready, !isDemoMode, let repository = localRepository { LedgerAgentCloudSync.shared.attach(repository) }
         }
         if !isActive {
-            // System authentication (Face ID / Touch ID / device passcode) briefly deactivates
+            // System authentication (Face ID / Touch ID) briefly deactivates
             // the scene while the sheet is presented. Skip shielding during that transient
             // inactive period so the privacy cover does not flash in and back out on unlock.
             if localPrivacyCoverEnabled && (privacyCoverArmed || isBackground) && !systemAuthenticationInProgress {

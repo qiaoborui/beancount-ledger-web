@@ -12295,12 +12295,12 @@
         }
       }
     },
-    "存储在这台设备 · 设备密码与生物识别保护" : {
+    "存储在这台设备 · 生物识别保护" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stored on this device · protected by passcode and biometrics"
+            "value" : "Stored on this device \u00b7 Protected by biometrics"
           }
         }
       }
@@ -22636,6 +22636,16 @@
         }
       }
     },
+    "本地账本只能用生物识别解锁。请在系统设置中启用生物识别，并允许本 App 使用。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local ledgers only unlock with biometrics. Set them up in Settings and allow this app to use them."
+          }
+        }
+      }
+    },
     "本地账本操作失败" : {
       "localizations" : {
         "en" : {
@@ -25993,6 +26003,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No text recognized"
+          }
+        }
+      }
+    },
+    "没有识别成功，请重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not recognized. Try again."
           }
         }
       }
@@ -34462,6 +34482,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connect to your server to review and organize your finances anytime."
+          }
+        }
+      }
+    },
+    "连续识别失败，系统已暂停生物识别。请锁定设备，解锁后再回来重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The system paused biometrics after repeated failures. Lock the device, unlock it, then come back and try again."
           }
         }
       }
