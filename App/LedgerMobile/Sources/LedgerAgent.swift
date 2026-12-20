@@ -3050,6 +3050,8 @@ enum LedgerAgentReplyText {
         case code(String)
         case chart(LedgerAgentChart)
         case visual(LedgerAgentVisual)
+        /// A `visual-jsx` block: an interactive visual the app runs.
+        case program(LedgerAgentProgramSource)
         /// A chart or visual still being written, with its title once known.
         case drawing(title: String?)
         /// An artifact: a page saved to keep, shown as a card that opens it.
@@ -3144,6 +3146,8 @@ enum LedgerAgentReplyText {
             fences(text, language: language).enumerated().flatMap { index, code in
                 LedgerAgentVisual.drops(json: code).map { "第 \(index + 1) 个 \(language)：\($0)" }
             }
+        } + fences(text, language: "visual-jsx").enumerated().compactMap { index, code in
+            LedgerAgentProgramEngine.problem(in: code).map { "第 \(index + 1) 个 visual-jsx：\($0)" }
         }
     }
 
@@ -3152,6 +3156,7 @@ enum LedgerAgentReplyText {
         func closed(_ language: String, _ code: String) -> Segment {
             if language == "chart", let chart = LedgerAgentChart(json: code) { return .chart(chart) }
             if language == "visual", let visual = LedgerAgentVisual(json: code, logging: true) { return .visual(visual) }
+            if language == "visual-jsx" { return .program(.init(code: code, complete: true)) }
             if language == "artifact", let artifact = LedgerAgentArtifactSpec(json: code, logging: true) { return .artifact(artifact) }
             if language == "artifact-html", let artifact = LedgerAgentArtifactSpec(html: code) { return .artifact(artifact) }
             return .code(code)
@@ -3171,6 +3176,8 @@ enum LedgerAgentReplyText {
                     return [partial.complete ? .code(code) : .drawing(title: partial.title)]
                 }
                 return partial.complete ? [.visual(visual)] : [.visual(visual), .drawing(title: nil)]
+            case (.streaming, "visual-jsx"), (.stopped, "visual-jsx"):
+                return [.program(.init(code: code, complete: false))]
             case (.streaming, "artifact"):
                 // The card appears whole once the fence closes; half a page
                 // is not worth drawing inside a card.
@@ -3444,7 +3451,7 @@ enum LedgerAgentReplyText {
             case let .chart(chart): chart.title
             case let .visual(visual): visual.title
             case let .artifact(artifact): artifact.title
-            case .drawing, .buildingArtifact: nil
+            case .program, .drawing, .buildingArtifact: nil
             }
         }
         .filter { !$0.isEmpty }

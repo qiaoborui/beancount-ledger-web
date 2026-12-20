@@ -2364,6 +2364,36 @@
         }
       }
     },
+    "<%@> 没有正确关闭，写成了 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "<%1$@> is not closed properly; found %2$@"
+          }
+        }
+      }
+    },
+    "<%@> 的 %@ 要写成 \"文字\" 或 {表达式}" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ of <%1$@> must be \"text\" or {expression}"
+          }
+        }
+      }
+    },
+    "<%@> 的属性写法不对，在 %@ 处" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "<%1$@> has a malformed attribute at %2$@"
+          }
+        }
+      }
+    },
     "AI 开账" : {
       "localizations" : {
         "en" : {
@@ -2893,6 +2923,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HTTPS repository URL"
+          }
+        }
+      }
+    },
+    "JSX 嵌套太深" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The JSX is nested too deeply"
+          }
+        }
+      }
+    },
+    "JSX 没有写完整" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The JSX is not finished"
           }
         }
       }
@@ -8625,6 +8675,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Just now"
+          }
+        }
+      }
+    },
+    "刚才的互动组件没能画出来：%@。请修正后重新写一遍。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The interactive view could not be drawn: %@. Please fix it and write it again."
           }
         }
       }
@@ -17599,6 +17659,16 @@
         }
       }
     },
+    "括号不配对：多了一个 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbalanced brackets: an extra %@"
+          }
+        }
+      }
+    },
     "拷贝图片" : {
       "localizations" : {
         "en" : {
@@ -25887,6 +25957,16 @@
         }
       }
     },
+    "没有画出任何内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was drawn"
+          }
+        }
+      }
+    },
     "没有符合条件的结果" : {
       "localizations" : {
         "en" : {
@@ -29924,6 +30004,16 @@
         }
       }
     },
+    "让助手修一下" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask the assistant to fix it"
+          }
+        }
+      }
+    },
     "让助手补上分类列" : {
       "localizations" : {
         "en" : {
@@ -33272,6 +33362,16 @@
         }
       }
     },
+    "运行太久" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It ran for too long"
+          }
+        }
+      }
+    },
     "运行查询" : {
       "localizations" : {
         "en" : {
@@ -33288,6 +33388,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Working normally"
+          }
+        }
+      }
+    },
+    "运行环境打不开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The runtime could not start"
           }
         }
       }
@@ -33811,6 +33921,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This iCloud ledger is already in the library"
+          }
+        }
+      }
+    },
+    "这个互动组件没能画出来：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This interactive view could not be drawn: %@"
           }
         }
       }

@@ -114,6 +114,7 @@ private struct LedgerAgentVisualBlockContent: View {
         case let .gauge(gauge): LedgerAgentGaugeView(gauge: gauge, unit: gauge.unit ?? unit)
         case let .matrix(matrix): LedgerAgentMatrixView(matrix: matrix, unit: matrix.unit ?? unit)
         case let .transactions(list): LedgerAgentTransactionsView(list: list, unit: list.unit ?? unit)
+        case let .control(control): LedgerAgentControlView(control: control)
         case let .styled(inner, style): LedgerAgentStyledBlock(block: inner, style: style, unit: unit, onAsk: onAsk)
         }
     }

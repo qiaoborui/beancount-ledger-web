@@ -360,6 +360,8 @@ struct LedgerAgentReplyBlock: View, Equatable {
             LedgerAgentChartView(chart: chart)
         case let .visual(visual):
             LedgerAgentVisualView(visual: visual, onAsk: onAsk)
+        case let .program(source):
+            LedgerAgentProgramView(source: source, onAsk: onAsk)
         case let .drawing(title):
             LedgerAgentVisualPlaceholder(title: title)
         case let .artifact(artifact):
