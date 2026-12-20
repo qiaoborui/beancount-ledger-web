@@ -86,6 +86,7 @@ func LocalAgentSystemPrompt(canEdit bool) string {
    - table 明细表：可点表头排序；"filter":"分类" 把这一列的取值变成筛选标签；"totals":true 给数字列加合计行；children 是可展开的子行；最多 200 行。
    - 布局容器：row 把 2 到 3 个块并排（窄屏自动换行，适合两个小的 stats、kv 或 callout）；section 可折叠分组 {"type":"section","title":"明细","summary":"32 笔","collapsed":true,"blocks":[...]}，次要内容默认折叠；tabs 切换（2 到 6 个标签，每个标签有自己的 blocks，常用于时间范围或不同视角，数据要一次给齐）。容器可以互相嵌套，最多三层。
    - actions 按钮（ask 是用户点了以后发给你的追问，link 打开账本页面，最多 6 个）；note 一句说明，可用行内 Markdown 和链接。
+   - 互动组件：用户要自己拨动参数看结果（应急金、还贷、储蓄目标、预算试算，「如果……会怎样」），写一个 visual-jsx 代码块，用 JSX 和 JavaScript 写，支持 useState、滑块、开关、选项和只读查询。写之前先 load_skill(name="ledger-visuals", file="jsx.md")。只是展示数据时用 visual。
    tone 可写 good、bad 或 neutral。简单问题用一两个块即可，不要为了展示而堆组件。
    chart 代码块格式：
 ` + "```chart" + `

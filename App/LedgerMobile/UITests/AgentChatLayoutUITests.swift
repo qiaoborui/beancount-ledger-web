@@ -71,6 +71,46 @@ final class AgentChatLayoutUITests: XCTestCase {
         app.descendants(matching: .any)["ledger-agent-input"].firstMatch
     }
 
+    /// An interactive visual (`visual-jsx`): its controls move its numbers,
+    /// and dragging its slider does not open the history drawer.
+    func testInteractiveVisual() throws {
+        let answer = """
+        拨一下看看：
+
+        ```visual-jsx
+        const [months, setMonths] = useState(6)
+        const [cut, setCut] = useState(false)
+        const need = 8200 * (cut ? 0.5 : 1) * months
+        <Visual title="应急金试算" unit="元">
+          <Slider label="目标月数" value={months} min={1} max={24} unit="个月" onChange={setMonths} />
+          <Toggle label="支出减半" value={cut} onChange={setCut} />
+          <Picker label="快捷" value={months} options={[{ label: "三个月", value: 3 }, { label: "一年", value: 12 }]} onChange={setMonths} />
+          <Stats variant="hero"><Stat label="需要" value={need} /></Stats>
+          <Note>共 {months} 个月，需要 {need} 元</Note>
+        </Visual>
+        ```
+        """
+        let app = try launchAssistant(history: ["应急金要多少"], answer: answer)
+        XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons.matching(NSPredicate(format: "label == %@", "历史对话")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForExistence(timeout: 10), "the drawer did not open")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "应急金要多少"))
+            .allElementsBoundByIndex.filter { $0.isHittable }.min { $0.frame.minX < $1.frame.minX }
+        try XCTUnwrap(row).tap()
+        XCTAssertTrue(app.buttons["ledger-agent-history-dismiss"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["共 6 个月，需要 49200 元"].waitForExistence(timeout: 15), app.debugDescription)
+        shot("jsx-01")
+        app.switches.firstMatch.switches.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["共 6 个月，需要 24600 元"].waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["一年"].tap()
+        XCTAssertTrue(app.staticTexts["共 12 个月，需要 49200 元"].waitForExistence(timeout: 5), app.debugDescription)
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 1)
+        XCTAssertTrue(app.staticTexts["共 24 个月，需要 98400 元"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.buttons["ledger-agent-history-dismiss"].exists, "dragging the slider opened the drawer")
+        shot("jsx-02")
+    }
+
     /// The keyboard and the composer are one motion (the composer is pinned to
     /// the keyboard's layout guide), so what shows is that typing works with
     /// the keyboard up and that sending puts the keyboard away. The geometry

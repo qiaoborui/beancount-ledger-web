@@ -331,6 +331,11 @@ final class LedgerSession: ObservableObject {
     }
 
     var localTransactionPresentationRevision: UUID? { localPresentation?.revisionID }
+    /// The ledger and revision an interactive visual's queries read; its
+    /// results are not reused for another.
+    var agentProgramLedger: String {
+        "\(defaults.string(forKey: Self.activeLocalLedgerKey) ?? "")|\(localPresentation?.revisionID?.uuidString ?? "")"
+    }
 
     /// A local session locked over the presentation it keeps in memory (the same
     /// condition `restoreRetainedLocalLedger` unlocks into). The shell stays

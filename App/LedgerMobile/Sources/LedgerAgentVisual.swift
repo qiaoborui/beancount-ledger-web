@@ -52,6 +52,8 @@ struct LedgerAgentVisual: Equatable, Sendable {
         case matrix(Matrix)
         /// Ledger entries drawn as the app's transaction rows.
         case transactions(Transactions)
+        /// A control of a `visual-jsx` program.
+        case control(Control)
         /// A block with presentation options: a card around it, an accent
         /// colour, a footnote, or one of its type's variants.
         case styled(Block, Style)
@@ -624,6 +626,27 @@ struct LedgerAgentVisual: Equatable, Sendable {
         static let maximum = 6
     }
 
+    /// Something a `visual-jsx` program lets the reader set. `handler` names
+    /// the function its value goes to; only the program's runtime writes one.
+    struct Control: Equatable, Sendable {
+        enum Kind: Equatable, Sendable {
+            case slider(ClosedRange<Double>, step: Double)
+            case stepper(ClosedRange<Double>, step: Double)
+            case toggle
+            case picker([String])
+            case button
+        }
+
+        var kind: Kind
+        var label: String?
+        var unit: String?
+        /// The number, 0 or 1 for a switch, or the chosen option's index.
+        var value: Double
+        var handler: String
+
+        static let maximumOptions = 24
+    }
+
     /// A button under the visual: a follow-up question or a page to open.
     struct Action: Equatable, Sendable {
         enum Target: Equatable, Sendable {
@@ -899,6 +922,8 @@ extension LedgerAgentVisual.Block: Decodable {
                 .prefix(LedgerAgentVisual.Transactions.maximumItems))
             guard !items.isEmpty else { throw DecodingFailure() }
             block = .transactions(.init(title: c.string("title"), unit: c.string("unit"), items: items))
+        case "slider", "stepper", "toggle", "picker", "button":
+            block = .control(try LedgerAgentVisual.Control(c))
         case "heatmap", "calendar":
             let days = Array(c.lossy("days", as: LedgerAgentVisual.Heatmap.Day.self).suffix(LedgerAgentVisual.Heatmap.maximumDays))
                 .sorted { $0.date < $1.date }
@@ -908,6 +933,32 @@ extension LedgerAgentVisual.Block: Decodable {
             throw DecodingFailure()
         }
         return block
+    }
+}
+
+extension LedgerAgentVisual.Control {
+    fileprivate init(_ c: KeyedDecodingContainer<AnyKey>) throws {
+        guard let handler = c.string("on") else { throw DecodingFailure() }
+        let label = c.string("label")
+        var value = c.number("value") ?? 0
+        let kind: Kind
+        switch c.string("type")?.lowercased() {
+        case "picker":
+            let options = (try? c.decode([String].self, forKey: AnyKey("options"))) ?? []
+            guard !options.isEmpty else { throw DecodingFailure() }
+            kind = .picker(Array(options.prefix(Self.maximumOptions)))
+        case "toggle": kind = .toggle
+        case "button":
+            guard label != nil else { throw DecodingFailure() }
+            kind = .button
+        case let type:
+            // A slider whose step does not fit its range traps in SwiftUI.
+            guard let low = c.number("min"), let high = c.number("max"), low < high, let step = c.number("step"),
+                  step > 0, step <= high - low else { throw DecodingFailure() }
+            value = min(max(value, low), high)
+            kind = type == "stepper" ? .stepper(low...high, step: step) : .slider(low...high, step: step)
+        }
+        self.init(kind: kind, label: label, unit: c.string("unit"), value: value, handler: handler)
     }
 }
 
