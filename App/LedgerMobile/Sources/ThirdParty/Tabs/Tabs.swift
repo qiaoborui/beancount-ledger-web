@@ -86,16 +86,52 @@ private struct TabsChrome: View {
     let select: (Int) -> Void
     let barHeight: (CGFloat) -> Void
 
+    /// Room above the bar's row for the raised lens, measured as part of the
+    /// safe area the pages leave for the bar.
+    private static let topPadding: CGFloat = 20
+    /// How far the ground fades above the bar's reserved area, so the page's
+    /// content dissolves into the bar instead of meeting a hard edge.
+    private static let fadeHeight: CGFloat = 32
+
     var body: some View {
-        TabsBarPlacement(bottom: row) {
-            TabsBar(items: items, style: style, menu: menu, selection: Binding { selection } set: { select($0) })
-                .id([CGFloat(items.count), style.spacing, style.pillSize.width, style.pillSize.height])
-                .padding(.top, 20)
-                .modifier(TabsBarGround())
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight($0) }
+        ZStack(alignment: .bottom) {
+            ground
+            TabsBarPlacement(bottom: row) {
+                TabsBar(items: items, style: style, menu: menu, selection: Binding { selection } set: { select($0) })
+                    .id([CGFloat(items.count), style.spacing, style.pillSize.width, style.pillSize.height])
+                    .padding(.top, Self.topPadding)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight($0) }
+            }
         }
+        .ignoresSafeArea([.container, .keyboard], edges: .bottom)
         .overlay { TabsMenuPanel(menu: menu, rows: menus, style: style) }
         .overlay { TabsTip(menu: menu, titles: items.map(\.title), style: style) }
+    }
+
+    /// The ground behind the bar and its home-indicator row: opaque under
+    /// the bar's row, fading in over the 52pt above it, so content scrolling
+    /// under the bar or a page change dissolving behind it never shows
+    /// through the bar itself, and its top edge reads as a soft dissolve
+    /// rather than a cut.
+    @ViewBuilder private var ground: some View {
+        let base = style.segment.height + Self.topPadding + row
+        if let color = style.barColor {
+            let height = base + Self.fadeHeight
+            let solid = (Self.fadeHeight + Self.topPadding) / height
+            LinearGradient(stops: [
+                .init(color: Color(uiColor: color).opacity(0), location: 0),
+                .init(color: Color(uiColor: color), location: solid),
+            ], startPoint: .top, endPoint: .bottom)
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+                .allowsHitTesting(false)
+        } else if #unavailable(iOS 26.0) {
+            Rectangle()
+                .fill(.bar)
+                .frame(maxWidth: .infinity)
+                .frame(height: base)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -423,18 +459,6 @@ private final class TabsSlot: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         didLayout?()
-    }
-}
-
-/// Before iOS 26 there is no soft scroll edge over the bar, so the bar gets
-/// the system bar material behind it instead.
-private struct TabsBarGround: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-        } else {
-            content.background { Rectangle().fill(.bar).ignoresSafeArea() }
-        }
     }
 }
 

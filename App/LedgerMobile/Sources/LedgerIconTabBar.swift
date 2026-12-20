@@ -119,6 +119,7 @@ enum LedgerGlassTabs {
         // Half Tabs' dim behind an open menu.
         style.menuDim = 0.1
         style.pillColor = pillColor
+        style.barColor = pageColor
         style.tint = tint
         style.selectedTint = selectedTint
         return style
@@ -130,6 +131,7 @@ enum LedgerGlassTabs {
     static let pillColor = UIColor { traits in
         UIColor.ledgerThemed(.ink).resolvedColor(with: traits).withAlphaComponent(0.06)
     }
+    private static let pageColor = UIColor.ledgerThemed(.page)
     private static let tint = UIColor.ledgerThemed(.meta)
     private static let selectedTint = UIColor.ledgerThemed(.ink)
 

@@ -81,6 +81,10 @@ struct TabsBar: UIViewRepresentable {
         var spacedTabs = false
         var labels = false
         var pillColor = UIColor.systemGray6
+        /// An opaque ground behind the bar and its home-indicator row; nil
+        /// leaves the page showing through (the system bar material before
+        /// iOS 26). The top 20pt of the bar fades into the page.
+        var barColor: UIColor?
         var tint = UIColor.secondaryLabel
         var selectedTint = UIColor.label
         var holdDelay = Duration.seconds(0.15)

@@ -22,6 +22,14 @@ final class LedgerGlassTabsTests: XCTestCase {
         XCTAssertEqual(LedgerGlassTabs.style(count: 5, width: 393).menuDim, 0.1)
     }
 
+    func testBarGroundIsOpaqueInLightAndDark() throws {
+        let color = try XCTUnwrap(LedgerGlassTabs.style(count: 5, width: 393).barColor)
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let resolved = color.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+            XCTAssertEqual(resolved.cgColor.alpha, 1, "the bar's ground is opaque in \(style)")
+        }
+    }
+
     func testFiveTabsNarrowToFitAndFourKeepTabsSpacing() {
         let five = LedgerGlassTabs.style(count: 5, width: 393)
         XCTAssertLessThan(five.spacing, 82)
