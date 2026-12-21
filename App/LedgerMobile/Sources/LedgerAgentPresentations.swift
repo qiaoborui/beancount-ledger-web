@@ -1,5 +1,6 @@
 #if os(iOS)
 import PhotosUI
+import QuickLook
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -20,6 +21,10 @@ extension LedgerAgentChatController {
             let controller = UIHostingController(rootView: host(BookkeepingPreviewView(preview: prepared) { _ in }))
             controller.modalPresentationStyle = .fullScreen
             presentOnTop(controller)
+        case let .attachmentPreview(url, title):
+            let preview = LedgerAgentAttachmentPreviewController(url: url, title: title)
+            attachmentPreview = preview
+            presentOnTop(preview)
         case .files:
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: LedgerAgentAttachments.pickerTypes)
             picker.allowsMultipleSelection = true
@@ -98,6 +103,35 @@ extension LedgerAgentChatController {
             self?.model.confirming = nil
         })
         presentOnTop(alert)
+    }
+}
+
+/// Quick Look for a file sent with a question: PDF, spreadsheet, CSV or image,
+/// shown with the name the user knows it by rather than its stored file name.
+@MainActor
+final class LedgerAgentAttachmentPreviewController: QLPreviewController, QLPreviewControllerDataSource {
+    private let item: LedgerAgentAttachmentPreviewItem
+
+    init(url: URL, title: String) {
+        item = LedgerAgentAttachmentPreviewItem(url: url, title: title)
+        super.init(nibName: nil, bundle: nil)
+        dataSource = self
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+
+    func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> any QLPreviewItem { item }
+}
+
+private final class LedgerAgentAttachmentPreviewItem: NSObject, QLPreviewItem {
+    let previewItemURL: URL?
+    let previewItemTitle: String?
+
+    init(url: URL, title: String) {
+        previewItemURL = url
+        previewItemTitle = title
     }
 }
 

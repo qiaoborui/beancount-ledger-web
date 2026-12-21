@@ -20731,6 +20731,16 @@
         }
       }
     },
+    "无法预览附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't preview attachment"
+          }
+        }
+      }
+    },
     "无法锁定本地同步目录" : {
       "localizations" : {
         "en" : {
@@ -33346,6 +33356,16 @@
         }
       }
     },
+    "轻点预览附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to preview attachment"
+          }
+        }
+      }
+    },
     "轻点打开系统设置" : {
       "localizations" : {
         "en" : {
@@ -34126,6 +34146,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This interactive view could not be drawn: %@"
+          }
+        }
+      }
+    },
+    "这个文件不在本机，可能还没有同步过来。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file isn't on this device yet. It may not have synced."
           }
         }
       }

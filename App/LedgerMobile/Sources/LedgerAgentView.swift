@@ -735,14 +735,24 @@ struct LedgerAgentRowBuilder {
     /// A question, with edit beside it, and the switch between its versions
     /// when it was edited. Its text stays selectable on a long press.
     private func questionRow(_ message: LedgerAgentMessage, token: QuestionToken) -> LedgerAgentListRow {
+        let model = self.model
+        let attachments = message.attachments.map { name -> LedgerAgentQuestionAttachment in
+            let stored = model.attachment(named: name)
+            let kind = stored?.kind ?? LedgerAgentAttachments.kind(of: name)
+            let extensionName = (name as NSString).pathExtension.uppercased()
+            return LedgerAgentQuestionAttachment(
+                name: name,
+                symbol: stored?.symbol ?? LedgerAgentAttachments.symbol(for: kind),
+                detail: stored?.detail ?? extensionName,
+                imageURL: kind == .image ? model.attachmentThumbnailURL(named: name) : nil)
+        }
         let content = LedgerAgentQuestionContent(
-            text: message.text, attachments: message.attachments, editing: token.editing,
+            text: message.text, attachments: attachments, editing: token.editing,
             showsEdit: !token.editing && !token.running, editEnabled: token.canStart,
             // A regenerate that failed or stopped before replying leaves the
             // question without an answer; the earlier ones are kept.
             showsLatest: token.earlierAnswers > 0 && !token.running, latestEnabled: token.canBranch,
             version: token.version, versions: token.versions, versionsEnabled: token.canBranch)
-        let model = self.model
         let id = message.id
         let actions = LedgerAgentQuestionActions(
             edit: { [weak model] in
@@ -750,7 +760,8 @@ struct LedgerAgentRowBuilder {
                 model.startEditing(message)
             },
             latest: { [weak model] in model?.perform(.latestAnswer(id)) },
-            step: { [weak model] in model?.perform(.switchVersion(id, $0)) })
+            step: { [weak model] in model?.perform(.switchVersion(id, $0)) },
+            preview: { [weak model] name in model?.previewAttachment(named: name) })
         return LedgerAgentListRow(id: id.uuidString, token: token, make: { LedgerAgentQuestionRow() },
                                   update: { row, _ in row.show(content, actions: actions) })
     }

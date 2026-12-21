@@ -49,6 +49,9 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
     private let greetingHost: LedgerAgentGreetingView
     private let startersHost: LedgerAgentStartersView
     private let jumpButton = UIButton(type: .system)
+    /// The attachment Quick Look is showing, so locking or leaving the ledger
+    /// closes it.
+    weak var attachmentPreview: LedgerAgentAttachmentPreviewController?
     private let dropHint = UIView()
     private let flightHost: LedgerAgentMascotFlightView
     private let pageGuide = UILayoutGuide()
@@ -882,6 +885,12 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         }
         model.sendQueuedQuestion()
         model.receiveSharedFiles()
+        if model.session.privacyShielded || model.session.phase != .ready {
+            if let preview = attachmentPreview {
+                preview.dismiss(animated: false)
+                attachmentPreview = nil
+            }
+        }
         let shielded = model.session.privacyShielded
         if lastShielded != shielded {
             if lastShielded == true, !shielded {
