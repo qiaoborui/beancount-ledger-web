@@ -401,7 +401,7 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
         private let engine = AVAudioEngine()
         private let queue = DispatchQueue(label: "ledger.agent.voice.audio", qos: .userInitiated)
 
-        func open(tap: @escaping AVAudioNodeTapBlock) async throws {
+        func open(tap: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void) async throws {
             try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
                 queue.async { [engine] in
                     do {
@@ -445,7 +445,7 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
         }
     }
 
-    private nonisolated static func tapBlock(_ tap: Tap) -> AVAudioNodeTapBlock {
+    private nonisolated static func tapBlock(_ tap: Tap) -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
         { buffer, _ in tap.handle(buffer) }
     }
 
