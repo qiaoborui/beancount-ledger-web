@@ -574,9 +574,11 @@ final class LedgerAgentComposerNoticesView: UIView {
             row.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
         ])
         for file in inputs.staged {
-            row.addArrangedSubview(LedgerAgentAttachmentChipView(file: file) { [weak model] in
+            row.addArrangedSubview(LedgerAgentAttachmentChipView(file: file, onPreview: { [weak model] in
+                model?.previewAttachment(file)
+            }, onRemove: { [weak model] in
                 model?.conversation.unstage(file.id)
-            })
+            }))
         }
         if inputs.attaching {
             let spinner = UIActivityIndicatorView(style: .medium)
@@ -647,11 +649,11 @@ final class LedgerAgentComposerNoticesView: UIView {
     }
 }
 
-/// A file staged for the next question: its symbol, name and size, and a
-/// cross that takes it off.
+/// A file staged for the next question: its symbol, name and size, a tap to
+/// preview it, and a cross that takes it off.
 @MainActor
 final class LedgerAgentAttachmentChipView: UIView {
-    init(file: LedgerAgentAttachment, onRemove: @escaping () -> Void) {
+    init(file: LedgerAgentAttachment, onPreview: @escaping () -> Void, onRemove: @escaping () -> Void) {
         super.init(frame: .zero)
         backgroundColor = .ledgerThemed(.sunken)
         layer.cornerCurve = .continuous
@@ -663,20 +665,35 @@ final class LedgerAgentAttachmentChipView: UIView {
         text.spacing = 1
         text.alignment = .leading
         text.widthAnchor.constraint(lessThanOrEqualToConstant: 180).isActive = true
+        let icon = LedgerAgentAccessory.icon(file.symbol, size: 14, color: .secondaryLabel)
+        for view in [icon, name, detail] { view.isAccessibilityElement = false }
+        text.isAccessibilityElement = false
         let remove = LedgerAgentAccessory.symbolButton("xmark", size: 10, weight: .semibold, color: .secondaryLabel,
                                                        width: 28, height: 28, action: onRemove)
         remove.accessibilityLabel = String(localized: "移除 \(file.name)")
-        let row = UIStackView(arrangedSubviews: [LedgerAgentAccessory.icon(file.symbol, size: 14, color: .secondaryLabel), text, remove])
+        let row = UIStackView(arrangedSubviews: [icon, text, remove])
         row.spacing = 8
         row.alignment = .center
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
+        let preview = UIButton(type: .custom)
+        preview.backgroundColor = .clear
+        preview.accessibilityLabel = file.name
+        preview.accessibilityHint = String(localized: "轻点预览附件")
+        preview.accessibilityIdentifier = "ledger-agent-attachment-preview"
+        preview.addAction(UIAction { _ in onPreview() }, for: .touchUpInside)
+        preview.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(preview)
         NSLayoutConstraint.activate([
             row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
             row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
             row.centerYAnchor.constraint(equalTo: centerYAnchor),
             row.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
             heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            preview.leadingAnchor.constraint(equalTo: leadingAnchor),
+            preview.trailingAnchor.constraint(equalTo: remove.leadingAnchor),
+            preview.topAnchor.constraint(equalTo: topAnchor),
+            preview.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
     }
 

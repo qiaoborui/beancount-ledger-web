@@ -14,6 +14,7 @@ enum LedgerAgentChatPresentation {
     case photos
     case camera
     case draftPreview(PreparedBookkeepingChange)
+    case attachmentPreview(URL, title: String)
     case rename(LedgerAgentRenameTarget)
     case confirm(LedgerAgentBranchConfirmation)
     case notice(title: String, message: String)
@@ -745,6 +746,44 @@ final class LedgerAgentChatModel: ObservableObject {
     func copy(_ text: String) {
         UIPasteboard.general.string = text
         copies += 1
+    }
+
+    /// Opens a file sent with a question in Quick Look, from the conversation's
+    /// own copy, so PDFs, spreadsheets, CSV and images can be checked.
+    func previewAttachment(named name: String) {
+        guard let repository = session.localRepository, session.phase == .ready, !session.privacyShielded else { return }
+        let directory = repository.workspace.agentAttachmentLocation(id: conversation.id)
+        let url = LedgerAgentAttachments.previewURL(named: name, in: conversation.attachments, directory: directory)
+        presentAttachmentPreview(url, title: name)
+    }
+
+    /// The stored copy a sent question names, when it is still in the conversation.
+    func attachment(named name: String) -> LedgerAgentAttachment? {
+        conversation.attachments.last(where: { $0.name == name })
+    }
+
+    /// The local image a sent question draws inline, if it is on this device.
+    func attachmentThumbnailURL(named name: String) -> URL? {
+        guard let repository = session.localRepository else { return nil }
+        let directory = repository.workspace.agentAttachmentLocation(id: conversation.id)
+        return LedgerAgentAttachments.thumbnailURL(named: name, in: conversation.attachments, directory: directory)
+    }
+
+    /// Opens a file staged for the next question in Quick Look.
+    func previewAttachment(_ attachment: LedgerAgentAttachment) {
+        guard let repository = session.localRepository, session.phase == .ready, !session.privacyShielded else { return }
+        let directory = repository.workspace.agentAttachmentLocation(id: conversation.id)
+        let url = LedgerAgentAttachments.previewURL(for: attachment, in: directory)
+        presentAttachmentPreview(url, title: attachment.name)
+    }
+
+    private func presentAttachmentPreview(_ url: URL?, title: String) {
+        guard let url else {
+            present(.notice(title: String(localized: "无法预览附件"),
+                            message: String(localized: "这个文件不在本机，可能还没有同步过来。")))
+            return
+        }
+        present(.attachmentPreview(url, title: title))
     }
 
     /// VoiceOver hears that the answer landed while the user is on this

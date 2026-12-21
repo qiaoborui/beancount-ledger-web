@@ -145,6 +145,37 @@ final class LedgerAgentAttachmentsTests: XCTestCase {
         XCTAssertTrue(conversation.attachments.isEmpty)
     }
 
+    /// A question's attachment opens from the conversation's own copy, under
+    /// its display name; one whose file never synced has no URL.
+    func testPreviewLooksUpTheConversationCopy() async throws {
+        let directory = try root()
+        let attachment = try await LedgerAgentAttachments.store(Data("date,amount\n2026-01-05,25\n".utf8), name: "bill.csv",
+                                                               kind: .table, id: "a1", into: directory)
+        XCTAssertEqual(LedgerAgentAttachments.previewURL(named: "bill.csv", in: [attachment], directory: directory),
+                       directory.appendingPathComponent(attachment.fileName))
+        XCTAssertNil(LedgerAgentAttachments.previewURL(named: "missing.csv", in: [attachment], directory: directory))
+        let gone = LedgerAgentAttachment(id: "a2", name: "gone.pdf", kind: .pdf, bytes: 1, fileName: "a2-gone.pdf")
+        XCTAssertNil(LedgerAgentAttachments.previewURL(named: "gone.pdf", in: [attachment, gone], directory: directory))
+    }
+
+    /// An image draws from its downscaled preview when one was made, and
+    /// falls back to the original otherwise.
+    func testThumbnailPrefersTheDownscaledCopy() throws {
+        let directory = try root()
+        let original = try Data("original".utf8)
+        let preview = try Data("preview".utf8)
+        try original.write(to: directory.appendingPathComponent("a1-shot.jpg"))
+        try preview.write(to: directory.appendingPathComponent("a1-shot.jpg.preview.jpg"))
+        let attachment = LedgerAgentAttachment(id: "a1", name: "shot.jpg", kind: .image, bytes: original.count,
+                                               fileName: "a1-shot.jpg", imageFileName: "a1-shot.jpg.preview.jpg")
+        XCTAssertEqual(LedgerAgentAttachments.thumbnailURL(named: "shot.jpg", in: [attachment], directory: directory),
+                       directory.appendingPathComponent("a1-shot.jpg.preview.jpg"))
+        let fallback = LedgerAgentAttachment(id: "a2", name: "plain.png", kind: .image, bytes: 1, fileName: "a2-plain.png")
+        try Data("png".utf8).write(to: directory.appendingPathComponent("a2-plain.png"))
+        XCTAssertEqual(LedgerAgentAttachments.thumbnailURL(named: "plain.png", in: [fallback], directory: directory),
+                       directory.appendingPathComponent("a2-plain.png"))
+    }
+
     /// Records saved before attachments existed still open.
     func testOlderSavedConversationsDecode() throws {
         let json = #"{"version":1,"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","createdAt":0,"updatedAt":0,"messages":[{"role":"user","text":"hi","toolCalls":[]}],"unwrittenChange":false}"#
