@@ -162,8 +162,8 @@ final class LedgerAgentAttachmentsTests: XCTestCase {
     /// falls back to the original otherwise.
     func testThumbnailPrefersTheDownscaledCopy() throws {
         let directory = try root()
-        let original = try Data("original".utf8)
-        let preview = try Data("preview".utf8)
+        let original = Data("original".utf8)
+        let preview = Data("preview".utf8)
         try original.write(to: directory.appendingPathComponent("a1-shot.jpg"))
         try preview.write(to: directory.appendingPathComponent("a1-shot.jpg.preview.jpg"))
         let attachment = LedgerAgentAttachment(id: "a1", name: "shot.jpg", kind: .image, bytes: original.count,
