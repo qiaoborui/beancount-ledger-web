@@ -1,12 +1,12 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
-    "也可以在账本助手里点 ＋，从待导入收件箱选它来对账。" : {
+    "也可以在 Pilot 里点 ＋，从待导入收件箱选它来对账。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can also tap + in the assistant and pick it from the import inbox to reconcile."
+            "value" : "You can also tap + in Pilot and pick it from the import inbox to reconcile."
           }
         }
       }
@@ -31,12 +31,12 @@
         }
       }
     },
-    "发给账本助手" : {
+    "发给 Pilot" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send to Assistant"
+            "value" : "Send to Pilot"
           }
         }
       }
@@ -125,12 +125,12 @@
         }
       }
     },
-    "已发给账本助手" : {
+    "已发给 Pilot" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sent to the assistant"
+            "value" : "Sent to Pilot"
           }
         }
       }
@@ -145,22 +145,22 @@
         }
       }
     },
-    "想让账本助手做什么？（可选）" : {
+    "想让 Pilot 做什么？（可选）" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What should the assistant do? (optional)"
+            "value" : "What should Pilot do? (optional)"
           }
         }
       }
     },
-    "打开 BeanPilot，账本助手会在新对话里带上这些文件。" : {
+    "打开 BeanPilot，Pilot 会在新对话里带上这些文件。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open BeanPilot: the assistant starts a new conversation with these files."
+            "value" : "Open BeanPilot: Pilot starts a new conversation with these files."
           }
         }
       }
@@ -216,12 +216,12 @@
         }
       }
     },
-    "未能发给账本助手" : {
+    "未能发给 Pilot" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't send to the assistant"
+            "value" : "Couldn't send to Pilot"
           }
         }
       }
@@ -236,12 +236,12 @@
         }
       }
     },
-    "正在发给账本助手" : {
+    "正在发给 Pilot" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sending to the assistant"
+            "value" : "Sending to Pilot"
           }
         }
       }
@@ -317,12 +317,12 @@
         }
       }
     },
-    "账本助手支持 CSV、Excel、PDF、HTML、文本和图片" : {
+    "Pilot 支持 CSV、Excel、PDF、HTML、文本和图片" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The assistant reads CSV, Excel, PDF, HTML, text and images"
+            "value" : "Pilot reads CSV, Excel, PDF, HTML, text and images"
           }
         }
       }

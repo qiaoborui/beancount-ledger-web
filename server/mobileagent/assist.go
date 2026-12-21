@@ -68,7 +68,7 @@ type assistResponseV1 struct {
 	Error       string   `json:"error,omitempty"`
 }
 
-const starterPrompt = `你为一个记账 App 里的「账本助手」生成「试试」建议：用户点一下，建议就会原样作为用户的话发给助手。助手能查询、统计、搜索 Beancount 账本，也能改账（新增、改分类、批量整理），还能和上传的账单对账。
+const starterPrompt = `你为一个记账 App 里的助手「Pilot」生成「试试」建议：用户点一下，建议就会原样作为用户的话发给助手。助手能查询、统计、搜索 Beancount 账本，也能改账（新增、改分类、批量整理），还能和上传的账单对账。
 
 要求：
 - 依据给出的账本概况、记忆和最近问过的问题，写出这位用户此刻最可能想问或想做的事。要具体：用账本里真实出现的分类、商户、账户和月份，不要编造没有的。
@@ -77,7 +77,7 @@ const starterPrompt = `你为一个记账 App 里的「账本助手」生成「�
 - 每条是用户口吻的一句中文，不超过 20 个字，不带编号和引号。
 - 只输出一个 JSON 对象：{"suggestions":["…","…"]}`
 
-const nextPrompt = `你在预测记账 App 里用户接下来最可能对「账本助手」说的一句话。App 会把它以浅色显示在输入框里，用户点发送就原样发出。
+const nextPrompt = `你在预测记账 App 里用户接下来最可能对助手「Pilot」说的一句话。App 会把它以浅色显示在输入框里，用户点发送就原样发出。
 
 要求：
 - 紧接着最后一条回答：如果助手在问问题或等确认，就写用户最自然的回答；否则写最可能的追问或下一步（细看某一项、换个时间范围、画图、把结论落实成改账等）。
@@ -86,7 +86,7 @@ const nextPrompt = `你在预测记账 App 里用户接下来最可能对「账�
 - 用户口吻的一句中文，不超过 25 个字，不带引号。
 - 只输出一个 JSON 对象：{"suggestions":["最可能的一句","次可能的一句"]}`
 
-const recapPrompt = `你为记账 App 里和「账本助手」的一段对话写回顾，放在对话最底下，让用户隔一段时间回来时马上想起做到哪了。
+const recapPrompt = `你为记账 App 里和助手「Pilot」的一段对话写回顾，放在对话最底下，让用户隔一段时间回来时马上想起做到哪了。
 
 要求：
 - 2 到 4 条要点，每条一行，以「- 」开头，总共不超过 150 个字。
@@ -96,7 +96,7 @@ const recapPrompt = `你为记账 App 里和「账本助手」的一段对话写
 // titlePrompt names one conversation for the history list. The shell asks for
 // it once the conversation has two exchanges, retries a failed name on a later
 // answer, and keeps the first question as a fallback.
-const titlePrompt = `你为记账 App 里和「账本助手」的一段对话起名字，这个名字会显示在历史列表里。
+const titlePrompt = `你为记账 App 里和助手「Pilot」的一段对话起名字，这个名字会显示在历史列表里。
 
 要求：
 - 用用户提问的语言，中文 4 到 16 个字（其他语言最多 40 个字符），概括这段对话在做什么。

@@ -3,7 +3,7 @@ import UIKit
 import XCTest
 @testable import LedgerMobile
 
-/// Draws 账本助手's conversation column (iPad and Mac) to PNG files for a
+/// Draws Pilot's conversation column (iPad and Mac) to PNG files for a
 /// person to look at: beside a stand-in conversation at iPad width in light
 /// and dark, on its own, at a large text size, hidden by the privacy cover,
 /// and its empty and no-result states. Every title is invented.

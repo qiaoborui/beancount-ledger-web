@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 分类管理: the ledger's expense or income categories on rounded cards, one
-/// card per first-level subject, the way 更多 and 助手设置 set their rows.
+/// card per first-level subject, the way 更多 and Pilot 设置 set their rows.
 struct CategoriesManagementView: View {
     @EnvironmentObject private var session: LedgerSession
     @State private var selectedKind: CategoryKind = .expense

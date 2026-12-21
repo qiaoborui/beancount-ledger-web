@@ -1,7 +1,7 @@
 import CoreGraphics
 import SwiftUI
 
-// 豆豆, 账本助手's character: a Beancount bean with a sprout on its head.
+// 豆豆, Pilot's character: a Beancount bean with a sprout on its head.
 //
 // The drawing is the design draft's own geometry
 // (docs/design/ios-balanced/mascot/mascots.js, `bean`): one 64-unit square,

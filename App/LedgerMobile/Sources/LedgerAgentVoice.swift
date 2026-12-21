@@ -1,6 +1,6 @@
 import Foundation
 
-/// The portable part of the 账本助手's voice input: the level history behind
+/// The portable part of the Pilot's voice input: the level history behind
 /// the waveform, how dictated text joins what is already in the field, and the
 /// timer text. The microphone and the recognizer live in
 /// `LedgerAgentVoiceRecorder`, which only the app target compiles.

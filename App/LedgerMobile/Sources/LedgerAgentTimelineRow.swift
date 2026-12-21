@@ -54,7 +54,7 @@ final class LedgerAgentStepsView: UIView {
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
-        // 助手设置 › 显示 changed: rounds fold or open as it says.
+        // Pilot 设置 › 显示 changed: rounds fold or open as it says.
         NotificationCenter.default.addObserver(self, selector: #selector(defaultsChanged),
                                                name: UserDefaults.didChangeNotification, object: nil)
     }

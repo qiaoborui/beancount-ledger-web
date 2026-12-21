@@ -362,7 +362,7 @@ private struct SeedBuilder {
                                                                  "columns": recent.map(monthTitle), "rows": matrixRows])]]),
                 ]]),
                 object(["type": "transactions", "title": "最大的几笔", "items": big]),
-                object(["type": "note", "variant": "muted", "text": "数据来自账本，重新让助手刷新即可更新到最新月份。"]),
+                object(["type": "note", "variant": "muted", "text": "数据来自账本，重新让 Pilot 刷新即可更新到最新月份。"]),
             ],
         ])
         let source = json(spec)
@@ -398,7 +398,7 @@ private struct SeedBuilder {
         <input type="range" id="months" min="1" max="24" value="6">
         <div class="card"><div class="meta">需要的应急金</div><div class="big num" id="need">…</div><div class="meta" id="gap"></div></div>
         <p class="meta" id="error"></p>
-        <button id="ask">问助手怎么安排多出来的钱</button>
+        <button id="ask">问 Pilot 怎么安排多出来的钱</button>
         <script>
         (async () => {
           const $ = (id) => document.getElementById(id);

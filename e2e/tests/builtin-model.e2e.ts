@@ -138,7 +138,7 @@ test('a quick answer is not interrupted by the notification prompt', async ({ de
     });
     await screen.getByTestId('local-ledger-open-sample').tap();
     await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 40_000 });
-    await tapTab(screen, '助手');
+    await tapTab(screen, 'Pilot');
     // The empty page's suggested question was written by the stand-in relay
     // too (suggestions are a model call), so it carries the reply's text.
     const starter = screen.getByRole('button', REPLY).first();
@@ -164,7 +164,7 @@ test('an own key needs a purchase, and the trial can go back to the built-in mod
         '-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'],
     });
     await createEmptyLedger(screen);
-    await tapTab(screen, '助手');
+    await tapTab(screen, 'Pilot');
     // Nothing bought: the saved key stays unused, and the trial's way back is offered.
     await expect(screen.getByTestId('ledger-agent-locked-message')).toBeVisible({ timeout: 20_000 });
     await expect(screen.getByRole('button', '查看购买方案')).toBeVisible();

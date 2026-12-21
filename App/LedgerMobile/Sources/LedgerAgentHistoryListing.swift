@@ -1,6 +1,6 @@
 import Foundation
 
-/// The 账本助手 history as a Mac's popover lists it: the conversations that
+/// The Pilot history as a Mac's popover lists it: the conversations that
 /// match the search, in sections by when they were last used (已置顶, 今天,
 /// 昨天, 过去 7 天, 更早 — this month folds into 更早, so a short list is not
 /// cut into five headings), each with a short time beside its name, and the

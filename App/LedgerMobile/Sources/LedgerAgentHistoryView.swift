@@ -153,8 +153,11 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
         header.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(header)
 
-        titleLabel.text = String(localized: "账本助手")
-        titleLabel.font = Self.font(20, relativeTo: .title2)
+        titleLabel.text = String(localized: "Pilot")
+        // A wordmark, in the launch cover's BeanPilot face: at the rows' face
+        // and weight five Latin letters read as one more row, not a name.
+        titleLabel.font = LedgerTextSizeOverride.scaledFont(
+            .monospacedSystemFont(ofSize: 26, weight: .semibold), style: .title2)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = .label
         titleLabel.adjustsFontSizeToFitWidth = true
@@ -665,7 +668,7 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
 
     private func settingsMenu() -> [UIMenuElement] {
         var items: [UIMenuElement] = [
-            UIAction(title: String(localized: "助手设置…"), image: UIImage(systemName: "slider.horizontal.3")) { [weak self] _ in
+            UIAction(title: String(localized: "Pilot 设置…"), image: UIImage(systemName: "slider.horizontal.3")) { [weak self] _ in
                 self?.actions.close()
                 self?.actions.openSettings()
             },
@@ -909,7 +912,7 @@ enum LedgerAgentDrawerRoute: String, Identifiable, Hashable, CaseIterable {
     }
 }
 
-/// What the drawer's content does on its own: close, open 助手设置, open a
+/// What the drawer's content does on its own: close, open Pilot 设置, open a
 /// place. Kept in one box the drawer creates once, so the history list sees
 /// the same value on every frame of a drag and is not rebuilt while the
 /// finger moves (closures never compare equal, so passing them directly

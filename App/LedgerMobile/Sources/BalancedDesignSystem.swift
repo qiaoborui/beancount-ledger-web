@@ -451,7 +451,7 @@ struct BalancedTag: View {
 }
 
 /// `.btn` — full width, 48pt min, 3px radius, 1px `--edge` border. Inside a
-/// view marked `balancedRoundedControls()` (the 账本助手 and the onboarding
+/// view marked `balancedRoundedControls()` (the Pilot and the onboarding
 /// conversation, which sit among Liquid Glass) it is a capsule instead.
 struct BalancedButtonStyle: ButtonStyle {
     enum Variant { case outline, primary, quiet, risk }

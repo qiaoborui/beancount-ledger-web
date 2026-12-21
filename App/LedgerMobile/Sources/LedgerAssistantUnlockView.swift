@@ -2,7 +2,7 @@
 import StoreKit
 import SwiftUI
 
-/// BeanPilot 助手 — the one page that sells the assistant, the only thing the
+/// Pilot — the one page that sells the assistant, the only thing the
 /// App charges for. Everything else stays free whatever is bought here. It
 /// shows the state (试用, 已买断, 已订阅), what each plan includes, the prices
 /// StoreKit gives, 恢复购买, 管理订阅, this month's built-in allowance, and the
@@ -42,7 +42,7 @@ struct LedgerAssistantUnlockView: View {
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
         .font(.subheadline)
-        .navigationTitle("BeanPilot 助手")
+        .navigationTitle("Pilot")
         .terminalNativeChrome()
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("assistant-unlock-page")
@@ -99,13 +99,13 @@ struct LedgerAssistantUnlockView: View {
             VStack(alignment: .leading, spacing: 16) {
                 plan(String(localized: "免费"), tag: String(localized: "永久"), current: !access.isPaid, lines: [
                     String(localized: "记账、报表、导入、分类、账户、同步等全部功能，永远免费"),
-                ] + (builtin ? [String(localized: "助手试用：少量内置模型额度，用完为止")] : []))
+                ] + (builtin ? [String(localized: "Pilot 试用：少量内置模型额度，用完为止")] : []))
                 plan(String(localized: "买断"), tag: String(localized: "一次付费"), current: access == .lifetime, lines: [
-                    String(localized: "解锁 AI 助手"),
+                    String(localized: "解锁 Pilot"),
                     String(localized: "可以用自己的 API Key，自选服务商和模型"),
                 ])
                 plan(String(localized: "订阅"), tag: String(localized: "月付或年付"), current: { if case .subscribed = access { true } else { false } }(), lines: [
-                    String(localized: "解锁 AI 助手，也可以用自己的 API Key"),
+                    String(localized: "解锁 Pilot，也可以用自己的 API Key"),
                 ] + (builtin ? [String(localized: "每月更多的内置模型额度（DeepSeek），不用填 Key")] : [])
                     + [String(localized: "订阅用户不用再买断")])
             }
@@ -320,7 +320,7 @@ struct LedgerAssistantUnlockView: View {
 
     private var legalNote: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("订阅按月或按年自动续期：到期前 24 小时内从 Apple 账户扣款，可随时在 App Store 账户设置里取消。买断只付一次，之后一直可以使用助手和自己的 API Key。除助手外，App 的所有功能永远免费，不受购买影响。")
+            Text("订阅按月或按年自动续期：到期前 24 小时内从 Apple 账户扣款，可随时在 App Store 账户设置里取消。买断只付一次，之后一直可以使用 Pilot 和自己的 API Key。除 Pilot 外，App 的所有功能永远免费，不受购买影响。")
             HStack(spacing: 16) {
                 Link("使用条款", destination: Self.termsURL).accessibilityIdentifier("assistant-terms")
                 Link("隐私政策", destination: Self.privacyURL).accessibilityIdentifier("assistant-privacy")
@@ -354,7 +354,7 @@ extension LedgerAssistantAccess {
     var statusTitle: String {
         switch self {
         case .checking: String(localized: "正在确认购买状态")
-        case .locked: String(localized: "助手未解锁")
+        case .locked: String(localized: "Pilot 未解锁")
         case .trial: String(localized: "试用中")
         case .lifetime: String(localized: "已买断")
         case .subscribed: String(localized: "已订阅")
@@ -367,15 +367,15 @@ extension LedgerAssistantAccess {
         case .checking: String(localized: "稍等一下。")
         case .locked:
             LedgerBuiltinModel.isAvailable
-                ? String(localized: "试用额度已用完。买断或订阅后继续使用助手；其它功能一直免费。")
-                : String(localized: "买断或订阅后使用助手和自己的 API Key；其它功能一直免费。")
+                ? String(localized: "试用额度已用完。买断或订阅后继续使用 Pilot；其它功能一直免费。")
+                : String(localized: "买断或订阅后使用 Pilot 和自己的 API Key；其它功能一直免费。")
         case let .trial(remaining):
             remaining.map { String(localized: "内置模型还剩 \(Int(($0 * 100).rounded()))% 的试用额度。自己的 API Key 需要买断或订阅。") }
                 ?? String(localized: "可以试用内置模型。自己的 API Key 需要买断或订阅。")
-        case .lifetime: String(localized: "助手和自己的 API Key 已解锁，永久有效。")
+        case .lifetime: String(localized: "Pilot 和自己的 API Key 已解锁，永久有效。")
         case let .subscribed(expires):
-            expires.map { String(localized: "订阅至 \($0.formatted(date: .abbreviated, time: .omitted))。助手、自己的 API Key 和每月内置模型额度已解锁。") }
-                ?? String(localized: "助手、自己的 API Key 和每月内置模型额度已解锁。")
+            expires.map { String(localized: "订阅至 \($0.formatted(date: .abbreviated, time: .omitted))。Pilot、自己的 API Key 和每月内置模型额度已解锁。") }
+                ?? String(localized: "Pilot、自己的 API Key 和每月内置模型额度已解锁。")
         }
     }
 
@@ -427,7 +427,7 @@ struct LedgerAssistantEntryLink: View {
                 .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             } else {
                 LedgerCard {
-                    LedgerCardRow(systemImage: "sparkles", title: String(localized: "BeanPilot 助手"), detail: store.access.shortStatus)
+                    LedgerCardRow(systemImage: "sparkles", title: String(localized: "Pilot"), detail: store.access.shortStatus)
                 }
             }
         }
@@ -439,7 +439,7 @@ struct LedgerAssistantEntryLink: View {
 
     private var label: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("BeanPilot 助手").balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+            Text("Pilot").balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink)
             Text(store.access.shortStatus).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

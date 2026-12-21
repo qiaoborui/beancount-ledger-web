@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// 助手设置 — which model answers, how much it may do on its own, what it
+/// Pilot 设置 — which model answers, how much it may do on its own, what it
 /// remembers, and what it can use. One short list: every row says its current
 /// value and opens its own page, so nothing needs a paragraph under it.
 ///
@@ -59,7 +59,7 @@ private struct LedgerAgentSettingsRootPage: View {
     var body: some View {
         let open: (LedgerAgentSettingsRoute) -> Void = { route = $0 }
         LedgerUIKitPage { LedgerAgentSettingsController(demo: session.isDemoMode, open: open) }
-            .ledgerUIKitPageChrome(String(localized: "助手设置"))
+            .ledgerUIKitPageChrome(String(localized: "Pilot 设置"))
             .accessibilityIdentifier("ledger-agent-settings-list")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .navigationDestination(item: $route) { LedgerAgentSettingsDestination(route: $0) }
@@ -79,7 +79,7 @@ private struct LedgerAgentModelSettingsPage: View {
     }
 }
 
-// MARK: - 助手设置
+// MARK: - Pilot 设置
 
 /// The settings list itself: the model and its thinking effort, 写入账本,
 /// 记忆, 建议, 能力, and the page for what rarely changes.
@@ -231,7 +231,7 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
     private func memoryTiles() -> UIView {
         let open = self.open
         let memory = LedgerUICardTile(symbol: "brain", title: String(localized: "记忆"),
-                                      detail: String(localized: "助手记住的偏好"), badge: memoryPill)
+                                      detail: String(localized: "Pilot 记住的偏好"), badge: memoryPill)
         memory.accessibilityIdentifier = "ledger-agent-memory"
         memory.onTap = { open(.memory) }
         var tiles: [UIView] = [memory]
@@ -263,7 +263,7 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
         var rows: [UIView] = [skills, tools]
         if LedgerLinuxMachine.engineAvailable {
             let linux = LedgerUICardRow(symbol: "terminal", title: String(localized: "内置 Linux"),
-                                        detail: String(localized: "让助手运行脚本"),
+                                        detail: String(localized: "让 Pilot 运行脚本"),
                                         trailing: [linuxPill, LedgerUI.chevron()]) { open(.linux) }
             linux.accessibilityIdentifier = "ledger-agent-linux"
             rows.append(linux)
@@ -411,7 +411,7 @@ private final class LedgerAgentPolicyCard: LedgerUIPressable {
 @MainActor
 final class LedgerAgentEntryCard: LedgerUIPressable {
     private let store = LedgerAssistantStore.shared
-    private let row = LedgerUICardRow(symbol: "sparkles", title: String(localized: "BeanPilot 助手"), detail: "")
+    private let row = LedgerUICardRow(symbol: "sparkles", title: String(localized: "Pilot"), detail: "")
     private var watching: AnyCancellable?
 
     override init(frame: CGRect) {
@@ -428,8 +428,8 @@ final class LedgerAgentEntryCard: LedgerUIPressable {
     required init?(coder: NSCoder) { nil }
 
     func apply() {
-        row.set(title: String(localized: "BeanPilot 助手"), detail: store.access.shortStatus)
-        accessibilityLabel = String(localized: "BeanPilot 助手") + "，" + store.access.shortStatus
+        row.set(title: String(localized: "Pilot"), detail: store.access.shortStatus)
+        accessibilityLabel = String(localized: "Pilot") + "，" + store.access.shortStatus
     }
 }
 

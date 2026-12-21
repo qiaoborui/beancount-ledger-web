@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Asked once per recipient before the first question goes to a model: what
 /// leaves the device, who receives it, and that the ledger itself stays here
-/// (App Review 5.1.2(i)). 账本助手 and AI 开账 show it where the conversation
+/// (App Review 5.1.2(i)). Pilot and AI 开账 show it where the conversation
 /// would be; agreeing makes `LedgerAgentSettings.isReady` true, which starts
 /// whatever was waiting.
 struct LedgerAIConsentView: View {
@@ -70,12 +70,12 @@ enum LedgerAIConsentCopy {
 
     static func points(builtin: Bool) -> [(symbol: String, text: String)] {
         [
-            ("arrow.up.circle", String(localized: "发送：你的问题，助手为回答而查到的账本片段（金额、账户、交易），以及你附上的文件。")),
-            ("iphone", String(localized: "不发送：整本账本。账本只存放在这台设备上，助手按需查询。")),
+            ("arrow.up.circle", String(localized: "发送：你的问题，Pilot 为回答而查到的账本片段（金额、账户、交易），以及你附上的文件。")),
+            ("iphone", String(localized: "不发送：整本账本。账本只存放在这台设备上，Pilot 按需查询。")),
             ("key", builtin
                 ? String(localized: "转发服务只记录用量，不保存对话内容。")
                 : String(localized: "使用你自己的 API Key，费用和数据处理遵循该服务的条款。")),
-            ("arrow.uturn.backward", String(localized: "可以随时在 助手设置 → 数据授权 里撤回。")),
+            ("arrow.uturn.backward", String(localized: "可以随时在 Pilot 设置 → 数据授权 里撤回。")),
         ]
     }
 }

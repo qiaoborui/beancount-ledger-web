@@ -40,7 +40,7 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertEqual(LedgerDestination.iconBarDestinations([.overview, .transactions, .accounts]),
                        [.agent, .overview, .transactions, .accounts, .settings])
         XCTAssertEqual(LedgerDestination.transactions.barTitle, "流水")
-        XCTAssertEqual(LedgerDestination.agent.barTitle, "助手")
+        XCTAssertEqual(LedgerDestination.agent.barTitle, "Pilot")
     }
 
     func testLaunchPageDefaultsToTheAssistantAndMigratesTheOldSwitch() throws {
@@ -48,7 +48,7 @@ final class LedgerModelsTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         XCTAssertEqual(LedgerLaunchPage.stored(in: defaults), .assistant)
-        // 打开 App 时进入助手, turned off before the setting existed.
+        // 打开 App 时进入 Pilot, turned off before the setting existed.
         defaults.set(false, forKey: LedgerLaunchPage.legacyDefaultsKey)
         XCTAssertEqual(LedgerLaunchPage.stored(in: defaults), .ledger)
         defaults.set(true, forKey: LedgerLaunchPage.legacyDefaultsKey)

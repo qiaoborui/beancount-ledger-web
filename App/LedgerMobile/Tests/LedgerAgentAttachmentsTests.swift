@@ -26,7 +26,7 @@ final class LedgerAgentAttachmentsTests: XCTestCase {
     }
 
     #if os(iOS)
-    /// Files dragged onto 账本助手 are taken, a readable kind or not (the
+    /// Files dragged onto Pilot are taken, a readable kind or not (the
     /// other kinds are named in the notice); text from a page is not.
     func testDropsTakeFilesNotText() {
         let pdf = NSItemProvider(item: Data() as NSData, typeIdentifier: UTType.pdf.identifier)

@@ -217,7 +217,7 @@ final class LedgerAgentIntroPage: LedgerAgentStatePage {
         top.heightAnchor.constraint(equalToConstant: 24).isActive = true
         add(top)
         add(Self.label(String(localized: "用对话查询账本"), size: 24, weight: .semibold, color: .label))
-        add(Self.label(String(localized: "问收支、余额或某一笔流水。助手在本机读取账本，再把查询结果发给你选的模型。"),
+        add(Self.label(String(localized: "问收支、余额或某一笔流水。Pilot 在本机读取账本，再把查询结果发给你选的模型。"),
                        size: 15, color: .secondaryLabel, lineSpacing: 3), after: 10)
         // The section label sits at the foot of its 28pt line.
         let section = UIView()
@@ -430,13 +430,13 @@ final class LedgerAgentLockedPage: LedgerAgentStatePage {
             lock.centerYAnchor.constraint(equalTo: well.centerYAnchor),
         ])
         add(wellRow)
-        add(Self.label(String(localized: "解锁 BeanPilot 助手"), size: 24, weight: .semibold, color: .label), after: 16)
+        add(Self.label(String(localized: "解锁 Pilot"), size: 24, weight: .semibold, color: .label), after: 16)
         message.accessibilityIdentifier = "ledger-agent-locked-message"
         add(message, after: 10)
 
         let lines = UIStackView(arrangedSubviews: [
             ("checkmark.circle", String(localized: "记账、报表、导入、分类、账户和同步一直免费")),
-            ("sparkles", String(localized: "买断：解锁助手和自己的 API Key")),
+            ("sparkles", String(localized: "买断：解锁 Pilot 和自己的 API Key")),
             ("arrow.triangle.2.circlepath", String(localized: "订阅：再加每月内置模型额度")),
         ].map { symbol, text in
             Self.point(symbol, text, symbolSize: 13, symbolColor: .label, symbolWidth: 20,
@@ -468,8 +468,8 @@ final class LedgerAgentLockedPage: LedgerAgentStatePage {
             String(localized: "自己的 API Key 需要买断或订阅。你也可以改用内置模型，用试用额度继续。")
         default:
             LedgerBuiltinModel.isAvailable
-                ? String(localized: "试用额度已用完。买断或订阅后继续使用助手，也可以用自己的 API Key。")
-                : String(localized: "买断或订阅后使用助手，也可以用自己的 API Key。")
+                ? String(localized: "试用额度已用完。买断或订阅后继续使用 Pilot，也可以用自己的 API Key。")
+                : String(localized: "买断或订阅后使用 Pilot，也可以用自己的 API Key。")
         }
         if message.text != text {
             message.attributedText = Self.label(text, size: 15, color: .ledgerThemed(.secondary), lineSpacing: 3).attributedText

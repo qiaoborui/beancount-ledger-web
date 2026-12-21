@@ -12,7 +12,7 @@ extension LedgerSharedImportInbox {
         return try live(purpose)
     }
 
-    /// Whether files shared to 账本助手 are waiting for the app.
+    /// Whether files shared to Pilot are waiting for the app.
     static func hasAgentDeliveries() -> Bool {
         guard let inbox = try? appInbox(.agent), let items = try? inbox.items() else { return false }
         return !items.isEmpty

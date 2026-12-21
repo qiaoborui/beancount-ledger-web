@@ -52,16 +52,16 @@ struct SearchLedgerIntent: AppIntent {
 }
 
 struct AskLedgerAgentIntent: AppIntent {
-    static let title: LocalizedStringResource = "问账本助手"
-    static let description = IntentDescription("打开 BeanPilot 的账本助手，用新对话问一个问题，比如「这个月花了多少」或「记一笔午饭 35」。受保护的账本仍需在 App 中解锁；改账前仍会先给你确认。")
+    static let title: LocalizedStringResource = "问 Pilot"
+    static let description = IntentDescription("在 BeanPilot 里打开 Pilot，用新对话问一个问题，比如「这个月花了多少」或「记一笔午饭 35」。受保护的账本仍需在 App 中解锁；改账前仍会先给你确认。")
     static let openAppWhenRun = true
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground(.immediate) }
 
-    @Parameter(title: "问题", requestValueDialog: "想问账本助手什么？")
+    @Parameter(title: "问题", requestValueDialog: "想问 Pilot 什么？")
     var question: String
 
-    static var parameterSummary: some ParameterSummary { Summary("问账本助手 \(\.$question)") }
+    static var parameterSummary: some ParameterSummary { Summary("问 Pilot \(\.$question)") }
 
     init() {}
     init(question: String) { self.question = question }
@@ -101,8 +101,9 @@ struct LedgerAppShortcuts: AppShortcutsProvider {
         )
         AppShortcut(
             intent: AskLedgerAgentIntent(),
-            phrases: ["问 \(.applicationName) 账本助手", "用 \(.applicationName) 问账本助手"],
-            shortTitle: "问账本助手",
+            // The page was called 账本助手 before; its phrases keep working.
+            phrases: ["用 \(.applicationName) 问 Pilot", "问 \(.applicationName) 账本助手", "用 \(.applicationName) 问账本助手"],
+            shortTitle: "问 Pilot",
             systemImageName: "sparkles"
         )
         AppShortcut(

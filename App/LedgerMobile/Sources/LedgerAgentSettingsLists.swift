@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-// The 助手设置 pages that are plain lists: 可用工具, 高级, 内置 Linux and the
+// The Pilot 设置 pages that are plain lists: 可用工具, 高级, 内置 Linux and the
 // model list. A UIKit list (`LedgerUIListController`) under SwiftUI's bar.
 
 struct LedgerUIListRow {
@@ -261,12 +261,12 @@ private final class LedgerAgentAdvancedController: LedgerUIListController {
         return [
             LedgerUIListSection(
                 header: String(localized: "后台"),
-                footer: String(localized: "回答期间在后台播放无声音频，锁屏后助手也能做完，不影响你正在听的音乐。关掉后只用系统给的后台时间，较长的回答可能被中断，回到 App 时会自动接着做。"),
+                footer: String(localized: "回答期间在后台播放无声音频，锁屏后 Pilot 也能做完，不影响你正在听的音乐。关掉后只用系统给的后台时间，较长的回答可能被中断，回到 App 时会自动接着做。"),
                 rows: [Self.toggle(String(localized: "后台保持运行"), on: settings.keepsAwake, identifier: "ledger-agent-keep-awake") {
                     settings.setKeepsAwake($0)
                 }]),
             LedgerUIListSection(header: String(localized: "发给模型的内容"), footer: nil, rows: [
-                Self.text(String(localized: "你的问题、本次对话，以及助手调用工具后得到的结果（例如汇总金额、匹配到的流水）。不会发送整本账本文件，也不会发送 Git 凭据或本机路径。")),
+                Self.text(String(localized: "你的问题、本次对话，以及 Pilot 调用工具后得到的结果（例如汇总金额、匹配到的流水）。不会发送整本账本文件，也不会发送 Git 凭据或本机路径。")),
             ]),
         ]
     }
@@ -352,8 +352,8 @@ private final class LedgerLinuxSettingsController: LedgerUIListController {
         ]))
         sections.append(LedgerUIListSection(
             header: nil,
-            footer: String(localized: "助手可以在 App 内置的 Alpine Linux 里运行命令和 Python 脚本，只能看到本次对话的草稿（挂在 /workspace）。改动和平时一样经过校验才写入账本。命令在手机上模拟运行，比电脑慢得多。"),
-            rows: [Self.toggle(String(localized: "让助手使用内置 Linux"), on: LedgerLinuxMachine.isEnabled,
+            footer: String(localized: "Pilot 可以在 App 内置的 Alpine Linux 里运行命令和 Python 脚本，只能看到本次对话的草稿（挂在 /workspace）。改动和平时一样经过校验才写入账本。命令在手机上模拟运行，比电脑慢得多。"),
+            rows: [Self.toggle(String(localized: "让 Pilot 使用内置 Linux"), on: LedgerLinuxMachine.isEnabled,
                                identifier: "ledger-agent-linux-toggle") { LedgerLinuxMachine.setEnabled($0) }]))
         let usage = self.usage
         let space = LedgerUIListRow(configure: { cell in

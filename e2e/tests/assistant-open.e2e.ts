@@ -18,7 +18,7 @@ test('with the purchase switched off the assistant is open and nothing sells any
   await openLocal(device, { env: { LEDGER_TEST_AGENT_KEY: 'ui-test-key', LEDGER_TEST_PURCHASES: '0' }, args: OFF });
   await createEmptyLedger(screen);
 
-  await tapTab(screen, '助手');
+  await tapTab(screen, 'Pilot');
   await expect(screen.getByTestId('ledger-agent-list')).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByTestId('ledger-agent-locked-message')).toHaveCount(0);
   await expect(screen.getByRole('button', '查看购买方案')).toHaveCount(0);

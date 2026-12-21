@@ -95,7 +95,7 @@ final class LedgerKeyboardCenter: ObservableObject {
 /// The menu bar's commands besides the sidebar's (`LedgerSidebarCommands`):
 /// 文件 (记一笔, 导入, 同步), 显示 (命令面板, 查找), 前往 (the pages and
 /// 新对话) and the app menu's 设置… (⌘,). Every shortcut carries ⌘, so plain
-/// typing (账本助手's composer, a search field) is never taken.
+/// typing (Pilot's composer, a search field) is never taken.
 struct LedgerKeyboardCommands: Commands {
     @ObservedObject var center = LedgerKeyboardCenter.shared
 

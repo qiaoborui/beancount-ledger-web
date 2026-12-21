@@ -1,7 +1,7 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// The share sheet asks where the files go: straight to 账本助手, which opens
+/// The share sheet asks where the files go: straight to Pilot, which opens
 /// a new conversation with them attached, or into the import inbox for 导入.
 @MainActor
 final class ShareViewController: UIViewController, UITextFieldDelegate {
@@ -33,7 +33,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate {
         detailLabel.numberOfLines = 0
         detailLabel.textAlignment = .center
 
-        noteField.placeholder = String(localized: "想让账本助手做什么？（可选）")
+        noteField.placeholder = String(localized: "想让 Pilot 做什么？（可选）")
         noteField.borderStyle = .roundedRect
         noteField.font = .preferredFont(forTextStyle: .body)
         noteField.adjustsFontForContentSizeCategory = true
@@ -43,7 +43,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate {
         noteField.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
 
         var agent = UIButton.Configuration.filled()
-        agent.title = String(localized: "发给账本助手")
+        agent.title = String(localized: "发给 Pilot")
         agent.image = UIImage(systemName: "sparkles")
         agent.imagePadding = 8
         agent.buttonSize = .large
@@ -130,7 +130,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate {
         saving = true
         noteField.resignFirstResponder()
         for control in [noteField, agentButton, importButton, cancelButton] as [UIView] { control.isHidden = true }
-        statusLabel.text = purpose == .agent ? String(localized: "正在发给账本助手") : String(localized: "正在保存账单")
+        statusLabel.text = purpose == .agent ? String(localized: "正在发给 Pilot") : String(localized: "正在保存账单")
         detailLabel.text = nil
         progress.startAnimating()
         Task { await saveAttachments(to: purpose, note: note) }
@@ -266,13 +266,13 @@ final class ShareViewController: UIViewController, UITextFieldDelegate {
         var lines: [String] = []
         switch purpose {
         case .agent:
-            title = saved > 0 ? String(localized: "已发给账本助手") : String(localized: "未能发给账本助手")
-            if saved > 0 { lines.append(String(localized: "打开 BeanPilot，账本助手会在新对话里带上这些文件。")) }
+            title = saved > 0 ? String(localized: "已发给 Pilot") : String(localized: "未能发给 Pilot")
+            if saved > 0 { lines.append(String(localized: "打开 BeanPilot，Pilot 会在新对话里带上这些文件。")) }
         case .imports:
             title = saved > 0 ? String(localized: "已保存 \(saved) 个账单文件") : String(localized: "未能保存账单")
             if saved > 0 {
                 lines.append(String(localized: "请打开 BeanPilot，在「导入」的待导入收件箱中核对并提交。"))
-                lines.append(String(localized: "也可以在账本助手里点 ＋，从待导入收件箱选它来对账。"))
+                lines.append(String(localized: "也可以在 Pilot 里点 ＋，从待导入收件箱选它来对账。"))
             }
         }
         if let failure { lines.append(failure) }

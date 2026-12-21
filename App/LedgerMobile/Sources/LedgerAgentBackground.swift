@@ -7,7 +7,7 @@ import UIKit
 import ActivityKit
 #endif
 
-/// Keeps a 账本助手 turn running after the user leaves the app, and says how
+/// Keeps a Pilot turn running after the user leaves the app, and says how
 /// it ended.
 ///
 /// iOS gives an app that moves to the background about 30 seconds, and a turn
@@ -118,7 +118,7 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
             : count == 0 ? String(localized: "正在准备") : String(localized: "正在处理（第 \(count) 步）")
         #if !targetEnvironment(macCatalyst)
         if #available(iOS 26.0, *), let task = continued as? BGContinuedProcessingTask {
-            task.updateTitle(String(localized: "账本助手正在处理"), subtitle: detail)
+            task.updateTitle(String(localized: "Pilot 正在处理"), subtitle: detail)
             advanceProgress(task, stepped: true)
         }
         #endif
@@ -289,7 +289,7 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
         }
         guard registered else { return false }
         let request = BGContinuedProcessingTaskRequest(identifier: identifier,
-            title: String(localized: "账本助手正在处理"), subtitle: subtitle)
+            title: String(localized: "Pilot 正在处理"), subtitle: subtitle)
         request.strategy = .fail
         do { try BGTaskScheduler.shared.submit(request) } catch { return false }
         continuedID = identifier
@@ -425,20 +425,20 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
         switch ending {
         case let .answered(reply):
             let body = concealed ? String(localized: "打开 App 查看回答") : snippet(reply)
-            return .init(title: String(localized: "账本助手已回答"), body: body, phase: .answered)
+            return .init(title: String(localized: "Pilot 已回答"), body: body, phase: .answered)
         case let .changeReady(_, files):
-            return .init(title: String(localized: "账本助手改好了草稿"),
+            return .init(title: String(localized: "Pilot 改好了草稿"),
                          body: String(localized: "\(files) 个文件的改动等你确认后写入账本"), phase: .review)
         case let .failed(message):
             let body = concealed ? String(localized: "打开 App 查看原因，问题还在输入框里") : snippet(message)
-            return .init(title: String(localized: "账本助手没能完成"), body: body, phase: .failed)
+            return .init(title: String(localized: "Pilot 没能完成"), body: body, phase: .failed)
         case .interrupted:
             let reason = cause ?? String(localized: "App 在后台的时间用完了")
-            return .init(title: String(localized: "账本助手被中断"),
+            return .init(title: String(localized: "Pilot 被中断"),
                          body: reason + String(localized: "。回到 App 会自动接着做，草稿里的改动会保留。"),
                          phase: .interrupted)
         case .stopped:
-            return .init(title: String(localized: "账本助手已停止"), body: "", phase: nil)
+            return .init(title: String(localized: "Pilot 已停止"), body: "", phase: nil)
         }
     }
 
@@ -503,7 +503,7 @@ final class LedgerAgentNotifications {
 
     /// A tap on one of this thread's notifications.
     func route() {
-        LedgerCrashLog.shared.record("账本助手通知：路由")
+        LedgerCrashLog.shared.record("Pilot 通知：路由")
         if let open { open() } else { pendingOpen = true }
     }
 }

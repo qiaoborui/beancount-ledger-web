@@ -845,7 +845,7 @@ private struct LedgerAgentTableView: View {
             Label("这张表没有分类列，看不出每笔归到哪里。", systemImage: "questionmark.circle")
                 .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.expense)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("让助手补上分类列") {
+            Button("让 Pilot 补上分类列") {
                 onAsk(String(localized: "请给上面的交易表格补上「分类」列：每笔写明归入的分类，还没有分类的写「未分类」。"))
             }
             .buttonStyle(.balanced(.quiet))
@@ -1571,7 +1571,7 @@ private struct LedgerAgentActionsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint(Text(isAsk(action) ? "把这个问题发给助手" : "打开账本里的对应页面"))
+                .accessibilityHint(Text(isAsk(action) ? "把这个问题发给 Pilot" : "打开账本里的对应页面"))
             }
         }
     }

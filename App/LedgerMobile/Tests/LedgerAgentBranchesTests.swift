@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import LedgerMobile
 
-/// The 账本助手's versions: regenerated answers, edited questions, switching
+/// The Pilot's versions: regenerated answers, edited questions, switching
 /// between them, and saving them.
 final class LedgerAgentBranchesTests: XCTestCase {
     // MARK: Thread

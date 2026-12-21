@@ -33,7 +33,7 @@ enum LedgerQuickLink: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .agent: String(localized: "问账本助手")
+        case .agent: String(localized: "问 Pilot")
         case .record: String(localized: "记一笔")
         case .search: String(localized: "搜索")
         case .overview: String(localized: "概览")
@@ -49,7 +49,7 @@ enum LedgerQuickLink: String, CaseIterable, Sendable {
     /// The short label for the wide button and under a round one.
     var shortTitle: String {
         switch self {
-        case .agent: String(localized: "问助手")
+        case .agent: String(localized: "问 Pilot")
         default: title
         }
     }

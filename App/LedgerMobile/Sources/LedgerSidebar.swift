@@ -138,7 +138,7 @@ struct LedgerSidebar: View {
     }
 
     /// The bar's icons: SF Symbols at 19pt, filled when selected as the
-    /// system tab bar does, and the app's own mark for 账本助手.
+    /// system tab bar does, and the app's own mark for Pilot.
     @ViewBuilder private func icon(_ destination: LedgerDestination, selected: Bool) -> some View {
         if destination == .agent {
             LedgerTabMark.image

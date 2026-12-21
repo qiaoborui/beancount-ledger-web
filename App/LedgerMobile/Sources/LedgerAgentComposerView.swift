@@ -39,7 +39,7 @@ final class LedgerAgentVoiceButton: UIView {
 
 // MARK: - The dock
 
-/// 账本助手's composer, laid out by UIKit. At rest it is one floating row:
+/// Pilot's composer, laid out by UIKit. At rest it is one floating row:
 /// the attach button, the field and the solid send circle inside one glass
 /// capsule. With something to send it grows a second row under the field with
 /// the model chip, and the field takes the first row's whole width. The attach

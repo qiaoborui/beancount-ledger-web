@@ -113,7 +113,7 @@ with the user's own storage.
 > button beside the tab bar (or **从零新建一本** on the first screen). The app
 > first shows who receives the conversation (DeepSeek, through our relay) and
 > asks for consent. The free allowance covers testing; the subscription is in
-> 助手设置 → 模型 (Assistant settings → Model) and uses sandbox purchases.
+> Pilot 设置 → 模型 (Pilot Settings → Model) and uses sandbox purchases.
 >
 > The optional built-in Linux (Settings → 内置 Linux) is not part of the
 > app binary's features until the user taps **Download**: it fetches Alpine

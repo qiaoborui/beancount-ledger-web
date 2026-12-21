@@ -64,7 +64,7 @@ struct LedgerCrashLogView: View {
                     TerminalSectionLabel(text: String(localized: "账本引擎"))
                         .listRowBackground(BalancedPalette.page)
                 } footer: {
-                    Text("设备端引擎留下的诊断信息。账本助手页面仍会在下次打开时提示一次。")
+                    Text("设备端引擎留下的诊断信息。Pilot 页面仍会在下次打开时提示一次。")
                         .balancedFont(size: 12.5)
                         .foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)

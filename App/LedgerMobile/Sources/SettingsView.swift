@@ -467,7 +467,7 @@ private struct CompactTabConfigurationView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var destinations: [LedgerDestination]
 
-    /// 账本助手 is the bar's fixed first tab (a local ledger).
+    /// Pilot is the bar's fixed first tab (a local ledger).
     let agentIsTab: Bool
     let onSave: ([LedgerDestination]) -> Void
 
@@ -527,7 +527,7 @@ private struct CompactTabConfigurationView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 } footer: {
                     Text(agentIsTab
-                         ? String(localized: "拖动右侧排序控件调整显示顺序。底栏最左边固定是账本助手，最右边固定是“更多”。")
+                         ? String(localized: "拖动右侧排序控件调整显示顺序。底栏最左边固定是 Pilot，最右边固定是“更多”。")
                          : String(localized: "拖动右侧排序控件调整显示顺序，底栏固定保留“更多”和右侧的浮出按钮。"))
                         .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
@@ -672,7 +672,7 @@ struct OverviewSectionConfigurationView: View {
                         .listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 } footer: {
-                    Text("拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。让账本助手做的图表和产物也能放到首页，跟着时间范围更新。")
+                    Text("拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。让 Pilot 做的图表和产物也能放到首页，跟着时间范围更新。")
                         .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
@@ -916,13 +916,13 @@ private struct OverviewReorderStack<Row: View>: View {
 /// `.row row--tap` with a trailing `--ink-3` value and an `--edge` chevron —
 /// the settings rows that open a picker or editor (底部标签栏, 自动锁定, 名称).
 private extension SettingsView {
-    /// The bar's tabs as the row lists them; 助手 is always first where it runs.
+    /// The bar's tabs as the row lists them; Pilot is always first where it runs.
     var compactTabSummary: String {
         let tabs = (session.agentIsTab ? [LedgerDestination.agent] : []) + session.compactTabDestinations
         return tabs.map(\.barTitle).joined(separator: String(localized: "、"))
     }
 
-    /// 启动时打开: 账本助手 or 账本, as a menu on the row.
+    /// 启动时打开: Pilot or 账本, as a menu on the row.
     var launchPageRow: some View {
         Menu {
             Picker(selection: Binding(get: { launchPage }, set: { page in

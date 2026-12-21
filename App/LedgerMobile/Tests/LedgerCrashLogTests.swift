@@ -58,14 +58,14 @@ final class LedgerCrashLogTests: XCTestCase {
         let crumb = LedgerCrashBreadcrumb(
             at: Date(timeIntervalSince1970: 1_794_562_862),
             appVersion: "1.4.3", ledgerMode: "本机", page: "overview",
-            scene: "active", message: "打开账本助手")
+            scene: "active", message: "打开 Pilot")
         let line = LedgerCrashLog.breadcrumbLine(crumb)
         XCTAssertTrue(line.contains("2026-11-13T09:41:02Z"), line)
         XCTAssertTrue(line.contains("1.4.3"), line)
         XCTAssertTrue(line.contains("本机"), line)
         XCTAssertTrue(line.contains("overview"), line)
         XCTAssertTrue(line.contains("active"), line)
-        XCTAssertTrue(line.contains("打开账本助手"), line)
+        XCTAssertTrue(line.contains("打开 Pilot"), line)
     }
 
     func testReportTextCarriesVersionTimeAndBreadcrumbs() {
