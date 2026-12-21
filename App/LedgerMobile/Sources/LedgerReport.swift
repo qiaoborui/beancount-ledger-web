@@ -227,7 +227,7 @@ enum LedgerReportSection: String, Codable, CaseIterable, Identifiable, Sendable 
         case .daily: String(localized: "每日支出")
         case .largest: String(localized: "最大几笔")
         case .coverage: String(localized: "记账情况")
-        case .assistant: String(localized: "问账本助手")
+        case .assistant: String(localized: "问 Pilot")
         }
     }
 

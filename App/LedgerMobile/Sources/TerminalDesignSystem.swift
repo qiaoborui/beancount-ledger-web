@@ -50,7 +50,7 @@ struct TerminalDateRangeButton: View {
 struct TerminalPageChrome: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// Set inside 账本助手's drawer card: the page draws its own bar in a
+    /// Set inside Pilot's drawer card: the page draws its own bar in a
     /// regular width too, since the system bar would not move with the card.
     @Environment(\.ledgerChromeDrawsOwnBar) private var drawsOwnBar
     private var systemBar: Bool { horizontalSizeClass == .regular && !drawsOwnBar && !inWindowToolbar }
@@ -66,7 +66,7 @@ struct TerminalPageChrome: ViewModifier {
     var actions: AnyView? = nil
     var showsTimeRange = false
     var showsSync = true
-    /// The bar draws no title. Only 账本助手 asks for this: its conversation
+    /// The bar draws no title. Only Pilot asks for this: its conversation
     /// names itself in the history sheet, and the page is a chat, so the bar
     /// carries two round buttons instead of a heading. Off by default, so
     /// every other page keeps the same title and the same bar.
@@ -86,7 +86,7 @@ struct TerminalPageChrome: ViewModifier {
 
     /// On a Mac a root page in the window's split view puts its title and
     /// controls in the window's toolbar and draws no bar of its own
-    /// (`LedgerMacWindowToolbar.swift`). 账本助手 (no title) does that itself.
+    /// (`LedgerMacWindowToolbar.swift`). Pilot (no title) does that itself.
     private var inWindowToolbar: Bool {
         #if targetEnvironment(macCatalyst)
         showsTitle && !drawsOwnBar && LedgerMacTitlebar.pageUsesWindowToolbar(
@@ -409,7 +409,7 @@ private struct LedgerBarlessPushKey: EnvironmentKey {
 
 extension EnvironmentValues {
     /// The page was pushed from one that hides the system navigation bar
-    /// (账本助手, 更多).
+    /// (Pilot, 更多).
     var ledgerBarlessPush: Bool {
         get { self[LedgerBarlessPushKey.self] }
         set { self[LedgerBarlessPushKey.self] = newValue }

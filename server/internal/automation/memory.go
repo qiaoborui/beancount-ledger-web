@@ -224,7 +224,7 @@ func gitInput(ctx context.Context, dir string, env []string, input string, args 
 }
 
 // memoryReadme matches the one the phone writes (mobilegit).
-const memoryReadme = "# 账本助手的记忆\n\n" +
-	"这个分支由手机上的账本助手和 ledger-automation 自动同步，内容与助手设置里的「记忆」一致。\n" +
+const memoryReadme = "# Pilot 的记忆\n\n" +
+	"这个分支由手机上的 Pilot 和 ledger-automation 自动同步，内容与 Pilot 设置里的「记忆」一致。\n" +
 	"MEMORY.md 是入口，每次对话都会带上；其他文件按需读取，开头的 description 说明什么时候该读。\n" +
 	"可以在这里直接改，下次同步时会按行合并。\n"

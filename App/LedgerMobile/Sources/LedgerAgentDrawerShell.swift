@@ -19,7 +19,7 @@ final class LedgerAgentPageCardChrome {
     func restore() { tabBar?.transform = .identity }
 }
 
-/// The history drawer beside 账本助手, laid out and moved by UIKit the way
+/// The history drawer beside Pilot, laid out and moved by UIKit the way
 /// FlowDown's `MainController` moves its sidebar.
 ///
 /// The chat page and the drawer are each in a hosting controller of their

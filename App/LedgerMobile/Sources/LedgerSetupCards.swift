@@ -785,8 +785,8 @@ private struct LedgerImportsCard: View {
         VStack(alignment: .leading, spacing: 10) {
             LedgerCardTitle(title: String(localized: "平时导入哪些账单"),
                             detail: draft.importChannels.contains { $0 != LedgerImportChannelRegistry.manual }
-                                ? String(localized: "已经按你的账户勾好了。勾上的会在建账时备好导入规则，之后把账单文件发给助手就行；还有别的来源就补上。")
-                                : String(localized: "选了的会先备好导入规则，到时把账单文件发给助手就行。"))
+                                ? String(localized: "已经按你的账户勾好了。勾上的会在建账时备好导入规则，之后把账单文件发给 Pilot 就行；还有别的来源就补上。")
+                                : String(localized: "选了的会先备好导入规则，到时把账单文件发给 Pilot 就行。"))
             LedgerSetupFlow(spacing: 6) {
                 ForEach(LedgerOnboardingDraft.channels, id: \.self) { channel in
                     LedgerToggleChip(title: LedgerOnboardingDraft.channelTitle(channel), on: channels.contains(channel)) {

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The 账本助手's memory folder, `runtime/agent-memory/`, the same layout as
+/// The Pilot's memory folder, `runtime/agent-memory/`, the same layout as
 /// `server/agentmemory`:
 ///
 /// ```

@@ -11,7 +11,7 @@ import LedgerCore
 /// App's files is visible to the guest.
 ///
 /// The root filesystem is not part of the App: the user downloads it when they
-/// choose to (助手设置 → 内置 Linux, 终端, Linux 文件), from Alpine's own
+/// choose to (Pilot 设置 → 内置 Linux, 终端, Linux 文件), from Alpine's own
 /// mirror, checked against the SHA-256 pinned here, and it is written into a
 /// disk image in Application Support/Linux, kept out of backups. Until then the assistant
 /// has no bash tool. The machine boots on the first command and lives until
@@ -171,7 +171,7 @@ final class LedgerLinuxMachine: @unchecked Sendable {
         if isInstalled { return }
         let archive = downloadedArchive
         guard FileManager.default.fileExists(atPath: archive.path) else {
-            throw Failure.message(String(localized: "还没有下载内置 Linux。在 助手设置 → 内置 Linux 里下载后再用。"))
+            throw Failure.message(String(localized: "还没有下载内置 Linux。在 Pilot 设置 → 内置 Linux 里下载后再用。"))
         }
         let manager = FileManager.default
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)

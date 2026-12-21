@@ -7,8 +7,8 @@
       "familyShareable" : false,
       "internalID" : "21000004",
       "localizations" : [
-        { "description" : "One purchase unlocks the assistant and your own API keys, for good", "displayName" : "BeanPilot Assistant Lifetime", "locale" : "en_US" },
-        { "description" : "一次付费，永久解锁助手，可用自己的 API Key", "displayName" : "助手买断", "locale" : "zh_Hans" }
+        { "description" : "One purchase unlocks Pilot and your own API keys, for good", "displayName" : "Pilot Lifetime", "locale" : "en_US" },
+        { "description" : "一次付费，永久解锁 Pilot，可用自己的 API Key", "displayName" : "Pilot 买断", "locale" : "zh_Hans" }
       ],
       "productID" : "com.qiaoborui.ledger.assistant.lifetime",
       "referenceName" : "Assistant Lifetime",
@@ -27,7 +27,7 @@
     {
       "id" : "21000001",
       "localizations" : [],
-      "name" : "BeanPilot Assistant",
+      "name" : "Pilot",
       "subscriptions" : [
         {
           "adHocOffers" : [],
@@ -38,8 +38,8 @@
           "internalID" : "21000002",
           "introductoryOffer" : null,
           "localizations" : [
-            { "description" : "Unlocks the assistant and your own API keys, plus more built-in AI each month", "displayName" : "BeanPilot Assistant Monthly", "locale" : "en_US" },
-            { "description" : "解锁助手和自己的 API Key，每月更多内置模型额度", "displayName" : "助手订阅 月付", "locale" : "zh_Hans" }
+            { "description" : "Unlocks Pilot and your own API keys, plus more built-in AI each month", "displayName" : "Pilot Monthly", "locale" : "en_US" },
+            { "description" : "解锁 Pilot 和自己的 API Key，每月更多内置模型额度", "displayName" : "Pilot 订阅 月付", "locale" : "zh_Hans" }
           ],
           "productID" : "com.qiaoborui.ledger.pro.monthly",
           "recurringSubscriptionPeriod" : "P1M",
@@ -56,8 +56,8 @@
           "internalID" : "21000003",
           "introductoryOffer" : null,
           "localizations" : [
-            { "description" : "Unlocks the assistant and your own API keys, plus more built-in AI each month, billed yearly", "displayName" : "BeanPilot Assistant Yearly", "locale" : "en_US" },
-            { "description" : "解锁助手和自己的 API Key，每月更多内置模型额度，按年付", "displayName" : "助手订阅 年付", "locale" : "zh_Hans" }
+            { "description" : "Unlocks Pilot and your own API keys, plus more built-in AI each month, billed yearly", "displayName" : "Pilot Yearly", "locale" : "en_US" },
+            { "description" : "解锁 Pilot 和自己的 API Key，每月更多内置模型额度，按年付", "displayName" : "Pilot 订阅 年付", "locale" : "zh_Hans" }
           ],
           "productID" : "com.qiaoborui.ledger.pro.yearly",
           "recurringSubscriptionPeriod" : "P1Y",

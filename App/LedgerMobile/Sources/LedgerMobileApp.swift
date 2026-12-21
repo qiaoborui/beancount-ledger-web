@@ -28,7 +28,7 @@ struct LedgerMobileApp: App {
         // Hands the assistant its bash tool; the machine itself boots on the
         // first command.
         LedgerLinuxMachine.install()
-        // The 助手 purchases: what the user owns, and renewals made
+        // The Pilot purchases: what the user owns, and renewals made
         // while the App was closed.
         LedgerAssistantStore.shared.start()
         // Drops the API keys of the removed smart classification and
@@ -58,7 +58,7 @@ struct LedgerMobileApp: App {
             // Only hand the tap to the route; the assistant's cover (and the
             // background conversation it reveals) waits for an active scene and
             // a ready ledger, where `applyPendingExternalRoute` presents it once.
-            LedgerCrashLog.shared.record("账本助手通知：打开")
+            LedgerCrashLog.shared.record("Pilot 通知：打开")
             session?.openAgentFromNotification()
         }
         // 记账提醒 and 导入账单提醒 open their pages like a widget link.
@@ -111,7 +111,7 @@ struct LedgerMobileApp: App {
                             // A key the keychain could not read while the
                             // phone was locked is readable now.
                             LedgerAgentSettings.shared.refreshKeyState()
-                            // Files the share sheet sent to 账本助手 open it,
+                            // Files the share sheet sent to Pilot open it,
                             // through the same route as a link.
                             await session.receiveSharedAgentFilesIfAny()
                             // A notification tap that cold-started or resumed the

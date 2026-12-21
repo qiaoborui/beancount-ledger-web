@@ -18,7 +18,7 @@ extension LedgerDestination {
 struct LedgerCommandContext: Equatable, Sendable {
     /// A ledger is open and unlocked, and the shell takes input.
     var ready = false
-    /// The ledger is on this device (记一笔, 账本助手 and imports write locally).
+    /// The ledger is on this device (记一笔, Pilot and imports write locally).
     var isLocal = false
     /// 同步 has something to do: a local ledger with Git or a folder and no
     /// sync running, or a remote ledger to refresh.
@@ -114,8 +114,8 @@ enum LedgerCommandPaletteCatalog {
             items.append(.init(id: "action.record", title: String(localized: "记一笔"), symbol: "plus",
                                keywords: ["new transaction", "add", "record", "entry"], action: .record))
             items.append(.init(id: "action.newConversation", title: String(localized: "新对话"),
-                               subtitle: String(localized: "账本助手"), symbol: "square.and.pencil",
-                               keywords: ["new chat", "assistant", "agent", "ai"], action: .newConversation))
+                               subtitle: String(localized: "Pilot"), symbol: "square.and.pencil",
+                               keywords: ["new chat", "assistant", "agent", "ai", "助手"], action: .newConversation))
         }
         items.append(.init(id: "action.import", title: String(localized: "导入账单"), symbol: "tray.and.arrow.down",
                            keywords: ["import", "bill", "statement", "csv"], action: .importBills))
@@ -129,7 +129,7 @@ enum LedgerCommandPaletteCatalog {
                                keywords: ["sidebar", "toggle"], action: .toggleSidebar))
         }
         for destination in LedgerDestination.sidebarSections.joined() {
-            // 账本助手 runs on a local ledger only.
+            // Pilot runs on a local ledger only.
             if destination == .agent, !context.isLocal { continue }
             items.append(.init(id: "page." + destination.rawValue, title: destination.title,
                                subtitle: String(localized: "页面"), symbol: destination.systemImage,
@@ -145,7 +145,7 @@ enum LedgerCommandPaletteCatalog {
         case .incomeExpense: words += ["income", "expense", "analysis"]
         case .investments: words += ["investments", "portfolio"]
         case .query: words += ["query", "bql", "sql"]
-        case .agent: words += ["assistant", "agent", "ai", "chat"]
+        case .agent: words += ["assistant", "agent", "ai", "chat", "助手", "账本助手"]
         case .imports: words += ["import", "bills"]
         case .transactions: words += ["transactions", "journal", "ledger", "流水"]
         case .accounts: words += ["accounts", "balance"]

@@ -191,7 +191,7 @@ final class LedgerShellTests: XCTestCase {
         XCTAssertTrue(gone.titleHidden)
     }
 
-    /// A page (账本助手) puts its title and buttons in the toolbar's row, after
+    /// A page (Pilot) puts its title and buttons in the toolbar's row, after
     /// the sidebar's button, and only that page takes them away again.
     func testMacWindowToolbarHoldsAPageTitleAndButtons() throws {
         let split = LedgerSplitController(sidebar: UIViewController(), state: LedgerShellState())

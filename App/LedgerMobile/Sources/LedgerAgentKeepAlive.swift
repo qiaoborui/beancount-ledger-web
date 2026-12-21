@@ -2,7 +2,7 @@
 @preconcurrency import AVFoundation
 import Foundation
 
-/// Keeps the app running while a 账本助手 turn works in the background.
+/// Keeps the app running while a Pilot turn works in the background.
 ///
 /// iOS suspends a backgrounded app once its grace time runs out, and the
 /// continued-processing task of iOS 26 can be expired whenever the system

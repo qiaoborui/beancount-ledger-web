@@ -1,7 +1,7 @@
 #if os(iOS)
 import UIKit
 
-/// 账本助手's bar, drawn by UIKit: round buttons, no heading, a conversation's
+/// Pilot's bar, drawn by UIKit: round buttons, no heading, a conversation's
 /// name between them as FlowDown centres it. In a compact width history sits
 /// on the left as the drawer it opens does (and a back chevron before it on a
 /// pushed page); 新对话 and the menu share one glass capsule on the right once

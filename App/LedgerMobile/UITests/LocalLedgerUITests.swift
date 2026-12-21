@@ -6,7 +6,7 @@ import XCTest
 /// test sandbox, and one needs an iPad.
 @MainActor
 final class LocalLedgerUITests: XCTestCase {
-    /// 问助手 on a widget (`ledger://agent`) lands on 账本助手, never on 概览
+    /// 问 Pilot on a widget (`ledger://agent`) lands on Pilot, never on 概览
     /// first: from a cold launch, and from the background with 概览 open.
     /// UI test launches skip 启动时打开 and open on 概览, which is exactly the
     /// page the link used to show before sliding across.
@@ -24,16 +24,16 @@ final class LocalLedgerUITests: XCTestCase {
         XCTAssertTrue(overview.waitForExistence(timeout: 30), app.debugDescription)
 
         // What is on screen is the selected tab: a tab opened before stays
-        // mounted, hidden, so 财务概览 can be in the tree behind 账本助手.
+        // mounted, hidden, so 财务概览 can be in the tree behind Pilot.
         let overviewShown = app.buttons.matching(identifier: "ledger-tab-概览")
             .matching(NSPredicate(format: "selected == true")).firstMatch
         let agentLink = URL(string: "ledger://agent")!
         // The page itself: the bar around its buttons hands its identifier
         // on, so the more button reads `ledger-agent` too, not its own.
         let assistant = app.descendants(matching: .any)["ledger-agent"].firstMatch
-        // Each mounted tab draws the icon bar, so the 助手 button can be
+        // Each mounted tab draws the icon bar, so the Pilot button can be
         // there more than once; the one that counts is selected.
-        let agentTab = app.buttons.matching(identifier: "ledger-tab-助手")
+        let agentTab = app.buttons.matching(identifier: "ledger-tab-Pilot")
             .matching(NSPredicate(format: "selected == true")).firstMatch
         /// Kept with the result, and written to `UI_SCREENSHOT_DIR` when CI
         /// sets it, so the run's `ui-screenshots` artifact carries the PNG.
@@ -53,12 +53,12 @@ final class LocalLedgerUITests: XCTestCase {
             let deadline = Date().addingTimeInterval(30)
             while Date() < deadline, !(assistant.exists && agentTab.exists) {
                 if overviewShown.exists { capture("widget-agent-\(step)-failure") }
-                XCTAssertFalse(overviewShown.exists, "\(step): 概览 showed before 账本助手\n\(app.debugDescription)")
+                XCTAssertFalse(overviewShown.exists, "\(step): 概览 showed before Pilot\n\(app.debugDescription)")
                 Thread.sleep(forTimeInterval: 0.05)
             }
             if !assistant.exists || overviewShown.exists { capture("widget-agent-\(step)-failure") }
-            XCTAssertTrue(assistant.exists, "\(step): 账本助手 did not open\n\(app.debugDescription)")
-            XCTAssertTrue(agentTab.exists, "\(step): the 助手 tab is not selected")
+            XCTAssertTrue(assistant.exists, "\(step): Pilot did not open\n\(app.debugDescription)")
+            XCTAssertTrue(agentTab.exists, "\(step): the Pilot tab is not selected")
             XCTAssertFalse(overviewShown.exists, "\(step): 概览 is on screen")
         }
 
@@ -111,7 +111,7 @@ final class LocalLedgerUITests: XCTestCase {
             try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: dir + "/" + name + ".png"))
         }
 
-        // Cold, locked for a moment, straight onto 账本助手.
+        // Cold, locked for a moment, straight onto Pilot.
         app.terminate()
         app.launchEnvironment["LEDGER_TEST_UNLOCK_DELAY"] = "1"
         app.launchEnvironment["LEDGER_TEST_DRAWER_PRELOAD_DELAY"] = "4"
@@ -233,7 +233,7 @@ final class LocalLedgerUITests: XCTestCase {
     }
 
     /// On iPad the sidebar folded from its header comes back from the page,
-    /// on 账本助手 as on any other page, in both orientations. 账本助手 draws
+    /// on Pilot as on any other page, in both orientations. Pilot draws
     /// its own bar, so it once had no 显示边栏 and its history button (the
     /// same `sidebar.left` glyph, in the same place) was the only thing there:
     /// a folded sidebar could not be opened again. History now sits on the
@@ -288,10 +288,10 @@ final class LocalLedgerUITests: XCTestCase {
             XCTAssertFalse(show.exists, "a shown sidebar offers 显示边栏")
             capture("ipad-\(name)-agent-sidebar-open")
 
-            // 账本助手: fold the sidebar, then bring it back from the page.
+            // Pilot: fold the sidebar, then bring it back from the page.
             hide.tap()
             XCTAssertTrue(sidebarRow.waitForNonExistence(timeout: 3), app.debugDescription)
-            XCTAssertTrue(show.waitForExistence(timeout: 3), "no way back to the folded sidebar on 账本助手")
+            XCTAssertTrue(show.waitForExistence(timeout: 3), "no way back to the folded sidebar on Pilot")
             XCTAssertTrue(history.exists)
             XCTAssertLessThan(show.frame.maxX, history.frame.minX, "the sidebar's button leads, history trails")
             XCTAssertGreaterThan(history.frame.midX, app.windows.firstMatch.frame.midX, "history moved to the right")
@@ -309,7 +309,7 @@ final class LocalLedgerUITests: XCTestCase {
             XCTAssertTrue(sidebarRow.waitForNonExistence(timeout: 3), app.debugDescription)
             XCTAssertTrue(show.waitForExistence(timeout: 3), app.debugDescription)
             capture("ipad-\(name)-overview-sidebar-folded")
-            // 账本助手's own bar puts the button where the system's bar does.
+            // Pilot's own bar puts the button where the system's bar does.
             let systemButton = show.frame
             print("sidebar button \(name): agent \(agentButton) system \(systemButton)")
             XCTAssertEqual(agentButton.midX, systemButton.midX, accuracy: 1, "\(agentButton) vs \(systemButton)")
@@ -321,7 +321,7 @@ final class LocalLedgerUITests: XCTestCase {
         }
 
         // A hardware keyboard: ⌃⌘S folds the sidebar and brings it back, on
-        // 账本助手 (also while typing in its composer) as elsewhere. The
+        // Pilot (also while typing in its composer) as elsewhere. The
         // simulator drops the first key it is sent after the launch, so one
         // ⌃⌘S goes first and whatever it did is undone.
         app.buttons["sidebar-overview"].tap()

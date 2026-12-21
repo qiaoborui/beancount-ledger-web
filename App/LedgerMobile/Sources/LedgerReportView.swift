@@ -244,7 +244,7 @@ struct LedgerReportView: View {
         case .assistant:
             if session.agentIsTab {
                 Button(action: askAssistant) {
-                    Label("问账本助手：总结这一期", systemImage: "sparkles")
+                    Label("问 Pilot：总结这一期", systemImage: "sparkles")
                 }
                 .buttonStyle(.balanced(.outline))
                 .accessibilityIdentifier("report-ask-agent")

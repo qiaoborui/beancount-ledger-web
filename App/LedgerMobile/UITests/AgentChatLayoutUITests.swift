@@ -413,7 +413,7 @@ final class AgentChatLayoutUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         shot("state-02-intro-end")
         setUp.tap()
-        XCTAssertTrue(intro.navigationBars["助手设置"].waitForExistence(timeout: 5), "设置模型与 Key opened no settings")
+        XCTAssertTrue(intro.navigationBars["Pilot 设置"].waitForExistence(timeout: 5), "设置模型与 Key opened no settings")
         intro.terminate()
 
         let consent = try launchAssistant(asksConsent: true)
@@ -452,7 +452,7 @@ final class AgentChatLayoutUITests: XCTestCase {
         XCTAssertTrue(app.buttons["ledger-setup-more"].waitForExistence(timeout: 5), "the sheet did not close")
     }
 
-    /// 助手设置 page by page: the list, 模型与密钥 with a listed provider and
+    /// Pilot 设置 page by page: the list, 模型与密钥 with a listed provider and
     /// a custom endpoint, the model list, 可用工具 and 高级. What is changed on
     /// the way is changed back.
     func testSettingsPages() throws {
@@ -460,7 +460,7 @@ final class AgentChatLayoutUITests: XCTestCase {
         XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
         app.buttons["ledger-agent-more"].firstMatch.tap()
         app.descendants(matching: .any)["ledger-agent-settings"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["助手设置"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Pilot 设置"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1.5)
         shot("set-01-root")
         // 写入账本: another choice, then back.
@@ -535,7 +535,7 @@ final class AgentChatLayoutUITests: XCTestCase {
         XCTAssertTrue(input(app).waitForExistence(timeout: 30), app.debugDescription)
         app.buttons["ledger-agent-more"].firstMatch.tap()
         app.descendants(matching: .any)["ledger-agent-settings"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["助手设置"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Pilot 设置"].waitForExistence(timeout: 5))
         app.swipeUp()
         app.descendants(matching: .any)["ledger-agent-memory"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["记忆"].waitForExistence(timeout: 5))
@@ -601,12 +601,12 @@ final class AgentChatLayoutUITests: XCTestCase {
 
         app.buttons["ledger-agent-more"].firstMatch.tap()
         let settings = app.descendants(matching: .any)["ledger-agent-settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 5), "the bar's menu has no 助手设置")
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "the bar's menu has no Pilot 设置")
         settings.tap()
         Thread.sleep(forTimeInterval: 1.5)
         shot("settings-sheet")
         // Its content, not the privacy cover over it.
-        XCTAssertTrue(app.navigationBars["助手设置"].waitForExistence(timeout: 5), "the settings sheet shows no settings")
+        XCTAssertTrue(app.navigationBars["Pilot 设置"].waitForExistence(timeout: 5), "the settings sheet shows no settings")
         XCTAssertFalse(app.buttons["ledger-agent-more"].firstMatch.isHittable, "the settings sheet did not cover the page")
         app.swipeDown(velocity: .fast)
         Thread.sleep(forTimeInterval: 1)
@@ -623,7 +623,7 @@ final class AgentChatLayoutUITests: XCTestCase {
         let model = app.buttons["ledger-agent-quick-model"].firstMatch
         XCTAssertTrue(model.waitForExistence(timeout: 5), "focus did not open the second row")
         model.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["助手设置…"].firstMatch.waitForExistence(timeout: 5), "no model menu")
+        XCTAssertTrue(app.descendants(matching: .any)["Pilot 设置…"].firstMatch.waitForExistence(timeout: 5), "no model menu")
         shot("model-menu")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         Thread.sleep(forTimeInterval: 1)

@@ -189,7 +189,7 @@ lives in the app's own iCloud Documents container,
 project.yml, main app only), under `Documents/Ledgers/<ledger id>/`. Other
 devices on the same Apple ID join it from the library with "从 iCloud 加入账本",
 which lists the ledgers in the container. AI 开账 offers "存进 iCloud" on its
-storage card. 账本助手 history, memory.md and artifacts sync next to it under
+storage card. Pilot history, memory.md and artifacts sync next to it under
 `Documents/Assistant/` and switch on together with the ledger. See
 `LedgerICloud.swift`.
 

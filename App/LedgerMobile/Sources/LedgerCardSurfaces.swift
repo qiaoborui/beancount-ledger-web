@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Card surfaces for settings-like pages (更多, 助手设置): rows are grouped on a
+// Card surfaces for settings-like pages (更多, Pilot 设置): rows are grouped on a
 // rounded `card` and set apart by space, never by a hairline. Each row leads
 // with an icon well so the column of icons carries the alignment a rule did.
 

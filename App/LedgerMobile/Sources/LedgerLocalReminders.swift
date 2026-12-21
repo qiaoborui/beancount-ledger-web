@@ -97,7 +97,7 @@ final class LedgerLocalReminders: ObservableObject {
     var categories: Set<UNNotificationCategory> {
         typealias N = LedgerReminderNotification
         let record = UNNotificationAction(identifier: N.recordAction, title: String(localized: "记一笔"), options: [.foreground])
-        let agent = UNNotificationAction(identifier: N.agentAction, title: String(localized: "问账本助手"), options: [.foreground])
+        let agent = UNNotificationAction(identifier: N.agentAction, title: String(localized: "问 Pilot"), options: [.foreground])
         let imports = UNNotificationAction(identifier: N.importAction, title: String(localized: "导入账单"), options: [.foreground])
         var all: Set<UNNotificationCategory> = [
             UNNotificationCategory(identifier: N.bookkeepingCategory, actions: [record, agent], intentIdentifiers: [], options: []),
@@ -262,7 +262,7 @@ final class LedgerLocalReminders: ObservableObject {
     }
 }
 
-/// The app's one notification center delegate. 账本助手 notifications are
+/// The app's one notification center delegate. Pilot notifications are
 /// recognized by their thread and open the Agent screen as before; reminders
 /// by their category, and open the link of the button or notification tapped.
 @MainActor
@@ -279,7 +279,7 @@ final class LedgerNotificationDelegate: NSObject, UNUserNotificationCenterDelega
     // The completion-handler forms on purpose, not the `async` ones: the
     // bridged `async` method finishes off the main thread here (it is
     // nonisolated), and UIKit's handler for a tap throws "Call must be made on
-    // main thread" when it is called there. That crashed a tap on a 账本助手
+    // main thread" when it is called there. That crashed a tap on a Pilot
     // notification in 1.4.28.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             didReceive response: UNNotificationResponse,
@@ -292,7 +292,7 @@ final class LedgerNotificationDelegate: NSObject, UNUserNotificationCenterDelega
             : nil
         Self.onMain({
             if isAgent {
-                LedgerCrashLog.shared.record("收到账本助手通知")
+                LedgerCrashLog.shared.record("收到 Pilot 通知")
                 LedgerAgentNotifications.shared.route()
             } else if let reminderURL {
                 LedgerLocalReminders.shared.route(reminderURL)

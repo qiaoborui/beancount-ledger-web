@@ -850,7 +850,7 @@ final class LedgerAgentQuickSwitchView: UIView {
                             image: UIImage(systemName: starred ? "star.slash" : "star")) { _ in
             settings.toggleFavoriteForCurrent()
         }
-        let open = UIAction(title: String(localized: "助手设置…"), image: UIImage(systemName: "slider.horizontal.3")) { _ in manage() }
+        let open = UIAction(title: String(localized: "Pilot 设置…"), image: UIImage(systemName: "slider.horizontal.3")) { _ in manage() }
         return [UIMenu(title: heading, options: .displayInline, children: first),
                 UIMenu(options: .displayInline, children: [star, open])]
     }

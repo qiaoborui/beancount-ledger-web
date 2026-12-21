@@ -21,7 +21,7 @@ struct LedgerIntroView: View {
     }
 
     static let pages: [Page] = [
-        Page(title: "说一句，就记好", detail: "告诉账本助手你花了什么，它替你写成一笔规范的账。"),
+        Page(title: "说一句，就记好", detail: "告诉 Pilot 你花了什么，它替你写成一笔规范的账。"),
         Page(title: "账单，一键导入", detail: "支付宝、微信和银行账单，逐条确认后才写入。"),
         Page(title: "看清钱去了哪", detail: "每月支出、分类和趋势，一页看完。"),
         Page(title: "账本只在你手里", detail: "纯文本 Beancount 存在本机，Face ID 解锁，同步由你决定。"),
@@ -241,7 +241,7 @@ extension LedgerIntroView {
     }
 }
 
-/// A sentence typed to 账本助手 becomes a transaction, then its Beancount.
+/// A sentence typed to Pilot becomes a transaction, then its Beancount.
 private struct LedgerIntroRecordDemo: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var typed = 0

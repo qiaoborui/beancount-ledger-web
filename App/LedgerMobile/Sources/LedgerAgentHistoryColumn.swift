@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// Whether 账本助手's conversation column is out, in a regular width (iPad,
+/// Whether Pilot's conversation column is out, in a regular width (iPad,
 /// Mac). The column sits on the page's right, beside the conversation, when
 /// the page has room for both (`fitsInline`); that choice is remembered.
 /// On a narrower page it floats over the conversation's right side instead,
@@ -101,7 +101,7 @@ private let isMac: Bool = {
     #endif
 }()
 
-/// 账本助手's conversations in a regular width, as a column on the page's
+/// Pilot's conversations in a regular width, as a column on the page's
 /// right (`LedgerAgentHistoryColumnState`), drawn from plain values
 /// (`LedgerAgentHistoryColumnContent`) so a test can draw it without a
 /// ledger. The iPhone keeps its drawer (`LedgerAgentHistoryController`).

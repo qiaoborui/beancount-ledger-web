@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import LedgerMobile
 
-/// The 账本助手's streamed turn: events, the live reducer, stop, saving and
+/// The Pilot's streamed turn: events, the live reducer, stop, saving and
 /// the context meter.
 final class LedgerAgentTimelineTests: XCTestCase {
     // MARK: Events

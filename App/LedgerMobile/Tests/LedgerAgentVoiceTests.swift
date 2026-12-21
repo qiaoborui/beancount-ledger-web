@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import LedgerMobile
 
-/// The 账本助手's voice input: the sliding waveform, the level meter and how
+/// The Pilot's voice input: the sliding waveform, the level meter and how
 /// dictated text joins the field.
 final class LedgerAgentVoiceTests: XCTestCase {
     // MARK: Waveform

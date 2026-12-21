@@ -36,7 +36,7 @@ struct LedgerAgentSyncView: View {
                     Toggle("同步附件", isOn: $sync.includesAttachments)
                         .accessibilityIdentifier("ledger-agent-sync-attachments")
                 } header: { Text("iCloud") } footer: {
-                    Text("回到 App、每段对话保存后都会自动同步。附件是你发给助手的账单和图片，关掉后只同步对话、记忆和产物。")
+                    Text("回到 App、每段对话保存后都会自动同步。附件是你发给 Pilot 的账单和图片，关掉后只同步对话、记忆和产物。")
                 }
                 if !sync.otherLedgers.isEmpty {
                     Section {
@@ -73,7 +73,7 @@ struct LedgerAgentSyncView: View {
                 } footer: {
                     Text(iCloudAvailable == true
                          ? "用旧版本选过 iCloud 云盘文件夹的，可以继续选同一个文件夹。"
-                         : "在 iCloud 云盘里新建或选一个文件夹，比如「账本助手」。之后聊天记录、记忆和产物会自动存一份到那里，删掉 App 也不会丢；重装后回到这里选同一个文件夹就能找回。别的设备选同一个文件夹，会合并成同一份记录。")
+                         : "在 iCloud 云盘里新建或选一个文件夹，比如「Pilot」。之后聊天记录、记忆和产物会自动存一份到那里，删掉 App 也不会丢；重装后回到这里选同一个文件夹就能找回。别的设备选同一个文件夹，会合并成同一份记录。")
                 }
             }
             Section {
@@ -99,7 +99,7 @@ struct LedgerAgentSyncView: View {
         } message: {
             Text("本机和云盘文件夹里的记录都会保留，只是不再互相更新。")
         }
-        .confirmationDialog("合并这个账本的助手数据？", isPresented: Binding(
+        .confirmationDialog("合并这个账本的 Pilot 数据？", isPresented: Binding(
             get: { linking != nil }, set: { if !$0 { linking = nil } }), titleVisibility: .visible, presenting: linking) { ledger in
             Button("合并到当前账本") { sync.link(to: ledger.key) }
         } message: { ledger in

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// What the chat page asks UIKit to put over itself.
 enum LedgerAgentChatPresentation {
-    /// 助手设置; `modelOnly` opens 模型与密钥 alone.
+    /// Pilot 设置; `modelOnly` opens 模型与密钥 alone.
     case settings(modelOnly: Bool)
     case unlock
     case memory
@@ -75,11 +75,11 @@ enum LedgerAgentAttachPick {
     /// available, with no file on disk to copy.
     case imageData(Data, suggestedName: String)
     case inbox(LedgerSharedImportInbox.Item)
-    /// A file another app shared straight to 账本助手.
+    /// A file another app shared straight to Pilot.
     case shared(LedgerSharedImportInbox.Item)
 }
 
-/// 账本助手's page, apart from how it is drawn: the draft, the voice and
+/// Pilot's page, apart from how it is drawn: the draft, the voice and
 /// attachment flows, the branch confirmations and everything the page does
 /// with the conversation. The UIKit controller (`LedgerAgentChatController`)
 /// draws it and the SwiftUI rows read from and call into it; nothing here
@@ -445,7 +445,7 @@ final class LedgerAgentChatModel: ObservableObject {
         }
     }
 
-    /// Attaches the files another app shared to 账本助手 and asks what the
+    /// Attaches the files another app shared to Pilot and asks what the
     /// user typed with them; without a request the files wait in the
     /// composer for one. They leave the share inbox either way, so a file
     /// that cannot be read is reported once instead of on every launch.

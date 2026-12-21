@@ -4,7 +4,7 @@ import Foundation
 import ActivityKit
 #endif
 
-/// The Live Activity of one 账本助手 turn that runs while the app is away.
+/// The Live Activity of one Pilot turn that runs while the app is away.
 /// Mac Catalyst has no Live Activities, but the background run still words
 /// its endings with `ContentState.Phase`.
 struct LedgerAgentActivityAttributes: Codable, Hashable {

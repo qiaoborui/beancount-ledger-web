@@ -7,7 +7,7 @@ struct OverviewView: View {
     /// The session publishes far more than the page is drawn from (the
     /// assistant's state, sync, sheets), and every one of those used to work
     /// the page out again, spending categories and rankings included, even
-    /// under 账本助手. The page is drawn again only when what it shows changes.
+    /// under Pilot. The page is drawn again only when what it shows changes.
     var body: some View {
         OverviewPage(session: session, isRoot: isRoot, inputs: OverviewPage.Inputs(session))
             .equatable()

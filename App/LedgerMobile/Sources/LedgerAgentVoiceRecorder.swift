@@ -4,7 +4,7 @@ import Foundation
 import os
 import Speech
 
-/// The microphone behind the 账本助手's voice input: records, writes the
+/// The microphone behind the Pilot's voice input: records, writes the
 /// levels the waveform draws, and turns speech into text as it is spoken.
 /// Recognition runs on the device whenever the language has an on-device
 /// model, so what is said about money does not leave the phone; for a

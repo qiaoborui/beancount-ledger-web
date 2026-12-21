@@ -25,10 +25,10 @@ const lang = process.env.STORE_LANG === 'en' ? 'en' : 'zh';
 const dir = process.env.STORE_SHOTS_DIR ?? '';
 const udid = process.env.E2E_IOS_DEVICE!;
 const T = lang === 'en'
-  ? { overview: 'Overview', tx: 'Transactions', accounts: 'Account', assistant: 'Assistant', more: 'More',
+  ? { overview: 'Overview', tx: 'Transactions', accounts: 'Account', assistant: 'Pilot', more: 'More',
       question: 'How much did I spend this month, and on what',
       reply: 'Here is this month, by category. Dining and rent are the biggest; transport is down from last month.\n\n```visual\n{"title":"This month","unit":"CNY","blocks":[{"type":"stats","items":[{"label":"Spending","value":8645.3},{"label":"Income","value":21000},{"label":"Saved","value":12354.7}]},{"type":"treemap","items":[{"label":"Rent","value":4200},{"label":"Dining","value":2130.5},{"label":"Shopping","value":1180},{"label":"Transport","value":410.8},{"label":"Subscriptions","value":724}]}]}\n```' }
-  : { overview: '概览', tx: '流水', accounts: '账户', assistant: '助手', more: '更多',
+  : { overview: '概览', tx: '流水', accounts: '账户', assistant: 'Pilot', more: '更多',
       question: '这个月花了多少，主要花在哪',
       reply: '这个月按分类看，房租和餐饮占大头；交通比上个月少了。\n\n```visual\n{"title":"本月","unit":"元","blocks":[{"type":"stats","items":[{"label":"支出","value":8645.3},{"label":"收入","value":21000},{"label":"结余","value":12354.7}]},{"type":"treemap","items":[{"label":"房租","value":4200},{"label":"餐饮","value":2130.5},{"label":"购物","value":1180},{"label":"交通","value":410.8},{"label":"订阅","value":724}]}]}\n```' };
 

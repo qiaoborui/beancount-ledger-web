@@ -217,7 +217,7 @@ final class LedgerCrashLog {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// `2026-11-13T09:41:02Z · 1.4.3 · 本机 · overview · active · 打开账本助手`
+    /// `2026-11-13T09:41:02Z · 1.4.3 · 本机 · overview · active · 打开 Pilot`
     nonisolated static func breadcrumbLine(_ crumb: LedgerCrashBreadcrumb) -> String {
         [isoTimestamp(crumb.at), crumb.appVersion, crumb.ledgerMode, crumb.page,
          crumb.scene, crumb.message].joined(separator: " · ")

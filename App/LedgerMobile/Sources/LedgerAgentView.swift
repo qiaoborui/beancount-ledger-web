@@ -6,7 +6,7 @@ import SwiftUI
 import Observation
 import UniformTypeIdentifiers
 
-/// 账本助手 — a conversation over the local ledger. It opens as a chat, not a
+/// Pilot — a conversation over the local ledger. It opens as a chat, not a
 /// page: no heading over the conversation, round buttons on the bar (history
 /// left, 新对话 and model settings right), a greeting for the time of day with
 /// the recommended starters when nothing has been asked yet, and a floating
@@ -795,7 +795,7 @@ struct LedgerAgentRowBuilder {
     func failureDetail(_ error: LedgerAgentError) -> String {
         let reason = switch error {
         case .notConfigured: String(localized: "还没有为当前服务商保存 API Key。")
-        case .locked: String(localized: "买断或订阅后，可以使用助手和自己的 API Key。")
+        case .locked: String(localized: "买断或订阅后，可以使用 Pilot 和自己的 API Key。")
         case let .invalidKey(message): String(localized: "API Key 无效或已过期。") + " " + message
         case .quotaExceeded: LedgerAgentError.quotaExceededAdvice
         case let .failed(message): message

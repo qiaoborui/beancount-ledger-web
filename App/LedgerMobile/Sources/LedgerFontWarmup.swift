@@ -19,7 +19,7 @@ enum LedgerFontWarmup {
     }
 
     private static func warm() {
-        let sample = "账本助手：本月支出 ¥1,234.56，餐饮占 32%。好的👌✅📊🙂"
+        let sample = "Pilot：本月支出 ¥1,234.56，餐饮占 32%。好的👌✅📊🙂"
         let names = ["IBMPlexSans-Regular", "IBMPlexSans-Text", "IBMPlexSans-Medium",
                      "SourceSerif4-Regular", "SourceSerif4-Semibold",
                      "STSongti-SC-Regular", "STSongti-SC-Bold"]

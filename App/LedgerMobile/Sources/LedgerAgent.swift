@@ -1023,7 +1023,7 @@ enum LedgerAgentError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .notConfigured: String(localized: "请先设置模型与 API Key")
-        case .locked: String(localized: "助手还没有解锁")
+        case .locked: String(localized: "Pilot 还没有解锁")
         case .invalidKey: String(localized: "API Key 无效或已过期")
         case .quotaExceeded: String(localized: "本月的内置模型额度已用完")
         case let .failed(message): message
@@ -1035,7 +1035,7 @@ enum LedgerAgentError: LocalizedError, Equatable {
     var detail: String? {
         switch self {
         case .notConfigured, .interrupted: nil
-        case .locked: String(localized: "买断或订阅后，可以使用助手和自己的 API Key。")
+        case .locked: String(localized: "买断或订阅后，可以使用 Pilot 和自己的 API Key。")
         // The relay's 402 body is JSON; say what to do instead.
         case .quotaExceeded: Self.quotaExceededAdvice
         case let .invalidKey(message), let .failed(message): message
@@ -1574,7 +1574,7 @@ final class LedgerAgentConversation: ObservableObject {
     private(set) var activeAt: Date?
     /// True while the Agent screen shows this conversation.
     var isOnScreen = false
-    /// How a validated change reaches the ledger. Set from 助手设置 before
+    /// How a validated change reaches the ledger. Set from Pilot 设置 before
     /// each turn; conflicts and failed validation still stop for the user.
     var writePolicy = LedgerAgentWritePolicy.tiered
     weak var lifecycle: LedgerAgentLifecycle?
@@ -1682,7 +1682,7 @@ final class LedgerAgentConversation: ObservableObject {
         activeAt = saved.lastActive
         restored = true
         if saved.unwrittenChange {
-            restoredNotice = String(localized: "上次的草稿改动没有写入，重新打开后已放弃。需要的话让助手重新改一次。")
+            restoredNotice = String(localized: "上次的草稿改动没有写入，重新打开后已放弃。需要的话让 Pilot 重新改一次。")
             note = String(localized: "（系统提示：这是重新打开的旧对话，之前草稿里没有写入的改动已经放弃，账本以当前内容为准。）")
         }
     }
@@ -2585,7 +2585,7 @@ final class LedgerAgentConversation: ObservableObject {
                 self.undoing = nil
                 let text: String = switch error as? LedgerAgentEditError {
                 case let .conflict(paths)?:
-                    String(localized: "之后的改动动到了同一处（\(paths.joined(separator: "、"))），没法自动撤销。可以让助手手动改回去。")
+                    String(localized: "之后的改动动到了同一处（\(paths.joined(separator: "、"))），没法自动撤销。可以让 Pilot 手动改回去。")
                 default: error.localizedDescription
                 }
                 self.undoFailure = UndoFailure(message: id, text: text)

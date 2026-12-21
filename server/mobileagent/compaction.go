@@ -51,7 +51,7 @@ const (
 // that takes longer is given up for the byte trim. Tests shorten it.
 var compactionTimeout = 60 * time.Second
 
-const compactionPrompt = `你在为记账 App 里「账本助手」的一段长对话写摘要。摘要会替换掉较早的消息，助手之后只能靠它记起前面发生过什么，所以要准确、具体。
+const compactionPrompt = `你在为记账 App 里助手「Pilot」的一段长对话写摘要。摘要会替换掉较早的消息，助手之后只能靠它记起前面发生过什么，所以要准确、具体。
 
 要求：
 - 依次写清（没有的就省略）：

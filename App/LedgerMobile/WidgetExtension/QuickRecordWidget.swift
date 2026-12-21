@@ -12,7 +12,7 @@ struct QuickRecordWidget: Widget {
             QuickRecordWidgetView(entry: entry)
         }
         .configurationDisplayName("记一笔")
-        .description("一键记一笔或问账本助手，并查看今天的支出。")
+        .description("一键记一笔或问 Pilot，并查看今天的支出。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

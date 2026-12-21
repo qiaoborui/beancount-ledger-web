@@ -250,7 +250,7 @@ struct LedgerSetupView: View {
                     .opacity(LedgerLaunchHandoff.flight.landing ? 0 : 1)
                     .padding(.bottom, -6)
                     .accessibilityHidden(true)
-                Text("你好，我是账本助手")
+                Text("你好，我是 Pilot")
                     .font(BalancedReading.font(.regular, size: 28, relativeTo: .title))
                     .foregroundStyle(BalancedPalette.secondary)
                 Text("先帮你把账本准备好。你现在是哪种情况？")
@@ -605,10 +605,10 @@ struct LedgerSetupView: View {
     /// the form wizard, which costs nothing.
     private var lockedCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            cardHeader(String(localized: "解锁助手"))
+            cardHeader(String(localized: "解锁 Pilot"))
             Text(LedgerBuiltinModel.isAvailable
-                 ? String(localized: "试用额度已用完，或你选的是自己的 API Key。买断或订阅后可以继续用助手开账，也可以用表单向导，不收费。")
-                 : String(localized: "助手需要买断或订阅。你也可以用表单向导开账，不收费。"))
+                 ? String(localized: "试用额度已用完，或你选的是自己的 API Key。买断或订阅后可以继续用 Pilot 开账，也可以用表单向导，不收费。")
+                 : String(localized: "Pilot 需要买断或订阅。你也可以用表单向导开账，不收费。"))
                 .balancedFont(size: 12)
                 .foregroundStyle(BalancedPalette.meta)
                 .padding(.horizontal, 4)

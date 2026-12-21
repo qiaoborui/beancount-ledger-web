@@ -615,7 +615,7 @@ struct LedgerAgentArtifactsView: View {
                 .font(.system(size: 30, weight: .light))
                 .foregroundStyle(LedgerAgentPalette.meta)
             Text("还没有产物").balancedFont(size: 16, weight: .medium).foregroundStyle(LedgerAgentPalette.ink)
-            Text("让助手「做一个 2026 年餐饮支出面板」「生成一份本月账单报告」，做好的页面会存在这里，随时打开、继续修改或用最新数据刷新。")
+            Text("让 Pilot「做一个 2026 年餐饮支出面板」「生成一份本月账单报告」，做好的页面会存在这里，随时打开、继续修改或用最新数据刷新。")
                 .balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
                 .multilineTextAlignment(.center)
         }

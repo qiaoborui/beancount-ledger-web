@@ -9,7 +9,7 @@ import UIKit
 /// this page is where the user corrects, reorganises or clears them.
 ///
 /// The page is UIKit (`LedgerAgentMemoryController`) under SwiftUI's bar and
-/// stack: it is pushed from 助手设置 and from the history drawer, which draws
+/// stack: it is pushed from Pilot 设置 and from the history drawer, which draws
 /// the app's own bar over it (`ledgerSubpageChrome`).
 struct LedgerAgentMemoryView: View {
     @EnvironmentObject private var session: LedgerSession
@@ -80,12 +80,12 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
     // 记忆文件
     private let topicsLabel = LedgerUISectionLabel(String(localized: "记忆文件"))
     private let search = LedgerUISearchField(placeholder: String(localized: "搜索记忆文件"), identifier: "ledger-agent-memory-query")
-    private let topicsEmpty = LedgerUI.label(String(localized: "助手先看每个文件开头的说明，和问题有关才读全文。还没有的话，和助手聊聊「我的信用卡几号还款」，它会自己建。"),
+    private let topicsEmpty = LedgerUI.label(String(localized: "Pilot 先看每个文件开头的说明，和问题有关才读全文。还没有的话，和 Pilot 聊聊「我的信用卡几号还款」，它会自己建。"),
                                              font: LedgerUI.font(13), color: .ledgerThemed(.meta), lineSpacing: 3)
     private let noMatch = LedgerUI.label(String(localized: "没有找到相关的记忆文件"), font: LedgerUI.font(14), color: .ledgerThemed(.meta))
     private let topics = UIStackView()
     private var topicsShape: [String]?
-    private let topicsNote = LedgerUI.label(String(localized: "助手先看每个文件开头的说明，和问题有关才读全文，所以记忆多了也不会每次都占上下文。"),
+    private let topicsNote = LedgerUI.label(String(localized: "Pilot 先看每个文件开头的说明，和问题有关才读全文，所以记忆多了也不会每次都占上下文。"),
                                             font: LedgerUI.font(12), color: .ledgerThemed(.meta), lineSpacing: 2)
     // 云端
     private let cloud = UIView()
@@ -145,7 +145,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         clear.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             confirm(String(localized: "清空记忆？"),
-                    message: String(localized: "助手会忘掉记下的所有偏好和习惯，之后再从对话里重新学。同步后其他设备和云端也会清空。"),
+                    message: String(localized: "Pilot 会忘掉记下的所有偏好和习惯，之后再从对话里重新学。同步后其他设备和云端也会清空。"),
                     action: String(localized: "清空"), from: clear) { [weak self] in self?.clearAll() }
         }, for: .touchUpInside)
         add(LedgerUI.padded(clear, UIEdgeInsets(top: 20, left: 0, bottom: 0, right: 0)))
@@ -207,7 +207,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         index.hold(stack, insets: UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14))
         index.accessibilityIdentifier = "ledger-agent-memory-index"
         index.onTap = { [weak self] in self?.open(LedgerAgentMemoryLayout.indexName) }
-        let note = LedgerUI.label(String(localized: "只放每次都用得上的规则；超过约 3 KB 时助手会把成块的细节挪进下面的记忆文件。"),
+        let note = LedgerUI.label(String(localized: "只放每次都用得上的规则；超过约 3 KB 时 Pilot 会把成块的细节挪进下面的记忆文件。"),
                                   font: LedgerUI.font(12), color: .ledgerThemed(.meta), lineSpacing: 2)
         let section = UIStackView(arrangedSubviews: [label, index, LedgerUI.padded(note, UIEdgeInsets(top: 0, left: 2, bottom: 0, right: 2))])
         section.axis = .vertical
@@ -355,7 +355,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
 
     // MARK: Request
 
-    /// 告诉助手要改什么: the request goes to a new conversation, where the
+    /// 告诉 Pilot 要改什么: the request goes to a new conversation, where the
     /// assistant changes the files with its memory tools.
     private func buildBar() {
         let material = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
@@ -372,8 +372,8 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         request.returnKeyType = .send
         request.delegate = self
         request.accessibilityIdentifier = "ledger-agent-memory-request"
-        request.accessibilityLabel = String(localized: "告诉助手要更改或删除什么")
-        requestPlaceholder.text = String(localized: "告诉助手要更改或删除什么")
+        request.accessibilityLabel = String(localized: "告诉 Pilot 要更改或删除什么")
+        requestPlaceholder.text = String(localized: "告诉 Pilot 要更改或删除什么")
         requestPlaceholder.font = .preferredFont(forTextStyle: .body)
         requestPlaceholder.textColor = .placeholderText
         requestPlaceholder.isAccessibilityElement = false
@@ -479,8 +479,8 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         LedgerUI.set(switchDetail, files.isEmpty ? String(localized: "还没有记下任何东西")
             : String(localized: "\(files.count) 个文件 · 共 \(LedgerAgentBytes.text(total))"),
             font: LedgerUI.font(12), color: .ledgerThemed(.meta))
-        LedgerUI.set(switchNote, settings.usesMemory ? String(localized: "助手会在对话里自己记下偏好和习惯，下次直接照做。")
-            : String(localized: "关掉后助手不读也不更新记忆，下面的内容仍然保留。"),
+        LedgerUI.set(switchNote, settings.usesMemory ? String(localized: "Pilot 会在对话里自己记下偏好和习惯，下次直接照做。")
+            : String(localized: "关掉后 Pilot 不读也不更新记忆，下面的内容仍然保留。"),
             font: LedgerUI.font(12.5), color: .ledgerThemed(.meta), lineSpacing: 2)
 
         let name = LedgerAgentMemoryLayout.indexName
@@ -489,7 +489,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         LedgerUI.set(indexDate, updated[name].map { LedgerAgentArtifactAge.text($0) } ?? "", font: LedgerUI.font(12), color: .ledgerThemed(.meta))
         if preview.isEmpty {
             indexPreview.isHidden = !loaded
-            LedgerUI.set(indexPreview, String(localized: "还没有记忆。和助手说「记住……」，或者点进来直接写。"),
+            LedgerUI.set(indexPreview, String(localized: "还没有记忆。和 Pilot 说「记住……」，或者点进来直接写。"),
                          font: LedgerUI.font(13), color: .ledgerThemed(.meta))
         } else {
             indexPreview.isHidden = false
@@ -744,8 +744,8 @@ private final class LedgerAgentMemoryFileController: LedgerUIColumnController, U
 
         let tip = LedgerUIWell(radius: 14)
         let bulb = LedgerUI.symbol("lightbulb", size: 13, color: .ledgerThemed(.meta))
-        LedgerUI.set(note, editor.isIndex ? String(localized: "一条一行，写成助手下次可以直接照做的话。不要写密码、验证码或卡号。")
-            : String(localized: "开头 --- 之间的 description 是助手决定要不要读这个文件的依据。"),
+        LedgerUI.set(note, editor.isIndex ? String(localized: "一条一行，写成 Pilot 下次可以直接照做的话。不要写密码、验证码或卡号。")
+            : String(localized: "开头 --- 之间的 description 是 Pilot 决定要不要读这个文件的依据。"),
             font: LedgerUI.font(12.5), color: .ledgerThemed(.meta), lineSpacing: 2)
         let row = LedgerUI.stack([bulb, note], axis: .horizontal, spacing: 10, alignment: .firstBaseline)
         row.translatesAutoresizingMaskIntoConstraints = false

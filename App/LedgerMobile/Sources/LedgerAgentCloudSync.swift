@@ -4,7 +4,7 @@ import Foundation
 import UIKit
 #endif
 
-/// 账本助手 data kept in iCloud, so the history and memory.md survive
+/// Pilot data kept in iCloud, so the history and memory.md survive
 /// deleting the app and follow the user to their other devices.
 ///
 /// The folder is `Documents/Assistant` in the app's own iCloud container on

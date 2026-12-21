@@ -148,7 +148,7 @@ struct AccountsView: View {
                 Image(systemName: "ellipsis").font(.system(size: 16)).foregroundStyle(BalancedPalette.ink).frame(width: 44, height: 44)
             }.accessibilityLabel("账户操作")
         ), readableWidth: nil, macActions: macActions)
-        // Beside the list an account opened from elsewhere (a link, 账本助手)
+        // Beside the list an account opened from elsewhere (a link, Pilot)
         // is selected there instead of pushed over the split.
         .navigationDestination(item: splits ? Binding<LedgerExternalAccount?>.constant(nil) : $session.externalAccount) { account in
             AccountDetailView(account: account.account, currency: account.currency)

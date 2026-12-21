@@ -3,7 +3,7 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-/// 账本助手 working while the app is away: the step it is on and how long it
+/// Pilot working while the app is away: the step it is on and how long it
 /// has run, then how the turn ended. On iOS 26 the system's own progress for
 /// the continued task takes this place; this shows where that is unavailable.
 struct LedgerAgentLiveActivity: Widget {
@@ -49,7 +49,7 @@ struct LedgerAgentLiveActivity: Widget {
             let phase = context.state.phase
             LedgerGlassCard {
                 LedgerLockBody(
-                    header: String(localized: "账本助手"),
+                    header: String(localized: "Pilot"),
                     glyph: glyph(phase), color: color(phase),
                     title: title(phase), detail: context.state.detail, detailLines: LedgerAgentLiveActivity.detailLines
                 ) {
@@ -145,11 +145,11 @@ struct LedgerAgentLiveActivity: Widget {
 
     private func title(_ phase: Phase) -> String {
         switch phase {
-        case .running: String(localized: "账本助手正在处理")
-        case .answered: String(localized: "账本助手已回答")
+        case .running: String(localized: "Pilot 正在处理")
+        case .answered: String(localized: "Pilot 已回答")
         case .review: String(localized: "草稿改好了，等你确认")
-        case .failed: String(localized: "账本助手没能完成")
-        case .interrupted: String(localized: "账本助手被中断")
+        case .failed: String(localized: "Pilot 没能完成")
+        case .interrupted: String(localized: "Pilot 被中断")
         }
     }
 

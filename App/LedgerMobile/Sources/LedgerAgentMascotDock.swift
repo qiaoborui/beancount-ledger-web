@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-// 账本助手 has one 豆豆, and it moves. Before the first question it stands over
+// Pilot has one 豆豆, and it moves. Before the first question it stands over
 // the greeting; once a question is sent it jumps to the start of the running
 // turn's status line, thinking or holding the magnifier. When the reply lands
 // it stands at the start of that reply's copy / regenerate / share row, hops

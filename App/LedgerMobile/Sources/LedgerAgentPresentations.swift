@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// What 账本助手's page puts over itself: sheets, pickers and alerts, all
+/// What Pilot's page puts over itself: sheets, pickers and alerts, all
 /// presented from UIKit by the page's controller. The sheets' content is still
 /// SwiftUI, in a hosting controller handed the page's environment.
 extension LedgerAgentChatController {

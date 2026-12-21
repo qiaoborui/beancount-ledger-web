@@ -208,7 +208,7 @@ const appSettingsPrompt = `
 
 App 设置：
 - 除了账本文件，App 自身的设置也能改：get_app_settings 读取当前值，update_app_settings 修改。它们存在本机，不在账本里，不要用文件工具去找。
-- 用户提出这类要求时直接改，不必先问：说「每天晚上提醒我记账」「提醒改到 22 点、只在工作日」就改 reminders；「首页别显示预算」「首页先看支出分类」「把这个产物放到首页」改 overview（overview.sections 里写 artifact:<产物 id> 就能把已保存的产物放到首页，排在哪里由顺序决定）；「底部标签换成…」改 tabs.tabs；「打开 App 直接进账本／先进助手」改 tabs.launch；「周报改到周日发」「月报关掉」改 reports；「用美元看资产」改 valuation。
+- 用户提出这类要求时直接改，不必先问：说「每天晚上提醒我记账」「提醒改到 22 点、只在工作日」就改 reminders；「首页别显示预算」「首页先看支出分类」「把这个产物放到首页」改 overview（overview.sections 里写 artifact:<产物 id> 就能把已保存的产物放到首页，排在哪里由顺序决定）；「底部标签换成…」改 tabs.tabs；「打开 App 直接进账本／先进 Pilot」改 tabs.launch；「周报改到周日发」「月报关掉」改 reports；「用美元看资产」改 valuation。
 - 只改用户说的那一项，用局部更新；拿不准当前值就先 get_app_settings。时间用 24 小时制 HH:MM。星期用 1=周日 … 7=周六。
 - 改完在回答末尾用一句话说改了什么，例如「已把记账提醒改到每天 22:00，只在周一到周五」。App 会在回答下显示一行改动记录，用户可以撤销。
 - 这些设置以外的东西（模型、API Key、隐私锁、通知权限）不能改；用户要改就说明在设置页里改。`
@@ -311,7 +311,7 @@ func validateTabs(tabs appTabsV1) error {
 		seen[tab] = true
 	}
 	if tabs.Launch != "" && !contains(appLaunchPages, tabs.Launch) {
-		return fmt.Errorf("tabs.launch %q 不对；只能是 assistant（打开就是账本助手）或 ledger（打开就是账本）", tabs.Launch)
+		return fmt.Errorf("tabs.launch %q 不对；只能是 assistant（打开就是 Pilot）或 ledger（打开就是账本）", tabs.Launch)
 	}
 	return nil
 }
@@ -792,7 +792,7 @@ func appSettingsGuide() map[string]any {
 		"overview": map[string]any{"sections": appOverviewSections,
 			"hint": "首页显示哪些分区，顺序就是显示顺序；没列出的分区不显示，至少要留一个"},
 		"tabs": map[string]any{"tabs": appCompactTabs, "max": maxCompactTabs, "launch": appLaunchPages,
-			"hint": "tabs 是底部标签栏的 1 到 3 个标签，顺序就是显示顺序；账本助手固定在最左、更多固定在最右，不在其中。launch 是启动时打开：assistant 打开就是账本助手，ledger 打开就是第一个账本标签"},
+			"hint": "tabs 是底部标签栏的 1 到 3 个标签，顺序就是显示顺序；Pilot 固定在最左、更多固定在最右，不在其中。launch 是启动时打开：assistant 打开就是 Pilot，ledger 打开就是第一个账本标签"},
 		"valuation": map[string]any{"currency": "三字母货币代码，如 CNY、USD、HKD",
 			"hint": "资产和统计换算成这个币种显示"},
 		"reminders": map[string]any{
@@ -835,7 +835,7 @@ func appSettingsUpdateSchema() map[string]any {
 				"items":       map[string]any{"type": "string", "enum": appCompactTabs},
 				"description": "底部标签栏的标签，1 到 3 个，顺序就是显示顺序"},
 			"launch": map[string]any{"type": str, "enum": appLaunchPages,
-				"description": "启动时打开：assistant 打开就是账本助手，ledger 打开就是第一个账本标签"},
+				"description": "启动时打开：assistant 打开就是 Pilot，ledger 打开就是第一个账本标签"},
 		}),
 		"valuation": objectParameters(map[string]any{
 			"currency": field(str, "三字母货币代码，如 CNY、USD"),

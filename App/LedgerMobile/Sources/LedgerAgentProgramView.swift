@@ -32,7 +32,7 @@ private struct LedgerAgentProgramContent: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("这个互动组件没能画出来：\(failure)")
                         .balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.secondary)
-                    Button("让助手修一下") { onAsk(String(localized: "刚才的互动组件没能画出来：\(failure)。请修正后重新写一遍。")) }
+                    Button("让 Pilot 修一下") { onAsk(String(localized: "刚才的互动组件没能画出来：\(failure)。请修正后重新写一遍。")) }
                         .balancedFont(size: 14, weight: .medium)
                         .foregroundStyle(LedgerAgentPalette.ink)
                         .frame(minHeight: 36)

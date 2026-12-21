@@ -27,7 +27,7 @@ struct LedgerLibraryView: View {
                             Spacer()
                             Text("聊几句就好").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
                         }
-                        Text("告诉账本助手你用哪些卡和钱包、主要的收支，它会搭好账户、分类和期初余额。确认后才创建，数据只存放在本设备。")
+                        Text("告诉 Pilot 你用哪些卡和钱包、主要的收支，它会搭好账户、分类和期初余额。确认后才创建，数据只存放在本设备。")
                             .balancedFont(size: 13.5)
                             .foregroundStyle(BalancedPalette.secondary)
                             .lineSpacing(3)
@@ -252,7 +252,7 @@ struct LocalLedgerSetupView: View {
             List {
                 if !importing {
                     Section {
-                        LibraryActionRow(title: String(localized: "用 AI 开账（推荐）"), detail: String(localized: "和账本助手聊几句，按你的账户和习惯搭好账本")) {
+                        LibraryActionRow(title: String(localized: "用 AI 开账（推荐）"), detail: String(localized: "和 Pilot 聊几句，按你的账户和习惯搭好账本")) {
                             showingAIOnboarding = true
                         }
                         .accessibilityIdentifier("local-ledger-setup-ai-onboarding")

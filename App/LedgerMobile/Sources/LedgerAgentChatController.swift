@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// 账本助手's page: the conversation list, the empty state, the composer and
+/// Pilot's page: the conversation list, the empty state, the composer and
 /// the bar, laid out and moved by UIKit.
 ///
 /// The keyboard is the composer's, not SwiftUI's: the composer is pinned to
@@ -701,7 +701,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             items.append(UIMenu(options: .displayInline, children: [retitle, rename]))
         }
         if let places = placesMenu() { items.append(places) }
-        let settings = UIAction(title: String(localized: "助手设置"), image: UIImage(systemName: "slider.horizontal.3")) { _ in
+        let settings = UIAction(title: String(localized: "Pilot 设置"), image: UIImage(systemName: "slider.horizontal.3")) { _ in
             model.present(.settings(modelOnly: false))
         }
         settings.accessibilityIdentifier = "ledger-agent-settings"

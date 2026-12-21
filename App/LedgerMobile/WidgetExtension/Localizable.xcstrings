@@ -186,22 +186,22 @@
         }
       }
     },
-    "一键记一笔或问账本助手，并查看今天的支出。" : {
+    "一键记一笔或问 Pilot，并查看今天的支出。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add an entry or ask the ledger assistant with a tap, and see today's spending."
+            "value" : "Add an entry or ask Pilot with a tap, and see today's spending."
           }
         }
       }
     },
-    "一键问账本助手、记一笔，或打开任意页面。长按可编辑每个按钮。" : {
+    "一键问 Pilot、记一笔，或打开任意页面。长按可编辑每个按钮。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask the assistant, add an entry or open any page in one tap. Long-press to edit each button."
+            "value" : "Ask Pilot, add an entry or open any page in one tap. Long-press to edit each button."
           }
         }
       }
@@ -516,12 +516,12 @@
         }
       }
     },
-    "打开 BeanPilot 的账本助手。" : {
+    "在 BeanPilot 里打开 Pilot。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open the ledger assistant in BeanPilot."
+            "value" : "Open Pilot in BeanPilot."
           }
         }
       }
@@ -1184,11 +1184,11 @@
       }
     },
     "账本" : {},
-    "账本助手" : {},
-    "账本助手已回答" : {},
-    "账本助手正在处理" : {},
-    "账本助手没能完成" : {},
-    "账本助手被中断" : {},
+    "Pilot" : {},
+    "Pilot 已回答" : {},
+    "Pilot 正在处理" : {},
+    "Pilot 没能完成" : {},
+    "Pilot 被中断" : {},
     "货币" : {
       "localizations" : {
         "en" : {
@@ -1340,22 +1340,12 @@
         }
       }
     },
-    "问助手" : {
+    "问 Pilot" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask"
-          }
-        }
-      }
-    },
-    "问账本助手" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ask the ledger assistant"
+            "value" : "Ask Pilot"
           }
         }
       }

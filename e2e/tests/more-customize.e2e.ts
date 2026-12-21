@@ -1,4 +1,4 @@
-// The 更多 page's 常用 tiles and its edit mode, and the 助手设置 page's card
+// The 更多 page's 常用 tiles and its edit mode, and the Pilot 设置 page's card
 // controls (思考强度, 写入账本, 对话显示) that act in place.
 //
 // SHOTS_DIR=<dir> also saves screenshots of each page, to compare a change
@@ -67,18 +67,18 @@ test('更多 pins, hides and resets its entries', async ({ app, screen }) => {
   await expect(screen.getByTestId('more-list')).toBeHidden({ timeout: 5_000 });
 });
 
-test('助手设置 changes the write policy and steps display in place', async ({ device, screen }) => {
+test('Pilot 设置 changes the write policy and steps display in place', async ({ device, screen }) => {
   await openLocal(device, {
     env: { LEDGER_TEST_AGENT_KEY: 'ui-test-key', LEDGER_TEST_ASSISTANT_ACCESS: 'lifetime' },
     args: ['-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'],
   });
   await createEmptyLedger(screen);
-  await tapTab(screen, '助手');
+  await tapTab(screen, 'Pilot');
   // The bar is UIKit's (LedgerAgentBarView); its menu is the 更多 circle.
   const menu = screen.getByTestId('ledger-agent-more');
   await expect(menu).toBeVisible({ timeout: 20_000 });
   await menu.tap();
-  await tapMenuItem(screen.getByTestId('ledger-agent-settings').or(screen.getByRole('button', '助手设置')).first());
+  await tapMenuItem(screen.getByTestId('ledger-agent-settings').or(screen.getByRole('button', 'Pilot 设置')).first());
 
   await expect(screen.getByTestId('ledger-agent-settings-model')).toBeVisible({ timeout: 5_000 });
   await expect(screen.getByTestId('ledger-agent-write-policy-tiered')).toBeVisible();

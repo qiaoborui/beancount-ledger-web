@@ -443,7 +443,7 @@ enum LedgerOnboardingCardAnswer: Equatable, Sendable {
             next.remote = storage == "git" ? remote : ""
             switch storage {
             case "git": return (next, String(localized: "存到 Git 仓库 \(remote)，令牌已经存进钥匙串。"))
-            case "icloud": return (next, String(localized: "存进 iCloud，同一个 Apple 账户的设备自动同步，助手的聊天记录和记忆也一起同步。"))
+            case "icloud": return (next, String(localized: "存进 iCloud，同一个 Apple 账户的设备自动同步，Pilot 的聊天记录和记忆也一起同步。"))
             default: return (next, String(localized: "账本先只存在这台设备上。"))
             }
         case let .imports(channels, cards):
@@ -544,7 +544,7 @@ struct LedgerOnboardingCoverage: Equatable, Sendable {
     }
 }
 
-/// The greeting 账本助手 opens with once AI 开账 created the ledger: what the
+/// The greeting Pilot opens with once AI 开账 created the ledger: what the
 /// ledger holds now and a few steps to tap. The app writes it, so the
 /// hand-off costs no turn; a tap sends that step on as the first question.
 struct LedgerAgentOpening: Identifiable, Equatable, Sendable {

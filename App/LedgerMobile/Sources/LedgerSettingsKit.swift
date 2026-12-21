@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 // The UIKit side of the card surfaces (`LedgerCardSurfaces.swift`) and of the
-// pages that hold them, for 助手设置 and 记忆: the same cards, wells, pills,
+// pages that hold them, for Pilot 设置 and 记忆: the same cards, wells, pills,
 // segments and rows, drawn by UIKit. The pages keep SwiftUI's navigation
 // stack and bar (the app's other pages push and are pushed beside them); what
 // is under the bar is a UIKit controller (`LedgerUIKitPage`).

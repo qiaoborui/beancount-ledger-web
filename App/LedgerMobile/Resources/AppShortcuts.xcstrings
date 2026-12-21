@@ -113,18 +113,29 @@
       }
     },
     "问 ${applicationName} 账本助手" : {
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Ask ${applicationName} assistant"
           }
+        }
+      }
+    },
+    "用 ${applicationName} 问 Pilot" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Pilot in ${applicationName}"
+          }
         },
         "zh-Hans" : {
           "stringSet" : {
             "state" : "new",
             "values" : [
+              "用 ${applicationName} 问 Pilot",
               "问 ${applicationName} 账本助手",
               "用 ${applicationName} 问账本助手"
             ]

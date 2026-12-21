@@ -54,7 +54,7 @@ struct LedgerAgentSkillsView: View {
                                 text: String(localized: "技能只读本地账本。连到服务端的账本没有技能。"))
                 } else if skills.isEmpty {
                     placeholder(symbol: "book.closed", title: String(localized: "还没有技能"),
-                                text: String(localized: "和助手说「以后都这样做」并讲清楚步骤，它会写成一份技能。"))
+                                text: String(localized: "和 Pilot 说「以后都这样做」并讲清楚步骤，它会写成一份技能。"))
                 } else {
                     summary
                     if skills.count > 6 {
@@ -127,7 +127,7 @@ struct LedgerAgentSkillsView: View {
 
     private var note: some View {
         LedgerAgentNote(systemImage: "info.circle",
-                        text: String(localized: "关掉的技能不会出现在助手每轮的清单里，也用不了，开关只在这台设备上生效。技能内容属于账本，改动随 Git 同步；内置技能也能改、能删，和助手说一声就行。"))
+                        text: String(localized: "关掉的技能不会出现在 Pilot 每轮的清单里，也用不了，开关只在这台设备上生效。技能内容属于账本，改动随 Git 同步；内置技能也能改、能删，和 Pilot 说一声就行。"))
             .padding(.top, 20)
     }
 
@@ -144,7 +144,7 @@ struct LedgerAgentSkillsView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    Text("这几份 SKILL.md 会被跳过，不影响助手回答。改好格式后回到这一页会重新读取。")
+                    Text("这几份 SKILL.md 会被跳过，不影响 Pilot 回答。改好格式后回到这一页会重新读取。")
                         .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
                 }
                 .padding(14)
@@ -260,9 +260,9 @@ struct LedgerAgentSkillBodyView: View {
                         .lineSpacing(3)
                         .padding(.top, 14)
                     HStack {
-                        Text("让助手使用").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                        Text("让 Pilot 使用").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
                         Spacer()
-                        Toggle("让助手使用", isOn: Binding(get: { settings.isEnabled(skill.name) },
+                        Toggle("让 Pilot 使用", isOn: Binding(get: { settings.isEnabled(skill.name) },
                                                          set: { settings.setEnabled($0, name: skill.name) }))
                             .labelsHidden()
                             .tint(BalancedPalette.fill)
