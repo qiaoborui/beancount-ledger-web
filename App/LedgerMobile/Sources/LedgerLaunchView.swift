@@ -168,6 +168,8 @@ struct LedgerLaunchView: View {
         // authentication sheet runs again once the scene is active.
         .task(id: FinishKey(canFinish: canFinish, active: scenePhase == .active)) {
             guard canFinish else { return }
+            // Set once the page under the cover takes touches.
+            var leaving = false
             do {
                 // Behind Face ID the content is revealed while the scene is
                 // still inactive. With Pilot's greeting under the cover,
@@ -196,26 +198,45 @@ struct LedgerLaunchView: View {
                         LedgerLaunchHandoff.flight.landing = true
                         onLeaving()
                     }
+                    leaving = true
                     withAnimation(.timingCurve(0.65, 0, 0.25, 1, duration: duration)) { handoff = motion }
                     withAnimation(.easeOut(duration: LedgerLaunchTiming.handoffFadeDuration)
                         .delay(LedgerLaunchTiming.handoffFadeDelay)) { fading = true }
-                    try await Task.sleep(for: .seconds(duration))
-                    try Task.checkCancellation()
-                    withTransaction(hide) {
-                        LedgerLaunchHandoff.flight.landing = false
-                        onFinished()
+                    // A tap during the glide can leave the page: without a
+                    // greeting to land on, the mark would hang over the next one.
+                    let landsAt = ContinuousClock.now + .seconds(duration)
+                    while ContinuousClock.now < landsAt, LedgerLaunchHandoff.greetingMark != nil {
+                        try await Task.sleep(for: .milliseconds(16))
                     }
+                    try Task.checkCancellation()
+                    lift()
                     return
                 }
                 let duration = reduceMotion ? LedgerLaunchTiming.reducedMotionDuration : LedgerLaunchTiming.exitDuration
                 onLeaving()
+                leaving = true
                 withAnimation(reduceMotion ? .linear(duration: duration) : .easeIn(duration: duration)) {
                     fading = true
                 }
                 try await Task.sleep(for: .seconds(duration))
                 try Task.checkCancellation()
                 onFinished()
-            } catch { /* Keep the privacy shield until an active presentation can finish. */ }
+            } catch {
+                // Before the exit, keep the shield until an active presentation
+                // can finish. During it the page is already in use (a tap that
+                // opened another ledger, say), and a restart would only hold the
+                // mark over it; the privacy cover shields by itself.
+                if leaving { lift() }
+            }
+        }
+    }
+
+    private func lift() {
+        var hide = Transaction()
+        hide.disablesAnimations = true
+        withTransaction(hide) {
+            LedgerLaunchHandoff.flight.landing = false
+            onFinished()
         }
     }
 
