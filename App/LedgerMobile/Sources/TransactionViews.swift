@@ -575,7 +575,7 @@ struct TransactionsView: View {
 
     /// From this width an iPad or a Mac window shows 流水 as a table with
     /// columns (`TransactionLedgerTable`) instead of the two-line list.
-    static let tableMinimumWidth: CGFloat = 900
+    nonisolated static let tableMinimumWidth: CGFloat = 900
 
     /// The table, on an iPad or a Mac with a regular width of at least
     /// `tableMinimumWidth`. An iPhone always keeps the list.
