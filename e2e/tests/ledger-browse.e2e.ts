@@ -266,8 +266,10 @@ test('read-only navigation and responsive surfaces', async ({ app, device, scree
   await scrollClearOfTabBar(screen, longAccount);
   await longAccount.tap();
   await expect(screen.getByText(/期末余额/).first()).toBeVisible({ timeout: 3_000 });
-  // The name heads the balance card and titles the navigation bar.
-  await expect(screen.getByText(longName).first()).toBeVisible();
+  // The short label heads the balance card and titles the navigation bar; the
+  // full name is on the card's line with the group and currency.
+  await expect(screen.getByText('家庭长期储备与教育基金', { exact: true }).first()).toBeVisible();
+  await expect(screen.getByText(`${longName} · 储蓄与资产 · CNY`)).toBeVisible();
   await expect(screen.getByText('期初').first()).toBeAttached();
   await expect(screen.getByText('期间变化').first()).toBeAttached();
   await expect(rangeButton(screen).first()).toBeAttached();

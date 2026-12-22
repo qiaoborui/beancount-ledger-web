@@ -110,7 +110,8 @@ async function ask(screen: import('e2e').Screen, question: string) {
   const input = screen.getByRole('textbox');
   await expect(input).toBeVisible({ timeout: 20_000 });
   await input.fill(question);
-  await screen.getByRole('button', '发送').tap();
+  // By ID: the keyboard's return key is called 发送 too.
+  await screen.getByTestId('ledger-agent-send').tap();
 }
 
 const WRITE_SCRIPT: Reply[] = [
