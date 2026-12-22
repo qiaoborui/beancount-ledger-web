@@ -115,6 +115,17 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
     }
 }
 
+/// Launches that skip 启动时打开 (`LedgerLaunchPage`) and the greeting on a
+/// first ledger.
+enum LedgerAgentLaunch {
+    /// A UI test or preview fixture launch, which expects the ledger's tabs.
+    static var isFixture: Bool {
+        ProcessInfo.processInfo.arguments.contains {
+            $0.hasPrefix("--safe-") || $0.hasPrefix("--local-") || $0.hasPrefix("--initial-tab=")
+        }
+    }
+}
+
 /// 启动时打开: where a cold launch lands when Pilot can run. The assistant
 /// is the first tab, so either way it is one tap away.
 enum LedgerLaunchPage: String, CaseIterable, Identifiable, Sendable {

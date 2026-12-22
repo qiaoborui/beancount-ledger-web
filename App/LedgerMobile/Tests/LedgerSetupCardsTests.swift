@@ -68,9 +68,9 @@ final class LedgerSetupCardsTests: XCTestCase {
         draft.importChannels = ["wechat", "manual"]
         let opening = LedgerAgentOpening(draft: draft)
         XCTAssertTrue(opening.text.contains("微信支付的账单导入规则也备好了"))
-        XCTAssertEqual(opening.steps.first, "帮我导入微信支付的账单")
-        XCTAssertEqual(opening.steps.count, 4)
-        XCTAssertEqual(LedgerAgentOpening(draft: LedgerOnboardingDraft()).steps, LedgerAgentOpening.nextSteps)
+        XCTAssertTrue(opening.steps.contains("帮我导入微信支付的账单"))
+        XCTAssertFalse(opening.steps.contains("帮我导入一份账单"))
+        XCTAssertTrue(LedgerAgentOpening(draft: LedgerOnboardingDraft()).steps.contains("帮我导入一份账单"))
     }
 
     func testACardDecodesAndAnUnknownOneIsDropped() throws {

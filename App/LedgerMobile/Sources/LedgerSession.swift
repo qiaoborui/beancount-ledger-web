@@ -1090,7 +1090,8 @@ final class LedgerSession: ObservableObject {
         categories: [OnboardingCategorySelection],
         openingDate: String? = nil,
         layout: LocalLedgerCatalog.CustomLayout = .single,
-        importChannels: [String] = []
+        importChannels: [String] = [],
+        greets: Bool = true
     ) async {
         guard !isLocalOperationBusy, !isAuthenticationBusy, let localCatalog else { return }
         isLocalOperationBusy = true
@@ -1114,6 +1115,7 @@ final class LedgerSession: ObservableObject {
             await refreshLocalLedgers()
             try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
             try await activateLocalLedger(descriptor)
+            if greets { greetFirstLedger(descriptor, .created(name: descriptor.name, currency: currency)) }
         } catch is CancellationError { } catch { errorMessage = error.localizedDescription }
     }
 
@@ -1134,6 +1136,7 @@ final class LedgerSession: ObservableObject {
             await refreshLocalLedgers()
             try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
             try await activateLocalLedger(descriptor)
+            greetFirstLedger(descriptor, .imported(name: descriptor.name))
         } catch is CancellationError { } catch { errorMessage = error.localizedDescription }
     }
 
@@ -1483,6 +1486,7 @@ final class LedgerSession: ObservableObject {
             await refreshLocalLedgers()
             try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
             try await activateLocalLedger(descriptor)
+            greetFirstLedger(descriptor, .imported(name: descriptor.name))
         } catch is CancellationError { } catch { errorMessage = error.localizedDescription }
     }
 
@@ -1503,6 +1507,7 @@ final class LedgerSession: ObservableObject {
             try await activateLocalLedger(descriptor)
             // The assistant's history follows the ledger to this device.
             LedgerAgentCloudSync.shared.turnOnICloudIfAvailable()
+            greetFirstLedger(descriptor, .imported(name: descriptor.name))
         } catch is CancellationError { } catch { errorMessage = error.localizedDescription }
     }
 
@@ -4009,6 +4014,14 @@ final class LedgerSession: ObservableObject {
     /// same ready + active route as every other link.
     func openAgentFromNotification() {
         applyWidgetURL(URL(string: "ledger://agent")!, revealsBackground: true)
+    }
+
+    /// Opens Pilot with what it can do once the device's first ledger is open.
+    /// Someone adding another ledger has met Pilot already, and a UI test
+    /// fixture expects the ledger's tabs.
+    private func greetFirstLedger(_ descriptor: LocalLedgerDescriptor, _ opening: LedgerAgentOpening) {
+        guard phase == .ready, localLedgers.map(\.id) == [descriptor.id], !LedgerAgentLaunch.isFixture else { return }
+        openAgent(with: opening)
     }
 
     /// Opens Pilot with a greeting the app wrote, once the sheets before it

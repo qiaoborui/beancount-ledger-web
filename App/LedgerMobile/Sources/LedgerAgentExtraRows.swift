@@ -364,6 +364,80 @@ final class LedgerAgentChoicesCard: UIView {
     }
 }
 
+// MARK: - What Pilot can do
+
+/// The tiles under the greeting on a new ledger, two to a row (one at the
+/// accessibility text sizes): a symbol, what it is, and a few words on it. A
+/// tap asks for it.
+@MainActor
+final class LedgerAgentAbilityTiles: UIView {
+    private let column = UIStackView()
+    private var tiles: [LedgerAgentAsk.Tile] = []
+    private var prompts: [String] = []
+    private var onAsk: (String) -> Void = { _ in }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        accessibilityIdentifier = "ledger-agent-abilities"
+        column.axis = .vertical
+        column.spacing = LedgerSpace.small
+        LedgerAgentCards.pin(column, in: self, insets: .zero)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: LedgerAgentAbilityTiles, _) in view.rebuild() }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ tiles: [LedgerAgentAsk.Tile], prompts: [String], onAsk: @escaping (String) -> Void) {
+        self.onAsk = onAsk
+        guard tiles != self.tiles || prompts != self.prompts else { return }
+        self.tiles = tiles
+        self.prompts = prompts
+        rebuild()
+    }
+
+    private func rebuild() {
+        LedgerAgentExtras.clear(column)
+        let views = zip(tiles, prompts).map { tile($0, prompt: $1) }
+        let across = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 1 : 2
+        for start in stride(from: 0, to: views.count, by: across) {
+            var line = Array(views[start..<min(start + across, views.count)])
+            while line.count < across { line.append(UIView()) }
+            let row = UIStackView(arrangedSubviews: line)
+            row.spacing = LedgerSpace.small
+            row.distribution = .fillEqually
+            column.addArrangedSubview(row)
+        }
+    }
+
+    private func tile(_ tile: LedgerAgentAsk.Tile, prompt: String) -> UIView {
+        let icon = UIImageView(image: LedgerAgentRowType.symbol(tile.symbol, size: 17, weight: .medium))
+        icon.tintColor = .ledgerThemed(.ink)
+        icon.contentMode = .center
+        icon.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        let text = UIStackView(arrangedSubviews: [
+            icon,
+            LedgerAgentExtras.label(tile.title, size: LedgerType.body, weight: .medium, color: .ledgerThemed(.ink)),
+            LedgerAgentExtras.label(tile.detail, size: LedgerType.note, color: .ledgerThemed(.meta)),
+        ])
+        text.axis = .vertical
+        text.alignment = .leading
+        text.spacing = 2
+        text.setCustomSpacing(10, after: icon)
+        let view = LedgerAgentTapRow { [weak self] in self?.onAsk(prompt) }
+        view.backgroundColor = .ledgerThemed(.sunken)
+        view.layer.cornerRadius = LedgerRound.card
+        view.layer.cornerCurve = .continuous
+        view.fill(with: text, insets: UIEdgeInsets(top: 14, left: 16, bottom: 14, right: 12))
+        view.isAccessibilityElement = true
+        view.accessibilityLabel = tile.title
+        view.accessibilityValue = tile.detail
+        view.accessibilityHint = prompt
+        view.accessibilityTraits = .button
+        view.accessibilityIdentifier = "ledger-agent-ability"
+        return view
+    }
+}
+
 /// A round check for a multiple choice.
 @MainActor
 private final class LedgerAgentTick: UIView {

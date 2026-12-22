@@ -427,17 +427,6 @@ private enum LedgerAgentInlineCache {
     }
 }
 
-
-/// Launches that skip 启动时打开 (`LedgerLaunchPage`).
-enum LedgerAgentLaunch {
-    /// A UI test or preview fixture launch, which expects the ledger's tabs.
-    static var isFixture: Bool {
-        ProcessInfo.processInfo.arguments.contains {
-            $0.hasPrefix("--safe-") || $0.hasPrefix("--local-") || $0.hasPrefix("--initial-tab=")
-        }
-    }
-}
-
 /// What a chat screen has done on its first appearance, kept in a box so
 /// marking it never redraws the screen.
 @MainActor
@@ -676,7 +665,13 @@ struct LedgerAgentRowBuilder {
         if message.stopped {
             blocks.append(("stopped", .text(.note(String(localized: "已停止"), centered: false, identifier: "ledger-agent-stopped"))))
         }
-        if let choices = message.ask, token.asksNow {
+        if let choices = message.ask, let tiles = choices.tiles {
+            // What Pilot can do stays on the greeting after the first question.
+            let model = self.model
+            native("abilities", { LedgerAgentAbilityTiles() }, update: { [weak model] view, _ in
+                view.show(tiles, prompts: choices.options, onAsk: { model?.ask($0) })
+            })
+        } else if let choices = message.ask, token.asksNow {
             let model = self.model
             native("ask", { LedgerAgentChoicesCard() }, update: { [weak model] view, _ in
                 view.show(choices, onAnswer: { model?.send($0, clearsComposer: false) })
