@@ -1077,7 +1077,8 @@ struct LedgerSetupView: View {
             await session.createCustomLocalLedger(name: plan.title, currency: plan.currency,
                                                   accounts: plan.accountSelections, categories: plan.categorySelections,
                                                   openingDate: plan.startDate.isEmpty ? nil : plan.startDate,
-                                                  layout: .split, importChannels: plan.importChannels)
+                                                  layout: .split, importChannels: plan.importChannels,
+                                                  greets: false)
             guard session.phase == .ready else { creating = false; return }
             // A ledger stored in Git is pushed to its empty repository now;
             // if that fails the ledger is still here, and the greeting says

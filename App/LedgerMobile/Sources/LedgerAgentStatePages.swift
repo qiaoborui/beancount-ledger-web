@@ -196,16 +196,10 @@ class LedgerAgentStatePage: UIView {
 /// First use: what the assistant can do and what it sends, before any key.
 @MainActor
 final class LedgerAgentIntroPage: LedgerAgentStatePage {
-    private static var abilities: [(String, String)] {
-        [
-            (String(localized: "汇总"), String(localized: "某段时间的收入、支出和分类")),
-            (String(localized: "搜索流水"), String(localized: "按商户、账户、标签、日期找交易")),
-            (String(localized: "BQL 查询"), String(localized: "分组、排序、自定义统计")),
-            (String(localized: "账户"), String(localized: "账户名称、别名和币种")),
-            (String(localized: "改账"), String(localized: "改分类、补记漏记、删重复；校验通过就写入，可以撤销")),
-            (String(localized: "附件对账"), String(localized: "上传 CSV、Excel、PDF 或截图，和账本逐笔核对")),
-            (String(localized: "记忆"), String(localized: "记住你的偏好和常用账户，只存在本机")),
-        ]
+    /// What the greeting on a new ledger lists, and the memory.
+    private static var abilities: [(title: String, detail: String)] {
+        LedgerAgentAbility.all.map { ($0.title, $0.detail) }
+            + [(String(localized: "记忆"), String(localized: "记住你的偏好和常用账户，只存在本机"))]
     }
 
     init(onSetUp: @escaping () -> Void) {
@@ -233,7 +227,7 @@ final class LedgerAgentIntroPage: LedgerAgentStatePage {
             section.heightAnchor.constraint(greaterThanOrEqualToConstant: 28),
         ])
         add(section, after: 26)
-        for (title, detail) in Self.abilities { add(Self.ability(title, detail)) }
+        for ability in Self.abilities { add(Self.ability(ability.title, ability.detail)) }
         let band = UIView()
         band.backgroundColor = .ledgerThemed(.sunken)
         band.layer.cornerRadius = 22

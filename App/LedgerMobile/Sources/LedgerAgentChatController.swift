@@ -889,6 +889,9 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             lastLedger = .some(ledger)
             model.bindLedger()
         }
+        // A greeting written after the page had already bound the new ledger:
+        // a launch lands on Pilot as soon as the ledger opens.
+        if model.sessions.pendingOpening != nil { model.sessions.takeOpening() }
         let question = model.session.pendingAgentQuestion?.id
         if lastQuestion == nil || lastQuestion! != question {
             lastQuestion = .some(question)

@@ -408,7 +408,8 @@ final class LedgerAgentSessions: ObservableObject {
     /// ledger is bound: the new conversation opens with it, and a tap on one
     /// of its steps is the first question. Nothing asks while a turn runs.
     func takeOpening() {
-        guard let opening = pendingOpening, !current.isRunning, !busyElsewhere else { return }
+        guard let opening = pendingOpening, pendingOpeningLedger == nil || pendingOpeningLedger == ledgerID,
+              !current.isRunning, !busyElsewhere else { return }
         pendingOpening = nil
         pendingOpeningLedger = nil
         let next = LedgerAgentConversation()

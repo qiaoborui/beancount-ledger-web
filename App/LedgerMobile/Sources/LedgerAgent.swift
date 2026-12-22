@@ -618,6 +618,16 @@ struct LedgerAgentAsk: Codable, Equatable, Sendable {
     let question: String
     let options: [String]
     var multiple: Bool? = nil
+    /// How the options show when they are what Pilot can do rather than
+    /// answers to a question: one tile each, in the options' order. Only the
+    /// app's own greeting sets them.
+    var tiles: [Tile]? = nil
+
+    struct Tile: Codable, Equatable, Sendable {
+        let symbol: String
+        let title: String
+        let detail: String
+    }
 
     var allowsMultiple: Bool { multiple == true }
 

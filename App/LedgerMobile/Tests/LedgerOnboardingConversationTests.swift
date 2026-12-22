@@ -112,11 +112,50 @@ final class LedgerOnboardingConversationTests: XCTestCase {
         XCTAssertTrue(opening.text.contains("「日常账本」建好了"))
         XCTAssertTrue(opening.text.contains("2 个账户、3 个分类"))
         XCTAssertTrue(opening.text.contains("HKD"))
-        XCTAssertEqual(opening.steps, LedgerAgentOpening.nextSteps)
-        XCTAssertEqual(opening.steps.count, 4)
+        XCTAssertEqual(opening.steps, LedgerAgentAbility.all.map(\.prompt))
         XCTAssertFalse(opening.ask.allowsMultiple, "a step is one tap, not a checklist")
         XCTAssertEqual(opening.ask.options, opening.steps)
         XCTAssertFalse(opening.ask.options.contains(where: { $0.contains(":") }), "no account paths reach the user")
+    }
+
+    func testEveryOpeningSaysWhatPilotCanDo() throws {
+        let openings: [LedgerAgentOpening] = [
+            LedgerAgentOpening(draft: LedgerOnboardingDraft()), .connected(name: "生活账本"),
+            .created(name: "生活账本", currency: "CNY"), .imported(name: "生活账本"),
+        ]
+        for opening in openings {
+            let tiles = try XCTUnwrap(opening.ask.tiles)
+            XCTAssertEqual(tiles.map(\.title), LedgerAgentAbility.all.map(\.title))
+            XCTAssertEqual(opening.ask.options.count, tiles.count, "every tile asks something")
+        }
+        // The tiles come back with a reopened conversation, and a card saved
+        // before there were tiles still opens.
+        let ask = openings[0].ask
+        XCTAssertEqual(try JSONDecoder().decode(LedgerAgentAsk.self, from: JSONEncoder().encode(ask)), ask)
+        XCTAssertNil(try JSONDecoder().decode(LedgerAgentAsk.self, from: Data(#"{"question":"?","options":["a"]}"#.utf8)).tiles)
+        XCTAssertTrue(openings[2].text.hasPrefix("「生活账本」建好了，用 CNY 记账。"))
+    }
+
+    /// Pilot can be on screen before the greeting for its ledger is written;
+    /// it takes that one, and leaves one for a ledger it has not bound yet.
+    @MainActor
+    func testAGreetingWrittenAfterTheBindIsTakenOnlyForItsLedger() async throws {
+        let first = UUID(), second = UUID()
+        let storage = LedgerAgentSessions.Storage(save: { _, _ in }, load: { [Data]() },
+                                                  remove: { _ in }, removeAll: {})
+        let opening = LedgerAgentOpening.created(name: "生活账本", currency: "CNY")
+        let sessions = LedgerAgentSessions()
+        sessions.bind(ledger: first, storage: storage)
+        sessions.pendingOpening = opening
+        sessions.pendingOpeningLedger = second
+        sessions.takeOpening()
+        XCTAssertNotNil(sessions.pendingOpening)
+        XCTAssertTrue(sessions.current.messages.isEmpty)
+
+        sessions.pendingOpeningLedger = first
+        sessions.takeOpening()
+        XCTAssertNil(sessions.pendingOpening)
+        XCTAssertEqual(sessions.current.messages.first?.text, opening.text)
     }
 
     @MainActor
