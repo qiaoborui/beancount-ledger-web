@@ -9,7 +9,7 @@ import type { Device } from '@e2e-dev/mobile';
 import type { Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { createEmptyLedger, openLocal, relaunch } from './local.ts';
-import { dismissOpenInAlert, openAppLink, replaceText, scrollClearOfTabBar, swipeUntilVisible, tapTab, tapUntil } from './support.ts';
+import { backButton, dismissOpenInAlert, openAppLink, replaceText, scrollClearOfTabBar, swipeUntilVisible, tapTab, tapUntil } from './support.ts';
 
 const shotsDir = process.env.SHOTS_DIR ?? '';
 const shot = (name: string) => {
@@ -49,6 +49,10 @@ async function addBill(device: Device, screen: Screen, name: string, amount: str
   await expect(screen.getByTestId('recurring-to')).toContainText('餐饮美食');
 }
 
+/** Leaves the page's sheet with its back button. */
+const closePage = (screen: Screen) =>
+  tapUntil(backButton(screen), async () => (await screen.getByTestId('recurring-add').count()) === 0, 4_000);
+
 async function saveBill(screen: Screen) {
   await tapUntil(screen.getByTestId('recurring-save'), async () => (await screen.getByTestId('recurring-save').count()) === 0, 20_000);
 }
@@ -79,7 +83,7 @@ test('周期记账 records a due bill, moves it to the next month and keeps it a
   const banner = screen.getByTestId('overview-recurring-due');
   await expect(banner).toContainText('1 笔周期账单待记账', { timeout: 20_000 });
   shot('recurring-overview');
-  await tapUntil(banner, async () => (await screen.getByTestId('recurring-close').count()) > 0, 4_000);
+  await tapUntil(banner, async () => (await screen.getByTestId('recurring-add').count()) > 0, 4_000);
 
   // Record it, with this month's amount corrected.
   await tapUntil(due(screen, '房租'), async () => (await screen.getByTestId('recurring-record-amount').count()) > 0, 3_000);
@@ -95,7 +99,7 @@ test('周期记账 records a due bill, moves it to the next month and keeps it a
   // The rule keeps its own amount.
   await expect(rule(screen, '房租')).toContainText('3500');
   shot('recurring-recorded');
-  await screen.getByTestId('recurring-close').tap();
+  await closePage(screen);
   await expect(banner).toHaveCount(0, { timeout: 20_000 });
 
   // The transaction is in 流水, once.
@@ -115,7 +119,7 @@ test('周期记账 records several at once, skips, pauses and deletes', async ({
   await openLocal(device);
   await createEmptyLedger(screen);
   // A due reminder opens the page over the current tab.
-  await openAppLink(device, screen, 'ledger://recurring', screen.getByTestId('recurring-close'));
+  await openAppLink(device, screen, 'ledger://recurring', screen.getByTestId('recurring-add'));
   for (const [name, amount] of [['视频会员', '25'], ['健身房', '199.9']] as const) {
     await addBill(device, screen, name, amount);
     await saveBill(screen);
@@ -134,7 +138,7 @@ test('周期记账 records several at once, skips, pauses and deletes', async ({
   await saveBill(screen);
   await tapUntil(due(screen, '网费'), async () => (await screen.getByTestId('recurring-record-skip').count()) > 0, 5_000);
   await screen.getByTestId('recurring-record-skip').tap();
-  await screen.getByRole('alert', '跳过这一期？').getByRole('button', '跳过').tap();
+  await screen.getByTestId('recurring-skip-confirm').first().tap();
   await expect(due(screen, '网费')).toHaveCount(0, { timeout: 20_000 });
   await expect(rule(screen, '网费')).toContainText('下次');
 
@@ -150,12 +154,12 @@ test('周期记账 records several at once, skips, pauses and deletes', async ({
   const remove = screen.getByTestId('recurring-delete');
   await swipeUntilVisible(screen, remove, 'up', 4);
   await remove.tap();
-  await screen.getByRole('alert', '删除这个周期账单？').getByRole('button', '删除').tap();
+  await screen.getByTestId('recurring-delete-confirm').first().tap();
   await expect(rule(screen, '网费')).toHaveCount(0, { timeout: 20_000 });
   await expect(rule(screen, '健身房')).toBeVisible();
 
   // Only the two recorded ones are in 流水.
-  await screen.getByTestId('recurring-close').tap();
+  await closePage(screen);
   await tapTab(screen, '流水');
   await expect(screen.getByTestId(/^transaction-row-/)).toHaveCount(2, { timeout: 20_000 });
 });
@@ -163,7 +167,7 @@ test('周期记账 records several at once, skips, pauses and deletes', async ({
 test('周期记账 refuses an incomplete bill and stays usable at the largest text size', async ({ device, screen }) => {
   await openLocal(device, { args: ['-UIPreferredContentSizeCategoryName', 'UICTContentSizeCategoryAccessibilityXXXL'] });
   await createEmptyLedger(screen);
-  await openAppLink(device, screen, 'ledger://recurring', screen.getByTestId('recurring-close'));
+  await openAppLink(device, screen, 'ledger://recurring', screen.getByTestId('recurring-add'));
   shot('recurring-xxxl');
   await tapUntil(screen.getByTestId('recurring-add'), async () => (await screen.getByTestId('recurring-name').count()) > 0, 3_000);
   await screen.getByTestId('recurring-save').tap();
@@ -173,5 +177,12 @@ test('周期记账 refuses an incomplete bill and stays usable at the largest te
   await screen.getByTestId('recurring-save').tap();
   await expect(screen.getByText('请填写大于 0 的金额。')).toBeVisible({ timeout: 10_000 });
   shot('recurring-editor-xxxl');
+  // Nothing in the form is wider than the screen, which would cut off every row.
+  const { width } = await device.viewport();
+  for (const id of ['recurring-kind-expense', 'recurring-kind-transfer', 'recurring-to']) {
+    const box = (await screen.getByTestId(id).boundingBox())!;
+    expect(box.x, id).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, id).toBeLessThanOrEqual(width);
+  }
   await expect(screen.getByTestId('recurring-cancel')).toBeVisible();
 });

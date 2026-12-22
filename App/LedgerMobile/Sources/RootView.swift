@@ -690,7 +690,7 @@ private struct MainTabView: View {
         // 周期记账 from a due reminder or the overview's due row.
         .sheet(isPresented: recurringBinding) {
             NavigationStack {
-                LedgerRecurringView(onClose: { session.recurringPresented = false })
+                LedgerRecurringView()
             }
             .ledgerPrivacyProtectedSheet()
         }

@@ -5,8 +5,6 @@ import SwiftUI
 /// by itself. The rules live in the ledger (`LedgerRecurring.swift`).
 struct LedgerRecurringView: View {
     @EnvironmentObject private var session: LedgerSession
-    /// Set when the page is a sheet over the current tab.
-    var onClose: (() -> Void)? = nil
 
     @State private var snapshot: LedgerRecurringSnapshot?
     @State private var errorMessage: String?
@@ -59,13 +57,6 @@ struct LedgerRecurringView: View {
             .accessibilityLabel("新建周期账单")
             .accessibilityIdentifier("recurring-add")
         ))
-        .toolbar {
-            if let onClose {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭", action: onClose).accessibilityIdentifier("recurring-close")
-                }
-            }
-        }
         .task(id: LoadKey(revision: session.localTransactionPresentationRevision,
                           ready: session.phase == .ready && !session.privacyShielded)) { await load() }
         .sheet(item: $editor, onDismiss: { Task { await load() } }) { target in
@@ -320,7 +311,7 @@ private struct LedgerRecurringRecordSheet: View {
                             Text(rule.currency).foregroundStyle(BalancedPalette.meta)
                         }
                         LedgerRecurringField(title: String(localized: "入账日期")) {
-                            DatePicker("入账日期", selection: $date, displayedComponents: .date).labelsHidden()
+                            DatePicker("入账日期", selection: $date, displayedComponents: .date).labelsHidden().recurringControlSize()
                                 .accessibilityIdentifier("recurring-record-date")
                         }
                         LedgerCardRow(systemImage: nil, title: accountName(rule.fromAccount) + " → " + accountName(rule.toAccount)) {
@@ -575,7 +566,7 @@ private struct LedgerRecurringEditor: View {
                         .accessibilityIdentifier("recurring-interval")
                 }
                 LedgerRecurringField(title: rule == nil ? String(localized: "首次日期") : String(localized: "下次日期")) {
-                    DatePicker("日期", selection: $date, displayedComponents: .date).labelsHidden()
+                    DatePicker("日期", selection: $date, displayedComponents: .date).labelsHidden().recurringControlSize()
                         .accessibilityIdentifier("recurring-date")
                 }
                 LedgerRecurringField(title: String(localized: "设置结束日期")) {
@@ -583,7 +574,7 @@ private struct LedgerRecurringEditor: View {
                 }
                 if ends {
                     LedgerRecurringField(title: String(localized: "结束日期")) {
-                        DatePicker("结束日期", selection: $until, displayedComponents: .date).labelsHidden()
+                        DatePicker("结束日期", selection: $until, displayedComponents: .date).labelsHidden().recurringControlSize()
                             .accessibilityIdentifier("recurring-until")
                     }
                 }
@@ -699,6 +690,12 @@ private struct LedgerRecurringField<Control: View>: View {
         }
         .contentShape(Rectangle())
     }
+}
+
+private extension View {
+    /// The system's date button does not wrap: at the largest text sizes it is
+    /// wider than the screen and pushes the whole form past both edges.
+    func recurringControlSize() -> some View { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
 }
 
 private enum LedgerRecurringText {
