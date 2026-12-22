@@ -184,7 +184,12 @@ test('local settings and imports expose device features', async ({ device, scree
   await expect(screen.getByTestId('local-ledger-file-editor')).toHaveCount(0);
   await backButton(screen).tap();
   await expect(mainBean).toHaveCount(0);
-  await backButton(screen).tap();
+  // The list can be gone while its page still slides away, and the back button
+  // then refuses the tap: tap again until 设置 has closed.
+  await expect.poll(async () => {
+    if ((await files.count()) > 0) await backButton(screen).tap().catch(() => undefined);
+    return files.count();
+  }, { timeout: 15_000 }).toBe(0);
   const imports = screen.getByTestId('more-imports');
   await swipeUntilVisible(screen, imports, 'up');
   await imports.tap();
