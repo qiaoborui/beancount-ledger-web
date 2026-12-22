@@ -250,7 +250,11 @@ final class LocalLedgerAutomaticSyncSessionTests: XCTestCase {
         XCTAssertEqual(session.phase, .ready, session.errorMessage ?? "")
         func reportCount() async -> Int { await fixture.engine.requests.filter { $0.path == "/api/ledger/home-report" }.count }
         let deadline = Date().addingTimeInterval(5)
-        while await reportCount() < 4, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        // The engine counts a report before answering it, and the snapshot is
+        // saved after the fourth answer, so wait for the snapshot as well.
+        while await reportCount() < 4 || fixture.store.load() == nil, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         let initialReports = await reportCount()
         XCTAssertEqual(initialReports, 4, "the first load publishes the widget from four reports")
         XCTAssertNotNil(fixture.store.load())

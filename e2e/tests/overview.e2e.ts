@@ -2,7 +2,7 @@
 import { expect } from 'e2e';
 import type { Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import { dismissOpenInAlert, BUNDLE, launchArguments, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+import { dismissOpenInAlert, BUNDLE, launchArguments, swipeUntilVisible, tabLocator, tapTab, tapUntil } from './support.ts';
 
 // An alert an earlier test left up would block this file's launches.
 test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
@@ -100,6 +100,11 @@ test('native tabs scroll and search navigation', async ({ app, screen }) => {
   await expect(date(screen)).toBeHidden();
   await tapTab(screen, '搜索');
   await expect(searchField(screen)).toBeVisible();
+  // From iOS 27 the search tab is the bar's prominent tab: choosing it
+  // brings up the floating search field in place of the tab row, and the
+  // first tap on the collapsed bar returns to the tab before (更多).
+  await tapUntil(tabLocator(screen, '概览'), () => date(screen).isVisible());
+  await expect(date(screen)).toBeVisible();
   await expect(screen.getByRole('tablist').getByRole('tab')).toHaveCount(5);
 });
 

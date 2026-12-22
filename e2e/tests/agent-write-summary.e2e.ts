@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net';
 import { expect } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { openLocal } from './local.ts';
-import { swipeUntilVisible, tapTab } from './support.ts';
+import { swipeUntilVisible, tapTab, tapUntil } from './support.ts';
 
 /** `-ledger.agent.model-choice` as an old-style plist data value. */
 function choiceArgument(choice: object) {
@@ -93,9 +93,16 @@ async function startRelay(script: Reply[]) {
 /** The sample ledger, where the stand-in model's change lands on real accounts. */
 async function openSample(screen: import('e2e').Screen) {
   const sample = screen.getByTestId('local-ledger-open-sample');
+  const overview = screen.getByText('财务概览');
   await swipeUntilVisible(screen, sample, 'up', 6);
-  await sample.tap();
-  await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 40_000 });
+  // A tap can land while the launch cover is still lifting; tap again until
+  // the sample ledger opens.
+  for (let i = 0; i < 3; i++) {
+    await sample.tap();
+    if (await expect(overview).toBeVisible({ timeout: i === 2 ? 40_000 : 5_000 }).then(() => true, () => false)) return;
+    if (!(await sample.isVisible())) break;
+  }
+  await expect(overview).toBeVisible({ timeout: 40_000 });
 }
 
 async function ask(screen: import('e2e').Screen, question: string) {
@@ -103,7 +110,12 @@ async function ask(screen: import('e2e').Screen, question: string) {
   const input = screen.getByRole('textbox');
   await expect(input).toBeVisible({ timeout: 20_000 });
   await input.fill(question);
-  await screen.getByRole('button', '发送').tap();
+  // By ID: the keyboard's return key is called 发送 too.
+  // The composer rides up with the keyboard after typing, and a tap aimed at
+  // its old place is lost. Tap again only while the question is still in the
+  // field, so it is never sent twice.
+  await tapUntil(screen.getByTestId('ledger-agent-send'),
+    async () => (await screen.getByTestId('ledger-agent-input').inputValue()) !== question, 5_000);
 }
 
 const WRITE_SCRIPT: Reply[] = [

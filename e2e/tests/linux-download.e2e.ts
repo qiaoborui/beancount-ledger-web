@@ -4,7 +4,7 @@
 import { expect } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { createEmptyLedger, openLocal } from './local.ts';
-import { swipeUntilVisible, tapTab } from './support.ts';
+import { scrollClearOfTabBar, swipeUntilVisible, tapTab } from './support.ts';
 
 test('the built-in Linux is downloaded only when the user asks', async ({ device, screen }) => {
   await openLocal(device);
@@ -12,6 +12,7 @@ test('the built-in Linux is downloaded only when the user asks', async ({ device
   await tapTab(screen, '更多');
   const terminal = screen.getByTestId('more-linux-terminal');
   await swipeUntilVisible(screen, terminal, 'up', 8);
+  await scrollClearOfTabBar(screen, terminal);
   await terminal.tap();
 
   // run-ios.sh installs the App afresh, so nothing is downloaded yet.
