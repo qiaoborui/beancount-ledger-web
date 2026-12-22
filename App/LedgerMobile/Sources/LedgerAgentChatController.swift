@@ -783,7 +783,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         bar.apply(.init(showsBack: !isRoot && onBack != nil, showsHistory: settings.isReady,
                         regular: regular, showsSidebar: sidebar?.hidden == true,
                         title: model.conversationIsFresh ? nil : title, showsNew: !model.conversationIsFresh, showsClose: onClose != nil,
-                        hidesRow: toolbar))
+                        hidesRow: toolbar, notice: model.session.readOnlyNotice))
         updateWindowToolbar(toolbar, title: title)
 
         // The rows, worked out again only when what they show may have

@@ -314,11 +314,15 @@ final class LedgerSession: ObservableObject {
         let ledgerID: UUID
         let revisionID: UUID?
         let today: String
+        /// Plugins the shown version declares and this app does not run.
+        var unsupportedPlugins: [String] = []
     }
     private var localPresentation: LocalPresentation? {
         didSet {
             guard localPresentation != oldValue else { return }
             presentedLocalRevisionID = localPresentation?.revisionID
+            let plugins = localPresentation?.unsupportedPlugins ?? []
+            if plugins != unsupportedPlugins { unsupportedPlugins = plugins }
             // A newer revision of the same ledger re-reads the same list, so the
             // rows stay until its first window replaces them. Another ledger, or
             // none, owns different rows.
@@ -1426,6 +1430,20 @@ final class LedgerSession: ObservableObject {
     /// It moves after every write, import and sync, so local reminders
     /// reschedule when it does.
     @Published private(set) var presentedLocalRevisionID: UUID?
+    /// Plugins the open ledger declares and this app does not run. Derived
+    /// from the version on screen, so it clears when one without them arrives.
+    @Published private(set) var unsupportedPlugins: [String] = []
+    /// The ledger can only be viewed. Pages disable their write actions by
+    /// this; the repository refuses every write on its own.
+    var isReadOnlyLedger: Bool { !unsupportedPlugins.isEmpty }
+    /// What every page says about a read-only ledger, under its bar.
+    var readOnlyNotice: String? {
+        guard isReadOnlyLedger, phase == .ready, !privacyShielded else { return nil }
+        return String(localized: "只读：插件 \(LedgerPluginNames.short(unsupportedPlugins)) 没有运行，结果可能与 Beancount 不同")
+    }
+    func blocksWrites(to transaction: LedgerTransaction) -> Bool {
+        isReadOnlyLedger || transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true
+    }
 
     /// Whether the open local ledger has a transaction dated `day`
     /// (yyyy-MM-dd), entered in the app or imported. nil when it cannot tell:
@@ -3997,7 +4015,7 @@ final class LedgerSession: ObservableObject {
         case .record:
             // The entry form writes through the local repository only.
             if isLocal {
-                quickEntry = LedgerQuickEntryRequest(kind: .record)
+                presentQuickEntry()
             } else {
                 errorMessage = String(localized: "快速记账仅支持本机账本")
             }
@@ -4282,8 +4300,17 @@ final class LedgerSession: ObservableObject {
         dismissWidgetDay()
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 450_000_000)
-            quickEntry = LedgerQuickEntryRequest(kind: .record, date: day)
+            presentQuickEntry(date: day)
         }
+    }
+
+    /// Opens the entry form, or says why a read-only ledger takes no entry.
+    func presentQuickEntry(date: String? = nil) {
+        guard !isReadOnlyLedger else {
+            errorMessage = LocalLedgerError.readOnly(plugins: unsupportedPlugins).localizedDescription
+            return
+        }
+        quickEntry = LedgerQuickEntryRequest(kind: .record, date: date)
     }
 
     /// A day drill-down owns its payload and never replaces the global range or ledger.
@@ -4424,6 +4451,7 @@ final class LedgerSession: ObservableObject {
         let today = LedgerDateRange.today(now: ledgerNow())
         let payload: LedgerBootstrap
         let presentationRevision: UUID?
+        var plugins: [String] = []
         var restoredStartup: LocalLedgerRepository.CachedStartupPresentation?
         var prefetchedPage: (revisionID: UUID, page: LocalBootstrapPage)?
         if let local {
@@ -4442,9 +4470,11 @@ final class LedgerSession: ObservableObject {
         if let restoredStartup {
             payload = restoredStartup.page.bootstrap.replacingTransactions(with: restoredStartup.page.transactionPage.transactions)
             presentationRevision = restoredStartup.revisionID
+            plugins = restoredStartup.page.unsupportedPlugins ?? []
         } else if let prefetchedPage {
             payload = prefetchedPage.page.bootstrap.replacingTransactions(with: prefetchedPage.page.transactionPage.transactions)
             presentationRevision = prefetchedPage.revisionID
+            plugins = prefetchedPage.page.unsupportedPlugins ?? []
         } else if let local {
             guard let revision = try await local.workspace.currentRevision() else {
                 throw LocalLedgerError.operationFailed(String(localized: "账本版本尚未就绪"))
@@ -4454,6 +4484,7 @@ final class LedgerSession: ObservableObject {
                 expectedRevisionID: revision.id)
             payload = page.bootstrap.replacingTransactions(with: page.transactionPage.transactions)
             presentationRevision = revision.id
+            plugins = page.unsupportedPlugins ?? []
         } else {
             payload = try await source.bootstrap(start: targetRange.start,
                 end: targetRange.queryEndExclusive, today: today, valuationCurrency: targetCurrency)
@@ -4520,7 +4551,7 @@ final class LedgerSession: ObservableObject {
         ledger = payload
         localPresentation = local.map {
             LocalPresentation(ledgerID: $0.descriptor.id,
-                revisionID: presentationRevision, today: today)
+                revisionID: presentationRevision, today: today, unsupportedPlugins: plugins)
         }
         if local != nil { retirePublishedLocalCommitReceipts() }
         storeValuationCurrency(payload.valuationCurrency, for: contextURL)

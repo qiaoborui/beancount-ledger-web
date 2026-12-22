@@ -38,6 +38,8 @@ final class LedgerAgentBarView: UIView {
         /// The window's toolbar holds the title and the buttons (a Mac):
         /// the bar draws no row.
         var hidesRow = false
+        /// Said under the row while the ledger is read-only.
+        var notice: String?
     }
 
     static let contentHeight: CGFloat = 52
@@ -61,6 +63,11 @@ final class LedgerAgentBarView: UIView {
     private let moreButton = UIButton(type: .system)
     private let closeButton = UIButton(type: .system)
     private let titleLabel = UILabel()
+    /// The same line `LedgerReadOnlyNotice` draws under the other pages' bars.
+    private let noticeLabel = UILabel()
+    private var noticeHeight: CGFloat = 0
+    private var noticeLeading: NSLayoutConstraint!
+    private var noticeTrailing: NSLayoutConstraint!
     private let cluster = UIView()
     private let clusterStack = UIStackView()
     private var clusterBackground: UIView?
@@ -94,6 +101,30 @@ final class LedgerAgentBarView: UIView {
     func setSideInsets(left: CGFloat, right: CGFloat) {
         rowLeading?.constant = left
         rowTrailing?.constant = -right
+        noticeLeading.constant = left + 20
+        noticeTrailing.constant = -right - 20
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        fitNotice()
+    }
+
+    /// The notice wraps, so its room follows the bar's width.
+    private func fitNotice() {
+        let width = bounds.width - noticeLeading.constant + noticeTrailing.constant
+        let height = state.notice == nil || width <= 0 ? 0
+            : ceil(noticeLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height) + 16
+        guard height != noticeHeight else { return }
+        noticeHeight = height
+        placeRow()
+        setTopInset(topInset)
+        superview?.setNeedsLayout()
+    }
+
+    private func placeRow() {
+        rowBottom.constant = (state.regular && LedgerGlass.isAvailable ? -8 : 0) - noticeHeight
     }
 
     private var rowLeading: NSLayoutConstraint?
@@ -111,7 +142,7 @@ final class LedgerAgentBarView: UIView {
 
     /// The room the row takes under the safe area: none when the window's
     /// toolbar holds the controls.
-    var rowRoom: CGFloat { state.hidesRow ? 0 : Self.contentHeight }
+    var rowRoom: CGFloat { (state.hidesRow ? 0 : Self.contentHeight) + noticeHeight }
 
     // MARK: Building
 
@@ -211,7 +242,12 @@ final class LedgerAgentBarView: UIView {
         leadingStack.spacing = 8
         leadingStack.alignment = .center
         for button in [backButton, sidebarButton, historyButton] { leadingStack.addArrangedSubview(button) }
-        for view in [leadingStack, titleLabel, cluster] {
+        noticeLabel.font = .systemFont(ofSize: LedgerType.note)
+        noticeLabel.textColor = .ledgerThemed(.secondary)
+        noticeLabel.numberOfLines = 0
+        noticeLabel.accessibilityIdentifier = "ledger-read-only-notice"
+        noticeLabel.isHidden = true
+        for view in [leadingStack, titleLabel, cluster, noticeLabel] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -227,7 +263,12 @@ final class LedgerAgentBarView: UIView {
         rowBottom = row.bottomAnchor.constraint(equalTo: bottomAnchor)
         rowHeight = row.heightAnchor.constraint(equalToConstant: Self.contentHeight)
         leadingInset = leadingStack.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18)
+        noticeLeading = noticeLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20)
+        noticeTrailing = noticeLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20)
         NSLayoutConstraint.activate([
+            noticeLeading,
+            noticeTrailing,
+            noticeLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
             leading,
             trailing,
             rowBottom,
@@ -292,11 +333,28 @@ final class LedgerAgentBarView: UIView {
         // sidebar's button matches the one every other page has there.
         let matchesSystem = new.regular && LedgerGlass.isAvailable
         rowHeight.constant = matchesSystem ? 44 : Self.contentHeight
-        rowBottom.constant = matchesSystem ? -8 : 0
+        placeRow()
         leadingInset.constant = matchesSystem ? 10 : 18
         titleLabel.isHidden = new.title == nil
         titleLabel.text = new.title
         closeButton.isHidden = !new.showsClose
+        if old.notice != new.notice {
+            noticeLabel.isHidden = new.notice == nil
+            noticeLabel.attributedText = new.notice.map { text in
+                let line = NSMutableAttributedString()
+                if let lock = UIImage(systemName: "lock")?.withTintColor(.ledgerThemed(.secondary)) {
+                    line.append(NSAttributedString(attachment: NSTextAttachment(image: lock)))
+                    line.append(NSAttributedString(string: " "))
+                }
+                line.append(NSAttributedString(string: text))
+                line.addAttributes([.font: UIFont.systemFont(ofSize: LedgerType.note),
+                                    .foregroundColor: UIColor.ledgerThemed(.secondary)],
+                                   range: NSRange(location: 0, length: line.length))
+                return line
+            }
+            noticeLabel.accessibilityLabel = new.notice
+            fitNotice()
+        }
         if old.hidesRow != new.hidesRow {
             for view in [leadingStack, cluster] { view.isHidden = new.hidesRow }
             setTopInset(topInset)

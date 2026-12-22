@@ -64,8 +64,8 @@ struct PostDateBackfillView: View {
                     } label: {
                         Text(isWriting ? "正在补写…" : "补写 \(selectedIDs.count) 笔记账日")
                     }
-                    .buttonStyle(.balanced(.primary, disabled: busy || selectedIDs.isEmpty))
-                    .disabled(busy || selectedIDs.isEmpty)
+                    .buttonStyle(.balanced(.primary, disabled: busy || selectedIDs.isEmpty || session.isReadOnlyLedger))
+                    .disabled(busy || selectedIDs.isEmpty || session.isReadOnlyLedger)
                     .accessibilityIdentifier("post-date-backfill-write")
                     .padding(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
                     .ledgerGlassDock()

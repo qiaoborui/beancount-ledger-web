@@ -7,6 +7,7 @@ actor GitLocalStorage: LogicalLocalStorage {
     nonisolated let configuration: LocalGitConfiguration
     private let transport: any LocalGitTransport
     private let credentials: any LocalGitCredentialStoring
+    private let publishRefusal: LocalPublishRefusal
     private let syncRoot: URL
     private var synchronizing = false
 
@@ -27,11 +28,13 @@ actor GitLocalStorage: LogicalLocalStorage {
 
     init(workspace: LocalLedgerWorkspace, configuration: LocalGitConfiguration,
          transport: any LocalGitTransport = EmbeddedLocalGitTransport(),
-         credentials: any LocalGitCredentialStoring = DeviceLocalGitCredentialStore()) {
+         credentials: any LocalGitCredentialStoring = DeviceLocalGitCredentialStore(),
+         publishRefusal: @escaping LocalPublishRefusal = { _ in nil }) {
         self.workspace = workspace
         self.configuration = configuration
         self.transport = transport
         self.credentials = credentials
+        self.publishRefusal = publishRefusal
         syncRoot = workspace.rootDirectory.appendingPathComponent("sync", isDirectory: true)
             .appendingPathComponent(configuration.id.uuidString, isDirectory: true)
     }
@@ -121,6 +124,12 @@ actor GitLocalStorage: LogicalLocalStorage {
             guard try await workspace.currentRevision()?.id == revision.id else {
                 throw LocalLedgerWorkspace.WorkspaceError.staleRevision
             }
+            if let refusal = await publishRefusal(localRoot) {
+                state.pendingRevisionID = revision.id
+                state.failure = refusal
+                try saveState(state)
+                return false
+            }
             let previousAttempt = state.conflictAttemptID
             let pinnedRevisionID = revision.id
             let newCommit = try await self.commitAndPush(root: localRoot, parent: remoteCommit, credential: credential)
@@ -201,12 +210,21 @@ actor GitLocalStorage: LogicalLocalStorage {
             // `merge.files` already holds a complete `StorageTree`, so the push
             // does not need to read and hash the workspace again.
             let merged = merge.files
-            let newCommit = try await workspace.withCurrentSnapshot { current, root in
+            let refuse = publishRefusal
+            let push: (commit: String, refusal: String?) = try await workspace.withCurrentSnapshot { current, root in
                 guard current.id == published.id else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
-                return try await self.commitAndPush(root: root, parent: remoteCommit,
-                    credential: credential, preloaded: merged)
+                if let refusal = await refuse(root) { return ("", refusal) }
+                return (try await self.commitAndPush(root: root, parent: remoteCommit,
+                    credential: credential, preloaded: merged), nil)
             }
-            state.baseCommit = newCommit
+            if let refusal = push.refusal {
+                // The merge stays here; the durable base above keeps it a
+                // local change for the next synchronization.
+                state.failure = refusal
+                try saveState(state)
+                return true
+            }
+            state.baseCommit = push.commit
             state.syncedRevisionID = published.id
             state.pendingRevisionID = nil
         }

@@ -2,7 +2,10 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use ledger_runtime::{export_canonical_json, validate_json, validate_only_json};
+use ledger_runtime::{
+    export_canonical_json, export_readable_json, unsupported_plugins_json, validate_json,
+    validate_only_json,
+};
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -134,6 +137,104 @@ fn plugins_are_checked_before_execution() {
             .any(|message| message.contains("不支持插件"))
     );
     assert!(errors(&workspace.validate("plugin \"beancount.plugins.auto_accounts\"\n")).is_empty());
+}
+
+fn readable(workspace: &Workspace, name: &str) -> (Value, String) {
+    let output = workspace.output(name);
+    let payload = json(&export_readable_json(
+        workspace.root_str(),
+        "main.bean",
+        &output,
+    ));
+    (payload, fs::read_to_string(output).unwrap_or_default())
+}
+
+#[test]
+fn unsupported_plugins_load_for_reading_and_are_not_run() {
+    // rustledger bundles check_commodity itself; it is outside the app's
+    // allowlist, so it must not run either. It would report CNY as undeclared.
+    let ledger = format!(
+        "plugin \"beancount.plugins.check_commodity\"\nplugin \"custom.rules\" \"cfg\"\nplugin \"python:beancount.plugins.auto_accounts\"\ninclude \"child.bean\"\n{BASE}"
+    );
+    let workspace = Workspace::with(&[
+        ("main.bean", &ledger),
+        (
+            "child.bean",
+            "plugin \"custom.rules\"\nplugin \"beancount.plugins.implicit_prices\"\n2026-01-01 * \"Lunch\"\n  Assets:Cash -10 CNY\n  Expenses:Food 10 CNY\n",
+        ),
+    ]);
+    let expected = serde_json::json!([
+        "beancount.plugins.check_commodity",
+        "custom.rules",
+        "python:beancount.plugins.auto_accounts"
+    ]);
+    let (payload, stream) = readable(&workspace, "readable.records");
+    assert!(errors(&payload).is_empty(), "{payload}");
+    assert_eq!(payload["unsupportedPlugins"], expected);
+    assert_eq!(payload["stream"]["entries"], 3);
+    let option = stream
+        .lines()
+        .map(json)
+        .find(|record| record["key"] == "unsupported_plugins")
+        .unwrap();
+    assert_eq!(
+        option["value"],
+        "beancount.plugins.check_commodity\ncustom.rules\npython:beancount.plugins.auto_accounts"
+    );
+    let scan = json(&unsupported_plugins_json(workspace.root_str(), "main.bean"));
+    assert_eq!(scan["unsupportedPlugins"], expected);
+    // The strict entry points still refuse it.
+    let strict = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        &workspace.output("strict.records"),
+    ));
+    assert!(error_messages(&strict)[0].contains("不支持插件"));
+    assert!(
+        !errors(&json(&validate_only_json(
+            workspace.root_str(),
+            "main.bean"
+        )))
+        .is_empty()
+    );
+}
+
+#[test]
+fn readable_export_of_a_supported_ledger_is_the_canonical_export() {
+    let ledger = format!("plugin \"beancount.plugins.auto_accounts\"\n{BASE}");
+    let workspace = Workspace::with(&[("main.bean", &ledger)]);
+    let (payload, stream) = readable(&workspace, "readable.records");
+    assert_eq!(payload["unsupportedPlugins"], serde_json::json!([]));
+    let output = workspace.output("canonical.records");
+    let strict = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        &output,
+    ));
+    assert_eq!(payload["stream"], strict["stream"]);
+    assert_eq!(stream, fs::read_to_string(output).unwrap());
+    let scan = json(&unsupported_plugins_json(workspace.root_str(), "main.bean"));
+    assert_eq!(scan["unsupportedPlugins"], serde_json::json!([]));
+}
+
+#[test]
+fn readable_export_keeps_every_other_rejection() {
+    for ledger in [
+        "include \"../outside.bean\"\n",
+        "include \"secret.bean.gpg\"\n",
+        "option \"insert_pythonpath\" \"True\"\n",
+        "2000-01-01 document Assets:Cash \"../receipt.pdf\"\n",
+        "2026-01-02 balance Assets:Cash 1 CNY\n",
+        // An account only the plugin would have opened.
+        "2026-01-01 * \"Lunch\"\n  Assets:Other -10 CNY\n  Expenses:Food 10 CNY\n",
+    ] {
+        let text = format!("plugin \"custom.rules\"\n{BASE}{ledger}");
+        let workspace = Workspace::with(&[("main.bean", &text), ("secret.bean.gpg", "x")]);
+        let (payload, stream) = readable(&workspace, "readable.records");
+        assert!(!errors(&payload).is_empty(), "accepted {ledger}");
+        assert!(payload.get("stream").is_none());
+        assert!(stream.is_empty());
+    }
 }
 
 #[test]

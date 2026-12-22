@@ -629,8 +629,8 @@ struct ReconciliationFormBody: View {
                 Button("稍后") { dismiss() }
                     .buttonStyle(.balanced(.quiet))
                 Button(isSubmitting ? "正在写入…" : "写入断言") { Task { await submit() } }
-                    .buttonStyle(.balanced(.primary, disabled: diffCents == nil || isSubmitting))
-                    .disabled(diffCents == nil || isSubmitting)
+                    .buttonStyle(.balanced(.primary, disabled: diffCents == nil || isSubmitting || session.isReadOnlyLedger))
+                    .disabled(diffCents == nil || isSubmitting || session.isReadOnlyLedger)
                     .accessibilityIdentifier("reconciliation-submit")
             }
             .padding(.top, 20)

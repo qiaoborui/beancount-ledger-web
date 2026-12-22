@@ -63,7 +63,9 @@ ignored `server/.build/beancount-ios/`.
 The runtime supports ledgers whose `include`/glob references stay inside the
 ledger directory without symlinks, rejects encrypted (`.gpg`/`.asc`) inputs,
 only runs the application's native built-in plugins (the allowlist in
-`ledger-runtime`), and rejects `insert_pythonpath`. Arbitrary Python or WASM
+`ledger-runtime`), and rejects `insert_pythonpath`. A ledger that declares other
+plugins can be exported for reading with those plugins left out and named; they
+are never executed, and validating a write rejects them. Arbitrary Python or WASM
 plugins, plugin configs that evaluate Python, external include/document paths,
 encrypted ledger inputs, and imported pickle caches are outside this runtime's
 supported ledger format. Validation errors block commits.

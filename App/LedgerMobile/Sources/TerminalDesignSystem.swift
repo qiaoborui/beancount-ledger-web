@@ -57,6 +57,31 @@ struct TerminalDateRangeButton: View {
     }
 }
 
+/// Under the bar of every root page while the open ledger is read-only:
+/// which plugins did not run, and what that means for the figures.
+struct LedgerReadOnlyNotice: View {
+    @EnvironmentObject private var session: LedgerSession
+
+    var body: some View {
+        if let notice = session.readOnlyNotice {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "lock")
+                    .font(.system(size: LedgerType.note))
+                    .accessibilityHidden(true)
+                Text(notice)
+                    .balancedFont(size: LedgerType.note)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(BalancedPalette.secondary)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("ledger-read-only-notice")
+        }
+    }
+}
+
 struct TerminalPageChrome: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -262,6 +287,8 @@ struct TerminalPageChrome: ViewModifier {
                 }
             }
             .ledgerSoftTopEdge()
+            // Inside the bar below, so it sits right under it.
+            .ledgerGlassTopBar { if isRoot { LedgerReadOnlyNotice() } }
             .ledgerGlassTopBar {
                 if inWindowToolbar {
                     windowToolbarStrip

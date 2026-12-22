@@ -125,26 +125,35 @@ actor LocalLedgerCatalog {
 
     nonisolated func repository(for descriptor: LocalLedgerDescriptor) -> LocalLedgerRepository {
         LocalLedgerRepository(descriptor: descriptor, storage: storage(for: descriptor),
-            engine: engine, validator: publicationValidator(for: descriptor),
+            engine: engine, validator: publicationValidator(for: descriptor, writing: true),
             // Only write commits retain the validated stage model for promotion;
             // sync and catalog imports keep the plain validation path.
-            writeValidator: publicationValidator(for: descriptor, retainingStage: true))
+            writeValidator: publicationValidator(for: descriptor, writing: true, retainingStage: true),
+            // A synced version may use unsupported plugins: it opens read-only.
+            syncValidator: publicationValidator(for: descriptor))
     }
 
     private nonisolated func storage(for descriptor: LocalLedgerDescriptor) -> any LogicalLocalStorage {
         let workspace = LocalLedgerWorkspace(rootDirectory: rootDirectory.appendingPathComponent(descriptor.id.uuidString))
+        let engine = engine, entrypoint = descriptor.entrypoint
+        let refusal: LocalPublishRefusal = { root in
+            guard let plugins = try? await engine.unsupportedPlugins(workspace: root, entrypoint: entrypoint),
+                  !plugins.isEmpty else { return nil }
+            return String(localized: "账本使用了本机不支持的插件 \(LedgerPluginNames.list(plugins))，目前只读，本机改动不会上传。仍会接收其他设备的更新。")
+        }
         if let disk = descriptor.disk {
             return DiskFolderLocalStorage(workspace: workspace, configuration: disk, ledgerID: descriptor.id,
                 entrypoint: descriptor.entrypoint, location: diskLocation?(disk),
-                validator: publicationValidator(for: descriptor))
+                publishRefusal: refusal, validator: publicationValidator(for: descriptor))
         }
         if let git = descriptor.git {
-            return GitLocalStorage(workspace: workspace, configuration: git, transport: gitTransport, credentials: gitCredentials)
+            return GitLocalStorage(workspace: workspace, configuration: git, transport: gitTransport,
+                credentials: gitCredentials, publishRefusal: refusal)
         }
         if let folder = descriptor.folder {
             let location = folderLocation?(folder) ?? folder.container.map { FolderSyncLocation.iCloud($0, root: iCloudLedgers) }
             return FolderLocalStorage(workspace: workspace, configuration: folder, ledger: descriptor,
-                location: location)
+                location: location, publishRefusal: refusal)
         }
         return DeviceLocalStorage(workspace: workspace)
     }
@@ -679,7 +688,9 @@ actor LocalLedgerCatalog {
     /// before an immutable generation becomes the active ledger.
     /// `retainingStage` additionally registers the validated stage model so the
     /// publication can promote it instead of importing the stream once more.
-    private nonisolated func publicationValidator(for descriptor: LocalLedgerDescriptor,
+    /// `writing` is for a change made in this app, which must not introduce a
+    /// plugin the app does not run; opening, importing and syncing may.
+    private nonisolated func publicationValidator(for descriptor: LocalLedgerDescriptor, writing: Bool = false,
                                                   retainingStage: Bool = false) -> Validator {
         let canonical = validator, engine = engine
         let cached = usesCanonicalStreamCache ? engine as? EmbeddedLocalLedgerEngine : nil
@@ -693,7 +704,7 @@ actor LocalLedgerCatalog {
                 // workspace confinement and source walk as /api/ledger/version,
                 // without registering (ingesting) a model just to read it.
                 try await cached.validateCanonical(workspaceRoot: root.path, runtimeRoot: runtimeRoot,
-                    entrypoint: entry, retainForPromotion: retainingStage)
+                    entrypoint: entry, retainForPromotion: retainingStage, requiringSupportedPlugins: writing)
                 return
             }
             try await canonical(root, entry)

@@ -179,9 +179,7 @@ fn write_records<W: Write>(
     include_option: Option<&str>,
 ) -> Result<(), Diagnostic> {
     writer.emit(&serde_json::json!({"type": "header", "version": 1}), true)?;
-    for (key, value) in
-        canonical::exported_options(root, entry, &loaded.ledger.options, include_option)
-    {
+    for (key, value) in canonical::exported_options(root, entry, loaded, include_option) {
         writer.emit(
             &serde_json::json!({"type": "option", "key": key, "value": value}),
             true,

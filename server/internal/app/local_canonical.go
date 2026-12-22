@@ -21,6 +21,27 @@ type LocalCanonicalModel struct {
 	Commodities    []string          `json:"commodities,omitempty"`
 }
 
+// The runtime exports this option when it left plugins out to make a ledger
+// readable: their names, one per line. Beancount has no option of this name.
+const localUnsupportedPluginsOption = "unsupported_plugins"
+
+// UnsupportedPlugins names the declared plugins that did not run. A model with
+// any lacks their effects, so it may be read but never written back from.
+func (model *LocalCanonicalModel) UnsupportedPlugins() []string {
+	if model == nil || model.Options[localUnsupportedPluginsOption] == "" {
+		return []string{}
+	}
+	return strings.Split(model.Options[localUnsupportedPluginsOption], "\n")
+}
+
+// LocalReadOnlyError refuses a ledger mutation because the ledger declares
+// plugins this device does not run.
+type LocalReadOnlyError struct{ Plugins []string }
+
+func (e *LocalReadOnlyError) Error() string {
+	return "账本使用了本机未运行的插件（" + strings.Join(e.Plugins, "、") + "），只能查看"
+}
+
 func localCanonicalEntries(cfg Config, source []BeanEntry) ([]BeanEntry, error) {
 	model := cfg.localCanonical
 	if model.Version != 1 {

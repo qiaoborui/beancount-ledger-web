@@ -142,7 +142,7 @@ private struct OverviewPage: View, Equatable {
                                                   LedgerFeedback.light()
                                                   customize.wrappedValue = true
                                               })]
-        if session.isLocal { buttons.append(.record) }
+        if session.isLocal, !session.isReadOnlyLedger { buttons.append(.record) }
         return buttons
     }
 

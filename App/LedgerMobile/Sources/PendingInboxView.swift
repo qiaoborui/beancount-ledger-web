@@ -452,7 +452,7 @@ struct PendingInboxView: View {
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-        .disabled(updating || actionID != nil || (session.isLocal && loading))
+        .disabled(updating || actionID != nil || (session.isLocal && loading) || session.isReadOnlyLedger)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button("补商户") { prepare(item.transaction, action: .payee) }.tint(BalancedPalette.fill)
             if flagged {

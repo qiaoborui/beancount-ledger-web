@@ -103,7 +103,7 @@ private struct LedgerTransactionActions: ViewModifier {
 
     private func canWrite(_ transaction: LedgerTransaction) -> Bool {
         transaction.source.hash?.isEmpty == false
-            && session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites != true
+            && !session.blocksWrites(to: transaction)
     }
 
     func body(content: Content) -> some View {
@@ -280,7 +280,7 @@ struct LedgerQuickEntryButton: View {
     var accessibilityID = "quick-entry"
 
     var body: some View {
-        if session.isLocal {
+        if session.isLocal, !session.isReadOnlyLedger {
             Button {
                 LedgerFeedback.light()
                 presented = true
@@ -1176,7 +1176,7 @@ struct TransactionsView: View {
     }
 
     private var tableCanWrite: Bool {
-        session.isLocal && session.phase == .ready && !session.privacyShielded
+        session.isLocal && session.phase == .ready && !session.privacyShielded && !session.isReadOnlyLedger
     }
 
     private func clearTablePresentation() {
@@ -1457,7 +1457,7 @@ struct TransactionsView: View {
                                            action: { endSelection() }, title: String(localized: "完成"))]
         }
         var buttons: [LedgerMacToolbarButton] = []
-        if session.isLocal { buttons.append(.record) }
+        if session.isLocal, !session.isReadOnlyLedger { buttons.append(.record) }
         let filter = $filterPresented
         let storage = $storagePresented
         let events = $eventTagListPresented
@@ -1788,6 +1788,7 @@ struct TransactionsView: View {
                         Label("再记一笔", systemImage: "plus.square.on.square")
                     }
                     .tint(BalancedPalette.fill)
+                    .disabled(session.isReadOnlyLedger)
                 }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -1798,7 +1799,7 @@ struct TransactionsView: View {
                     Label("删除", systemImage: "trash")
                 }
                 .disabled(transaction.source.hash?.isEmpty != false
-                    || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true)
+                    || session.blocksWrites(to: transaction))
 
                 if session.isLocal {
                     Button {
@@ -1809,7 +1810,7 @@ struct TransactionsView: View {
                     }
                     .tint(.orange)
                     .disabled(transaction.source.hash?.isEmpty != false
-                        || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true)
+                        || session.blocksWrites(to: transaction))
                 }
 
                 Button {
@@ -1893,7 +1894,7 @@ struct TransactionsView: View {
 
     private func isTagEligible(_ transaction: LedgerTransaction) -> Bool {
         transaction.source.hash?.isEmpty == false
-            && session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites != true
+            && !session.blocksWrites(to: transaction)
     }
 
     private func prepareLocalSelectedTags() {
@@ -3005,7 +3006,8 @@ struct TransactionDetailView: View {
                             LedgerFeedback.light()
                             duplicatePresented = true
                         }
-                        .buttonStyle(.balanced(.outline))
+                        .buttonStyle(.balanced(.outline, disabled: session.isReadOnlyLedger))
+                        .disabled(session.isReadOnlyLedger)
 
                         Button("编辑交易") {
                             LedgerFeedback.light()
@@ -3015,13 +3017,13 @@ struct TransactionDetailView: View {
                             transaction.source.hash?.isEmpty != false
                                 || (!session.isLocal && transaction.editableEntry == nil)
                                 || sourceUnavailable || detailRequestID != nil
-                                || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true
+                                || session.blocksWrites(to: transaction)
                         ))
                         .disabled(
                             transaction.source.hash?.isEmpty != false
                                 || (!session.isLocal && transaction.editableEntry == nil)
                                 || sourceUnavailable || detailRequestID != nil
-                                || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true
+                                || session.blocksWrites(to: transaction)
                         )
                     }
                 }
@@ -3067,7 +3069,7 @@ struct TransactionDetailView: View {
                         Label("删除交易", systemImage: "trash")
                     }
                     .disabled(transaction.source.hash?.isEmpty != false || sourceUnavailable || detailRequestID != nil
-                        || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true)
+                        || session.blocksWrites(to: transaction))
                     .accessibilityIdentifier("transaction-delete")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -3077,7 +3079,7 @@ struct TransactionDetailView: View {
                             transaction.source.hash?.isEmpty != false
                                 || (!session.isLocal && transaction.editableEntry == nil)
                                 || sourceUnavailable || detailRequestID != nil
-                                || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true
+                                || session.blocksWrites(to: transaction)
                         )
                         .accessibilityIdentifier("transaction-edit")
                 }
@@ -3203,7 +3205,7 @@ struct TransactionDetailView: View {
 
     private func hydrateDetail() async {
         guard session.isLocal, !localEditCompleted, detailRequestID == nil,
-              session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites != true else { return }
+              !session.blocksWrites(to: transaction) else { return }
         let id = UUID()
         detailRequestID = id
         defer { if detailRequestID == id { detailRequestID = nil } }
