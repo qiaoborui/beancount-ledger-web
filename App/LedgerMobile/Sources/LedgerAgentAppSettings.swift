@@ -320,7 +320,7 @@ extension LedgerAgentAppSettings {
             var launch: LedgerLaunchPage?
             if let raw = tabs.launch {
                 guard let page = LedgerLaunchPage(rawValue: raw) else {
-                    throw LedgerAgentAppSettingsError(String(localized: "启动时打开只能是 assistant（账本助手）或 ledger（账本）"))
+                    throw LedgerAgentAppSettingsError(String(localized: "启动时打开只能是 assistant（Pilot）或 ledger（账本）"))
                 }
                 launch = page
             }

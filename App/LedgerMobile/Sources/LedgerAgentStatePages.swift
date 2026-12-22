@@ -154,7 +154,7 @@ class LedgerAgentStatePage: UIView {
         var configuration = UIButton.Configuration.plain()
         let color: UIColor = primary ? .ledgerThemed(.page) : .ledgerThemed(.secondary)
         configuration.attributedTitle = AttributedString(title, attributes: AttributeContainer([
-            .font: LedgerAgentRowType.font(15, .medium), .foregroundColor: color,
+            .font: LedgerAgentRowType.font(LedgerType.body, .medium), .foregroundColor: color,
         ]))
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18)
         configuration.background.backgroundColor = primary ? .ledgerThemed(.ink) : .clear
@@ -196,16 +196,10 @@ class LedgerAgentStatePage: UIView {
 /// First use: what the assistant can do and what it sends, before any key.
 @MainActor
 final class LedgerAgentIntroPage: LedgerAgentStatePage {
-    private static var abilities: [(String, String)] {
-        [
-            (String(localized: "汇总"), String(localized: "某段时间的收入、支出和分类")),
-            (String(localized: "搜索流水"), String(localized: "按商户、账户、标签、日期找交易")),
-            (String(localized: "BQL 查询"), String(localized: "分组、排序、自定义统计")),
-            (String(localized: "账户"), String(localized: "账户名称、别名和币种")),
-            (String(localized: "改账"), String(localized: "改分类、补记漏记、删重复；校验通过就写入，可以撤销")),
-            (String(localized: "附件对账"), String(localized: "上传 CSV、Excel、PDF 或截图，和账本逐笔核对")),
-            (String(localized: "记忆"), String(localized: "记住你的偏好和常用账户，只存在本机")),
-        ]
+    /// What the greeting on a new ledger lists, and the memory.
+    private static var abilities: [(title: String, detail: String)] {
+        LedgerAgentAbility.all.map { ($0.title, $0.detail) }
+            + [(String(localized: "记忆"), String(localized: "记住你的偏好和常用账户，只存在本机"))]
     }
 
     init(onSetUp: @escaping () -> Void) {
@@ -216,12 +210,12 @@ final class LedgerAgentIntroPage: LedgerAgentStatePage {
         let top = UIView()
         top.heightAnchor.constraint(equalToConstant: 24).isActive = true
         add(top)
-        add(Self.label(String(localized: "用对话查询账本"), size: 24, weight: .semibold, color: .label))
-        add(Self.label(String(localized: "问收支、余额或某一笔流水。助手在本机读取账本，再把查询结果发给你选的模型。"),
-                       size: 15, color: .secondaryLabel, lineSpacing: 3), after: 10)
+        add(Self.label(String(localized: "用对话查询账本"), size: LedgerType.title, weight: .semibold, color: .label))
+        add(Self.label(String(localized: "问收支、余额或某一笔流水。Pilot 在本机读取账本，再把查询结果发给你选的模型。"),
+                       size: LedgerType.body, color: .secondaryLabel, lineSpacing: 3), after: 10)
         // The section label sits at the foot of its 28pt line.
         let section = UIView()
-        let heading = Self.label(String(localized: "它能做什么"), size: 12.5, weight: .medium, color: .secondaryLabel, tracking: 0.375)
+        let heading = Self.label(String(localized: "它能做什么"), size: LedgerType.note, weight: .medium, color: .secondaryLabel, tracking: 0.375)
         heading.accessibilityTraits = .header
         heading.translatesAutoresizingMaskIntoConstraints = false
         section.addSubview(heading)
@@ -233,13 +227,13 @@ final class LedgerAgentIntroPage: LedgerAgentStatePage {
             section.heightAnchor.constraint(greaterThanOrEqualToConstant: 28),
         ])
         add(section, after: 26)
-        for (title, detail) in Self.abilities { add(Self.ability(title, detail)) }
+        for ability in Self.abilities { add(Self.ability(ability.title, ability.detail)) }
         let band = UIView()
         band.backgroundColor = .ledgerThemed(.sunken)
         band.layer.cornerRadius = 22
         band.layer.cornerCurve = .continuous
         let note = Self.label(String(localized: "改账时先改一份草稿，校验通过后直接写入，每次都是一个可以撤销的提交；删除文件或大量删改会先请你确认。需要你自己的模型 API Key，费用记在你的模型账户上。"),
-                              size: 13, color: .secondaryLabel, lineSpacing: 2)
+                              size: LedgerType.note, color: .secondaryLabel, lineSpacing: 2)
         note.translatesAutoresizingMaskIntoConstraints = false
         band.addSubview(note)
         NSLayoutConstraint.activate([
@@ -260,8 +254,8 @@ final class LedgerAgentIntroPage: LedgerAgentStatePage {
     /// a rule under it.
     private static func ability(_ title: String, _ detail: String) -> UIView {
         let row = UIView()
-        let text = UIStackView(arrangedSubviews: [label(title, size: 15, color: .label),
-                                                  label(detail, size: 12.5, color: .secondaryLabel)])
+        let text = UIStackView(arrangedSubviews: [label(title, size: LedgerType.body, color: .label),
+                                                  label(detail, size: LedgerType.note, color: .secondaryLabel)])
         text.axis = .vertical
         text.spacing = 2
         text.translatesAutoresizingMaskIntoConstraints = false
@@ -331,7 +325,7 @@ final class LedgerAgentConsentPage: LedgerAgentStatePage {
         hand.tintColor = .ledgerThemed(.secondary)
         hand.setContentHuggingPriority(.required, for: .horizontal)
         let header = UIStackView(arrangedSubviews: [
-            hand, Self.label(LedgerAIConsentCopy.title, size: 17, weight: .semibold, color: .label),
+            hand, Self.label(LedgerAIConsentCopy.title, size: LedgerType.body, weight: .semibold, color: .label),
         ])
         header.spacing = 8
         header.alignment = .center
@@ -339,12 +333,12 @@ final class LedgerAgentConsentPage: LedgerAgentStatePage {
 
         let recipient = UILabel()
         recipient.numberOfLines = 0
-        recipient.attributedText = Self.bolded(LedgerAIConsentCopy.recipientLine(now.0), size: 15)
+        recipient.attributedText = Self.bolded(LedgerAIConsentCopy.recipientLine(now.0), size: LedgerType.body)
         card.addArrangedSubview(recipient)
 
         let points = UIStackView(arrangedSubviews: LedgerAIConsentCopy.points(builtin: now.1).map {
             Self.point($0.symbol, $0.text, symbolSize: 13, symbolColor: .secondaryLabel, symbolWidth: 18,
-                       textSize: 13.5, textColor: .ledgerThemed(.secondary), spacing: 8)
+                       textSize: LedgerType.note, textColor: .ledgerThemed(.secondary), spacing: 8)
         })
         points.axis = .vertical
         points.spacing = 6
@@ -352,7 +346,7 @@ final class LedgerAgentConsentPage: LedgerAgentStatePage {
 
         var configuration = UIButton.Configuration.plain()
         configuration.attributedTitle = AttributedString(String(localized: "隐私政策"), attributes: AttributeContainer([
-            .font: LedgerAgentRowType.font(13), .foregroundColor: UIColor.label,
+            .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.label,
         ]))
         configuration.contentInsets = .zero
         let privacy = UIButton(configuration: configuration)
@@ -397,7 +391,7 @@ final class LedgerAgentLockedPage: LedgerAgentStatePage {
     private let card = LedgerAgentCardSurface()
 
     init(onUnlock: @escaping () -> Void) {
-        message = Self.label("", size: 15, color: .ledgerThemed(.secondary), lineSpacing: 3)
+        message = Self.label("", size: LedgerType.body, color: .ledgerThemed(.secondary), lineSpacing: 3)
         let unlock = Self.button(String(localized: "查看购买方案"), primary: true, action: onUnlock)
         unlock.accessibilityIdentifier = "ledger-agent-unlock"
         let settings = LedgerAgentSettings.shared
@@ -430,17 +424,17 @@ final class LedgerAgentLockedPage: LedgerAgentStatePage {
             lock.centerYAnchor.constraint(equalTo: well.centerYAnchor),
         ])
         add(wellRow)
-        add(Self.label(String(localized: "解锁 BeanPilot 助手"), size: 24, weight: .semibold, color: .label), after: 16)
+        add(Self.label(String(localized: "解锁 Pilot"), size: LedgerType.title, weight: .semibold, color: .label), after: 16)
         message.accessibilityIdentifier = "ledger-agent-locked-message"
         add(message, after: 10)
 
         let lines = UIStackView(arrangedSubviews: [
             ("checkmark.circle", String(localized: "记账、报表、导入、分类、账户和同步一直免费")),
-            ("sparkles", String(localized: "买断：解锁助手和自己的 API Key")),
+            ("sparkles", String(localized: "买断：解锁 Pilot 和自己的 API Key")),
             ("arrow.triangle.2.circlepath", String(localized: "订阅：再加每月内置模型额度")),
         ].map { symbol, text in
             Self.point(symbol, text, symbolSize: 13, symbolColor: .label, symbolWidth: 20,
-                       textSize: 13, textColor: .ledgerThemed(.secondary), spacing: 10)
+                       textSize: LedgerType.note, textColor: .ledgerThemed(.secondary), spacing: 10)
         })
         lines.axis = .vertical
         lines.spacing = 2 + 12
@@ -468,11 +462,11 @@ final class LedgerAgentLockedPage: LedgerAgentStatePage {
             String(localized: "自己的 API Key 需要买断或订阅。你也可以改用内置模型，用试用额度继续。")
         default:
             LedgerBuiltinModel.isAvailable
-                ? String(localized: "试用额度已用完。买断或订阅后继续使用助手，也可以用自己的 API Key。")
-                : String(localized: "买断或订阅后使用助手，也可以用自己的 API Key。")
+                ? String(localized: "试用额度已用完。买断或订阅后继续使用 Pilot，也可以用自己的 API Key。")
+                : String(localized: "买断或订阅后使用 Pilot，也可以用自己的 API Key。")
         }
         if message.text != text {
-            message.attributedText = Self.label(text, size: 15, color: .ledgerThemed(.secondary), lineSpacing: 3).attributedText
+            message.attributedText = Self.label(text, size: LedgerType.body, color: .ledgerThemed(.secondary), lineSpacing: 3).attributedText
         }
         // A trial user who picked their own key can go back to the built-in model.
         var offersBuiltin = false

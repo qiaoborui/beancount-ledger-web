@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// 账本助手's colours. Its surfaces follow the app's tones like every other
+/// Pilot's colours. Its surfaces follow the app's tones like every other
 /// tab, since it sits beside 概览 in the same bar now; text keeps the
 /// system's label tones and FlowDown's
 /// teal accent stays for the few places that use it. Amounts and charts keep

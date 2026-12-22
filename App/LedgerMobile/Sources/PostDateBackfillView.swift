@@ -27,7 +27,7 @@ struct PostDateBackfillView: View {
                 }
                 if let notice {
                     Section {
-                        Text(notice).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.ink)
+                        Text(notice).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                             .accessibilityIdentifier("post-date-backfill-notice")
                     }
                 }
@@ -40,7 +40,7 @@ struct PostDateBackfillView: View {
                     Section {
                         HStack(spacing: 10) {
                             ProgressView().controlSize(.small)
-                            Text("正在扫描已归档的汇丰账单…").balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                            Text("正在扫描已归档的汇丰账单…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                         .padding(.vertical, 8)
                     }
@@ -86,15 +86,15 @@ struct PostDateBackfillView: View {
     private func summarySection(_ result: LedgerPostDateBackfill) -> some View {
         Section {
             Text("扫描 \(result.documents) 份账单、\(result.bankRows) 条银行记录；账本里还有 \(result.missingPostDate) 笔卡片分录缺少记账日。")
-                .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(result.warnings, id: \.self) { warning in
-                Text(warning).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.ink)
+                Text(warning).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if result.fills.isEmpty && result.reviews.isEmpty && result.possibleDuplicates.isEmpty {
                 Text("没有可补写的记账日，也没有发现疑似重复。")
-                    .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         }
         .listRowBackground(BalancedPalette.page)
@@ -116,7 +116,7 @@ struct PostDateBackfillView: View {
                     .listRowBackground(BalancedPalette.page)
             } footer: {
                 Text("这些已有分录与汇丰账单里的同一笔金额一致、日期相近，补写后可以按结单账期对账。")
-                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -130,14 +130,14 @@ struct PostDateBackfillView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline) {
                             Text("\(review.bankDate) · \(review.bankPayee)")
-                                .balancedFont(size: 14, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                                .balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                             Spacer(minLength: 8)
                             Text(Self.unsigned(review.amount, review.currency))
-                                .balancedFont(size: 14).monospacedDigit().foregroundStyle(BalancedPalette.ink)
+                                .balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(BalancedPalette.ink)
                         }
-                        Text(review.hint.summary).balancedFont(size: 12).foregroundStyle(BalancedPalette.secondary)
+                        Text(review.hint.summary).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("记账日 \(review.postDate)").balancedMono(size: 12).foregroundStyle(BalancedPalette.meta)
+                        Text("记账日 \(review.postDate)").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     }
                     .padding(.vertical, 6)
                 }
@@ -146,7 +146,7 @@ struct PostDateBackfillView: View {
                     .listRowBackground(BalancedPalette.page)
             } footer: {
                 Text("金额略有差异或有多条同金额候选，没有自动补写。确认是同一笔后，请在交易详情里修改金额并补上记账日。")
-                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -168,7 +168,7 @@ struct PostDateBackfillView: View {
                     .listRowBackground(BalancedPalette.page)
             } footer: {
                 Text("同一张卡上，银行导入的分录与支付宝/微信/美团/手记分录金额接近、日期相近，可能记了两次。请核对后手动删除多余的一条，这里不会自动删除。")
-                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -178,13 +178,13 @@ struct PostDateBackfillView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(entry.date) · \(entry.payee.isEmpty ? entry.narration : entry.payee)")
-                    .balancedFont(size: 14, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                    .balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                 Spacer(minLength: 8)
                 Text(Self.unsigned(entry.amount, entry.currency))
-                    .balancedFont(size: 14).monospacedDigit().foregroundStyle(BalancedPalette.ink)
+                    .balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(BalancedPalette.ink)
             }
             Text("\(entry.source ?? "-") · \(entry.file):\(entry.line)")
-                .balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta).lineLimit(1).truncationMode(.middle)
+                .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1).truncationMode(.middle)
         }
     }
 

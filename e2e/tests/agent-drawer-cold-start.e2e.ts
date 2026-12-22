@@ -23,7 +23,7 @@ test('the history drawer opened right after a cold launch is drawn, not a skelet
   const probe = screen.getByTestId('ledger-agent-history-redaction');
   const coldOpen = async (extra: string[] = []) => {
     await device.openApp(BUNDLE, { relaunch: true, launchArguments: [...launch.launchArguments, ...extra] });
-    await tapTab(screen, '助手');
+    await tapTab(screen, 'Pilot');
     await expect(history).toBeVisible({ timeout: 30_000 });
     await history.tap();
     await expect(list).toBeVisible({ timeout: 10_000 });
@@ -33,7 +33,7 @@ test('the history drawer opened right after a cold launch is drawn, not a skelet
     await expect(list).not.toBeVisible({ timeout: 10_000 });
   };
 
-  // Cold, straight onto 助手 and into the drawer.
+  // Cold, straight onto Pilot and into the drawer.
   await coldOpen();
   await expect(probe).toHaveText('drawn', { timeout: 3_000 });
   await close();

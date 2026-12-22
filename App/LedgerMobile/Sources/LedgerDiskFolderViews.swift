@@ -118,12 +118,12 @@ struct LocalDiskFolderSettingsSection: View {
         Section {
             if let disk = session.localDiskFolderConfiguration {
                 Text(disk.path)
-                    .balancedMono(size: 12.5).foregroundStyle(BalancedPalette.ink)
+                    .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                     .textSelection(.enabled)
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
                 if let notice = session.diskFolderNotice {
                     Text(notice.message)
-                        .balancedFont(size: 13)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(notice.needsAttention ? BalancedPalette.expense : BalancedPalette.secondary)
                         .textSelection(.enabled)
                         .listRowBackground(Color.clear).listRowSeparator(.hidden)
@@ -160,7 +160,7 @@ struct LocalDiskFolderSettingsSection: View {
                     }
             }
             if let error {
-                Text(error).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.expense).textSelection(.enabled)
+                Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense).textSelection(.enabled)
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
         } header: {
@@ -170,7 +170,7 @@ struct LocalDiskFolderSettingsSection: View {
             Text(session.localDiskFolderConfiguration == nil
                  ? String(localized: "账本的文件会写进这个文件夹，之后可以同时用 VS Code、Vim 等编辑器修改。在外部保存后，App 会校验并自动重新载入；两边改了同一个文件时，不会互相覆盖。")
                  : String(localized: "文件夹是账本的来源。外部编辑器保存后自动校验并重新载入，校验不通过时账本保持上一版；App 里的修改会写回对应文件。"))
-                .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .listRowBackground(BalancedPalette.page)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
         }
@@ -194,18 +194,18 @@ struct LocalDiskFolderSettingsSection: View {
             }
             Text("自定义 URL").tag("custom")
         }
-        .balancedFont(size: 15)
+        .balancedFont(size: LedgerType.body)
         .accessibilityIdentifier("disk-folder-editor")
         .listRowBackground(Color.clear).listRowSeparator(.hidden)
         if isCustomTemplate {
             VStack(alignment: .leading, spacing: 4) {
                 TextField("myeditor://open?path={path}&line={line}", text: $editorTemplate)
-                    .balancedMono(size: 13)
+                    .balancedMono(size: LedgerType.note)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                 Text(LedgerEditorURLTemplate.isValid(editorTemplate)
                      ? String(localized: "可用 {path}、{line}、{column} 和 {url}。")
                      : String(localized: "这个模板生成不了有效的链接。"))
-                    .balancedFont(size: 12)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(LedgerEditorURLTemplate.isValid(editorTemplate) ? BalancedPalette.meta : BalancedPalette.expense)
             }
             .listRowBackground(Color.clear).listRowSeparator(.hidden)

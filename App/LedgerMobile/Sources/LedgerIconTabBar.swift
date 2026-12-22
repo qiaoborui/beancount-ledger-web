@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// The tabs of a local ledger on a phone: 账本助手 first, the chosen tabs,
+/// The tabs of a local ledger on a phone: Pilot first, the chosen tabs,
 /// then 更多, under one bar of icons. The bar is Sunnie Kapar's Tabs
 /// (`TabsController`, under `ThirdParty/Tabs`), on every iOS the app runs
 /// on. On iOS 26 the bar's pill is the system's Liquid Glass lens: a tap
@@ -43,7 +43,7 @@ enum LedgerIconTabs {
                         Image(systemName: item.systemImage)
                             .font(.system(size: 17, weight: .regular))
                             .frame(width: 24)
-                        Text(item.title).balancedFont(size: 16)
+                        Text(item.title).balancedFont(size: LedgerType.body)
                     }
                     .foregroundStyle(BalancedPalette.ink)
                 }
@@ -57,7 +57,7 @@ enum LedgerIconTabs {
 enum LedgerTabMenuItem: Hashable {
     /// A `ledger://` link, as the widget and the icon menu open it.
     case link(LedgerQuickLink)
-    /// 账本助手's 新对话.
+    /// Pilot's 新对话.
     case newConversation
     /// 周报 / 月报 over the current page, the latest week first.
     case report
@@ -119,6 +119,7 @@ enum LedgerGlassTabs {
         // Half Tabs' dim behind an open menu.
         style.menuDim = 0.1
         style.pillColor = pillColor
+        style.barColor = pageColor
         style.tint = tint
         style.selectedTint = selectedTint
         return style
@@ -130,6 +131,7 @@ enum LedgerGlassTabs {
     static let pillColor = UIColor { traits in
         UIColor.ledgerThemed(.ink).resolvedColor(with: traits).withAlphaComponent(0.06)
     }
+    private static let pageColor = UIColor.ledgerThemed(.page)
     private static let tint = UIColor.ledgerThemed(.meta)
     private static let selectedTint = UIColor.ledgerThemed(.ink)
 
@@ -198,7 +200,7 @@ struct LedgerIconTabBarModel: Equatable {
     /// What the bar shows. The shell builds a new model, with a new closure,
     /// each time it draws; compared by what it shows, the model left in the
     /// environment changes only with the tabs or the selection, and a page
-    /// that reads it (账本助手, mid-reply) is not drawn again for nothing.
+    /// that reads it (Pilot, mid-reply) is not drawn again for nothing.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.destinations == rhs.destinations && lhs.selection == rhs.selection
     }

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 账本助手's character, 豆豆, alive: it breathes, blinks and plays its
+/// Pilot's character, 豆豆, alive: it breathes, blinks and plays its
 /// state's loop (`LedgerMascotPose.at`). The drawing is `LedgerMascotCanvas`
 /// in `LedgerMascotShapes.swift`, which the widgets share.
 ///
@@ -89,7 +89,7 @@ struct LedgerMascotEntrance: View, @MainActor Animatable {
     }
 }
 
-/// The tab bar's 账本助手 glyph: 豆豆's silhouette with its face cut out,
+/// The tab bar's Pilot glyph: 豆豆's silhouette with its face cut out,
 /// rendered once into a template image.
 ///
 /// A tab bar draws a label's image and not an arbitrary view, so the drawing

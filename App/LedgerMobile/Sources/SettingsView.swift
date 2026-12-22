@@ -54,7 +54,7 @@ struct SettingsView: View {
             } footer: {
                 if languageChangePending {
                     Text("完全退出并重新打开应用后生效。小组件和分享扩展跟随系统语言。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
@@ -78,7 +78,7 @@ struct SettingsView: View {
                         set: { enabled in Task { await session.setLocalPrivacyProtectionEnabled(enabled) } }
                     )) {
                         // "设备密码" is Chinese, so it takes no space; "Face ID 保护" keeps one.
-                        SettingsRowLabel(icon: session.biometricKind == .unavailable ? "lock.shield" : "faceid", title: session.biometricKind == .unavailable ? String(localized: "设备密码保护") : String(localized: "\(session.biometricTitle) 保护"), detail: String(localized: "打开账本时验证身份"))
+                        SettingsRowLabel(icon: session.unlockKind == .unavailable ? "lock.shield" : "faceid", title: session.unlockKind == .unavailable ? String(localized: "设备密码保护") : String(localized: "\(session.biometricTitle) 保护"), detail: String(localized: "打开账本时验证身份"))
                     }
                     .disabled(session.isBiometricSettingBusy || session.isAuthenticationBusy)
                     .accessibilityIdentifier("settings-local-authentication")
@@ -132,7 +132,7 @@ struct SettingsView: View {
                 Text(session.isLocal
                     ? "身份验证控制打开账本时的验证；隐私遮罩控制切换应用时是否遮住账本。两个开关互不影响，仅用于当前账本。"
                     : "打开账本需要验证身份，切换应用时隐藏账本。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .listRowBackground(BalancedPalette.page)
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             }
@@ -154,7 +154,7 @@ struct SettingsView: View {
                     }
                     if reminders.permission == .denied, reminders.settings.anyEnabled || (session.isLocal && reportSettings.anyEnabled) {
                         Text("通知已关闭，去系统设置打开")
-                            .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.expense)
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
                             .listRowBackground(BalancedPalette.page)
                             .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 0, trailing: 20))
                     }
@@ -198,7 +198,7 @@ struct SettingsView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 } footer: {
                     Text("给别人展示时用：只显示演示账本，看不到你的账本、同步和备份，小组件也不更新。退出需要验证身份，演示中的改动会全部丢弃。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
@@ -211,7 +211,7 @@ struct SettingsView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             } footer: {
                 Text("遇到意外退出时，这里保留最近的崩溃日志，可以复制或分享给开发者。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .listRowBackground(BalancedPalette.page)
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             }
@@ -230,16 +230,16 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings-acknowledgements")
                 HStack(spacing: 12) {
                     SettingsIcon(name: "info.circle")
-                    Text("版本").balancedFont(size: 16).foregroundStyle(BalancedPalette.ink)
+                    Text("版本").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         // The build is the same for local and remote sessions;
                         // a "本地版" prefix mislabelled remote connections.
                         Text(verbatim: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"))")
-                            .balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         // Stamped at build time by scripts/stamp-ios-build-commit.sh.
                         if let commit = Bundle.main.object(forInfoDictionaryKey: "LedgerGitCommit") as? String {
-                            Text(commit).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                            Text(commit).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 .textSelection(.enabled)
                                 .accessibilityLabel("构建提交 \(commit)")
                         }
@@ -430,7 +430,7 @@ struct SettingsView: View {
             .listRowBackground(BalancedPalette.sunken)
         } footer: {
             Text("小组件会在本地账本更新后显示新的摘要。切换账本会保留文件；删除账本将永久抹除所有本地数据。")
-                .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .listRowBackground(BalancedPalette.page)
             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
         }
@@ -467,7 +467,7 @@ private struct CompactTabConfigurationView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var destinations: [LedgerDestination]
 
-    /// 账本助手 is the bar's fixed first tab (a local ledger).
+    /// Pilot is the bar's fixed first tab (a local ledger).
     let agentIsTab: Bool
     let onSave: ([LedgerDestination]) -> Void
 
@@ -496,7 +496,7 @@ private struct CompactTabConfigurationView: View {
                                 .foregroundStyle(BalancedPalette.ink)
                                 .frame(width: 24)
                             Text(destination.title)
-                                .balancedFont(size: 15, weight: .text)
+                                .balancedFont(size: LedgerType.body, weight: .text)
                                 .foregroundStyle(BalancedPalette.ink)
                             Spacer(minLength: 8)
                             Button {
@@ -527,9 +527,9 @@ private struct CompactTabConfigurationView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 } footer: {
                     Text(agentIsTab
-                         ? String(localized: "拖动右侧排序控件调整显示顺序。底栏最左边固定是账本助手，最右边固定是“更多”。")
+                         ? String(localized: "拖动右侧排序控件调整显示顺序。底栏最左边固定是 Pilot，最右边固定是“更多”。")
                          : String(localized: "拖动右侧排序控件调整显示顺序，底栏固定保留“更多”和右侧的浮出按钮。"))
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
@@ -545,7 +545,7 @@ private struct CompactTabConfigurationView: View {
                                     .foregroundStyle(BalancedPalette.ink)
                                     .frame(width: 24)
                                 Text(destination.title)
-                                    .balancedFont(size: 15)
+                                    .balancedFont(size: LedgerType.body)
                                     .foregroundStyle(BalancedPalette.ink)
                                 Spacer(minLength: 8)
                                 Image(systemName: "plus.circle.fill")
@@ -569,7 +569,7 @@ private struct CompactTabConfigurationView: View {
                     Button("恢复默认") {
                         destinations = LedgerDestination.defaultCompactTabs
                     }
-                    .balancedFont(size: 15)
+                    .balancedFont(size: LedgerType.body)
                     .foregroundStyle(BalancedPalette.ink)
                     .accessibilityIdentifier("compact-tab-reset")
                     .listRowBackground(Color.clear)
@@ -672,8 +672,8 @@ struct OverviewSectionConfigurationView: View {
                         .listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 } footer: {
-                    Text("拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。让账本助手做的图表和产物也能放到首页，跟着时间范围更新。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    Text("拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。让 Pilot 做的图表和产物也能放到首页，跟着时间范围更新。")
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
@@ -691,7 +691,7 @@ struct OverviewSectionConfigurationView: View {
                                         .font(.system(size: 17, weight: .medium))
                                         .foregroundStyle(BalancedPalette.ink)
                                 }
-                                .frame(minHeight: 52)
+                                .frame(minHeight: 48)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -708,7 +708,7 @@ struct OverviewSectionConfigurationView: View {
                     Button("恢复默认") {
                         entries = OverviewEntry.defaultEntries
                     }
-                    .balancedFont(size: 15)
+                    .balancedFont(size: LedgerType.body)
                     .foregroundStyle(BalancedPalette.ink)
                     .accessibilityIdentifier("overview-section-reset")
                     .listRowBackground(Color.clear)
@@ -784,7 +784,7 @@ struct OverviewSectionConfigurationView: View {
             .accessibilityLabel("隐藏\(title(entry))")
             .accessibilityIdentifier("overview-section-remove-\(entry.rawValue)")
         }
-        .frame(minHeight: 52)
+        .frame(minHeight: 48)
     }
 
     private func label(_ entry: OverviewEntry) -> some View {
@@ -794,8 +794,8 @@ struct OverviewSectionConfigurationView: View {
                 .foregroundStyle(BalancedPalette.ink)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title(entry)).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                Text(detail(entry)).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                Text(title(entry)).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
+                Text(detail(entry)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
             }
         }
         .accessibilityElement(children: .combine)
@@ -830,7 +830,7 @@ private struct OverviewReorderStack<Row: View>: View {
                     grip(entry)
                 }
                 .background(isDragged ? BalancedPalette.sunken : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
                 .offset(y: isDragged ? offset : 0)
                 .zIndex(isDragged ? 1 : 0)
                 // The dragged row's slot jumps with each trade while its offset
@@ -916,13 +916,13 @@ private struct OverviewReorderStack<Row: View>: View {
 /// `.row row--tap` with a trailing `--ink-3` value and an `--edge` chevron —
 /// the settings rows that open a picker or editor (底部标签栏, 自动锁定, 名称).
 private extension SettingsView {
-    /// The bar's tabs as the row lists them; 助手 is always first where it runs.
+    /// The bar's tabs as the row lists them; Pilot is always first where it runs.
     var compactTabSummary: String {
         let tabs = (session.agentIsTab ? [LedgerDestination.agent] : []) + session.compactTabDestinations
         return tabs.map(\.barTitle).joined(separator: String(localized: "、"))
     }
 
-    /// 启动时打开: 账本助手 or 账本, as a menu on the row.
+    /// 启动时打开: Pilot or 账本, as a menu on the row.
     var launchPageRow: some View {
         Menu {
             Picker(selection: Binding(get: { launchPage }, set: { page in
@@ -938,14 +938,14 @@ private extension SettingsView {
         } label: {
             HStack(spacing: 12) {
                 SettingsIcon(name: "arrow.up.forward.app")
-                Text("启动时打开").balancedFont(size: 16).foregroundStyle(BalancedPalette.ink)
+                Text("启动时打开").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                 Spacer(minLength: 8)
-                Text(launchPage.title).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                Text(launchPage.title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(BalancedPalette.meta)
             }
-            .frame(minHeight: 52)
+            .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -967,10 +967,10 @@ private struct SettingsRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 if let icon { SettingsIcon(name: icon) }
-                Text(title).balancedFont(size: 16).foregroundStyle(BalancedPalette.ink)
+                Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                     .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 Spacer(minLength: 8)
-                Text(value).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                Text(value).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .lineLimit(1)
                     .multilineTextAlignment(.trailing)
                 if showsChevron {
@@ -979,7 +979,7 @@ private struct SettingsRow: View {
                         .foregroundStyle(BalancedPalette.meta)
                 }
             }
-            .frame(minHeight: 52)
+            .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1015,21 +1015,21 @@ private struct SettingsNavRow<Destination: View>: View {
         NavigationLink { destination().ledgerReadableWidth(LedgerWideLayout.settingsContentWidth) } label: {
             HStack(spacing: 12) {
                 if let icon { SettingsIcon(name: icon) }
-                Text(title).balancedFont(size: 16).foregroundStyle(BalancedPalette.ink)
+                Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                     .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 Spacer(minLength: 8)
                 if let value {
                     if valueMono {
-                        Text(value).balancedMono(size: 12).foregroundStyle(BalancedPalette.meta)
+                        Text(value).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     } else {
-                        Text(value).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                        Text(value).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     }
                 }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(BalancedPalette.meta)
             }
-            .frame(minHeight: 52)
+            .frame(minHeight: 48)
         }
         .navigationLinkIndicatorVisibility(.hidden)
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
@@ -1064,14 +1064,14 @@ private struct SettingsIconLabel: View {
         HStack(spacing: 12) {
             if let icon { SettingsIcon(name: icon, tint: tint == BalancedPalette.ink ? BalancedPalette.secondary : tint) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).balancedFont(size: 16).foregroundStyle(tint)
+                Text(title).balancedFont(size: LedgerType.body).foregroundStyle(tint)
                 if let detail {
-                    Text(detail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
             }
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         .contentShape(Rectangle())
     }
 }

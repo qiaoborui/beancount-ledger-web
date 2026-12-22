@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// What the chat page asks UIKit to put over itself.
 enum LedgerAgentChatPresentation {
-    /// 助手设置; `modelOnly` opens 模型与密钥 alone.
+    /// Pilot 设置; `modelOnly` opens 模型与密钥 alone.
     case settings(modelOnly: Bool)
     case unlock
     case memory
@@ -14,6 +14,7 @@ enum LedgerAgentChatPresentation {
     case photos
     case camera
     case draftPreview(PreparedBookkeepingChange)
+    case attachmentPreview(URL, title: String)
     case rename(LedgerAgentRenameTarget)
     case confirm(LedgerAgentBranchConfirmation)
     case notice(title: String, message: String)
@@ -75,11 +76,11 @@ enum LedgerAgentAttachPick {
     /// available, with no file on disk to copy.
     case imageData(Data, suggestedName: String)
     case inbox(LedgerSharedImportInbox.Item)
-    /// A file another app shared straight to 账本助手.
+    /// A file another app shared straight to Pilot.
     case shared(LedgerSharedImportInbox.Item)
 }
 
-/// 账本助手's page, apart from how it is drawn: the draft, the voice and
+/// Pilot's page, apart from how it is drawn: the draft, the voice and
 /// attachment flows, the branch confirmations and everything the page does
 /// with the conversation. The UIKit controller (`LedgerAgentChatController`)
 /// draws it and the SwiftUI rows read from and call into it; nothing here
@@ -278,6 +279,13 @@ final class LedgerAgentChatModel: ObservableObject {
     /// Nothing to send and nothing to stop: the button waits, dimmed.
     var sendIsResting: Bool { !conversation.isRunning && !canSend }
 
+    /// Whether the send button is in the dock at all: with nothing to send
+    /// its corner is the microphone's.
+    var showsSend: Bool {
+        conversation.isRunning || canSend || !conversation.staged.isEmpty
+            || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     /// The suggestion shown faintly in an empty composer: the likely next
     /// question after an answer, or the first starter in a new conversation.
     var ghost: String? { ghost(for: draft) }
@@ -295,7 +303,7 @@ final class LedgerAgentChatModel: ObservableObject {
 
     var placeholder: String {
         if !conversation.staged.isEmpty { return String(localized: "说说要对哪个账户，或直接发送") }
-        return conversation.pending == nil ? String(localized: "问问账本，比如「上个月餐饮花了多少」")
+        return conversation.pending == nil ? String(localized: "问账本，或记一笔")
             : String(localized: "还要怎么改…")
     }
 
@@ -445,7 +453,7 @@ final class LedgerAgentChatModel: ObservableObject {
         }
     }
 
-    /// Attaches the files another app shared to 账本助手 and asks what the
+    /// Attaches the files another app shared to Pilot and asks what the
     /// user typed with them; without a request the files wait in the
     /// composer for one. They leave the share inbox either way, so a file
     /// that cannot be read is reported once instead of on every launch.
@@ -745,6 +753,44 @@ final class LedgerAgentChatModel: ObservableObject {
     func copy(_ text: String) {
         UIPasteboard.general.string = text
         copies += 1
+    }
+
+    /// Opens a file sent with a question in Quick Look, from the conversation's
+    /// own copy, so PDFs, spreadsheets, CSV and images can be checked.
+    func previewAttachment(named name: String) {
+        guard let repository = session.localRepository, session.phase == .ready, !session.privacyShielded else { return }
+        let directory = repository.workspace.agentAttachmentLocation(id: conversation.id)
+        let url = LedgerAgentAttachments.previewURL(named: name, in: conversation.attachments, directory: directory)
+        presentAttachmentPreview(url, title: name)
+    }
+
+    /// The stored copy a sent question names, when it is still in the conversation.
+    func attachment(named name: String) -> LedgerAgentAttachment? {
+        conversation.attachments.last(where: { $0.name == name })
+    }
+
+    /// The local image a sent question draws inline, if it is on this device.
+    func attachmentThumbnailURL(named name: String) -> URL? {
+        guard let repository = session.localRepository else { return nil }
+        let directory = repository.workspace.agentAttachmentLocation(id: conversation.id)
+        return LedgerAgentAttachments.thumbnailURL(named: name, in: conversation.attachments, directory: directory)
+    }
+
+    /// Opens a file staged for the next question in Quick Look.
+    func previewAttachment(_ attachment: LedgerAgentAttachment) {
+        guard let repository = session.localRepository, session.phase == .ready, !session.privacyShielded else { return }
+        let directory = repository.workspace.agentAttachmentLocation(id: conversation.id)
+        let url = LedgerAgentAttachments.previewURL(for: attachment, in: directory)
+        presentAttachmentPreview(url, title: attachment.name)
+    }
+
+    private func presentAttachmentPreview(_ url: URL?, title: String) {
+        guard let url else {
+            present(.notice(title: String(localized: "无法预览附件"),
+                            message: String(localized: "这个文件不在本机，可能还没有同步过来。")))
+            return
+        }
+        present(.attachmentPreview(url, title: title))
     }
 
     /// VoiceOver hears that the answer landed while the user is on this

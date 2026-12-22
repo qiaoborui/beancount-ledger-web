@@ -7,14 +7,14 @@ import Darwin
 ///
 /// The share sheet fills one of two inboxes: the import inbox, which waits in
 /// 导入 for review, or the assistant's, which the app empties into a new
-/// 账本助手 conversation the next time it comes to the front.
+/// Pilot conversation the next time it comes to the front.
 struct LedgerSharedImportInbox: Sendable {
     static let appGroupIdentifier = LedgerSharedAccess.current.appGroupIdentifier
     static let maximumBytes = 10 * 1024 * 1024
     static let maximumItems = 20
     static let maximumSharedItems = 5
     static let supportedExtensions: Set<String> = ["csv", "xlsx", "xls", "pdf", "eml", "html", "htm", "zip"]
-    /// What 账本助手 can read as an attachment (`LedgerAgentAttachments.kind`),
+    /// What Pilot can read as an attachment (`LedgerAgentAttachments.kind`),
     /// listed here because the share extension does not build the assistant.
     static let agentExtensions: Set<String> = [
         "csv", "tsv", "xlsx", "xlsm", "xls", "html", "htm", "pdf", "txt",
@@ -28,7 +28,7 @@ struct LedgerSharedImportInbox: Sendable {
     enum Purpose: Sendable {
         /// Bills for 导入 to review and submit.
         case imports
-        /// Files for 账本助手 to read in a new conversation.
+        /// Files for Pilot to read in a new conversation.
         case agent
 
         var directoryName: String {
@@ -58,7 +58,7 @@ struct LedgerSharedImportInbox: Sendable {
         let name: String
         let byteCount: Int
         let createdAt: Date
-        /// The request typed with the files for 账本助手; nil for imports and
+        /// The request typed with the files for Pilot; nil for imports and
         /// for items saved before there was one.
         var note: String? = nil
     }
@@ -76,7 +76,7 @@ struct LedgerSharedImportInbox: Sendable {
             case .tooLarge: String(localized: "单个账单文件最多 10MB")
             case .full: String(localized: "待导入收件箱已满，请先在 BeanPilot 中核对或移除文件")
             case .missing: String(localized: "该待导入文件已被移除，请重新分享")
-            case .agentUnsupported: String(localized: "账本助手支持 CSV、Excel、PDF、HTML、文本和图片")
+            case .agentUnsupported: String(localized: "Pilot 支持 CSV、Excel、PDF、HTML、文本和图片")
             case .agentTooLarge: String(localized: "单个文件最多 25MB")
             }
         }

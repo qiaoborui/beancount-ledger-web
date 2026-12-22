@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 分类管理: the ledger's expense or income categories on rounded cards, one
-/// card per first-level subject, the way 更多 and 助手设置 set their rows.
+/// card per first-level subject, the way 更多 and Pilot 设置 set their rows.
 struct CategoriesManagementView: View {
     @EnvironmentObject private var session: LedgerSession
     @State private var selectedKind: CategoryKind = .expense
@@ -36,7 +36,7 @@ struct CategoriesManagementView: View {
                     Text(isSearching
                         ? "找到 \(matching.count) 个匹配的\(selectedKind.title)。"
                         : "共 \(matching.count) 个\(selectedKind.title)，按一级科目分组。")
-                        .balancedFont(size: 12.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .padding(.horizontal, 6)
                         .padding(.top, 14)
@@ -50,7 +50,7 @@ struct CategoriesManagementView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
         .scrollContentBackground(.hidden)
@@ -77,7 +77,7 @@ struct CategoriesManagementView: View {
             Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
                 .accessibilityHidden(true)
             TextField("搜索分类名称或路径", text: $searchText)
-                .balancedFont(size: 15)
+                .balancedFont(size: LedgerType.body)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityIdentifier("category-search")
             if !searchText.isEmpty {
@@ -92,7 +92,7 @@ struct CategoriesManagementView: View {
         .padding(.leading, 14)
         .padding(.trailing, searchText.isEmpty ? 14 : 0)
         .frame(minHeight: 44)
-        .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
     }
 
     /// A category: its symbol, name, and path; a closed one is dimmed and tagged.
@@ -114,7 +114,7 @@ struct CategoriesManagementView: View {
                 detail: isSearching ? String(localized: "未找到匹配的分类。") : String(localized: "点击右上角 + 添加新分类。"))
             if !isSearching {
                 Button { showingAddCategory = true } label: {
-                    Text("新建分类").balancedFont(size: 14, weight: .semibold)
+                    Text("新建分类").balancedFont(size: LedgerType.body, weight: .semibold)
                         .foregroundStyle(BalancedPalette.onFill)
                         .padding(.horizontal, 20)
                         .frame(minHeight: 44)

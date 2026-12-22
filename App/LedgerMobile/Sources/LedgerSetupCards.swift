@@ -37,9 +37,9 @@ private struct LedgerCardTitle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+            Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
             if let detail {
-                Text(detail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta).lineSpacing(2)
+                Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineSpacing(2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -63,7 +63,7 @@ private struct LedgerToggleChip: View {
                 } else if adds {
                     Image(systemName: "plus").font(.system(size: 10, weight: .bold)).foregroundStyle(BalancedPalette.meta)
                 }
-                Text(title).balancedFont(size: 13.5)
+                Text(title).balancedFont(size: LedgerType.note)
             }
             .foregroundStyle(on ? BalancedPalette.onMark : BalancedPalette.ink)
             .padding(.horizontal, 12)
@@ -99,7 +99,7 @@ private struct LedgerCardFooter<Buttons: View>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(hint).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(2)
+            Text(hint).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(2)
             Spacer(minLength: 8)
             buttons()
         }
@@ -126,7 +126,7 @@ private struct LedgerCurrencyMenu: View {
             }
         } label: {
             HStack(spacing: 3) {
-                Text(currency).balancedMono(size: 12)
+                Text(currency).balancedMono(size: LedgerType.note)
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .semibold))
             }
             .foregroundStyle(BalancedPalette.secondary)
@@ -164,7 +164,7 @@ private struct LedgerAccountsCard: View {
             LedgerCardTitle(title: String(localized: "钱都放在哪"),
                             detail: String(localized: "点选你在用的，常见的都在这里；没有的在最下面加。信用卡、花呗这类欠款也一起选上。"))
             VStack(alignment: .leading, spacing: 6) {
-                Text("主要用什么货币记账").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
+                Text("主要用什么货币记账").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
                 LedgerSetupFlow(spacing: 6) {
                     ForEach(LedgerOnboardingDraft.currencies, id: \.self) { code in
                         LedgerToggleChip(title: code, on: currency == code) { currency = code }
@@ -205,8 +205,8 @@ private struct LedgerAccountsCard: View {
                 if index > 0 { Divider().overlay(BalancedPalette.rule).padding(.leading, 14) }
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(account.name).balancedFont(size: 14.5).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                        Text(LedgerOnboardingDraft.kindTitle(account.kind)).balancedFont(size: 11).foregroundStyle(BalancedPalette.meta)
+                        Text(account.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                        Text(LedgerOnboardingDraft.kindTitle(account.kind)).balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
                     }
                     Spacer(minLength: 6)
                     LedgerCurrencyMenu(currency: account.currency.isEmpty ? currency : account.currency) { code in
@@ -259,7 +259,7 @@ private struct LedgerAccountsCard: View {
         let shown = open ? all : Array(all.prefix(Self.collapsedCount))
         if !all.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text(section.title).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
+                Text(section.title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
                 LedgerSetupFlow(spacing: 6) {
                     ForEach(shown) { item in
                         LedgerToggleChip(title: item.account.name, on: pickedPaths.contains(item.account.account)) {
@@ -293,7 +293,7 @@ private struct LedgerAccountsCard: View {
                 }
             } label: {
                 HStack(spacing: 3) {
-                    Text(LedgerOnboardingDraft.kindTitle(customKind)).balancedFont(size: 13)
+                    Text(LedgerOnboardingDraft.kindTitle(customKind)).balancedFont(size: LedgerType.note)
                     Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .semibold))
                 }
                 .foregroundStyle(BalancedPalette.ink)
@@ -302,7 +302,7 @@ private struct LedgerAccountsCard: View {
                 .background(Capsule().fill(BalancedPalette.sunken))
             }
             TextField("其他账户，如 工资卡", text: $customName)
-                .balancedFont(size: 14)
+                .balancedFont(size: LedgerType.body)
                 .submitLabel(.done)
                 .onSubmit(addCustom)
             Button("添加", action: addCustom)
@@ -365,7 +365,7 @@ private struct LedgerBalancesCard: View {
             }
             .ledgerInsetWell()
             VStack(alignment: .leading, spacing: 6) {
-                Text("从哪天开始记").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
+                Text("从哪天开始记").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
                 LedgerSetupFlow(spacing: 6) {
                     LedgerToggleChip(title: String(localized: "今天"), on: start == .today) { start = .today }
                     LedgerToggleChip(title: String(localized: "本月 1 日"), on: start == .monthStart) { start = .monthStart }
@@ -374,7 +374,7 @@ private struct LedgerBalancesCard: View {
                 if start == .custom {
                     DatePicker("期初日期", selection: $date, in: ...Date(), displayedComponents: .date)
                         .datePickerStyle(.compact)
-                        .balancedFont(size: 14)
+                        .balancedFont(size: LedgerType.body)
                         .padding(.horizontal, 4)
                 }
             }
@@ -409,17 +409,17 @@ private struct LedgerBalancesCard: View {
     private func row(_ account: LedgerOnboardingDraft.Account) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(account.name).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                Text(account.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                 Text(account.isLiability ? String(localized: "\(LedgerOnboardingDraft.kindTitle(account.kind)) · 欠多少")
                                          : LedgerOnboardingDraft.kindTitle(account.kind))
-                    .balancedFont(size: 11.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(account.isLiability ? BalancedPalette.expense : BalancedPalette.meta)
             }
             Spacer(minLength: 6)
             TextField("0.00", text: Binding(get: { amounts[account.account] ?? "" }, set: { amounts[account.account] = $0 }))
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .balancedMono(size: 15)
+                .balancedMono(size: LedgerType.body)
                 .foregroundStyle(invalid.contains(account.account) ? BalancedPalette.expense : BalancedPalette.ink)
                 .focused($focused, equals: account.account)
                 .frame(maxWidth: 130)
@@ -428,7 +428,7 @@ private struct LedgerBalancesCard: View {
         }
         .padding(.leading, 14)
         .padding(.trailing, 8)
-        .frame(minHeight: 52)
+        .frame(minHeight: 48)
         .contentShape(Rectangle())
         .onTapGesture { focused = account.account }
     }
@@ -524,7 +524,7 @@ private struct LedgerCategoriesCard: View {
         let own = extras.filter { $0.isIncome == income }
         VStack(alignment: .leading, spacing: 8) {
             Text(income ? String(localized: "收入 \(incomeCount)") : String(localized: "支出 \(expenseCount)"))
-                .balancedFont(size: 13, weight: .medium).foregroundStyle(BalancedPalette.ink).padding(.horizontal, 4)
+                .balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.ink).padding(.horizontal, 4)
                 .contentTransition(.numericText())
             if !own.isEmpty {
                 LedgerSetupFlow(spacing: 6) {
@@ -559,10 +559,10 @@ private struct LedgerCategoriesCard: View {
                 HStack(spacing: 8) {
                     Image(systemName: section.icon).font(.system(size: 13)).foregroundStyle(BalancedPalette.secondary)
                         .frame(width: 20)
-                    Text(section.name).balancedFont(size: 14.5).foregroundStyle(BalancedPalette.ink)
+                    Text(section.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                     Spacer(minLength: 6)
                     if count > 0 {
-                        Text("\(count)/\(items.count)").balancedMono(size: 12).foregroundStyle(BalancedPalette.ink)
+                        Text("\(count)/\(items.count)").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                     }
                     Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(BalancedPalette.meta)
@@ -600,7 +600,7 @@ private struct LedgerCategoriesCard: View {
                 Button(String(localized: "收入")) { customIncome = true }
             } label: {
                 HStack(spacing: 3) {
-                    Text(customIncome ? String(localized: "收入") : String(localized: "支出")).balancedFont(size: 13)
+                    Text(customIncome ? String(localized: "收入") : String(localized: "支出")).balancedFont(size: LedgerType.note)
                     Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .semibold))
                 }
                 .foregroundStyle(BalancedPalette.ink)
@@ -609,7 +609,7 @@ private struct LedgerCategoriesCard: View {
                 .background(Capsule().fill(BalancedPalette.sunken))
             }
             TextField("其他分类，如 猫粮", text: $customName)
-                .balancedFont(size: 14)
+                .balancedFont(size: LedgerType.body)
                 .submitLabel(.done)
                 .onSubmit(addCustom)
             Button("添加", action: addCustom)
@@ -704,8 +704,8 @@ private struct LedgerStorageCard: View {
                     .foregroundStyle(BalancedPalette.ink)
                     .frame(width: 22, height: 22)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
-                    Text(detail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta).lineSpacing(2)
+                    Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineSpacing(2)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 8)
@@ -747,13 +747,13 @@ private struct LedgerStorageCard: View {
                     .autocorrectionDisabled()
             }
         }
-        .balancedFont(size: 14.5)
+        .balancedFont(size: LedgerType.body)
         .ledgerInsetWell()
     }
 
     private func field<Field: View>(_ label: String, @ViewBuilder content: () -> Field) -> some View {
         HStack(spacing: 10) {
-            Text(label).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta).frame(width: 52, alignment: .leading)
+            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).frame(width: 52, alignment: .leading)
             content()
         }
         .padding(.horizontal, 14)
@@ -785,8 +785,8 @@ private struct LedgerImportsCard: View {
         VStack(alignment: .leading, spacing: 10) {
             LedgerCardTitle(title: String(localized: "平时导入哪些账单"),
                             detail: draft.importChannels.contains { $0 != LedgerImportChannelRegistry.manual }
-                                ? String(localized: "已经按你的账户勾好了。勾上的会在建账时备好导入规则，之后把账单文件发给助手就行；还有别的来源就补上。")
-                                : String(localized: "选了的会先备好导入规则，到时把账单文件发给助手就行。"))
+                                ? String(localized: "已经按你的账户勾好了。勾上的会在建账时备好导入规则，之后把账单文件发给 Pilot 就行；还有别的来源就补上。")
+                                : String(localized: "选了的会先备好导入规则，到时把账单文件发给 Pilot 就行。"))
             LedgerSetupFlow(spacing: 6) {
                 ForEach(LedgerOnboardingDraft.channels, id: \.self) { channel in
                     LedgerToggleChip(title: LedgerOnboardingDraft.channelTitle(channel), on: channels.contains(channel)) {
@@ -876,12 +876,12 @@ private struct LedgerImportsCard: View {
                 Image(systemName: "link").font(.system(size: 12, weight: .semibold))
                     .symbolEffect(.bounce, value: wallets)
                 Text("\(wallets.map(LedgerOnboardingDraft.channelTitle).joined(separator: String(localized: "、")))绑了哪些卡")
-                    .balancedFont(size: 13, weight: .medium)
+                    .balancedFont(size: LedgerType.note, weight: .medium)
             }
             .foregroundStyle(BalancedPalette.ink)
             .padding(.horizontal, 4)
             Text("账单按“招商银行储蓄卡(1234)”这样认卡，对上了才会自动记到对的账户。同一家银行有两张卡，就填尾号。")
-                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineSpacing(2).padding(.horizontal, 4)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineSpacing(2).padding(.horizontal, 4)
             VStack(spacing: 0) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                     if index > 0 { Divider().overlay(BalancedPalette.rule).padding(.leading, 14) }
@@ -898,8 +898,8 @@ private struct LedgerImportsCard: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(card.name).balancedFont(size: 14.5).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                    Text(LedgerOnboardingDraft.kindTitle(card.kind)).balancedFont(size: 11).foregroundStyle(BalancedPalette.meta)
+                    Text(card.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                    Text(LedgerOnboardingDraft.kindTitle(card.kind)).balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
                 }
                 Spacer(minLength: 6)
                 ForEach(wallets, id: \.self) { wallet in
@@ -912,11 +912,11 @@ private struct LedgerImportsCard: View {
             }
             if !linked.isEmpty {
                 HStack(spacing: 8) {
-                    Text("尾号").balancedFont(size: 12).foregroundStyle(needsTail ? BalancedPalette.ink : BalancedPalette.meta)
+                    Text("尾号").balancedFont(size: LedgerType.note).foregroundStyle(needsTail ? BalancedPalette.ink : BalancedPalette.meta)
                     TextField("4 位数字", text: Binding(get: { tails[card.account] ?? "" },
                                                         set: { tails[card.account] = String($0.filter(\.isNumber).prefix(4)) }))
                         .keyboardType(.numberPad)
-                        .balancedMono(size: 14)
+                        .balancedMono(size: LedgerType.body)
                         .focused($focusedTail, equals: card.account)
                         .accessibilityIdentifier("ai-onboarding-tail-\(card.account)")
                         .frame(maxWidth: 90)
@@ -928,7 +928,7 @@ private struct LedgerImportsCard: View {
                         }
                         .modifier(LedgerNudge(active: needsTail))
                     Text(needsTail ? String(localized: "和另一张分开，填一下") : String(localized: "可不填"))
-                        .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     Spacer(minLength: 0)
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))

@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// 助手设置 — which model answers, how much it may do on its own, what it
+/// Pilot 设置 — which model answers, how much it may do on its own, what it
 /// remembers, and what it can use. One short list: every row says its current
 /// value and opens its own page, so nothing needs a paragraph under it.
 ///
@@ -59,7 +59,7 @@ private struct LedgerAgentSettingsRootPage: View {
     var body: some View {
         let open: (LedgerAgentSettingsRoute) -> Void = { route = $0 }
         LedgerUIKitPage { LedgerAgentSettingsController(demo: session.isDemoMode, open: open) }
-            .ledgerUIKitPageChrome(String(localized: "助手设置"))
+            .ledgerUIKitPageChrome(String(localized: "Pilot 设置"))
             .accessibilityIdentifier("ledger-agent-settings-list")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .navigationDestination(item: $route) { LedgerAgentSettingsDestination(route: $0) }
@@ -79,7 +79,7 @@ private struct LedgerAgentModelSettingsPage: View {
     }
 }
 
-// MARK: - 助手设置
+// MARK: - Pilot 设置
 
 /// The settings list itself: the model and its thinking effort, 写入账本,
 /// 记忆, 建议, 能力, and the page for what rarely changes.
@@ -156,7 +156,7 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
 
         var advanced = UIButton.Configuration.plain()
         advanced.attributedTitle = AttributedString(String(localized: "高级设置"), attributes: AttributeContainer([
-            .font: LedgerUI.font(14), .foregroundColor: UIColor.ledgerThemed(.meta),
+            .font: LedgerUI.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.meta),
         ]))
         advanced.image = LedgerAgentRowType.symbol("chevron.right", size: 12, weight: .semibold)?
             .withTintColor(.ledgerThemed(.meta), renderingMode: .alwaysOriginal)
@@ -185,7 +185,7 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
         let open = self.open
         modelRow.onTap = { open(.model) }
         modelRow.accessibilityIdentifier = "ledger-agent-settings-model"
-        let title = LedgerUI.label(String(localized: "思考强度"), font: LedgerUI.font(12.5), color: .ledgerThemed(.meta))
+        let title = LedgerUI.label(String(localized: "思考强度"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         thinkingHint.numberOfLines = 1
         thinkingHint.adjustsFontSizeToFitWidth = true
         thinkingHint.minimumScaleFactor = 0.85
@@ -231,7 +231,7 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
     private func memoryTiles() -> UIView {
         let open = self.open
         let memory = LedgerUICardTile(symbol: "brain", title: String(localized: "记忆"),
-                                      detail: String(localized: "助手记住的偏好"), badge: memoryPill)
+                                      detail: String(localized: "Pilot 记住的偏好"), badge: memoryPill)
         memory.accessibilityIdentifier = "ledger-agent-memory"
         memory.onTap = { open(.memory) }
         var tiles: [UIView] = [memory]
@@ -263,7 +263,7 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
         var rows: [UIView] = [skills, tools]
         if LedgerLinuxMachine.engineAvailable {
             let linux = LedgerUICardRow(symbol: "terminal", title: String(localized: "内置 Linux"),
-                                        detail: String(localized: "让助手运行脚本"),
+                                        detail: String(localized: "让 Pilot 运行脚本"),
                                         trailing: [linuxPill, LedgerUI.chevron()]) { open(.linux) }
             linux.accessibilityIdentifier = "ledger-agent-linux"
             rows.append(linux)
@@ -275,13 +275,13 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
         guard isViewLoaded else { return }
         entry.apply()
         modelRow.set(title: settings.modelTitle, detail: modelDetail)
-        LedgerUI.set(thinkingHint, settings.effectiveThinking.hint ?? "", font: LedgerUI.font(12.5), color: .ledgerThemed(.secondary))
+        LedgerUI.set(thinkingHint, settings.effectiveThinking.hint ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary))
         thinking.set(options: settings.supportedThinking, selection: settings.effectiveThinking)
         paintPolicies(animated: false)
         let display = UserDefaults.standard.string(forKey: LedgerAgentStepsDisplay.storageKey)
             .flatMap(LedgerAgentStepsDisplay.init(rawValue:)) ?? .standard
         steps.set(options: LedgerAgentStepsDisplay.allCases, selection: display)
-        LedgerUI.set(stepsNote, display.detail, font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+        LedgerUI.set(stepsNote, display.detail, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         let on = String(localized: "已开启"), off = String(localized: "已关闭")
         memoryPill.set(settings.usesMemory ? on : off, on: settings.usesMemory)
         syncPill.set(sync.isOn ? on : off, on: sync.isOn)
@@ -291,7 +291,7 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
         // of the ledger, so the list keeps only the part this device decided.
         let disabled = skills.disabled.count
         skillsValue.isHidden = disabled == 0
-        LedgerUI.set(skillsValue, String(localized: "\(disabled) 个已关闭"), font: LedgerUI.font(13), color: .ledgerThemed(.meta))
+        LedgerUI.set(skillsValue, String(localized: "\(disabled) 个已关闭"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         let linuxOn = LedgerLinuxMachine.isEnabled
         linuxPill.set(linuxOn ? on : off, on: linuxOn)
         consent.apply()
@@ -307,8 +307,8 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
 /// opens 模型与密钥 from and 模型与密钥 heads itself with.
 @MainActor
 private final class LedgerAgentModelHeader: LedgerUIPressable {
-    private let title = LedgerUI.label(font: LedgerUI.font(17, .semibold), color: .ledgerThemed(.ink), lines: 1)
-    private let detail = LedgerUI.label(font: LedgerUI.font(12), color: .ledgerThemed(.meta), lines: 1)
+    private let title = LedgerUI.label(font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(.ink), lines: 1)
+    private let detail = LedgerUI.label(font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lines: 1)
     let trailing: UIStackView
 
     init(chevron: Bool, trailing: [UIView] = []) {
@@ -329,8 +329,8 @@ private final class LedgerAgentModelHeader: LedgerUIPressable {
     required init?(coder: NSCoder) { nil }
 
     func set(title: String, detail: String) {
-        LedgerUI.set(self.title, title, font: LedgerUI.font(17, .semibold), color: .ledgerThemed(.ink))
-        LedgerUI.set(self.detail, detail, font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+        LedgerUI.set(self.title, title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(.ink))
+        LedgerUI.set(self.detail, detail, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         accessibilityLabel = title + "，" + detail
     }
 }
@@ -360,12 +360,12 @@ private final class LedgerAgentPolicyCard: LedgerUIPressable {
         let markBox = UIView()
         mark.translatesAutoresizingMaskIntoConstraints = false
         markBox.addSubview(mark)
-        let title = LedgerUI.label(policy.title, font: LedgerUI.font(15, .semibold), color: .ledgerThemed(.ink))
+        let title = LedgerUI.label(policy.title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(.ink))
         var head: [UIView] = [title]
         if policy == .tiered { head.append(LedgerUIStatusPill(String(localized: "推荐"), on: true)) }
         head.append(LedgerUI.spacer())
         let text = LedgerUI.stack([LedgerUI.stack(head, axis: .horizontal, spacing: 6, alignment: .center),
-                                   LedgerUI.label(policy.detail, font: LedgerUI.font(12.5), color: .ledgerThemed(.meta))], spacing: 4)
+                                   LedgerUI.label(policy.detail, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))], spacing: 4)
         let row = LedgerUI.stack([markBox, text], axis: .horizontal, spacing: 12, alignment: .top)
         NSLayoutConstraint.activate([
             surface.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -411,7 +411,7 @@ private final class LedgerAgentPolicyCard: LedgerUIPressable {
 @MainActor
 final class LedgerAgentEntryCard: LedgerUIPressable {
     private let store = LedgerAssistantStore.shared
-    private let row = LedgerUICardRow(symbol: "sparkles", title: String(localized: "BeanPilot 助手"), detail: "")
+    private let row = LedgerUICardRow(symbol: "sparkles", title: String(localized: "Pilot"), detail: "")
     private var watching: AnyCancellable?
 
     override init(frame: CGRect) {
@@ -428,8 +428,8 @@ final class LedgerAgentEntryCard: LedgerUIPressable {
     required init?(coder: NSCoder) { nil }
 
     func apply() {
-        row.set(title: String(localized: "BeanPilot 助手"), detail: store.access.shortStatus)
-        accessibilityLabel = String(localized: "BeanPilot 助手") + "，" + store.access.shortStatus
+        row.set(title: String(localized: "Pilot"), detail: store.access.shortStatus)
+        accessibilityLabel = String(localized: "Pilot") + "，" + store.access.shortStatus
     }
 }
 
@@ -437,14 +437,14 @@ final class LedgerAgentEntryCard: LedgerUIPressable {
 @MainActor
 private final class LedgerAgentConsentCard: LedgerAgentCardSurface {
     private let settings = LedgerAgentSettings.shared
-    private let title = LedgerUI.label(font: LedgerUI.font(15, .medium), color: .ledgerThemed(.ink))
-    private let detail = LedgerUI.label(font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+    private let title = LedgerUI.label(font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink))
+    private let detail = LedgerUI.label(font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
     private var revoke: UIButton!
 
     init() {
         super.init(radius: 20)
         let settings = self.settings
-        revoke = LedgerUI.capsule(String(localized: "撤回"), font: LedgerUI.font(13, .medium), color: .ledgerThemed(.expense),
+        revoke = LedgerUI.capsule(String(localized: "撤回"), font: LedgerUI.font(LedgerType.note, .medium), color: .ledgerThemed(.expense),
                                   fill: UIColor.ledgerThemed(.expense).withAlphaComponent(0.1), height: 32, horizontal: 12) {
             settings.revokeAIConsent()
         }
@@ -469,11 +469,11 @@ private final class LedgerAgentConsentCard: LedgerAgentCardSurface {
 
     func apply() {
         if settings.hasAIConsent {
-            LedgerUI.set(title, String(localized: "发送对话给 \(settings.consentRecipient)"), font: LedgerUI.font(15, .medium), color: .ledgerThemed(.ink))
-            LedgerUI.set(detail, String(localized: "撤回后再次同意前不会发送任何内容"), font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+            LedgerUI.set(title, String(localized: "发送对话给 \(settings.consentRecipient)"), font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink))
+            LedgerUI.set(detail, String(localized: "撤回后再次同意前不会发送任何内容"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         } else {
-            LedgerUI.set(title, String(localized: "还没有同意发送对话"), font: LedgerUI.font(15, .medium), color: .ledgerThemed(.ink))
-            LedgerUI.set(detail, String(localized: "下次提问前会先问你"), font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+            LedgerUI.set(title, String(localized: "还没有同意发送对话"), font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink))
+            LedgerUI.set(detail, String(localized: "下次提问前会先问你"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         }
         revoke.isHidden = !settings.hasAIConsent
     }
@@ -537,7 +537,7 @@ private final class LedgerAgentModelSettingsController: LedgerUIColumnController
         keyField.isSecureTextEntry = true
         keyField.autocapitalizationType = .none
         keyField.autocorrectionType = .no
-        keyField.font = LedgerUI.font(15)
+        keyField.font = LedgerUI.font(LedgerType.body)
         keyField.textColor = .ledgerThemed(.ink)
         keyField.accessibilityIdentifier = "ledger-agent-api-key"
         keyField.addAction(UIAction { [weak self] _ in self?.paintSaveKey() }, for: .editingChanged)
@@ -614,17 +614,17 @@ private final class LedgerAgentModelSettingsController: LedgerUIColumnController
         let settings = self.settings
         let pill = LedgerUIStatusPill(settings.hasKey ? String(localized: "已保存") : String(localized: "未设置"), on: settings.hasKey)
         let text = LedgerUI.stack([
-            LedgerUI.label("\(settings.providerTitle) API Key", font: LedgerUI.font(15, .medium), color: .ledgerThemed(.ink)),
+            LedgerUI.label("\(settings.providerTitle) API Key", font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink)),
             LedgerUI.label(settings.hasKey ? String(localized: "已保存在本机钥匙串") : String(localized: "还没有保存"),
-                           font: LedgerUI.font(12), color: .ledgerThemed(.meta)),
+                           font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta)),
         ], spacing: 2)
         text.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
         let head = LedgerUI.stack([LedgerUIIconWell(settings.hasKey ? "key.fill" : "key"), text, pill],
                                   axis: .horizontal, spacing: 12, alignment: .center)
         keyField.attributedPlaceholder = NSAttributedString(
             string: settings.hasKey ? String(localized: "替换 API Key") : String(localized: "粘贴 API Key"),
-            attributes: [.foregroundColor: UIColor.placeholderText, .font: LedgerUI.font(15)])
-        let save = LedgerUI.capsule(String(localized: "保存 API Key"), font: LedgerUI.font(14, .semibold), color: .ledgerThemed(.page),
+            attributes: [.foregroundColor: UIColor.placeholderText, .font: LedgerUI.font(LedgerType.body)])
+        let save = LedgerUI.capsule(String(localized: "保存 API Key"), font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(.page),
                                     fill: .ledgerThemed(.ink), height: 40, horizontal: 12) { [weak self] in
             guard let self else { return }
             do {
@@ -639,7 +639,7 @@ private final class LedgerAgentModelSettingsController: LedgerUIColumnController
         paintSaveKey()
         var buttons: [UIView] = [save]
         if settings.hasKey {
-            let remove = LedgerUI.capsule(String(localized: "删除 Key"), font: LedgerUI.font(14, .medium), color: .ledgerThemed(.expense),
+            let remove = LedgerUI.capsule(String(localized: "删除 Key"), font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.expense),
                                           fill: UIColor.ledgerThemed(.expense).withAlphaComponent(0.1), height: 40, horizontal: 18) { [weak self] in
                 guard let self else { return }
                 do {
@@ -664,7 +664,7 @@ private final class LedgerAgentModelSettingsController: LedgerUIColumnController
         guard let saveKey, var configuration = saveKey.configuration else { return }
         let empty = (keyField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         configuration.attributedTitle = AttributedString(String(localized: "保存 API Key"), attributes: AttributeContainer([
-            .font: LedgerUI.font(14, .semibold), .foregroundColor: empty ? UIColor.ledgerThemed(.meta) : .ledgerThemed(.page),
+            .font: LedgerUI.font(LedgerType.body, .semibold), .foregroundColor: empty ? UIColor.ledgerThemed(.meta) : .ledgerThemed(.page),
         ]))
         configuration.background.backgroundColor = empty ? LedgerUIPalette.well : .ledgerThemed(.ink)
         saveKey.configuration = configuration
@@ -683,7 +683,7 @@ private final class LedgerAgentModelSettingsController: LedgerUIColumnController
         for view in favorites.arrangedSubviews { view.removeFromSuperview() }
         guard !settings.favorites.isEmpty else {
             let well = LedgerUIWell(radius: 20)
-            let text = LedgerUI.label(String(localized: "在模型列表里点星标收藏，聊天页就能一键切换。"), font: LedgerUI.font(13), color: .ledgerThemed(.meta))
+            let text = LedgerUI.label(String(localized: "在模型列表里点星标收藏，聊天页就能一键切换。"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
             text.translatesAutoresizingMaskIntoConstraints = false
             well.addSubview(text)
             NSLayoutConstraint.activate([
@@ -740,17 +740,17 @@ private final class LedgerAgentModelSettingsController: LedgerUIColumnController
             well.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
         guard let title else { return well }
-        let caption = LedgerUI.label(title, font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+        let caption = LedgerUI.label(title, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         return LedgerUI.stack([LedgerUI.padded(caption, UIEdgeInsets(top: 0, left: 4, bottom: 0, right: 4)), well], spacing: 6)
     }
 
     static func textField(_ text: String, placeholder: String, mono: Bool) -> UITextField {
         let field = UITextField()
         field.text = text
-        field.font = mono ? LedgerUI.mono(13) : LedgerUI.font(15)
+        field.font = mono ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.body)
         field.textColor = .ledgerThemed(.ink)
         field.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [
-            .foregroundColor: UIColor.placeholderText, .font: mono ? LedgerUI.mono(13) : LedgerUI.font(15),
+            .foregroundColor: UIColor.placeholderText, .font: mono ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.body),
         ])
         field.autocapitalizationType = .none
         field.autocorrectionType = .no
@@ -815,7 +815,7 @@ private final class LedgerAgentCustomCard: UIView {
         let invalid = !(custom?.baseURL ?? "").isEmpty && custom?.isValid != true
         LedgerUI.set(note, invalid ? String(localized: "Base URL 需要是 http(s) 地址，不能带账号密码或查询参数。")
             : String(localized: "兼容这三种协议的服务都可以用，比如自建网关、OneAPI、Ollama、vLLM。Base URL 填到 /v1 为止，Anthropic 协议也一样。模型需要支持工具调用。"),
-            font: LedgerUI.font(12), color: invalid ? .ledgerThemed(.expense) : .ledgerThemed(.meta))
+            font: LedgerUI.font(LedgerType.note), color: invalid ? .ledgerThemed(.expense) : .ledgerThemed(.meta))
     }
 }
 
@@ -888,7 +888,7 @@ private final class LedgerAgentProviderChips: UIView {
             for (provider, chip) in zip(self.providers, self.chips) {
                 let on = provider.id == selected
                 chip.setAttributedTitle(NSAttributedString(string: provider.title, attributes: [
-                    .font: LedgerUI.font(14, on ? .semibold : .medium),
+                    .font: LedgerUI.font(LedgerType.body, on ? .semibold : .medium),
                     .foregroundColor: on ? UIColor.ledgerThemed(.page) : .ledgerThemed(.ink),
                 ]), for: .normal)
                 chip.backgroundColor = on ? .ledgerThemed(.ink) : LedgerUIPalette.surface

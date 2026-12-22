@@ -19,7 +19,7 @@ import UIKit
 /// page stay there.
 struct LedgerShellLayout: Equatable {
     enum Mode: Equatable {
-        /// A local ledger on a phone: 账本助手, the chosen tabs, 更多.
+        /// A local ledger on a phone: Pilot, the chosen tabs, 更多.
         case icon
         /// A remote ledger on a phone: the chosen tabs, 更多 and 搜索.
         case system
@@ -306,7 +306,7 @@ struct LedgerShellPage: View {
 }
 
 /// The split view's sidebar, for a root page that draws its own bar and so
-/// has no toolbar for `LedgerSidebarToggle` (账本助手).
+/// has no toolbar for `LedgerSidebarToggle` (Pilot).
 struct LedgerSidebarControl: Equatable, Sendable {
     var hidden: Bool
     var toggle: @MainActor @Sendable () -> Void

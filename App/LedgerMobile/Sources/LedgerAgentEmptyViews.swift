@@ -4,23 +4,22 @@ import UIKit
 
 // MARK: - The empty conversation
 
-/// 豆豆, the greeting and its question: what stays on the empty page while the
-/// keyboard is up, risen into the room above the raised composer. Laid out by
-/// Auto Layout and placed by frame (`LedgerAgentChatController`).
+/// 豆豆 over the greeting and its question, centred: the middle of the empty
+/// page. Laid out by Auto Layout and placed by frame
+/// (`LedgerAgentChatController`).
 @MainActor
 final class LedgerAgentGreetingView: UIView {
     private let model: LedgerAgentChatModel
-    /// 豆豆 at the launch screen's size, so the hand-off only moves it. A
-    /// fixed size: it is a character, not text, and a centred column keeps it
-    /// over the greeting at any type size. Tapping it gets a hop; while the
-    /// field is being written in, its eyes drop to it and each key nudges its
-    /// sprout.
+    /// The launch screen's mark shrinks
+    /// into it. A fixed size: it is a character, not text. Tapping it gets a
+    /// hop; while the field is being written in, its eyes drop to it and each
+    /// key nudges its sprout.
     let mascot: LedgerAgentMascotSlotView
     private let title = UILabel()
     private let question = UILabel()
     private var shownGreeting = ""
 
-    static let mascotSize: CGFloat = 96
+    static let mascotSize: CGFloat = 80
 
     init(model: LedgerAgentChatModel) {
         self.model = model
@@ -28,34 +27,36 @@ final class LedgerAgentGreetingView: UIView {
         super.init(frame: .zero)
         backgroundColor = .clear
 
-        title.font = LedgerAgentRowType.font(28, .semibold, relativeTo: .title1)
+        title.font = LedgerAgentRowType.font(LedgerType.title, .semibold, relativeTo: .title2)
         title.textColor = .label
-        title.textAlignment = .center
         title.numberOfLines = 0
-        question.font = LedgerAgentRowType.font(15)
+        title.textAlignment = .center
+        question.font = LedgerAgentRowType.font(LedgerType.body)
         question.textColor = .secondaryLabel
-        question.textAlignment = .center
         question.numberOfLines = 0
+        question.textAlignment = .center
         question.text = String(localized: "今天想查点什么？")
         for view in [mascot, title, question] as [UIView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        // It stands in the middle of its 64-unit square, about 8pt above its
-        // frame's foot; the gap under it takes most of that back.
         NSLayoutConstraint.activate([
             mascot.topAnchor.constraint(equalTo: topAnchor),
             mascot.centerXAnchor.constraint(equalTo: centerXAnchor),
             mascot.widthAnchor.constraint(equalToConstant: Self.mascotSize),
             mascot.heightAnchor.constraint(equalToConstant: Self.mascotSize),
-            title.topAnchor.constraint(equalTo: mascot.bottomAnchor, constant: 8 - 6),
+            title.topAnchor.constraint(equalTo: mascot.bottomAnchor, constant: LedgerSpace.small),
             title.leadingAnchor.constraint(equalTo: leadingAnchor),
             title.trailingAnchor.constraint(equalTo: trailingAnchor),
-            question.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 8),
+            question.topAnchor.constraint(equalTo: title.bottomAnchor, constant: LedgerSpace.tight),
             question.leadingAnchor.constraint(equalTo: leadingAnchor),
             question.trailingAnchor.constraint(equalTo: trailingAnchor),
             question.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
+        // No taller than they need.
+        let hug = heightAnchor.constraint(equalToConstant: 0)
+        hug.priority = .fittingSizeLevel
+        hug.isActive = true
         mascot.onTap = { [weak model] in model?.cheerMascot() }
         followLanding()
     }
@@ -70,7 +71,7 @@ final class LedgerAgentGreetingView: UIView {
         let greeting = LedgerAgentChatModel.greeting(at: model.greetingNow)
         if greeting != shownGreeting {
             shownGreeting = greeting
-            title.attributedText = NSAttributedString(string: greeting, attributes: [.kern: -0.4])
+            title.attributedText = NSAttributedString(string: greeting, attributes: [.kern: -0.3])
             invalidateIntrinsicContentSize()
         }
         reportMark()
@@ -108,7 +109,8 @@ final class LedgerAgentGreetingView: UIView {
     }
 }
 
-/// The starters, and the refresh beside them, under the greeting.
+/// The starters as a list of questions over the composer, where a thumb
+/// reaches them, with the refresh at the end of its label.
 @MainActor
 final class LedgerAgentStartersView: UIView {
     private let model: LedgerAgentChatModel
@@ -123,12 +125,11 @@ final class LedgerAgentStartersView: UIView {
         super.init(frame: .zero)
         backgroundColor = .clear
         column.axis = .vertical
-        column.alignment = .center
-        column.spacing = 8
+        column.alignment = .fill
         column.translatesAutoresizingMaskIntoConstraints = false
         addSubview(column)
         NSLayoutConstraint.activate([
-            column.topAnchor.constraint(equalTo: topAnchor, constant: 14),
+            column.topAnchor.constraint(equalTo: topAnchor),
             column.leadingAnchor.constraint(equalTo: leadingAnchor),
             column.trailingAnchor.constraint(equalTo: trailingAnchor),
             column.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -136,30 +137,33 @@ final class LedgerAgentStartersView: UIView {
 
         let tryLabel = UILabel()
         tryLabel.text = String(localized: "试试")
-        tryLabel.font = LedgerAgentRowType.font(12.5, .medium)
+        tryLabel.font = LedgerAgentRowType.font(LedgerType.note)
         tryLabel.textColor = .secondaryLabel
         spinner.transform = CGAffineTransform(scaleX: 0.6, y: 0.6)
         spinner.color = .secondaryLabel
-        let arrow = UIImageView(image: LedgerAgentRowType.symbol("arrow.clockwise", size: 11, weight: .semibold))
+        let arrow = UIImageView(image: LedgerAgentRowType.symbol("arrow.clockwise", size: 12, weight: .medium))
         arrow.tintColor = .secondaryLabel
         arrow.isUserInteractionEnabled = false
         arrow.translatesAutoresizingMaskIntoConstraints = false
         refresh.addSubview(arrow)
         NSLayoutConstraint.activate([
-            arrow.centerXAnchor.constraint(equalTo: refresh.centerXAnchor),
+            arrow.trailingAnchor.constraint(equalTo: refresh.trailingAnchor),
             arrow.centerYAnchor.constraint(equalTo: refresh.centerYAnchor),
         ])
         refresh.accessibilityLabel = String(localized: "换一批")
         refresh.accessibilityIdentifier = "ledger-agent-starters-refresh"
         refresh.addAction(UIAction { [weak model] _ in model?.refreshStarters(force: true) }, for: .touchUpInside)
         NSLayoutConstraint.activate([
-            refresh.widthAnchor.constraint(equalToConstant: 32),
-            refresh.heightAnchor.constraint(equalToConstant: 28),
+            refresh.widthAnchor.constraint(equalToConstant: 44),
+            refresh.heightAnchor.constraint(equalToConstant: 32),
         ])
         header.axis = .horizontal
         header.alignment = .center
         header.spacing = 4
-        for view in [tryLabel, spinner, refresh] { header.addArrangedSubview(view) }
+        let rest = UIView()
+        rest.setContentHuggingPriority(.init(1), for: .horizontal)
+        for view in [tryLabel, rest, spinner, refresh] { header.addArrangedSubview(view) }
+        header.heightAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
         column.addArrangedSubview(header)
     }
 
@@ -175,30 +179,61 @@ final class LedgerAgentStartersView: UIView {
         shown = suggestions
         for view in column.arrangedSubviews where view !== header { view.removeFromSuperview() }
         for suggestion in suggestions {
-            let pill = pill(suggestion)
-            column.addArrangedSubview(pill)
-            pill.widthAnchor.constraint(lessThanOrEqualTo: column.widthAnchor).isActive = true
+            column.addArrangedSubview(row(suggestion))
         }
         invalidateIntrinsicContentSize()
     }
 
-    private func pill(_ suggestion: String) -> UIButton {
-        var configuration = UIButton.Configuration.plain()
-        configuration.attributedTitle = AttributedString(suggestion, attributes: AttributeContainer([
-            .font: LedgerAgentRowType.font(14.5), .foregroundColor: UIColor.label,
-        ]))
-        configuration.titleAlignment = .center
-        configuration.titleLineBreakMode = .byWordWrapping
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 16)
-        configuration.background.backgroundColor = .ledgerThemed(.sunken)
-        configuration.background.cornerRadius = 0
-        configuration.cornerStyle = .capsule
-        let button = UIButton(configuration: configuration)
-        button.configurationUpdateHandler = { $0.alpha = $0.isHighlighted ? 0.7 : 1 }
-        button.accessibilityLabel = suggestion
-        button.titleLabel?.numberOfLines = 0
-        button.addAction(UIAction { [weak model] _ in model?.send(suggestion) }, for: .touchUpInside)
-        return button
+    /// Leaves out the last questions when they would not fit in `room`, on a
+    /// short screen or at a large text size.
+    func fit(width: CGFloat, room: CGFloat) -> CGFloat {
+        func height(_ view: UIView) -> CGFloat {
+            view.systemLayoutSizeFitting(CGSize(width: width, height: 0), withHorizontalFittingPriority: .required,
+                                         verticalFittingPriority: .fittingSizeLevel).height
+        }
+        var total = height(header)
+        var full = false
+        for view in column.arrangedSubviews where view !== header {
+            let next = height(view)
+            full = full || total + next > room
+            if view.isHidden != full { view.isHidden = full }
+            if !full { total += next }
+        }
+        return total
+    }
+
+    /// A question: a hairline over it, its text, and an arrow that says a tap
+    /// sends it.
+    private func row(_ suggestion: String) -> UIView {
+        let label = UILabel()
+        label.text = suggestion
+        label.font = LedgerAgentRowType.font(LedgerType.body)
+        label.textColor = .label
+        label.numberOfLines = 0
+        let arrow = UIImageView(image: LedgerAgentRowType.symbol("arrow.up", size: 13, weight: .medium))
+        arrow.tintColor = .ledgerThemed(.edge)
+        arrow.setContentHuggingPriority(.required, for: .horizontal)
+        arrow.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let line = UIStackView(arrangedSubviews: [LedgerAgentCards.padded(label, UIEdgeInsets(top: 12, left: 0, bottom: 12, right: 0)), arrow])
+        line.spacing = LedgerSpace.medium
+        line.alignment = .center
+        let row = LedgerAgentTapRow { [weak model] in model?.send(suggestion) }
+        row.fill(with: line, minHeight: 48)
+        row.isAccessibilityElement = true
+        row.accessibilityLabel = suggestion
+        row.accessibilityTraits = .button
+        let rule = UIView()
+        rule.backgroundColor = .separator
+        rule.isUserInteractionEnabled = false
+        rule.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(rule)
+        NSLayoutConstraint.activate([
+            rule.topAnchor.constraint(equalTo: row.topAnchor),
+            rule.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            rule.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            rule.heightAnchor.constraint(equalToConstant: 0.5),
+        ])
+        return row
     }
 }
 #endif

@@ -172,7 +172,7 @@ struct ImportHistoryView: View {
     private var loadingState: some View {
         VStack(spacing: 12) {
             ProgressView().tint(BalancedPalette.fill)
-            Text("正在整理导入记录").balancedFont(size: 12, weight: .medium).foregroundStyle(BalancedPalette.meta)
+            Text("正在整理导入记录").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -216,7 +216,7 @@ struct ImportHistoryView: View {
                 }
                 Section {} footer: {
                     Text("支持 CSV、Excel、PDF、邮件和 ZIP，最大 10MB。账单先生成预览，确认后才写入账本。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
             }
             .listRowBackground(BalancedPalette.sunken)
@@ -293,7 +293,7 @@ struct ImportHistoryView: View {
                     .accessibilityIdentifier("import-continue-draft")
                 }
                 if let sharedInboxError {
-                    Text(sharedInboxError).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    Text(sharedInboxError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
                 ForEach(sharedItems) { item in
                     HStack(spacing: 8) {
@@ -320,14 +320,14 @@ struct ImportHistoryView: View {
     private func pendingRow(title: String, detail: String, value: String) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                Text(detail).balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta).lineLimit(2)
+                Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                Text(detail).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(value).balancedFont(size: 14).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+            Text(value).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
             Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
         }
-        .frame(minHeight: 52)
+        .frame(minHeight: 48)
         .contentShape(Rectangle())
     }
 
@@ -341,9 +341,9 @@ struct ImportHistoryView: View {
     private var firstImportGuide: some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                Text("还没有导入过账单").balancedFont(size: 15, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                Text("还没有导入过账单").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
                 Text("从支付宝或微信导出账单，用系统分享发到 BeanPilot，或在下面选择文件。账单会先生成预览，核对后才写入。")
-                    .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, 10)
@@ -360,8 +360,8 @@ struct ImportHistoryView: View {
 
     private func guideRow(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
-            Text(detail).balancedFont(size: 14.5).foregroundStyle(BalancedPalette.ink)
+            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+            Text(detail).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 6)
@@ -449,7 +449,7 @@ struct ImportHistoryView: View {
             HStack(spacing: LedgerSpacing.md) {
                 ProgressView().tint(BalancedPalette.fill)
                 Text("正在检查 Gmail 自动导入")
-                    .font(.subheadline.weight(.medium))
+                    .font(.body.weight(.medium))
                     .foregroundStyle(BalancedPalette.secondary)
                 Spacer(minLength: 0)
             }
@@ -469,11 +469,11 @@ struct ImportHistoryView: View {
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(gmailStatusTitle(status))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.body.weight(.semibold))
                             .foregroundStyle(BalancedPalette.ink)
                             .lineLimit(2)
                         Text(gmailDeliveryDetail(status))
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(BalancedPalette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -489,20 +489,20 @@ struct ImportHistoryView: View {
 
                 if let lastError = status.lastError, !lastError.isEmpty {
                     Label(lastError, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(BalancedPalette.expense)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let gmailErrorMessage {
                     Label(gmailErrorMessage, systemImage: "wifi.exclamationmark")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(BalancedPalette.expense)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gmail-action-error")
                 }
                 if let gmailResultMessage {
                     Label(gmailResultMessage, systemImage: "checkmark.circle.fill")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(BalancedPalette.income)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gmail-action-result")
@@ -514,16 +514,16 @@ struct ImportHistoryView: View {
         } else {
             VStack(alignment: .leading, spacing: LedgerSpacing.md) {
                 Label("Gmail 自动导入暂不可用", systemImage: "envelope.badge")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(BalancedPalette.ink)
                 Text(gmailErrorMessage ?? String(localized: "请更新服务器后重试，文件导入和已有导入记录不受影响。"))
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(BalancedPalette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("重新检查") {
                     Task { await loadGmail(replacingContent: true) }
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(BalancedPalette.ink)
                 .frame(minHeight: 44)
                 .buttonStyle(PressScaleButtonStyle())
@@ -537,7 +537,7 @@ struct ImportHistoryView: View {
     private func gmailActions(_ status: LedgerGmailStatus) -> some View {
         if !status.configured {
             Text("请先在服务器配置 Google OAuth；App 不会在设备上保存 Gmail 凭据。")
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(BalancedPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 44, alignment: .leading)
@@ -576,7 +576,7 @@ struct ImportHistoryView: View {
                 }
                 Text(gmailAction == .sync ? "正在同步" : "立即同步")
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.body.weight(.semibold))
             .foregroundStyle(BalancedPalette.onFill)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(BalancedPalette.fill)
@@ -599,7 +599,7 @@ struct ImportHistoryView: View {
                 }
                 Text(gmailAction == .disconnect ? "正在断开" : "断开")
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.body.weight(.semibold))
             .foregroundStyle(BalancedPalette.expense)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(BalancedPalette.expense.opacity(0.1))
@@ -622,11 +622,11 @@ struct ImportHistoryView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(pendingTitle(item))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(BalancedPalette.ink)
                     .lineLimit(2)
                 Text(gmailPendingDetail(item))
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(item.isRetryable ? BalancedPalette.expense : BalancedPalette.secondary)
                     .lineLimit(3)
             }
@@ -654,7 +654,7 @@ struct ImportHistoryView: View {
                         Text("核对")
                     }
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(BalancedPalette.ink)
                 .frame(minWidth: 52, minHeight: 44)
             }
@@ -668,7 +668,7 @@ struct ImportHistoryView: View {
                 Button("忽略", role: .destructive) { pendingToDismiss = item }
             } label: {
                 Image(systemName: gmailAction == .pending(item.id) ? "hourglass" : "ellipsis.circle")
-                    .font(.title3)
+                    .font(.title2)
                     .foregroundStyle(BalancedPalette.ink)
                     .frame(width: 44, height: 44)
             }
@@ -713,7 +713,7 @@ struct ImportHistoryView: View {
         } footer: {
             if let loadedAt {
                 Text("检查于 \(loadedAt.formatted(date: .omitted, time: .shortened))")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         }
     }
@@ -739,9 +739,9 @@ struct ImportHistoryView: View {
                 } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("补写记账日").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                            Text("补写记账日").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                             Text("从已归档的\(channels.map(\.compactLabel).joined(separator: String(localized: "、")))账单为其他渠道的分录补上记账日，并检查重复记账。")
-                                .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 8)
@@ -761,7 +761,7 @@ struct ImportHistoryView: View {
         Section {
             if sortedDocuments.isEmpty {
                 Text("导入账单后，归档文件会显示在这里。")
-                    .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .padding(.vertical, 8)
             } else {
                 let shown = showsAllDocuments ? sortedDocuments : Array(sortedDocuments.prefix(Self.collapsedDocumentCount))
@@ -772,7 +772,7 @@ struct ImportHistoryView: View {
                     Button(showsAllDocuments ? "收起归档记录" : "查看全部 \(sortedDocuments.count) 条归档") {
                         showsAllDocuments.toggle()
                     }
-                    .balancedFont(size: 13.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.secondary)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("import-documents-toggle")
@@ -1152,8 +1152,8 @@ private struct ImportChannelRow: View {
                 .font(.system(size: 13)).foregroundStyle(BalancedPalette.meta).frame(width: 18)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(status.provider.label).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                Text(channelDetail).balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                Text(status.provider.label).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Text(channelDetail).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1164,7 +1164,7 @@ private struct ImportChannelRow: View {
             // dot + ink-toned label, never a filled pill.
             HStack(spacing: 6) {
                 Circle().fill(statusColor).frame(width: 6, height: 6)
-                Text(status.freshness.title).balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.secondary)
+                Text(status.freshness.title).balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.secondary)
             }
         }
         .padding(.vertical, 8)
@@ -1206,13 +1206,13 @@ private struct ImportDocumentRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(provider?.label ?? String(localized: "其他渠道")).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Text(provider?.label ?? String(localized: "其他渠道")).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 if provider?.enabled == false {
-                    Text("渠道已移除").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    Text("渠道已移除").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
-                Text(LedgerImportHistory.coverageText(document)).balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                Text(LedgerImportHistory.coverageText(document)).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
             }
-            Text(document.name ?? String(localized: "账单归档文件")).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta).lineLimit(2)
+            Text(document.name ?? String(localized: "账单归档文件")).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(2)
             HStack(spacing: 8) {
                 Text(LedgerImportHistory.fullArchivedText(document))
                 if let size = LedgerImportHistory.fileSizeText(document) {
@@ -1220,7 +1220,7 @@ private struct ImportDocumentRow: View {
                     Text(size)
                 }
             }
-            .balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+            .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)

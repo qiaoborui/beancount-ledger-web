@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the user may do with the 助手 (the AI assistant). It is the one thing
+/// What the user may do with the Pilot (the AI assistant). It is the one thing
 /// the App charges for; bookkeeping, reports, imports, categories, accounts and
 /// sync never read this. Every gate reads `LedgerAssistantAccess`, resolved by
 /// `LedgerAssistantStore` from StoreKit, and nothing else decides it.

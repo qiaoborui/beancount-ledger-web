@@ -1,6 +1,6 @@
 import Foundation
 
-/// How the 账本助手 composer reads its text. The field grows to several lines,
+/// How the Pilot composer reads its text. The field grows to several lines,
 /// so the software keyboard's Return types a newline instead of submitting;
 /// a newline typed at the very end is read as Return and sends instead.
 enum LedgerAgentComposer {

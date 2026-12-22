@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// 账本助手's page: the conversation list, the empty state, the composer and
+/// Pilot's page: the conversation list, the empty state, the composer and
 /// the bar, laid out and moved by UIKit.
 ///
 /// The keyboard is the composer's, not SwiftUI's: the composer is pinned to
@@ -49,6 +49,9 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
     private let greetingHost: LedgerAgentGreetingView
     private let startersHost: LedgerAgentStartersView
     private let jumpButton = UIButton(type: .system)
+    /// The attachment Quick Look is showing, so locking or leaving the ledger
+    /// closes it.
+    weak var attachmentPreview: LedgerAgentAttachmentPreviewController?
     private let dropHint = UIView()
     private let flightHost: LedgerAgentMascotFlightView
     private let pageGuide = UILayoutGuide()
@@ -357,11 +360,12 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
     private var keyboardUp: Bool { view.keyboardLayoutGuide.layoutFrame.height > 1 }
 
     /// The greeting and the starters in the room between the bar and the
-    /// composer. At rest the two are centred together a little above the
-    /// middle. With the keyboard up the greeting is centred alone in the room
-    /// left, or stays where it rested if that is higher, so it only ever rises;
-    /// the starters, faded, follow under it. Placed here, in the layout pass of
-    /// the keyboard's animation, so the move is the keyboard's own.
+    /// composer. On a phone the greeting stands under the bar and the starters
+    /// over the composer, where a thumb reaches them. In a regular width,
+    /// where that would leave a page of nothing between them, the two stand
+    /// together a little above the middle, and the greeting rises alone when
+    /// the keyboard comes up. Placed here, in the layout pass of the
+    /// keyboard's animation, so the move is the keyboard's own.
     private func layoutEmptyState() {
         guard emptyShown else { return }
         let roomTop = bar.frame.maxY
@@ -376,7 +380,6 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         }
         let headHeight = height(of: greetingHost)
         let showsStarters = !startersHost.isHidden
-        let startersHeight = showsStarters ? height(of: startersHost) + Self.spacing : 0
         let up = keyboardUp
         let room = roomBottom - roomTop
         // The room at rest: the tallest it has been since the page's insets
@@ -391,15 +394,34 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         }
         if !up, room > restRoom { restRoom = room }
         let rest = restRoom > 0 ? restRoom : room
-        let restY = roomTop + Self.restTop + (rest - Self.restTop - Self.restFoot - headHeight - startersHeight) / 2
-        var y = restY
-        if up { y = min(restY, roomTop + room / 2 - headHeight / 2) }
-        // Never under the bar.
-        y = max(y, roomTop + Self.upMargin)
-        let x = pageInsets.left + 20 + extra
-        greetingHost.frame = CGRect(x: x, y: y, width: width, height: headHeight)
-        if showsStarters {
-            startersHost.frame = CGRect(x: x, y: y + headHeight + Self.spacing, width: width, height: startersHeight - Self.spacing)
+        let x = pageInsets.left + LedgerSpace.page + extra
+        if environment.horizontalSizeClass == .regular {
+            let startersHeight = showsStarters
+                ? startersHost.fit(width: width, room: rest - headHeight - Self.restTop) + Self.spacing : 0
+            let restY = roomTop + Self.restTop + (rest - Self.restTop - Self.restFoot - headHeight - startersHeight) / 2
+            var y = restY
+            if up { y = min(restY, roomTop + room / 2 - headHeight / 2) }
+            // Never under the bar.
+            y = max(y, roomTop + Self.upMargin)
+            greetingHost.frame = CGRect(x: x, y: y, width: width, height: headHeight)
+            if showsStarters {
+                startersHost.frame = CGRect(x: x, y: y + headHeight + Self.spacing, width: width,
+                                            height: startersHeight - Self.spacing)
+            }
+        } else {
+            // The questions stand over the composer, and the greeting a little
+            // above the middle of what they leave.
+            var free = rest
+            if showsStarters {
+                let foot = roomTop + rest - Self.upMargin
+                let startersHeight = startersHost.fit(
+                    width: width, room: foot - roomTop - Self.upMargin - headHeight - Self.spacing)
+                startersHost.frame = CGRect(x: x, y: foot - startersHeight, width: width, height: startersHeight)
+                free = rest - Self.upMargin - startersHeight
+            }
+            if up { free = min(free, room) }
+            let y = max(roomTop + (free - headHeight) * 0.44, roomTop + Self.upMargin)
+            greetingHost.frame = CGRect(x: x, y: y, width: width, height: headHeight)
         }
         if up != lastKeyboardUp {
             lastKeyboardUp = up
@@ -407,12 +429,12 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         }
     }
 
-    private static let spacing: CGFloat = 8
+    private static let spacing: CGFloat = 24
     /// Clear of the bar and of the composer at rest; the larger foot lifts the
     /// pair above the middle.
     private static let restTop: CGFloat = 28
     private static let restFoot: CGFloat = 132
-    /// Clear of the bar while the keyboard is up.
+    /// Clear of the bar and the composer.
     private static let upMargin: CGFloat = 8
 
     /// The starters leave quickly, ahead of the greeting rising into their
@@ -491,11 +513,11 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         icon.contentMode = .center
         let title = UILabel()
         title.text = String(localized: "松开以添加附件")
-        title.font = .systemFont(ofSize: 17, weight: .semibold)
+        title.font = .systemFont(ofSize: LedgerType.body, weight: .semibold)
         title.textColor = .label
         let detail = UILabel()
         detail.text = String(localized: "PDF、CSV、Excel 或图片，可以一次拖入多个")
-        detail.font = .systemFont(ofSize: 13)
+        detail.font = .systemFont(ofSize: LedgerType.note)
         detail.textColor = .secondaryLabel
         detail.numberOfLines = 0
         detail.textAlignment = .center
@@ -701,7 +723,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             items.append(UIMenu(options: .displayInline, children: [retitle, rename]))
         }
         if let places = placesMenu() { items.append(places) }
-        let settings = UIAction(title: String(localized: "助手设置"), image: UIImage(systemName: "slider.horizontal.3")) { _ in
+        let settings = UIAction(title: String(localized: "Pilot 设置"), image: UIImage(systemName: "slider.horizontal.3")) { _ in
             model.present(.settings(modelOnly: false))
         }
         settings.accessibilityIdentifier = "ledger-agent-settings"
@@ -756,9 +778,11 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         let title = settings.isReady ? (model.conversationIsFresh ? String(localized: "新对话")
                                         : model.sessions.title(of: conversation)) : nil
         let toolbar = usesWindowToolbar
+        // The greeting is a fresh page's title; a window's toolbar still
+        // needs a name.
         bar.apply(.init(showsBack: !isRoot && onBack != nil, showsHistory: settings.isReady,
                         regular: regular, showsSidebar: sidebar?.hidden == true,
-                        title: title, showsNew: !model.conversationIsFresh, showsClose: onClose != nil,
+                        title: model.conversationIsFresh ? nil : title, showsNew: !model.conversationIsFresh, showsClose: onClose != nil,
                         hidesRow: toolbar))
         updateWindowToolbar(toolbar, title: title)
 
@@ -865,6 +889,9 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             lastLedger = .some(ledger)
             model.bindLedger()
         }
+        // A greeting written after the page had already bound the new ledger:
+        // a launch lands on Pilot as soon as the ledger opens.
+        if model.sessions.pendingOpening != nil { model.sessions.takeOpening() }
         let question = model.session.pendingAgentQuestion?.id
         if lastQuestion == nil || lastQuestion! != question {
             lastQuestion = .some(question)
@@ -882,6 +909,12 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         }
         model.sendQueuedQuestion()
         model.receiveSharedFiles()
+        if model.session.privacyShielded || model.session.phase != .ready {
+            if let preview = attachmentPreview {
+                preview.dismiss(animated: false)
+                attachmentPreview = nil
+            }
+        }
         let shielded = model.session.privacyShielded
         if lastShielded != shielded {
             if lastShielded == true, !shielded {

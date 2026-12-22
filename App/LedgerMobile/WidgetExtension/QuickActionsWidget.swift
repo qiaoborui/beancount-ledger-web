@@ -14,7 +14,7 @@ enum QuickActionWidgetTarget: String, AppEnum {
 
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "快捷入口")
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .agent: DisplayRepresentation(title: "问账本助手", image: .init(systemName: "sparkles")),
+        .agent: DisplayRepresentation(title: "问 Pilot", image: .init(systemName: "sparkles")),
         .record: DisplayRepresentation(title: "记一笔", image: .init(systemName: "plus")),
         .search: DisplayRepresentation(title: "搜索", image: .init(systemName: "magnifyingglass")),
         .overview: DisplayRepresentation(title: "概览", image: .init(systemName: "house")),
@@ -76,7 +76,7 @@ struct QuickActionsWidget: Widget {
             QuickActionsWidgetView(entry: entry)
         }
         .configurationDisplayName("快捷入口")
-        .description("一键问账本助手、记一笔，或打开任意页面。长按可编辑每个按钮。")
+        .description("一键问 Pilot、记一笔，或打开任意页面。长按可编辑每个按钮。")
         .supportedFamilies(Self.families)
         .contentMarginsDisabled()
     }
@@ -189,11 +189,11 @@ struct LedgerAgentControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "LedgerAgentControl") {
             ControlWidgetButton(action: OpenURLIntent(LedgerQuickLink.agent.url)) {
-                Label("问账本助手", systemImage: LedgerQuickLink.agent.systemImage)
+                Label("问 Pilot", systemImage: LedgerQuickLink.agent.systemImage)
             }
         }
-        .displayName("问账本助手")
-        .description("打开 BeanPilot 的账本助手。")
+        .displayName("问 Pilot")
+        .description("在 BeanPilot 里打开 Pilot。")
     }
 }
 

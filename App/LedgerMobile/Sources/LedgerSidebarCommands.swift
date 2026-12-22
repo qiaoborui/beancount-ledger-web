@@ -47,7 +47,7 @@ struct LedgerSidebarCommands: Commands {
             }
             .keyboardShortcut("s", modifiers: [.command, .control])
             .disabled(!command.available)
-            // 账本助手's conversation column, on the page's right.
+            // Pilot's conversation column, on the page's right.
             Button(history.visible ? String(localized: "隐藏历史对话") : String(localized: "显示历史对话")) {
                 history.toggle()
             }
@@ -90,7 +90,7 @@ struct LedgerMacToolbarPage: Equatable {
 /// whose leading button folds the sidebar, as in Mail or Notes; it follows
 /// the sidebar's trailing edge while the sidebar shows. The pages' own
 /// sidebar buttons are left out on a Mac. A page may put its title and its
-/// buttons in the same row (`setPage`): 账本助手, and every root page through
+/// buttons in the same row (`setPage`): Pilot, and every root page through
 /// its chrome (`LedgerMacWindowToolbar.swift`). Elsewhere this does nothing.
 @MainActor
 final class LedgerMacTitlebar: NSObject {

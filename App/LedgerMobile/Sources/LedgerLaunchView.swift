@@ -8,7 +8,7 @@ enum LedgerLaunchTiming {
     static let exitStartsAt: TimeInterval = 0.66
     static let exitDuration: TimeInterval = 0.22
     static let reducedMotionDuration: TimeInterval = 0.16
-    /// The mark's move onto 账本助手's greeting: one accelerate-decelerate
+    /// The mark's move onto Pilot's greeting: one accelerate-decelerate
     /// glide, like a slide's morph.
     static let handoffDuration: TimeInterval = 0.56
     /// The cover's page fades while the mark is still on its way, so the
@@ -18,12 +18,12 @@ enum LedgerLaunchTiming {
     /// The wordmark leaves first, before the mark has gone far.
     static let handoffTitleDuration: TimeInterval = 0.18
     /// The page under the cover draws its first frames before the glide
-    /// starts: a cold 账本助手 page took the main thread for most of the
+    /// starts: a cold Pilot page took the main thread for most of the
     /// glide, which then landed in one jump.
     static let handoffSettle: TimeInterval = 0.15
 }
 
-/// The launch cover's hand-off to 账本助手: the empty conversation reports
+/// The launch cover's hand-off to Pilot: the empty conversation reports
 /// where its greeting's mark is, and the cover moves its own mark there
 /// before it lifts, so the two read as one mark. Without a greeting on
 /// screen (the ledger tabs, the intro before a model is set) the cover
@@ -70,7 +70,7 @@ struct LedgerLaunchView: View {
     /// is always the one that lifts last and can land 豆豆 on the greeting:
     /// leaving first handed the lift to the still cover, which only fades.
     var coverPending = false
-    /// The ledger opens on a page with 豆豆's greeting (账本助手, or the
+    /// The ledger opens on a page with 豆豆's greeting (Pilot, or the
     /// welcome before the first ledger). Its mark reports where it is only
     /// once that page has laid out, a beat after the content is ready, so
     /// the cover waits for it rather than leaving without a hand-off.
@@ -82,10 +82,10 @@ struct LedgerLaunchView: View {
     @State private var holdFinished: Bool
     @State private var fading = false
     @State private var startedAt: Date?
-    /// Where the brand's mark is on screen, for the hand-off to 账本助手.
+    /// Where the brand's mark is on screen, for the hand-off to Pilot.
     @State private var markFrame: CGRect?
     /// The mark's move onto the greeting's mark, and the title fading, while
-    /// the launch lands on 账本助手.
+    /// the launch lands on Pilot.
     @State private var handoff: LedgerLaunchHandoff.Motion?
 
     /// `settled` starts on the still brand with no entrance: the privacy
@@ -165,7 +165,7 @@ struct LedgerLaunchView: View {
             guard canFinish else { return }
             do {
                 // Behind Face ID the content is revealed while the scene is
-                // still inactive. With 账本助手's greeting under the cover,
+                // still inactive. With Pilot's greeting under the cover,
                 // hold the settled brand until the sheet has gone and glide
                 // onto it then; cutting away here made 豆豆 jump.
                 if scenePhase != .active, !reduceMotion,
@@ -175,7 +175,7 @@ struct LedgerLaunchView: View {
                         try await Task.sleep(for: .milliseconds(50))
                     }
                 }
-                // Landing on 账本助手: after a beat for the page to draw, the
+                // Landing on Pilot: after a beat for the page to draw, the
                 // mark glides onto the greeting's own mark while the title
                 // goes and the page fades in under it, so the page is there
                 // when the cover lifts.
@@ -229,7 +229,7 @@ struct LedgerLaunchView: View {
 /// the default of 1 always renders the settled brand.
 struct LedgerLaunchBrand: View {
     var progress: CGFloat = 1
-    /// The hand-off to 账本助手's greeting, while it runs.
+    /// The hand-off to Pilot's greeting, while it runs.
     var motion: LedgerLaunchHandoff.Motion? = nil
     /// Reports the mark's frame on screen.
     var onMarkFrame: ((CGRect) -> Void)? = nil
@@ -248,7 +248,7 @@ struct LedgerLaunchBrand: View {
             .overlay(alignment: .top) {
                 VStack(spacing: 10) {
                     Text("BeanPilot")
-                        .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                        .font(.system(size: LedgerType.title, weight: .semibold, design: .monospaced))
                         .foregroundStyle(BalancedPalette.ink)
                         .opacity(title)
                         .offset(y: 8 * (1 - title))

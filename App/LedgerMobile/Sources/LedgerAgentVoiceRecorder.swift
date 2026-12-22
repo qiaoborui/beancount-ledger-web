@@ -4,7 +4,7 @@ import Foundation
 import os
 import Speech
 
-/// The microphone behind the 账本助手's voice input: records, writes the
+/// The microphone behind the Pilot's voice input: records, writes the
 /// levels the waveform draws, and turns speech into text as it is spoken.
 /// Recognition runs on the device whenever the language has an on-device
 /// model, so what is said about money does not leave the phone; for a
@@ -401,7 +401,7 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
         private let engine = AVAudioEngine()
         private let queue = DispatchQueue(label: "ledger.agent.voice.audio", qos: .userInitiated)
 
-        func open(tap: @escaping AVAudioNodeTapBlock) async throws {
+        func open(tap: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void) async throws {
             try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
                 queue.async { [engine] in
                     do {
@@ -445,7 +445,7 @@ final class LedgerAgentVoiceRecorder: ObservableObject {
         }
     }
 
-    private nonisolated static func tapBlock(_ tap: Tap) -> AVAudioNodeTapBlock {
+    private nonisolated static func tapBlock(_ tap: Tap) -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
         { buffer, _ in tap.handle(buffer) }
     }
 

@@ -33,7 +33,7 @@ struct LedgerCategoryTag: View {
                     .accessibilityHidden(true)
             }
             Text(verbatim: label.text)
-                .balancedFont(size: 12, weight: label.isUncategorized ? .semibold : .regular, relativeTo: .caption)
+                .balancedFont(size: LedgerType.note, weight: label.isUncategorized ? .semibold : .regular, relativeTo: .caption)
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
         }
@@ -96,11 +96,11 @@ struct LedgerTransactionLine: View {
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: title).balancedFont(size: 14.5, weight: .medium).foregroundStyle(BalancedPalette.ink)
+            Text(verbatim: title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 .strikethrough(strikesThrough)
                 .fixedSize(horizontal: false, vertical: true)
             if let subtitle, !subtitle.isEmpty {
-                Text(verbatim: subtitle).balancedFont(size: 12).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                Text(verbatim: subtitle).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -108,7 +108,7 @@ struct LedgerTransactionLine: View {
 
     private var amountText: some View {
         Text(verbatim: (showsAmountSign ? (isIncome ? "+" : "−") : "") + amount)
-            .balancedFont(size: 14.5, weight: .medium).monospacedDigit()
+            .balancedFont(size: LedgerType.body, weight: .medium).monospacedDigit()
             .foregroundStyle(isIncome ? BalancedPalette.income : BalancedPalette.ink)
             .strikethrough(strikesThrough)
             .fixedSize()
@@ -116,7 +116,7 @@ struct LedgerTransactionLine: View {
 
     @ViewBuilder private var noteText: some View {
         if let note, !note.isEmpty {
-            Text(verbatim: note).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+            Text(verbatim: note).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

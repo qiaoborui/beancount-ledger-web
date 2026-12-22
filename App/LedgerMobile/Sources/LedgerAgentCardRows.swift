@@ -10,9 +10,9 @@ struct LedgerAgentChangeContent: Equatable {
     let isBusy: Bool
 }
 
-/// The draft's change against the ledger, drawn by UIKit: files with their
-/// line counts, an expandable diff each (the only file always open), the
-/// validation result, and the only write button.
+/// The draft's change against the ledger, drawn by UIKit: the validation
+/// result, files with their line counts under hairlines, an expandable diff
+/// each (the only file always open), and the only write button.
 @MainActor
 final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
     private let column = UIStackView()
@@ -71,49 +71,35 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
 
         let title = UILabel()
         title.text = Self.title(pending)
-        title.font = LedgerAgentRowType.font(15, .medium)
+        title.font = LedgerAgentRowType.font(LedgerType.body, .semibold)
         title.textColor = .label
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let header = UIStackView(arrangedSubviews: [title, UIView()])
         header.alignment = .center
         header.spacing = 12
         if let review = pending.review { header.addArrangedSubview(Self.counts(review.added, review.removed)) }
-        column.addArrangedSubview(LedgerAgentCards.padded(header, UIEdgeInsets(top: 14, left: 16, bottom: 0, right: 16)))
+        column.addArrangedSubview(LedgerAgentCards.padded(header, UIEdgeInsets(top: 16, left: 16, bottom: 0, right: 16)))
+
+        let note = note(pending)
+        column.addArrangedSubview(LedgerAgentCards.padded(note, UIEdgeInsets(top: 4, left: 16, bottom: 12, right: 16)))
 
         if let review = pending.review {
-            let well = UIView()
-            well.backgroundColor = .ledgerThemed(.page)
-            well.layer.cornerRadius = LedgerRound.inset
-            well.layer.cornerCurve = .continuous
-            well.layer.borderWidth = 0.5
-            well.layer.borderColor = UIColor.separator.cgColor
-            well.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: UIView, _) in
-                view.layer.borderColor = UIColor.separator.resolvedColor(with: view.traitCollection).cgColor
-            }
             let files = UIStackView()
             files.axis = .vertical
             files.alignment = .fill
             for file in review.files { files.addArrangedSubview(fileRow(file, single: review.files.count == 1)) }
-            LedgerAgentCards.pin(files, in: well, insets: UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 14))
-            column.addArrangedSubview(LedgerAgentCards.padded(well, UIEdgeInsets(top: 10, left: 12, bottom: 0, right: 12)))
+            column.addArrangedSubview(LedgerAgentCards.padded(files, UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)))
         }
-
-        let note = LedgerAgentReplyTextView()
-        let lines = NSMutableParagraphStyle()
-        lines.lineBreakStrategy = .standard
-        note.attributedText = NSAttributedString(string: Self.note(pending), attributes: [
-            .font: LedgerAgentRowType.font(12.5), .foregroundColor: Self.noteColor(pending), .paragraphStyle: lines,
-        ])
-        column.addArrangedSubview(LedgerAgentCards.padded(note, UIEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)))
 
         let busy = content.isBusy || pending.status == .writing
         let buttons = UIStackView()
-        buttons.spacing = 10
-        buttons.distribution = .fillEqually
+        buttons.spacing = LedgerSpace.small
         let discard = LedgerAgentCapsuleButton(pending.review == nil ? String(localized: "放弃草稿") : String(localized: "放弃改动"),
-                                               variant: .outline) { [weak self] in self?.onDiscard() }
+                                               variant: .quiet) { [weak self] in self?.onDiscard() }
         discard.accessibilityIdentifier = "ledger-agent-discard"
         discard.isEnabled = !busy
+        if pending.review != nil { discard.setContentHuggingPriority(.required, for: .horizontal) }
+        discard.setContentCompressionResistancePriority(.required, for: .horizontal)
         buttons.addArrangedSubview(discard)
         if pending.review != nil {
             let write = LedgerAgentCapsuleButton(String(localized: "写入账本"), variant: .primary) { [weak self] in self?.onWrite() }
@@ -126,11 +112,21 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
             }
             buttons.addArrangedSubview(write)
         }
-        column.addArrangedSubview(LedgerAgentCards.padded(buttons, UIEdgeInsets(top: 0, left: 12, bottom: 12, right: 12)))
+        column.addArrangedSubview(LedgerAgentCards.padded(buttons, UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)))
+    }
+
+    private func note(_ pending: LedgerAgentPendingEdit) -> UIView {
+        let note = LedgerAgentReplyTextView()
+        let lines = NSMutableParagraphStyle()
+        lines.lineBreakStrategy = .standard
+        note.attributedText = NSAttributedString(string: Self.note(pending), attributes: [
+            .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: Self.noteColor(pending), .paragraphStyle: lines,
+        ])
+        return note
     }
 
     /// A file: its path, 新文件 or 删除, its counts and a chevron; opened, its
-    /// diff. A rule under each.
+    /// diff. A hairline over each.
     private func fileRow(_ file: LedgerAgentFileDiff, single: Bool) -> UIView {
         let open = single || expanded.contains(file.path)
         let row = UIStackView()
@@ -140,8 +136,8 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
         header.isEnabled = !single
         let path = UILabel()
         path.text = file.path
-        path.font = LedgerAgentRowType.mono(12)
-        path.textColor = .secondaryLabel
+        path.font = LedgerAgentRowType.mono(LedgerType.note)
+        path.textColor = .label
         path.lineBreakMode = .byTruncatingMiddle
         path.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let line = UIStackView(arrangedSubviews: [path])
@@ -174,7 +170,7 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
             line.addArrangedSubview(holder)
             line.alignment = .center
         }
-        header.fill(with: line, minHeight: 32)
+        header.fill(with: line, minHeight: 44)
         header.isAccessibilityElement = true
         header.accessibilityLabel = [file.path, file.change == .added ? String(localized: "新文件") : nil,
                                      file.added > 0 ? "+\(file.added)" : nil, file.removed > 0 ? "−\(file.removed)" : nil]
@@ -185,19 +181,19 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
         if open { row.addArrangedSubview(diff(file)) }
         let rule = UIView()
         rule.backgroundColor = .separator
-        let container = LedgerAgentCards.padded(row, UIEdgeInsets(top: 4, left: 0, bottom: 4, right: 0))
+        let container = LedgerAgentCards.padded(row, UIEdgeInsets(top: 0.5, left: 0, bottom: 0, right: 0))
         rule.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(rule)
         NSLayoutConstraint.activate([
             rule.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             rule.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            rule.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            rule.heightAnchor.constraint(equalToConstant: 1),
+            rule.topAnchor.constraint(equalTo: container.topAnchor),
+            rule.heightAnchor.constraint(equalToConstant: 0.5),
         ])
         return container
     }
 
-    /// The file's lines in a sunken band that scrolls sideways.
+    /// The file's lines in a band of the page's colour that scrolls sideways.
     private func diff(_ file: LedgerAgentFileDiff) -> UIView {
         let text = NSMutableAttributedString()
         let paragraph = NSMutableParagraphStyle()
@@ -210,7 +206,7 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
             case .gap: ("  … ", .systemGray3)
             }
             text.append(NSAttributedString(string: (index == 0 ? "" : "\n") + prefix + line.text, attributes: [
-                .font: LedgerAgentRowType.mono(11.5), .foregroundColor: color, .paragraphStyle: paragraph,
+                .font: LedgerAgentRowType.mono(LedgerType.note), .foregroundColor: color, .paragraphStyle: paragraph,
             ]))
         }
         let body = LedgerAgentReplyTextView()
@@ -220,8 +216,8 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
         let scroll = UIScrollView()
         scroll.showsHorizontalScrollIndicator = false
         scroll.alwaysBounceHorizontal = false
-        scroll.backgroundColor = .ledgerThemed(.sunken)
-        scroll.layer.cornerRadius = 10
+        scroll.backgroundColor = .ledgerThemed(.page)
+        scroll.layer.cornerRadius = LedgerRound.small
         scroll.layer.cornerCurve = .continuous
         body.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(body)
@@ -233,13 +229,13 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
             body.widthAnchor.constraint(equalToConstant: width),
             scroll.frameLayoutGuide.heightAnchor.constraint(equalTo: scroll.contentLayoutGuide.heightAnchor),
         ])
-        return LedgerAgentCards.padded(scroll, UIEdgeInsets(top: 0, left: 0, bottom: 8, right: 0))
+        return LedgerAgentCards.padded(scroll, UIEdgeInsets(top: 0, left: 0, bottom: 12, right: 0))
     }
 
     private static func tag(_ text: String, color: UIColor) -> UILabel {
         let label = UILabel()
         label.text = text
-        label.font = LedgerAgentRowType.font(11.5)
+        label.font = LedgerAgentRowType.font(LedgerType.note)
         label.textColor = color
         label.setContentCompressionResistancePriority(.required, for: .horizontal)
         label.setContentHuggingPriority(.required, for: .horizontal)
@@ -249,7 +245,7 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
     /// `+3 −1`, green and red, in mono.
     static func counts(_ added: Int, _ removed: Int) -> UILabel {
         let text = NSMutableAttributedString()
-        let font = LedgerAgentRowType.mono(12)
+        let font = LedgerAgentRowType.mono(LedgerType.note)
         if added > 0 { text.append(NSAttributedString(string: "+\(added)", attributes: [.font: font, .foregroundColor: UIColor.ledgerThemed(.income)])) }
         if removed > 0 {
             if added > 0 { text.append(NSAttributedString(string: " ", attributes: [.font: font, .kern: 6 - font.spaceWidth])) }
@@ -273,11 +269,11 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
     private static func note(_ pending: LedgerAgentPendingEdit) -> String {
         switch pending.status {
         case .ready:
-            let validation = String(localized: "校验通过。写入时会再校验一次，并生成一个可撤回的提交。")
+            let validation = String(localized: "校验通过，写入后可以撤回")
             return pending.holdReason.map { $0 + "\n" + validation } ?? validation
         case .writing: return String(localized: "正在写入…")
-        case let .invalid(message): return message + "\n" + String(localized: "可以让助手接着修，或者放弃草稿。")
-        case let .conflict(paths): return String(localized: "对话期间账本有了新的改动，和草稿改到了同一处：\(paths.joined(separator: "、"))。可以让助手基于最新账本重改这些地方，或者放弃草稿。")
+        case let .invalid(message): return message + "\n" + String(localized: "可以让 Pilot 接着修，或者放弃草稿。")
+        case let .conflict(paths): return String(localized: "对话期间账本有了新的改动，和草稿改到了同一处：\(paths.joined(separator: "、"))。可以让 Pilot 基于最新账本重改这些地方，或者放弃草稿。")
         case let .failed(message): return String(localized: "没有写入：") + message
         }
     }
@@ -302,36 +298,38 @@ struct LedgerAgentRecapContent: Equatable {
 
 /// The recap at the bottom of a conversation, drawn by UIKit: what was
 /// asked, found and changed, so a user coming back knows where things
-/// stand. A strong rule down its left side.
+/// stand, under a hairline. Before there is one, a single quiet line that
+/// asks for it.
 @MainActor
 final class LedgerAgentRecapCardView: UIView, LedgerAgentSizedRow {
     private let column = UIStackView()
+    private let rule = UIView()
+    private static let insets = UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
     private var content: LedgerAgentRecapContent?
     private var onSummarize: () -> Void = {}
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         accessibilityIdentifier = "ledger-agent-recap-card"
-        let bar = UIView()
-        bar.backgroundColor = .opaqueSeparator
-        bar.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(bar)
+        rule.backgroundColor = .separator
+        rule.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(rule)
         NSLayoutConstraint.activate([
-            bar.leadingAnchor.constraint(equalTo: leadingAnchor),
-            bar.topAnchor.constraint(equalTo: topAnchor),
-            bar.bottomAnchor.constraint(equalTo: bottomAnchor),
-            bar.widthAnchor.constraint(equalToConstant: 2),
+            rule.leadingAnchor.constraint(equalTo: leadingAnchor),
+            rule.trailingAnchor.constraint(equalTo: trailingAnchor),
+            rule.topAnchor.constraint(equalTo: topAnchor),
+            rule.heightAnchor.constraint(equalToConstant: 0.5),
         ])
         column.axis = .vertical
         column.spacing = 8
         column.alignment = .fill
-        LedgerAgentCards.pin(column, in: self, insets: UIEdgeInsets(top: 12, left: 14, bottom: 12, right: 14))
+        LedgerAgentCards.pin(column, in: self, insets: Self.insets)
     }
 
     required init?(coder: NSCoder) { nil }
 
     func height(for width: CGFloat) -> CGFloat {
-        LedgerAgentCards.height(of: column, width: width, insets: UIEdgeInsets(top: 12, left: 14, bottom: 12, right: 14))
+        LedgerAgentCards.height(of: column, width: width, insets: Self.insets)
     }
 
     func show(_ content: LedgerAgentRecapContent, onSummarize: @escaping () -> Void) {
@@ -344,10 +342,12 @@ final class LedgerAgentRecapCardView: UIView, LedgerAgentSizedRow {
     private func rebuild() {
         guard let content else { return }
         for view in column.arrangedSubviews { view.removeFromSuperview() }
+        let titled = content.recap != nil || content.isWorking
+        rule.isHidden = !titled
 
         let label = UILabel()
         label.attributedText = NSAttributedString(string: String(localized: "回顾"), attributes: [
-            .font: LedgerAgentRowType.font(12.5, .medium), .kern: 0.375, .foregroundColor: UIColor.secondaryLabel,
+            .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.secondaryLabel,
         ])
         // As `BalancedSectionLabel`: the label at the foot of 28pt, and what
         // stands at the end on its baseline.
@@ -362,7 +362,7 @@ final class LedgerAgentRecapCardView: UIView, LedgerAgentSizedRow {
             header.bottomAnchor.constraint(greaterThanOrEqualTo: label.bottomAnchor),
             floor,
         ])
-        let font = LedgerAgentRowType.font(12.5)
+        let font = LedgerAgentRowType.font(LedgerType.note)
         func end(_ view: UIView, baseline: Bool) {
             view.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(view)
@@ -387,7 +387,7 @@ final class LedgerAgentRecapCardView: UIView, LedgerAgentSizedRow {
             refresh.configuration?.contentInsets = .zero
             refresh.configuration?.attributedTitle = AttributedString(
                 content.isCurrent ? String(localized: "重新总结") : String(localized: "更新"),
-                attributes: AttributeContainer([.font: LedgerAgentRowType.font(12.5), .foregroundColor: UIColor.secondaryLabel]))
+                attributes: AttributeContainer([.font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.secondaryLabel]))
             refresh.configuration?.background.backgroundColorTransformer = UIConfigurationColorTransformer { $0 }
             refresh.configurationUpdateHandler = { $0.alpha = $0.isHighlighted ? 0.6 : 1 }
             refresh.addAction(UIAction { [weak self] _ in self?.onSummarize() }, for: .touchUpInside)
@@ -395,7 +395,7 @@ final class LedgerAgentRecapCardView: UIView, LedgerAgentSizedRow {
             refresh.heightAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
             end(refresh, baseline: true)
         }
-        column.addArrangedSubview(header)
+        if titled { column.addArrangedSubview(header) }
 
         if let recap = content.recap {
             let points = UIStackView()
@@ -407,12 +407,12 @@ final class LedgerAgentRecapCardView: UIView, LedgerAgentSizedRow {
             for point in recap.points {
                 let dot = UILabel()
                 dot.text = "·"
-                dot.font = LedgerAgentRowType.font(14, .semibold)
+                dot.font = LedgerAgentRowType.font(LedgerType.note, .semibold)
                 dot.textColor = .secondaryLabel
                 dot.setContentHuggingPriority(.required, for: .horizontal)
                 let text = LedgerAgentReplyTextView()
                 text.attributedText = NSAttributedString(string: point, attributes: [
-                    .font: LedgerAgentRowType.font(13.5), .foregroundColor: UIColor.secondaryLabel, .paragraphStyle: paragraph,
+                    .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.secondaryLabel, .paragraphStyle: paragraph,
                 ])
                 let line = UIStackView(arrangedSubviews: [dot, text])
                 line.spacing = 8
@@ -422,18 +422,18 @@ final class LedgerAgentRecapCardView: UIView, LedgerAgentSizedRow {
             points.alpha = content.isCurrent ? 1 : 0.6
             column.addArrangedSubview(points)
             if !content.isCurrent {
-                column.addArrangedSubview(Self.label(String(localized: "之后又聊了几句，点「更新」重新总结。"), size: 12,
+                column.addArrangedSubview(Self.label(String(localized: "之后又聊了几句，点「更新」重新总结。"), size: LedgerType.note,
                                                      color: .secondaryLabel))
             }
         } else if !content.isWorking {
             let summarize = UIButton(configuration: .plain())
             var configuration = UIButton.Configuration.plain()
             configuration.contentInsets = .zero
-            configuration.image = LedgerAgentRowType.symbol("text.append", size: 13.5)
-            configuration.imagePadding = 8
-            configuration.baseForegroundColor = .label
+            configuration.image = LedgerAgentRowType.symbol("text.append", size: 13)
+            configuration.imagePadding = 4
+            configuration.baseForegroundColor = .secondaryLabel
             configuration.attributedTitle = AttributedString(String(localized: "总结这次对话"), attributes: AttributeContainer([
-                .font: LedgerAgentRowType.font(13.5), .foregroundColor: UIColor.label,
+                .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.secondaryLabel,
             ]))
             configuration.background.backgroundColorTransformer = UIConfigurationColorTransformer { $0 }
             summarize.configuration = configuration
@@ -444,10 +444,10 @@ final class LedgerAgentRecapCardView: UIView, LedgerAgentSizedRow {
             summarize.heightAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
             column.addArrangedSubview(summarize)
         } else {
-            column.addArrangedSubview(Self.label(String(localized: "正在总结…"), size: 13, color: .secondaryLabel))
+            column.addArrangedSubview(Self.label(String(localized: "正在总结…"), size: LedgerType.note, color: .secondaryLabel))
         }
         if let error = content.error, !content.isWorking {
-            let label = Self.label(error, size: 12, color: .ledgerThemed(.expense))
+            let label = Self.label(error, size: LedgerType.note, color: .ledgerThemed(.expense))
             label.numberOfLines = 3
             column.addArrangedSubview(label)
         }

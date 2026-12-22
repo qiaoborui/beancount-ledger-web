@@ -591,7 +591,7 @@ struct LedgerGlyphImage: View {
     }
 }
 
-/// 账本助手's character, 豆豆, thinking: the running agent in the Dynamic
+/// Pilot's character, 豆豆, thinking: the running agent in the Dynamic
 /// Island and on the lock screen. The drawing is the app's own
 /// (`LedgerMascotCanvas`, Sources/LedgerMascotShapes.swift, compiled into the
 /// extension), in its night colours, as Live Activities sit on black or

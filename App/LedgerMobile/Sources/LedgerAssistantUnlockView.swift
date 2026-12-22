@@ -2,7 +2,7 @@
 import StoreKit
 import SwiftUI
 
-/// BeanPilot 助手 — the one page that sells the assistant, the only thing the
+/// Pilot — the one page that sells the assistant, the only thing the
 /// App charges for. Everything else stays free whatever is bought here. It
 /// shows the state (试用, 已买断, 已订阅), what each plan includes, the prices
 /// StoreKit gives, 恢复购买, 管理订阅, this month's built-in allowance, and the
@@ -36,13 +36,13 @@ struct LedgerAssistantUnlockView: View {
                 }
                 legalNote
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
-        .font(.subheadline)
-        .navigationTitle("BeanPilot 助手")
+        .font(.body)
+        .navigationTitle("Pilot")
         .terminalNativeChrome()
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("assistant-unlock-page")
@@ -68,9 +68,9 @@ struct LedgerAssistantUnlockView: View {
             HStack(spacing: 12) {
                 LedgerIconWell(systemImage: access.isPaid ? "checkmark.seal.fill" : "sparkles", size: 44, inverted: true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(access.statusTitle).balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                    Text(access.statusTitle).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
                     if !dynamicTypeSize.isAccessibilitySize {
-                        Text(access.statusDetail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                        Text(access.statusDetail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -78,14 +78,14 @@ struct LedgerAssistantUnlockView: View {
                 if !dynamicTypeSize.isAccessibilitySize { LedgerStatusPill(text: access.pillText, on: access.isPaid) }
             }
             if dynamicTypeSize.isAccessibilitySize {
-                Text(access.statusDetail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                Text(access.statusDetail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .fixedSize(horizontal: false, vertical: true)
                 LedgerStatusPill(text: access.pillText, on: access.isPaid)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ledgerCardSurface(cornerRadius: 24)
+        .ledgerCardSurface(cornerRadius: LedgerRound.card)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("assistant-status")
     }
@@ -99,13 +99,13 @@ struct LedgerAssistantUnlockView: View {
             VStack(alignment: .leading, spacing: 16) {
                 plan(String(localized: "免费"), tag: String(localized: "永久"), current: !access.isPaid, lines: [
                     String(localized: "记账、报表、导入、分类、账户、同步等全部功能，永远免费"),
-                ] + (builtin ? [String(localized: "助手试用：少量内置模型额度，用完为止")] : []))
+                ] + (builtin ? [String(localized: "Pilot 试用：少量内置模型额度，用完为止")] : []))
                 plan(String(localized: "买断"), tag: String(localized: "一次付费"), current: access == .lifetime, lines: [
-                    String(localized: "解锁 AI 助手"),
+                    String(localized: "解锁 Pilot"),
                     String(localized: "可以用自己的 API Key，自选服务商和模型"),
                 ])
                 plan(String(localized: "订阅"), tag: String(localized: "月付或年付"), current: { if case .subscribed = access { true } else { false } }(), lines: [
-                    String(localized: "解锁 AI 助手，也可以用自己的 API Key"),
+                    String(localized: "解锁 Pilot，也可以用自己的 API Key"),
                 ] + (builtin ? [String(localized: "每月更多的内置模型额度（DeepSeek），不用填 Key")] : [])
                     + [String(localized: "订阅用户不用再买断")])
             }
@@ -115,8 +115,8 @@ struct LedgerAssistantUnlockView: View {
     private func plan(_ title: String, tag: String, current: Bool, lines: [String]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title).balancedFont(size: 15, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                Text(tag).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                Text(title).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                Text(tag).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 Spacer(minLength: 4)
                 if current { LedgerStatusPill(text: String(localized: "当前"), on: true) }
             }
@@ -124,7 +124,7 @@ struct LedgerAssistantUnlockView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(BalancedPalette.income)
                         .accessibilityHidden(true)
-                    Text(line).balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary)
+                    Text(line).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -149,7 +149,7 @@ struct LedgerAssistantUnlockView: View {
                         Text("恢复购买")
                     }
                 }
-                .balancedFont(size: 14, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                .balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(LedgerCardPalette.well, in: Capsule())
             }
@@ -163,7 +163,7 @@ struct LedgerAssistantUnlockView: View {
                     try? await AppStore.showManageSubscriptions(in: scene)
                 }
             } label: {
-                Text("管理订阅").balancedFont(size: 14, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Text("管理订阅").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .background(LedgerCardPalette.well, in: Capsule())
             }
@@ -178,11 +178,11 @@ struct LedgerAssistantUnlockView: View {
         if store.products.isEmpty, store.productsLoaded {
             VStack(alignment: .leading, spacing: 10) {
                 Text(store.productsError ?? String(localized: "暂时没有可购买的商品。网络不通，或商品还没在 App Store 上架时会这样，请稍后重试。"))
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("assistant-products-error")
                 Button { Task { await store.retryProducts() } } label: {
-                    Text("重试").balancedFont(size: 14, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                    Text("重试").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(LedgerCardPalette.well, in: Capsule())
                 }
@@ -219,7 +219,7 @@ struct LedgerAssistantUnlockView: View {
             }
             .padding(.horizontal, 10).padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
         }
         .buttonStyle(LedgerCardPressStyle())
         .disabled(store.loading || owned)
@@ -228,8 +228,8 @@ struct LedgerAssistantUnlockView: View {
 
     private func productTitle(_ product: Product) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(product.displayName).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
-            Text(product.description).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+            Text(product.displayName).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
+            Text(product.description).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -243,7 +243,7 @@ struct LedgerAssistantUnlockView: View {
             ProgressView().frame(minWidth: 44, minHeight: 32)
                 .accessibilityIdentifier("assistant-purchasing-\(product.id)")
         } else {
-            Text(Self.priceText(product)).balancedFont(size: 13, weight: .semibold)
+            Text(Self.priceText(product)).balancedFont(size: LedgerType.note, weight: .semibold)
                 .foregroundStyle(BalancedPalette.onFill)
                 .padding(.horizontal, 12).frame(minHeight: 32)
                 .background(BalancedPalette.fill, in: Capsule())
@@ -256,21 +256,21 @@ struct LedgerAssistantUnlockView: View {
         LedgerCard(padding: 14) {
             allowanceRow
             HStack(spacing: 8) {
-                Text("安装标识").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                Text("安装标识").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 Spacer(minLength: 8)
-                Text(verbatim: LedgerBuiltinModel.deviceID()).balancedMono(size: 11)
+                Text(verbatim: LedgerBuiltinModel.deviceID()).balancedMono(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.secondary)
                     .lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 40)
-            .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
             .padding(.top, 10)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("assistant-install-id")
             Text("内置模型由 DeepSeek 提供，不用填 API Key。对话经 App 的服务转发给 DeepSeek，服务只记录用量，不保存对话内容。")
-                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 6).padding(.top, 10).padding(.bottom, 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -284,10 +284,10 @@ struct LedgerAssistantUnlockView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(allowance.isPro ? String(localized: "订阅额度") : String(localized: "试用额度"))
-                        .balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                        .balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                     Spacer(minLength: 8)
                     Text("剩余 \(Int((allowance.remaining * 100).rounded()))%")
-                        .balancedFont(size: 15, weight: .semibold)
+                        .balancedFont(size: LedgerType.body, weight: .semibold)
                         .foregroundStyle(low ? BalancedPalette.expense : BalancedPalette.ink)
                 }
                 GeometryReader { proxy in
@@ -299,7 +299,7 @@ struct LedgerAssistantUnlockView: View {
                 }
                 .frame(height: 8)
                 Text("\(allowance.resetsAt.formatted(date: .abbreviated, time: .omitted)) 重置")
-                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
             .padding(.horizontal, 4)
             .padding(.top, 2)
@@ -307,9 +307,9 @@ struct LedgerAssistantUnlockView: View {
             .accessibilityIdentifier("assistant-allowance")
         } else {
             HStack {
-                Text("额度").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Text("额度").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 Spacer()
-                Text("读取中…").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                Text("读取中…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
             .padding(.horizontal, 4)
             .frame(minHeight: 32)
@@ -320,7 +320,7 @@ struct LedgerAssistantUnlockView: View {
 
     private var legalNote: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("订阅按月或按年自动续期：到期前 24 小时内从 Apple 账户扣款，可随时在 App Store 账户设置里取消。买断只付一次，之后一直可以使用助手和自己的 API Key。除助手外，App 的所有功能永远免费，不受购买影响。")
+            Text("订阅按月或按年自动续期：到期前 24 小时内从 Apple 账户扣款，可随时在 App Store 账户设置里取消。买断只付一次，之后一直可以使用 Pilot 和自己的 API Key。除 Pilot 外，App 的所有功能永远免费，不受购买影响。")
             HStack(spacing: 16) {
                 Link("使用条款", destination: Self.termsURL).accessibilityIdentifier("assistant-terms")
                 Link("隐私政策", destination: Self.privacyURL).accessibilityIdentifier("assistant-privacy")
@@ -328,7 +328,7 @@ struct LedgerAssistantUnlockView: View {
             .foregroundStyle(BalancedPalette.ink)
             .frame(minHeight: 44, alignment: .leading)
         }
-        .balancedFont(size: 12)
+        .balancedFont(size: LedgerType.note)
         .foregroundStyle(BalancedPalette.meta)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 6).padding(.top, 16)
@@ -354,7 +354,7 @@ extension LedgerAssistantAccess {
     var statusTitle: String {
         switch self {
         case .checking: String(localized: "正在确认购买状态")
-        case .locked: String(localized: "助手未解锁")
+        case .locked: String(localized: "Pilot 未解锁")
         case .trial: String(localized: "试用中")
         case .lifetime: String(localized: "已买断")
         case .subscribed: String(localized: "已订阅")
@@ -367,15 +367,15 @@ extension LedgerAssistantAccess {
         case .checking: String(localized: "稍等一下。")
         case .locked:
             LedgerBuiltinModel.isAvailable
-                ? String(localized: "试用额度已用完。买断或订阅后继续使用助手；其它功能一直免费。")
-                : String(localized: "买断或订阅后使用助手和自己的 API Key；其它功能一直免费。")
+                ? String(localized: "试用额度已用完。买断或订阅后继续使用 Pilot；其它功能一直免费。")
+                : String(localized: "买断或订阅后使用 Pilot 和自己的 API Key；其它功能一直免费。")
         case let .trial(remaining):
             remaining.map { String(localized: "内置模型还剩 \(Int(($0 * 100).rounded()))% 的试用额度。自己的 API Key 需要买断或订阅。") }
                 ?? String(localized: "可以试用内置模型。自己的 API Key 需要买断或订阅。")
-        case .lifetime: String(localized: "助手和自己的 API Key 已解锁，永久有效。")
+        case .lifetime: String(localized: "Pilot 和自己的 API Key 已解锁，永久有效。")
         case let .subscribed(expires):
-            expires.map { String(localized: "订阅至 \($0.formatted(date: .abbreviated, time: .omitted))。助手、自己的 API Key 和每月内置模型额度已解锁。") }
-                ?? String(localized: "助手、自己的 API Key 和每月内置模型额度已解锁。")
+            expires.map { String(localized: "订阅至 \($0.formatted(date: .abbreviated, time: .omitted))。Pilot、自己的 API Key 和每月内置模型额度已解锁。") }
+                ?? String(localized: "Pilot、自己的 API Key 和每月内置模型额度已解锁。")
         }
     }
 
@@ -402,7 +402,7 @@ extension LedgerAssistantAccess {
     }
 }
 
-/// The page's entrance in 更多 (`prominent`, a card of its own like 设置) and
+/// The page's entrance in 更多 (`prominent`, a row under 设置) and
 /// in the assistant's settings (a row in a card). It always shows where the
 /// purchase stands, so the assistant's one price is never hidden away.
 struct LedgerAssistantEntryLink: View {
@@ -417,32 +417,20 @@ struct LedgerAssistantEntryLink: View {
     private var link: some View {
         NavigationLink { LedgerAssistantUnlockView() } label: {
             if prominent {
-                HStack(spacing: 14) {
-                    LedgerIconWell(systemImage: "sparkles", size: 52, inverted: true)
-                    label
-                    LedgerCardChevron()
-                }
-                .padding(16)
-                .ledgerCardSurface(cornerRadius: 24)
-                .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                row
             } else {
-                LedgerCard {
-                    LedgerCardRow(systemImage: "sparkles", title: String(localized: "BeanPilot 助手"), detail: store.access.shortStatus)
-                }
+                LedgerCard { row }
             }
         }
-        .buttonStyle(LedgerCardPressStyle(cornerRadius: 24, pressedFill: LedgerCardPalette.pressed.opacity(0.5)))
+        .buttonStyle(LedgerCardPressStyle(cornerRadius: prominent ? 0 : LedgerRound.card))
         .navigationLinkIndicatorVisibility(.hidden)
         .task { await store.refreshAllowanceIfStale() }
         .accessibilityIdentifier("assistant-entry")
     }
 
-    private var label: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("BeanPilot 助手").balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-            Text(store.access.shortStatus).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    private var row: some View {
+        LedgerCardRow(systemImage: "sparkles", title: String(localized: "Pilot"), detail: store.access.shortStatus,
+                      symbolWidth: prominent ? 40 : 26) { LedgerCardChevron() }
     }
 }
 

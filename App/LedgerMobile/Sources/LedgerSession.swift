@@ -193,7 +193,7 @@ final class LedgerSession: ObservableObject {
         if case .local = location { return true }
         return false
     }
-    /// 账本助手 runs on the local ledger only. Where it does, it is the first
+    /// Pilot runs on the local ledger only. Where it does, it is the first
     /// tab of the bar (`LedgerIconTabBar`) and the page a cold launch can
     /// land on (`LedgerLaunchPage`).
     var agentIsTab: Bool { isLocal }
@@ -219,7 +219,7 @@ final class LedgerSession: ObservableObject {
     @Published var pendingTransactionFilter: LedgerTransactionFilter?
     @Published private(set) var pendingWidgetExpenseDay: String?
     @Published private(set) var compactTabDestinations = LedgerDestination.defaultCompactTabs
-    /// A request to show 账本助手, from an external route, a shortcut or a
+    /// A request to show Pilot, from an external route, a shortcut or a
     /// report. The shell answers it by selecting the assistant's tab (or its
     /// page in the iPad sidebar) and sets it back to false.
     @Published var agentPresented = false
@@ -331,6 +331,11 @@ final class LedgerSession: ObservableObject {
     }
 
     var localTransactionPresentationRevision: UUID? { localPresentation?.revisionID }
+    /// The ledger and revision an interactive visual's queries read; its
+    /// results are not reused for another.
+    var agentProgramLedger: String {
+        "\(defaults.string(forKey: Self.activeLocalLedgerKey) ?? "")|\(localPresentation?.revisionID?.uuidString ?? "")"
+    }
 
     /// A local session locked over the presentation it keeps in memory (the same
     /// condition `restoreRetainedLocalLedger` unlocks into). The shell stays
@@ -847,14 +852,23 @@ final class LedgerSession: ObservableObject {
         }
     }
 
+    /// What opens the current ledger. A local one asks for the device's
+    /// biometrics even while they are locked out or switched off.
+    var unlockKind: LedgerBiometricKind {
+        let kind = biometricKind
+        return isLocal && kind == .unavailable ? SystemBiometricCredentialStore.hardwareKind : kind
+    }
+
     var biometricTitle: String {
-        if isLocal, biometricKind == .unavailable { return String(localized: "设备密码") }
-        return biometricKind.title
+        let kind = unlockKind
+        if isLocal, kind == .unavailable { return String(localized: "设备密码") }
+        return kind.title
     }
 
     var biometricSystemImage: String {
-        if isLocal, biometricKind == .unavailable { return "lock.shield" }
-        return biometricKind == .touchID ? "touchid" : "faceid"
+        let kind = unlockKind
+        if isLocal, kind == .unavailable { return "lock.shield" }
+        return kind == .touchID ? "touchid" : "faceid"
     }
 
     var hasBiometricUnlock: Bool {
@@ -1076,7 +1090,8 @@ final class LedgerSession: ObservableObject {
         categories: [OnboardingCategorySelection],
         openingDate: String? = nil,
         layout: LocalLedgerCatalog.CustomLayout = .single,
-        importChannels: [String] = []
+        importChannels: [String] = [],
+        greets: Bool = true
     ) async {
         guard !isLocalOperationBusy, !isAuthenticationBusy, let localCatalog else { return }
         isLocalOperationBusy = true
@@ -1100,6 +1115,7 @@ final class LedgerSession: ObservableObject {
             await refreshLocalLedgers()
             try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
             try await activateLocalLedger(descriptor)
+            if greets { greetFirstLedger(descriptor, .created(name: descriptor.name, currency: currency)) }
         } catch is CancellationError { } catch { errorMessage = error.localizedDescription }
     }
 
@@ -1120,6 +1136,7 @@ final class LedgerSession: ObservableObject {
             await refreshLocalLedgers()
             try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
             try await activateLocalLedger(descriptor)
+            greetFirstLedger(descriptor, .imported(name: descriptor.name))
         } catch is CancellationError { } catch { errorMessage = error.localizedDescription }
     }
 
@@ -1469,6 +1486,7 @@ final class LedgerSession: ObservableObject {
             await refreshLocalLedgers()
             try requireCurrentLocalOperation(epoch: epoch, location: expectedLocation)
             try await activateLocalLedger(descriptor)
+            greetFirstLedger(descriptor, .imported(name: descriptor.name))
         } catch is CancellationError { } catch { errorMessage = error.localizedDescription }
     }
 
@@ -1489,6 +1507,7 @@ final class LedgerSession: ObservableObject {
             try await activateLocalLedger(descriptor)
             // The assistant's history follows the ledger to this device.
             LedgerAgentCloudSync.shared.turnOnICloudIfAvailable()
+            greetFirstLedger(descriptor, .imported(name: descriptor.name))
         } catch is CancellationError { } catch { errorMessage = error.localizedDescription }
     }
 
@@ -3716,11 +3735,11 @@ final class LedgerSession: ObservableObject {
             finishLocalAuthenticationForegroundWaiters(cancelled: false)
             // Whatever the editor did while the app was away is read now.
             if !wasActive { diskFolderWatcher?.poke() }
-            // 账本助手 data in the iCloud Drive folder, if the user turned it on.
+            // Pilot data in the iCloud Drive folder, if the user turned it on.
             if phase == .ready, !isDemoMode, let repository = localRepository { LedgerAgentCloudSync.shared.attach(repository) }
         }
         if !isActive {
-            // System authentication (Face ID / Touch ID / device passcode) briefly deactivates
+            // System authentication (Face ID / Touch ID) briefly deactivates
             // the scene while the sheet is presented. Skip shielding during that transient
             // inactive period so the privacy cover does not flash in and back out on unlock.
             if localPrivacyCoverEnabled && (privacyCoverArmed || isBackground) && !systemAuthenticationInProgress {
@@ -3818,10 +3837,10 @@ final class LedgerSession: ObservableObject {
     }
 
     /// Bumped each time the app comes to the front with files the share
-    /// sheet sent to 账本助手, so an assistant already on screen takes them.
+    /// sheet sent to Pilot, so an assistant already on screen takes them.
     @Published private(set) var sharedAgentRevision = 0
 
-    /// Files shared to 账本助手 from the share sheet open the assistant, which
+    /// Files shared to Pilot from the share sheet open the assistant, which
     /// takes them into a new conversation. They wait in their inbox until a
     /// local ledger is open; another link that is already waiting goes first.
     func receiveSharedAgentFilesIfAny() async {
@@ -3832,7 +3851,7 @@ final class LedgerSession: ObservableObject {
         guard waiting else { return }
         sharedAgentRevision += 1
         if !agentPresented, pendingExternalRoute == nil {
-            LedgerCrashLog.shared.record("分享给账本助手：打开账本助手")
+            LedgerCrashLog.shared.record("分享给 Pilot：打开 Pilot")
             openWidgetURL(URL(string: "ledger://agent")!)
         }
     }
@@ -3942,7 +3961,7 @@ final class LedgerSession: ObservableObject {
                     revealsBackgroundAgent = false
                     LedgerAgentSessions.shared.showBackground()
                 }
-                LedgerCrashLog.shared.record("外部路由：打开账本助手")
+                LedgerCrashLog.shared.record("外部路由：打开 Pilot")
                 agentPresented = true
             }
         case let .account(path, currency):
@@ -3965,7 +3984,7 @@ final class LedgerSession: ObservableObject {
         case let .search(query):
             prepareExternalSearch(query)
         case let .agent(question):
-            LedgerCrashLog.shared.record("外部路由：打开账本助手")
+            LedgerCrashLog.shared.record("外部路由：打开 Pilot")
             pendingAgentQuestion = LedgerAgentPendingQuestion(text: question)
             agentPresented = true
         case let .report(target):
@@ -3997,7 +4016,15 @@ final class LedgerSession: ObservableObject {
         applyWidgetURL(URL(string: "ledger://agent")!, revealsBackground: true)
     }
 
-    /// Opens 账本助手 with a greeting the app wrote, once the sheets before it
+    /// Opens Pilot with what it can do once the device's first ledger is open.
+    /// Someone adding another ledger has met Pilot already, and a UI test
+    /// fixture expects the ledger's tabs.
+    private func greetFirstLedger(_ descriptor: LocalLedgerDescriptor, _ opening: LedgerAgentOpening) {
+        guard phase == .ready, localLedgers.map(\.id) == [descriptor.id], !LedgerAgentLaunch.isFixture else { return }
+        openAgent(with: opening)
+    }
+
+    /// Opens Pilot with a greeting the app wrote, once the sheets before it
     /// are gone. AI 开账 calls this as it creates the ledger: the onboarding
     /// sheet is dismissing then, and a cover asked for during that dismissal
     /// stays closed while thinking it is open, so this waits for a quiet

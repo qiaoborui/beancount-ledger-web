@@ -443,7 +443,7 @@ enum LedgerOnboardingCardAnswer: Equatable, Sendable {
             next.remote = storage == "git" ? remote : ""
             switch storage {
             case "git": return (next, String(localized: "存到 Git 仓库 \(remote)，令牌已经存进钥匙串。"))
-            case "icloud": return (next, String(localized: "存进 iCloud，同一个 Apple 账户的设备自动同步，助手的聊天记录和记忆也一起同步。"))
+            case "icloud": return (next, String(localized: "存进 iCloud，同一个 Apple 账户的设备自动同步，Pilot 的聊天记录和记忆也一起同步。"))
             default: return (next, String(localized: "账本先只存在这台设备上。"))
             }
         case let .imports(channels, cards):
@@ -544,41 +544,88 @@ struct LedgerOnboardingCoverage: Equatable, Sendable {
     }
 }
 
-/// The greeting 账本助手 opens with once AI 开账 created the ledger: what the
-/// ledger holds now and a few steps to tap. The app writes it, so the
-/// hand-off costs no turn; a tap sends that step on as the first question.
+/// One thing Pilot can do: a tile under the greeting on a new ledger, and a
+/// line of the page shown before a model is set up.
+struct LedgerAgentAbility: Equatable, Sendable {
+    let symbol: String
+    let title: String
+    /// A few words, for the tile.
+    let brief: String
+    let detail: String
+    /// What a tap on the tile asks.
+    let prompt: String
+
+    static let importID = "square.and.arrow.down"
+
+    static let all = [
+        LedgerAgentAbility(symbol: "square.and.pencil", title: String(localized: "记账和改账"),
+                           brief: String(localized: "说一句就记好，能撤销"),
+                           detail: String(localized: "补记漏记、改分类、删重复，每次写入都可以撤销"),
+                           prompt: String(localized: "帮我记一笔账")),
+        LedgerAgentAbility(symbol: importID, title: String(localized: "导入账单"),
+                           brief: String(localized: "支付宝、微信、银行"),
+                           detail: String(localized: "发来支付宝、微信或银行账单，补上账本里缺的流水"),
+                           prompt: String(localized: "帮我导入一份账单")),
+        LedgerAgentAbility(symbol: "creditcard", title: String(localized: "账户"),
+                           brief: String(localized: "新建、改名、停用"),
+                           detail: String(localized: "新建、改名、停用或删除账户，查余额和明细"),
+                           prompt: String(localized: "帮我看看有哪些账户，要不要调整")),
+        LedgerAgentAbility(symbol: "checkmark.circle", title: String(localized: "对账"),
+                           brief: String(localized: "逐笔核对，断言余额"),
+                           detail: String(localized: "和账单逐笔核对，或给账户加一条余额断言"),
+                           prompt: String(localized: "帮我给一个账户对账")),
+        LedgerAgentAbility(symbol: "chart.bar", title: String(localized: "数据分析"),
+                           brief: String(localized: "钱花在哪，画成图"),
+                           detail: String(localized: "按时间、分类、商户统计收支，画成图表"),
+                           prompt: String(localized: "这个月花了多少，主要花在哪")),
+        LedgerAgentAbility(symbol: "square.grid.2x2", title: String(localized: "页面布局"),
+                           brief: String(localized: "首页、标签和提醒"),
+                           detail: String(localized: "调整首页分区和底部标签，设置记账提醒和周报月报"),
+                           prompt: String(localized: "帮我调整首页")),
+    ]
+}
+
+/// The greeting Pilot opens with once a ledger was set up: what the ledger
+/// holds now, what Pilot can do, and a few steps to tap. The app writes it, so
+/// the hand-off costs no turn; a tap sends that step on as the first question.
 struct LedgerAgentOpening: Identifiable, Equatable, Sendable {
     let id = UUID()
     let text: String
+    /// What the tiles ask, in the order of `LedgerAgentAbility.all`.
     let steps: [String]
 
-    /// What a brand-new ledger most often needs next, in the order a new
-    /// user tends to want it.
-    static let nextSteps = [
-        String(localized: "帮我导入一份账单"),
-        String(localized: "帮我设置记账提醒"),
-        String(localized: "帮我记第一笔账"),
-        String(localized: "帮我调整首页"),
-    ]
-
-    /// The card under the greeting: one tap asks the assistant for that step.
+    /// The tiles under the greeting: what Pilot can do, each one tap away.
     var ask: LedgerAgentAsk {
-        LedgerAgentAsk(question: String(localized: "接下来想做什么？"), options: steps)
+        LedgerAgentAsk(question: String(localized: "接下来想做什么？"), options: steps,
+                       tiles: LedgerAgentAbility.all.map { .init(symbol: $0.symbol, title: $0.title, detail: $0.brief) })
     }
 
-    init(text: String, steps: [String] = Self.nextSteps) {
-        self.text = text
-        self.steps = steps
+    /// `summary` is what was just set up; `importing` names the bill whose
+    /// import was prepared with it.
+    init(summary: String, importing: String? = nil) {
+        text = summary + "\n\n" + String(localized: "这些事都可以交给我，点一个开始，或者直接说。")
+        steps = LedgerAgentAbility.all.map { ability in
+            if let importing, ability.symbol == LedgerAgentAbility.importID { return String(localized: "帮我导入\(importing)的账单") }
+            return ability.prompt
+        }
     }
 
-    /// The greeting once first-run setup connected an existing Git ledger:
-    /// the ledger already has its history, so the next steps differ.
+    /// The greeting once a ledger was made without the assistant, with the
+    /// form or empty.
+    static func created(name: String, currency: String) -> LedgerAgentOpening {
+        LedgerAgentOpening(summary: String(localized: "「\(name)」建好了，用 \(currency) 记账。"))
+    }
+
+    /// The greeting once a ledger that already has its history was added
+    /// from a folder, a backup or iCloud.
+    static func imported(name: String) -> LedgerAgentOpening {
+        LedgerAgentOpening(summary: String(localized: "「\(name)」已经打开，可以用了。"))
+    }
+
+    /// The greeting once first-run setup connected an existing Git ledger.
     static func connected(name: String) -> LedgerAgentOpening {
         LedgerAgentOpening(
-            text: String(localized: "「\(name)」接好了，之后在这台设备上记的账会推回仓库。") + "\n\n"
-                + String(localized: "接下来想做什么？点一个，也可以直接说。"),
-            steps: [String(localized: "这个月花了多少，主要花在哪"), String(localized: "帮我导入一份账单"),
-                    String(localized: "帮我检查一下账本有没有问题"), String(localized: "帮我设置记账提醒")])
+            summary: String(localized: "「\(name)」接好了，之后在这台设备上记的账会推回仓库。"))
     }
 
     /// `storageNote` says how pushing to the ledger's Git repository went.
@@ -586,15 +633,11 @@ struct LedgerAgentOpening: Identifiable, Equatable, Sendable {
         let accounts = draft.accounts.count
         let categories = draft.incomeCategories.count + draft.expenseCategories.count
         let imports = LedgerOnboardingDraft.channelNames(draft.importChannels)
-        text = String(localized: "「\(draft.title)」建好了：\(accounts) 个账户、\(categories) 个分类，用 \(draft.currency) 记账。")
+        let summary = String(localized: "「\(draft.title)」建好了：\(accounts) 个账户、\(categories) 个分类，用 \(draft.currency) 记账。")
             + (imports.isEmpty ? "" : "\n\n" + String(localized: "\(imports)的账单导入规则也备好了，把账单文件发给我就能导入。"))
             + (storageNote.map { "\n\n" + $0 } ?? "")
-            + "\n\n" + String(localized: "接下来想做什么？点一个，也可以直接说。")
-        var steps = Self.nextSteps
-        if let first = draft.importChannels.first(where: { $0 != LedgerImportChannelRegistry.manual }) {
-            steps[0] = String(localized: "帮我导入\(LedgerOnboardingDraft.channelTitle(first))的账单")
-        }
-        self.steps = steps
+        let first = draft.importChannels.first { $0 != LedgerImportChannelRegistry.manual }
+        self.init(summary: summary, importing: first.map(LedgerOnboardingDraft.channelTitle))
     }
 }
 

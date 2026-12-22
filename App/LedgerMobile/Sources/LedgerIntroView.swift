@@ -21,7 +21,7 @@ struct LedgerIntroView: View {
     }
 
     static let pages: [Page] = [
-        Page(title: "说一句，就记好", detail: "告诉账本助手你花了什么，它替你写成一笔规范的账。"),
+        Page(title: "说一句，就记好", detail: "告诉 Pilot 你花了什么，它替你写成一笔规范的账。"),
         Page(title: "账单，一键导入", detail: "支付宝、微信和银行账单，逐条确认后才写入。"),
         Page(title: "看清钱去了哪", detail: "每月支出、分类和趋势，一页看完。"),
         Page(title: "账本只在你手里", detail: "纯文本 Beancount 存在本机，Face ID 解锁，同步由你决定。"),
@@ -39,7 +39,7 @@ struct LedgerIntroView: View {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 11, weight: .semibold))
                     }
-                    .balancedFont(size: 14, weight: .medium)
+                    .balancedFont(size: LedgerType.body, weight: .medium)
                     .foregroundStyle(BalancedPalette.meta)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
@@ -65,7 +65,7 @@ struct LedgerIntroView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     LedgerIntroTitle(text: String(localized: Self.pages[page].title), animated: !reduceMotion)
                     Text(Self.pages[page].detail)
-                        .balancedFont(size: 16)
+                        .balancedFont(size: LedgerType.body)
                         .foregroundStyle(BalancedPalette.secondary)
                         .lineSpacing(4)
                         .fixedSize(horizontal: false, vertical: true)
@@ -161,7 +161,7 @@ private struct LedgerIntroTitle: View {
 
     var body: some View {
         LedgerIntroRevealText(text: text, progress: progress)
-            .balancedFont(size: 30, weight: .semibold, relativeTo: .largeTitle)
+            .balancedFont(size: LedgerType.hero, weight: .semibold, relativeTo: .largeTitle)
             .blur(radius: 6 * (1 - progress))
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
@@ -241,7 +241,7 @@ extension LedgerIntroView {
     }
 }
 
-/// A sentence typed to 账本助手 becomes a transaction, then its Beancount.
+/// A sentence typed to Pilot becomes a transaction, then its Beancount.
 private struct LedgerIntroRecordDemo: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var typed = 0
@@ -271,7 +271,7 @@ private struct LedgerIntroRecordDemo: View {
             HStack(spacing: 10) {
                 HStack(spacing: 1) {
                     Text(String(sentence.prefix(typed)))
-                        .balancedFont(size: 16)
+                        .balancedFont(size: LedgerType.body)
                         .foregroundStyle(BalancedPalette.ink)
                     if step == 0 {
                         RoundedRectangle(cornerRadius: 1)
@@ -301,14 +301,14 @@ private struct LedgerIntroRecordDemo: View {
                             .frame(width: 36, height: 36)
                             .background(Circle().fill(BalancedPalette.page))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("滴滴出行").balancedFont(size: 15, weight: .medium)
+                            Text("滴滴出行").balancedFont(size: LedgerType.body, weight: .medium)
                                 .foregroundStyle(BalancedPalette.ink)
-                            Text("交通 · 昨天").balancedFont(size: 12)
+                            Text("交通 · 昨天").balancedFont(size: LedgerType.note)
                                 .foregroundStyle(BalancedPalette.meta)
                         }
                         Spacer()
                         Text(verbatim: "-32.00")
-                            .font(.system(size: 16, weight: .semibold).monospacedDigit())
+                            .font(.system(size: LedgerType.body, weight: .semibold).monospacedDigit())
                             .foregroundStyle(BalancedPalette.ink)
                     }
                     if step >= 3 {
@@ -319,7 +319,7 @@ private struct LedgerIntroRecordDemo: View {
                             Text(verbatim: "  Expenses:Transport:Taxi   32.00 CNY")
                             Text(verbatim: "  Assets:Alipay")
                         }
-                        .balancedMono(size: 11)
+                        .balancedMono(size: LedgerType.tiny)
                         .foregroundStyle(BalancedPalette.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -327,7 +327,7 @@ private struct LedgerIntroRecordDemo: View {
                     }
                 }
                 .padding(16)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(BalancedPalette.sunken))
+                .background(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous).fill(BalancedPalette.sunken))
                 .transition(.ledgerIntroBlur.combined(with: .offset(y: 16)))
             }
         }
@@ -394,7 +394,7 @@ private struct LedgerIntroImportDemo: View {
                     .contentTransition(.numericText(value: step >= 3 ? 128 : 0))
                     .monospacedDigit()
             }
-            .balancedFont(size: 14, weight: .medium)
+            .balancedFont(size: LedgerType.body, weight: .medium)
             .foregroundStyle(BalancedPalette.ink)
             .padding(.horizontal, 16)
             .frame(height: 36)
@@ -420,25 +420,25 @@ private struct LedgerIntroImportDemo: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(bill.badge)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: LedgerType.body, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(bill.color))
+                    .background(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).fill(bill.color))
                 Spacer()
                 Text(verbatim: bill.kind)
-                    .balancedMono(size: 10, weight: .medium)
+                    .balancedMono(size: LedgerType.tiny, weight: .medium)
                     .foregroundStyle(BalancedPalette.meta)
             }
             Spacer()
-            Text(bill.name).balancedFont(size: 14, weight: .medium)
+            Text(bill.name).balancedFont(size: LedgerType.body, weight: .medium)
                 .foregroundStyle(BalancedPalette.ink)
-            Text("12 月账单").balancedFont(size: 11)
+            Text("12 月账单").balancedFont(size: LedgerType.tiny)
                 .foregroundStyle(BalancedPalette.meta)
         }
         .padding(12)
         .frame(width: 124, height: 120)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(BalancedPalette.page))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous).fill(BalancedPalette.page))
+        .overlay(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 1))
         .shadow(color: .black.opacity(0.06), radius: 12, y: 6)
     }
 
@@ -448,17 +448,17 @@ private struct LedgerIntroImportDemo: View {
                 .font(.system(size: 18))
                 .foregroundStyle(BalancedPalette.ink)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                Text(meta).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                Text(name).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Text(meta).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
             Spacer()
             Text(verbatim: amount)
-                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .font(.system(size: LedgerType.body, weight: .semibold).monospacedDigit())
                 .foregroundStyle(color)
         }
         .padding(.horizontal, 16)
         .frame(height: 52)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(BalancedPalette.sunken))
+        .background(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous).fill(BalancedPalette.sunken))
     }
 }
 
@@ -474,14 +474,14 @@ private struct LedgerIntroChartDemo: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("本月支出").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                Text("本月支出").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("¥\(step >= 1 ? 2700 : 0)")
-                        .font(.system(size: 32, weight: .semibold).monospacedDigit())
+                        .font(.system(size: LedgerType.hero, weight: .semibold).monospacedDigit())
                         .foregroundStyle(BalancedPalette.ink)
                         .contentTransition(.numericText(value: step >= 1 ? 2700 : 0))
                     Text("比均值少 \(Int(((1 - values[5] / mean) * 100).rounded()))%")
-                        .balancedFont(size: 13, weight: .medium)
+                        .balancedFont(size: LedgerType.note, weight: .medium)
                         .foregroundStyle(BalancedPalette.income)
                         .opacity(step >= 3 ? 1 : 0)
                         .offset(x: step >= 3 ? 0 : -6)
@@ -496,7 +496,7 @@ private struct LedgerIntroChartDemo: View {
                             .frame(height: step >= 1 ? plotHeight * values[index] / 4200 : 4)
                             .animation(.spring(response: 0.55, dampingFraction: 0.78)
                                 .delay(Double(index) * 0.07), value: step >= 1)
-                        Text(months[index]).balancedFont(size: 11).foregroundStyle(BalancedPalette.meta)
+                        Text(months[index]).balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -522,7 +522,7 @@ private struct LedgerIntroChartDemo: View {
 
     private func category(_ name: LocalizedStringKey, share: CGFloat) -> some View {
         HStack(spacing: 12) {
-            Text(name).balancedFont(size: 14).foregroundStyle(BalancedPalette.ink)
+            Text(name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                 .frame(width: 34, alignment: .leading)
             GeometryReader { proxy in
                 Capsule().fill(BalancedPalette.sunken)
@@ -534,7 +534,7 @@ private struct LedgerIntroChartDemo: View {
             }
             .frame(height: 6)
             Text(verbatim: "\(Int(share * 100))%")
-                .font(.system(size: 13, weight: .medium).monospacedDigit())
+                .font(.system(size: LedgerType.note, weight: .medium).monospacedDigit())
                 .foregroundStyle(BalancedPalette.secondary)
                 .frame(width: 36, alignment: .trailing)
         }
@@ -559,23 +559,23 @@ private struct LedgerIntroPrivacyDemo: View {
         VStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("净资产").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
-                    amount("¥128,460.00", size: 30)
+                    Text("净资产").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    amount("¥128,460.00", size: LedgerType.hero)
                 }
                 Rectangle().fill(BalancedPalette.rule).frame(height: 1)
                 account("招商银行 储蓄卡", "¥32,180.00")
                 account("支付宝 余额", "¥4,280.00")
             }
             .padding(20)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(BalancedPalette.sunken))
+            .background(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous).fill(BalancedPalette.sunken))
             .overlay {
                 Image(systemName: step >= 2 ? "checkmark.circle.fill" : "faceid")
-                    .font(.system(size: 52, weight: .light))
+                    .font(.system(size: 52, weight: .regular))
                     .foregroundStyle(BalancedPalette.ink)
                     .contentTransition(.symbolEffect(.replace))
                     .symbolEffect(.bounce, value: step >= 1)
                     .padding(22)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
                     .opacity(step >= 1 && step < 3 ? 1 : 0)
                     .scaleEffect(step >= 1 && step < 3 ? 1 : 0.8)
             }
@@ -604,9 +604,9 @@ private struct LedgerIntroPrivacyDemo: View {
 
     private func account(_ name: LocalizedStringKey, _ value: String) -> some View {
         HStack {
-            Text(name).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
+            Text(name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
             Spacer()
-            amount(value, size: 15)
+            amount(value, size: LedgerType.body)
         }
     }
 
@@ -615,7 +615,7 @@ private struct LedgerIntroPrivacyDemo: View {
             Image(systemName: symbol)
                 .font(.system(size: 14, weight: .medium))
                 .frame(width: 20)
-            Text(text).balancedFont(size: 14)
+            Text(text).balancedFont(size: LedgerType.body)
         }
         .foregroundStyle(BalancedPalette.secondary)
     }

@@ -121,6 +121,10 @@ table 的列可写 {"title":"变化","signed":true}：正数显示 + 并标绿�
  {"type":"note","variant":"quote","text":"本月比上月多存了 **1,260 元**，主要来自购物减少。"}]}
 ```
 
+## 互动组件
+
+用户要自己拨动参数看结果（试算、模拟、「如果……会怎样」）时，在回复里写 visual-jsx 代码块：JSX 加 JavaScript，有状态、滑块、开关、选项和只读查询，画出来仍是原生组件。写之前读附带文件：`load_skill(name="ledger-visuals", file="jsx.md")`。要存成产物的仍然用下面的 HTML 产物。
+
 ## 高级 HTML 产物
 
 原生组件实在做不到时（计算器、模拟器、自定义交互或图形），可以写 artifact-html 代码块，在没有网络的沙盒里运行，只能只读查询账本。写之前读附带文件：`load_skill(name="ledger-visuals", file="html.md")`。

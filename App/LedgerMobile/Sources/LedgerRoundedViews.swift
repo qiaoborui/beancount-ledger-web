@@ -10,6 +10,8 @@ enum LedgerRound {
     static let card: CGFloat = 22
     /// A well inside a card, or a notice on its own.
     static let inset: CGFloat = 16
+    /// A symbol's ground, a code or diff band inside a card.
+    static let small: CGFloat = 10
 }
 
 extension View {
@@ -52,7 +54,7 @@ struct LedgerAskCard: View {
                 } label: {
                     HStack(spacing: 10) {
                         if ask.allowsMultiple { LedgerRoundTick(on: picked.contains(option)) }
-                        Text(option).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
+                        Text(option).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                             .multilineTextAlignment(.leading)
                             .padding(.vertical, 10)
                         Spacer(minLength: 12)
@@ -63,13 +65,13 @@ struct LedgerAskCard: View {
                     }
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
-                    .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous)
                             .stroke(picked.contains(option) ? BalancedPalette.ink : BalancedPalette.rule,
                                     lineWidth: picked.contains(option) ? 1.2 : 0.5)
                     }
-                    .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(ask.allowsMultiple && picked.contains(option) ? .isSelected : [])
@@ -77,7 +79,7 @@ struct LedgerAskCard: View {
             }
             HStack(spacing: 10) {
                 Text(ask.allowsMultiple ? String(localized: "可多选；也可以直接在下面输入") : String(localized: "也可以直接在下面输入"))
-                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 Spacer(minLength: 8)
                 if ask.allowsMultiple {
                     Button("发送") { onAnswer(ask.answer(picked)) }
@@ -129,7 +131,7 @@ struct LedgerChatInputBar: View {
             TextField(text: $text, prompt: Text(placeholder).foregroundStyle(BalancedPalette.meta), axis: .vertical) {
                 Text(placeholder)
             }
-            .balancedFont(size: 15)
+            .balancedFont(size: LedgerType.body)
             .lineLimit(1...5)
             .focused(focused)
             .submitLabel(.send)
@@ -163,7 +165,7 @@ struct LedgerChatInputBar: View {
 /// before it. The corner is half the one-line height, so a single line is a
 /// capsule and a longer draft keeps the same curve.
 private struct LedgerChatInputGlass: ViewModifier {
-    private static let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+    private static let shape = RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous)
 
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {

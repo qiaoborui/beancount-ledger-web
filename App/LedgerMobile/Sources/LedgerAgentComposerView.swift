@@ -39,12 +39,13 @@ final class LedgerAgentVoiceButton: UIView {
 
 // MARK: - The dock
 
-/// 账本助手's composer, laid out by UIKit. At rest it is one floating row:
-/// the attach button, the field and the solid send circle inside one glass
-/// capsule. With something to send it grows a second row under the field with
-/// the model chip, and the field takes the first row's whole width. The attach
-/// button and the send circle are pinned to the bottom corners in both states,
-/// so they never move and always sit on the dock's last row. What stands over
+/// Pilot's composer, laid out by UIKit. At rest it is one floating row:
+/// the attach button, the field and the microphone inside one glass capsule.
+/// In use it grows a second row under the field with the model chip, and the
+/// field takes the first row's whole width. The attach button is pinned to the
+/// bottom leading corner. The bottom trailing corner is the microphone's until
+/// there is something to send; then the solid send circle takes it and the
+/// microphone stands beside it. What stands over
 /// the dock (hints, the edit banner, attachment chips) stays outside it.
 ///
 /// The view knows nothing of the keyboard: its owner pins it to the keyboard
@@ -88,16 +89,18 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
     private var lastExpanded: Bool?
     private var lastSendRest: Bool?
     private var lastSendRunning: Bool?
+    private var lastSendShown: Bool?
+    private var lastTrailing: CGFloat?
+    private var voiceTrailing: NSLayoutConstraint!
     private var applying = false
 
-    private var bodyFont: UIFont { LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: 15), style: .body) }
+    private var bodyFont: UIFont { LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: LedgerType.body), style: .body) }
+    private static let fieldInset: CGFloat = 10
     private var cornerRadius: CGFloat { Self.dockHeight / 2 }
-    /// One line of the field: the line and 11pt above and below it, as
-    /// SwiftUI's field was. The dock's 52pt is the rounder figure its corner
-    /// is drawn from.
+    /// One line of the field: the line and the inset above and below it.
     private var oneLine: CGFloat {
         let scale = traitCollection.displayScale > 0 ? traitCollection.displayScale : 3
-        return ceil((bodyFont.lineHeight + 22) * scale) / scale
+        return ceil((bodyFont.lineHeight + Self.fieldInset * 2) * scale) / scale
     }
 
     init(model: LedgerAgentChatModel) {
@@ -168,7 +171,7 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
             dockContent.bottomAnchor.constraint(equalTo: glassHost.bottomAnchor, constant: -5),
         ])
 
-        // First row: the field, the suggestion's edit button, the microphone.
+        // First row: the field and the suggestion's edit button.
         fieldRow.axis = .horizontal
         fieldRow.alignment = .bottom
         fieldRow.spacing = 4
@@ -180,17 +183,19 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         buildButtons()
         fieldRow.addArrangedSubview(textView)
         fieldRow.addArrangedSubview(ghostButton)
-        fieldRow.addArrangedSubview(voiceButton)
         dockContent.addArrangedSubview(fieldRow)
         dockContent.addArrangedSubview(secondRowHost)
         secondRowHost.isHidden = true
 
         // The corner buttons float over the rows, on the dock's last one.
-        for button in [attachButton, sendButton] {
+        for button in [attachButton, voiceButton, sendButton] as [UIView] {
             button.translatesAutoresizingMaskIntoConstraints = false
             glassHost.addSubview(button)
         }
+        voiceTrailing = voiceButton.trailingAnchor.constraint(equalTo: glassHost.trailingAnchor, constant: -5)
         NSLayoutConstraint.activate([
+            voiceTrailing,
+            voiceButton.bottomAnchor.constraint(equalTo: glassHost.bottomAnchor, constant: -5),
             attachButton.leadingAnchor.constraint(equalTo: glassHost.leadingAnchor, constant: 5),
             attachButton.bottomAnchor.constraint(equalTo: glassHost.bottomAnchor, constant: -5),
             attachButton.widthAnchor.constraint(equalToConstant: 40),
@@ -234,7 +239,7 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         textView.font = bodyFont
         textView.adjustsFontForContentSizeCategory = true
         textView.textColor = .label
-        textView.textContainerInset = UIEdgeInsets(top: 11, left: 0, bottom: 11, right: 0)
+        textView.textContainerInset = UIEdgeInsets(top: Self.fieldInset, left: 0, bottom: Self.fieldInset, right: 0)
         textView.textContainer.lineFragmentPadding = 0
         textView.isScrollEnabled = false
         textView.returnKeyType = .send
@@ -257,7 +262,7 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         NSLayoutConstraint.activate([
             hintLabel.leadingAnchor.constraint(equalTo: textView.frameLayoutGuide.leadingAnchor),
             hintLabel.trailingAnchor.constraint(lessThanOrEqualTo: textView.frameLayoutGuide.trailingAnchor),
-            hintLabel.topAnchor.constraint(equalTo: textView.topAnchor, constant: 11),
+            hintLabel.topAnchor.constraint(equalTo: textView.topAnchor, constant: Self.fieldInset),
         ])
 
         // At rest the field answers a tap by taking the focus and a hold by
@@ -326,14 +331,14 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         // until it is confirmed, and holding records only while the finger is
         // down. Recording starts on touch-down either way, so no first word
         // is lost to the decision.
-        voiceIcon.image = UIImage(systemName: "mic", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .medium))
-        voiceIcon.tintColor = .secondaryLabel
+        voiceIcon.image = UIImage(systemName: "mic", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .regular))
+        voiceIcon.tintColor = .label
         voiceIcon.translatesAutoresizingMaskIntoConstraints = false
         voiceButton.addSubview(voiceIcon)
         NSLayoutConstraint.activate([
             voiceIcon.centerXAnchor.constraint(equalTo: voiceButton.centerXAnchor),
             voiceIcon.centerYAnchor.constraint(equalTo: voiceButton.centerYAnchor),
-            voiceButton.widthAnchor.constraint(equalToConstant: 36),
+            voiceButton.widthAnchor.constraint(equalToConstant: 40),
             voiceButton.heightAnchor.constraint(equalToConstant: 40),
         ])
         let press = UILongPressGestureRecognizer(target: self, action: #selector(voicePressed(_:)))
@@ -386,6 +391,7 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         let scale: CGFloat = pressed ? 0.92 : (rest ? 0.92 : 1)
         UIView.animate(withDuration: 0.22, delay: 0, usingSpringWithDamping: 0.65, initialSpringVelocity: 0,
                        options: [.allowUserInteraction, .beginFromCurrentState]) {
+            guard self.model.showsSend else { return }
             self.sendButton.transform = CGAffineTransform(scaleX: scale, y: scale)
         }
     }
@@ -469,6 +475,7 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         sendButton.isEnabled = running || model.canSend
         sendButton.accessibilityLabel = running ? String(localized: "停止") : String(localized: "发送")
         updateSend(running: running, resting: model.sendIsResting)
+        showSend(model.showsSend)
 
         let hasNotices = LedgerAgentComposerNoticesView.hasContent(model)
         noticesHost.apply()
@@ -487,6 +494,7 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         pillHost.isHidden = !(model.voiceMode == .hold && model.voice.phase == .recording)
 
         setExpanded(model.composerExpanded)
+        setTrailingRoom()
     }
 
     private func updateSend(running: Bool, resting: Bool) {
@@ -522,6 +530,57 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         }
     }
 
+    /// What the corner's buttons take of the dock's last row.
+    private var trailingRoom: CGFloat {
+        let send = model.showsSend, voice = !voiceButton.isHidden
+        return Self.reserve * CGFloat((send ? 1 : 0) + (voice ? 1 : 0))
+    }
+
+    private func setTrailingRoom() {
+        let room = trailingRoom
+        guard lastTrailing != room else { return }
+        lastTrailing = room
+        secondRowHost.trailingRoom = room
+        if lastExpanded != true {
+            fieldRow.directionalLayoutMargins.trailing = room
+        }
+    }
+
+    /// The send circle grows out of the corner as the microphone steps aside
+    /// for it, and gives the corner back when there is nothing to send.
+    private func showSend(_ shown: Bool) {
+        guard lastSendShown != shown else { return }
+        let first = lastSendShown == nil
+        lastSendShown = shown
+        voiceTrailing.constant = shown ? -(5 + Self.reserve) : -5
+        if shown {
+            sendButton.isHidden = false
+            if !first {
+                UIView.performWithoutAnimation {
+                    sendButton.alpha = 0
+                    sendButton.transform = CGAffineTransform(scaleX: 0.6, y: 0.6)
+                }
+            }
+        }
+        let resting: CGFloat = model.sendIsResting ? 0.92 : 1
+        let change = {
+            self.sendButton.alpha = shown ? 1 : 0
+            let scale = shown ? resting : 0.6
+            self.sendButton.transform = CGAffineTransform(scaleX: scale, y: scale)
+            self.dock.layoutIfNeeded()
+        }
+        let done = { (_: Bool) in
+            if self.lastSendShown == false { self.sendButton.isHidden = true }
+        }
+        if first || UIAccessibility.isReduceMotionEnabled || window == nil {
+            change()
+            done(true)
+        } else {
+            UIView.animate(withDuration: 0.25, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0,
+                           options: [.allowUserInteraction, .beginFromCurrentState], animations: change, completion: done)
+        }
+    }
+
     /// One row at rest, two once the dock is in use. The second row opens
     /// upward from the dock's bottom edge in the keyboard's spring: focus opens
     /// it as the keyboard comes up, and two springs at once read as a stutter.
@@ -531,7 +590,7 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         lastExpanded = expanded
         let change = {
             self.fieldRow.directionalLayoutMargins = NSDirectionalEdgeInsets(
-                top: 0, leading: expanded ? 9 : Self.reserve, bottom: 0, trailing: expanded ? 0 : Self.reserve)
+                top: 0, leading: expanded ? 9 : Self.reserve, bottom: 0, trailing: expanded ? 9 : self.trailingRoom)
             self.secondRowHost.isHidden = !expanded
             self.secondRowHost.alpha = expanded ? 1 : 0
             self.layoutHost?.layoutIfNeeded()
@@ -552,7 +611,7 @@ final class LedgerAgentComposerView: UIView, UITextViewDelegate {
         let fitted = textView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         let line = bodyFont.lineHeight
         let minimum = oneLine
-        let maximum = ceil(line * 5) + 22
+        let maximum = ceil(line * 5) + Self.fieldInset * 2
         let height = min(max(fitted, minimum), maximum)
         textView.isScrollEnabled = fitted > maximum + 0.5
         if abs(textHeight.constant - height) > 0.5 {

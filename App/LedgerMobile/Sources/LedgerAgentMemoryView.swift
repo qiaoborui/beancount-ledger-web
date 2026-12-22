@@ -9,7 +9,7 @@ import UIKit
 /// this page is where the user corrects, reorganises or clears them.
 ///
 /// The page is UIKit (`LedgerAgentMemoryController`) under SwiftUI's bar and
-/// stack: it is pushed from 助手设置 and from the history drawer, which draws
+/// stack: it is pushed from Pilot 设置 and from the history drawer, which draws
 /// the app's own bar over it (`ledgerSubpageChrome`).
 struct LedgerAgentMemoryView: View {
     @EnvironmentObject private var session: LedgerSession
@@ -68,8 +68,8 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
     private let banner = LedgerUIStatusBanner()
     // 使用记忆
     private let switchTile = LedgerUIRowTile("brain", onWell: true)
-    private let switchDetail = LedgerUI.label(font: LedgerUI.font(12), color: .ledgerThemed(.meta))
-    private let switchNote = LedgerUI.label(font: LedgerUI.font(12.5), color: .ledgerThemed(.meta))
+    private let switchDetail = LedgerUI.label(font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+    private let switchNote = LedgerUI.label(font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
     private var usesMemory: UISwitch!
     // 总览
     private let index = LedgerUIPressable()
@@ -80,17 +80,17 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
     // 记忆文件
     private let topicsLabel = LedgerUISectionLabel(String(localized: "记忆文件"))
     private let search = LedgerUISearchField(placeholder: String(localized: "搜索记忆文件"), identifier: "ledger-agent-memory-query")
-    private let topicsEmpty = LedgerUI.label(String(localized: "助手先看每个文件开头的说明，和问题有关才读全文。还没有的话，和助手聊聊「我的信用卡几号还款」，它会自己建。"),
-                                             font: LedgerUI.font(13), color: .ledgerThemed(.meta), lineSpacing: 3)
-    private let noMatch = LedgerUI.label(String(localized: "没有找到相关的记忆文件"), font: LedgerUI.font(14), color: .ledgerThemed(.meta))
+    private let topicsEmpty = LedgerUI.label(String(localized: "Pilot 先看每个文件开头的说明，和问题有关才读全文。还没有的话，和 Pilot 聊聊「我的信用卡几号还款」，它会自己建。"),
+                                             font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lineSpacing: 3)
+    private let noMatch = LedgerUI.label(String(localized: "没有找到相关的记忆文件"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
     private let topics = UIStackView()
     private var topicsShape: [String]?
-    private let topicsNote = LedgerUI.label(String(localized: "助手先看每个文件开头的说明，和问题有关才读全文，所以记忆多了也不会每次都占上下文。"),
-                                            font: LedgerUI.font(12), color: .ledgerThemed(.meta), lineSpacing: 2)
+    private let topicsNote = LedgerUI.label(String(localized: "Pilot 先看每个文件开头的说明，和问题有关才读全文，所以记忆多了也不会每次都占上下文。"),
+                                            font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lineSpacing: 2)
     // 云端
     private let cloud = UIView()
-    private let cloudStatus = LedgerUI.label(font: LedgerUI.font(12), color: .ledgerThemed(.meta))
-    private let cloudError = LedgerUI.label(font: LedgerUI.font(12), color: .ledgerThemed(.expense))
+    private let cloudStatus = LedgerUI.label(font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+    private let cloudError = LedgerUI.label(font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.expense))
     private var syncButton: UIButton!
     private let syncSpinner = UIActivityIndicatorView(style: .medium)
     private var clear: UIButton!
@@ -138,14 +138,14 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         add(cloudSection())
         clear = UIButton(type: .system)
         clear.setAttributedTitle(NSAttributedString(string: String(localized: "清空记忆"), attributes: [
-            .font: LedgerUI.font(15, .medium), .foregroundColor: UIColor.ledgerThemed(.expense),
+            .font: LedgerUI.font(LedgerType.body, .medium), .foregroundColor: UIColor.ledgerThemed(.expense),
         ]), for: .normal)
         clear.accessibilityIdentifier = "ledger-agent-memory-clear"
         clear.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         clear.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             confirm(String(localized: "清空记忆？"),
-                    message: String(localized: "助手会忘掉记下的所有偏好和习惯，之后再从对话里重新学。同步后其他设备和云端也会清空。"),
+                    message: String(localized: "Pilot 会忘掉记下的所有偏好和习惯，之后再从对话里重新学。同步后其他设备和云端也会清空。"),
                     action: String(localized: "清空"), from: clear) { [weak self] in self?.clearAll() }
         }, for: .touchUpInside)
         add(LedgerUI.padded(clear, UIEdgeInsets(top: 20, left: 0, bottom: 0, right: 0)))
@@ -178,7 +178,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         usesMemory = LedgerUI.toggle(settings.usesMemory, identifier: "ledger-agent-uses-memory", label: String(localized: "使用记忆")) {
             settings.setUsesMemory($0)
         }
-        let title = LedgerUI.label(String(localized: "使用记忆"), font: LedgerUI.font(15, .medium), color: .ledgerThemed(.ink))
+        let title = LedgerUI.label(String(localized: "使用记忆"), font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink))
         let text = LedgerUI.stack([title, switchDetail], spacing: 2)
         text.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
         let head = LedgerUI.stack([switchTile, text, usesMemory], axis: .horizontal, spacing: 12, alignment: .center)
@@ -194,7 +194,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
     /// how much of its room is used.
     private func indexSection() -> UIView {
         let label = LedgerUISectionLabel(String(localized: "总览"), aside: String(localized: "每次对话都会带上"))
-        let name = LedgerUI.label(LedgerAgentMemoryLayout.indexName, font: LedgerUI.mono(13, .medium), color: .ledgerThemed(.ink), lines: 1)
+        let name = LedgerUI.label(LedgerAgentMemoryLayout.indexName, font: LedgerUI.mono(LedgerType.note, .medium), color: .ledgerThemed(.ink), lines: 1)
         indexDate.numberOfLines = 1
         let head = LedgerUI.stack([name, LedgerUI.spacer(), indexDate, LedgerUI.chevron()], axis: .horizontal, spacing: 8, alignment: .center)
         indexPreview.numberOfLines = 4
@@ -207,8 +207,8 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         index.hold(stack, insets: UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14))
         index.accessibilityIdentifier = "ledger-agent-memory-index"
         index.onTap = { [weak self] in self?.open(LedgerAgentMemoryLayout.indexName) }
-        let note = LedgerUI.label(String(localized: "只放每次都用得上的规则；超过约 3 KB 时助手会把成块的细节挪进下面的记忆文件。"),
-                                  font: LedgerUI.font(12), color: .ledgerThemed(.meta), lineSpacing: 2)
+        let note = LedgerUI.label(String(localized: "只放每次都用得上的规则；超过约 3 KB 时 Pilot 会把成块的细节挪进下面的记忆文件。"),
+                                  font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lineSpacing: 2)
         let section = UIStackView(arrangedSubviews: [label, index, LedgerUI.padded(note, UIEdgeInsets(top: 0, left: 2, bottom: 0, right: 2))])
         section.axis = .vertical
         section.setCustomSpacing(6, after: label)
@@ -261,11 +261,11 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
 
     private func cloudSection() -> UIView {
         let label = LedgerUISectionLabel(String(localized: "云端"))
-        let title = LedgerUI.label(String(localized: "上次同步"), font: LedgerUI.font(15, .medium), color: .ledgerThemed(.ink))
+        let title = LedgerUI.label(String(localized: "上次同步"), font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink))
         let text = LedgerUI.stack([title, cloudStatus], spacing: 2)
         text.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
         let memorySync = self.memorySync
-        syncButton = LedgerUI.capsule(String(localized: "立即同步"), font: LedgerUI.font(13, .medium), color: .ledgerThemed(.ink),
+        syncButton = LedgerUI.capsule(String(localized: "立即同步"), font: LedgerUI.font(LedgerType.note, .medium), color: .ledgerThemed(.ink),
                                       fill: .ledgerThemed(.page), height: 36, horizontal: 14) {
             Task { await memorySync.syncNow() }
         }
@@ -283,7 +283,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         let head = LedgerUI.stack([LedgerUIRowTile("arrow.triangle.2.circlepath", size: 34, onWell: true), text, syncButton],
                                   axis: .horizontal, spacing: 12, alignment: .center)
         let note = LedgerUI.label(String(localized: "记忆同步到账本仓库的 agent-memory 分支，其它设备读同一份，也会把学到的写回来。两边同时改了同一个文件时按行合并。"),
-                                  font: LedgerUI.font(12), color: .ledgerThemed(.meta), lineSpacing: 2)
+                                  font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lineSpacing: 2)
         let card = LedgerUIWell(radius: 16)
         let stack = LedgerUI.stack([head, cloudError, note], spacing: 10)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -317,15 +317,15 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         if let date = updated[path] { meta.append(LedgerAgentArtifactAge.text(date)) }
         let name = NSMutableAttributedString()
         if let folder {
-            name.append(NSAttributedString(string: folder + "/", attributes: [.font: LedgerUI.mono(12.5), .foregroundColor: UIColor.ledgerThemed(.meta)]))
+            name.append(NSAttributedString(string: folder + "/", attributes: [.font: LedgerUI.mono(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.meta)]))
         }
-        name.append(NSAttributedString(string: file, attributes: [.font: LedgerUI.mono(13, .medium), .foregroundColor: UIColor.ledgerThemed(.ink)]))
+        name.append(NSAttributedString(string: file, attributes: [.font: LedgerUI.mono(LedgerType.note, .medium), .foregroundColor: UIColor.ledgerThemed(.ink)]))
         let nameLabel = UILabel()
         nameLabel.attributedText = name
         nameLabel.lineBreakMode = .byTruncatingTail
-        let detailLabel = LedgerUI.label(detail, font: LedgerUI.font(12.5), color: .ledgerThemed(.secondary), lines: 2)
+        let detailLabel = LedgerUI.label(detail, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary), lines: 2)
         detailLabel.isHidden = detail.isEmpty
-        let metaLabel = LedgerUI.label(meta.joined(separator: " · "), font: LedgerUI.font(11.5), color: .ledgerThemed(.meta), lines: 1)
+        let metaLabel = LedgerUI.label(meta.joined(separator: " · "), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lines: 1)
         let text = LedgerUI.stack([nameLabel, detailLabel, metaLabel], spacing: 3)
         text.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
         let chevron = LedgerUI.chevron()
@@ -355,7 +355,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
 
     // MARK: Request
 
-    /// 告诉助手要改什么: the request goes to a new conversation, where the
+    /// 告诉 Pilot 要改什么: the request goes to a new conversation, where the
     /// assistant changes the files with its memory tools.
     private func buildBar() {
         let material = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
@@ -372,8 +372,8 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         request.returnKeyType = .send
         request.delegate = self
         request.accessibilityIdentifier = "ledger-agent-memory-request"
-        request.accessibilityLabel = String(localized: "告诉助手要更改或删除什么")
-        requestPlaceholder.text = String(localized: "告诉助手要更改或删除什么")
+        request.accessibilityLabel = String(localized: "告诉 Pilot 要更改或删除什么")
+        requestPlaceholder.text = String(localized: "告诉 Pilot 要更改或删除什么")
         requestPlaceholder.font = .preferredFont(forTextStyle: .body)
         requestPlaceholder.textColor = .placeholderText
         requestPlaceholder.isAccessibilityElement = false
@@ -478,27 +478,27 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         if usesMemory.isOn != settings.usesMemory { usesMemory.setOn(settings.usesMemory, animated: true) }
         LedgerUI.set(switchDetail, files.isEmpty ? String(localized: "还没有记下任何东西")
             : String(localized: "\(files.count) 个文件 · 共 \(LedgerAgentBytes.text(total))"),
-            font: LedgerUI.font(12), color: .ledgerThemed(.meta))
-        LedgerUI.set(switchNote, settings.usesMemory ? String(localized: "助手会在对话里自己记下偏好和习惯，下次直接照做。")
-            : String(localized: "关掉后助手不读也不更新记忆，下面的内容仍然保留。"),
-            font: LedgerUI.font(12.5), color: .ledgerThemed(.meta), lineSpacing: 2)
+            font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        LedgerUI.set(switchNote, settings.usesMemory ? String(localized: "Pilot 会在对话里自己记下偏好和习惯，下次直接照做。")
+            : String(localized: "关掉后 Pilot 不读也不更新记忆，下面的内容仍然保留。"),
+            font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lineSpacing: 2)
 
         let name = LedgerAgentMemoryLayout.indexName
         let preview = Self.preview(of: files[name] ?? "")
         indexDate.isHidden = updated[name] == nil
-        LedgerUI.set(indexDate, updated[name].map { LedgerAgentArtifactAge.text($0) } ?? "", font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+        LedgerUI.set(indexDate, updated[name].map { LedgerAgentArtifactAge.text($0) } ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         if preview.isEmpty {
             indexPreview.isHidden = !loaded
-            LedgerUI.set(indexPreview, String(localized: "还没有记忆。和助手说「记住……」，或者点进来直接写。"),
-                         font: LedgerUI.font(13), color: .ledgerThemed(.meta))
+            LedgerUI.set(indexPreview, String(localized: "还没有记忆。和 Pilot 说「记住……」，或者点进来直接写。"),
+                         font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         } else {
             indexPreview.isHidden = false
-            LedgerUI.set(indexPreview, preview, font: LedgerUI.font(13), color: .ledgerThemed(.secondary), lineSpacing: 3)
+            LedgerUI.set(indexPreview, preview, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary), lineSpacing: 3)
         }
         let indexSize = files[name]?.utf8.count ?? 0
         indexGauge.fraction = Double(indexSize) / Double(LedgerAgentMemoryLayout.maxIndexBytes)
         LedgerUI.set(indexBytes, "\(LedgerAgentBytes.text(indexSize)) / \(LedgerAgentBytes.text(LedgerAgentMemoryLayout.maxIndexBytes))",
-                     font: LedgerUI.font(11.5), color: .ledgerThemed(.meta))
+                     font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         index.accessibilityLabel = name + "，" + (preview.isEmpty ? "" : preview)
 
         let names = topicNames
@@ -520,17 +520,17 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
 
         cloud.isHidden = !memorySync.available
         if memorySync.running {
-            LedgerUI.set(cloudStatus, String(localized: "正在同步…"), font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+            LedgerUI.set(cloudStatus, String(localized: "正在同步…"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
             syncSpinner.startAnimating()
         } else {
             LedgerUI.set(cloudStatus, memorySync.lastSynced.map { $0.formatted(.relative(presentation: .named)) } ?? String(localized: "还没有"),
-                         font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+                         font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
             syncSpinner.stopAnimating()
         }
         syncButton.isEnabled = !memorySync.running
         syncButton.titleLabel?.alpha = memorySync.running ? 0 : 1
         cloudError.isHidden = memorySync.error == nil
-        LedgerUI.set(cloudError, memorySync.error ?? "", font: LedgerUI.font(12), color: .ledgerThemed(.expense))
+        LedgerUI.set(cloudError, memorySync.error ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.expense))
         clear.superview?.isHidden = files.isEmpty
     }
 
@@ -602,7 +602,7 @@ struct LedgerAgentMemoryFileView: View {
             .terminalNativeChrome()
             .ledgerSubpageChrome(isIndex ? String(localized: "总览") : path, actions: AnyView(
                 Button { editor.save(editor.text) } label: {
-                    Text("保存").font(.system(size: 16, weight: .semibold))
+                    Text("保存").font(.system(size: LedgerType.body, weight: .semibold))
                         .padding(.horizontal, 10)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
@@ -691,7 +691,7 @@ private final class LedgerAgentMemoryFileController: LedgerUIColumnController, U
     private let gauge = LedgerUIGauge()
     private let textView = UITextView()
     private let placeholder = UILabel()
-    private let note = LedgerUI.label(font: LedgerUI.font(12.5), color: .ledgerThemed(.meta), lineSpacing: 2)
+    private let note = LedgerUI.label(font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lineSpacing: 2)
     private var delete: UIButton!
     private var shownRevision = -1
 
@@ -706,13 +706,13 @@ private final class LedgerAgentMemoryFileController: LedgerUIColumnController, U
         banner.onClose = { [weak self] in self?.editor.error = nil }
         add(banner)
         column.setCustomSpacing(12, after: banner)
-        let path = LedgerUI.label(editor.path, font: LedgerUI.mono(12.5), color: .ledgerThemed(.meta), lines: 1)
+        let path = LedgerUI.label(editor.path, font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(.meta), lines: 1)
         bytes.setContentHuggingPriority(.required, for: .horizontal)
         add(LedgerUI.stack([path, LedgerUI.spacer(), bytes], axis: .horizontal, spacing: 8, alignment: .firstBaseline))
         add(gauge, gap: 8)
 
         let well = LedgerUIWell(radius: 16)
-        textView.font = LedgerUI.mono(13)
+        textView.font = LedgerUI.mono(LedgerType.note)
         textView.textColor = .ledgerThemed(.ink)
         textView.backgroundColor = .clear
         textView.isScrollEnabled = false
@@ -722,7 +722,7 @@ private final class LedgerAgentMemoryFileController: LedgerUIColumnController, U
         textView.delegate = self
         textView.accessibilityIdentifier = "ledger-agent-memory-editor"
         placeholder.numberOfLines = 0
-        placeholder.font = LedgerUI.mono(13)
+        placeholder.font = LedgerUI.mono(LedgerType.note)
         placeholder.textColor = .ledgerThemed(.edge)
         placeholder.text = editor.isIndex ? String(localized: "## 偏好\n- 说「这个月」指自然月\n- 美团外卖记 Expenses:Food:Delivery") : String(localized: "- 一条一行")
         placeholder.isAccessibilityElement = false
@@ -744,9 +744,9 @@ private final class LedgerAgentMemoryFileController: LedgerUIColumnController, U
 
         let tip = LedgerUIWell(radius: 14)
         let bulb = LedgerUI.symbol("lightbulb", size: 13, color: .ledgerThemed(.meta))
-        LedgerUI.set(note, editor.isIndex ? String(localized: "一条一行，写成助手下次可以直接照做的话。不要写密码、验证码或卡号。")
-            : String(localized: "开头 --- 之间的 description 是助手决定要不要读这个文件的依据。"),
-            font: LedgerUI.font(12.5), color: .ledgerThemed(.meta), lineSpacing: 2)
+        LedgerUI.set(note, editor.isIndex ? String(localized: "一条一行，写成 Pilot 下次可以直接照做的话。不要写密码、验证码或卡号。")
+            : String(localized: "开头 --- 之间的 description 是 Pilot 决定要不要读这个文件的依据。"),
+            font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lineSpacing: 2)
         let row = LedgerUI.stack([bulb, note], axis: .horizontal, spacing: 10, alignment: .firstBaseline)
         row.translatesAutoresizingMaskIntoConstraints = false
         tip.addSubview(row)
@@ -761,7 +761,7 @@ private final class LedgerAgentMemoryFileController: LedgerUIColumnController, U
         delete = UIButton(type: .system)
         delete.setAttributedTitle(NSAttributedString(
             string: editor.isIndex ? String(localized: "清空总览") : String(localized: "删除这个文件"),
-            attributes: [.font: LedgerUI.font(15, .medium), .foregroundColor: UIColor.ledgerThemed(.expense)]), for: .normal)
+            attributes: [.font: LedgerUI.font(LedgerType.body, .medium), .foregroundColor: UIColor.ledgerThemed(.expense)]), for: .normal)
         delete.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         delete.addAction(UIAction { [weak self] _ in
             guard let self else { return }
@@ -788,7 +788,7 @@ private final class LedgerAgentMemoryFileController: LedgerUIColumnController, U
         }
         placeholder.isHidden = !(editor.text.isEmpty && editor.loaded)
         let count = editor.text.utf8.count
-        LedgerUI.set(bytes, "\(LedgerAgentBytes.text(count)) / \(LedgerAgentBytes.text(editor.limit))", font: LedgerUI.font(12),
+        LedgerUI.set(bytes, "\(LedgerAgentBytes.text(count)) / \(LedgerAgentBytes.text(editor.limit))", font: LedgerUI.font(LedgerType.note),
                      color: count > editor.limit ? .ledgerThemed(.expense) : .ledgerThemed(.meta))
         gauge.fraction = Double(count) / Double(editor.limit)
         banner.show(editor.error)
@@ -867,8 +867,8 @@ private final class LedgerAgentMemoryNewFileController: LedgerUIListController {
 
     override func viewDidLoad() {
         path.attributedPlaceholder = NSAttributedString(string: String(localized: "merchants 或 accounts/credit-cards"),
-                                                        attributes: [.font: LedgerUI.mono(13), .foregroundColor: UIColor.placeholderText])
-        path.font = LedgerUI.mono(13)
+                                                        attributes: [.font: LedgerUI.mono(LedgerType.note), .foregroundColor: UIColor.placeholderText])
+        path.font = LedgerUI.mono(LedgerType.note)
         path.autocapitalizationType = .none
         path.autocorrectionType = .no
         path.spellCheckingType = .no
@@ -956,7 +956,7 @@ final class LedgerUISearchField: UIView {
         layer.cornerRadius = 20
         let glass = LedgerUI.symbol("magnifyingglass", size: 14, color: .ledgerThemed(.meta))
         field.placeholder = placeholder
-        field.font = LedgerUI.font(15)
+        field.font = LedgerUI.font(LedgerType.body)
         field.returnKeyType = .search
         field.autocapitalizationType = .none
         field.autocorrectionType = .no

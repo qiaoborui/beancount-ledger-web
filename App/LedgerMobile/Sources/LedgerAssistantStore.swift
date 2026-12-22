@@ -93,7 +93,7 @@ struct LedgerAssistantEntitlementCache {
     }
 }
 
-/// What the user owns of the 助手, with StoreKit 2: the 买断, the subscriptions,
+/// What the user owns of the Pilot, with StoreKit 2: the 买断, the subscriptions,
 /// and the `LedgerAssistantAccess` every gate reads. It knows the products,
 /// buys and restores them, and keeps the JWS of the current subscription
 /// transaction, which `LedgerBuiltinModel` sends to the relay so the relay can

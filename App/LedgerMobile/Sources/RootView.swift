@@ -101,7 +101,7 @@ struct RootView: View {
                 } else if liftsPrivacyCover, !coverVisible {
                     // The privacy cover hands over in the frame it goes to a
                     // settled launch cover showing the same brand, which
-                    // lands 豆豆 on 账本助手's greeting the way a cold launch
+                    // lands 豆豆 on Pilot's greeting the way a cold launch
                     // does, or leaves as the cover did.
                     LedgerLaunchView(settled: true,
                                      contentReady: session.phase != .checking,
@@ -312,7 +312,7 @@ struct RootView: View {
     /// cover, toolbar and populated list through one cross-fade, which is why
     /// the local path had animation switched off and cut in with nothing at all.
     /// The first page after the cover has 豆豆's greeting: the welcome
-    /// before any ledger, or a local ledger opening on 账本助手, which the
+    /// before any ledger, or a local ledger opening on Pilot, which the
     /// tab view picks from 启动时打开 only once it appears, after the cover
     /// has to decide how to leave.
     private var launchLandsOnGreeting: Bool {
@@ -364,7 +364,7 @@ struct ServerConfigurationView: View {
                         LedgerBrandMark(size: 52)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("你的个人账本").font(.title2.weight(.semibold))
-                            Text("连接服务器，随时查看与整理收支。").font(.subheadline).foregroundStyle(.secondary)
+                            Text("连接服务器，随时查看与整理收支。").font(.body).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 12)
@@ -425,11 +425,11 @@ private struct LoginView: View {
                         .foregroundStyle(BalancedPalette.meta)
                         .padding(.bottom, 20)
                     Text(ledgerTitle)
-                        .balancedFont(size: 19, weight: .medium)
+                        .balancedFont(size: LedgerType.title, weight: .medium)
                         .foregroundStyle(BalancedPalette.ink)
                         .padding(.bottom, 6)
                     Text(authenticated ? "验证身份后即可继续查看。账本内容在此之前不会出现在屏幕上。" : "使用账本密码或已启用的解锁方式登录。")
-                        .balancedFont(size: 13.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 260)
@@ -438,7 +438,7 @@ private struct LoginView: View {
 
                 if session.isAuthenticationBusy {
                     ProgressView("正在安全恢复账本")
-                        .balancedFont(size: 13)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .padding(.bottom, 12)
                 }
@@ -467,9 +467,9 @@ private struct LoginView: View {
                     if !session.isLocal {
                         if showingPasswordField || !(session.canUseBiometricUnlock || session.passkeyAvailable) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("账本密码").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                                Text("账本密码").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 SecureField("输入密码", text: $session.password)
-                                    .balancedFont(size: 15)
+                                    .balancedFont(size: LedgerType.body)
                                     .textContentType(.password)
                                     .submitLabel(.go)
                                     .focused($passwordFocused)
@@ -530,7 +530,7 @@ private struct MainTabView: View {
         )
     }
 
-    /// 账本助手 is the first tab where it can run (a local ledger); the tab
+    /// Pilot is the first tab where it can run (a local ledger); the tab
     /// bar is then the app's own icon bar.
     private var agentIsTab: Bool { session.agentIsTab }
 
@@ -575,7 +575,7 @@ private struct MainTabView: View {
                 if let url = item.url {
                     session.openWidgetURL(url)
                 } else if item == .newConversation {
-                    // The row has selected 账本助手; its page shows the new one.
+                    // The row has selected Pilot; its page shows the new one.
                     LedgerAgentSessions.shared.startNew()
                 }
             })
@@ -608,7 +608,7 @@ private struct MainTabView: View {
     }
 
     /// Every request for the assistant (a shortcut, a notification, a link,
-    /// a report's 问账本助手) selects its page: the first tab on a phone, its
+    /// a report's 问 Pilot) selects its page: the first tab on a phone, its
     /// row in the iPad sidebar, its page in 更多 on a remote ledger.
     private func routeAgent() {
         guard session.agentPresented else { return }
@@ -616,11 +616,11 @@ private struct MainTabView: View {
         session.primaryDestinationID = LedgerDestination.agent.rawValue
     }
 
-    /// Where the assistant is a tab, a link to it (问助手 on a widget, a
+    /// Where the assistant is a tab, a link to it (问 Pilot on a widget, a
     /// Control Center button, a notification) selects that tab the moment
     /// it arrives. The route itself waits for a ready ledger and an active
     /// scene, and a cold launch used to show 概览 until then and slide
-    /// across; now the shell is on 账本助手 from its first frame and the
+    /// across; now the shell is on Pilot from its first frame and the
     /// route only hands over the question or the conversation.
     private func selectAgentForPendingRoute() {
         guard agentIsTab, session.pendingExternalRoute?.route.opensAgent == true,
@@ -672,7 +672,7 @@ private struct MainTabView: View {
                                                 page: session.primaryDestinationID)
         }
         .onChange(of: session.agentPresented, initial: true) { _, _ in routeAgent() }
-        // AI native: a cold launch lands on 账本助手 from its first frame, the
+        // AI native: a cold launch lands on Pilot from its first frame, the
         // way a chat app opens on its chat, unless 启动时打开 says 账本.
         // Synchronous, so the launch cover lifts onto the chosen page rather
         // than onto 概览 switching to it.

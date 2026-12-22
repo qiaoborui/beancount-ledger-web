@@ -618,6 +618,16 @@ struct LedgerAgentAsk: Codable, Equatable, Sendable {
     let question: String
     let options: [String]
     var multiple: Bool? = nil
+    /// How the options show when they are what Pilot can do rather than
+    /// answers to a question: one tile each, in the options' order. Only the
+    /// app's own greeting sets them.
+    var tiles: [Tile]? = nil
+
+    struct Tile: Codable, Equatable, Sendable {
+        let symbol: String
+        let title: String
+        let detail: String
+    }
 
     var allowsMultiple: Bool { multiple == true }
 
@@ -1023,7 +1033,7 @@ enum LedgerAgentError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .notConfigured: String(localized: "请先设置模型与 API Key")
-        case .locked: String(localized: "助手还没有解锁")
+        case .locked: String(localized: "Pilot 还没有解锁")
         case .invalidKey: String(localized: "API Key 无效或已过期")
         case .quotaExceeded: String(localized: "本月的内置模型额度已用完")
         case let .failed(message): message
@@ -1035,7 +1045,7 @@ enum LedgerAgentError: LocalizedError, Equatable {
     var detail: String? {
         switch self {
         case .notConfigured, .interrupted: nil
-        case .locked: String(localized: "买断或订阅后，可以使用助手和自己的 API Key。")
+        case .locked: String(localized: "买断或订阅后，可以使用 Pilot 和自己的 API Key。")
         // The relay's 402 body is JSON; say what to do instead.
         case .quotaExceeded: Self.quotaExceededAdvice
         case let .invalidKey(message), let .failed(message): message
@@ -1574,7 +1584,7 @@ final class LedgerAgentConversation: ObservableObject {
     private(set) var activeAt: Date?
     /// True while the Agent screen shows this conversation.
     var isOnScreen = false
-    /// How a validated change reaches the ledger. Set from 助手设置 before
+    /// How a validated change reaches the ledger. Set from Pilot 设置 before
     /// each turn; conflicts and failed validation still stop for the user.
     var writePolicy = LedgerAgentWritePolicy.tiered
     weak var lifecycle: LedgerAgentLifecycle?
@@ -1682,7 +1692,7 @@ final class LedgerAgentConversation: ObservableObject {
         activeAt = saved.lastActive
         restored = true
         if saved.unwrittenChange {
-            restoredNotice = String(localized: "上次的草稿改动没有写入，重新打开后已放弃。需要的话让助手重新改一次。")
+            restoredNotice = String(localized: "上次的草稿改动没有写入，重新打开后已放弃。需要的话让 Pilot 重新改一次。")
             note = String(localized: "（系统提示：这是重新打开的旧对话，之前草稿里没有写入的改动已经放弃，账本以当前内容为准。）")
         }
     }
@@ -2585,7 +2595,7 @@ final class LedgerAgentConversation: ObservableObject {
                 self.undoing = nil
                 let text: String = switch error as? LedgerAgentEditError {
                 case let .conflict(paths)?:
-                    String(localized: "之后的改动动到了同一处（\(paths.joined(separator: "、"))），没法自动撤销。可以让助手手动改回去。")
+                    String(localized: "之后的改动动到了同一处（\(paths.joined(separator: "、"))），没法自动撤销。可以让 Pilot 手动改回去。")
                 default: error.localizedDescription
                 }
                 self.undoFailure = UndoFailure(message: id, text: text)
@@ -3050,6 +3060,8 @@ enum LedgerAgentReplyText {
         case code(String)
         case chart(LedgerAgentChart)
         case visual(LedgerAgentVisual)
+        /// A `visual-jsx` block: an interactive visual the app runs.
+        case program(LedgerAgentProgramSource)
         /// A chart or visual still being written, with its title once known.
         case drawing(title: String?)
         /// An artifact: a page saved to keep, shown as a card that opens it.
@@ -3144,6 +3156,8 @@ enum LedgerAgentReplyText {
             fences(text, language: language).enumerated().flatMap { index, code in
                 LedgerAgentVisual.drops(json: code).map { "第 \(index + 1) 个 \(language)：\($0)" }
             }
+        } + fences(text, language: "visual-jsx").enumerated().compactMap { index, code in
+            LedgerAgentProgramEngine.problem(in: code).map { "第 \(index + 1) 个 visual-jsx：\($0)" }
         }
     }
 
@@ -3152,6 +3166,7 @@ enum LedgerAgentReplyText {
         func closed(_ language: String, _ code: String) -> Segment {
             if language == "chart", let chart = LedgerAgentChart(json: code) { return .chart(chart) }
             if language == "visual", let visual = LedgerAgentVisual(json: code, logging: true) { return .visual(visual) }
+            if language == "visual-jsx" { return .program(.init(code: code, complete: true)) }
             if language == "artifact", let artifact = LedgerAgentArtifactSpec(json: code, logging: true) { return .artifact(artifact) }
             if language == "artifact-html", let artifact = LedgerAgentArtifactSpec(html: code) { return .artifact(artifact) }
             return .code(code)
@@ -3171,6 +3186,8 @@ enum LedgerAgentReplyText {
                     return [partial.complete ? .code(code) : .drawing(title: partial.title)]
                 }
                 return partial.complete ? [.visual(visual)] : [.visual(visual), .drawing(title: nil)]
+            case (.streaming, "visual-jsx"), (.stopped, "visual-jsx"):
+                return [.program(.init(code: code, complete: false))]
             case (.streaming, "artifact"):
                 // The card appears whole once the fence closes; half a page
                 // is not worth drawing inside a card.
@@ -3444,7 +3461,7 @@ enum LedgerAgentReplyText {
             case let .chart(chart): chart.title
             case let .visual(visual): visual.title
             case let .artifact(artifact): artifact.title
-            case .drawing, .buildingArtifact: nil
+            case .program, .drawing, .buildingArtifact: nil
             }
         }
         .filter { !$0.isEmpty }

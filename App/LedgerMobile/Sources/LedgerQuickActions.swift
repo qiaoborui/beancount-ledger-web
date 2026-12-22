@@ -24,7 +24,7 @@ final class LedgerQuickActionCenter: ObservableObject {
     static let enterDemoType = "com.qiaoborui.ledger.mobile.demo.enter"
     static let exitDemoType = "com.qiaoborui.ledger.mobile.demo.exit"
 
-    /// The launch came from a link to 账本助手 (问助手 on a widget, the icon
+    /// The launch came from a link to Pilot (问 Pilot on a widget, the icon
     /// menu's item). SwiftUI hands the link itself over only after the first
     /// frame, so the shell reads this to open on the assistant rather than
     /// on 概览.
@@ -114,7 +114,7 @@ extension LedgerBackgroundAppDelegate {
 /// offered where `isAvailable` is true.
 struct LedgerCameraPicker: UIViewControllerRepresentable {
     /// Asked once: the check loads the camera stack and took tens of
-    /// milliseconds each time the 账本助手 composer was drawn (its attach menu
+    /// milliseconds each time the Pilot composer was drawn (its attach menu
     /// reads it), and whether the device has a camera does not change.
     static let isAvailable: Bool = UIImagePickerController.isSourceTypeAvailable(.camera)
 

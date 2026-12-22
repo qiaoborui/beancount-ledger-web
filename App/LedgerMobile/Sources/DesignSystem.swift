@@ -13,18 +13,14 @@ enum LedgerSpacing {
     static let xxl: CGFloat = 24
 }
 
-/// Balanced's geometry has four radii total: 3px for controls (`.btn`,
-/// `.seg-inline`, `.searchbar` — the dedicated Balanced components hardcode
-/// this directly), 2px for square indicators (`.toggle`, `.imp .box`), and 0
-/// for everything else. `LedgerRadius` predates that scale and is referenced
-/// broadly by legacy cards/tiles that are "everything else", so it now
-/// resolves to 0 across the board.
+/// The older names of `LedgerRound`'s steps: `sm` and `lg` are cards, `xs`
+/// and `md` what sits inside one.
 enum LedgerRadius {
-    static let xs: CGFloat = 0
-    static let sm: CGFloat = 0
-    static let md: CGFloat = 0
-    static let lg: CGFloat = 0
-    static let pill: CGFloat = 0
+    static let xs = LedgerRound.small
+    static let sm = LedgerRound.card
+    static let md = LedgerRound.small
+    static let lg = LedgerRound.card
+    static let pill = LedgerRound.card
 }
 
 enum LedgerLayout {
@@ -624,7 +620,7 @@ struct SectionHeading: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.system(.subheadline, design: .default, weight: .semibold))
+                .font(.system(.body, design: .default, weight: .semibold))
                 .tracking(-0.15)
                 .foregroundStyle(BalancedPalette.ink)
             Spacer()
@@ -645,7 +641,7 @@ struct AmountLabel: View {
     var prefix = ""
     /// Plex Sans 450 ("Text") — proportional with tabular figures. Balanced
     /// reserves mono for account paths and beancount source only.
-    var font: Font = BalancedWeight.text.font(size: 15, relativeTo: .subheadline)
+    var font: Font = BalancedWeight.text.font(size: LedgerType.body, relativeTo: .subheadline)
     var color: Color = BalancedPalette.ink
     var displayMode: MoneyText.DisplayMode = .adaptive
     var showSign = false
@@ -667,16 +663,16 @@ struct AmountLabel: View {
         if session.amountsVisible {
             switch displayMode {
             case .full:
-                Text(prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showSign: showSign))
+                Text(prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showSign: showSign).replacingOccurrences(of: "-", with: "−"))
                     .fixedSize(horizontal: true, vertical: false)
             case .compact:
-                Text(prefix + MoneyText.formatCompact(minorUnits: minorUnits, currency: currency, showSign: showSign))
+                Text(prefix + MoneyText.formatCompact(minorUnits: minorUnits, currency: currency, showSign: showSign).replacingOccurrences(of: "-", with: "−"))
                     .fixedSize(horizontal: true, vertical: false)
             case .adaptive:
                 ViewThatFits(in: .horizontal) {
-                    Text(prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showSign: showSign))
+                    Text(prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showSign: showSign).replacingOccurrences(of: "-", with: "−"))
                         .fixedSize(horizontal: true, vertical: false)
-                    Text(prefix + MoneyText.formatCompact(minorUnits: minorUnits, currency: currency, showSign: showSign))
+                    Text(prefix + MoneyText.formatCompact(minorUnits: minorUnits, currency: currency, showSign: showSign).replacingOccurrences(of: "-", with: "−"))
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
                 }
@@ -721,10 +717,10 @@ struct StatusBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: LedgerSpacing.sm) {
             Image(systemName: style.systemImage)
-                .font(.system(.subheadline, design: .default))
+                .font(.system(.body, design: .default))
                 .foregroundStyle(style.color)
             Text(message)
-                .font(.system(.caption, design: .default))
+                .font(.system(.footnote, design: .default))
                 .foregroundStyle(BalancedPalette.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let onDismiss {
@@ -924,19 +920,19 @@ struct LedgerAccountPicker: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 8) {
                             Text(choice.label)
-                                .balancedFont(size: 15, weight: .text)
+                                .balancedFont(size: LedgerType.body, weight: .text)
                                 .foregroundStyle(BalancedPalette.ink)
                             if !choice.active {
                                 // `.tag` — a word with a rule under it, not a pill.
                                 Text("已停用")
-                                    .balancedFont(size: 12)
+                                    .balancedFont(size: LedgerType.note)
                                     .foregroundStyle(BalancedPalette.meta)
                                     .padding(.bottom, 2)
                                     .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
                             }
                         }
                         Text(choice.account)
-                            .balancedMono(size: 11.5)
+                            .balancedMono(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.meta)
                             .lineLimit(2)
                     }
@@ -954,7 +950,7 @@ struct LedgerAccountPicker: View {
             .listRowBackground(BalancedPalette.page)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1).padding(.leading, 20) }
+            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5).padding(.leading, 20) }
         }
         .listStyle(.plain)
         .listRowSpacing(0)

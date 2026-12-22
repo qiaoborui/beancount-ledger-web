@@ -21,7 +21,7 @@ struct BeanTransactionImportView: View {
                             .foregroundStyle(BalancedPalette.ink)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(file.name)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.body.weight(.semibold))
                                 .foregroundStyle(BalancedPalette.ink)
                             Text("\(file.data.count) 字节 · UTF-8 编码")
                                 .font(.caption2)
@@ -33,7 +33,7 @@ struct BeanTransactionImportView: View {
 
                 Section {
                     TextEditor(text: $text)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(.system(.footnote, design: .monospaced))
                         .frame(minHeight: 280)
                         .disabled(busy)
 

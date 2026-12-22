@@ -35,9 +35,9 @@ struct BookkeepingPreviewView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark").font(.system(size: 12, weight: .bold))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("完整账本校验通过").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                            Text("完整账本校验通过").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                             Text("本地 Beancount 引擎已验证复式记账平衡与语法规范。")
-                                .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                     }
                     .foregroundStyle(BalancedPalette.income)
@@ -76,18 +76,18 @@ struct BookkeepingPreviewView: View {
                                 .accessibilityIdentifier("bookkeeping-file-diff")
                         } else {
                             HStack {
-                                Text("附件变更").balancedFont(size: 14)
+                                Text("附件变更").balancedFont(size: LedgerType.body)
                                 Spacer()
                                 Text("\(file.before?.count ?? 0) → \(file.after?.count ?? 0) 字节")
-                                    .balancedMono(size: 11.5)
+                                    .balancedMono(size: LedgerType.note)
                                     .foregroundStyle(BalancedPalette.meta)
                             }
                         }
                     } header: {
                         HStack(spacing: 6) {
-                            Text(file.path).balancedMono(size: 11.5, weight: .medium).foregroundStyle(BalancedPalette.meta)
+                            Text(file.path).balancedMono(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
                             if isIncludeOnly {
-                                Text("（入口关联引用）").balancedFont(size: 11).foregroundStyle(BalancedPalette.meta)
+                                Text("（入口关联引用）").balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
                             }
                         }
                         .listRowBackground(BalancedPalette.page)
@@ -136,9 +136,9 @@ struct BookkeepingPreviewView: View {
 
     private func summaryRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(label).balancedFont(size: 15).foregroundStyle(BalancedPalette.secondary)
+            Text(label).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
             Spacer(minLength: 12)
-            Text(value).balancedFont(size: 15).monospacedDigit().foregroundStyle(BalancedPalette.ink)
+            Text(value).balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(BalancedPalette.ink)
         }
         .padding(.vertical, 5)
     }
@@ -220,12 +220,12 @@ private struct DiffCodeBlock: View {
 
         HStack(alignment: .top, spacing: 6) {
             Text(isAdded ? "+" : (isRemoved ? "-" : " "))
-                .balancedMono(size: 11, weight: .medium)
+                .balancedMono(size: LedgerType.tiny, weight: .medium)
                 .foregroundStyle(isAdded ? BalancedPalette.income : (isRemoved ? BalancedPalette.expense : BalancedPalette.meta))
                 .frame(width: 12)
 
             Text(line.count >= 2 ? String(line.dropFirst(2)) : line)
-                .balancedMono(size: 11.5)
+                .balancedMono(size: LedgerType.note)
                 .foregroundStyle(isAdded ? BalancedPalette.income : (isRemoved ? BalancedPalette.expense : BalancedPalette.ink))
         }
         .padding(.vertical, 1)

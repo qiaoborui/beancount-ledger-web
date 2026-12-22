@@ -1,4 +1,4 @@
-// 助手 is the one paid feature: a locked assistant shows a guide to the
+// Pilot is the one paid feature: a locked assistant shows a guide to the
 // purchase page, 更多 always has its entrance, and the page works at the
 // largest text size. A simulator install has no StoreKit configuration, so
 // the products may not load: the page must then say so and offer 重试, not
@@ -62,7 +62,7 @@ test('a locked assistant shows the guide, and it opens the purchase page', async
   // nothing is bought, so the key cannot run a turn.
   await openLocal(device, { env: { ...PURCHASES, LEDGER_TEST_AGENT_KEY: 'ui-test-key' }, args: OFF });
   await createEmptyLedger(screen);
-  await tapTab(screen, '助手');
+  await tapTab(screen, 'Pilot');
 
   // The page's own identifier reaches its controls, so the guide is found by
   // its message and its button by name.
@@ -71,7 +71,7 @@ test('a locked assistant shows the guide, and it opens the purchase page', async
   await expect(screen.getByTestId('ledger-agent-list')).toHaveCount(0);
   await screen.getByRole('button', '查看购买方案').tap();
   await expect(screen.getByTestId('assistant-unlock-page')).toBeVisible({ timeout: 10_000 });
-  await expect(screen.getByText('助手未解锁')).toBeVisible();
+  await expect(screen.getByText('Pilot 未解锁')).toBeVisible();
   await expectWholePage(screen, 'locked');
 
   // Where the store answers nothing, 重试 asks again and the page stays put.
@@ -91,7 +91,7 @@ test('更多 keeps the purchase page in reach, also at the largest text size', a
   const entry = screen.getByTestId('assistant-entry');
   await expect(entry).toBeVisible();
   shot('more');
-  await expect(screen.getByText('BeanPilot 助手').first()).toBeVisible();
+  await expect(screen.getByText('Pilot').first()).toBeVisible();
   await entry.tap();
   await expect(screen.getByTestId('assistant-unlock-page')).toBeVisible({ timeout: 10_000 });
   await expectWholePage(screen, 'large-text');
@@ -102,7 +102,7 @@ test('a lifetime purchase opens the assistant and shows on 更多', async ({ dev
     env: { ...PURCHASES, LEDGER_TEST_AGENT_KEY: 'ui-test-key', LEDGER_TEST_ASSISTANT_ACCESS: 'lifetime' }, args: OFF,
   });
   await createEmptyLedger(screen);
-  await tapTab(screen, '助手');
+  await tapTab(screen, 'Pilot');
   await expect(screen.getByTestId('ledger-agent-list')).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByTestId('ledger-agent-locked-message')).toHaveCount(0);
 
@@ -111,7 +111,7 @@ test('a lifetime purchase opens the assistant and shows on 更多', async ({ dev
   await expect(screen.getByTestId('assistant-entry')).toBeVisible({ timeout: 15_000 });
   await expect(screen.getByText('已买断').first()).toBeVisible();
   await screen.getByTestId('assistant-entry').tap();
-  await expect(screen.getByText('助手和自己的 API Key 已解锁，永久有效。')).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByText('Pilot 和自己的 API Key 已解锁，永久有效。')).toBeVisible({ timeout: 10_000 });
 });
 
 test('nothing but the assistant depends on a purchase', async ({ device, screen }) => {

@@ -152,7 +152,7 @@ struct LedgerOnboardingCompanion: View {
         HStack(spacing: 5) {
             glyph
             Text(caption)
-                .balancedFont(size: 12.5)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.ink)
                 .lineLimit(1)
         }

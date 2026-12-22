@@ -7,13 +7,13 @@ struct TerminalAmount: View {
     let minorUnits: Int
     let currency: String
     var color: Color = BalancedPalette.ink
-    var size: CGFloat = 16
+    var size: CGFloat = LedgerType.body
     var prefix: String = ""
     var showsCurrency = false
 
     var body: some View {
-        Text(session.amountsVisible ? prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency) : "••••••")
-            .font(BalancedWeight.text.font(size: size, relativeTo: .body))
+        Text(session.amountsVisible ? prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency).replacingOccurrences(of: "-", with: "−") : "••••••")
+            .font(BalancedWeight.medium.font(size: size, relativeTo: .body))
             .monospacedDigit()
             .foregroundStyle(color)
             .lineLimit(1)
@@ -29,12 +29,22 @@ struct TerminalRule: View {
 struct TerminalDateRangeButton: View {
     @EnvironmentObject private var session: LedgerSession
 
+    /// A month of this year goes by its month alone.
+    private var shown: String {
+        let range = session.selectedRange
+        if range.preset == .custom { return String(localized: "自定义") }
+        let start = range.start.split(separator: "-").compactMap { Int($0) }
+        if range.preset == .month, start.count == 3, start[0] == LedgerDateRange.calendar.component(.year, from: session.now) {
+            return LedgerDateLabel.month(number: start[1])
+        }
+        return range.displayTitle
+    }
+
     var body: some View {
         Button { session.presentRangePicker() } label: {
             HStack(spacing: 5) {
-                Text(session.selectedRange.preset == .custom ? String(localized: "自定义") : session.selectedRange.displayTitle)
-                    .balancedFont(size: 13)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                Text(shown).balancedFont(size: LedgerType.body)
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
             }
             .foregroundStyle(BalancedPalette.ink)
             .frame(minHeight: 44)
@@ -50,7 +60,7 @@ struct TerminalDateRangeButton: View {
 struct TerminalPageChrome: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// Set inside 账本助手's drawer card: the page draws its own bar in a
+    /// Set inside Pilot's drawer card: the page draws its own bar in a
     /// regular width too, since the system bar would not move with the card.
     @Environment(\.ledgerChromeDrawsOwnBar) private var drawsOwnBar
     private var systemBar: Bool { horizontalSizeClass == .regular && !drawsOwnBar && !inWindowToolbar }
@@ -66,7 +76,7 @@ struct TerminalPageChrome: ViewModifier {
     var actions: AnyView? = nil
     var showsTimeRange = false
     var showsSync = true
-    /// The bar draws no title. Only 账本助手 asks for this: its conversation
+    /// The bar draws no title. Only Pilot asks for this: its conversation
     /// names itself in the history sheet, and the page is a chat, so the bar
     /// carries two round buttons instead of a heading. Off by default, so
     /// every other page keeps the same title and the same bar.
@@ -86,7 +96,7 @@ struct TerminalPageChrome: ViewModifier {
 
     /// On a Mac a root page in the window's split view puts its title and
     /// controls in the window's toolbar and draws no bar of its own
-    /// (`LedgerMacWindowToolbar.swift`). 账本助手 (no title) does that itself.
+    /// (`LedgerMacWindowToolbar.swift`). Pilot (no title) does that itself.
     private var inWindowToolbar: Bool {
         #if targetEnvironment(macCatalyst)
         showsTitle && !drawsOwnBar && LedgerMacTitlebar.pageUsesWindowToolbar(
@@ -146,8 +156,7 @@ struct TerminalPageChrome: ViewModifier {
     private var titleLabel: some View {
         Text(compactTitle ?? title)
             .accessibilityLabel(title)
-            .balancedFont(size: 17, weight: .medium)
-            .tracking(-0.085)
+            .balancedFont(size: isRoot ? LedgerType.title : LedgerType.body, weight: .semibold, relativeTo: isRoot ? .title2 : .body)
             .foregroundStyle(BalancedPalette.ink)
             .lineLimit(1)
     }
@@ -296,8 +305,8 @@ struct TerminalPageChrome: ViewModifier {
                         }
                     }
                     // A bar without a title keeps the reference's 16pt edge on
-                    // either side; titled pages keep their own padding.
-                    .padding(.leading, !showsTitle || LedgerGlass.isAvailable ? 16 : 20)
+                    // either side; a root page's title starts on the content's 20pt.
+                    .padding(.leading, showsTitle && isRoot || !LedgerGlass.isAvailable && showsTitle ? 20 : 16)
                     .padding(.trailing, !showsTitle || LedgerGlass.isAvailable ? 16 : 20)
                     .frame(height: 52)
                 }
@@ -409,7 +418,7 @@ private struct LedgerBarlessPushKey: EnvironmentKey {
 
 extension EnvironmentValues {
     /// The page was pushed from one that hides the system navigation bar
-    /// (账本助手, 更多).
+    /// (Pilot, 更多).
     var ledgerBarlessPush: Bool {
         get { self[LedgerBarlessPushKey.self] }
         set { self[LedgerBarlessPushKey.self] = newValue }
@@ -558,7 +567,7 @@ struct TerminalSectionLabel: View {
     let text: String
     var body: some View {
         Text(text)
-            .balancedFont(size: 12.5, weight: .medium)
+            .balancedFont(size: LedgerType.note, weight: .medium)
             .tracking(0.375)
             .foregroundStyle(BalancedPalette.meta)
     }
@@ -577,7 +586,7 @@ struct TerminalNativeChrome: ViewModifier {
             .toolbarColorScheme(nil, for: .navigationBar)
             .listStyle(.plain)
             .listSectionSpacing(8)
-            .font(.subheadline)
+            .font(.body)
     }
 }
 

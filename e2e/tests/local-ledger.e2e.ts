@@ -307,7 +307,7 @@ test('local bulk tag reaches the event report and global search', async ({ devic
 
   // Native global search uses complete metadata candidates; drill-down must
   // survive refresh. On a local ledger search opens from 更多.
-  await expect(tabLocator(screen, '助手')).toBeVisible();
+  await expect(tabLocator(screen, 'Pilot')).toBeVisible();
   await tapTab(screen, '更多');
   await screen.getByTestId('more-search').tap();
   const search = screen.getByRole('textbox', '搜索整个账本').or(screen.getByRole('searchbox')).first();

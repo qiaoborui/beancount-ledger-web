@@ -51,14 +51,6 @@ struct MoreView: View {
             VStack(alignment: .leading, spacing: 0) {
                 settingsCard
                     .padding(.top, 6)
-                // The assistant is the one paid feature; its page stays in
-                // reach whatever the layout below hides. Not while the
-                // purchase is switched off.
-                if LedgerAssistantAccess.purchasesEnabled {
-                    LedgerAssistantEntryLink(prominent: true)
-                        .padding(.top, 10)
-                        .disabled(editing)
-                }
                 pinnedHeader
                 pinnedGrid(pinned)
                 ForEach(LedgerMoreEntry.Group.allCases, id: \.self) { group in
@@ -72,13 +64,13 @@ struct MoreView: View {
                 }
                 footer(hiddenCount: layout.hidden.filter(available.contains).count)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
         .tint(BalancedPalette.fill)
-        .font(.subheadline)
+        .font(.body)
         .accessibilityIdentifier("more-list")
         .terminalPageChrome(String(localized: "更多"), isRoot: true)
         .navigationDestination(item: overflowRoute) { destination in
@@ -91,13 +83,13 @@ struct MoreView: View {
     /// of the tiles, since the page's own 编辑 / 完成 is at the bottom.
     private var pinnedHeader: some View {
         HStack(alignment: .center) {
-            Text("常用").balancedFont(size: 12.5, weight: .medium).tracking(0.375)
+            Text("常用").balancedFont(size: LedgerType.note)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             if editing {
-                Text("拖动排序 · 点 − 移出").balancedFont(size: 12)
+                Text("拖动排序 · 点 − 移出").balancedFont(size: LedgerType.note)
                 Button { setEditing(false) } label: {
-                    Text("完成").balancedFont(size: 12.5, weight: .semibold)
+                    Text("完成").balancedFont(size: LedgerType.note, weight: .semibold)
                         .foregroundStyle(BalancedPalette.onFill)
                         .padding(.horizontal, 10).frame(height: 24)
                         .background(BalancedPalette.fill, in: Capsule())
@@ -108,8 +100,8 @@ struct MoreView: View {
             }
         }
         .foregroundStyle(BalancedPalette.meta)
-        .padding(.horizontal, 6)
-        .padding(.top, editing ? 8 : 20)
+        .padding(.horizontal, 16)
+        .padding(.top, editing ? 8 : 24)
         .padding(.bottom, editing ? 0 : 8)
         .frame(minHeight: editing ? 52 : nil)
     }
@@ -120,29 +112,36 @@ struct MoreView: View {
 
     /// 设置, fixed at the top: the ledger's initial, the page, and which ledger.
     private var settingsCard: some View {
-        NavigationLink { SettingsView(isRoot: false) } label: {
-            HStack(spacing: 14) {
-                Text(String(settingsInitial))
-                    .balancedFont(size: 20, weight: .semibold)
-                    .foregroundStyle(BalancedPalette.onFill)
-                    .frame(width: 52, height: 52)
-                    .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("设置").balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                    Text(settingsDetail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+        LedgerCard {
+            NavigationLink { SettingsView(isRoot: false) } label: {
+                HStack(spacing: LedgerSpace.medium) {
+                    Text(String(settingsInitial))
+                        .balancedFont(size: LedgerType.title, weight: .semibold)
+                        .foregroundStyle(BalancedPalette.onFill)
+                        .frame(width: 40, height: 40)
+                        .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("设置").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                        Text(settingsDetail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    LedgerCardChevron()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                LedgerCardChevron()
+                .padding(LedgerSpace.card)
+                .contentShape(Rectangle())
             }
-            .padding(16)
-            .ledgerCardSurface(cornerRadius: 24)
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .buttonStyle(LedgerCardPressStyle(cornerRadius: 0))
+            .navigationLinkIndicatorVisibility(.hidden)
+            .disabled(editing)
+            .accessibilityIdentifier("more-settings")
+            // The assistant is the one paid feature; its page stays in reach
+            // whatever the layout below hides. Not while the purchase is
+            // switched off.
+            if LedgerAssistantAccess.purchasesEnabled {
+                LedgerAssistantEntryLink(prominent: true).disabled(editing)
+            }
         }
-        .buttonStyle(LedgerCardPressStyle(cornerRadius: 24, pressedFill: LedgerCardPalette.pressed.opacity(0.5)))
-        .navigationLinkIndicatorVisibility(.hidden)
-        .disabled(editing)
-        .accessibilityIdentifier("more-settings")
     }
 
     private var settingsInitial: Character {
@@ -150,42 +149,36 @@ struct MoreView: View {
         return name.trimmingCharacters(in: .whitespaces).uppercased().first ?? "L"
     }
 
+    /// Three across where that fills the rows, or there are many; else two.
+    private func pinnedColumns(_ count: Int) -> [GridItem] {
+        let across = dynamicTypeSize.isAccessibilitySize ? 1 : count == 3 || count > 4 ? 3 : 2
+        return Array(repeating: GridItem(.flexible(), spacing: LedgerSpace.small), count: across)
+    }
+
     @ViewBuilder private func pinnedGrid(_ pinned: [LedgerMoreEntry]) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
         if pinned.isEmpty {
             Text(editing ? "在下面的列表里点 + 固定到这里" : "还没有常用入口，点「编辑」固定")
-                .balancedFont(size: 13)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.meta)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(18)
-                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
                 .accessibilityIdentifier("more-pinned-empty")
         } else {
-            LazyVGrid(columns: columns, spacing: 10) {
+            LazyVGrid(columns: pinnedColumns(pinned.count), spacing: LedgerSpace.small) {
                 ForEach(pinned) { entry in tile(entry, pinned: pinned) }
             }
         }
     }
 
     @ViewBuilder private func tile(_ entry: LedgerMoreEntry, pinned: [LedgerMoreEntry]) -> some View {
-        let tile = LedgerCardTile(systemImage: entry.systemImage, title: entry.title, detail: entry.detail, dark: entry == .linuxTerminal)
         if editing {
-            tile
-                .overlay(alignment: .topLeading) {
-                    Button { update { $0.unpin(entry) } } label: {
-                        Image(systemName: "minus")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 24, height: 24)
-                            .background(BalancedPalette.expense, in: Circle())
-                            .frame(width: 44, height: 44)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .offset(x: -16, y: -16)
-                    .accessibilityLabel(Text("从常用移出\(entry.title)"))
-                    .accessibilityIdentifier("more-unpin-\(entry.rawValue)")
+            LedgerCardTile(systemImage: entry.systemImage, title: entry.title)
+                .overlay(alignment: .topTrailing) {
+                    editAction("minus", filled: false, label: String(localized: "从常用移出\(entry.title)"),
+                               identifier: "more-unpin-\(entry.rawValue)") { update { $0.unpin(entry) } }
+                        .padding(LedgerSpace.tight)
                 }
                 .modifier(LedgerMoreWiggle(active: !reduceMotion, phase: (pinned.firstIndex(of: entry) ?? 0) % 2 == 0))
                 .opacity(dragging == entry ? 0.35 : 1)
@@ -201,8 +194,9 @@ struct MoreView: View {
                 .accessibilityAction(named: Text("后移")) { update { $0.shift(entry, by: 1) } }
                 .accessibilityIdentifier(entry.accessibilityIdentifier)
         } else {
-            open(entry) { tile }
-                .buttonStyle(LedgerCardPressStyle(cornerRadius: 20, pressedFill: LedgerCardPalette.pressed.opacity(0.5)))
+            open(entry) { LedgerCardTile(systemImage: entry.systemImage, title: entry.title) }
+                .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
+                .accessibilityHint(Text(verbatim: entry.detail))
                 .accessibilityIdentifier(entry.accessibilityIdentifier)
         }
     }
@@ -210,7 +204,7 @@ struct MoreView: View {
     @ViewBuilder private func row(_ entry: LedgerMoreEntry, hidden: Bool) -> some View {
         if editing {
             LedgerCardRow(systemImage: entry.systemImage, title: entry.title,
-                          detail: hidden ? String(localized: "已隐藏") : entry.detail, dimmed: hidden) {
+                          detail: hidden ? String(localized: "已隐藏") : nil, dimmed: hidden) {
                 HStack(spacing: 6) {
                     editAction(hidden ? "eye.slash" : "eye", filled: false,
                                label: hidden ? String(localized: "显示\(entry.title)") : String(localized: "隐藏\(entry.title)"),
@@ -224,8 +218,9 @@ struct MoreView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(entry.accessibilityIdentifier)
         } else {
-            open(entry) { LedgerCardRow(systemImage: entry.systemImage, title: entry.title, detail: entry.detail) }
-                .buttonStyle(LedgerCardPressStyle())
+            open(entry) { LedgerCardRow(systemImage: entry.systemImage, title: entry.title) }
+                .buttonStyle(LedgerCardPressStyle(cornerRadius: 0))
+                .accessibilityHint(Text(verbatim: entry.detail))
                 .accessibilityIdentifier(entry.accessibilityIdentifier)
         }
     }
@@ -281,7 +276,7 @@ struct MoreView: View {
         if editing {
             HStack(spacing: 10) {
                 Button { update { $0 = .standard } } label: {
-                    Text("恢复默认布局").balancedFont(size: 14, weight: .medium)
+                    Text("恢复默认布局").balancedFont(size: LedgerType.body, weight: .medium)
                         .foregroundStyle(BalancedPalette.ink)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(LedgerCardPalette.well, in: Capsule())
@@ -289,7 +284,7 @@ struct MoreView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("more-reset-layout")
                 Button { setEditing(false) } label: {
-                    Text("完成").balancedFont(size: 14, weight: .semibold)
+                    Text("完成").balancedFont(size: LedgerType.body, weight: .semibold)
                         .foregroundStyle(BalancedPalette.onFill)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(BalancedPalette.fill, in: Capsule())
@@ -302,9 +297,9 @@ struct MoreView: View {
             Button { setEditing(true) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "slider.horizontal.3").font(.system(size: 13, weight: .medium))
-                    Text("编辑页面").balancedFont(size: 14)
+                    Text("编辑页面").balancedFont(size: LedgerType.note)
                     if hiddenCount > 0 {
-                        Text("· 已隐藏 \(hiddenCount) 项").balancedFont(size: 14)
+                        Text("· 已隐藏 \(hiddenCount) 项").balancedFont(size: LedgerType.note)
                             .accessibilityIdentifier("more-hidden-count")
                     }
                 }

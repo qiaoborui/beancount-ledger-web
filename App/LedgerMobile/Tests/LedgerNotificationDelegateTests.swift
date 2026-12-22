@@ -5,7 +5,7 @@ import XCTest
 
 /// A tap's completion handler goes back to UIKit, which throws "Call must be
 /// made on main thread" when it is called anywhere else (the 1.4.28 crash on a
-/// 账本助手 notification tap).
+/// Pilot notification tap).
 final class LedgerNotificationDelegateTests: XCTestCase {
     func testTapDeliveredOffMainIsHandledAndCompletedOnMain() {
         let handled = expectation(description: "handled")

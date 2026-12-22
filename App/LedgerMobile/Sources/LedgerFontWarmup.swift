@@ -19,13 +19,13 @@ enum LedgerFontWarmup {
     }
 
     private static func warm() {
-        let sample = "账本助手：本月支出 ¥1,234.56，餐饮占 32%。好的👌✅📊🙂"
+        let sample = "Pilot：本月支出 ¥1,234.56，餐饮占 32%。好的👌✅📊🙂"
         let names = ["IBMPlexSans-Regular", "IBMPlexSans-Text", "IBMPlexSans-Medium",
                      "SourceSerif4-Regular", "SourceSerif4-Semibold",
                      "STSongti-SC-Regular", "STSongti-SC-Bold"]
         var fonts = names.compactMap { UIFont(name: $0, size: 16) }
-        fonts.append(.systemFont(ofSize: 16))
-        fonts.append(.systemFont(ofSize: 16, weight: .semibold))
+        fonts.append(.systemFont(ofSize: LedgerType.body))
+        fonts.append(.systemFont(ofSize: LedgerType.body, weight: .semibold))
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
         _ = renderer.image { _ in
             for font in fonts {

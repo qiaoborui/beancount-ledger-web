@@ -1,7 +1,7 @@
 #if os(iOS)
 import UIKit
 
-/// 账本助手's bar, drawn by UIKit: round buttons, no heading, a conversation's
+/// Pilot's bar, drawn by UIKit: round buttons, no heading, a conversation's
 /// name between them as FlowDown centres it. In a compact width history sits
 /// on the left as the drawer it opens does (and a back chevron before it on a
 /// pushed page); 新对话 and the menu share one glass capsule on the right once
@@ -159,7 +159,7 @@ final class LedgerAgentBarView: UIView {
                         identifier: "ledger-agent-close", glass: false, plainDisc: !LedgerGlass.isAvailable)
         closeButton.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .touchUpInside)
 
-        titleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
+        titleLabel.font = .systemFont(ofSize: LedgerType.body, weight: .semibold)
         titleLabel.textColor = .label
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.textAlignment = .center

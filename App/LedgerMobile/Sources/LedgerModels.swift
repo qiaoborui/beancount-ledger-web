@@ -23,7 +23,7 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
         case .incomeExpense: String(localized: "收支分析")
         case .investments: String(localized: "投资")
         case .query: String(localized: "查询")
-        case .agent: String(localized: "账本助手")
+        case .agent: String(localized: "Pilot")
         case .imports: String(localized: "导入")
         case .transactions: String(localized: "交易账本")
         case .accounts: String(localized: "账户")
@@ -38,7 +38,7 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
         case .incomeExpense: String(localized: "收支")
         case .investments: String(localized: "投资")
         case .query: String(localized: "查询")
-        case .agent: String(localized: "助手")
+        case .agent: String(localized: "Pilot")
         case .imports: String(localized: "导入")
         case .transactions: String(localized: "交易")
         case .accounts: String(localized: "账户")
@@ -67,7 +67,7 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
         self == .transactions ? String(localized: "流水") : compactTitle
     }
 
-    /// 账本助手 is not a tab choice: where it can run it is always the first
+    /// Pilot is not a tab choice: where it can run it is always the first
     /// tab, and elsewhere it lives in 更多. Search is an ordinary tab choice.
     static var compactTabCandidates: [LedgerDestination] {
         allCases.filter { $0 != .settings && $0 != .agent }
@@ -82,7 +82,7 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
     }
 
     /// A saved tab list from before the assistant left the tab choices puts
-    /// search where 助手 was, so the bar keeps the same number of tabs.
+    /// search where Pilot was, so the bar keeps the same number of tabs.
     static func migratedCompactTabs(_ destinations: [LedgerDestination]) -> [LedgerDestination] {
         normalizedCompactTabs(destinations.map { $0 == .agent ? .search : $0 })
     }
@@ -95,7 +95,7 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
         return tabs.contains(.search) ? tabs : tabs + [.search]
     }
 
-    /// The icon bar of a local ledger, left to right: 助手, the chosen tabs
+    /// The icon bar of a local ledger, left to right: Pilot, the chosen tabs
     /// and 更多.
     static func iconBarDestinations(_ tabs: [LedgerDestination]) -> [LedgerDestination] {
         [.agent] + tabs + [.settings]
@@ -115,23 +115,34 @@ enum LedgerDestination: String, CaseIterable, Codable, Hashable, Identifiable, S
     }
 }
 
-/// 启动时打开: where a cold launch lands when 账本助手 can run. The assistant
+/// Launches that skip 启动时打开 (`LedgerLaunchPage`) and the greeting on a
+/// first ledger.
+enum LedgerAgentLaunch {
+    /// A UI test or preview fixture launch, which expects the ledger's tabs.
+    static var isFixture: Bool {
+        ProcessInfo.processInfo.arguments.contains {
+            $0.hasPrefix("--safe-") || $0.hasPrefix("--local-") || $0.hasPrefix("--initial-tab=")
+        }
+    }
+}
+
+/// 启动时打开: where a cold launch lands when Pilot can run. The assistant
 /// is the first tab, so either way it is one tap away.
 enum LedgerLaunchPage: String, CaseIterable, Identifiable, Sendable {
-    /// 账本助手, the way a chat app opens on its chat.
+    /// Pilot, the way a chat app opens on its chat.
     case assistant
     /// The first ledger tab (概览 unless the bar was changed).
     case ledger
 
     static let defaultsKey = "ledger.launch.page"
-    /// The switch 助手设置 had before this setting: 打开 App 时进入助手.
+    /// The switch Pilot 设置 had before this setting: 打开 App 时进入 Pilot.
     static let legacyDefaultsKey = "ledger.agent.opensAtLaunch"
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .assistant: String(localized: "账本助手")
+        case .assistant: String(localized: "Pilot")
         case .ledger: String(localized: "账本")
         }
     }
@@ -143,7 +154,7 @@ enum LedgerLaunchPage: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The saved choice; someone who turned 打开 App 时进入助手 off lands on
+    /// The saved choice; someone who turned 打开 App 时进入 Pilot off lands on
     /// the ledger.
     static func stored(in defaults: UserDefaults = .standard) -> LedgerLaunchPage {
         if let raw = defaults.string(forKey: defaultsKey), let page = LedgerLaunchPage(rawValue: raw) {

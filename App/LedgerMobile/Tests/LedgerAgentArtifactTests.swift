@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import LedgerMobile
 
-/// 账本助手 artifacts: the `artifact` fence, its id, versions and sync.
+/// Pilot artifacts: the `artifact` fence, its id, versions and sync.
 final class LedgerAgentArtifactTests: XCTestCase {
     private let block = #"{"id":"food-2026","title":"2026 餐饮","summary":"按月看","subtitle":"截至 11-16","blocks":[{"type":"note","text":"一"}]}"#
 

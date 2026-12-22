@@ -589,7 +589,7 @@ final class LedgerAgentSettings: ObservableObject {
 }
 
 /// How a change that passed validation reaches the ledger. The user picks it
-/// in 助手设置 → 写入账本; it never bypasses validation, conflicts or undo.
+/// in Pilot 设置 → 写入账本; it never bypasses validation, conflicts or undo.
 enum LedgerAgentWritePolicy: String, CaseIterable, Identifiable, Sendable {
     /// Written at once, except the changes that are hard to notice going
     /// wrong: deleting a file, or cutting a lot of lines. The default.

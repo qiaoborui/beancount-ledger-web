@@ -219,9 +219,9 @@ struct LedgerLinuxTerminalScreen: View {
                         Spacer()
                         Button("重新开始") { restart() }
                     }
-                    .font(.subheadline)
+                    .font(.body)
                     .padding(12)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: LedgerRound.small))
                     .padding()
                 }
             }

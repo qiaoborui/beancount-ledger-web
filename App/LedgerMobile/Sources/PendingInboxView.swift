@@ -196,7 +196,7 @@ struct PendingInboxView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("关闭") { dismiss() }
-                        .balancedFont(size: 15, weight: .medium)
+                        .balancedFont(size: LedgerType.body, weight: .medium)
                         .foregroundStyle(BalancedPalette.ink)
                 }
             }
@@ -245,7 +245,7 @@ struct PendingInboxView: View {
             .onChange(of: session.phase) { _, phase in if phase != .ready { clearActions() } }
             .overlay(alignment: .top) {
                 if actionID != nil {
-                    Text("正在读取原始交易…").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    Text("正在读取原始交易…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .padding(10).background(BalancedPalette.sunken)
                 }
             }
@@ -260,7 +260,7 @@ struct PendingInboxView: View {
             }
             if session.isLocal, let loadError {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(loadError).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                    Text(loadError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     Button("重新读取待整理账单") { reload += 1 }.buttonStyle(.balanced(.quiet))
                 }
                 .padding(.horizontal, 20).padding(.top, 8)
@@ -277,8 +277,8 @@ struct PendingInboxView: View {
             if filteredItems.isEmpty {
                 VStack(spacing: 14) {
                     Spacer()
-                    Image(systemName: "checkmark.circle").font(.system(size: 30, weight: .light)).foregroundStyle(BalancedPalette.meta)
-                    Text("该分类下没有待整理账单").balancedFont(size: 16, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                    Image(systemName: "checkmark.circle").font(.system(size: 30, weight: .regular)).foregroundStyle(BalancedPalette.meta)
+                    Text("该分类下没有待整理账单").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                     Spacer()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -290,9 +290,9 @@ struct PendingInboxView: View {
                             ForEach(group.items, id: \.transaction.id) { item in pendingRow(item) }
                         } header: {
                             HStack {
-                                Text(group.date).balancedFont(size: 12).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                                Text(group.date).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                                 Spacer()
-                                Text("\(group.items.count) 笔").balancedFont(size: 12).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                                Text("\(group.items.count) 笔").balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                             }
                             .padding(.top, 12).padding(.bottom, 5)
                             .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
@@ -339,16 +339,16 @@ struct PendingInboxView: View {
         let totals = pendingTotalsByCurrency
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text("待整理金额").balancedFont(size: 14).foregroundStyle(BalancedPalette.secondary)
+                Text("待整理金额").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                 Spacer()
                 // One line per currency; the symbol is shown once there is more
                 // than one, so USD and CNY are never read as one figure.
                 VStack(alignment: .trailing, spacing: 2) {
                     if totals.isEmpty {
-                        BalancedAmount(minorUnits: 0, currency: "CNY", size: 15, color: BalancedPalette.expense)
+                        BalancedAmount(minorUnits: 0, currency: "CNY", size: LedgerType.body, color: BalancedPalette.expense)
                     } else {
                         ForEach(totals, id: \.currency) { total in
-                            BalancedAmount(minorUnits: total.minorUnits, currency: total.currency, size: 15,
+                            BalancedAmount(minorUnits: total.minorUnits, currency: total.currency, size: LedgerType.body,
                                 color: BalancedPalette.expense, showsCurrency: totals.count > 1)
                         }
                     }
@@ -356,13 +356,13 @@ struct PendingInboxView: View {
             }
             .padding(.vertical, 3)
             HStack(alignment: .firstTextBaseline) {
-                Text("涉及笔数").balancedFont(size: 14).foregroundStyle(BalancedPalette.secondary)
+                Text("涉及笔数").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                 Spacer()
-                Text("\(totalCount)").balancedFont(size: 15, weight: .text).monospacedDigit().foregroundStyle(BalancedPalette.ink)
+                Text("\(totalCount)").balancedFont(size: LedgerType.body, weight: .text).monospacedDigit().foregroundStyle(BalancedPalette.ink)
             }
             .padding(.vertical, 3)
             Text("这些流水已经写入，只是分类或商户还空着。补全不会改变金额。")
-                .balancedFont(size: 12.5)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.meta)
                 .lineSpacing(2)
                 .padding(.top, 8)
@@ -379,14 +379,14 @@ struct PendingInboxView: View {
                     LedgerFeedback.selection()
                     withLedgerAnimation(LedgerMotion.segment) { selectedTab = tab }
                 } label: {
-                    BalancedMark(title: "\(tab.title) \(count)", selected: selectedTab == tab, size: 14)
+                    BalancedMark(title: "\(tab.title) \(count)", selected: selectedTab == tab, size: LedgerType.body)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
             }
             Spacer(minLength: 0)
         }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
     private func countFor(_ tab: FilterTab) -> Int {
@@ -420,7 +420,7 @@ struct PendingInboxView: View {
             Color.clear.frame(width: 20, height: 1)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 0) {
-                    Text(p.title).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                    Text(p.title).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                     Button { prepare(item.transaction, action: .payee) } label: {
                         Image(systemName: "pencil").font(.system(size: 10, weight: .medium))
                             .foregroundStyle(BalancedPalette.edge)
@@ -434,19 +434,19 @@ struct PendingInboxView: View {
                 .frame(height: 22)
                 HStack(spacing: 6) {
                     if !tagText.isEmpty { BalancedTag(text: tagText, kind: .pending) }
-                    Text(visual.categoryLabel).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    Text(visual.categoryLabel).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
             }
             Spacer(minLength: 8)
             // A fixed *minimum* amount column keeps every row's figure on the
             // same right edge (`.txn .amt`), but lets the text grow past it
             // rather than clip when Dynamic Type scales the amount up.
-            BalancedAmount(minorUnits: p.minorUnits, currency: p.currency, size: 15, color: amountColor(p.kind), showsCurrency: true, currencyScale: 0.78)
+            BalancedAmount(minorUnits: p.minorUnits, currency: p.currency, size: LedgerType.body, color: amountColor(p.kind), showsCurrency: true, currencyScale: 0.78)
                 .frame(minWidth: 78, alignment: .trailing)
                 .fixedSize(horizontal: true, vertical: false)
         }
         .padding(.vertical, 11)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         .contentShape(Rectangle())
         .onTapGesture { prepare(item.transaction, action: .category) }
         .listRowBackground(Color.clear)
@@ -486,7 +486,7 @@ struct PendingInboxView: View {
                     Text("继续加载")
                 }
             }
-            .balancedFont(size: 12)
+            .balancedFont(size: LedgerType.note)
             .foregroundStyle(BalancedPalette.meta)
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
@@ -513,11 +513,11 @@ struct PendingInboxView: View {
     private var allCleanState: some View {
         VStack(spacing: 18) {
             Spacer()
-            Image(systemName: "sparkles").font(.system(size: 34, weight: .light)).foregroundStyle(BalancedPalette.meta)
+            Image(systemName: "sparkles").font(.system(size: 34, weight: .regular)).foregroundStyle(BalancedPalette.meta)
             VStack(spacing: 6) {
-                Text("账本全部整理完毕！").balancedFont(size: 16, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Text("账本全部整理完毕！").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 Text("没有未明确分类、缺少商户或待核对的交易，账目非常规整。")
-                    .balancedFont(size: 13.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
@@ -724,9 +724,9 @@ private struct PendingCategorySuggestionSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("这条流水的分类").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                        Text("这条流水的分类").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                         Spacer()
-                        Text(currentLabel).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.expense)
+                        Text(currentLabel).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
                     }
                     .padding(.top, 8).padding(.bottom, 14)
 
@@ -734,46 +734,46 @@ private struct PendingCategorySuggestionSheet: View {
                         BalancedKeyRow(label: String(localized: "金额"), minorUnits: presentation.minorUnits, currency: presentation.currency,
                             prefix: amountPrefix(presentation.kind), color: amountColor(presentation.kind))
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text("账户").balancedFont(size: 14).foregroundStyle(BalancedPalette.secondary)
+                            Text("账户").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                             Spacer()
-                            Text(currentAccount ?? "—").balancedMono(size: 11.5).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                            Text(currentAccount ?? "—").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                         }
                         .padding(.vertical, 3)
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text("日期").balancedFont(size: 14).foregroundStyle(BalancedPalette.secondary)
+                            Text("日期").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                             Spacer()
-                            Text(transaction.date).balancedFont(size: 14, weight: .text).monospacedDigit().foregroundStyle(BalancedPalette.ink)
+                            Text(transaction.date).balancedFont(size: LedgerType.body, weight: .text).monospacedDigit().foregroundStyle(BalancedPalette.ink)
                         }
                         .padding(.vertical, 3)
                     }
                     .balancedBand()
 
-                    Text("当前分类").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    Text("当前分类").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .padding(.top, 4).padding(.bottom, 2)
 
                     if let currentAccount {
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(accountLabels[currentAccount] ?? currentAccount.split(separator: ":").last.map(String.init) ?? currentAccount)
-                                    .balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                Text(currentAccount).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                                    .balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                Text(currentAccount).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             }
                             Spacer(minLength: 8)
                             Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(BalancedPalette.ink)
                         }
                         .padding(.vertical, 11)
-                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                     } else {
-                        Text("尚未分类").balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.meta)
+                        Text("尚未分类").balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.meta)
                             .padding(.vertical, 11)
-                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                     }
 
                     Button {
                         showingFullPicker = true
                     } label: {
                         HStack {
-                            Text("选择其它分类…").balancedFont(size: 14).foregroundStyle(BalancedPalette.secondary)
+                            Text("选择其它分类…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                             Spacer()
                             Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
                         }
@@ -781,7 +781,7 @@ private struct PendingCategorySuggestionSheet: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
 
                     HStack(spacing: 12) {
                         Button("跳过") { dismiss() }.buttonStyle(.balanced(.quiet))
@@ -892,7 +892,7 @@ struct QuickCategoryPickerSheet: View {
                                                 .foregroundStyle(BalancedPalette.ink)
                                         }
                                         Text(cat.label)
-                                            .balancedFont(size: 12)
+                                            .balancedFont(size: LedgerType.note)
                                             .foregroundStyle(BalancedPalette.ink)
                                             .lineLimit(1)
                                     }
@@ -904,7 +904,7 @@ struct QuickCategoryPickerSheet: View {
                         }
                         .padding(.vertical, 4)
                     } header: {
-                        Text("常用分类").balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.meta)
+                        Text("常用分类").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
                     }
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
                     .listRowBackground(Color.clear)
@@ -920,9 +920,9 @@ struct QuickCategoryPickerSheet: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(accountLabels[account] ?? account.split(separator: ":").last.map(String.init) ?? account)
-                                        .balancedFont(size: 15, weight: .text)
+                                        .balancedFont(size: LedgerType.body, weight: .text)
                                         .foregroundStyle(BalancedPalette.ink)
-                                    Text(account).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                                    Text(account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.right")
@@ -936,7 +936,7 @@ struct QuickCategoryPickerSheet: View {
                     Group {
                         if incomeCategories { Text("所有收入账户 (\(filteredAccounts.count))") } else { Text("所有支出账户 (\(filteredAccounts.count))") }
                     }
-                    .balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
                 }
             }
             .disabled(submitting)
@@ -978,7 +978,7 @@ struct QuickPayeeEditorSheet: View {
                 Section {
                     TextField("商户 / 收款方名称", text: $payee)
                         .accessibilityIdentifier("pending-payee-input")
-                        .balancedFont(size: 16)
+                        .balancedFont(size: LedgerType.body)
                 } header: {
                     Text("商户名称 (Payee)")
                 } footer: {
@@ -987,7 +987,7 @@ struct QuickPayeeEditorSheet: View {
 
                 Section {
                     TextField("交易备注说明（可选）", text: $narration)
-                        .ledgerScaledFont(size: 15)
+                        .ledgerScaledFont(size: LedgerType.body)
                 } header: {
                     Text("交易备注 (Narration)")
                 }
@@ -1009,7 +1009,7 @@ struct QuickPayeeEditorSheet: View {
                             if await onSave(payee, narration.isEmpty ? nil : narration) { dismiss() }
                         }
                     }
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: LedgerType.body, weight: .semibold))
                     .disabled(submitting || payee.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }

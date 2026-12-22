@@ -45,7 +45,7 @@ struct LedgerAgentSkillsView: View {
                 if loading, catalog == nil {
                     HStack(spacing: 10) {
                         ProgressView().controlSize(.small)
-                        Text("正在读取技能…").balancedFont(size: 14).foregroundStyle(BalancedPalette.meta)
+                        Text("正在读取技能…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 80)
@@ -54,7 +54,7 @@ struct LedgerAgentSkillsView: View {
                                 text: String(localized: "技能只读本地账本。连到服务端的账本没有技能。"))
                 } else if skills.isEmpty {
                     placeholder(symbol: "book.closed", title: String(localized: "还没有技能"),
-                                text: String(localized: "和助手说「以后都这样做」并讲清楚步骤，它会写成一份技能。"))
+                                text: String(localized: "和 Pilot 说「以后都这样做」并讲清楚步骤，它会写成一份技能。"))
                 } else {
                     summary
                     if skills.count > 6 {
@@ -99,10 +99,10 @@ struct LedgerAgentSkillsView: View {
     private var summary: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("\(enabledCount) 个已开启")
-                .balancedFont(size: 22, weight: .semibold)
+                .balancedFont(size: LedgerType.title, weight: .semibold)
                 .foregroundStyle(BalancedPalette.ink)
             Text("共 \(skills.count) 个")
-                .balancedFont(size: 13)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.meta)
             Spacer(minLength: 0)
         }
@@ -113,7 +113,7 @@ struct LedgerAgentSkillsView: View {
     @ViewBuilder private var list: some View {
         if shown.isEmpty {
             Text("没有找到相关的技能")
-                .balancedFont(size: 14).foregroundStyle(BalancedPalette.meta)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .frame(maxWidth: .infinity).padding(.top, 48)
         } else {
             VStack(spacing: 0) {
@@ -127,7 +127,7 @@ struct LedgerAgentSkillsView: View {
 
     private var note: some View {
         LedgerAgentNote(systemImage: "info.circle",
-                        text: String(localized: "关掉的技能不会出现在助手每轮的清单里，也用不了，开关只在这台设备上生效。技能内容属于账本，改动随 Git 同步；内置技能也能改、能删，和助手说一声就行。"))
+                        text: String(localized: "关掉的技能不会出现在 Pilot 每轮的清单里，也用不了，开关只在这台设备上生效。技能内容属于账本，改动随 Git 同步；内置技能也能改、能删，和 Pilot 说一声就行。"))
             .padding(.top, 20)
     }
 
@@ -139,16 +139,16 @@ struct LedgerAgentSkillsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(problems, id: \.path) { problem in
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(verbatim: problem.path).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.ink)
-                            Text(problem.error).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.expense)
+                            Text(verbatim: problem.path).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
+                            Text(problem.error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    Text("这几份 SKILL.md 会被跳过，不影响助手回答。改好格式后回到这一页会重新读取。")
-                        .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    Text("这几份 SKILL.md 会被跳过，不影响 Pilot 回答。改好格式后回到这一页会重新读取。")
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
                 .padding(14)
-                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
             }
             .padding(.top, 24)
         }
@@ -157,11 +157,11 @@ struct LedgerAgentSkillsView: View {
     private func placeholder(symbol: String, title: String, text: String) -> some View {
         VStack(spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 30, weight: .light))
+                .font(.system(size: 30, weight: .regular))
                 .foregroundStyle(BalancedPalette.meta)
                 .accessibilityHidden(true)
-            Text(title).balancedFont(size: 16, weight: .medium).foregroundStyle(BalancedPalette.ink)
-            Text(text).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+            Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
+            Text(text).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -178,13 +178,13 @@ struct LedgerAgentSkillsView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
                             Text(skill.name)
-                                .balancedFont(size: 15, weight: .medium)
+                                .balancedFont(size: LedgerType.body, weight: .medium)
                                 .foregroundStyle(BalancedPalette.ink)
                                 .lineLimit(1)
                             LedgerAgentTag(text: skill.sourceTitle)
                         }
                         Text(skill.description)
-                            .balancedFont(size: 12.5)
+                            .balancedFont(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.meta)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
@@ -244,25 +244,25 @@ struct LedgerAgentSkillBodyView: View {
                         LedgerAgentRowTile(systemImage: skill.isBuiltIn ? "sparkles" : "book.closed", size: 44)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: skill.name)
-                                .balancedFont(size: 20, weight: .semibold)
+                                .balancedFont(size: LedgerType.title, weight: .semibold)
                                 .foregroundStyle(BalancedPalette.ink)
                             HStack(spacing: 6) {
                                 LedgerAgentTag(text: skill.sourceTitle)
                                 Text("\(lineCount) 行 · \(LedgerAgentBytes.text(skill.body.utf8.count))")
-                                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             }
                         }
                         Spacer(minLength: 0)
                     }
                     Text(skill.description)
-                        .balancedFont(size: 14)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.secondary)
                         .lineSpacing(3)
                         .padding(.top, 14)
                     HStack {
-                        Text("让助手使用").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                        Text("让 Pilot 使用").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                         Spacer()
-                        Toggle("让助手使用", isOn: Binding(get: { settings.isEnabled(skill.name) },
+                        Toggle("让 Pilot 使用", isOn: Binding(get: { settings.isEnabled(skill.name) },
                                                          set: { settings.setEnabled($0, name: skill.name) }))
                             .labelsHidden()
                             .tint(BalancedPalette.fill)
@@ -270,19 +270,19 @@ struct LedgerAgentSkillBodyView: View {
                     }
                     .padding(.horizontal, 14)
                     .frame(minHeight: 48)
-                    .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
                     .padding(.top, 16)
                     BalancedSectionLabel(text: String(localized: "指令内容"))
                         .padding(.top, 20)
                         .padding(.bottom, 6)
                     Text(verbatim: skill.body)
-                        .balancedMono(size: 12.5)
+                        .balancedMono(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.ink)
                         .lineSpacing(2)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(14)
-                        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
                 }
                 .padding(EdgeInsets(top: 12, leading: 16, bottom: 28, trailing: 16))
             }

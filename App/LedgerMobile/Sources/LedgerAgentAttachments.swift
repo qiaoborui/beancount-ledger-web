@@ -48,14 +48,7 @@ struct LedgerAgentAttachment: Codable, Equatable, Identifiable, Sendable {
                 pages: pages, new: isNew)
     }
 
-    var symbol: String {
-        switch kind {
-        case .table: "tablecells"
-        case .pdf: "doc.richtext"
-        case .image: "photo"
-        case .text: "doc.plaintext"
-        }
-    }
+    var symbol: String { LedgerAgentAttachments.symbol(for: kind) }
 
     /// One line under the file name: its size and what was read from it.
     var detail: String {
@@ -122,6 +115,57 @@ enum LedgerAgentAttachments {
         if tableExtensions.contains(ext) { return .table }
         if textExtensions.contains(ext) { return .text }
         return nil
+    }
+
+    static func symbol(for kind: LedgerAgentAttachment.Kind?) -> String {
+        switch kind {
+        case .table: "tablecells"
+        case .pdf: "doc.richtext"
+        case .image: "photo"
+        case .text: "doc.plaintext"
+        case nil: "doc"
+        }
+    }
+
+    // MARK: Preview
+
+    /// The file behind a question's attachment name: the conversation keeps
+    /// the display names in its messages and the stored copy in `attachments`.
+    /// Nil when the file is not on this device, such as when attachment sync
+    /// is off.
+    static func previewURL(named name: String, in attachments: [LedgerAgentAttachment], directory: URL) -> URL? {
+        guard let attachment = attachments.last(where: { $0.name == name }) else { return nil }
+        return previewURL(for: attachment, in: directory)
+    }
+
+    /// A conversation's copy of an attachment, ready for Quick Look.
+    static func previewURL(for attachment: LedgerAgentAttachment, in directory: URL) -> URL? {
+        let url = directory.appendingPathComponent(attachment.fileName)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
+            return nil
+        }
+        return url
+    }
+
+    /// The image to draw in the conversation for an attachment: the smaller
+    /// copy made when it was added, or the original when there is none.
+    static func thumbnailURL(named name: String, in attachments: [LedgerAgentAttachment], directory: URL) -> URL? {
+        guard let attachment = attachments.last(where: { $0.name == name }) else { return nil }
+        return thumbnailURL(for: attachment, in: directory)
+    }
+
+    /// The image file used for an inline preview; nil when it is not on this
+    /// device.
+    static func thumbnailURL(for attachment: LedgerAgentAttachment, in directory: URL) -> URL? {
+        if let imageFileName = attachment.imageFileName {
+            let preview = directory.appendingPathComponent(imageFileName)
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: preview.path, isDirectory: &isDirectory), !isDirectory.boolValue {
+                return preview
+            }
+        }
+        return previewURL(for: attachment, in: directory)
     }
 
     /// The id after the highest one in use, so a removed file's id is never

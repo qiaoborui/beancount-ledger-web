@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import LedgerMobile
 
-/// The 账本助手 history list: names, pins, search, sharing, and the composer.
+/// The Pilot history list: names, pins, search, sharing, and the composer.
 final class LedgerAgentConversationListTests: XCTestCase {
     func testTitlePrefersTheUserNameThenTheModelNameThenTheFirstQuestion() {
         var record = Self.record(question: "## 十月\n吃饭花了多少")

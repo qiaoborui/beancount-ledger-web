@@ -1,4 +1,4 @@
-// 助手自动写入后的变更摘要，以及助手聊天里交易表格的分类列。
+// Pilot 自动写入后的变更摘要，以及 Pilot 聊天里交易表格的分类列。
 //
 // A stand-in relay (see builtin-model.e2e.ts) plays the model: for the write
 // test it asks the app for write_file, bean_check, then answers. The app
@@ -106,7 +106,7 @@ async function openSample(screen: import('e2e').Screen) {
 }
 
 async function ask(screen: import('e2e').Screen, question: string) {
-  await tapTab(screen, '助手');
+  await tapTab(screen, 'Pilot');
   const input = screen.getByRole('textbox');
   await expect(input).toBeVisible({ timeout: 20_000 });
   await input.fill(question);
@@ -203,7 +203,7 @@ test('a table the assistant draws after an import shows categories and flags a m
     await expect(screen.getByText(/未分类/).first()).toBeVisible();
     // The plain table has no 分类 column: the app says so and offers to ask.
     await expect(screen.getByText('这张表没有分类列，看不出每笔归到哪里。')).toBeVisible();
-    await expect(screen.getByRole('button', '让助手补上分类列')).toBeVisible();
+    await expect(screen.getByRole('button', '让 Pilot 补上分类列')).toBeVisible();
   } finally {
     await relay.close();
   }

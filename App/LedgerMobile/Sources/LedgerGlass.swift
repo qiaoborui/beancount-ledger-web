@@ -67,7 +67,7 @@ extension View {
                 .padding(.top, 12)
         } else {
             background(BalancedPalette.page)
-                .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 1) }
+                .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
         }
     }
 

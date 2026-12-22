@@ -13,7 +13,7 @@ enum LedgerMacWindowPlacement: Equatable {
 extension LedgerMacTitlebar {
     /// On a Mac a root page in the window's split view names itself and puts
     /// its controls in the window's toolbar, in the sidebar button's row, and
-    /// draws no bar of its own: one row, not two stacked ones (as 账本助手).
+    /// draws no bar of its own: one row, not two stacked ones (as Pilot).
     /// A pushed page and a sheet keep their own bar; so does an iPad.
     static func pageUsesWindowToolbar(isRoot: Bool, sizeClass: UserInterfaceSizeClass?,
                                       sidebarAvailable: Bool, placement: LedgerMacWindowPlacement) -> Bool {

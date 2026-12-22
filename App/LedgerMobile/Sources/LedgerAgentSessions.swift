@@ -149,7 +149,7 @@ struct LedgerAgentSavedConversation: Codable, Equatable, Identifiable, Sendable 
     }
 }
 
-/// Files shared to 账本助手 from another app, oldest first, with what the
+/// Files shared to Pilot from another app, oldest first, with what the
 /// user asked for in the share sheet.
 struct LedgerAgentSharedDelivery: Equatable, Identifiable, Sendable {
     let id = UUID()
@@ -215,7 +215,7 @@ struct LedgerAgentHistoryGroup: Equatable, Identifiable, Sendable {
     }
 }
 
-/// The 账本助手 conversations of the open ledger: the one on screen, one that
+/// The Pilot conversations of the open ledger: the one on screen, one that
 /// is still answering after the user moved on, and the saved history.
 ///
 /// Only one turn runs at a time. Moving to another conversation does not stop
@@ -265,7 +265,7 @@ final class LedgerAgentSessions: ObservableObject {
     /// A question from Siri or a shortcut for the conversation on screen to
     /// send once it can.
     @Published var queuedQuestion: String?
-    /// Files the share sheet sent to 账本助手, for the conversation on screen
+    /// Files the share sheet sent to Pilot, for the conversation on screen
     /// to attach once it can.
     @Published var queuedShare: LedgerAgentSharedDelivery?
     /// Shared files already handed to a conversation. They stay in their
@@ -408,7 +408,8 @@ final class LedgerAgentSessions: ObservableObject {
     /// ledger is bound: the new conversation opens with it, and a tap on one
     /// of its steps is the first question. Nothing asks while a turn runs.
     func takeOpening() {
-        guard let opening = pendingOpening, !current.isRunning, !busyElsewhere else { return }
+        guard let opening = pendingOpening, pendingOpeningLedger == nil || pendingOpeningLedger == ledgerID,
+              !current.isRunning, !busyElsewhere else { return }
         pendingOpening = nil
         pendingOpeningLedger = nil
         let next = LedgerAgentConversation()
@@ -443,7 +444,7 @@ final class LedgerAgentSessions: ObservableObject {
 
     /// After a notification about the conversation in the background, show it.
     func showBackground() {
-        LedgerCrashLog.shared.record("账本助手：显示后台会话")
+        LedgerCrashLog.shared.record("Pilot：显示后台会话")
         guard let background, !background.isRunning else { return }
         show(background)
     }

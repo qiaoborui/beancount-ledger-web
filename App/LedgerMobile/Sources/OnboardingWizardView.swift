@@ -153,7 +153,7 @@ struct OnboardingWizardView: View {
                 if currentStep != .welcome {
                     ToolbarItem(placement: .confirmationAction) {
                         Text("\(currentStep.rawValue + 1) / \(Step.allCases.count)")
-                            .balancedFont(size: 12.5)
+                            .balancedFont(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.meta)
                     }
                 }
@@ -193,7 +193,7 @@ struct OnboardingWizardView: View {
                             ProgressView()
                                 .tint(BalancedPalette.fill)
                             Text("正在生成并校验账本...")
-                                .balancedFont(size: 13.5)
+                                .balancedFont(size: LedgerType.note)
                                 .foregroundStyle(BalancedPalette.ink)
                         }
                         .padding(28)
@@ -218,18 +218,18 @@ struct OnboardingWizardView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("先给它起个名字")
-                    .balancedFont(size: 23, weight: .semibold)
+                    .balancedFont(size: LedgerType.title, weight: .semibold)
                     .foregroundStyle(BalancedPalette.ink)
                     .padding(.top, 6)
                     .padding(.bottom, 8)
                 Text("账本是磁盘上的一个文件夹。名字只影响这里的显示，文件名之后随时可以改。")
-                    .balancedFont(size: 13.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .padding(.bottom, 24)
 
-                Text("账本名称").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                Text("账本名称").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 TextField("账本名称", text: $ledgerName)
-                    .balancedFont(size: 15)
+                    .balancedFont(size: LedgerType.body)
                     .padding(.vertical, 10)
                     .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
                     .padding(.bottom, 16)
@@ -242,8 +242,8 @@ struct OnboardingWizardView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(currencyName(for: cur)).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                    Text("\(cur) · \(currencySymbol(for: cur))").balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                                    Text(currencyName(for: cur)).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                    Text("\(cur) · \(currencySymbol(for: cur))").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 }
                                 Spacer()
                                 if selectedCurrency == cur {
@@ -256,11 +256,11 @@ struct OnboardingWizardView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                     }
                 }
                 Text("这是估值货币。其它币种按录入当日的汇率折算到它。")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .padding(.top, 10)
 
@@ -288,7 +288,7 @@ struct OnboardingWizardView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("已勾选 \(accountDrafts.filter(\.isSelected).count) 个。填了余额的账户会在 accounts.bean 里生成一条 open 加上期初 balance 断言。")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .padding(.top, 2)
                     .padding(.bottom, 10)
@@ -297,7 +297,7 @@ struct OnboardingWizardView: View {
                 accountSection(title: String(localized: "银行储蓄卡"), category: .bank, showsMore: true)
                 accountSection(title: String(localized: "信用卡与信用消费 (负债)"), liabilityOnly: true, showsMore: true)
                 Text("信用卡填的是当前待还欠款（已还清请留空）。切勿填写信用总额度，避免净资产被扣减。")
-                    .balancedFont(size: 12)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .padding(.top, 2)
                     .padding(.bottom, 8)
@@ -307,14 +307,14 @@ struct OnboardingWizardView: View {
                     showingAddCustomAccount = true
                 } label: {
                     Text("添加其他自定义账户…")
-                        .balancedFont(size: 14)
+                        .balancedFont(size: LedgerType.body)
                         .foregroundStyle(BalancedPalette.ink)
                         .frame(minHeight: 44, alignment: .leading)
                 }
                 .buttonStyle(.plain)
 
                 Text("没填余额的账户只生成 open，之后第一次对账再补。")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .padding(.top, 6)
 
@@ -333,18 +333,18 @@ struct OnboardingWizardView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(title)
-                    .balancedFont(size: 12.5, weight: .medium)
+                    .balancedFont(size: LedgerType.note, weight: .medium)
                     .tracking(0.375)
                     .foregroundStyle(BalancedPalette.meta)
                 Spacer()
                 Text("\(selectedCount) / \(rows.count)")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                 if showsMore {
                     Button {
                         showingInstitutionPicker = true
                     } label: {
-                        Text("更多…").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.secondary)
+                        Text("更多…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                     }
                 }
             }
@@ -364,15 +364,15 @@ struct OnboardingWizardView: View {
 
                 HStack(spacing: 0) {
                     Button { selectedCategoryTab = .expense } label: {
-                        BalancedMark(title: String(localized: "支出分类 (\(selectedExpenseCount))"), selected: selectedCategoryTab == .expense, size: 14)
+                        BalancedMark(title: String(localized: "支出分类 (\(selectedExpenseCount))"), selected: selectedCategoryTab == .expense, size: LedgerType.body)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }.buttonStyle(.plain)
                     Button { selectedCategoryTab = .income } label: {
-                        BalancedMark(title: String(localized: "收入分类 (\(selectedIncomeCount))"), selected: selectedCategoryTab == .income, size: 14)
+                        BalancedMark(title: String(localized: "收入分类 (\(selectedIncomeCount))"), selected: selectedCategoryTab == .income, size: LedgerType.body)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }.buttonStyle(.plain)
                 }
-                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                 .padding(.bottom, 10)
 
                 HStack(spacing: 14) {
@@ -394,7 +394,7 @@ struct OnboardingWizardView: View {
                     }
                     Spacer()
                 }
-                .balancedFont(size: 12.5)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.secondary)
                 .padding(.bottom, 4)
 
@@ -418,7 +418,7 @@ struct OnboardingWizardView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("你填了 \(accountDrafts.filter { $0.isSelected && !$0.initialBalance.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count) 个账户的余额。加起来应当等于你的净值——这是这张表唯一要说的话。")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .padding(.top, 2)
                     .padding(.bottom, 16)
@@ -426,7 +426,7 @@ struct OnboardingWizardView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     BalancedKeyRow(label: String(localized: "资产"), minorUnits: minorUnits(totalAssetBalance), currency: selectedCurrency)
                     BalancedKeyRow(label: String(localized: "负债"), minorUnits: minorUnits(totalLiabilityBalance), currency: selectedCurrency, color: totalLiabilityBalance > 0 ? BalancedPalette.expense : BalancedPalette.ink)
-                    BalancedPalette.rule.frame(height: 1).padding(.top, 6)
+                    BalancedPalette.rule.frame(height: 0.5).padding(.top, 6)
                     BalancedKeyRow(label: String(localized: "净值"), minorUnits: minorUnits(netWorth), currency: selectedCurrency, isTotal: true, settle: true)
                 }
                 .balancedBand(lead: true)
@@ -434,7 +434,7 @@ struct OnboardingWizardView: View {
                 BalancedSectionLabel(text: String(localized: "将写入 accounts.bean"))
                 ScrollView(.horizontal, showsIndicators: false) {
                     Text(accountsBeanPreview)
-                        .balancedMono(size: 11.5)
+                        .balancedMono(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.secondary)
                         .lineSpacing(5)
                         .fixedSize(horizontal: true, vertical: false)
@@ -442,7 +442,7 @@ struct OnboardingWizardView: View {
                 .balancedBand()
 
                 Text("余额会写成 balance 断言放在同一天。之后每次改动都要通过 bean-check 才会落盘。")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .padding(.top, 10)
 
@@ -498,14 +498,14 @@ struct OnboardingWizardView: View {
                 Button("我有已有账本？导入文件夹或从 Git 添加") {
                     dismiss()
                 }
-                .balancedFont(size: 12.5)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.meta)
                 .padding(.top, 2)
             }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
-        .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
         .background(BalancedPalette.page)
     }
 
@@ -551,7 +551,7 @@ struct OnboardingWizardView: View {
         NavigationStack {
             List {
                 Section {
-                    TextField("例如：招行二类卡、现金钱包", text: $customAccountName).balancedFont(size: 15)
+                    TextField("例如：招行二类卡、现金钱包", text: $customAccountName).balancedFont(size: LedgerType.body)
                 } header: { TerminalSectionLabel(text: String(localized: "账户名称")) }
                 Section {
                     Picker("类型", selection: $customAccountCategory) {
@@ -651,7 +651,7 @@ private struct OnboardingCheckbox: View {
                 .overlay {
                     if isOn {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(BalancedPalette.onFill)
                     }
                 }
@@ -672,27 +672,27 @@ private struct OnboardingAccountRow: View {
             OnboardingCheckbox(isOn: draft.isSelected) { draft.isSelected.toggle() }
             VStack(alignment: .leading, spacing: 1) {
                 Text(draft.name)
-                    .balancedFont(size: 15, weight: .text)
+                    .balancedFont(size: LedgerType.body, weight: .text)
                     .foregroundStyle(draft.isSelected ? BalancedPalette.ink : BalancedPalette.meta)
-                Text(draft.account).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                Text(draft.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
             Spacer(minLength: 8)
             if draft.isSelected {
                 HStack(spacing: 2) {
-                    Text(currencySymbol).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                    Text(currencySymbol).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     TextField(draft.isLiability ? "待还欠款" : "期初余额", text: $draft.initialBalance)
                         .keyboardType(.decimalPad)
-                        .balancedFont(size: 13)
+                        .balancedFont(size: LedgerType.note)
                         .monospacedDigit()
                         .multilineTextAlignment(.trailing)
                         .frame(width: 76)
                 }
             } else {
-                Text("—").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                Text("—").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         }
         .padding(.vertical, 8)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
     }
 }
 
@@ -707,16 +707,16 @@ private struct OnboardingCategoryRow: View {
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(draft.name).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                    Text(draft.name).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
                     Spacer()
-                    Text(draft.account).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                    Text(draft.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
                 if !draft.detail.isEmpty {
-                    Text(draft.detail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                    Text(draft.detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
                 }
             }
         }
         .padding(.vertical, 8)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
     }
 }

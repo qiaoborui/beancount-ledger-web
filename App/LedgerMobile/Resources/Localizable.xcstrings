@@ -210,6 +210,16 @@
         }
       }
     },
+    " 请重新打开交易操作，核对最新内容后再试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Reopen the transaction actions, check the latest content, and try again."
+          }
+        }
+      }
+    },
     " 请重新打开交易操作后再试。" : {
       "localizations" : {
         "en" : {
@@ -220,12 +230,429 @@
         }
       }
     },
-    " 请重新打开交易操作，核对最新内容后再试。" : {
+    "-" : {
+      "shouldTranslate" : false
+    },
+    "- %@：%@ (%@)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " Reopen the transaction actions, check the latest content, and try again."
+            "value" : "- %@: %@ (%@)"
+          }
+        }
+      }
+    },
+    "- 一条一行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- One per line"
+          }
+        }
+      }
+    },
+    "—" : {
+      "shouldTranslate" : false
+    },
+    "—— 第 %lld 页 ——" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "—— Page %lld ——"
+          }
+        }
+      }
+    },
+    "，" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        }
+      }
+    },
+    "，其余手动记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", the rest by hand"
+          }
+        }
+      }
+    },
+    "、" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        }
+      }
+    },
+    "；" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "; "
+          }
+        }
+      }
+    },
+    "…" : {
+      "shouldTranslate" : false
+    },
+    "... 仅展示前 45 笔，共 %lld 笔流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "... Showing the first 45 of %lld transactions"
+          }
+        }
+      }
+    },
+    "。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "."
+          }
+        }
+      }
+    },
+    "。回到 App 会自动接着做，草稿里的改动会保留。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ". Back in the app it continues by itself, and the draft's changes are kept."
+          }
+        }
+      }
+    },
+    "·" : {
+      "shouldTranslate" : false
+    },
+    "· %@" : {
+      "shouldTranslate" : false
+    },
+    "· 共 %lld 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· %lld days"
+          }
+        }
+      }
+    },
+    "· 已隐藏 %lld 项" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· %lld hidden"
+          }
+        }
+      }
+    },
+    "· 记账凭证" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· Receipt"
+          }
+        }
+      }
+    },
+    "“%@”会从待核对列表移除，不会写入账本。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” will be removed from the review list and won't be written to the ledger."
+          }
+        }
+      }
+    },
+    "（iCloud）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (iCloud)"
+          }
+        }
+      }
+    },
+    "（入口关联引用）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(referenced by entry file)"
+          }
+        }
+      }
+    },
+    "（恢复）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (Restored)"
+          }
+        }
+      }
+    },
+    "（模型的思考内容已加密）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(The model's thinking is encrypted)"
+          }
+        }
+      }
+    },
+    "（空）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(empty)"
+          }
+        }
+      }
+    },
+    "（系统提示：上一轮回复里有 %lld 处没能画出来：%@。这些位置用户只看到原始 JSON 或被省略；对照 ledger-visuals 的写法修正，以后不要再这样写。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: %lld parts of the last reply could not be drawn: %@. The user saw raw JSON or nothing there; fix them following ledger-visuals and don't write them that way again.)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "（系统提示：上一轮回复里有 %1$lld 处没能画出来：%2$@。这些位置用户只看到原始 JSON 或被省略；对照 ledger-visuals 的写法修正，以后不要再这样写。）"
+          }
+        }
+      }
+    },
+    "（系统提示：上一轮回答被系统中断，草稿里可能已有部分改动；继续之前请先查看草稿的现状。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: the last answer was interrupted by the system; the draft may already hold some changes. Check the draft's state before continuing.)"
+          }
+        }
+      }
+    },
+    "（系统提示：上一轮想改的 App 设置有一部分没改成：%@。可以换一种说法再试，或者告诉用户在设置页里改。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: some of the app settings the last turn tried to change were not changed: %@. Try phrasing it differently, or tell the user to change them on the settings page.)"
+          }
+        }
+      }
+    },
+    "（系统提示：上一轮的草稿改动已写入账本，草稿与账本现在一致。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: the last turn's draft changes were written to the ledger; the draft and the ledger now match.)"
+          }
+        }
+      }
+    },
+    "（系统提示：用户切换到了这段对话的另一个版本。这个版本里提议过但没有写入的改动不在草稿里，草稿和账本以当前内容为准。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: the user switched to another version of this conversation. Changes proposed but not written in this version are not in the draft; the draft and the ledger are as they are now.)"
+          }
+        }
+      }
+    },
+    "（系统提示：用户换掉了之前的一些回答。那些回答写入账本的改动没有撤销，仍在账本里，以账本当前内容为准。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: the user replaced some earlier answers. Changes those answers wrote to the ledger were not undone and are still in the ledger; go by the ledger as it is now.)"
+          }
+        }
+      }
+    },
+    "（系统提示：用户撤销了之前写入账本的一次改动（%@），账本已恢复到那次写入之前；之后别处的改动保留。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: the user undid a change written to the ledger earlier (%@); the ledger is back to before that write, and later changes elsewhere are kept.)"
+          }
+        }
+      }
+    },
+    "（系统提示：用户撤销了之前对 App 设置的改动（%@），这些设置已经恢复成改之前的样子。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: the user undid an earlier change to the app settings (%@); those settings are back to what they were.)"
+          }
+        }
+      }
+    },
+    "（系统提示：用户放弃了上一轮的草稿改动，草稿已恢复为当前账本。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: the user discarded the last turn's draft changes; the draft is back to the current ledger.)"
+          }
+        }
+      }
+    },
+    "（系统提示：账本在草稿之后有了新的改动，和你在这些文件里的修改冲突：%@。这些文件已恢复为账本当前的内容，你之前对它们的修改需要重新做。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: the ledger changed after the draft, conflicting with your edits in these files: %@. They were restored to the ledger's current content; redo your edits to them.)"
+          }
+        }
+      }
+    },
+    "（系统提示：这是重新打开的旧对话，之前草稿里没有写入的改动已经放弃，账本以当前内容为准。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: this is an old conversation reopened; unwritten draft changes from before were discarded, and the ledger is as it is now.)"
+          }
+        }
+      }
+    },
+    "（默认）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(default)"
+          }
+        }
+      }
+    },
+    "「%@」建好了：%lld 个账户、%lld 个分类，用 %@ 记账。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is ready: %lld accounts and %lld categories, in %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "「%1$@」建好了：%2$lld 个账户、%3$lld 个分类，用 %4$@ 记账。"
+          }
+        }
+      }
+    },
+    "「%@」接好了，之后在这台设备上记的账会推回仓库。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is connected; entries made on this device are pushed back to the repository."
+          }
+        }
+      }
+    },
+    "「%@」的格式不支持。可以上传 CSV、Excel、PDF 或图片。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn't supported. You can upload CSV, Excel, PDF or images."
+          }
+        }
+      }
+    },
+    "「%@」的聊天记录和记忆会和当前账本的合并，以后两边用同一份。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The conversations and memory of “%@” are merged into the current ledger's, and both use the same record from then on."
+          }
+        }
+      }
+    },
+    "「金额改为占比」只显示分类百分比，图片里不含任何金额。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Shares instead of amounts” shows only category percentages; the image contains no amounts."
+          }
+        }
+      }
+    },
+    "【BeanPilot 流水明细】" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[BeanPilot transactions]"
+          }
+        }
+      }
+    },
+    "【BeanPilot 流水明细】\n时间：%@（共 %lld 笔）\n----------------------------" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[BeanPilot transactions]\nDate: %@ (%lld transactions)\n----------------------------"
+          }
+        }
+      }
+    },
+    "【BeanPilot 记账凭证】" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[BeanPilot receipt]"
+          }
+        }
+      }
+    },
+    "* * * 谢谢惠顾 * * *" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "* * * Thank you * * *"
           }
         }
       }
@@ -316,100 +743,6 @@
         }
       },
       "shouldTranslate" : false
-    },
-    "%@ %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "%@ %lld / %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %lld / %lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$lld / %3$lld"
-          }
-        }
-      }
-    },
-    "%@ (%@)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ (%2$@)"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "%@ * \"期初余额\" \"初始化账户余额 - %@\"" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ * \"Opening balance\" \"Initial account balance - %@\""
-          }
-        }
-      }
-    },
-    "%@ * \"期初余额\" \"初始化账户欠款 - %@\"" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ * \"Opening balance\" \"Initial account debt - %@\""
-          }
-        }
-      }
-    },
-    "%@ / %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ / %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ / %2$@"
-          }
-        }
-      }
-    },
-    "%@ API Key" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ API Key"
-          }
-        }
-      }
-    },
-    "%@ API Key 已保存在本机" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ API key saved on this device"
-          }
-        }
-      }
     },
     "%@ · %@" : {
       "localizations" : {
@@ -646,6 +979,80 @@
         }
       }
     },
+    "%@ (%@)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "%@ * \"期初余额\" \"初始化账户余额 - %@\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ * \"Opening balance\" \"Initial account balance - %@\""
+          }
+        }
+      }
+    },
+    "%@ * \"期初余额\" \"初始化账户欠款 - %@\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ * \"Opening balance\" \"Initial account debt - %@\""
+          }
+        }
+      }
+    },
+    "%@ / %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "%@ %lld / %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %lld / %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$lld / %3$lld"
+          }
+        }
+      }
+    },
     "%@ → %@" : {
       "localizations" : {
         "en" : {
@@ -662,6 +1069,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No rate for %@ → %@"
+          }
+        }
+      }
+    },
+    "%@ API Key" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ API Key"
+          }
+        }
+      }
+    },
+    "%@ API Key 已保存在本机" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ API key saved on this device"
           }
         }
       }
@@ -958,6 +1385,58 @@
         }
       }
     },
+    "%@，%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@"
+          }
+        }
+      }
+    },
+    "%@，%lld 次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$lld times"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@，%2$lld 次"
+          }
+        }
+      }
+    },
+    "%@，当前%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, currently %@"
+          }
+        }
+      }
+    },
+    "%@，支出 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, spent %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@，支出 %2$@"
+          }
+        }
+      }
+    },
     "%@:%lld" : {
       "localizations" : {
         "zh-Hans" : {
@@ -968,6 +1447,32 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "%@（将新建）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (will be created)"
+          }
+        }
+      }
+    },
+    "%@（尾号 %@）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (ending %@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@（尾号 %2$@）"
+          }
+        }
+      }
     },
     "%@只能导入本机账本" : {
       "localizations" : {
@@ -1129,84 +1634,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "From %@"
-          }
-        }
-      }
-    },
-    "%@（将新建）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (will be created)"
-          }
-        }
-      }
-    },
-    "%@（尾号 %@）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (ending %@)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@（尾号 %2$@）"
-          }
-        }
-      }
-    },
-    "%@，%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, %@"
-          }
-        }
-      }
-    },
-    "%@，%lld 次" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %2$lld times"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@，%2$lld 次"
-          }
-        }
-      }
-    },
-    "%@，当前%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, currently %@"
-          }
-        }
-      }
-    },
-    "%@，支出 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, spent %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@，支出 %2$@"
           }
         }
       }
@@ -1783,22 +2210,6 @@
         }
       }
     },
-    "%lld 次工具调用 · %@ 秒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld tool calls · %@ s"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld 次工具调用 · %2$@ 秒"
-          }
-        }
-      }
-    },
     "%lld 毫秒" : {
       "localizations" : {
         "en" : {
@@ -1861,6 +2272,16 @@
         }
       }
     },
+    "%lld 笔包含复杂分录，付款账户没有修改，请逐笔编辑。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entries have split postings, so their payment account was not changed. Edit them one by one."
+          }
+        }
+      }
+    },
     "%lld 笔包含复杂分录或账户冲突，分类没有修改，请逐笔编辑。" : {
       "localizations" : {
         "en" : {
@@ -1877,16 +2298,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld entries have complex postings or account conflicts, so their funding account wasn't changed; edit them one by one."
-          }
-        }
-      }
-    },
-    "%lld 笔包含复杂分录，付款账户没有修改，请逐笔编辑。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld entries have split postings, so their payment account was not changed. Edit them one by one."
           }
         }
       }
@@ -2078,51 +2489,67 @@
         }
       }
     },
-    "* * * 谢谢惠顾 * * *" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "* * * Thank you * * *"
-          }
-        }
-      }
+    "••••" : {
+      "shouldTranslate" : false
+    },
+    "••••••" : {
+      "shouldTranslate" : false
     },
     "+" : {
       "shouldTranslate" : false
     },
-    "-" : {
+    "<%@> 没有正确关闭，写成了 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "<%1$@> is not closed properly; found %2$@"
+          }
+        }
+      }
+    },
+    "<%@> 的 %@ 要写成 \"文字\" 或 {表达式}" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ of <%1$@> must be \"text\" or {expression}"
+          }
+        }
+      }
+    },
+    "<%@> 的属性写法不对，在 %@ 处" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "<%1$@> has a malformed attribute at %2$@"
+          }
+        }
+      }
+    },
+    "⌘ Return 运行全部语句。支持 AND / OR / NOT、IN、BETWEEN、正则、DISTINCT 与 HAVING。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ Return runs all statements. Supports AND / OR / NOT, IN, BETWEEN, regex, DISTINCT, and HAVING."
+          }
+        }
+      }
+    },
+    "⚠️ 仅需录入当前未还账单欠款，如已还清或无欠款请留空。切勿填写信用总额度。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚠️ Enter only the outstanding statement balance. Leave blank if it's paid off. Don't enter your credit limit."
+          }
+        }
+      }
+    },
+    "¥%lld" : {
       "shouldTranslate" : false
-    },
-    "- %@：%@ (%@)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "- %@: %@ (%@)"
-          }
-        }
-      }
-    },
-    "- 一条一行" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "- One per line"
-          }
-        }
-      }
-    },
-    "... 仅展示前 45 笔，共 %lld 笔流水" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "... Showing the first 45 of %lld transactions"
-          }
-        }
-      }
     },
     "0" : {
       "shouldTranslate" : false
@@ -2130,95 +2557,12 @@
     "0.00" : {
       "shouldTranslate" : false
     },
-    "01 / 当前持仓" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "01 / Current holdings"
-          }
-        }
-      }
-    },
-    "02 / 账户持仓" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "02 / Holdings by account"
-          }
-        }
-      }
-    },
     "1 分钟" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 minute"
-          }
-        }
-      }
-    },
-    "100%" : {
-      "shouldTranslate" : false
-    },
-    "10月" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oct"
-          }
-        }
-      }
-    },
-    "10月 – 12月" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oct – Dec"
-          }
-        }
-      }
-    },
-    "11月" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nov"
-          }
-        }
-      }
-    },
-    "12 月账单" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "December statement"
-          }
-        }
-      }
-    },
-    "12月" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dec"
-          }
-        }
-      }
-    },
-    "15 分钟" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15 minutes"
           }
         }
       }
@@ -2249,27 +2593,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jan – Mar"
-          }
-        }
-      }
-    },
-    "30 分钟" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "30 minutes"
-          }
-        }
-      }
-    },
-    "38.5 以上" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Over 38.5"
           }
         }
       }
@@ -2364,6 +2687,90 @@
         }
       }
     },
+    "10月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oct"
+          }
+        }
+      }
+    },
+    "10月 – 12月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oct – Dec"
+          }
+        }
+      }
+    },
+    "11月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nov"
+          }
+        }
+      }
+    },
+    "12 月账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "December statement"
+          }
+        }
+      }
+    },
+    "12月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dec"
+          }
+        }
+      }
+    },
+    "15 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15 minutes"
+          }
+        }
+      }
+    },
+    "30 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 minutes"
+          }
+        }
+      }
+    },
+    "38.5 以上" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over 38.5"
+          }
+        }
+      }
+    },
+    "100%" : {
+      "shouldTranslate" : false
+    },
     "AI 开账" : {
       "localizations" : {
         "en" : {
@@ -2374,19 +2781,29 @@
         }
       }
     },
-    "AI 开账用的是账本助手：选一个模型服务并填入你自己的 API Key，它会和你聊几句，按你实际用的账户和收支习惯搭好账本。" : {
+    "AI 开账用的是 Pilot：选一个模型服务并填入你自己的 API Key，它会和你聊几句，按你实际用的账户和收支习惯搭好账本。" : {
       "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI setup uses the ledger assistant. Pick a model provider and enter your own API key; it chats with you briefly and builds the ledger around the accounts and spending you actually have."
+            "value" : "AI setup uses Pilot. Pick a model provider and enter your own API key; it chats with you briefly and builds the ledger around the accounts and spending you actually have."
           }
         }
       }
     },
     "API Key" : {
       "shouldTranslate" : false
+    },
+    "API key 只在本机钥匙串，不会上传" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API keys stay in this device's keychain and are never uploaded"
+          }
+        }
+      }
     },
     "API Key 无效或已过期" : {
       "localizations" : {
@@ -2414,16 +2831,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The API key's format is invalid"
-          }
-        }
-      }
-    },
-    "API key 只在本机钥匙串，不会上传" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "API keys stay in this device's keychain and are never uploaded"
           }
         }
       }
@@ -2488,6 +2895,92 @@
         }
       }
     },
+    "Base URL" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Base URL"
+          }
+        }
+      }
+    },
+    "Base URL 需要是 http(s) 地址，不能带账号密码或查询参数。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Base URL must be an http(s) address without a username, password or query."
+          }
+        }
+      }
+    },
+    "Beancount · .bean" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beancount · .bean"
+          }
+        }
+      }
+    },
+    "Beancount Ledger Web" : {
+      "shouldTranslate" : false
+    },
+    "Beancount 路径" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beancount path"
+          }
+        }
+      }
+    },
+    "BeanPilot" : {
+      "shouldTranslate" : false
+    },
+    "BeanPilot 周报" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BeanPilot Weekly Report"
+          }
+        }
+      }
+    },
+    "BeanPilot 崩溃日志" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BeanPilot crash log"
+          }
+        }
+      }
+    },
+    "BeanPilot 收支报告" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BeanPilot Report"
+          }
+        }
+      }
+    },
+    "BeanPilot 月报" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BeanPilot Monthly Report"
+          }
+        }
+      }
+    },
     "BQL %@图，可点按或拖动查看数据" : {
       "localizations" : {
         "en" : {
@@ -2538,102 +3031,6 @@
         }
       }
     },
-    "Base URL" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Base URL"
-          }
-        }
-      }
-    },
-    "Base URL 需要是 http(s) 地址，不能带账号密码或查询参数。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Base URL must be an http(s) address without a username, password or query."
-          }
-        }
-      }
-    },
-    "BeanPilot" : {
-      "shouldTranslate" : false
-    },
-    "BeanPilot 助手" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BeanPilot Assistant"
-          }
-        }
-      }
-    },
-    "BeanPilot 周报" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BeanPilot Weekly Report"
-          }
-        }
-      }
-    },
-    "BeanPilot 崩溃日志" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BeanPilot crash log"
-          }
-        }
-      }
-    },
-    "BeanPilot 收支报告" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BeanPilot Report"
-          }
-        }
-      }
-    },
-    "BeanPilot 月报" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BeanPilot Monthly Report"
-          }
-        }
-      }
-    },
-    "Beancount Ledger Web" : {
-      "shouldTranslate" : false
-    },
-    "Beancount · .bean" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beancount · .bean"
-          }
-        }
-      }
-    },
-    "Beancount 路径" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beancount path"
-          }
-        }
-      }
-    },
     "CNY" : {
       "shouldTranslate" : false
     },
@@ -2653,6 +3050,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DeepSeek (through this app's relay)"
+          }
+        }
+      }
+    },
+    "drawn" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "drawn"
           }
         }
       }
@@ -2777,22 +3184,22 @@
         }
       }
     },
-    "GitHub、Gitea 等仓库里的 Beancount 账本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beancount ledgers in GitHub, Gitea and other repositories"
-          }
-        }
-      }
-    },
     "Git、iCloud、文件夹或备份" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Git, iCloud, a folder or a backup"
+          }
+        }
+      }
+    },
+    "GitHub、Gitea 等仓库里的 Beancount 账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beancount ledgers in GitHub, Gitea and other repositories"
           }
         }
       }
@@ -2897,93 +3304,6 @@
         }
       }
     },
-    "Key 只保存在这台设备的钥匙串里。对话只发送给你选的模型服务，确认创建前不会写入任何文件。" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The key is stored only in this device's Keychain. The chat goes only to the provider you pick, and no file is written until you confirm."
-          }
-        }
-      }
-    },
-    "LEDGER" : {
-      "shouldTranslate" : false
-    },
-    "Ledger" : {
-      "shouldTranslate" : false
-    },
-    "Ledger Web 需要部署小组件快照接口" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ledger Web needs the widget snapshot endpoint deployed"
-          }
-        }
-      }
-    },
-    "Linux 文件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linux Files"
-          }
-        }
-      }
-    },
-    "MetricKit 崩溃诊断" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MetricKit crash diagnostic"
-          }
-        }
-      }
-    },
-    "PDF、CSV、Excel 或图片，可以一次拖入多个" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PDF, CSV, Excel or images — drop several at once"
-          }
-        }
-      }
-    },
-    "Rust 依赖" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rust dependencies"
-          }
-        }
-      }
-    },
-    "Shell 已退出（%d）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shell exited (%d)"
-          }
-        }
-      }
-    },
-    "drawn" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "drawn"
-          }
-        }
-      }
-    },
     "https://git.example.com/owner/ledger.git" : {
       "shouldTranslate" : false
     },
@@ -3081,6 +3401,63 @@
         }
       }
     },
+    "JSX 嵌套太深" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The JSX is nested too deeply"
+          }
+        }
+      }
+    },
+    "JSX 没有写完整" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The JSX is not finished"
+          }
+        }
+      }
+    },
+    "Key 只保存在这台设备的钥匙串里。对话只发送给你选的模型服务，确认创建前不会写入任何文件。" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The key is stored only in this device's Keychain. The chat goes only to the provider you pick, and no file is written until you confirm."
+          }
+        }
+      }
+    },
+    "Ledger" : {
+      "shouldTranslate" : false
+    },
+    "LEDGER" : {
+      "shouldTranslate" : false
+    },
+    "Ledger Web 需要部署小组件快照接口" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger Web needs the widget snapshot endpoint deployed"
+          }
+        }
+      }
+    },
+    "Linux 文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linux Files"
+          }
+        }
+      }
+    },
     "main" : {
       "localizations" : {
         "en" : {
@@ -3111,8 +3488,258 @@
         }
       }
     },
+    "MetricKit 崩溃诊断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MetricKit crash diagnostic"
+          }
+        }
+      }
+    },
     "myeditor://open?path={path}&line={line}" : {
       "shouldTranslate" : false
+    },
+    "PDF、CSV、Excel 或图片，可以一次拖入多个" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF, CSV, Excel or images — drop several at once"
+          }
+        }
+      }
+    },
+    "Pilot" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot"
+          }
+        }
+      }
+    },
+    "Pilot 会在对话里自己记下偏好和习惯，下次直接照做。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot notes your preferences and habits as you talk, and follows them next time."
+          }
+        }
+      }
+    },
+    "Pilot 会忘掉记下的所有偏好和习惯，之后再从对话里重新学。同步后其他设备和云端也会清空。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot forgets every preference and habit it noted and learns them again from conversations. After syncing, other devices and the cloud are cleared too."
+          }
+        }
+      }
+    },
+    "Pilot 先看每个文件开头的说明，和问题有关才读全文，所以记忆多了也不会每次都占上下文。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot reads each file's description first and the whole file only when it matters, so more memory doesn't fill every conversation's context."
+          }
+        }
+      }
+    },
+    "Pilot 先看每个文件开头的说明，和问题有关才读全文。还没有的话，和 Pilot 聊聊「我的信用卡几号还款」，它会自己建。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot reads the note at the top of each file and opens the whole file only when it matters. None yet? Ask Pilot something like \"when do I repay my credit card\" and it will start one."
+          }
+        }
+      }
+    },
+    "Pilot 可以在 App 内置的 Alpine Linux 里运行命令和 Python 脚本，只能看到本次对话的草稿（挂在 /workspace）。改动和平时一样经过校验才写入账本。命令在手机上模拟运行，比电脑慢得多。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot can run commands and Python scripts in the app's built-in Alpine Linux, seeing only this conversation's draft (mounted at /workspace). Changes are validated before they reach the ledger, as always. Commands are emulated on the phone and much slower than on a computer."
+          }
+        }
+      }
+    },
+    "Pilot 和自己的 API Key 已解锁，永久有效。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot and your own API key are unlocked for good."
+          }
+        }
+      }
+    },
+    "Pilot 在对话里自己记下的偏好和习惯。MEMORY.md 只放每次都用得上的规则，超过约 3 KB 时 Pilot 会把成块的细节挪进下面的记忆文件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferences and habits Pilot noted itself. MEMORY.md holds only rules that apply every time; past about 3 KB Pilot moves blocks of detail into the memory files below."
+          }
+        }
+      }
+    },
+    "Pilot 已停止" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot stopped"
+          }
+        }
+      }
+    },
+    "Pilot 已回答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot answered"
+          }
+        }
+      }
+    },
+    "Pilot 支持 CSV、Excel、PDF、HTML、文本和图片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot reads CSV, Excel, PDF, HTML, text and images"
+          }
+        }
+      }
+    },
+    "Pilot 改好了草稿" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot finished the draft"
+          }
+        }
+      }
+    },
+    "Pilot 未解锁" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot locked"
+          }
+        }
+      }
+    },
+    "Pilot 正在处理" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot is working"
+          }
+        }
+      }
+    },
+    "Pilot 没能完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot couldn't finish"
+          }
+        }
+      }
+    },
+    "Pilot 被中断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot was interrupted"
+          }
+        }
+      }
+    },
+    "Pilot 记住的偏好" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferences Pilot remembers"
+          }
+        }
+      }
+    },
+    "Pilot 设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot Settings"
+          }
+        }
+      }
+    },
+    "Pilot 设置…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot Settings…"
+          }
+        }
+      }
+    },
+    "Pilot 试用：少量内置模型额度，用完为止" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot trial: a small built-in model allowance, until it runs out"
+          }
+        }
+      }
+    },
+    "Pilot 还没有解锁" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot is not unlocked"
+          }
+        }
+      }
+    },
+    "Pilot 需要买断或订阅。你也可以用表单向导开账，不收费。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot needs the lifetime unlock or a subscription. You can also set up with the form wizard, which is free."
+          }
+        }
+      }
+    },
+    "Pilot、自己的 API Key 和每月内置模型额度已解锁。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot, your own API key and the monthly built-in model allowance are unlocked."
+          }
+        }
+      }
     },
     "privacy-redacted" : {
       "localizations" : {
@@ -3124,215 +3751,28 @@
         }
       }
     },
+    "Rust 依赖" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rust dependencies"
+          }
+        }
+      }
+    },
+    "Shell 已退出（%d）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shell exited (%d)"
+          }
+        }
+      }
+    },
     "travel, trip-2026" : {
       "shouldTranslate" : false
-    },
-    "¥%lld" : {
-      "shouldTranslate" : false
-    },
-    "·" : {
-      "shouldTranslate" : false
-    },
-    "· %@" : {
-      "shouldTranslate" : false
-    },
-    "· 共 %lld 天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %lld days"
-          }
-        }
-      }
-    },
-    "· 已隐藏 %lld 项" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %lld hidden"
-          }
-        }
-      }
-    },
-    "· 记账凭证" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· Receipt"
-          }
-        }
-      }
-    },
-    "—" : {
-      "shouldTranslate" : false
-    },
-    "—— 第 %lld 页 ——" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "—— Page %lld ——"
-          }
-        }
-      }
-    },
-    "“%@”会从待核对列表移除，不会写入账本。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” will be removed from the review list and won't be written to the ledger."
-          }
-        }
-      }
-    },
-    "••••" : {
-      "shouldTranslate" : false
-    },
-    "••••••" : {
-      "shouldTranslate" : false
-    },
-    "…" : {
-      "shouldTranslate" : false
-    },
-    "⌘ Return 运行全部语句。支持 AND / OR / NOT、IN、BETWEEN、正则、DISTINCT 与 HAVING。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⌘ Return runs all statements. Supports AND / OR / NOT, IN, BETWEEN, regex, DISTINCT, and HAVING."
-          }
-        }
-      }
-    },
-    "⚠️ 仅需录入当前未还账单欠款，如已还清或无欠款请留空。切勿填写信用总额度。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⚠️ Enter only the outstanding statement balance. Leave blank if it's paid off. Don't enter your credit limit."
-          }
-        }
-      }
-    },
-    "、" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", "
-          }
-        }
-      }
-    },
-    "。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "."
-          }
-        }
-      }
-    },
-    "。回到 App 会自动接着做，草稿里的改动会保留。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ". Back in the app it continues by itself, and the draft's changes are kept."
-          }
-        }
-      }
-    },
-    "「%@」建好了：%lld 个账户、%lld 个分类，用 %@ 记账。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” is ready: %lld accounts and %lld categories, in %@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "「%1$@」建好了：%2$lld 个账户、%3$lld 个分类，用 %4$@ 记账。"
-          }
-        }
-      }
-    },
-    "「%@」接好了，之后在这台设备上记的账会推回仓库。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” is connected; entries made on this device are pushed back to the repository."
-          }
-        }
-      }
-    },
-    "「%@」的格式不支持。可以上传 CSV、Excel、PDF 或图片。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” isn't supported. You can upload CSV, Excel, PDF or images."
-          }
-        }
-      }
-    },
-    "「%@」的聊天记录和记忆会和当前账本的合并，以后两边用同一份。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The conversations and memory of “%@” are merged into the current ledger's, and both use the same record from then on."
-          }
-        }
-      }
-    },
-    "「金额改为占比」只显示分类百分比，图片里不含任何金额。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Shares instead of amounts” shows only category percentages; the image contains no amounts."
-          }
-        }
-      }
-    },
-    "【BeanPilot 流水明细】" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[BeanPilot transactions]"
-          }
-        }
-      }
-    },
-    "【BeanPilot 流水明细】\n时间：%@（共 %lld 笔）\n----------------------------" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[BeanPilot transactions]\nDate: %@ (%lld transactions)\n----------------------------"
-          }
-        }
-      }
-    },
-    "【BeanPilot 记账凭证】" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[BeanPilot receipt]"
-          }
-        }
-      }
     },
     "一个对话最多 %lld 个附件，可以开一个新对话。" : {
       "localizations" : {
@@ -3364,22 +3804,22 @@
         }
       }
     },
-    "一条一行，写成助手下次可以直接照做的话。不要写密码、验证码或卡号。" : {
+    "一条一行，写成 Pilot 下次可以直接照做的话。不要写密码、验证码或卡号。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One per line, written so the assistant can act on it next time. No passwords, verification codes or card numbers."
+            "value" : "One per line, written so Pilot can act on it next time. No passwords, verification codes or card numbers."
           }
         }
       }
     },
-    "一条一行，写成助手下次可以直接照做的话。不要写密码、验证码或卡号。最多约 %lld 字节。" : {
+    "一条一行，写成 Pilot 下次可以直接照做的话。不要写密码、验证码或卡号。最多约 %lld 字节。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One per line, written so the assistant can follow it next time. No passwords, codes or card numbers. At most about %lld bytes."
+            "value" : "One per line, written so Pilot can follow it next time. No passwords, codes or card numbers. At most about %lld bytes."
           }
         }
       }
@@ -3520,16 +3960,6 @@
         }
       }
     },
-    "上传 CSV、Excel、PDF 或截图，和账本逐笔核对" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upload CSV, Excel, PDF or screenshots to check them against the ledger entry by entry"
-          }
-        }
-      }
-    },
     "上周的周报好了" : {
       "localizations" : {
         "en" : {
@@ -3590,12 +4020,12 @@
         }
       }
     },
-    "上次的草稿改动没有写入，重新打开后已放弃。需要的话让助手重新改一次。" : {
+    "上次的草稿改动没有写入，重新打开后已放弃。需要的话让 Pilot 重新改一次。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The last draft change was not written and was discarded on reopening. Ask the assistant to make it again if you still need it."
+            "value" : "The last draft change was not written and was discarded on reopening. Ask Pilot to make it again if you still need it."
           }
         }
       }
@@ -3780,12 +4210,12 @@
         }
       }
     },
-    "下载后，助手可以在一个只看得到本次对话草稿的 Alpine Linux 里运行命令和 Python 脚本，你也可以在终端里自己用。系统从 Alpine 官方镜像下载（约 %@），校验后在本机解包；之后用 apk 装软件包也需要联网。" : {
+    "下载后，Pilot 可以在一个只看得到本次对话草稿的 Alpine Linux 里运行命令和 Python 脚本，你也可以在终端里自己用。系统从 Alpine 官方镜像下载（约 %@），校验后在本机解包；之后用 apk 装软件包也需要联网。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Once downloaded, the assistant can run commands and Python scripts in an Alpine Linux that sees only this conversation's draft, and you can use it yourself in the terminal. The system is downloaded from Alpine's official mirror (about %@), checked, and unpacked on this device; installing packages with apk later also needs the network."
+            "value" : "Once downloaded, Pilot can run commands and Python scripts in an Alpine Linux that sees only this conversation's draft, and you can use it yourself in the terminal. The system is downloaded from Alpine's official mirror (about %@), checked, and unpacked on this device; installing packages with apk later also needs the network."
           }
         }
       }
@@ -3850,12 +4280,12 @@
         }
       }
     },
-    "不发送：整本账本。账本只存放在这台设备上，助手按需查询。" : {
+    "不发送：整本账本。账本只存放在这台设备上，Pilot 按需查询。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not sent: the whole ledger. It stays on this device; the assistant looks up only what it needs."
+            "value" : "Not sent: the whole ledger. It stays on this device; Pilot looks up only what it needs."
           }
         }
       }
@@ -4220,12 +4650,12 @@
         }
       }
     },
-    "之后的改动动到了同一处（%@），没法自动撤销。可以让助手手动改回去。" : {
+    "之后的改动动到了同一处（%@），没法自动撤销。可以让 Pilot 手动改回去。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A later change touched the same place (%@), so this cannot be undone automatically. You can ask the assistant to change it back."
+            "value" : "A later change touched the same place (%@), so this cannot be undone automatically. You can ask Pilot to change it back."
           }
         }
       }
@@ -4300,42 +4730,42 @@
         }
       }
     },
-    "买断或订阅后使用助手和自己的 API Key；其它功能一直免费。" : {
+    "买断：解锁 Pilot 和自己的 API Key" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buy the lifetime unlock or subscribe to use the assistant and your own API key. Everything else stays free."
+            "value" : "Lifetime: unlocks Pilot and your own API key"
           }
         }
       }
     },
-    "买断或订阅后使用助手，也可以用自己的 API Key。" : {
+    "买断或订阅后，可以使用 Pilot 和自己的 API Key。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buy the lifetime unlock or subscribe to use the assistant, with your own API key if you like."
+            "value" : "Buy the lifetime unlock or subscribe to use Pilot and your own API key."
           }
         }
       }
     },
-    "买断或订阅后，可以使用助手和自己的 API Key。" : {
+    "买断或订阅后使用 Pilot 和自己的 API Key；其它功能一直免费。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buy the lifetime unlock or subscribe to use the assistant and your own API key."
+            "value" : "Buy the lifetime unlock or subscribe to use Pilot and your own API key. Everything else stays free."
           }
         }
       }
     },
-    "买断：解锁助手和自己的 API Key" : {
+    "买断或订阅后使用 Pilot，也可以用自己的 API Key。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lifetime: unlocks the assistant and your own API key"
+            "value" : "Buy the lifetime unlock or subscribe to use Pilot, with your own API key if you like."
           }
         }
       }
@@ -4620,6 +5050,16 @@
         }
       }
     },
+    "交易最多" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most transactions"
+          }
+        }
+      }
+    },
     "交易分页响应超过容量限制" : {
       "localizations" : {
         "en" : {
@@ -4717,16 +5157,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transactions · %lld/%lld selected"
-          }
-        }
-      }
-    },
-    "交易最多" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Most transactions"
           }
         }
       }
@@ -5626,6 +6056,22 @@
         }
       }
     },
+    "余额：%@；%@。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balances: %@; %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "余额：%1$@；%2$@。"
+          }
+        }
+      }
+    },
     "余额与对账" : {
       "localizations" : {
         "en" : {
@@ -5716,22 +6162,6 @@
         }
       }
     },
-    "余额：%@；%@。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Balances: %@; %@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "余额：%1$@；%2$@。"
-          }
-        }
-      }
-    },
     "作用于「%@」里已勾选的 %lld 笔。" : {
       "localizations" : {
         "en" : {
@@ -5768,12 +6198,12 @@
         }
       }
     },
-    "你好，我是账本助手" : {
+    "你好，我是 Pilot" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hi, I'm the Ledger Assistant"
+            "value" : "Hi, I'm Pilot"
           }
         }
       }
@@ -5788,12 +6218,12 @@
         }
       }
     },
-    "你的问题、本次对话，以及助手调用工具后得到的结果（例如汇总金额、匹配到的流水）。不会发送整本账本文件，也不会发送 Git 凭据或本机路径。" : {
+    "你的问题、本次对话，以及 Pilot 调用工具后得到的结果（例如汇总金额、匹配到的流水）。不会发送整本账本文件，也不会发送 Git 凭据或本机路径。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your question, the conversation, and what the assistant's tools returned (such as totals and matching transactions). The whole ledger, Git credentials and device paths are never sent."
+            "value" : "Your question, the conversation, and what Pilot's tools returned (such as totals and matching transactions). The whole ledger, Git credentials and device paths are never sent."
           }
         }
       }
@@ -6048,6 +6478,16 @@
         }
       }
     },
+    "保存，下一条" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save, Next"
+          }
+        }
+      }
+    },
     "保存中…" : {
       "localizations" : {
         "en" : {
@@ -6194,16 +6634,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save result unconfirmed: the operation was interrupted. Check the import archive before recording more."
-          }
-        }
-      }
-    },
-    "保存，下一条" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save, Next"
           }
         }
       }
@@ -7140,17 +7570,6 @@
         }
       }
     },
-    "共 %lld 个%@，按一级科目分组。加号新增。" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld %@, grouped by top-level account. Tap + to add."
-          }
-        }
-      }
-    },
     "共 %lld 个%@，按一级科目分组。加号新增，左滑可停用。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7158,6 +7577,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld %@, grouped by top-level account. Tap + to add; swipe left to deactivate."
+          }
+        }
+      }
+    },
+    "共 %lld 个%@，按一级科目分组。加号新增。" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld %@, grouped by top-level account. Tap + to add."
           }
         }
       }
@@ -7214,28 +7644,6 @@
         }
       }
     },
-    "共 %lld 笔流水，包含全部分类与核算结果。" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld transaction, including all categories and totals."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld transactions, including all categories and totals."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "共 %lld 笔，包含当前筛选范围内的全部已选交易，不限于本页。" : {
       "localizations" : {
         "en" : {
@@ -7251,6 +7659,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld transactions, including every selected transaction in the current filter, not just this page."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "共 %lld 笔流水，包含全部分类与核算结果。" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld transaction, including all categories and totals."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld transactions, including all categories and totals."
                 }
               }
             }
@@ -7278,32 +7708,32 @@
         }
       }
     },
-    "关掉后助手不读也不更新记忆，下面的内容仍然保留。" : {
+    "关掉后 Pilot 不读也不更新记忆，下面的内容仍然保留。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "With this off the assistant neither reads nor updates memory; what's below is kept."
+            "value" : "With this off Pilot neither reads nor updates memory; what's below is kept."
           }
         }
       }
     },
-    "关掉的技能不会出现在助手每轮的清单里，也用不了。技能内容属于账本，改动会随 Git 同步；这里的开关只在这台设备上生效。内置技能也能改、能删，和助手说一声就行。" : {
+    "关掉的技能不会出现在 Pilot 每轮的清单里，也用不了，开关只在这台设备上生效。技能内容属于账本，改动随 Git 同步；内置技能也能改、能删，和 Pilot 说一声就行。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turned-off skills are left out of the assistant's list each turn and can't be used. Skill content belongs to the ledger and syncs with Git; these switches apply only on this device. Built-in skills can be changed or deleted too; just ask the assistant."
+            "value" : "A skill that is off is left out of Pilot's list each turn and cannot be used; the switch applies to this device only. Skills belong to the ledger and changes sync through Git. Built-in skills can be edited or deleted too: just tell Pilot."
           }
         }
       }
     },
-    "关掉的技能不会出现在助手每轮的清单里，也用不了，开关只在这台设备上生效。技能内容属于账本，改动随 Git 同步；内置技能也能改、能删，和助手说一声就行。" : {
+    "关掉的技能不会出现在 Pilot 每轮的清单里，也用不了。技能内容属于账本，改动会随 Git 同步；这里的开关只在这台设备上生效。内置技能也能改、能删，和 Pilot 说一声就行。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A skill that is off is left out of the assistant's list each turn and cannot be used; the switch applies to this device only. Skills belong to the ledger and changes sync through Git. Built-in skills can be edited or deleted too: just tell the assistant."
+            "value" : "Turned-off skills are left out of Pilot's list each turn and can't be used. Skill content belongs to the ledger and syncs with Git; these switches apply only on this device. Built-in skills can be changed or deleted too; just ask Pilot."
           }
         }
       }
@@ -7840,6 +8270,236 @@
         }
       }
     },
+    "最多 %lld 个，各自用对应服务商的 Key。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to %lld, each using its provider’s key."
+          }
+        }
+      }
+    },
+    "最多 50 个标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to 50 tags"
+          }
+        }
+      }
+    },
+    "最多两位小数" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At most two decimal places"
+          }
+        }
+      }
+    },
+    "最多收藏 %lld 个模型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can star at most %lld models"
+          }
+        }
+      }
+    },
+    "最大" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max"
+          }
+        }
+      }
+    },
+    "最大一笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largest expense"
+          }
+        }
+      }
+    },
+    "最大几笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largest expenses"
+          }
+        }
+      }
+    },
+    "最少" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimal"
+          }
+        }
+      }
+    },
+    "最新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest"
+          }
+        }
+      }
+    },
+    "最新价格 · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest price · %@"
+          }
+        }
+      }
+    },
+    "最新数据已经可以查询。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The latest data is ready to query."
+          }
+        }
+      }
+    },
+    "最新活跃" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently active"
+          }
+        }
+      }
+    },
+    "最早" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earliest"
+          }
+        }
+      }
+    },
+    "最简单。之后随时可以在设置里接 Git 或 iCloud。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simplest. You can connect Git or iCloud in Settings any time."
+          }
+        }
+      }
+    },
+    "最近" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent"
+          }
+        }
+      }
+    },
+    "最近 10 笔餐饮" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last 10 dining expenses"
+          }
+        }
+      }
+    },
+    "最近 20 条，超出后自动删掉最旧的。记录只有时间、App 版本、页面和操作路径，不含 API Key、金额或交易内容。点一条可以复制或分享给开发者。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The newest 20 are kept; older ones are deleted automatically. A report holds only the time, app version, page and path of actions, never an API key, amount or transaction. Tap one to copy or share it with the developer."
+          }
+        }
+      }
+    },
+    "最近一次后台刷新成功" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last background refresh succeeded"
+          }
+        }
+      }
+    },
+    "最近变化" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent change"
+          }
+        }
+      }
+    },
+    "最近同步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last synced"
+          }
+        }
+      }
+    },
+    "最近备份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Backup"
+          }
+        }
+      }
+    },
+    "最近搜索" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent searches"
+          }
+        }
+      }
+    },
+    "最近更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently updated"
+          }
+        }
+      }
+    },
     "写入" : {
       "localizations" : {
         "en" : {
@@ -8017,22 +8677,22 @@
         }
       }
     },
-    "净支出金额" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Net spending"
-          }
-        }
-      }
-    },
     "净支出：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Net spending: %@"
+          }
+        }
+      }
+    },
+    "净支出金额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Net spending"
           }
         }
       }
@@ -8382,22 +9042,22 @@
         }
       }
     },
-    "分录尚未平衡，借贷差额为 %@，请点击「配平」" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The postings don't balance; the difference is %@. Tap “Balance”."
-          }
-        }
-      }
-    },
     "分录：" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Postings:"
+          }
+        }
+      }
+    },
+    "分录尚未平衡，借贷差额为 %@，请点击「配平」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The postings don't balance; the difference is %@. Tap “Balance”."
           }
         }
       }
@@ -8428,6 +9088,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Category"
+          }
+        }
+      }
+    },
+    "分类：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category: %@"
           }
         }
       }
@@ -8519,26 +9189,6 @@
         }
       }
     },
-    "分类：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Category: %@"
-          }
-        }
-      }
-    },
-    "分组、排序、自定义统计" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grouping, sorting and custom statistics"
-          }
-        }
-      }
-    },
     "分页数量必须为 1 到 500" : {
       "localizations" : {
         "en" : {
@@ -8625,6 +9275,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Just now"
+          }
+        }
+      }
+    },
+    "刚才的互动组件没能画出来：%@。请修正后重新写一遍。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The interactive view could not be drawn: %@. Please fix it and write it again."
           }
         }
       }
@@ -8751,22 +9411,22 @@
         }
       }
     },
-    "删除“%@”？" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete “%@”?"
-          }
-        }
-      }
-    },
     "删除…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete…"
+          }
+        }
+      }
+    },
+    "删除“%@”？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete “%@”?"
           }
         }
       }
@@ -8941,12 +9601,12 @@
         }
       }
     },
-    "到点提醒「今天的账记了吗？」，可以直接点「记一笔」或「问账本助手」。" : {
+    "到点提醒「今天的账记了吗？」，可以直接点「记一笔」或「问 Pilot」。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asks “Did you log today's spending?” with buttons for “Add an entry” and “Ask the ledger assistant”."
+            "value" : "Asks “Did you log today's spending?” with buttons for “Add an entry” and “Ask Pilot”."
           }
         }
       }
@@ -9061,6 +9721,16 @@
         }
       }
     },
+    "副业兼职" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Side jobs"
+          }
+        }
+      }
+    },
     "剩 %@" : {
       "localizations" : {
         "en" : {
@@ -9077,16 +9747,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld%% left"
-          }
-        }
-      }
-    },
-    "副业兼职" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Side jobs"
           }
         }
       }
@@ -9147,166 +9807,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fuel & charging"
-          }
-        }
-      }
-    },
-    "助手" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assistant"
-          }
-        }
-      }
-    },
-    "助手、自己的 API Key 和每月内置模型额度已解锁。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant, your own API key and the monthly built-in model allowance are unlocked."
-          }
-        }
-      }
-    },
-    "助手会在对话里自己记下偏好和习惯，下次直接照做。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant notes your preferences and habits as you talk, and follows them next time."
-          }
-        }
-      }
-    },
-    "助手会忘掉记下的所有偏好和习惯，之后再从对话里重新学。同步后其他设备和云端也会清空。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant forgets every preference and habit it noted and learns them again from conversations. After syncing, other devices and the cloud are cleared too."
-          }
-        }
-      }
-    },
-    "助手先看每个文件开头的说明，和问题有关才读全文。还没有的话，和助手聊聊「我的信用卡几号还款」，它会自己建。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant reads the note at the top of each file and opens the whole file only when it matters. None yet? Ask the assistant something like \"when do I repay my credit card\" and it will start one."
-          }
-        }
-      }
-    },
-    "助手先看每个文件开头的说明，和问题有关才读全文，所以记忆多了也不会每次都占上下文。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant reads each file's description first and the whole file only when it matters, so more memory doesn't fill every conversation's context."
-          }
-        }
-      }
-    },
-    "助手可以在 App 内置的 Alpine Linux 里运行命令和 Python 脚本，只能看到本次对话的草稿（挂在 /workspace）。改动和平时一样经过校验才写入账本。命令在手机上模拟运行，比电脑慢得多。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant can run commands and Python scripts in the app's built-in Alpine Linux, seeing only this conversation's draft (mounted at /workspace). Changes are validated before they reach the ledger, as always. Commands are emulated on the phone and much slower than on a computer."
-          }
-        }
-      }
-    },
-    "助手和自己的 API Key 已解锁，永久有效。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant and your own API key are unlocked for good."
-          }
-        }
-      }
-    },
-    "助手在对话里自己记下的偏好和习惯。MEMORY.md 只放每次都用得上的规则，超过约 3 KB 时助手会把成块的细节挪进下面的记忆文件。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preferences and habits the assistant noted itself. MEMORY.md holds only rules that apply every time; past about 3 KB the assistant moves blocks of detail into the memory files below."
-          }
-        }
-      }
-    },
-    "助手未解锁" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assistant locked"
-          }
-        }
-      }
-    },
-    "助手记住的偏好" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preferences the assistant remembers"
-          }
-        }
-      }
-    },
-    "助手设置" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assistant Settings"
-          }
-        }
-      }
-    },
-    "助手设置…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assistant Settings…"
-          }
-        }
-      }
-    },
-    "助手试用：少量内置模型额度，用完为止" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assistant trial: a small built-in model allowance, until it runs out"
-          }
-        }
-      }
-    },
-    "助手还没有解锁" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant is not unlocked"
-          }
-        }
-      }
-    },
-    "助手需要买断或订阅。你也可以用表单向导开账，不收费。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant needs the lifetime unlock or a subscription. You can also set up with the form wizard, which is free."
           }
         }
       }
@@ -9765,6 +10265,16 @@
         }
       }
     },
+    "发送：你的问题，Pilot 为回答而查到的账本片段（金额、账户、交易），以及你附上的文件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent: your question, the ledger excerpts Pilot looks up to answer it (amounts, accounts, transactions), and files you attach."
+          }
+        }
+      }
+    },
     "发送对话给" : {
       "localizations" : {
         "en" : {
@@ -9781,16 +10291,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Send conversations to %@"
-          }
-        }
-      }
-    },
-    "发送：你的问题，助手为回答而查到的账本片段（金额、账户、交易），以及你附上的文件。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sent: your question, the ledger excerpts the assistant looks up to answer it (amounts, accounts, transactions), and files you attach."
           }
         }
       }
@@ -10080,12 +10580,12 @@
         }
       }
     },
-    "只放每次都用得上的规则；超过约 3 KB 时助手会把成块的细节挪进下面的记忆文件。" : {
+    "只放每次都用得上的规则；超过约 3 KB 时 Pilot 会把成块的细节挪进下面的记忆文件。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only rules needed every time. Past about 3 KB the assistant moves blocks of detail into the memory files below."
+            "value" : "Only rules needed every time. Past about 3 KB Pilot moves blocks of detail into the memory files below."
           }
         }
       }
@@ -10211,12 +10711,12 @@
         }
       }
     },
-    "可以让助手接着修，或者放弃草稿。" : {
+    "可以让 Pilot 接着修，或者放弃草稿。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask the assistant to keep fixing it, or discard the draft."
+            "value" : "Ask Pilot to keep fixing it, or discard the draft."
           }
         }
       }
@@ -10231,12 +10731,12 @@
         }
       }
     },
-    "可以随时在 助手设置 → 数据授权 里撤回。" : {
+    "可以随时在 Pilot 设置 → 数据授权 里撤回。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can withdraw this at any time in Assistant Settings → Data Consent."
+            "value" : "You can withdraw this at any time in Pilot Settings → Data Consent."
           }
         }
       }
@@ -10281,6 +10781,16 @@
         }
       }
     },
+    "可视化配置微信、支付宝、银行卡与日常分类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visually set up WeChat, Alipay, bank cards, and everyday categories"
+          }
+        }
+      }
+    },
     "可能与 %@ 是同一笔（有多条同金额候选，未自动匹配）" : {
       "localizations" : {
         "en" : {
@@ -10297,16 +10807,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "May be the same purchase as %2$@ from %1$@ (amount differs slightly)"
-          }
-        }
-      }
-    },
-    "可视化配置微信、支付宝、银行卡与日常分类" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visually set up WeChat, Alipay, bank cards, and everyday categories"
           }
         }
       }
@@ -10373,12 +10873,12 @@
         }
       }
     },
-    "合并这个账本的助手数据？" : {
+    "合并这个账本的 Pilot 数据？" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Merge this ledger's assistant data?"
+            "value" : "Merge this ledger's Pilot data?"
           }
         }
       }
@@ -10824,7 +11324,7 @@
         }
       }
     },
-    "启动时打开只能是 assistant（账本助手）或 ledger（账本）" : {
+    "启动时打开只能是 assistant（Pilot）或 ledger（账本）" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10864,32 +11364,32 @@
         }
       }
     },
-    "告诉助手要更改或删除什么" : {
+    "告诉 Pilot 你用哪些卡和钱包、主要的收支，它会搭好账户、分类和期初余额。确认后才创建，数据只存放在本设备。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell the assistant what to change or delete"
+            "value" : "Tell Pilot which cards and wallets you use and where your money comes from and goes. It sets up accounts, categories and opening balances. Nothing is created until you confirm, and data stays on this device."
           }
         }
       }
     },
-    "告诉账本助手你用哪些卡和钱包、主要的收支，它会搭好账户、分类和期初余额。确认后才创建，数据只存放在本设备。" : {
+    "告诉 Pilot 你花了什么，它替你写成一笔规范的账。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell the ledger assistant which cards and wallets you use and where your money comes from and goes. It sets up accounts, categories and opening balances. Nothing is created until you confirm, and data stays on this device."
+            "value" : "Tell Pilot what you spent, and it writes a proper entry for you."
           }
         }
       }
     },
-    "告诉账本助手你花了什么，它替你写成一笔规范的账。" : {
+    "告诉 Pilot 要更改或删除什么" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell the assistant what you spent, and it writes a proper entry for you."
+            "value" : "Tell Pilot what to change or delete"
           }
         }
       }
@@ -10974,6 +11474,16 @@
         }
       }
     },
+    "周报 · 月报" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly · Monthly"
+          }
+        }
+      }
+    },
     "周报 / 月报" : {
       "localizations" : {
         "en" : {
@@ -11000,16 +11510,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reports are computed from the on-device ledger and aren't available for remote ledgers."
-          }
-        }
-      }
-    },
-    "周报 · 月报" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weekly · Monthly"
           }
         }
       }
@@ -11084,12 +11584,22 @@
         }
       }
     },
-    "和助手说「以后都这样做」并讲清楚步骤，它会写成一份技能。" : {
+    "和 Pilot 聊几句，按你的账户和习惯搭好账本" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell the assistant \"always do it this way\" and explain the steps; it will write a skill."
+            "value" : "Chat with Pilot to build a ledger around your accounts and habits"
+          }
+        }
+      }
+    },
+    "和 Pilot 说「以后都这样做」并讲清楚步骤，它会写成一份技能。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell Pilot \"always do it this way\" and explain the steps; it will write a skill."
           }
         }
       }
@@ -11100,16 +11610,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tell it from the other one"
-          }
-        }
-      }
-    },
-    "和账本助手聊几句，按你的账户和习惯搭好账本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chat with the ledger assistant to build a ledger around your accounts and habits"
           }
         }
       }
@@ -11234,12 +11734,12 @@
         }
       }
     },
-    "回到 App、每段对话保存后都会自动同步。附件是你发给助手的账单和图片，关掉后只同步对话、记忆和产物。" : {
+    "回到 App、每段对话保存后都会自动同步。附件是你发给 Pilot 的账单和图片，关掉后只同步对话、记忆和产物。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Syncs on returning to the app and after each conversation is saved. Attachments are the statements and images you sent the assistant; with this off only conversations, memory and artifacts sync."
+            "value" : "Syncs on returning to the app and after each conversation is saved. Attachments are the statements and images you sent Pilot; with this off only conversations, memory and artifacts sync."
           }
         }
       }
@@ -11284,12 +11784,12 @@
         }
       }
     },
-    "回答期间在后台播放无声音频，锁屏后助手也能做完，不影响你正在听的音乐。关掉后只用系统给的后台时间，较长的回答可能被中断，回到 App 时会自动接着做。" : {
+    "回答期间在后台播放无声音频，锁屏后 Pilot 也能做完，不影响你正在听的音乐。关掉后只用系统给的后台时间，较长的回答可能被中断，回到 App 时会自动接着做。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "While answering, the app plays silent audio in the background so the assistant can finish with the phone locked, without affecting music you're playing. With this off only the system's background time is used; a long answer may be interrupted and continues when you return to the app."
+            "value" : "While answering, the app plays silent audio in the background so Pilot can finish with the phone locked, without affecting music you're playing. With this off only the system's background time is used; a long answer may be interrupted and continues when you return to the app."
           }
         }
       }
@@ -11384,6 +11884,16 @@
         }
       }
     },
+    "在 BeanPilot 里打开 Pilot，用新对话问一个问题，比如「这个月花了多少」或「记一笔午饭 35」。受保护的账本仍需在 App 中解锁；改账前仍会先给你确认。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Pilot in BeanPilot and ask a question in a new conversation, such as “How much did I spend this month?” or “Lunch 35”. A protected ledger still needs unlocking in the app, and changes are still confirmed first."
+          }
+        }
+      }
+    },
     "在 Finder 中显示" : {
       "localizations" : {
         "en" : {
@@ -11394,12 +11904,12 @@
         }
       }
     },
-    "在 iCloud 云盘里新建或选一个文件夹，比如「账本助手」。之后聊天记录、记忆和产物会自动存一份到那里，删掉 App 也不会丢；重装后回到这里选同一个文件夹就能找回。别的设备选同一个文件夹，会合并成同一份记录。" : {
+    "在 iCloud 云盘里新建或选一个文件夹，比如「Pilot」。之后聊天记录、记忆和产物会自动存一份到那里，删掉 App 也不会丢；重装后回到这里选同一个文件夹就能找回。别的设备选同一个文件夹，会合并成同一份记录。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create or choose a folder in iCloud Drive, such as “Ledger Assistant”. Conversations, memory and artifacts are then copied there and survive deleting the app; after reinstalling, choose the same folder here to get them back. Other devices choosing the same folder merge into one record."
+            "value" : "Create or choose a folder in iCloud Drive, such as “Pilot”. Conversations, memory and artifacts are then copied there and survive deleting the app; after reinstalling, choose the same folder here to get them back. Other devices choosing the same folder merge into one record."
           }
         }
       }
@@ -11621,6 +12131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Basic info"
+          }
+        }
+      }
+    },
+    "基线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baseline"
           }
         }
       }
@@ -12175,6 +12695,16 @@
         }
       }
     },
+    "好，我们从零开始。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK, let's start from scratch."
+          }
+        }
+      }
+    },
     "好。从零建账我会和你聊几句，这需要先接上一个模型服务，用你自己的 API Key。" : {
       "localizations" : {
         "en" : {
@@ -12205,16 +12735,6 @@
         }
       }
     },
-    "好，我们从零开始。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK, let's start from scratch."
-          }
-        }
-      }
-    },
     "子分类" : {
       "localizations" : {
         "en" : {
@@ -12235,12 +12755,12 @@
         }
       }
     },
-    "存储在这台设备 · 设备密码与生物识别保护" : {
+    "存储在这台设备 · 生物识别保护" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stored on this device · protected by passcode and biometrics"
+            "value" : "Stored on this device · Protected by biometrics"
           }
         }
       }
@@ -12315,12 +12835,12 @@
         }
       }
     },
-    "存进 iCloud，同一个 Apple 账户的设备自动同步，助手的聊天记录和记忆也一起同步。" : {
+    "存进 iCloud，同一个 Apple 账户的设备自动同步，Pilot 的聊天记录和记忆也一起同步。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kept in iCloud and synced across devices on the same Apple Account, with the assistant's conversations and memory."
+            "value" : "Kept in iCloud and synced across devices on the same Apple Account, with Pilot's conversations and memory."
           }
         }
       }
@@ -12455,6 +12975,16 @@
         }
       }
     },
+    "完成，文字放进输入框" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done, put the text in the composer"
+          }
+        }
+      }
+    },
     "完成多选" : {
       "localizations" : {
         "en" : {
@@ -12491,16 +13021,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coverage dates appear after your first import"
-          }
-        }
-      }
-    },
-    "完成，文字放进输入框" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Done, put the text in the composer"
           }
         }
       }
@@ -12735,22 +13255,12 @@
         }
       }
     },
-    "对话期间账本有了新的改动，和草稿改到了同一处：%@。可以让助手基于最新账本重改这些地方，或者放弃草稿。" : {
+    "对话期间账本有了新的改动，和草稿改到了同一处：%@。可以让 Pilot 基于最新账本重改这些地方，或者放弃草稿。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The ledger changed during the conversation, in the same place as the draft: %@. Ask the assistant to redo those places on the latest ledger, or discard the draft."
-          }
-        }
-      }
-    },
-    "对话跟着账本存在本机，不进 Git 同步、备份或导出。置顶的对话不会因为数量太多被自动清理。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversations are kept on this device with the ledger, outside Git sync, backups and exports. Pinned conversations are never pruned for being too many."
+            "value" : "The ledger changed during the conversation, in the same place as the draft: %@. Ask Pilot to redo those places on the latest ledger, or discard the draft."
           }
         }
       }
@@ -13066,22 +13576,22 @@
         }
       }
     },
-    "将修改 %lld 笔交易。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld transactions will change."
-          }
-        }
-      }
-    },
     "将修改 %lld 笔，跳过 %lld 笔（转账、多分类或无需修改）。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld will change; %lld are skipped (transfers, several categories, or already set)."
+          }
+        }
+      }
+    },
+    "将修改 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld transactions will change."
           }
         }
       }
@@ -13933,22 +14443,22 @@
         }
       }
     },
-    "已同步备份" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synced"
-          }
-        }
-      }
-    },
     "已同步，自动同步已暂停" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Synced, auto-sync paused"
+          }
+        }
+      }
+    },
+    "已同步备份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synced"
           }
         }
       }
@@ -14325,12 +14835,12 @@
         }
       }
     },
-    "已经按你的账户勾好了。勾上的会在建账时备好导入规则，之后把账单文件发给助手就行；还有别的来源就补上。" : {
+    "已经按你的账户勾好了。勾上的会在建账时备好导入规则，之后把账单文件发给 Pilot 就行；还有别的来源就补上。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ticked from your accounts. The ticked ones get import rules when the ledger is created, so later you can just send the assistant a statement file. Add any other source."
+            "value" : "Ticked from your accounts. The ticked ones get import rules when the ledger is created, so later you can just send Pilot a statement file. Add any other source."
           }
         }
       }
@@ -14634,16 +15144,6 @@
         }
       }
     },
-    "已验证并保存，正在更新账本。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Validated and saved. Updating the ledger."
-          }
-        }
-      }
-    },
     "已验证，并为 %lld 条交易添加标签。" : {
       "localizations" : {
         "en" : {
@@ -14666,16 +15166,6 @@
         }
       }
     },
-    "已验证，并修改 %lld 笔交易。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Validated and changed %lld transactions."
-          }
-        }
-      }
-    },
     "已验证，并修改 %lld 笔交易；%lld 笔不适用，未改动。" : {
       "localizations" : {
         "en" : {
@@ -14686,12 +15176,32 @@
         }
       }
     },
+    "已验证，并修改 %lld 笔交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validated and changed %lld transactions."
+          }
+        }
+      }
+    },
     "已验证，并删除 %lld 笔交易。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Validated and deleted %lld transactions."
+          }
+        }
+      }
+    },
+    "已验证并保存，正在更新账本。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validated and saved. Updating the ledger."
           }
         }
       }
@@ -14727,22 +15237,22 @@
         }
       }
     },
-    "币种代码无效：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invalid currency code: %@"
-          }
-        }
-      }
-    },
     "币种代码，如 CNY；留空时使用账本的计价币种。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Currency code such as CNY. If empty, the ledger's valuation currency is used."
+          }
+        }
+      }
+    },
+    "币种代码无效：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid currency code: %@"
           }
         }
       }
@@ -14823,36 +15333,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check the attachment against my ledger and list what doesn't match"
-          }
-        }
-      }
-    },
-    "帮我检查一下账本有没有问题" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check my ledger for problems"
-          }
-        }
-      }
-    },
-    "帮我记第一笔账" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Help me record my first entry"
-          }
-        }
-      }
-    },
-    "帮我设置记账提醒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set up an entry reminder"
           }
         }
       }
@@ -15242,22 +15722,22 @@
         }
       }
     },
-    "开头 --- 之间的 description 是助手决定要不要读这个文件的依据。" : {
+    "开头 --- 之间的 description 是 Pilot 决定要不要读这个文件的依据。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The description between the opening --- lines is how the assistant decides whether to read this file."
+            "value" : "The description between the opening --- lines is how Pilot decides whether to read this file."
           }
         }
       }
     },
-    "开头 --- 之间的 description 是助手决定要不要读这个文件的依据。最多约 %lld 字节。" : {
+    "开头 --- 之间的 description 是 Pilot 决定要不要读这个文件的依据。最多约 %lld 字节。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The description between the --- lines at the top is how the assistant decides whether to read this file. At most about %lld bytes."
+            "value" : "The description between the --- lines at the top is how Pilot decides whether to read this file. At most about %lld bytes."
           }
         }
       }
@@ -16288,12 +16768,12 @@
         }
       }
     },
-    "想问账本助手什么？" : {
+    "想问 Pilot 什么？" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What would you like to ask the assistant?"
+            "value" : "What would you like to ask Pilot?"
           }
         }
       }
@@ -16514,22 +16994,22 @@
         }
       }
     },
-    "所选交易缺少并发校验信息或正在保存，暂无法修改。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The selected transactions are being saved or lack the information needed to change them safely."
-          }
-        }
-      }
-    },
     "所选交易缺少并发校验信息，暂无法添加标签。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The selected transactions are missing concurrency checks, so tags can't be added yet."
+          }
+        }
+      }
+    },
+    "所选交易缺少并发校验信息或正在保存，暂无法修改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected transactions are being saved or lack the information needed to change them safely."
           }
         }
       }
@@ -16554,22 +17034,22 @@
         }
       }
     },
-    "所选期间 / CNY" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selected period / CNY"
-          }
-        }
-      }
-    },
     "所选期间 · 原币余额" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selected period · original currency"
+          }
+        }
+      }
+    },
+    "所选期间 / CNY" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected period / CNY"
           }
         }
       }
@@ -16759,13 +17239,13 @@
         }
       }
     },
-    "打开 App 时进入助手" : {
+    "打开 App 时进入 Pilot" : {
       "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open on the assistant"
+            "value" : "Open on Pilot"
           }
         }
       }
@@ -16790,32 +17270,22 @@
         }
       }
     },
-    "打开 BeanPilot 的指定页面。受保护的账本仍需在 App 中解锁。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens a page in BeanPilot. Protected ledgers still need to be unlocked in the app."
-          }
-        }
-      }
-    },
-    "打开 BeanPilot 的账本助手，用新对话问一个问题，比如「这个月花了多少」或「记一笔午饭 35」。受保护的账本仍需在 App 中解锁；改账前仍会先给你确认。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open BeanPilot's assistant and ask a question in a new conversation, such as “How much did I spend this month?” or “Lunch 35”. A protected ledger still needs unlocking in the app, and changes are still confirmed first."
-          }
-        }
-      }
-    },
     "打开 Beancount 文件夹" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Beancount Folder"
+          }
+        }
+      }
+    },
+    "打开 BeanPilot 的指定页面。受保护的账本仍需在 App 中解锁。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens a page in BeanPilot. Protected ledgers still need to be unlocked in the app."
           }
         }
       }
@@ -17172,12 +17642,12 @@
         }
       }
     },
-    "技能是助手按需加载的说明，写在账本的 skills/ 里，随 Git 同步。" : {
+    "技能是 Pilot 按需加载的说明，写在账本的 skills/ 里，随 Git 同步。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skills are instructions the assistant loads when needed, kept in the ledger's skills/ folder and synced with Git."
+            "value" : "Skills are instructions Pilot loads when needed, kept in the ledger's skills/ folder and synced with Git."
           }
         }
       }
@@ -17222,12 +17692,12 @@
         }
       }
     },
-    "把这个问题发给助手" : {
+    "把这个问题发给 Pilot" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send this question to the assistant"
+            "value" : "Send this question to Pilot"
           }
         }
       }
@@ -17479,22 +17949,22 @@
         }
       }
     },
-    "拖动右侧排序控件调整显示顺序。底栏最左边固定是账本助手，最右边固定是“更多”。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drag the handles on the right to reorder. The tab bar's leftmost item is always the assistant and its rightmost is always More."
-          }
-        }
-      }
-    },
     "拖动右侧排序控件调整显示顺序，底栏固定保留“更多”和右侧的浮出按钮。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Drag the handles on the right to reorder. The tab bar always keeps “More” and the floating button beside it."
+          }
+        }
+      }
+    },
+    "拖动右侧排序控件调整显示顺序。底栏最左边固定是 Pilot，最右边固定是“更多”。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag the handles on the right to reorder. The tab bar's leftmost item is always Pilot and its rightmost is always More."
           }
         }
       }
@@ -17509,12 +17979,12 @@
         }
       }
     },
-    "拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。让账本助手做的图表和产物也能放到首页，跟着时间范围更新。" : {
+    "拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。让 Pilot 做的图表和产物也能放到首页，跟着时间范围更新。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drag the handles to reorder. Modules with no data for the period are hidden. Charts and artifacts from the assistant can go on Home too, and update with the time range."
+            "value" : "Drag the handles to reorder. Modules with no data for the period are hidden. Charts and artifacts from Pilot can go on Home too, and update with the time range."
           }
         }
       }
@@ -17595,6 +18065,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CMB debit card"
+          }
+        }
+      }
+    },
+    "括号不配对：多了一个 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbalanced brackets: an extra %@"
           }
         }
       }
@@ -17745,16 +18225,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weekly totals · transfers excluded"
-          }
-        }
-      }
-    },
-    "按商户、账户、标签、日期找交易" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Find transactions by merchant, account, tag or date"
           }
         }
       }
@@ -17976,16 +18446,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "What would you like to do next?"
-          }
-        }
-      }
-    },
-    "接下来想做什么？点一个，也可以直接说。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What would you like to do next? Tap one, or just say it."
           }
         }
       }
@@ -18310,22 +18770,22 @@
         }
       }
     },
+    "撤回后，Pilot 在你再次同意前不会把任何内容发给模型。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After withdrawing, Pilot sends nothing to the model until you agree again."
+          }
+        }
+      }
+    },
     "撤回后再次同意前不会发送任何内容" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Once withdrawn, nothing is sent until you agree again"
-          }
-        }
-      }
-    },
-    "撤回后，助手在你再次同意前不会把任何内容发给模型。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After withdrawing, the assistant sends nothing to the model until you agree again."
           }
         }
       }
@@ -18683,6 +19143,36 @@
         }
       }
     },
+    "收入 · 招行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income · CMB"
+          }
+        }
+      }
+    },
+    "收入 / 支出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income / Expenses"
+          }
+        }
+      }
+    },
+    "收入 / 退款" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income / refunds"
+          }
+        }
+      }
+    },
     "收入 %@" : {
       "localizations" : {
         "en" : {
@@ -18715,36 +19205,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "收入 %1$lld · 支出 %2$lld"
-          }
-        }
-      }
-    },
-    "收入 / 支出" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Income / Expenses"
-          }
-        }
-      }
-    },
-    "收入 / 退款" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Income / refunds"
-          }
-        }
-      }
-    },
-    "收入 · 招行" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Income · CMB"
           }
         }
       }
@@ -19040,16 +19500,6 @@
         }
       }
     },
-    "改分类、补记漏记、删重复；校验通过就写入，可以撤销" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recategorize, fill in missing entries, remove duplicates; written once it passes validation, and undoable"
-          }
-        }
-      }
-    },
     "改动 %lld 个文件" : {
       "localizations" : {
         "en" : {
@@ -19140,12 +19590,12 @@
         }
       }
     },
-    "改账" : {
+    "改账（只改草稿）" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit the ledger"
+            "value" : "Edit the ledger (draft only)"
           }
         }
       }
@@ -19156,16 +19606,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edits go to a draft first and are written once they pass validation, each as a commit you can undo; deleting files or large removals ask you first. Needs your own model API key; usage is billed to your model account."
-          }
-        }
-      }
-    },
-    "改账（只改草稿）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit the ledger (draft only)"
           }
         }
       }
@@ -19381,6 +19821,16 @@
         }
       }
     },
+    "文件（/root）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files (/root)"
+          }
+        }
+      }
+    },
     "文件与目录路径冲突" : {
       "localizations" : {
         "en" : {
@@ -19507,16 +19957,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Files must use UTF-8 encoding"
-          }
-        }
-      }
-    },
-    "文件（/root）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Files (/root)"
           }
         }
       }
@@ -20155,6 +20595,16 @@
         }
       }
     },
+    "无法预览附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't preview attachment"
+          }
+        }
+      }
+    },
     "无法锁定本地同步目录" : {
       "localizations" : {
         "en" : {
@@ -20336,6 +20786,26 @@
         }
       }
     },
+    "时间：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date: %@"
+          }
+        }
+      }
+    },
+    "时间：%@（共 %lld 笔）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date: %@ (%lld transactions)"
+          }
+        }
+      }
+    },
     "时间范围" : {
       "localizations" : {
         "en" : {
@@ -20362,26 +20832,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Date range: %@ ~ %@ (%lld days)"
-          }
-        }
-      }
-    },
-    "时间：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Date: %@"
-          }
-        }
-      }
-    },
-    "时间：%@（共 %lld 笔）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Date: %@ (%lld transactions)"
           }
         }
       }
@@ -21106,236 +21556,6 @@
         }
       }
     },
-    "最多 %lld 个，各自用对应服务商的 Key。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to %lld, each using its provider’s key."
-          }
-        }
-      }
-    },
-    "最多 50 个标签" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to 50 tags"
-          }
-        }
-      }
-    },
-    "最多两位小数" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "At most two decimal places"
-          }
-        }
-      }
-    },
-    "最多收藏 %lld 个模型" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can star at most %lld models"
-          }
-        }
-      }
-    },
-    "最大" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Max"
-          }
-        }
-      }
-    },
-    "最大一笔" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Largest expense"
-          }
-        }
-      }
-    },
-    "最大几笔" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Largest expenses"
-          }
-        }
-      }
-    },
-    "最少" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minimal"
-          }
-        }
-      }
-    },
-    "最新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Latest"
-          }
-        }
-      }
-    },
-    "最新价格 · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Latest price · %@"
-          }
-        }
-      }
-    },
-    "最新数据已经可以查询。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The latest data is ready to query."
-          }
-        }
-      }
-    },
-    "最新活跃" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recently active"
-          }
-        }
-      }
-    },
-    "最早" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Earliest"
-          }
-        }
-      }
-    },
-    "最简单。之后随时可以在设置里接 Git 或 iCloud。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Simplest. You can connect Git or iCloud in Settings any time."
-          }
-        }
-      }
-    },
-    "最近" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recent"
-          }
-        }
-      }
-    },
-    "最近 10 笔餐饮" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The last 10 dining expenses"
-          }
-        }
-      }
-    },
-    "最近 20 条，超出后自动删掉最旧的。记录只有时间、App 版本、页面和操作路径，不含 API Key、金额或交易内容。点一条可以复制或分享给开发者。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The newest 20 are kept; older ones are deleted automatically. A report holds only the time, app version, page and path of actions, never an API key, amount or transaction. Tap one to copy or share it with the developer."
-          }
-        }
-      }
-    },
-    "最近一次后台刷新成功" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last background refresh succeeded"
-          }
-        }
-      }
-    },
-    "最近变化" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recent change"
-          }
-        }
-      }
-    },
-    "最近同步" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last synced"
-          }
-        }
-      }
-    },
-    "最近备份" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last Backup"
-          }
-        }
-      }
-    },
-    "最近搜索" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recent searches"
-          }
-        }
-      }
-    },
-    "最近更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recently updated"
-          }
-        }
-      }
-    },
     "月" : {
       "localizations" : {
         "en" : {
@@ -22011,7 +22231,6 @@
       }
     },
     "期初" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22566,6 +22785,16 @@
         }
       }
     },
+    "本地账本只能用生物识别解锁。请在系统设置中启用生物识别，并允许本 App 使用。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local ledgers only unlock with biometrics. Set them up in Settings and allow this app to use them."
+          }
+        }
+      }
+    },
     "本地账本操作失败" : {
       "localizations" : {
         "en" : {
@@ -23047,6 +23276,16 @@
         }
       }
     },
+    "极速" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick"
+          }
+        }
+      }
+    },
     "松开以停止" : {
       "localizations" : {
         "en" : {
@@ -23087,32 +23326,12 @@
         }
       }
     },
-    "极速" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quick"
-          }
-        }
-      }
-    },
     "构建提交 %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Build commit %@"
-          }
-        }
-      }
-    },
-    "某段时间的收入、支出和分类" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Income, spending and categories over a period"
           }
         }
       }
@@ -23610,6 +23829,16 @@
         }
       }
     },
+    "标签：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags: %@"
+          }
+        }
+      }
+    },
     "标签仅支持字母、数字、下划线和连字符，单个最长 64 个字符。" : {
       "localizations" : {
         "en" : {
@@ -23636,16 +23865,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't load tag summary"
-          }
-        }
-      }
-    },
-    "标签：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tags: %@"
           }
         }
       }
@@ -23770,12 +23989,12 @@
         }
       }
     },
-    "校验通过。写入时会再校验一次，并生成一个可撤回的提交。" : {
+    "校验通过，写入后可以撤回" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Validation passed. It is checked again when written, as a commit you can revert."
+            "value" : "Validation passed. You can undo it after writing."
           }
         }
       }
@@ -23961,6 +24180,16 @@
         }
       }
     },
+    "模型：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model: %@"
+          }
+        }
+      }
+    },
     "模型与 API Key" : {
       "localizations" : {
         "en" : {
@@ -24127,16 +24356,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Model choice, starred models and switches"
-          }
-        }
-      }
-    },
-    "模型：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Model: %@"
           }
         }
       }
@@ -24522,6 +24741,16 @@
         }
       }
     },
+    "正在处理（第 %lld 步）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Working (step %lld)"
+          }
+        }
+      }
+    },
     "正在处理你的问题" : {
       "localizations" : {
         "en" : {
@@ -24538,16 +24767,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Processing backup"
-          }
-        }
-      }
-    },
-    "正在处理（第 %lld 步）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Working (step %lld)"
           }
         }
       }
@@ -24592,22 +24811,22 @@
         }
       }
     },
-    "正在思考…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thinking…"
-          }
-        }
-      }
-    },
     "正在思考：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thinking: %@"
+          }
+        }
+      }
+    },
+    "正在思考…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thinking…"
           }
         }
       }
@@ -24802,22 +25021,22 @@
         }
       }
     },
-    "正在生成图表…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drawing chart…"
-          }
-        }
-      }
-    },
     "正在生成图表：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Drawing chart: %@"
+          }
+        }
+      }
+    },
+    "正在生成图表…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drawing chart…"
           }
         }
       }
@@ -25887,6 +26106,16 @@
         }
       }
     },
+    "没有画出任何内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was drawn"
+          }
+        }
+      }
+    },
     "没有符合条件的结果" : {
       "localizations" : {
         "en" : {
@@ -25913,6 +26142,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No text recognized"
+          }
+        }
+      }
+    },
+    "没有识别成功，请重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not recognized. Try again."
           }
         }
       }
@@ -26224,6 +26463,16 @@
         }
       }
     },
+    "消费最高" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highest spending"
+          }
+        }
+      }
+    },
     "消费分类" : {
       "localizations" : {
         "en" : {
@@ -26240,16 +26489,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spending statement"
-          }
-        }
-      }
-    },
-    "消费最高" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highest spending"
           }
         }
       }
@@ -27064,6 +27303,32 @@
         }
       }
     },
+    "用最新数据刷新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh with the latest data"
+          }
+        }
+      }
+    },
+    "用最新的账本数据刷新产物「%@」（id: %@），结构不变。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh artifact “%@” (id: %@) with the latest ledger data, keeping its structure."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "用最新的账本数据刷新产物「%1$@」（id: %2$@），结构不变。"
+          }
+        }
+      }
+    },
     "用对话查询账本" : {
       "localizations" : {
         "en" : {
@@ -27100,32 +27365,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "If an older version used an iCloud Drive folder, you can keep choosing the same folder."
-          }
-        }
-      }
-    },
-    "用最新数据刷新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refresh with the latest data"
-          }
-        }
-      }
-    },
-    "用最新的账本数据刷新产物「%@」（id: %@），结构不变。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refresh artifact “%@” (id: %@) with the latest ledger data, keeping its structure."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "用最新的账本数据刷新产物「%1$@」（id: %2$@），结构不变。"
           }
         }
       }
@@ -27170,22 +27409,22 @@
         }
       }
     },
-    "由 BeanPilot 生成" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Generated by BeanPilot"
-          }
-        }
-      }
-    },
     "由 Beancount 生成" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Generated by Beancount"
+          }
+        }
+      }
+    },
+    "由 BeanPilot 生成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generated by BeanPilot"
           }
         }
       }
@@ -27380,22 +27619,22 @@
         }
       }
     },
-    "确定删除账本“%@”？" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete ledger “%@”?"
-          }
-        }
-      }
-    },
     "确定删除账本？" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete this ledger?"
+          }
+        }
+      }
+    },
+    "确定删除账本“%@”？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete ledger “%@”?"
           }
         }
       }
@@ -28439,32 +28678,22 @@
         }
       }
     },
-    "索引已完成" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Index complete"
-          }
-        }
-      }
-    },
-    "累计" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cumulative"
-          }
-        }
-      }
-    },
     "约" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "~"
+          }
+        }
+      }
+    },
+    "索引已完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Index complete"
           }
         }
       }
@@ -28486,6 +28715,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pure white; true black at night"
+          }
+        }
+      }
+    },
+    "累计" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cumulative"
           }
         }
       }
@@ -29052,22 +29291,22 @@
         }
       }
     },
-    "聊几句就好" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Just a short chat"
-          }
-        }
-      }
-    },
     "聊几句，按你用的卡、钱包和习惯搭好" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "A short chat sets it up around your cards, wallets and habits"
+          }
+        }
+      }
+    },
+    "聊几句就好" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just a short chat"
           }
         }
       }
@@ -29444,6 +29683,16 @@
         }
       }
     },
+    "草稿，按下前页面不变" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft: nothing changes until you tap View"
+          }
+        }
+      }
+    },
     "草稿或账本已变化，请重新生成预览。" : {
       "localizations" : {
         "en" : {
@@ -29470,16 +29719,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changes already in the draft are kept; tap Retry to continue."
-          }
-        }
-      }
-    },
-    "草稿，按下前页面不变" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Draft: nothing changes until you tap View"
           }
         }
       }
@@ -29724,42 +29963,22 @@
         }
       }
     },
-    "解锁 AI 助手" : {
+    "解锁 Pilot" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlocks the AI assistant"
+            "value" : "Unlock Pilot"
           }
         }
       }
     },
-    "解锁 AI 助手，也可以用自己的 API Key" : {
+    "解锁 Pilot，也可以用自己的 API Key" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlocks the AI assistant, with your own API key too"
-          }
-        }
-      }
-    },
-    "解锁 BeanPilot 助手" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock the BeanPilot assistant"
-          }
-        }
-      }
-    },
-    "解锁助手" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock the assistant"
+            "value" : "Unlocks Pilot, with your own API key too"
           }
         }
       }
@@ -29814,12 +30033,22 @@
         }
       }
     },
-    "订阅按月或按年自动续期：到期前 24 小时内从 Apple 账户扣款，可随时在 App Store 账户设置里取消。买断只付一次，之后一直可以使用助手和自己的 API Key。除助手外，App 的所有功能永远免费，不受购买影响。" : {
+    "订阅：再加每月内置模型额度" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subscriptions renew automatically every month or year: your Apple Account is charged within 24 hours before the period ends, and you can cancel any time in your App Store account settings. The lifetime unlock is paid once and keeps the assistant and your own API key available for good. Apart from the assistant, every feature of the app is free forever and is not affected by purchases."
+            "value" : "Subscription: adds a monthly built-in model allowance"
+          }
+        }
+      }
+    },
+    "订阅按月或按年自动续期：到期前 24 小时内从 Apple 账户扣款，可随时在 App Store 账户设置里取消。买断只付一次，之后一直可以使用 Pilot 和自己的 API Key。除 Pilot 外，App 的所有功能永远免费，不受购买影响。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscriptions renew automatically every month or year: your Apple Account is charged within 24 hours before the period ends, and you can cancel any time in your App Store account settings. The lifetime unlock is paid once and keeps Pilot and your own API key available for good. Apart from Pilot, every feature of the app is free forever and is not affected by purchases."
           }
         }
       }
@@ -29854,12 +30083,12 @@
         }
       }
     },
-    "订阅至 %@。助手、自己的 API Key 和每月内置模型额度已解锁。" : {
+    "订阅至 %@。Pilot、自己的 API Key 和每月内置模型额度已解锁。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subscribed until %@. The assistant, your own API key and the monthly built-in model allowance are unlocked."
+            "value" : "Subscribed until %@. Pilot, your own API key and the monthly built-in model allowance are unlocked."
           }
         }
       }
@@ -29874,16 +30103,6 @@
         }
       }
     },
-    "订阅：再加每月内置模型额度" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subscription: adds a monthly built-in model allowance"
-          }
-        }
-      }
-    },
     "认出来了，是 %@ 上的仓库，已经填进卡片。私有仓库还需要一个访问令牌，填好后点「连接」。" : {
       "localizations" : {
         "en" : {
@@ -29894,52 +30113,62 @@
         }
       }
     },
-    "让助手「做一个 2026 年餐饮支出面板」「生成一份本月账单报告」，做好的页面会存在这里，随时打开、继续修改或用最新数据刷新。" : {
+    "让 Pilot 使用" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask the assistant to “make a 2026 dining spending dashboard” or “write a report on this month's spending”. The pages it makes are kept here to open, edit or refresh with the latest data."
+            "value" : "Let Pilot use it"
           }
         }
       }
     },
-    "让助手使用" : {
+    "让 Pilot 使用内置 Linux" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Let the assistant use it"
+            "value" : "Let Pilot use the built-in Linux"
           }
         }
       }
     },
-    "让助手使用内置 Linux" : {
+    "让 Pilot 修一下" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Let the assistant use the built-in Linux"
+            "value" : "Ask Pilot to fix it"
           }
         }
       }
     },
-    "让助手补上分类列" : {
+    "让 Pilot 补上分类列" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask the assistant to add a category column"
+            "value" : "Ask Pilot to add a category column"
           }
         }
       }
     },
-    "让助手运行脚本" : {
+    "让 Pilot 运行脚本" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lets the assistant run scripts"
+            "value" : "Lets Pilot run scripts"
+          }
+        }
+      }
+    },
+    "让 Pilot「做一个 2026 年餐饮支出面板」「生成一份本月账单报告」，做好的页面会存在这里，随时打开、继续修改或用最新数据刷新。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Pilot to “make a 2026 dining spending dashboard” or “write a report on this month's spending”. The pages it makes are kept here to open, edit or refresh with the latest data."
           }
         }
       }
@@ -29954,22 +30183,22 @@
         }
       }
     },
-    "记一笔 ${amount}，商户 ${payee}" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Record ${amount} at ${payee}"
-          }
-        }
-      }
-    },
     "记一笔 (高级)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "New Entry (Advanced)"
+          }
+        }
+      }
+    },
+    "记一笔 ${amount}，商户 ${payee}" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record ${amount} at ${payee}"
           }
         }
       }
@@ -30215,12 +30444,12 @@
         }
       }
     },
-    "设备端引擎留下的诊断信息。账本助手页面仍会在下次打开时提示一次。" : {
+    "设备端引擎留下的诊断信息。Pilot 页面仍会在下次打开时提示一次。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diagnostics left by the on-device engine. The 账本助手 page still shows it once on the next visit."
+            "value" : "Diagnostics left by the on-device engine. The Pilot page still shows it once on the next visit."
           }
         }
       }
@@ -30396,32 +30625,32 @@
         }
       }
     },
-    "试用额度已用完。买断或订阅后继续使用助手，也可以用自己的 API Key。" : {
+    "试用额度已用完，或你选的是自己的 API Key。买断或订阅后可以继续用 Pilot 开账，也可以用表单向导，不收费。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The trial allowance is used up. Buy the lifetime unlock or subscribe to keep using the assistant, with your own API key if you like."
+            "value" : "The trial allowance is used up, or you picked your own API key. Buy the lifetime unlock or subscribe to keep setting up with Pilot, or use the form wizard for free."
           }
         }
       }
     },
-    "试用额度已用完。买断或订阅后继续使用助手；其它功能一直免费。" : {
+    "试用额度已用完。买断或订阅后继续使用 Pilot，也可以用自己的 API Key。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The trial allowance is used up. Buy the lifetime unlock or subscribe to keep using the assistant. Everything else stays free."
+            "value" : "The trial allowance is used up. Buy the lifetime unlock or subscribe to keep using Pilot, with your own API key if you like."
           }
         }
       }
     },
-    "试用额度已用完，或你选的是自己的 API Key。买断或订阅后可以继续用助手开账，也可以用表单向导，不收费。" : {
+    "试用额度已用完。买断或订阅后继续使用 Pilot；其它功能一直免费。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The trial allowance is used up, or you picked your own API key. Buy the lifetime unlock or subscribe to keep setting up with the assistant, or use the form wizard for free."
+            "value" : "The trial allowance is used up. Buy the lifetime unlock or subscribe to keep using Pilot. Everything else stays free."
           }
         }
       }
@@ -31211,22 +31440,22 @@
         }
       }
     },
-    "负债率 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Debt ratio %@"
-          }
-        }
-      }
-    },
     "负债率 —" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Debt ratio —"
+          }
+        }
+      }
+    },
+    "负债率 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debt ratio %@"
           }
         }
       }
@@ -31312,6 +31541,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bill"
+          }
+        }
+      }
+    },
+    "账单，一键导入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import statements in one tap"
           }
         }
       }
@@ -31427,22 +31666,22 @@
         }
       }
     },
-    "账单，一键导入" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Import statements in one tap"
-          }
-        }
-      }
-    },
     "账实一致，仅写入余额断言，不记任何调整分录。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Balances match. Only a balance assertion is written, with no adjustment entry."
+          }
+        }
+      }
+    },
+    "账户持仓" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holdings by account"
           }
         }
       }
@@ -31563,16 +31802,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Account name"
-          }
-        }
-      }
-    },
-    "账户名称、别名和币种" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account names, aliases and currencies"
           }
         }
       }
@@ -31884,86 +32113,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The ledger is written; waiting for the index to update."
-          }
-        }
-      }
-    },
-    "账本助手" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assistant"
-          }
-        }
-      }
-    },
-    "账本助手已停止" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant stopped"
-          }
-        }
-      }
-    },
-    "账本助手已回答" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant answered"
-          }
-        }
-      }
-    },
-    "账本助手支持 CSV、Excel、PDF、HTML、文本和图片" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant reads CSV, Excel, PDF, HTML, text and images"
-          }
-        }
-      }
-    },
-    "账本助手改好了草稿" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant finished the draft"
-          }
-        }
-      }
-    },
-    "账本助手正在处理" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant is working"
-          }
-        }
-      }
-    },
-    "账本助手没能完成" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant couldn't finish"
-          }
-        }
-      }
-    },
-    "账本助手被中断" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The assistant was interrupted"
           }
         }
       }
@@ -32940,16 +33089,6 @@
         }
       }
     },
-    "跳过为 %@ 补写记账日" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Skip filling the post date for %@"
-          }
-        }
-      }
-    },
     "跳过，手动开账" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -32957,6 +33096,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skip and set up manually"
+          }
+        }
+      }
+    },
+    "跳过为 %@ 补写记账日" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip filling the post date for %@"
           }
         }
       }
@@ -33057,6 +33206,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap to close"
+          }
+        }
+      }
+    },
+    "轻点预览附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to preview attachment"
           }
         }
       }
@@ -33272,6 +33431,16 @@
         }
       }
     },
+    "运行太久" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It ran for too long"
+          }
+        }
+      }
+    },
     "运行查询" : {
       "localizations" : {
         "en" : {
@@ -33288,6 +33457,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Working normally"
+          }
+        }
+      }
+    },
+    "运行环境打不开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The runtime could not start"
           }
         }
       }
@@ -33322,27 +33501,6 @@
         }
       }
     },
-    "近 12 个月" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last 12 months"
-          }
-        }
-      }
-    },
-    "近 30 天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last 30 days"
-          }
-        }
-      }
-    },
     "近 6 个月" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -33370,6 +33528,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last 7 days"
+          }
+        }
+      }
+    },
+    "近 12 个月" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 12 months"
+          }
+        }
+      }
+    },
+    "近 30 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 30 days"
           }
         }
       }
@@ -33495,12 +33674,12 @@
         }
       }
     },
-    "还没有下载内置 Linux。在 助手设置 → 内置 Linux 里下载后再用。" : {
+    "还没有下载内置 Linux。在 Pilot 设置 → 内置 Linux 里下载后再用。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The built-in Linux isn't downloaded yet. Download it in Assistant Settings → Built-in Linux first."
+            "value" : "The built-in Linux isn't downloaded yet. Download it in Pilot Settings → Built-in Linux first."
           }
         }
       }
@@ -33665,12 +33844,12 @@
         }
       }
     },
-    "还没有技能。和助手说「以后都这样做」并讲清楚步骤，它会写成一份技能。" : {
+    "还没有技能。和 Pilot 说「以后都这样做」并讲清楚步骤，它会写成一份技能。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No skills yet. Tell the assistant “always do it this way” with the steps, and it writes them up as a skill."
+            "value" : "No skills yet. Tell Pilot “always do it this way” with the steps, and it writes them up as a skill."
           }
         }
       }
@@ -33685,12 +33864,12 @@
         }
       }
     },
-    "还没有记忆。和助手说「记住……」，或者点进来直接写。" : {
+    "还没有记忆。和 Pilot 说「记住……」，或者点进来直接写。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No memory yet. Tell the assistant “remember …”, or tap in to write it yourself."
+            "value" : "No memory yet. Tell Pilot “remember …”, or tap in to write it yourself."
           }
         }
       }
@@ -33815,12 +33994,32 @@
         }
       }
     },
-    "这个产物的数据没能读出来，试试让助手修一下。" : {
+    "这个互动组件没能画出来：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't load this artifact's data. Ask the assistant to fix it."
+            "value" : "This interactive view could not be drawn: %@"
+          }
+        }
+      }
+    },
+    "这个文件不在本机，可能还没有同步过来。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file isn't on this device yet. It may not have synced."
+          }
+        }
+      }
+    },
+    "这个产物的数据没能读出来，试试让 Pilot 修一下。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load this artifact's data. Ask Pilot to fix it."
           }
         }
       }
@@ -34046,7 +34245,7 @@
         }
       }
     },
-    "这几份 SKILL.md 会被跳过，不影响助手回答。改好格式后回到这一页会重新读取。" : {
+    "这几份 SKILL.md 会被跳过，不影响 Pilot 回答。改好格式后回到这一页会重新读取。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34346,6 +34545,16 @@
         }
       }
     },
+    "连续识别失败，系统已暂停生物识别。请锁定设备，解锁后再回来重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The system paused biometrics after repeated failures. Lock the device, unlock it, then come back and try again."
+          }
+        }
+      }
+    },
     "退出演示模式" : {
       "localizations" : {
         "en" : {
@@ -34497,12 +34706,12 @@
         }
       }
     },
-    "选了的会先备好导入规则，到时把账单文件发给助手就行。" : {
+    "选了的会先备好导入规则，到时把账单文件发给 Pilot 就行。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import rules are prepared for the ones you pick; just send the statement files to the assistant later."
+            "value" : "Import rules are prepared for the ones you pick; just send the statement files to Pilot later."
           }
         }
       }
@@ -34527,6 +34736,16 @@
         }
       }
     },
+    "选择 .ledgerbackup 文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a .ledgerbackup file"
+          }
+        }
+      }
+    },
     "选择 %@ 的标签操作" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -34534,16 +34753,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select %@ for tagging"
-          }
-        }
-      }
-    },
-    "选择 .ledgerbackup 文件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a .ledgerbackup file"
           }
         }
       }
@@ -34619,22 +34828,22 @@
         }
       }
     },
-    "选择分类账户" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose Category Account"
-          }
-        }
-      }
-    },
     "选择分类，当前%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose category, currently %@"
+          }
+        }
+      }
+    },
+    "选择分类账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Category Account"
           }
         }
       }
@@ -34730,22 +34939,22 @@
         }
       }
     },
-    "选择文件夹" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose Folder"
-          }
-        }
-      }
-    },
     "选择文件（CSV、Excel、PDF）" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose files (CSV, Excel, PDF)"
+          }
+        }
+      }
+    },
+    "选择文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Folder"
           }
         }
       }
@@ -35101,6 +35310,16 @@
         }
       }
     },
+    "重复，已跳过" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate, skipped"
+          }
+        }
+      }
+    },
     "重复或被排除" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -35108,16 +35327,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Duplicates or excluded"
-          }
-        }
-      }
-    },
-    "重复，已跳过" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duplicate, skipped"
           }
         }
       }
@@ -35462,6 +35671,16 @@
         }
       }
     },
+    "金额：%@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount: %@%@"
+          }
+        }
+      }
+    },
     "金额会同步应用到来源与目标分录。" : {
       "localizations" : {
         "en" : {
@@ -35539,16 +35758,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The amount differs slightly or several entries share the amount, so nothing was filled. If it is the same purchase, edit the amount and add the post date in the transaction details."
-          }
-        }
-      }
-    },
-    "金额：%@%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Amount: %@%@"
           }
         }
       }
@@ -35644,72 +35853,32 @@
         }
       }
     },
-    "问助手" : {
+    "问 Pilot" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask the Assistant"
+            "value" : "Ask Pilot"
           }
         }
       }
     },
-    "问收支、余额或某一笔流水。助手在本机读取账本，再把查询结果发给你选的模型。" : {
+    "问 Pilot ${question}" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask about income, spending, balances or a transaction. The assistant reads the ledger on this device and sends the results to the model you chose."
+            "value" : "Ask Pilot ${question}"
           }
         }
       }
     },
-    "问账本助手" : {
+    "问 Pilot：总结这一期" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask the ledger assistant"
-          }
-        }
-      }
-    },
-    "问账本助手 ${question}" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ask the assistant ${question}"
-          }
-        }
-      }
-    },
-    "问账本助手：总结这一期" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ask the assistant to summarize this period"
-          }
-        }
-      }
-    },
-    "问问账本，比如「上个月餐饮花了多少」" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ask your ledger, e.g. “How much did I spend on dining last month?”"
-          }
-        }
-      }
-    },
-    "问题" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Question"
+            "value" : "Ask Pilot to summarize this period"
           }
         }
       }
@@ -35724,12 +35893,52 @@
         }
       }
     },
+    "问收支、余额或某一笔流水。Pilot 在本机读取账本，再把查询结果发给你选的模型。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask about income, spending, balances or a transaction. Pilot reads the ledger on this device and sends the results to the model you chose."
+          }
+        }
+      }
+    },
+    "问账本，或记一笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask, or record something"
+          }
+        }
+      }
+    },
+    "问题" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Question"
+          }
+        }
+      }
+    },
     "附件" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Attachments"
+          }
+        }
+      }
+    },
+    "附件：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attachments: "
           }
         }
       }
@@ -35750,26 +35959,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save attachment to ledger"
-          }
-        }
-      }
-    },
-    "附件对账" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reconcile attachments"
-          }
-        }
-      }
-    },
-    "附件：" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attachments: "
           }
         }
       }
@@ -36065,6 +36254,16 @@
         }
       }
     },
+    "饼图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pie"
+          }
+        }
+      }
+    },
     "餐饮" : {
       "localizations" : {
         "en" : {
@@ -36091,16 +36290,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Food & dining"
-          }
-        }
-      }
-    },
-    "饼图" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pie"
           }
         }
       }
@@ -36277,16 +36466,6 @@
         }
       }
     },
-    "高级设置" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Advanced settings"
-          }
-        }
-      }
-    },
     "高级：Beancount 规范设置" : {
       "localizations" : {
         "en" : {
@@ -36303,6 +36482,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Advanced: Beancount path"
+          }
+        }
+      }
+    },
+    "高级设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced settings"
           }
         }
       }
@@ -36327,208 +36516,218 @@
         }
       }
     },
-    "（iCloud）" : {
+    "新建、改名、停用或删除账户，查余额和明细" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (iCloud)"
+            "value" : "Add, rename, close or delete accounts; check balances and entries"
           }
         }
       }
     },
-    "（入口关联引用）" : {
+    "记账和改账" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(referenced by entry file)"
+            "value" : "Recording and editing"
           }
         }
       }
     },
-    "（恢复）" : {
+    "补记漏记、改分类、删重复，每次写入都可以撤销" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (Restored)"
+            "value" : "Fill in missing entries, recategorize, remove duplicates; every write can be undone"
           }
         }
       }
     },
-    "（模型的思考内容已加密）" : {
+    "发来支付宝、微信或银行账单，补上账本里缺的流水" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(The model's thinking is encrypted)"
+            "value" : "Send an Alipay, WeChat or bank statement and I’ll add what the ledger is missing"
           }
         }
       }
     },
-    "（空）" : {
+    "和账单逐笔核对，或给账户加一条余额断言" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(empty)"
+            "value" : "Check entries against a statement, or add a balance assertion to an account"
           }
         }
       }
     },
-    "（系统提示：上一轮回复里有 %lld 处没能画出来：%@。这些位置用户只看到原始 JSON 或被省略；对照 ledger-visuals 的写法修正，以后不要再这样写。）" : {
+    "数据分析" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: %lld parts of the last reply could not be drawn: %@. The user saw raw JSON or nothing there; fix them following ledger-visuals and don't write them that way again.)"
+            "value" : "Analysis"
+          }
+        }
+      }
+    },
+    "按时间、分类、商户统计收支，画成图表" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total income and spending by time, category or payee, with charts"
+          }
+        }
+      }
+    },
+    "页面布局" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layout"
+          }
+        }
+      }
+    },
+    "调整首页分区和底部标签，设置记账提醒和周报月报" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrange the overview and the bottom tabs; set reminders and weekly or monthly reports"
+          }
+        }
+      }
+    },
+    "「%@」已经打开，可以用了。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is open and ready to use."
+          }
+        }
+      }
+    },
+    "「%@」建好了，用 %@ 记账。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is ready, in %@."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "（系统提示：上一轮回复里有 %1$lld 处没能画出来：%2$@。这些位置用户只看到原始 JSON 或被省略；对照 ledger-visuals 的写法修正，以后不要再这样写。）"
+            "value" : "「%1$@」建好了，用 %2$@ 记账。"
           }
         }
       }
     },
-    "（系统提示：上一轮回答被系统中断，草稿里可能已有部分改动；继续之前请先查看草稿的现状。）" : {
+    "说一句就记好，能撤销" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: the last answer was interrupted by the system; the draft may already hold some changes. Check the draft's state before continuing.)"
+            "value" : "Just say it; undo anytime"
           }
         }
       }
     },
-    "（系统提示：上一轮想改的 App 设置有一部分没改成：%@。可以换一种说法再试，或者告诉用户在设置页里改。）" : {
+    "支付宝、微信、银行" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: some of the app settings the last turn tried to change were not changed: %@. Try phrasing it differently, or tell the user to change them on the settings page.)"
+            "value" : "Alipay, WeChat, banks"
           }
         }
       }
     },
-    "（系统提示：上一轮的草稿改动已写入账本，草稿与账本现在一致。）" : {
+    "新建、改名、停用" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: the last turn's draft changes were written to the ledger; the draft and the ledger now match.)"
+            "value" : "Add, rename, close"
           }
         }
       }
     },
-    "（系统提示：用户切换到了这段对话的另一个版本。这个版本里提议过但没有写入的改动不在草稿里，草稿和账本以当前内容为准。）" : {
+    "逐笔核对，断言余额" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: the user switched to another version of this conversation. Changes proposed but not written in this version are not in the draft; the draft and the ledger are as they are now.)"
+            "value" : "Line by line, or assert a balance"
           }
         }
       }
     },
-    "（系统提示：用户换掉了之前的一些回答。那些回答写入账本的改动没有撤销，仍在账本里，以账本当前内容为准。）" : {
+    "钱花在哪，画成图" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: the user replaced some earlier answers. Changes those answers wrote to the ledger were not undone and are still in the ledger; go by the ledger as it is now.)"
+            "value" : "See where money goes"
           }
         }
       }
     },
-    "（系统提示：用户撤销了之前写入账本的一次改动（%@），账本已恢复到那次写入之前；之后别处的改动保留。）" : {
+    "首页、标签和提醒" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: the user undid a change written to the ledger earlier (%@); the ledger is back to before that write, and later changes elsewhere are kept.)"
+            "value" : "Overview, tabs, reminders"
           }
         }
       }
     },
-    "（系统提示：用户撤销了之前对 App 设置的改动（%@），这些设置已经恢复成改之前的样子。）" : {
+    "帮我记一笔账" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: the user undid an earlier change to the app settings (%@); those settings are back to what they were.)"
+            "value" : "Help me record an entry"
           }
         }
       }
     },
-    "（系统提示：用户放弃了上一轮的草稿改动，草稿已恢复为当前账本。）" : {
+    "帮我看看有哪些账户，要不要调整" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: the user discarded the last turn's draft changes; the draft is back to the current ledger.)"
+            "value" : "Show me my accounts and suggest changes"
           }
         }
       }
     },
-    "（系统提示：账本在草稿之后有了新的改动，和你在这些文件里的修改冲突：%@。这些文件已恢复为账本当前的内容，你之前对它们的修改需要重新做。）" : {
+    "帮我给一个账户对账" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: the ledger changed after the draft, conflicting with your edits in these files: %@. They were restored to the ledger's current content; redo your edits to them.)"
+            "value" : "Help me reconcile an account"
           }
         }
       }
     },
-    "（系统提示：这是重新打开的旧对话，之前草稿里没有写入的改动已经放弃，账本以当前内容为准。）" : {
+    "这些事都可以交给我，点一个开始，或者直接说。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(System note: this is an old conversation reopened; unwritten draft changes from before were discarded, and the ledger is as it is now.)"
-          }
-        }
-      }
-    },
-    "（默认）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(default)"
-          }
-        }
-      }
-    },
-    "，" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", "
-          }
-        }
-      }
-    },
-    "，其余手动记" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", the rest by hand"
-          }
-        }
-      }
-    },
-    "；" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "; "
+            "value" : "I can take care of all of these. Tap one to start, or just tell me."
           }
         }
       }

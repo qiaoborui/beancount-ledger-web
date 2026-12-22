@@ -15,13 +15,13 @@ test('the icon bar moves with the assistant page when its history drawer opens',
     args: ['-ledger.agent.suggestions', 'NO', '-ledger.agent.assists', 'NO', '-ledger.agent.memory', 'NO'],
   });
   await createEmptyLedger(screen);
-  await tapTab(screen, '助手');
+  await tapTab(screen, 'Pilot');
 
   const history = screen.getByTestId('ledger-agent-history').or(screen.getByRole('button', '历史对话')).first();
   await expect(history).toBeVisible({ timeout: 20_000 });
 
   const viewport = await device.viewport();
-  const agentTab = tabLocator(screen, '助手');
+  const agentTab = tabLocator(screen, 'Pilot');
   const more = tabLocator(screen, '更多');
   await expect(more).toBeInViewport();
   const agentBefore = (await agentTab.boundingBox())!;

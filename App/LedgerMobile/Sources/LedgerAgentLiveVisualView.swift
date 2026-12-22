@@ -39,8 +39,8 @@ struct LedgerAgentArtifactNativePage: View {
             } else if let resolved {
                 LedgerAgentVisualView(visual: resolved, onAsk: onAsk)
             } else if failed {
-                Text("这个产物的数据没能读出来，试试让助手修一下。")
-                    .balancedFont(size: 13.5).foregroundStyle(LedgerAgentPalette.meta)
+                Text("这个产物的数据没能读出来，试试让 Pilot 修一下。")
+                    .balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 12)
             } else {
@@ -64,7 +64,7 @@ struct LedgerAgentArtifactNativePage: View {
 }
 
 extension LedgerSession {
-    /// Opens 账本助手 on a new conversation asking `question`, the way a
+    /// Opens Pilot on a new conversation asking `question`, the way a
     /// ledger://agent?q= link does.
     func askAgent(_ question: String) {
         var components = URLComponents()

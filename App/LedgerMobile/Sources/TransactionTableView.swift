@@ -39,25 +39,25 @@ struct TransactionLedgerTable: View {
             }
             .width(min: 84, ideal: Self.drawsOwnCheckboxes ? 128 : 104, max: 170)
             TableColumn("收款方", value: \.payee) { row in
-                Text(row.payee).balancedFont(size: 13.5, weight: .text)
+                Text(row.payee).balancedFont(size: LedgerType.note, weight: .text)
                     .foregroundStyle(BalancedPalette.ink).lineLimit(1)
             }
             .width(min: 110, ideal: 180)
             TableColumn("备注") { row in
-                Text(row.note).balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
+                Text(row.note).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
             }
             .width(min: 90, ideal: 200)
             TableColumn("账户") { row in
-                Text(row.accounts).balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
+                Text(row.accounts).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
             }
             .width(min: 110, ideal: 210)
             TableColumn("分类", value: \.category) { row in
                 Text(row.isRefund ? String(localized: "退款") + " · " + row.category : row.category)
-                    .balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
             }
             .width(min: 80, ideal: 140)
             TableColumn("标签") { row in
-                Text(row.tagText).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                Text(row.tagText).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
             }
             .width(min: 60, ideal: 110)
             TableColumn("金额", value: \.signedMinorUnits) { row in
@@ -147,7 +147,7 @@ struct TransactionLedgerTable: View {
 
     private func dateCell(_ row: TransactionTableRow, startsDay: Bool) -> some View {
         Text(Self.dateLabel(row.date))
-            .balancedFont(size: 13, weight: startsDay ? .medium : .regular)
+            .balancedFont(size: LedgerType.note, weight: startsDay ? .medium : .regular)
             .monospacedDigit()
             .foregroundStyle(startsDay ? BalancedPalette.secondary : BalancedPalette.meta.opacity(0.7))
             .lineLimit(1)
@@ -176,7 +176,7 @@ struct TransactionLedgerTable: View {
             text = "••••••"
         }
         return Text(text)
-            .font(BalancedWeight.medium.font(size: 13.5, relativeTo: .body))
+            .font(BalancedWeight.medium.font(size: LedgerType.note, relativeTo: .body))
             .monospacedDigit()
             .foregroundStyle(row.kind == .income ? BalancedPalette.income : BalancedPalette.ink)
             .lineLimit(1)
@@ -216,10 +216,10 @@ struct TransactionTableSelectionBar: View {
     var body: some View {
         HStack(spacing: 14) {
             Text("已选 \(rows.count) 笔")
-                .balancedFont(size: 13, weight: .medium).monospacedDigit()
+                .balancedFont(size: LedgerType.note, weight: .medium).monospacedDigit()
                 .foregroundStyle(BalancedPalette.ink)
             if !totals.isEmpty {
-                Text(totals).balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                Text(totals).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
             }
             Spacer(minLength: 8)
             barButton("改分类", "square.grid.2x2", .category).disabled(!canWrite)
@@ -235,12 +235,12 @@ struct TransactionTableSelectionBar: View {
             Button("取消选择", action: onClear)
                 .foregroundStyle(BalancedPalette.secondary)
         }
-        .balancedFont(size: 13)
+        .balancedFont(size: LedgerType.note)
         .buttonStyle(.plain)
         .labelStyle(.titleAndIcon)
         .padding(.horizontal, 16)
         .frame(minHeight: 40)
-        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("transaction-table-selection-bar")
     }
@@ -433,47 +433,47 @@ struct TransactionTableBatchSheet: View {
                         Text(category.isEmpty ? String(localized: "未选择") : categoryLabel(category))
                             .foregroundStyle(category.isEmpty ? BalancedPalette.meta : BalancedPalette.ink)
                     }
-                    .balancedFont(size: 15)
+                    .balancedFont(size: LedgerType.body)
                 }
                 .accessibilityIdentifier("transaction-table-batch-category")
             } footer: {
                 Text("只改每笔交易唯一的支出或收入分类；支出只能改成支出分类，收入只能改成收入分类。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         case .payee:
             Section {
                 TextField("收款方", text: $payee)
-                    .balancedFont(size: 15)
+                    .balancedFont(size: LedgerType.body)
                     .autocorrectionDisabled()
                     .submitLabel(.done)
                     .accessibilityIdentifier("transaction-table-batch-payee")
             } footer: {
                 Text("备注、金额和账户保持不变。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         case .addTags:
             Section {
                 TextField("#", text: $tagInput)
-                    .balancedMono(size: 15)
+                    .balancedMono(size: LedgerType.body)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.asciiCapable)
                     .accessibilityIdentifier("transaction-table-batch-tags")
             } footer: {
                 Text("使用空格或逗号分隔多个标签。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         case .removeTags:
             Section {
                 if presentTags.isEmpty {
-                    Text("所选交易没有标签。").balancedFont(size: 14).foregroundStyle(BalancedPalette.meta)
+                    Text("所选交易没有标签。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
                 ForEach(presentTags, id: \.self) { tag in
                     Button {
                         if removedTags.contains(tag) { removedTags.remove(tag) } else { removedTags.insert(tag) }
                     } label: {
                         HStack {
-                            Text("#" + tag).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                            Text("#" + tag).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
                             Spacer()
                             if removedTags.contains(tag) {
                                 Image(systemName: "checkmark").foregroundStyle(BalancedPalette.ink)
@@ -487,18 +487,18 @@ struct TransactionTableBatchSheet: View {
                 }
             } footer: {
                 Text("勾选要从这些交易上移除的标签。由 pushtag 带上的标签不在交易行里，不会被移除。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         case .delete:
             Section {
                 TextField("例如：重复导入", text: $reason, axis: .vertical)
-                    .balancedFont(size: 15)
+                    .balancedFont(size: LedgerType.body)
                     .lineLimit(2...4)
             } header: {
                 TerminalSectionLabel(text: String(localized: "删除原因（可选）"))
             } footer: {
                 Text("确认后从流水和统计中移除，原交易会作为注释保留在账本文件中。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         }
     }
@@ -511,12 +511,12 @@ struct TransactionTableBatchSheet: View {
                 Text(preview.skipped == 0
                      ? String(localized: "将修改 \(preview.changes) 笔交易。")
                      : String(localized: "将修改 \(preview.changes) 笔，跳过 \(preview.skipped) 笔（转账、多分类或无需修改）。"))
-                    .balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
             } else if request.kind == .delete || request.kind == .addTags {
                 Text(request.kind == .delete
                      ? String(localized: "将删除 \(count) 笔交易，作为一次修改写入并校验。")
                      : String(localized: "将添加到 \(count) 笔交易。"))
-                    .balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
             }
             ForEach(request.transactions.prefix(8)) { transaction in
                 HStack {
@@ -525,10 +525,10 @@ struct TransactionTableBatchSheet: View {
                     Text(TransactionLedgerTable.dateLabel(transaction.date)).monospacedDigit()
                         .foregroundStyle(BalancedPalette.meta)
                 }
-                .balancedFont(size: 13)
+                .balancedFont(size: LedgerType.note)
             }
             if count > 8 {
-                Text("以及另外 \(count - 8) 笔").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                Text("以及另外 \(count - 8) 笔").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         } header: {
             TerminalSectionLabel(text: String(localized: "所选交易"))

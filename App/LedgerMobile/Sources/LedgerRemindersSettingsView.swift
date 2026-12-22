@@ -17,8 +17,8 @@ struct LedgerRemindersSettingsView: View {
                     } label: {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("通知已关闭").balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.expense)
-                                Text("去系统设置打开，提醒才会出现。").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                                Text("通知已关闭").balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.expense)
+                                Text("去系统设置打开，提醒才会出现。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             }
                             Spacer(minLength: 8)
                             Image(systemName: "arrow.up.forward.app")
@@ -46,13 +46,13 @@ struct LedgerRemindersSettingsView: View {
     private var bookkeepingSection: some View {
         Section {
             Toggle(isOn: binding(\.bookkeeping.isEnabled)) {
-                Text("记账提醒").balancedFont(size: 15, weight: .text)
+                Text("记账提醒").balancedFont(size: LedgerType.body, weight: .text)
             }
             .accessibilityIdentifier("reminders-bookkeeping-toggle")
             .listRowBackground(BalancedPalette.page)
             if settings.bookkeeping.isEnabled {
                 DatePicker(selection: timeBinding(\.bookkeeping.time), displayedComponents: .hourAndMinute) {
-                    Text("时间").balancedFont(size: 15, weight: .text)
+                    Text("时间").balancedFont(size: LedgerType.body, weight: .text)
                 }
                 .accessibilityIdentifier("reminders-bookkeeping-time")
                 .listRowBackground(BalancedPalette.page)
@@ -61,7 +61,7 @@ struct LedgerRemindersSettingsView: View {
                     Text("工作日").tag(RepeatChoice.weekdays)
                     Text("自定义").tag(RepeatChoice.custom)
                 } label: {
-                    Text("重复").balancedFont(size: 15, weight: .text)
+                    Text("重复").balancedFont(size: LedgerType.body, weight: .text)
                 }
                 .accessibilityIdentifier("reminders-bookkeeping-repeat")
                 .listRowBackground(BalancedPalette.page)
@@ -71,8 +71,8 @@ struct LedgerRemindersSettingsView: View {
                 }
                 Toggle(isOn: binding(\.bookkeeping.skipsRecordedDays)) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("智能跳过").balancedFont(size: 15, weight: .text)
-                        Text("今天已经有记录（记的或导入的）就不再提醒").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                        Text("智能跳过").balancedFont(size: LedgerType.body, weight: .text)
+                        Text("今天已经有记录（记的或导入的）就不再提醒").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     }
                 }
                 .accessibilityIdentifier("reminders-bookkeeping-skip")
@@ -84,8 +84,8 @@ struct LedgerRemindersSettingsView: View {
         } footer: {
             Text(settings.bookkeeping.isEnabled && settings.bookkeeping.repeats.days.isEmpty
                  ? "至少选一天，提醒才会出现。"
-                 : "到点提醒「今天的账记了吗？」，可以直接点「记一笔」或「问账本助手」。")
-                .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                 : "到点提醒「今天的账记了吗？」，可以直接点「记一笔」或「问 Pilot」。")
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .listRowBackground(BalancedPalette.page)
         }
     }
@@ -141,7 +141,7 @@ struct LedgerRemindersSettingsView: View {
                     }
                 } label: {
                     Text(Self.weekdayName(weekday))
-                        .balancedFont(size: 13, weight: isOn ? .medium : .text)
+                        .balancedFont(size: LedgerType.note, weight: isOn ? .medium : .text)
                         .foregroundStyle(isOn ? BalancedPalette.onMark : BalancedPalette.ink)
                         .frame(maxWidth: .infinity, minHeight: 32)
                         .background(isOn ? BalancedPalette.mark : Color.clear, in: Capsule())
@@ -161,7 +161,7 @@ struct LedgerRemindersSettingsView: View {
     private var importSection: some View {
         Section {
             Toggle(isOn: binding(\.imports.isEnabled)) {
-                Text("导入账单提醒").balancedFont(size: 15, weight: .text)
+                Text("导入账单提醒").balancedFont(size: LedgerType.body, weight: .text)
             }
             .accessibilityIdentifier("reminders-import-toggle")
             .listRowBackground(BalancedPalette.page)
@@ -170,7 +170,7 @@ struct LedgerRemindersSettingsView: View {
                     Text("每周").tag(false)
                     Text("每月").tag(true)
                 } label: {
-                    Text("频率").balancedFont(size: 15, weight: .text)
+                    Text("频率").balancedFont(size: LedgerType.body, weight: .text)
                 }
                 .accessibilityIdentifier("reminders-import-cadence")
                 .listRowBackground(BalancedPalette.page)
@@ -181,7 +181,7 @@ struct LedgerRemindersSettingsView: View {
                     })) {
                         ForEach(Self.weekdayOrder, id: \.self) { Text(Self.weekdayName($0)).tag($0) }
                     } label: {
-                        Text("星期").balancedFont(size: 15, weight: .text)
+                        Text("星期").balancedFont(size: LedgerType.body, weight: .text)
                     }
                     .accessibilityIdentifier("reminders-import-weekday")
                     .listRowBackground(BalancedPalette.page)
@@ -192,13 +192,13 @@ struct LedgerRemindersSettingsView: View {
                         ForEach(1...28, id: \.self) { Text("\($0) 号").tag($0) }
                         Text("月末").tag(0)
                     } label: {
-                        Text("日期").balancedFont(size: 15, weight: .text)
+                        Text("日期").balancedFont(size: LedgerType.body, weight: .text)
                     }
                     .accessibilityIdentifier("reminders-import-day")
                     .listRowBackground(BalancedPalette.page)
                 }
                 DatePicker(selection: timeBinding(\.imports.time), displayedComponents: .hourAndMinute) {
-                    Text("时间").balancedFont(size: 15, weight: .text)
+                    Text("时间").balancedFont(size: LedgerType.body, weight: .text)
                 }
                 .accessibilityIdentifier("reminders-import-time")
                 .listRowBackground(BalancedPalette.page)
@@ -208,7 +208,7 @@ struct LedgerRemindersSettingsView: View {
                 .listRowBackground(BalancedPalette.page)
         } footer: {
             Text("到点提醒把微信 / 支付宝账单导进来，点「导入账单」直接打开导入页。")
-                .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .listRowBackground(BalancedPalette.page)
         }
     }

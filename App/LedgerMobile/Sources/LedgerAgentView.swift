@@ -6,7 +6,7 @@ import SwiftUI
 import Observation
 import UniformTypeIdentifiers
 
-/// 账本助手 — a conversation over the local ledger. It opens as a chat, not a
+/// Pilot — a conversation over the local ledger. It opens as a chat, not a
 /// page: no heading over the conversation, round buttons on the bar (history
 /// left, 新对话 and model settings right), a greeting for the time of day with
 /// the recommended starters when nothing has been asked yet, and a floating
@@ -277,7 +277,7 @@ struct LedgerAgentReplyBlock: View, Equatable {
         case let .prose(text):
             prose(text)
         case let .heading(level, text):
-            let size: CGFloat = level == 1 ? 20 : level == 2 ? 18 : 16.5
+            let size: CGFloat = level == 1 ? LedgerType.title : LedgerType.body
             Text(Self.inline(text, serif: true, weight: .semibold, size: size, relativeTo: .headline))
                 .font(BalancedReading.font(.semibold, size: size, relativeTo: .headline))
                 .foregroundStyle(LedgerAgentPalette.ink)
@@ -309,7 +309,7 @@ struct LedgerAgentReplyBlock: View, Equatable {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 0) {
                     GridRow {
                         ForEach(Array(header.enumerated()), id: \.offset) { column, cell in
-                            Text(Self.inline(cell)).balancedFont(size: 13, weight: .medium).foregroundStyle(LedgerAgentPalette.meta)
+                            Text(Self.inline(cell)).balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(LedgerAgentPalette.meta)
                                 .padding(.vertical, 6)
                                 .gridColumnAlignment(Self.isAmountColumn(column, rows) ? .trailing : .leading)
                         }
@@ -318,7 +318,7 @@ struct LedgerAgentReplyBlock: View, Equatable {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                         GridRow {
                             ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                                Text(Self.inline(cell)).balancedFont(size: 14).monospacedDigit().foregroundStyle(LedgerAgentPalette.ink)
+                                Text(Self.inline(cell)).balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(LedgerAgentPalette.ink)
                                     .padding(.vertical, 7)
                             }
                         }
@@ -338,7 +338,7 @@ struct LedgerAgentReplyBlock: View, Equatable {
                         UIPasteboard.general.string = code
                         copies += 1
                     } label: {
-                        Label("复制", systemImage: "doc.on.doc").balancedFont(size: 12)
+                        Label("复制", systemImage: "doc.on.doc").balancedFont(size: LedgerType.note)
                             .foregroundStyle(LedgerAgentPalette.meta)
                             .frame(minHeight: 28)
                             .contentShape(Rectangle())
@@ -348,7 +348,7 @@ struct LedgerAgentReplyBlock: View, Equatable {
                     .accessibilityIdentifier("ledger-agent-code-copy")
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Text(code).balancedMono(size: 12.5).foregroundStyle(LedgerAgentPalette.ink)
+                    Text(code).balancedMono(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.ink)
                         .textSelection(.enabled)
                         .fixedSize()
                 }
@@ -360,6 +360,8 @@ struct LedgerAgentReplyBlock: View, Equatable {
             LedgerAgentChartView(chart: chart)
         case let .visual(visual):
             LedgerAgentVisualView(visual: visual, onAsk: onAsk)
+        case let .program(source):
+            LedgerAgentProgramView(source: source, onAsk: onAsk)
         case let .drawing(title):
             LedgerAgentVisualPlaceholder(title: title)
         case let .artifact(artifact):
@@ -425,17 +427,6 @@ private enum LedgerAgentInlineCache {
     }
 }
 
-
-/// Launches that skip 启动时打开 (`LedgerLaunchPage`).
-enum LedgerAgentLaunch {
-    /// A UI test or preview fixture launch, which expects the ledger's tabs.
-    static var isFixture: Bool {
-        ProcessInfo.processInfo.arguments.contains {
-            $0.hasPrefix("--safe-") || $0.hasPrefix("--local-") || $0.hasPrefix("--initial-tab=")
-        }
-    }
-}
-
 /// What a chat screen has done on its first appearance, kept in a box so
 /// marking it never redraws the screen.
 @MainActor
@@ -492,11 +483,11 @@ struct LedgerAgentRowBuilder {
     /// Shown once after the native core aborted the app during a turn.
     func crashBand(_ report: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("上次回答时 App 意外退出").balancedFont(size: 15, weight: .medium).foregroundStyle(LedgerAgentPalette.expense)
+            Text("上次回答时 App 意外退出").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(LedgerAgentPalette.expense)
             Text("下面是设备端引擎留下的诊断信息，不含 API Key。复制后发给开发者可以定位原因。")
-                .balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.meta)
+                .balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
             ScrollView {
-                Text(report).balancedMono(size: 11).foregroundStyle(LedgerAgentPalette.secondary)
+                Text(report).balancedMono(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.secondary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -539,7 +530,9 @@ struct LedgerAgentRowBuilder {
                                         canUndoSettings: conversation.canUndoAppSettings(message),
                                         canStart: canStartVersion, canBranch: conversation.canBranch,
                                         version: versions.index, versions: versions.count,
-                                        shares: session.amountsVisible, labels: accountLabelsVersion)
+                                        shares: session.amountsVisible,
+                                        recordLeads: message.write == nil && conversation.pending == nil && message.id == last,
+                                        labels: accountLabelsVersion)
                 rows.append(answerRow(message, token: token))
             }
         }
@@ -604,6 +597,9 @@ struct LedgerAgentRowBuilder {
         let undoingSettings, canUndoSettings, canStart, canBranch: Bool
         let version, versions: Int
         let shares: Bool
+        /// 核对并写入账本 is what comes next: the latest draft, not yet
+        /// written or waiting in a change card.
+        let recordLeads: Bool
         /// The category names the answer's cards show, so a rename or a new
         /// category redraws them.
         let labels: Int
@@ -669,7 +665,13 @@ struct LedgerAgentRowBuilder {
         if message.stopped {
             blocks.append(("stopped", .text(.note(String(localized: "已停止"), centered: false, identifier: "ledger-agent-stopped"))))
         }
-        if let choices = message.ask, token.asksNow {
+        if let choices = message.ask, let tiles = choices.tiles {
+            // What Pilot can do stays on the greeting after the first question.
+            let model = self.model
+            native("abilities", { LedgerAgentAbilityTiles() }, update: { [weak model] view, _ in
+                view.show(tiles, prompts: choices.options, onAsk: { model?.ask($0) })
+            })
+        } else if let choices = message.ask, token.asksNow {
             let model = self.model
             native("ask", { LedgerAgentChoicesCard() }, update: { [weak model] view, _ in
                 view.show(choices, onAnswer: { model?.send($0, clearsComposer: false) })
@@ -677,7 +679,9 @@ struct LedgerAgentRowBuilder {
         }
         if LedgerAgentReplyText.beancountDraft(in: message.text) != nil {
             let model = self.model
+            let primary = token.recordLeads
             native("record", { LedgerAgentRecordButton() }, update: { [weak model] view, _ in
+                view.isPrimary = primary
                 view.action = { model?.previewDraft(in: message) }
             })
         }
@@ -703,14 +707,12 @@ struct LedgerAgentRowBuilder {
                 view.action = { model?.present(.memory) }
             })
         }
-        if let footer = Self.footer(message) {
-            blocks.append(("footer", .text(.note(footer, centered: false, identifier: nil))))
-        }
         let versions = conversation.versions(of: message.id)
         let model = self.model
         let id = message.id
         let actions = LedgerAgentAnswerActionsContent(
             message: id, latest: token.latest, text: message.text, regenerateEnabled: token.canStart,
+            duration: Self.duration(message),
             shares: token.shares, version: versions.index, versions: versions.count, versionsEnabled: token.canBranch)
         let handlers = LedgerAgentAnswerActionHandlers(
             copy: { [weak model] in model?.copy($0) },
@@ -720,27 +722,34 @@ struct LedgerAgentRowBuilder {
                                         mascot: { LedgerAgentAnswerMascotView(dock: mascots, id: id) })
     }
 
-    /// How long the reply took, and how many tools it called.
-    private static func footer(_ message: LedgerAgentMessage) -> String? {
+    /// How long the reply took. How many reads it made is in the line over it.
+    private static func duration(_ message: LedgerAgentMessage) -> String? {
         guard let duration = message.duration else { return nil }
         let seconds = duration.formatted(.number.precision(.fractionLength(1)))
-        let tools = message.steps.isEmpty ? message.toolCalls.count : message.steps.filter { $0.kind == .tool }.count
-        return tools == 0
-            ? String(localized: "\(seconds) 秒")
-            : String(localized: "\(tools) 次工具调用 · \(seconds) 秒")
+        return String(localized: "\(seconds) 秒")
     }
 
     /// A question, with edit beside it, and the switch between its versions
     /// when it was edited. Its text stays selectable on a long press.
     private func questionRow(_ message: LedgerAgentMessage, token: QuestionToken) -> LedgerAgentListRow {
+        let model = self.model
+        let attachments = message.attachments.map { name -> LedgerAgentQuestionAttachment in
+            let stored = model.attachment(named: name)
+            let kind = stored?.kind ?? LedgerAgentAttachments.kind(of: name)
+            let extensionName = (name as NSString).pathExtension.uppercased()
+            return LedgerAgentQuestionAttachment(
+                name: name,
+                symbol: stored?.symbol ?? LedgerAgentAttachments.symbol(for: kind),
+                detail: stored?.detail ?? extensionName,
+                imageURL: kind == .image ? model.attachmentThumbnailURL(named: name) : nil)
+        }
         let content = LedgerAgentQuestionContent(
-            text: message.text, attachments: message.attachments, editing: token.editing,
+            text: message.text, attachments: attachments, editing: token.editing,
             showsEdit: !token.editing && !token.running, editEnabled: token.canStart,
             // A regenerate that failed or stopped before replying leaves the
             // question without an answer; the earlier ones are kept.
             showsLatest: token.earlierAnswers > 0 && !token.running, latestEnabled: token.canBranch,
             version: token.version, versions: token.versions, versionsEnabled: token.canBranch)
-        let model = self.model
         let id = message.id
         let actions = LedgerAgentQuestionActions(
             edit: { [weak model] in
@@ -748,7 +757,8 @@ struct LedgerAgentRowBuilder {
                 model.startEditing(message)
             },
             latest: { [weak model] in model?.perform(.latestAnswer(id)) },
-            step: { [weak model] in model?.perform(.switchVersion(id, $0)) })
+            step: { [weak model] in model?.perform(.switchVersion(id, $0)) },
+            preview: { [weak model] name in model?.previewAttachment(named: name) })
         return LedgerAgentListRow(id: id.uuidString, token: token, make: { LedgerAgentQuestionRow() },
                                   update: { row, _ in row.show(content, actions: actions) })
     }
@@ -793,7 +803,7 @@ struct LedgerAgentRowBuilder {
     func failureDetail(_ error: LedgerAgentError) -> String {
         let reason = switch error {
         case .notConfigured: String(localized: "还没有为当前服务商保存 API Key。")
-        case .locked: String(localized: "买断或订阅后，可以使用助手和自己的 API Key。")
+        case .locked: String(localized: "买断或订阅后，可以使用 Pilot 和自己的 API Key。")
         case let .invalidKey(message): String(localized: "API Key 无效或已过期。") + " " + message
         case .quotaExceeded: LedgerAgentError.quotaExceededAdvice
         case let .failed(message): message
