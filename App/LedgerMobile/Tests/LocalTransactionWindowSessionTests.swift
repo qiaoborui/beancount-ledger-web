@@ -680,6 +680,83 @@ final class LocalTransactionWindowSessionTests: XCTestCase {
         XCTAssertEqual(session.localTransactionAccumulatedRows.count, 292)
     }
 
+    /// The List lays out every loaded day on each update, and every page observes
+    /// the session: an append is one change of the rows, and reading it is none.
+    func testWindowsReadTogetherAppendInOneUpdateWithoutAnnouncingTheRead() async throws {
+        let (session, engine, _) = try await fixture()
+        defer { session.chooseLedger() }
+        await engine.setRowCount(450)
+        await session.loadLocalTransactionWindow(limits: .init(maxRows: 100))
+        let generation = session.localTransactionRowsGeneration
+        var counts: [Int] = []
+        let rows = session.$localTransactionAccumulatedRows.dropFirst().sink { counts.append($0.count) }
+        var changesWhileReading = 0
+        let changes = session.objectWillChange.sink { changesWhileReading += 1 }
+        let entered = expectation(description: "rows held")
+        let gate = Gate(entered)
+        let loading = Task {
+            await session.loadNextLocalTransactionWindow(windows: 3) { await gate.suspend() }
+        }
+        await fulfillment(of: [entered], timeout: 3)
+        XCTAssertTrue(session.isLocalTransactionWindowLoading)
+        XCTAssertTrue(session.localTransactionAppend.isLoading)
+        XCTAssertEqual(changesWhileReading, 0)
+        XCTAssertEqual(session.localTransactionAccumulatedRows.count, 100, "held rows are not shown")
+        await session.loadNextLocalTransactionWindow() // Ignored while the read is active.
+        await gate.release()
+        await loading.value
+        changes.cancel()
+        rows.cancel()
+        XCTAssertEqual(counts, [400])
+        XCTAssertEqual(session.localTransactionAccumulatedRows.map(\.source.line), Array(1...400))
+        XCTAssertEqual(session.localTransactionWindowIndex, 3)
+        XCTAssertEqual(session.localTransactionRowsGeneration, generation)
+        XCTAssertFalse(session.isLocalTransactionWindowLoading)
+        await session.loadNextLocalTransactionWindow(windows: 3)
+        XCTAssertEqual(session.localTransactionAccumulatedRows.map(\.source.line), Array(1...450))
+        XCTAssertFalse(session.localTransactionHasMore)
+        XCTAssertEqual(session.localTransactionSummary?.matchedCount, 450)
+        await session.loadPreviousLocalTransactionWindow()
+        XCTAssertEqual(session.localTransactionWindow?.transactions.map(\.source.line), Array(301...400))
+        XCTAssertNotEqual(session.localTransactionRowsGeneration, generation, "a replay replaces the rows")
+    }
+
+    func testHeldRowsAreDroppedByAResetAndByANewRevision() async throws {
+        for changedRevision in [false, true] {
+            let (session, engine, repository) = try await fixture()
+            defer { session.chooseLedger() }
+            await engine.setRowCount(300)
+            await session.loadLocalTransactionWindow(limits: .init(maxRows: 100))
+            let entered = expectation(description: "rows held")
+            let gate = Gate(entered)
+            let loading = Task {
+                await session.loadNextLocalTransactionWindow(windows: 2) { await gate.suspend() }
+            }
+            await fulfillment(of: [entered], timeout: 3)
+            if changedRevision { try await advance(repository) } else { session.resetLocalTransactionWindow() }
+            await gate.release()
+            await loading.value
+            XCTAssertTrue(session.localTransactionAccumulatedRows.isEmpty)
+            XCTAssertNil(session.localTransactionWindow)
+            XCTAssertFalse(session.isLocalTransactionWindowLoading)
+            XCTAssertEqual(session.localTransactionWindowError != nil, changedRevision)
+        }
+    }
+
+    func testWindowsReadTogetherStopAtTheRowCap() async throws {
+        let previousCap = LedgerSession.localTransactionRowCap
+        LedgerSession.localTransactionRowCap = 300
+        defer { LedgerSession.localTransactionRowCap = previousCap }
+        let (session, engine, _) = try await fixture()
+        defer { session.chooseLedger() }
+        await engine.setRowCount(500)
+        await session.loadLocalTransactionWindow(limits: .init(maxRows: 100))
+        await session.loadNextLocalTransactionWindow(windows: 4)
+        XCTAssertEqual(session.localTransactionAccumulatedRows.count, 300)
+        XCTAssertTrue(session.localTransactionReachedRowCap)
+        XCTAssertFalse(session.localTransactionHasMore)
+    }
+
     func testScrollingPastRetainedRowCapStopsFetchingAndSaysWhy() async throws {
         let previousCap = LedgerSession.localTransactionRowCap
         LedgerSession.localTransactionRowCap = 300
@@ -1689,7 +1766,7 @@ final class LocalTransactionWindowSessionTests: XCTestCase {
         }
         await fulfillment(of: [entered], timeout: 3)
         let loading = expectation(description: "cached next window started")
-        let observation = session.$isLocalTransactionWindowLoading.filter { $0 }.prefix(1).sink { _ in loading.fulfill() }
+        let observation = session.localTransactionAppend.$isLoading.filter { $0 }.prefix(1).sink { _ in loading.fulfill() }
         let next = Task { await session.loadNextLocalTransactionWindow() }
         await fulfillment(of: [loading], timeout: 3)
         observation.cancel()

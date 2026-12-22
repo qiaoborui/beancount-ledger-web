@@ -357,6 +357,9 @@ final class LedgerSession: ObservableObject {
     /// Rows currently shown by the scrolling list. Each fetch appends one bounded
     /// window; the array is capped so a long scroll cannot grow without bound.
     @Published private(set) var localTransactionAccumulatedRows: [LedgerTransaction] = []
+    /// Changes when the rows are replaced or cleared, never when a window is
+    /// appended, so the list can extend what it derived from the earlier rows.
+    private(set) var localTransactionRowsGeneration = 0
     /// True while another window is available from the reader.
     var localTransactionHasMore: Bool { localTransactionWindow?.continuation != nil && !localTransactionReachedRowCap }
     /// True once the list hit its retained-row cap; further windows are not appended.
@@ -374,7 +377,13 @@ final class LedgerSession: ObservableObject {
               localPresentation?.revisionID != nil else { return [] }
         return ledger?.transactions ?? []
     }
-    @Published private(set) var isLocalTransactionWindowLoading = false
+    /// A first window (or a replay of one) is being read, or the next one is.
+    var isLocalTransactionWindowLoading: Bool { isLocalTransactionFirstWindowLoading || localTransactionAppend.isLoading }
+    @Published private var isLocalTransactionFirstWindowLoading = false
+    /// Reading the next window. Published on its own object: only the list's tail
+    /// shows it, and announcing it on the session re-rendered every page that
+    /// observes the session in the middle of a scroll.
+    let localTransactionAppend = LocalTransactionAppendState()
     @Published private(set) var localTransactionWindowError: String?
     @Published private(set) var localTransactionSummary: LocalTransactionScan.Result?
     @Published private(set) var isLocalTransactionSummaryLoading = false
@@ -5138,12 +5147,14 @@ final class LedgerSession: ObservableObject {
         transactionWindowReader = nil
         transactionWindowContext = nil
         localTransactionWindow = nil
-        isLocalTransactionWindowLoading = false
+        isLocalTransactionFirstWindowLoading = false
+        localTransactionAppend.set(false)
         localTransactionWindowError = nil
         if let reader { Task { await reader.invalidate() } }
     }
 
     private func clearLocalTransactionRows() {
+        localTransactionRowsGeneration &+= 1
         if !localTransactionAccumulatedRows.isEmpty { localTransactionAccumulatedRows = [] }
         localTransactionAccumulatedIDs = []
         localTransactionReachedRowCap = false
@@ -5223,14 +5234,18 @@ final class LedgerSession: ObservableObject {
     /// infinite-scroll entry point: rows accumulate up to the window accumulator
     /// cap, then the reader stops appending and reports that more remain.
     /// Concurrent calls are no-ops and cannot overwrite the active read.
-    func loadNextLocalTransactionWindow() async {
+    /// `windows` are read together and appended in one update. `beforePublishing`
+    /// may hold the rows back; the read is checked again after it returns.
+    func loadNextLocalTransactionWindow(windows: Int = 1,
+                                        beforePublishing: (@MainActor () async -> Void)? = nil) async {
         guard !Task.isCancelled, !isLocalTransactionWindowLoading,
               localTransactionWindow?.continuation != nil,
               localTransactionAccumulatedRows.count < Self.localTransactionRowCap,
               let context = transactionWindowContext, let repository = localRepository,
               (try? validateLocalRead(context)) != nil else { return }
         await runLocalTransactionWindow(context: context, repository: repository,
-            targetIndex: localTransactionWindowIndex + 1, append: true)
+            targetIndex: localTransactionWindowIndex + 1, append: true,
+            windows: windows, beforePublishing: beforePublishing)
     }
 
     /// Reload the previous window in place. Used when the reader is restored from a
@@ -5374,13 +5389,14 @@ final class LedgerSession: ObservableObject {
 
     private func runLocalTransactionWindow(context: LocalReadContext, repository: LocalLedgerRepository,
         filter: LedgerTransactionFilter = .init(), limits: LocalTransactionWindow.Limits = .init(),
-        targetIndex: Int = 0, replay: Bool = false, append: Bool = false) async {
-        isLocalTransactionWindowLoading = true
-        localTransactionWindowError = nil
+        targetIndex: Int = 0, replay: Bool = false, append: Bool = false,
+        windows: Int = 1, beforePublishing: (@MainActor () async -> Void)? = nil) async {
+        if append { localTransactionAppend.set(true) } else { isLocalTransactionFirstWindowLoading = true }
+        if localTransactionWindowError != nil { localTransactionWindowError = nil }
         let task = Task { @MainActor [self] in
             defer {
                 if context.generation == transactionWindowGeneration {
-                    isLocalTransactionWindowLoading = false
+                    if append { localTransactionAppend.set(false) } else { isLocalTransactionFirstWindowLoading = false }
                     transactionWindowTask = nil
                 }
             }
@@ -5422,6 +5438,20 @@ final class LedgerSession: ObservableObject {
                         replayIndex += 1
                     }
                 }
+                var rows = window.transactions
+                var lastIndex = targetIndex
+                while append, lastIndex - targetIndex + 1 < windows, let continuation = window.continuation,
+                      localTransactionAccumulatedRows.count + rows.count < Self.localTransactionRowCap {
+                    lastIndex += 1
+                    transactionWindowAnchors.insert(continuation, for: lastIndex)
+                    window = try await reader.nextWindow()
+                    try validateLocalRead(context)
+                    rows += window.transactions
+                }
+                if let beforePublishing {
+                    await beforePublishing()
+                    try validateLocalRead(context)
+                }
                 // A cached candidate page bypasses the repository provider. Always
                 // check the workspace again, even at EOF, before publishing it.
                 let revision = try await repository.workspace.currentRevision()
@@ -5430,23 +5460,25 @@ final class LedgerSession: ObservableObject {
                     throw LocalLedgerWorkspace.WorkspaceError.staleRevision
                 }
                 if let continuation = window.continuation {
-                    transactionWindowAnchors.insert(continuation, for: targetIndex + 1)
+                    transactionWindowAnchors.insert(continuation, for: lastIndex + 1)
                 }
                 if append {
                     // Append the window in order. Duplicate ids cannot occur on the
                     // normal path (strict cursor + revision checks); filtering them
                     // only guards a retried identical window from doubling rows.
-                    for row in window.transactions where !localTransactionAccumulatedIDs.contains(row.id) {
-                        localTransactionAccumulatedRows.append(row)
-                        localTransactionAccumulatedIDs.insert(row.id)
-                    }
-                    localTransactionReachedRowCap = localTransactionAccumulatedRows.count >= Self.localTransactionRowCap
+                    // One assignment for the window: each mutation of a published
+                    // array copies all of it and notifies every observer.
+                    let added = rows.filter { localTransactionAccumulatedIDs.insert($0.id).inserted }
+                    if !added.isEmpty { localTransactionAccumulatedRows += added }
+                    let reachedCap = localTransactionAccumulatedRows.count >= Self.localTransactionRowCap
+                    if reachedCap != localTransactionReachedRowCap { localTransactionReachedRowCap = reachedCap }
                 } else {
+                    localTransactionRowsGeneration &+= 1
                     localTransactionAccumulatedRows = window.transactions
                     localTransactionAccumulatedIDs = Set(window.transactions.map(\.id))
                     localTransactionReachedRowCap = false
                 }
-                localTransactionWindowIndex = targetIndex
+                localTransactionWindowIndex = lastIndex
                 localTransactionWindow = window // complete summary exists only at EOF
                 if let summary = window.summary {
                     localTransactionSummary = summary
