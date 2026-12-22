@@ -23,13 +23,14 @@ struct TransactionLedgerTable: View {
     let accountCurrency: String
     let canWrite: Bool
     let onAction: (TransactionTableAction, Set<LedgerTransaction.ID>) -> Void
+    /// A row near the end came on screen; called for several rows in a row.
     let onReachEnd: () -> Void
 
     private static let currentYear = LedgerDateRange.calendar.component(.year, from: Date())
 
     var body: some View {
         let dayStarts = TransactionTableSorting.dayStarts(rows)
-        let lastID = rows.last?.id
+        let tail = Set(rows.suffix(TransactionListCache.lookahead).map(\.id))
         Table(rows, selection: $selection, sortOrder: $sortOrder) {
             TableColumn("日期", value: \.date) { row in
                 HStack(spacing: 8) {
@@ -62,7 +63,7 @@ struct TransactionLedgerTable: View {
             .width(min: 60, ideal: 110)
             TableColumn("金额", value: \.signedMinorUnits) { row in
                 amountCell(row)
-                    .onAppear { if row.id == lastID { onReachEnd() } }
+                    .onAppear { if tail.contains(row.id) { onReachEnd() } }
             }
             .width(min: 90, ideal: 120, max: 180)
         }
