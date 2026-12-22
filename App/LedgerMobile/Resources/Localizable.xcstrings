@@ -1163,6 +1163,32 @@
         }
       }
     },
+    "%@ 到期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due %@"
+          }
+        }
+      }
+    },
+    "%@ 到期 · 另有 %lld 期" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ 到期 · 另有 %2$lld 期"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due %1$@ · %2$lld more"
+          }
+        }
+      }
+    },
     "%@ 启用失败：%@" : {
       "localizations" : {
         "en" : {
@@ -1397,6 +1423,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ is still in iCloud Drive and not on this Mac yet. The ledger reloads once it has downloaded."
+          }
+        }
+      }
+    },
+    "%@ 这一期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due %@"
           }
         }
       }
@@ -2324,6 +2360,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld entries have complex postings or account conflicts, so their funding account wasn't changed; edit them one by one."
+          }
+        }
+      }
+    },
+    "%lld 笔周期账单待记账" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recurring entry due"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recurring entries due"
+                }
+              }
+            }
           }
         }
       }
@@ -4206,12 +4264,32 @@
         }
       }
     },
+    "下次 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next %@"
+          }
+        }
+      }
+    },
     "下次提问前会先问你" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You'll be asked before your next question"
+          }
+        }
+      }
+    },
+    "下次日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next date"
           }
         }
       }
@@ -4292,6 +4370,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Below is diagnostic information left by the on-device engine, without any API key. Copy it and send it to the developer to find the cause."
+          }
+        }
+      }
+    },
+    "不会记账，下次到期日顺延到下一期。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is recorded. The next due date moves on by one period."
           }
         }
       }
@@ -6454,6 +6542,16 @@
         }
       }
     },
+    "例如：房租" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. Rent"
+          }
+        }
+      }
+    },
     "例如：招行二类卡、现金钱包" : {
       "localizations" : {
         "en" : {
@@ -6540,6 +6638,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The preview and ledger are validated again before saving"
+          }
+        }
+      }
+    },
+    "保存后有 %lld 期待记账。到期后由你确认入账，不会自动写入。" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld period will be due once saved. You confirm each one; nothing is recorded automatically."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld periods will be due once saved. You confirm each one; nothing is recorded automatically."
+                }
+              }
+            }
           }
         }
       }
@@ -7345,6 +7465,16 @@
         }
       }
     },
+    "入账日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entry date"
+          }
+        }
+      }
+    },
     "全屏打开这个产物" : {
       "localizations" : {
         "en" : {
@@ -7435,6 +7565,16 @@
         }
       }
     },
+    "全部周期账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All recurring entries"
+          }
+        }
+      }
+    },
     "全部展开" : {
       "localizations" : {
         "en" : {
@@ -7512,6 +7652,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Write everything automatically"
+          }
+        }
+      }
+    },
+    "全部记账（%lld 笔）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record all (%lld)"
           }
         }
       }
@@ -9487,6 +9637,16 @@
         }
       }
     },
+    "删除周期账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete recurring entry"
+          }
+        }
+      }
+    },
     "删除当前账本" : {
       "localizations" : {
         "en" : {
@@ -9567,6 +9727,16 @@
         }
       }
     },
+    "删除这个周期账单？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this recurring entry?"
+          }
+        }
+      }
+    },
     "删除这个对话？" : {
       "localizations" : {
         "en" : {
@@ -9623,6 +9793,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Interest paid"
+          }
+        }
+      }
+    },
+    "到期后由你确认入账，不会自动写入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You confirm each one when it is due. Nothing is recorded automatically."
+          }
+        }
+      }
+    },
+    "到期提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due reminder"
           }
         }
       }
@@ -11616,6 +11806,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Period"
+          }
+        }
+      }
+    },
+    "周期记账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recurring"
+          }
+        }
+      }
+    },
+    "周期记账仅支持本机账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recurring entries work with local ledgers only"
+          }
+        }
+      }
+    },
+    "周期账单到期了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recurring entries are due"
           }
         }
       }
@@ -14751,6 +14971,16 @@
         }
       }
     },
+    "已暂停" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
     "已更改设置：%@" : {
       "localizations" : {
         "en" : {
@@ -14911,6 +15141,16 @@
         }
       }
     },
+    "已经记入账本的交易会保留。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions already recorded stay in the ledger."
+          }
+        }
+      }
+    },
     "已经连上 %@ 上的仓库，第一次推送还没完成（%@），之后会自动重试，也可以在设置的「存储」里手动同步。" : {
       "localizations" : {
         "en" : {
@@ -14933,6 +15173,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld card(s) linked"
+          }
+        }
+      }
+    },
+    "已结束" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ended"
           }
         }
       }
@@ -16403,6 +16653,16 @@
         }
       }
     },
+    "待记账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due"
+          }
+        }
+      }
+    },
     "待还欠款" : {
       "localizations" : {
         "en" : {
@@ -16976,6 +17236,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rent"
+          }
+        }
+      }
+    },
+    "房租、订阅、工资等定期收支" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rent, subscriptions, salary"
+          }
+        }
+      }
+    },
+    "房租、订阅、工资这类定期收支，设好一次，到期后确认就能入账。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up rent, subscriptions or salary once, then confirm each one when it is due."
           }
         }
       }
@@ -20179,6 +20459,16 @@
         }
       }
     },
+    "新建周期账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New recurring entry"
+          }
+        }
+      }
+    },
     "新建支出分类" : {
       "localizations" : {
         "en" : {
@@ -21130,6 +21420,16 @@
         }
       }
     },
+    "暂停" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
     "暂无" : {
       "localizations" : {
         "en" : {
@@ -21776,12 +22076,56 @@
         }
       }
     },
+    "有 %lld 条周期账单的写法无法识别，请在账本文件 recurring.bean 里检查。" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recurring entry could not be read. Check recurring.bean in the ledger files."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recurring entries could not be read. Check recurring.bean in the ledger files."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "有 %lld 种货币缺少到 %@ 的可用汇率，相关金额将无法完整估值。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld currencies have no usable rate to %@, so related amounts can't be fully valued."
+          }
+        }
+      }
+    },
+    "有 %lld 笔周期账单等你确认入账。" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recurring entry is waiting for you to confirm."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recurring entries are waiting for you to confirm."
+                }
+              }
+            }
           }
         }
       }
@@ -25558,6 +25902,46 @@
         }
       }
     },
+    "每 %lld 个月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every %lld months"
+          }
+        }
+      }
+    },
+    "每 %lld 周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every %lld weeks"
+          }
+        }
+      }
+    },
+    "每 %lld 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every %lld days"
+          }
+        }
+      }
+    },
+    "每 %lld 年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every %lld years"
+          }
+        }
+      }
+    },
     "每一轮只显示一行标题，点标题展开。" : {
       "localizations" : {
         "en" : {
@@ -25655,6 +26039,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Once a day"
+          }
+        }
+      }
+    },
+    "每年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every year"
           }
         }
       }
@@ -28865,6 +29259,16 @@
         }
       }
     },
+    "结束日期不能早于开始日期。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The end date cannot be before the start date."
+          }
+        }
+      }
+    },
     "结果" : {
       "localizations" : {
         "en" : {
@@ -29102,6 +29506,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit and Resend"
+          }
+        }
+      }
+    },
+    "编辑周期账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit recurring entry"
           }
         }
       }
@@ -30571,6 +30985,16 @@
         }
       }
     },
+    "设置结束日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set an end date"
+          }
+        }
+      }
+    },
     "设置账本" : {
       "localizations" : {
         "en" : {
@@ -31083,6 +31507,36 @@
         }
       }
     },
+    "请填写名称。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a name."
+          }
+        }
+      }
+    },
+    "请填写大于 0 的金额。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter an amount above 0."
+          }
+        }
+      }
+    },
+    "请填写币种。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a currency."
+          }
+        }
+      }
+    },
     "请更新服务器后重试，文件导入和已有导入记录不受影响。" : {
       "localizations" : {
         "en" : {
@@ -31213,6 +31667,16 @@
         }
       }
     },
+    "请选择" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose"
+          }
+        }
+      }
+    },
     "请选择 UTF-8 编码的 .bean 文件。" : {
       "localizations" : {
         "en" : {
@@ -31223,12 +31687,32 @@
         }
       }
     },
+    "请选择两个不同的账户。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose two different accounts."
+          }
+        }
+      }
+    },
     "请选择单个账单文件" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a single statement file"
+          }
+        }
+      }
+    },
+    "请选择日期。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a date."
           }
         }
       }
@@ -33186,6 +33670,26 @@
         }
       }
     },
+    "跳过这一期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip this one"
+          }
+        }
+      }
+    },
+    "跳过这一期？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip this one?"
+          }
+        }
+      }
+    },
     "身份验证控制打开账本时的验证；隐私遮罩控制切换应用时是否遮住账本。两个开关互不影响，仅用于当前账本。" : {
       "localizations" : {
         "en" : {
@@ -33226,6 +33730,16 @@
         }
       }
     },
+    "转入账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To account"
+          }
+        }
+      }
+    },
     "转出" : {
       "localizations" : {
         "en" : {
@@ -33242,6 +33756,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The source and destination accounts can't be the same"
+          }
+        }
+      }
+    },
+    "转出账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From account"
           }
         }
       }
@@ -33836,6 +34360,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not synced yet"
+          }
+        }
+      }
+    },
+    "还没有周期账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recurring entries yet"
           }
         }
       }
@@ -35999,6 +36533,26 @@
         }
       }
     },
+    "间隔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interval"
+          }
+        }
+      }
+    },
+    "间隔要在 1 到 999 之间。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The interval must be between 1 and 999."
+          }
+        }
+      }
+    },
     "附件" : {
       "localizations" : {
         "en" : {
@@ -36300,6 +36854,16 @@
         }
       }
     },
+    "预览并记账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview and record"
+          }
+        }
+      }
+    },
     "预计全月约 %@" : {
       "localizations" : {
         "en" : {
@@ -36376,6 +36940,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The tour shown on first launch"
+          }
+        }
+      }
+    },
+    "首次日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First date"
           }
         }
       }

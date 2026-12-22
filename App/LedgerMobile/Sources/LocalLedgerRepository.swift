@@ -1029,6 +1029,89 @@ actor LocalLedgerRepository: LedgerRepository {
         return TransactionCommitReceipt(ledgerID: descriptor.id, baseRevisionID: expectedRevisionID, revisionID: revision.id)
     }
 
+    // MARK: 周期记账
+
+    func recurringRules() async throws -> LedgerRecurringSnapshot {
+        let entrypoint = descriptor.entrypoint
+        return try await workspace.withCurrentSnapshot { revision, root in
+            let file = try Self.recurringFile(in: root, entrypoint: entrypoint).file
+            return LedgerRecurringSnapshot(revisionID: revision.id, rules: file.rules, unreadableCount: file.unreadableCount)
+        }
+    }
+
+    /// Where the rules are, or go when there are none yet: the ledger root, or
+    /// the app's subtree in a ledger the user laid out themselves. A file
+    /// already at the other place wins, so a changed layout never hides it.
+    private static func recurringFile(in root: URL, entrypoint: String) throws -> (path: String, file: LedgerRecurringFile) {
+        let entryText = (try? String(contentsOf: root.appendingPathComponent(entrypoint), encoding: .utf8)) ?? ""
+        let placed = LedgerAppLayout.place(LedgerRecurringFile.path, entryText: entryText)
+        for path in [placed, LedgerRecurringFile.path, LedgerAppLayout.directory + "/" + LedgerRecurringFile.path] {
+            let url = root.appendingPathComponent(path)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            guard let text = String(data: try Data(contentsOf: url), encoding: .utf8) else {
+                throw LocalLedgerError.invalidConfiguration(String(localized: "文件需要使用 UTF-8 编码"))
+            }
+            return (path, LedgerRecurringFile(text: text))
+        }
+        return (placed, LedgerRecurringFile())
+    }
+
+    private static func changeRecurring(in root: URL, entrypoint: String,
+                                        _ change: (inout LedgerRecurringFile) throws -> Void) throws {
+        var (path, file) = try recurringFile(in: root, entrypoint: entrypoint)
+        try change(&file)
+        let url = root.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(file.text.utf8).write(to: url)
+        if path.hasPrefix(LedgerAppLayout.directory + "/") {
+            try LedgerAppLayout.include(path, root: root, entrypoint: entrypoint)
+        } else {
+            try LedgerAppLayout.appendInclude(of: path, to: entrypoint, root: root)
+        }
+    }
+
+    /// Changes the rules as one validated revision. `change` runs on the
+    /// newest rules and throws when what it was made for is gone.
+    func editRecurring(_ change: @escaping @Sendable (inout LedgerRecurringFile) throws -> Void) async throws {
+        try await ensureWritable()
+        guard let current = try await workspace.currentRevision() else { throw LocalLedgerError.previewRequired }
+        let validator = writeValidator, entrypoint = descriptor.entrypoint
+        let revision: LocalLedgerWorkspace.Revision
+        do {
+            revision = try await workspace.commit(expectedRevisionID: current.id, changes: [], mutateStage: { root in
+                try Self.changeRecurring(in: root, entrypoint: entrypoint, change)
+            }, validator: { root in try await validator(root, entrypoint) })
+        } catch {
+            await discardRetainedStageModel()
+            throw error
+        }
+        await promotePublishedGeneration(revision)
+        presentedRevisionID = revision.id
+        await storage.didCommit(revision)
+        NotificationCenter.default.post(name: Self.didSaveNotification, object: descriptor.id)
+    }
+
+    /// The transactions of `records` and the moved `next` of their rules, as
+    /// one change to confirm. Records of a rule must follow its schedule from
+    /// the period it is waiting on.
+    func prepareRecurring(_ records: [LedgerRecurringRecord]) async throws -> PreparedBookkeepingChange {
+        guard let revision = try await workspace.currentRevision() else { throw LocalLedgerError.previewRequired }
+        let entrypoint = descriptor.entrypoint
+        var file = try await workspace.withCurrentSnapshot { _, root in
+            try Self.recurringFile(in: root, entrypoint: entrypoint).file
+        }
+        let entries = try records.map { try $0.entry(file.advance(id: $0.ruleID, past: $0.period)) }
+        let draft = BookkeepingDraft(records: entries, evidence: [])
+        try draft.validate()
+        // The stage is a copy of `revision`, or preparing fails as stale.
+        return try await prepare(draftRevision: draft.revision, expected: revision.id,
+            operations: entries.map { ("/api/ledger/append", try json($0)) }, finishing: { root in
+                try Self.changeRecurring(in: root, entrypoint: entrypoint) { file in
+                    for record in records { try file.advance(id: record.ruleID, past: record.period) }
+                }
+            })
+    }
+
     func addTransaction(entry: LedgerTransactionEntry) async throws {
         let _: BQLCell = try await mutate("/api/ledger/append", method: "POST", body: json(entry))
     }
@@ -1143,7 +1226,8 @@ actor LocalLedgerRepository: LedgerRepository {
     private func prepare(draftRevision: UUID, expected: UUID, operations: [(String, BQLCell)],
                          importID: String? = nil, archive: (path: String, data: Data)? = nil,
                          deviceResult: LocalLedgerResponse? = nil,
-                         additions: ImportAdditions = .init()) async throws -> PreparedBookkeepingChange {
+                         additions: ImportAdditions = .init(),
+                         finishing: (@Sendable (URL) throws -> Void)? = nil) async throws -> PreparedBookkeepingChange {
         try await ensureWritable()
         let engine = engine, validator = validator, entrypoint = descriptor.entrypoint
         let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path
@@ -1169,6 +1253,7 @@ actor LocalLedgerRepository: LedgerRepository {
             }
             if let deviceResult { await box.set(deviceResult) }
             try Self.rememberRules(additions, in: root)
+            try finishing?(root)
         }, validator: { root in try await validator(root, entrypoint) })
         let preview = PreparedBookkeepingChange(id: UUID(), ledgerID: descriptor.id,
             draftRevision: draftRevision, files: files, createdAt: Date())

@@ -481,7 +481,12 @@ extension LedgerAgentAppSettingsHost {
                             throw LedgerAgentAppSettingsError(String(localized: "没能把估值币种改成 \(currency)"))
                         }
                     case let .reminders(values):
-                        LedgerLocalReminders.shared.update { $0 = values }
+                        LedgerLocalReminders.shared.update {
+                            // 到期提醒 is not among the settings the assistant changes.
+                            let recurring = $0.recurring
+                            $0 = values
+                            $0.recurring = recurring
+                        }
                     case let .reports(values):
                         values.save(to: defaults)
                         LedgerReportReminders.settingsChanged()

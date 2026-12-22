@@ -126,6 +126,7 @@ final class LedgerLocalReminders: ObservableObject {
         next.save(to: defaults)
         let switchedOn = (next.bookkeeping.isEnabled && !before.bookkeeping.isEnabled)
             || (next.imports.isEnabled && !before.imports.isEnabled)
+            || (next.recurring.isEnabled && !before.recurring.isEnabled)
         Task {
             if switchedOn { await requestPermissionIfNeeded() }
             reschedule()
@@ -260,6 +261,33 @@ final class LedgerLocalReminders: ObservableObject {
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
     }
+}
+
+/// Connects 周期记账 to the scheduler: reads the ledger's rules on every
+/// reschedule, so a rule added, recorded or synced in moves its reminder.
+@MainActor
+enum LedgerRecurringReminderProvider {
+    /// Registers the provider once, at launch.
+    static func install() {
+        LedgerLocalReminders.shared.register(source: LedgerRecurringReminders.source) { context in
+            let settings = context.settings.recurring
+            guard settings.isEnabled, case let .local(id) = context.session.location else { return .init() }
+            let key = daysKey + id.uuidString
+            // A locked ledger cannot be read: keep to the days last read, so
+            // opening the app without unlocking does not drop the reminders.
+            let days: [String: Int]
+            if let snapshot = try? await context.session.recurringRules() {
+                days = LedgerRecurringReminders.dueDays(snapshot.rules, today: LedgerDateRange.today(now: context.now))
+                UserDefaults.standard.set(days, forKey: key)
+            } else {
+                days = UserDefaults.standard.dictionary(forKey: key) as? [String: Int] ?? [:]
+            }
+            return LedgerRecurringReminders.contribution(days: days, time: settings.time,
+                now: context.now, calendar: context.calendar)
+        }
+    }
+
+    private static let daysKey = "ledger.reminders.recurring-days."
 }
 
 /// The app's one notification center delegate. Pilot notifications are

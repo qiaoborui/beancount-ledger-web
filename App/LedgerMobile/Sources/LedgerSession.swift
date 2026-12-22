@@ -1977,6 +1977,26 @@ final class LedgerSession: ObservableObject {
         return false
     }
 
+    /// The open local ledger's recurring entries.
+    func recurringRules() async throws -> LedgerRecurringSnapshot {
+        guard phase == .ready, let localRepository else {
+            throw LedgerRepositoryError.capabilityUnavailable("recurring entries")
+        }
+        return try await localRepository.recurringRules()
+    }
+
+    /// Adds, changes, skips a period of or deletes a recurring entry in one
+    /// validated change, then presents the new revision.
+    func editRecurring(_ change: @escaping @Sendable (inout LedgerRecurringFile) throws -> Void) async throws {
+        guard phase == .ready, let localRepository else {
+            throw LedgerRepositoryError.capabilityUnavailable("local writes")
+        }
+        let epoch = sessionEpoch
+        try await localRepository.editRecurring(change)
+        guard epoch == sessionEpoch else { throw CancellationError() }
+        await refresh()
+    }
+
     func addLocalTransaction(_ entry: LedgerTransactionEntry) async throws {
         guard phase == .ready, let localRepository else {
             throw LedgerRepositoryError.capabilityUnavailable("local writes")
@@ -3897,6 +3917,8 @@ final class LedgerSession: ObservableObject {
     @Published var quickEntry: LedgerQuickEntryRequest?
     /// 周报 / 月报 a notification or link asked for, shown over the current tab.
     @Published var reportRequest: LedgerReportRequest?
+    /// 周期记账 as a sheet over the current tab, from a reminder or the overview.
+    @Published var recurringPresented = false
     func takePendingAgentQuestion() -> String? {
         defer { pendingAgentQuestion = nil }
         return pendingAgentQuestion?.text
@@ -3961,7 +3983,7 @@ final class LedgerSession: ObservableObject {
         // close, then this runs again.
         if request.route.opensAgent, !agentPresented {
             guard !agentSheetOnScreen,
-                  reportRequest == nil, quickEntry == nil,
+                  reportRequest == nil, !recurringPresented, quickEntry == nil,
                   pendingWidgetExpenseDay == nil else {
                 noteDeferredRoute(request)
                 return
@@ -4011,6 +4033,13 @@ final class LedgerSession: ObservableObject {
                 reportRequest = LedgerReportRequest(target: target)
             } else {
                 errorMessage = String(localized: "周报 / 月报仅支持本机账本")
+            }
+        case .recurring:
+            // The rules live in the on-device ledger only.
+            if isLocal {
+                recurringPresented = true
+            } else {
+                errorMessage = String(localized: "周期记账仅支持本机账本")
             }
         case .record:
             // The entry form writes through the local repository only.
@@ -4079,8 +4108,8 @@ final class LedgerSession: ObservableObject {
         }
         revealsBackgroundAgent = false
         agentPresented = false
-        // 周报 / 月报 is a sheet over the current tab, so the tab stays.
-        if let route, route.opensReport {
+        // 周报 / 月报 and 周期记账 are sheets over the current tab, so the tab stays.
+        if let route, route.opensOverCurrentTab {
             pendingWidgetExpenseDay = nil
             pendingExternalRoute = LedgerExternalRouteRequest(route: route)
             return
@@ -4151,6 +4180,7 @@ final class LedgerSession: ObservableObject {
         case .search: return "search"
         case .agent: return "agent"
         case .report: return "report"
+        case .recurring: return "recurring"
         case .record: return "record"
         }
     }
@@ -4158,7 +4188,7 @@ final class LedgerSession: ObservableObject {
     private func noteDeferredRoute(_ request: LedgerExternalRouteRequest) {
         guard deferredRouteNote != request.id else { return }
         deferredRouteNote = request.id
-        LedgerCrashLog.shared.record("route deferred \(crashRouteLabel(request.route)) active=\(applicationActive) agent=\(agentPresented) sheet=\(agentSheetOnScreen) other=\(reportRequest != nil || quickEntry != nil || pendingWidgetExpenseDay != nil)")
+        LedgerCrashLog.shared.record("route deferred \(crashRouteLabel(request.route)) active=\(applicationActive) agent=\(agentPresented) sheet=\(agentSheetOnScreen) other=\(reportRequest != nil || recurringPresented || quickEntry != nil || pendingWidgetExpenseDay != nil)")
     }
 
     func navigateToTransactions(
