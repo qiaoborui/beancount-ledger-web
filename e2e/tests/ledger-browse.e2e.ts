@@ -5,7 +5,7 @@ import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { dismissOpenInAlert,
-  BUNDLE, backButton, launchArguments, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapMenuItem, tapTab,
+  BUNDLE, backButton, launchArguments, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapMenuItem, tapTab, tapUntil,
 } from './support.ts';
 
 // An alert an earlier test left up would block this file's launches.
@@ -128,7 +128,8 @@ test('search keeps its query across tabs and detail navigation', async ({ app, s
   await expect(search).toBeVisible({ timeout: 3_000 });
   await search.fill('不存在的交易');
   await expect(screen.getByText(/不存在的交易/).first()).toBeVisible({ timeout: 3_000 });
-  await screen.getByRole('button', '清除文本').tap();
+  // The field still moves with the rising keyboard just after typing.
+  await tapUntil(screen.getByRole('button', '清除文本'), async () => (await search.inputValue()) === '');
   await expect(search).toHaveValue('');
   await search.fill('城市');
   await search.press('Enter');
