@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net';
 import { expect } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { openLocal } from './local.ts';
-import { swipeUntilVisible, tapTab } from './support.ts';
+import { swipeUntilVisible, tapTab, tapUntil } from './support.ts';
 
 /** `-ledger.agent.model-choice` as an old-style plist data value. */
 function choiceArgument(choice: object) {
@@ -111,7 +111,11 @@ async function ask(screen: import('e2e').Screen, question: string) {
   await expect(input).toBeVisible({ timeout: 20_000 });
   await input.fill(question);
   // By ID: the keyboard's return key is called 发送 too.
-  await screen.getByTestId('ledger-agent-send').tap();
+  // The composer rides up with the keyboard after typing, and a tap aimed at
+  // its old place is lost. Tap again only while the question is still in the
+  // field, so it is never sent twice.
+  await tapUntil(screen.getByTestId('ledger-agent-send'),
+    async () => (await screen.getByTestId('ledger-agent-input').inputValue()) !== question, 5_000);
 }
 
 const WRITE_SCRIPT: Reply[] = [
