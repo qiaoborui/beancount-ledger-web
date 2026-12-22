@@ -110,7 +110,7 @@ test('292 transactions scroll loads every row without jumping', async ({ device,
   await expect(screen.getByTestId('transaction-row-4')).toBeVisible();
   expect((await rows(screen).first().boundingBox())!.y).toBe((await screen.getByTestId('transaction-row-4').boundingBox())!.y);
 
-  // Scroll forward. The footer fetches the next window as it appears, so rows
+  // Scroll forward. The next windows are read ahead of the scroll, so rows
   // must keep growing and the list must end on 已全部加载.
   const footnote = screen.getByText(/已全部加载/).first();
   let sawSecondWindow = false;

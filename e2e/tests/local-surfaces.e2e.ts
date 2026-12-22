@@ -23,6 +23,23 @@ async function toggle(row: Locator) {
   await row.tap({ position: { x: box.width * 0.9, y: box.height / 2 } });
 }
 
+/**
+ * Goes back from 设置 to 更多. The header floats over the list, and the engine
+ * refuses a plain tap when a row has scrolled under the back button, though the
+ * button is on top and takes the tap: tap its place on the screen instead. Such
+ * a tap is lost while the page above is still sliding away, so tap until 更多 shows.
+ */
+async function leaveSettings(screen: Screen) {
+  const back = backButton(screen);
+  const more = screen.getByTestId('more-list');
+  for (let i = 0; i < 3 && !(await more.isVisible()); i++) {
+    const box = await back.boundingBox();
+    if (box) await back.tap({ position: { x: box.width / 2, y: box.height / 2 } });
+    await expect(more).toBeVisible({ timeout: 2_000 }).catch(() => undefined);
+  }
+  await expect(more).toBeVisible();
+}
+
 // TabMenuUITests: the menus a held tab opens exist only while open (IOS-19, IOS-32).
 test('closed tab menus leave no rows in the accessibility tree', async ({ device, screen }) => {
   await openLocal(device);
@@ -184,12 +201,7 @@ test('local settings and imports expose device features', async ({ device, scree
   await expect(screen.getByTestId('local-ledger-file-editor')).toHaveCount(0);
   await backButton(screen).tap();
   await expect(mainBean).toHaveCount(0);
-  // The list can be gone while its page still slides away, and the back button
-  // then refuses the tap: tap again until 设置 has closed.
-  await expect.poll(async () => {
-    if ((await files.count()) > 0) await backButton(screen).tap().catch(() => undefined);
-    return files.count();
-  }, { timeout: 15_000 }).toBe(0);
+  await leaveSettings(screen);
   const imports = screen.getByTestId('more-imports');
   await swipeUntilVisible(screen, imports, 'up');
   await imports.tap();
