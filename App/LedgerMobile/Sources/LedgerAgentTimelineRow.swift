@@ -307,7 +307,7 @@ final class LedgerAgentStepsView: UIView {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 3
         return NSAttributedString(string: text, attributes: [
-            .font: LedgerAgentRowType.font(13), .foregroundColor: UIColor.secondaryLabel, .paragraphStyle: paragraph,
+            .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.secondaryLabel, .paragraphStyle: paragraph,
         ])
     }
 
@@ -376,7 +376,7 @@ final class LedgerAgentStepsView: UIView {
         node.backgroundColor = .ledgerThemed(.page)
         let label = UILabel()
         label.text = String(localized: "前面还有 \(count) 步")
-        label.font = LedgerAgentRowType.font(13)
+        label.font = LedgerAgentRowType.font(LedgerType.note)
         label.textColor = .secondaryLabel
         let chevron = UIImageView(image: LedgerAgentRowType.symbol("chevron.right", size: 9, weight: .semibold))
         chevron.tintColor = .secondaryLabel
@@ -409,7 +409,7 @@ final class LedgerAgentStepsView: UIView {
         row.spacing = LedgerAgentRail.gap
         row.addArrangedSubview(LedgerAgentRailDot(active: active))
         guard !text.isEmpty else { return row }
-        let font = LedgerAgentRowType.font(13)
+        let font = LedgerAgentRowType.font(LedgerType.note)
         let body = LedgerAgentReplyTextView()
         body.attributedText = Self.thought(step.redacted ? text : shownThought(text, index: index))
         guard display != .expanded else {
@@ -498,7 +498,7 @@ final class LedgerAgentStepsView: UIView {
         header.isEnabled = details
         let name = UILabel()
         name.text = call.label
-        name.font = LedgerAgentRowType.font(13, .semibold)
+        name.font = LedgerAgentRowType.font(LedgerType.note, .semibold)
         name.textColor = failed ? .ledgerThemed(.expense) : .label
         name.setContentCompressionResistancePriority(.required, for: .horizontal)
         name.setContentHuggingPriority(.required, for: .horizontal)
@@ -508,7 +508,7 @@ final class LedgerAgentStepsView: UIView {
         words.spacing = 6
         words.alignment = .center
         if let about = LedgerAgentToolRow.about(call) {
-            words.addArrangedSubview(Self.mono(about, size: 11, color: .secondaryLabel, breaks: .byTruncatingTail))
+            words.addArrangedSubview(Self.mono(about, size: LedgerType.note, color: .secondaryLabel, breaks: .byTruncatingTail))
         }
         let line = UIStackView(arrangedSubviews: [Self.shimmering(words, isRunning), UIView()])
         line.spacing = 6
@@ -516,15 +516,15 @@ final class LedgerAgentStepsView: UIView {
         if isRunning {
             line.addArrangedSubview(Self.spinner())
         } else if call.interrupted == true {
-            line.addArrangedSubview(Self.mono(String(localized: "已停止"), size: 10.5, color: .secondaryLabel))
+            line.addArrangedSubview(Self.mono(String(localized: "已停止"), size: LedgerType.note, color: .secondaryLabel))
         } else if failed {
             let label = UILabel()
             label.text = String(localized: "失败")
-            label.font = LedgerAgentRowType.font(11, .semibold)
+            label.font = LedgerAgentRowType.font(LedgerType.note, .semibold)
             label.textColor = .ledgerThemed(.expense)
             line.addArrangedSubview(label)
         } else if let duration = LedgerAgentToolRow.duration(call) {
-            line.addArrangedSubview(Self.mono(duration, size: 10.5, color: UIColor.secondaryLabel.withAlphaComponent(0.75)))
+            line.addArrangedSubview(Self.mono(duration, size: LedgerType.note, color: UIColor.secondaryLabel.withAlphaComponent(0.75)))
         }
         header.fill(with: line, minHeight: LedgerAgentRail.line)
         header.isAccessibilityElement = true
@@ -539,7 +539,7 @@ final class LedgerAgentStepsView: UIView {
 
         if failed, !(open && details), let error = LedgerAgentToolRow.nonEmpty(call.errorText) {
             let band = Self.band(UIColor.ledgerThemed(.expense).withAlphaComponent(0.08), radius: 7)
-            let label = Self.mono(error, size: 10.5, color: .ledgerThemed(.expense), breaks: .byTruncatingTail)
+            let label = Self.mono(error, size: LedgerType.note, color: .ledgerThemed(.expense), breaks: .byTruncatingTail)
             Self.pin(label, in: band, insets: UIEdgeInsets(top: 5, left: 8, bottom: 5, right: 8))
             column.addArrangedSubview(Self.padded(band, top: 5))
         }
@@ -580,10 +580,10 @@ final class LedgerAgentStepsView: UIView {
         }
         let name = UILabel()
         let title = NSMutableAttributedString(string: first.label, attributes: [
-            .font: LedgerAgentRowType.font(13, .semibold), .foregroundColor: UIColor.label,
+            .font: LedgerAgentRowType.font(LedgerType.note, .semibold), .foregroundColor: UIColor.label,
         ])
         title.append(NSAttributedString(string: " × \(calls.count)", attributes: [
-            .font: LedgerAgentRowType.font(13), .foregroundColor: UIColor.secondaryLabel,
+            .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.secondaryLabel,
         ]))
         name.attributedText = title
         name.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -592,7 +592,7 @@ final class LedgerAgentStepsView: UIView {
         words.spacing = 6
         words.alignment = .center
         if let about = first.detail {
-            words.addArrangedSubview(Self.mono(String(localized: "\(about) 等"), size: 11, color: .secondaryLabel,
+            words.addArrangedSubview(Self.mono(String(localized: "\(about) 等"), size: LedgerType.note, color: .secondaryLabel,
                                                breaks: .byTruncatingMiddle))
         }
         let line = UIStackView(arrangedSubviews: [Self.shimmering(words, isRunning), UIView()])
@@ -601,7 +601,7 @@ final class LedgerAgentStepsView: UIView {
         if isRunning {
             line.addArrangedSubview(Self.spinner())
         } else if let total = LedgerAgentToolGroupRow.total(calls) {
-            line.addArrangedSubview(Self.mono(total, size: 10.5, color: UIColor.secondaryLabel.withAlphaComponent(0.75)))
+            line.addArrangedSubview(Self.mono(total, size: LedgerType.note, color: UIColor.secondaryLabel.withAlphaComponent(0.75)))
         }
         header.fill(with: line, minHeight: LedgerAgentRail.line)
         header.isAccessibilityElement = true
@@ -615,11 +615,11 @@ final class LedgerAgentStepsView: UIView {
             lines.axis = .vertical
             lines.spacing = 3
             for call in calls {
-                let label = Self.mono(call.detail ?? call.label, size: 11, color: .secondaryLabel, breaks: .byTruncatingMiddle)
+                let label = Self.mono(call.detail ?? call.label, size: LedgerType.note, color: .secondaryLabel, breaks: .byTruncatingMiddle)
                 let line = UIStackView(arrangedSubviews: [label, UIView()])
                 line.spacing = 6
                 if let time = LedgerAgentToolRow.duration(call) {
-                    line.addArrangedSubview(Self.mono(time, size: 10.5, color: UIColor.secondaryLabel.withAlphaComponent(0.75)))
+                    line.addArrangedSubview(Self.mono(time, size: LedgerType.note, color: UIColor.secondaryLabel.withAlphaComponent(0.75)))
                 }
                 lines.addArrangedSubview(line)
             }
@@ -664,11 +664,11 @@ final class LedgerAgentStepsView: UIView {
         let band = band(isError ? UIColor.ledgerThemed(.expense).withAlphaComponent(0.08) : .ledgerThemed(.sunken), radius: 8)
         let heading = UILabel()
         heading.text = title
-        heading.font = LedgerAgentRowType.font(10.5, .semibold)
+        heading.font = LedgerAgentRowType.font(LedgerType.note, .semibold)
         heading.textColor = .secondaryLabel
         let body = LedgerAgentReplyTextView()
         body.attributedText = NSAttributedString(string: text, attributes: [
-            .font: LedgerAgentRowType.mono(11),
+            .font: LedgerAgentRowType.mono(LedgerType.note),
             .foregroundColor: isError ? UIColor.ledgerThemed(.expense) : .secondaryLabel,
         ])
         let column = UIStackView(arrangedSubviews: [heading, body])
@@ -885,7 +885,7 @@ final class LedgerAgentRoundParts {
     init() {
         column.axis = .vertical
         column.alignment = .fill
-        title.font = LedgerAgentRowType.font(15)
+        title.font = LedgerAgentRowType.font(LedgerType.body)
         title.textColor = .secondaryLabel
         title.lineBreakMode = .byTruncatingTail
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

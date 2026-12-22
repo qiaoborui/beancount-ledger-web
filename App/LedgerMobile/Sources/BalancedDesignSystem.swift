@@ -153,14 +153,13 @@ enum BalancedSerifWeight {
     }
 }
 
-/// Reading text: 16pt, about 1.75 line height. Source Serif 4's natural line
-/// is ~1.37em, so 6pt of extra spacing lands near 28pt per line.
+/// Reading text: the body size on a line of about 26pt.
 ///
 /// A `Font` can name only one face, and Source Serif 4 has no CJK. Reading
 /// text therefore goes through `serifified(_:)`, which sets Songti SC on CJK
 /// runs and leaves Latin and digits to Source Serif.
 enum BalancedReading {
-    static let size: CGFloat = 16
+    static let size: CGFloat = LedgerType.body
     static let lineSpacing: CGFloat = 6
 
     /// Since the 素白 theme replies read in the system sans like the rest of
@@ -339,7 +338,7 @@ struct BalancedAmount: View {
     @EnvironmentObject private var session: LedgerSession
     let minorUnits: Int
     let currency: String
-    var size: CGFloat = 15
+    var size: CGFloat = LedgerType.body
     var color: Color = BalancedPalette.ink
     var prefix = ""
     var showsCurrency = false
@@ -353,7 +352,7 @@ struct BalancedAmount: View {
             if let currencyScale, showsCurrency, session.amountsVisible {
                 scaledCurrencyText(scale: currencyScale)
             } else {
-                Text(session.amountsVisible ? prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency) : "••••••")
+                Text(session.amountsVisible ? prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency).replacingOccurrences(of: "-", with: "−") : "••••••")
                     .font(BalancedWeight.text.font(size: size, relativeTo: .body))
             }
         }
@@ -392,13 +391,12 @@ struct BalancedSectionLabel: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(text)
-                .balancedFont(size: 12.5, weight: .medium)
-                .tracking(0.375)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.meta)
             if let aside {
                 Spacer()
                 Text(aside)
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
             }
         }
@@ -412,11 +410,11 @@ struct BalancedSectionLabel: View {
 struct BalancedMark: View {
     let title: String
     let selected: Bool
-    var size: CGFloat = 15
+    var size: CGFloat = LedgerType.body
 
     var body: some View {
         Text(title)
-            .balancedFont(size: size - 1, weight: .medium)
+            .balancedFont(size: size, weight: .medium)
             .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.secondary)
             .lineLimit(1)
             .padding(.horizontal, 13)
@@ -442,7 +440,7 @@ struct BalancedTag: View {
 
     var body: some View {
         Text(text)
-            .balancedFont(size: 12, weight: .medium)
+            .balancedFont(size: LedgerType.note, weight: .medium)
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -475,7 +473,7 @@ private struct BalancedButtonBody<Label: View>: View {
         // Capsules everywhere since the 素白 theme.
         let shape = Capsule(style: .continuous)
         label
-            .balancedFont(size: 15, weight: .medium)
+            .balancedFont(size: LedgerType.body, weight: .medium)
             .foregroundStyle(labelColor)
             .frame(maxWidth: .infinity, minHeight: 48)
             .padding(.horizontal, 18)
@@ -574,7 +572,7 @@ struct BalancedBand: ViewModifier {
             .padding(.top, lead ? 18 : 14)
             .padding(.bottom, lead ? 16 : 14)
             // A rounded grey well everywhere since the 素白 theme.
-            .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
     }
 }
 
@@ -617,7 +615,7 @@ enum BalancedKeyTotalText {
     /// `currencyScale` is 0.78em on a plain `.key` and 0.62em on `.key--total`
     /// per styles.css. The sign (`prefix`) stays full size in the value colour
     /// and sits before the (shrunk) currency symbol — only the symbol shrinks.
-    static func value(minorUnits: Int, currency: String, prefix: String = "", color: Color, amountsVisible: Bool, size: CGFloat = 21, currencyScale: CGFloat = 0.62) -> Text {
+    static func value(minorUnits: Int, currency: String, prefix: String = "", color: Color, amountsVisible: Bool, size: CGFloat = LedgerType.title, currencyScale: CGFloat = 0.62) -> Text {
         guard amountsVisible else {
             return Text("••••••")
                 .font(BalancedWeight.medium.font(size: size, relativeTo: .title2))
@@ -642,7 +640,7 @@ enum BalancedKeyTotalText {
 }
 
 /// `.key` — a label/value pair on a shared baseline; `.key--total` steps the
-/// value up to 21/500 with a scaled currency symbol. Pass `settle`/`settleQuiet`
+/// value up to the title size with a scaled currency symbol. Pass `settle`/`settleQuiet`
 /// to close the column with the double rule once this is the verified total.
 struct BalancedKeyRow: View {
     @EnvironmentObject private var session: LedgerSession
@@ -658,10 +656,10 @@ struct BalancedKeyRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(label)
-                .balancedFont(size: isTotal ? 15 : 14, weight: isTotal ? .medium : .regular)
+                .balancedFont(size: isTotal ? LedgerType.body : LedgerType.body, weight: isTotal ? .medium : .regular)
                 .foregroundStyle(isTotal ? BalancedPalette.ink : BalancedPalette.secondary)
             Spacer()
-            BalancedKeyTotalText.value(minorUnits: minorUnits, currency: currency, prefix: prefix, color: color, amountsVisible: session.amountsVisible, size: isTotal ? 21 : 15, currencyScale: isTotal ? 0.62 : 0.78)
+            BalancedKeyTotalText.value(minorUnits: minorUnits, currency: currency, prefix: prefix, color: color, amountsVisible: session.amountsVisible, size: isTotal ? LedgerType.title : LedgerType.body, currencyScale: isTotal ? 0.62 : 0.78)
         }
         .padding(.vertical, isTotal ? 0 : 3)
         .padding(.top, isTotal ? 10 : 0)
@@ -679,9 +677,9 @@ struct BalancedEmptyState: View {
     let detail: String
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: glyph).font(.system(size: 30, weight: .ultraLight)).foregroundStyle(BalancedPalette.meta)
-            Text(title).balancedFont(size: 16, weight: .medium).foregroundStyle(BalancedPalette.ink)
-            Text(detail).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta).multilineTextAlignment(.center)
+            Image(systemName: glyph).font(.system(size: 30, weight: .regular)).foregroundStyle(BalancedPalette.meta)
+            Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
+            Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 56)

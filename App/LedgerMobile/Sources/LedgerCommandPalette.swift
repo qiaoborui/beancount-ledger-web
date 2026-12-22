@@ -169,7 +169,7 @@ struct LedgerCommandPaletteView: View {
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(BalancedPalette.meta)
                 TextField(String(localized: "前往页面、执行操作或查找账户"), text: $model.query)
-                    .balancedFont(size: 17)
+                    .balancedFont(size: LedgerType.body)
                     .foregroundStyle(BalancedPalette.ink)
                     .focused($focused)
                     .autocorrectionDisabled()
@@ -183,8 +183,8 @@ struct LedgerCommandPaletteView: View {
             Rectangle().fill(BalancedPalette.rule).frame(height: 1)
             list
         }
-        .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 1))
+        .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 1))
         .shadow(color: .black.opacity(0.18), radius: 30, y: 12)
         .accessibilityAddTraits(.isModal)
         .accessibilityIdentifier("command-palette")
@@ -222,12 +222,12 @@ struct LedgerCommandPaletteView: View {
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title)
-                        .balancedFont(size: 15, weight: selected ? .medium : .regular)
+                        .balancedFont(size: LedgerType.body, weight: selected ? .medium : .regular)
                         .foregroundStyle(BalancedPalette.ink)
                         .lineLimit(1)
                     if let subtitle = item.subtitle {
                         Text(subtitle)
-                            .balancedFont(size: 12, relativeTo: .caption)
+                            .balancedFont(size: LedgerType.note, relativeTo: .caption)
                             .foregroundStyle(BalancedPalette.meta)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -236,15 +236,15 @@ struct LedgerCommandPaletteView: View {
                 Spacer(minLength: 8)
                 if let shortcut = item.shortcut {
                     Text(shortcut)
-                        .font(.system(size: 12, weight: .regular).monospacedDigit())
+                        .font(.system(size: LedgerType.note, weight: .regular).monospacedDigit())
                         .foregroundStyle(BalancedPalette.meta)
                 }
             }
             .padding(.horizontal, 10)
             .frame(height: Self.rowHeight)
             .background(selected ? BalancedPalette.sunken : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)

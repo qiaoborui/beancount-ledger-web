@@ -46,7 +46,7 @@ struct LedgerAgentSyncView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(ledger.name).foregroundStyle(.primary)
-                                    Text(otherLedgerDetail(ledger)).font(.caption).foregroundStyle(.secondary)
+                                    Text(otherLedgerDetail(ledger)).font(.footnote).foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -82,7 +82,7 @@ struct LedgerAgentSyncView: View {
                 Label("API key 只在本机钥匙串，不会上传", systemImage: "lock")
             } header: { Text("同步的内容") }
         }
-        .font(.subheadline)
+        .font(.body)
         .navigationTitle("iCloud 同步")
         .terminalNativeChrome()
         .navigationBarTitleDisplayMode(.inline)

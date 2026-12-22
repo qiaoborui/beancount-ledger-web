@@ -379,7 +379,7 @@ enum LedgerAgentReading {
         return output
     }
 
-    /// Prose as replies read: 16pt, lines 6pt apart.
+    /// Prose as replies read: body size, lines 6pt apart.
     static func prose(_ text: String, color: UIColor = .label) -> NSAttributedString {
         inline(text, font: font(), color: color, lineSpacing: BalancedReading.lineSpacing)
     }
@@ -446,7 +446,7 @@ final class LedgerAgentTextBlockView: UIView {
             prose = text
             content = self.text(text, context)
         case let .heading(level, string):
-            let size: CGFloat = level == 1 ? 20 : level == 2 ? 18 : 16.5
+            let size = level == 1 ? LedgerType.title : LedgerType.body
             let view = text(LedgerAgentReading.inline(string, font: LedgerAgentReading.font(size, .semibold, relativeTo: .headline),
                                                       color: .label), context)
             view.accessibilityTraits.insert(.header)
@@ -464,7 +464,7 @@ final class LedgerAgentTextBlockView: UIView {
         case let .note(string, centered, identifier):
             let label = UILabel()
             label.text = string
-            label.font = LedgerAgentRowType.font(12)
+            label.font = LedgerAgentRowType.font(LedgerType.note)
             label.textColor = .secondaryLabel
             label.numberOfLines = 0
             label.textAlignment = centered ? .center : .natural
@@ -579,7 +579,7 @@ final class LedgerAgentTextBlockView: UIView {
         configuration.imagePadding = 10
         configuration.baseForegroundColor = .secondaryLabel
         configuration.attributedTitle = AttributedString(String(localized: "复制"),
-                                                         attributes: AttributeContainer([.font: LedgerAgentRowType.font(12)]))
+                                                         attributes: AttributeContainer([.font: LedgerAgentRowType.font(LedgerType.note)]))
         let copy = UIButton(configuration: configuration)
         copy.accessibilityLabel = String(localized: "复制代码")
         copy.accessibilityIdentifier = "ledger-agent-code-copy"
@@ -599,7 +599,7 @@ final class LedgerAgentTextBlockView: UIView {
         codeText.backgroundColor = .clear
         codeText.textContainerInset = .zero
         codeText.textContainer.lineFragmentPadding = 0
-        codeText.font = .monospacedSystemFont(ofSize: LedgerTextSizeOverride.scaledValue(12.5, style: .footnote), weight: .regular)
+        codeText.font = .monospacedSystemFont(ofSize: LedgerTextSizeOverride.scaledValue(LedgerType.note, style: .footnote), weight: .regular)
         codeText.textColor = .label
         codeText.text = code
         // Its own width: the band scrolls rather than wraps.
@@ -637,10 +637,11 @@ final class LedgerAgentTextBlockView: UIView {
     }
 }
 
-/// A Markdown table: the header in 13pt medium quiet text over a strong
-/// rule, each row in 14pt with tabular digits over a light rule, columns
-/// 16pt apart, amount columns aligned right. Wider than the column, it
-/// scrolls sideways.
+/// A Markdown table: the header in quiet note text over a strong rule, each
+/// row in body text with tabular digits, 44pt tall over a light rule, columns
+/// at least 16pt apart, amount columns aligned right. It fills the reply's
+/// width (up to 480pt), what is left going before the first amount; wider than
+/// the reply, it scrolls sideways.
 @MainActor
 final class LedgerAgentTableBlockView: UIView {
     private let scroll = UIScrollView()
@@ -661,8 +662,8 @@ final class LedgerAgentTableBlockView: UIView {
         scroll.addSubview(grid)
         let columns = header.count
         trailing = (0..<columns).map { Self.isAmountColumn($0, rows) }
-        let headerFont = LedgerAgentRowType.font(13, .medium)
-        let cellFont = UIFont.monospacedDigitSystemFont(ofSize: LedgerTextSizeOverride.scaledValue(14, style: .body), weight: .regular)
+        let headerFont = LedgerAgentRowType.font(LedgerType.note)
+        let cellFont = UIFont.monospacedDigitSystemFont(ofSize: LedgerTextSizeOverride.scaledValue(LedgerType.body, style: .body), weight: .regular)
         func cell(_ text: String, font: UIFont, color: UIColor) -> UILabel {
             let label = UILabel()
             label.attributedText = LedgerAgentReading.inline(text, font: font, color: color)
@@ -677,7 +678,8 @@ final class LedgerAgentTableBlockView: UIView {
             labels.map { ceil($0[column].intrinsicContentSize.width) }.max() ?? 0
         }
         rowHeights = labels.enumerated().map { index, row in
-            (row.map { ceil($0.intrinsicContentSize.height) }.max() ?? 0) + (index == 0 ? 12 : 14)
+            let line = row.map { ceil($0.intrinsicContentSize.height) }.max() ?? 0
+            return index == 0 ? line + 12 : max(43, line + 16)
         }
         for index in labels.indices {
             let line = UIView()
@@ -701,16 +703,22 @@ final class LedgerAgentTableBlockView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let width = columnWidths.reduce(0, +) + CGFloat(max(0, columnWidths.count - 1)) * 16
+        let natural = columnWidths.reduce(0, +) + CGFloat(max(0, columnWidths.count - 1)) * 16
+        let slack = max(0, min(bounds.width, 480) - natural)
+        let width = natural + slack
+        // Before the first amount; with none, shared between the columns.
+        let firstAmount = trailing.firstIndex(of: true).flatMap { $0 > 0 ? $0 : nil }
+        let share = firstAmount == nil && columnWidths.count > 1 ? slack / CGFloat(columnWidths.count - 1) : 0
         var y: CGFloat = 0
         for (index, row) in labels.enumerated() {
             var x: CGFloat = 0
             for (column, label) in row.enumerated() {
+                if column == firstAmount { x += slack }
                 let size = label.intrinsicContentSize
                 let cellX = trailing[column] ? x + columnWidths[column] - ceil(size.width) : x
                 label.frame = CGRect(x: cellX, y: y + (rowHeights[index] - ceil(size.height)) / 2,
                                      width: ceil(size.width), height: ceil(size.height))
-                x += columnWidths[column] + 16
+                x += columnWidths[column] + 16 + share
             }
             y += rowHeights[index]
             lines[index].frame = CGRect(x: 0, y: y, width: width, height: 1)

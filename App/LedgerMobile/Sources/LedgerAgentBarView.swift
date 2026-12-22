@@ -159,7 +159,7 @@ final class LedgerAgentBarView: UIView {
                         identifier: "ledger-agent-close", glass: false, plainDisc: !LedgerGlass.isAvailable)
         closeButton.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .touchUpInside)
 
-        titleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
+        titleLabel.font = .systemFont(ofSize: LedgerType.body, weight: .semibold)
         titleLabel.textColor = .label
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.textAlignment = .center

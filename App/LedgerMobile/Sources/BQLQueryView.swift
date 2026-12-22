@@ -134,10 +134,10 @@ private struct BQLWorkbench: View {
                     .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("查询编辑器")
-                        .ledgerScaledFont(size: 14, weight: .semibold)
+                        .ledgerScaledFont(size: LedgerType.body, weight: .semibold)
                         .foregroundStyle(BalancedPalette.ink)
                     Text("\(statements.count) 条语句 · 最多 12,000 字符")
-                        .font(.system(size: 10, weight: .medium).monospacedDigit())
+                        .font(.system(size: LedgerType.note, weight: .medium).monospacedDigit())
                         .foregroundStyle(query.count > 12_000 ? BalancedPalette.expense : BalancedPalette.secondary)
                 }
                 Spacer(minLength: 0)
@@ -152,13 +152,13 @@ private struct BQLWorkbench: View {
                                 .font(.system(size: 11, weight: .semibold))
                         }
                         Text(isRunning ? "运行中" : "全部运行")
-                            .ledgerScaledFont(size: 13, weight: .semibold)
+                            .ledgerScaledFont(size: LedgerType.note, weight: .semibold)
                     }
                     .foregroundStyle(BalancedPalette.onFill)
                     .padding(.horizontal, LedgerSpacing.lg)
                     .frame(minHeight: 40)
                     .background(BalancedPalette.fill)
-                    .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
+                    .clipShape(Capsule())
                 }
                 .buttonStyle(PressScaleButtonStyle())
                 .disabled(statements.isEmpty || isRunning || query.count > 12_000)
@@ -171,12 +171,12 @@ private struct BQLWorkbench: View {
             Divider().overlay(BalancedPalette.rule)
 
             TextEditor(text: $query)
-                .font(.system(size: 13, weight: .regular, design: .monospaced))
+                .font(.system(size: LedgerType.note, weight: .regular, design: .monospaced))
                 .foregroundStyle(BalancedPalette.ink)
                 .scrollContentBackground(.hidden)
                 .padding(LedgerSpacing.sm)
                 .frame(minHeight: 196)
-                .background(BalancedPalette.sunken.opacity(0.72))
+                .background(Color.clear)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .accessibilityLabel("BQL 查询编辑器")
@@ -188,7 +188,7 @@ private struct BQLWorkbench: View {
                 // The hint text already leads with "⌘"; a separate command
                 // glyph rendered it twice ("⌘ ⌘ Return").
                 Text("⌘ Return 运行全部语句。支持 AND / OR / NOT、IN、BETWEEN、正则、DISTINCT 与 HAVING。")
-                    .ledgerScaledFont(size: 10)
+                    .ledgerScaledFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -205,12 +205,12 @@ private struct BQLWorkbench: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(BalancedPalette.ink)
                 Text(history.isEmpty ? "示例查询" : "查询历史")
-                    .ledgerScaledFont(size: 12, weight: .semibold)
+                    .ledgerScaledFont(size: LedgerType.note, weight: .semibold)
                     .foregroundStyle(BalancedPalette.ink)
                 Spacer(minLength: 0)
                 if !history.isEmpty {
                     Text("\(history.count)")
-                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .font(.system(size: LedgerType.note, weight: .semibold).monospacedDigit())
                         .foregroundStyle(BalancedPalette.ink)
                         .padding(.horizontal, LedgerSpacing.sm)
                         .frame(minHeight: 24)
@@ -226,7 +226,7 @@ private struct BQLWorkbench: View {
                 HStack(spacing: LedgerSpacing.sm) {
                     ProgressView().tint(BalancedPalette.fill)
                     Text("正在加载查询历史")
-                        .ledgerScaledFont(size: 11, weight: .medium)
+                        .ledgerScaledFont(size: LedgerType.note, weight: .medium)
                         .foregroundStyle(BalancedPalette.secondary)
                 }
                 .padding(LedgerSpacing.lg)
@@ -237,7 +237,7 @@ private struct BQLWorkbench: View {
                             .font(.system(size: 11))
                             .foregroundStyle(BalancedPalette.expense)
                         Text(historyError)
-                            .ledgerScaledFont(size: 10)
+                            .ledgerScaledFont(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.ink)
                     }
                     .padding(LedgerSpacing.md)
@@ -272,10 +272,10 @@ private struct BQLWorkbench: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(example.title)
-                    .ledgerScaledFont(size: 12, weight: .semibold)
+                    .ledgerScaledFont(size: LedgerType.note, weight: .semibold)
                     .foregroundStyle(BalancedPalette.ink)
                 Text(example.query.replacingOccurrences(of: "\n", with: " "))
-                    .font(.system(size: 9, design: .monospaced))
+                    .font(.system(size: LedgerType.note, design: .monospaced))
                     .foregroundStyle(BalancedPalette.secondary)
                     .lineLimit(2)
             }
@@ -294,15 +294,15 @@ private struct BQLWorkbench: View {
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(record.title)
-                        .ledgerScaledFont(size: 12, weight: .semibold)
+                        .ledgerScaledFont(size: LedgerType.note, weight: .semibold)
                         .foregroundStyle(BalancedPalette.ink)
                         .lineLimit(1)
                     Text(record.query.replacingOccurrences(of: "\n", with: " "))
-                        .font(.system(size: 9, design: .monospaced))
+                        .font(.system(size: LedgerType.note, design: .monospaced))
                         .foregroundStyle(BalancedPalette.secondary)
                         .lineLimit(2)
                     Text("\(BQLHistoryDateText.format(record.lastRunAt)) · \(record.runCount) 次")
-                        .font(.system(size: 9, weight: .medium).monospacedDigit())
+                        .font(.system(size: LedgerType.note, weight: .medium).monospacedDigit())
                         .foregroundStyle(BalancedPalette.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -356,10 +356,10 @@ private struct BQLWorkbench: View {
                         .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Text("等待查询结果")
-                            .ledgerScaledFont(size: 14, weight: .semibold)
+                            .ledgerScaledFont(size: LedgerType.body, weight: .semibold)
                             .foregroundStyle(BalancedPalette.ink)
                         Text("运行 BQL 后，这里会显示表格或图表。")
-                            .ledgerScaledFont(size: 11)
+                            .ledgerScaledFont(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.secondary)
                     }
                 }
@@ -570,11 +570,11 @@ private struct BQLResultPanel: View {
             HStack(alignment: .top, spacing: LedgerSpacing.md) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("结果 \(index + 1)")
-                        .ledgerScaledFont(size: 14, weight: .semibold)
+                        .ledgerScaledFont(size: LedgerType.body, weight: .semibold)
                         .foregroundStyle(BalancedPalette.ink)
                         .accessibilityIdentifier("bql-result-\(index + 1)")
                     Text(run.query.replacingOccurrences(of: "\n", with: " "))
-                        .font(.system(size: 9, design: .monospaced))
+                        .font(.system(size: LedgerType.note, design: .monospaced))
                         .foregroundStyle(BalancedPalette.secondary)
                         .lineLimit(2)
                 }
@@ -583,7 +583,7 @@ private struct BQLResultPanel: View {
                 if let result = run.result {
                     VStack(alignment: .trailing, spacing: LedgerSpacing.sm) {
                         Text("\(result.rowCount) 行 · \(result.valuationCurrency)")
-                            .font(.system(size: 10, weight: .medium).monospacedDigit())
+                            .font(.system(size: LedgerType.note, weight: .medium).monospacedDigit())
                             .foregroundStyle(BalancedPalette.secondary)
                         resultModeButtons
                     }
@@ -598,7 +598,7 @@ private struct BQLResultPanel: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(BalancedPalette.expense)
                     Text(error)
-                        .ledgerScaledFont(size: 12)
+                        .ledgerScaledFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.ink)
                         .textSelection(.enabled)
                 }
@@ -613,7 +613,7 @@ private struct BQLResultPanel: View {
                         Image(systemName: "tray")
                             .foregroundStyle(BalancedPalette.ink)
                         Text("查询完成，没有返回行。")
-                            .ledgerScaledFont(size: 12, weight: .medium)
+                            .ledgerScaledFont(size: LedgerType.note, weight: .medium)
                             .foregroundStyle(BalancedPalette.secondary)
                     }
                     .padding(LedgerSpacing.lg)
@@ -626,7 +626,7 @@ private struct BQLResultPanel: View {
                 HStack(spacing: LedgerSpacing.sm) {
                     ProgressView().tint(BalancedPalette.fill)
                     Text("正在运行这条查询")
-                        .ledgerScaledFont(size: 12, weight: .medium)
+                        .ledgerScaledFont(size: LedgerType.note, weight: .medium)
                         .foregroundStyle(BalancedPalette.secondary)
                 }
                 .padding(LedgerSpacing.lg)
@@ -685,7 +685,7 @@ private struct BQLWarningList: View {
                         .frame(width: 6, height: 6)
                         .padding(.top, 4)
                     Text(warning)
-                        .ledgerScaledFont(size: 10, weight: .medium)
+                        .ledgerScaledFont(size: LedgerType.note, weight: .medium)
                         .foregroundStyle(BalancedPalette.ink)
                 }
             }
@@ -749,7 +749,7 @@ private struct BQLResultTable: View {
                     HStack(spacing: 0) {
                         ForEach(result.columns.indices, id: \.self) { columnIndex in
                             Text(result.columns[columnIndex].name)
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .font(.system(size: LedgerType.note, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(BalancedPalette.secondary)
                                 .lineLimit(1)
                                 .padding(.horizontal, LedgerSpacing.md)
@@ -793,7 +793,7 @@ private struct BQLCellText: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 11, weight: column.isNumeric ? .medium : .regular, design: .monospaced))
+            .font(.system(size: LedgerType.note, weight: column.isNumeric ? .medium : .regular, design: .monospaced))
             .foregroundStyle(BalancedPalette.ink)
             .lineLimit(1)
             .truncationMode(.tail)
@@ -887,7 +887,7 @@ private struct BQLResultChart: View {
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(BalancedPalette.ink)
                 Text("显示金额后可查看图表")
-                    .ledgerScaledFont(size: 12, weight: .medium)
+                    .ledgerScaledFont(size: LedgerType.note, weight: .medium)
                     .foregroundStyle(BalancedPalette.secondary)
             }
             .frame(maxWidth: .infinity, minHeight: 230)
@@ -1038,11 +1038,11 @@ private struct BQLResultChart: View {
     private func chartSelectionLabel(_ item: BQLChartDatum) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(item.label)
-                .ledgerScaledFont(size: 9, weight: .semibold)
+                .ledgerScaledFont(size: LedgerType.note, weight: .semibold)
                 .foregroundStyle(BalancedPalette.secondary)
                 .lineLimit(1)
             Text(selectionValue(item.value))
-                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                .font(.system(size: LedgerType.note, weight: .semibold).monospacedDigit())
                 .foregroundStyle(BalancedPalette.ink)
         }
         .padding(.horizontal, 8)
@@ -1075,7 +1075,7 @@ private struct BQLResultChart: View {
                    let index = axis.nearestIndex(to: position),
                    visibleData.indices.contains(index) {
                     Text(compactAxisLabel(visibleData[index].label))
-                        .font(.system(size: 9, weight: .medium).monospacedDigit())
+                        .font(.system(size: LedgerType.tiny, weight: .medium).monospacedDigit())
                         .foregroundStyle(BalancedPalette.secondary)
                         .lineLimit(1)
                         .frame(maxWidth: 58)
@@ -1100,7 +1100,7 @@ private struct BQLResultChart: View {
             AxisValueLabel {
                 if let number = value.as(Double.self) {
                     Text(BQLNumberText.compact(number))
-                        .font(.system(size: 9, weight: .medium).monospacedDigit())
+                        .font(.system(size: LedgerType.tiny, weight: .medium).monospacedDigit())
                         .foregroundStyle(BalancedPalette.secondary)
                 }
             }

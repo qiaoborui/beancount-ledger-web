@@ -129,14 +129,14 @@ struct AddAccountView: View {
                                     .font(.body.weight(.semibold))
                                     .foregroundStyle(BalancedPalette.ink)
                                 Text(preset.defaultAccount)
-                                    .font(.system(size: 11, design: .monospaced))
+                                    .font(.system(size: LedgerType.note, design: .monospaced))
                                     .foregroundStyle(BalancedPalette.secondary)
                             }
                             Spacer()
                             Button("更换") {
                                 showingInstitutionPicker = true
                             }
-                            .font(.subheadline)
+                            .font(.body)
                             .foregroundStyle(BalancedPalette.ink)
                         }
                         .padding(.vertical, 2)
@@ -162,7 +162,7 @@ struct AddAccountView: View {
                             Button("用模板") {
                                 showingInstitutionPicker = true
                             }
-                            .font(.subheadline)
+                            .font(.body)
                             .foregroundStyle(BalancedPalette.ink)
                         }
                         .padding(.vertical, 2)
@@ -267,7 +267,7 @@ struct AddAccountView: View {
                         VStack(alignment: .leading, spacing: LedgerSpacing.sm) {
                             HStack {
                                 Text("底层路径:")
-                                    .font(.caption.weight(.medium))
+                                    .font(.footnote.weight(.medium))
                                     .foregroundStyle(BalancedPalette.secondary)
                                 Spacer()
                                 if isPathValid {
@@ -296,10 +296,10 @@ struct AddAccountView: View {
 
                             HStack {
                                 Text("中文别名 (alias):")
-                                    .font(.caption)
+                                    .font(.footnote)
                                     .foregroundStyle(BalancedPalette.secondary)
                                 Text(effectiveName.isEmpty ? String(localized: "（空）") : effectiveName)
-                                    .font(.caption.weight(.semibold))
+                                    .font(.footnote.weight(.semibold))
                             }
 
                             if isCustomPathEdited {
@@ -307,7 +307,7 @@ struct AddAccountView: View {
                                     isCustomPathEdited = false
                                     manualAccountPath = ""
                                 }
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(BalancedPalette.ink)
                             }
                         }

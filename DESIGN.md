@@ -197,3 +197,34 @@ Dense workbench controls use 4–6px corners. Larger 12–16px radii are reserve
 - Don't simulate CRT terminals, scanlines, phosphor glow, or hacker aesthetics.
 - Don't use shadows on persistent data surfaces.
 - Don't use red for ordinary expense values or neutral financial movement.
+
+## Native iOS app
+
+The sections above describe the web client. The iOS app (`App/LedgerMobile/`) has one scale of its own, in `LedgerTypeScale.swift` and `LedgerRound`; SwiftLint's `type_scale` rule rejects a text size written as a number.
+
+### Type
+
+System face (SF Pro, PingFang SC), in three weights: regular, medium, semibold.
+
+| Token | Size | Used for |
+| --- | --- | --- |
+| `hero` | 28 medium | The one figure a page is about; its currency symbol at 0.65 |
+| `title` | 18 semibold | A tab's title, left-aligned; the Pilot greeting. 18 medium for a figure in a grid |
+| `body` | 14 | Semibold: section, card and pushed-page titles. Medium: a two-line row's title, amounts, buttons. Regular: everything read |
+| `note` | 11 regular | Subtitles, dates, group labels, explanations; monospaced for paths and source |
+| `tiny` | 10 | Chart axes and badges only |
+
+Figures use tabular digits, never a monospaced face. Symbols keep their own sizes.
+
+### Space and shape
+
+- Steps of 4, 8, 12, 16, 20 and 32 (`LedgerSpace`): 20 at a page's sides, 16 inside a card, 32 above a section's title and 12 under it.
+- Corners of 10 inside a card, 16 for a field or selection, 22 for a card, and capsules for buttons.
+- Rows are 48pt tall with one line and 56pt or more with two; nothing tapped is smaller than 44pt.
+- One card: the `sunken` fill, no shadow or border, rows split by hairlines, never a card inside a card.
+
+### Figures and colour
+
+- `¥` is on hero figures and in sentences, not in lists and tables. A foreign currency is always labelled.
+- A minus is `−`, not a hyphen.
+- Income is green. An expense is ink and carries its sign. Red is for errors, overspending and destructive actions.

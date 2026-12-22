@@ -2210,22 +2210,6 @@
         }
       }
     },
-    "%lld 次工具调用 · %@ 秒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld tool calls · %@ s"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld 次工具调用 · %2$@ 秒"
-          }
-        }
-      }
-    },
     "%lld 毫秒" : {
       "localizations" : {
         "en" : {
@@ -2573,16 +2557,6 @@
     "0.00" : {
       "shouldTranslate" : false
     },
-    "01 / 当前持仓" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "01 / Current holdings"
-          }
-        }
-      }
-    },
     "1 分钟" : {
       "localizations" : {
         "en" : {
@@ -2619,16 +2593,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jan – Mar"
-          }
-        }
-      }
-    },
-    "02 / 账户持仓" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "02 / Holdings by account"
           }
         }
       }
@@ -13317,16 +13281,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The ledger changed during the conversation, in the same place as the draft: %@. Ask Pilot to redo those places on the latest ledger, or discard the draft."
-          }
-        }
-      }
-    },
-    "对话跟着账本存在本机，不进 Git 同步、备份或导出。置顶的对话不会因为数量太多被自动清理。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversations are kept on this device with the ledger, outside Git sync, backups and exports. Pinned conversations are never pruned for being too many."
           }
         }
       }
@@ -24135,12 +24089,12 @@
         }
       }
     },
-    "校验通过。写入时会再校验一次，并生成一个可撤回的提交。" : {
+    "校验通过，写入后可以撤回" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Validation passed. It is checked again when written, as a commit you can revert."
+            "value" : "Validation passed. You can undo it after writing."
           }
         }
       }
@@ -31822,6 +31776,16 @@
         }
       }
     },
+    "账户持仓" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holdings by account"
+          }
+        }
+      }
+    },
     "账户" : {
       "localizations" : {
         "en" : {
@@ -36049,12 +36013,12 @@
         }
       }
     },
-    "问问账本，比如「上个月餐饮花了多少」" : {
+    "问账本，或记一笔" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask your ledger, e.g. “How much did I spend on dining last month?”"
+            "value" : "Ask, or record something"
           }
         }
       }

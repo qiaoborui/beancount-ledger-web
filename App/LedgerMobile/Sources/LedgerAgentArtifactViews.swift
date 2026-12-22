@@ -40,9 +40,9 @@ struct LedgerAgentArtifactCard: View {
             LedgerAgentArtifactRowLabel(title: artifact.title, detail: artifact.summary ?? String(localized: "产物 · 点开查看"))
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
-                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityHint("全屏打开这个产物")
@@ -81,8 +81,8 @@ struct LedgerAgentArtifactBuildingCard: View {
             .ledgerPulse(low: 0.55)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
+            .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("ledger-agent-artifact-building")
     }
@@ -99,12 +99,12 @@ private struct LedgerAgentArtifactRowLabel: View {
                 .font(.system(size: 17, weight: .regular))
                 .foregroundStyle(LedgerAgentPalette.secondary)
                 .frame(width: 38, height: 38)
-                .background(LedgerAgentPalette.page, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
+                .background(LedgerAgentPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: title).balancedFont(size: 15, weight: .semibold).foregroundStyle(LedgerAgentPalette.ink)
+                Text(verbatim: title).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(LedgerAgentPalette.ink)
                     .lineLimit(2).multilineTextAlignment(.leading)
-                Text(verbatim: detail).balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.meta)
+                Text(verbatim: detail).balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
                     .lineLimit(2).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 8)
@@ -160,21 +160,21 @@ struct LedgerAgentArtifactScreen: View {
 
     private var heading: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: current.title).balancedFont(size: 22, weight: .semibold)
+            Text(verbatim: current.title).balancedFont(size: LedgerType.title, weight: .semibold)
                 .foregroundStyle(LedgerAgentPalette.ink)
                 .accessibilityAddTraits(.isHeader)
             if let summary = current.summary {
-                Text(verbatim: summary).balancedFont(size: 13.5).foregroundStyle(LedgerAgentPalette.secondary)
+                Text(verbatim: summary).balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.secondary)
             }
             if let caption = versionCaption {
-                Text(verbatim: caption).balancedFont(size: 12).foregroundStyle(LedgerAgentPalette.meta)
+                Text(verbatim: caption).balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
             }
             if current.isLive {
                 Label(LedgerAgentLiveVisual.followsPeriod(json: current.json)
                       ? String(localized: "实时数据 · 跟随时间范围（\(session.selectedRange.displayTitle)）")
                       : String(localized: "实时数据 · 每次打开重新查询"),
                       systemImage: "dot.radiowaves.left.and.right")
-                    .balancedFont(size: 12).foregroundStyle(LedgerAgentPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
                     .accessibilityIdentifier("ledger-agent-artifact-live")
             }
         }
@@ -448,7 +448,7 @@ struct LedgerAgentArtifactsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 Text("产物")
-                    .balancedFont(size: 32, weight: .semibold)
+                    .balancedFont(size: LedgerType.hero, weight: .semibold)
                     .foregroundStyle(LedgerAgentPalette.ink)
                     .padding(.top, 4)
                     .padding(.bottom, searching ? 0 : 4)
@@ -457,7 +457,7 @@ struct LedgerAgentArtifactsView: View {
                 if loaded && items.isEmpty {
                     empty
                 } else if loaded && shown.isEmpty {
-                    Text("没有找到相关的产物").balancedFont(size: 14).foregroundStyle(LedgerAgentPalette.meta)
+                    Text("没有找到相关的产物").balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
                         .frame(maxWidth: .infinity).padding(.top, 40)
                 }
                 ForEach(shown) { item in
@@ -590,7 +590,7 @@ struct LedgerAgentArtifactsView: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 15)).foregroundStyle(LedgerAgentPalette.meta)
             TextField("搜索产物", text: $query)
-                .balancedFont(size: 16)
+                .balancedFont(size: LedgerType.body)
                 .focused($focus, equals: .search)
                 .submitLabel(.search)
                 .accessibilityIdentifier("ledger-agent-artifacts-query")
@@ -612,11 +612,11 @@ struct LedgerAgentArtifactsView: View {
     private var empty: some View {
         VStack(spacing: 10) {
             Image(systemName: "rectangle.stack")
-                .font(.system(size: 30, weight: .light))
+                .font(.system(size: 30, weight: .regular))
                 .foregroundStyle(LedgerAgentPalette.meta)
-            Text("还没有产物").balancedFont(size: 16, weight: .medium).foregroundStyle(LedgerAgentPalette.ink)
+            Text("还没有产物").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(LedgerAgentPalette.ink)
             Text("让 Pilot「做一个 2026 年餐饮支出面板」「生成一份本月账单报告」，做好的页面会存在这里，随时打开、继续修改或用最新数据刷新。")
-                .balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.meta)
+                .balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -637,7 +637,7 @@ struct LedgerAgentArtifactsView: View {
         let ready = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return HStack(alignment: .bottom, spacing: 8) {
             TextField("做一个文档、报表或应用", text: $draft, axis: .vertical)
-                .balancedFont(size: 16)
+                .balancedFont(size: LedgerType.body)
                 .lineLimit(1...5)
                 .focused($focus, equals: .composer)
                 .padding(.vertical, 11)
@@ -659,7 +659,7 @@ struct LedgerAgentArtifactsView: View {
         .frame(minHeight: 44)
         .background {
             if !LedgerGlass.isAvailable {
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LedgerAgentPalette.sunken)
+                RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous).fill(LedgerAgentPalette.sunken)
             }
         }
         .modifier(LedgerAgentArtifactComposerGlass())
@@ -705,7 +705,7 @@ struct LedgerAgentArtifactsView: View {
 private struct LedgerAgentArtifactComposerGlass: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            content.glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
         } else {
             content
         }
@@ -721,7 +721,7 @@ private struct LedgerAgentArtifactRow: View {
     let revise: (() -> Void)?
     let delete: () -> Void
 
-    private static let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    private static let shape = RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous)
 
     /// 3 天前 · 第 2 版 · 实时数据, the parts that exist.
     private var detail: String {
@@ -746,21 +746,21 @@ private struct LedgerAgentArtifactRow: View {
                     .font(.system(size: 16, weight: .regular))
                     .foregroundStyle(LedgerAgentPalette.secondary)
                     .frame(width: 38, height: 38)
-                    .background(LedgerAgentPalette.page, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
+                    .background(LedgerAgentPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: item.record.title)
-                        .balancedFont(size: 15, weight: .semibold)
+                        .balancedFont(size: LedgerType.body, weight: .semibold)
                         .foregroundStyle(LedgerAgentPalette.ink)
                         .lineLimit(2).multilineTextAlignment(.leading)
                     if let summary = item.record.summary, !summary.isEmpty {
                         Text(verbatim: summary)
-                            .balancedFont(size: 13)
+                            .balancedFont(size: LedgerType.note)
                             .foregroundStyle(LedgerAgentPalette.secondary)
                             .lineLimit(2).multilineTextAlignment(.leading)
                     }
                     Text(verbatim: detail)
-                        .balancedFont(size: 12)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(LedgerAgentPalette.meta)
                         .lineLimit(1)
                 }

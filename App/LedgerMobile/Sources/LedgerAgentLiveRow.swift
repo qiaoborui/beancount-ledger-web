@@ -73,7 +73,7 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
             self?.tallest.constant = 0
         }
         compacting.text = String(localized: "正在压缩较早的对话…")
-        compacting.font = LedgerAgentRowType.font(12.5)
+        compacting.font = LedgerAgentRowType.font(LedgerType.note)
         compacting.textColor = .secondaryLabel
         compacting.textAlignment = .center
         buildFooter()
@@ -155,15 +155,15 @@ final class LedgerAgentLiveView: UIView, LedgerAgentSizedRow {
     private static let textInset: CGFloat = -5 + LedgerAgentMascotPlace.avatar + 6
 
     private func buildRunning() {
-        runningTitle.font = LedgerAgentRowType.font(15)
+        runningTitle.font = LedgerAgentRowType.font(LedgerType.body)
         runningTitle.textColor = .label
         runningTitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        runningSeconds.font = LedgerAgentRowType.mono(11.5)
+        runningSeconds.font = LedgerAgentRowType.mono(LedgerType.note)
         runningSeconds.textColor = .secondaryLabel
         runningSeconds.setContentCompressionResistancePriority(.required, for: .horizontal)
-        runningStep.font = LedgerAgentRowType.mono(11.5)
+        runningStep.font = LedgerAgentRowType.mono(LedgerType.note)
         runningStep.textColor = .secondaryLabel
-        runningHint.font = LedgerAgentRowType.font(12.5)
+        runningHint.font = LedgerAgentRowType.font(LedgerType.note)
         runningHint.numberOfLines = 0
         // No spacer: a view without text in a row on its baseline has no
         // height of its own and pulls the text down.
@@ -368,7 +368,7 @@ final class LedgerAgentHintPair: UIView {
         slowLabel.text = String(localized: "模型这一步比较慢。网络不好时可以点停止，再发一次。")
         slowLabel.alpha = 0
         for label in [leave, slowLabel] {
-            label.font = LedgerAgentRowType.font(12.5)
+            label.font = LedgerAgentRowType.font(LedgerType.note)
             label.textColor = .secondaryLabel
             label.numberOfLines = 0
             label.translatesAutoresizingMaskIntoConstraints = false

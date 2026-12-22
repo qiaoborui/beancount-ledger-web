@@ -56,7 +56,7 @@ struct LedgerSidebar: View {
                 ForEach(groups) { group in
                     if let title = group.title {
                         Text(title)
-                            .balancedFont(size: 13, relativeTo: .footnote)
+                            .balancedFont(size: LedgerType.note, relativeTo: .footnote)
                             .foregroundStyle(BalancedPalette.meta)
                             .padding(.leading, 14)
                             .padding(.top, group.id == 0 ? 4 : Self.groupGap)
@@ -112,7 +112,7 @@ struct LedgerSidebar: View {
                     .foregroundStyle(selected ? BalancedPalette.ink : BalancedPalette.meta)
                     .frame(width: 26)
                 Text(destination.title)
-                    .balancedFont(size: 16, weight: selected ? .semibold : .regular)
+                    .balancedFont(size: LedgerType.body, weight: selected ? .semibold : .regular)
                     .foregroundStyle(selected ? BalancedPalette.ink : BalancedPalette.secondary)
                 Spacer(minLength: 0)
             }

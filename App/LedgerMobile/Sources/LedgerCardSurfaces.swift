@@ -1,36 +1,28 @@
 import SwiftUI
 
 // Card surfaces for settings-like pages (更多, Pilot 设置): rows are grouped on a
-// rounded `card` and set apart by space, never by a hairline. Each row leads
-// with an icon well so the column of icons carries the alignment a rule did.
+// rounded `sunken` card with hairlines between them, each led by its symbol.
 
-/// The card tones: white cards with a soft shadow on the light page (as the
-/// design has them), the raised dark tone at night. Icon wells and segment
-/// tracks sit one step darker than the card.
+/// The card tones: a sunken card with no shadow, in both appearances. Wells
+/// and segment tracks sit one step darker than the card.
 enum LedgerCardPalette {
-    static let surface = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0x15 / 255, green: 0x15 / 255, blue: 0x17 / 255, alpha: 1) : .white })
-    static let well = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0x23 / 255, green: 0x23 / 255, blue: 0x26 / 255, alpha: 1) : UIColor(red: 0xF0 / 255, green: 0xF0 / 255, blue: 0xF1 / 255, alpha: 1) })
+    static let surface = BalancedPalette.sunken
+    static let well = Color(uiColor: .ledgerThemed(.selected))
     static let pressed = well
 }
 
 extension View {
-    /// A card's ground: `LedgerCardPalette.surface` with a light-only shadow.
+    /// A card's ground: `LedgerCardPalette.surface`.
     func ledgerCardSurface(cornerRadius: CGFloat) -> some View {
         modifier(LedgerCardSurfaceModifier(cornerRadius: cornerRadius))
     }
 }
 
 private struct LedgerCardSurfaceModifier: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        content.background {
-            shape.fill(LedgerCardPalette.surface)
-                .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.04), radius: 1, y: 1)
-                .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.04), radius: 8, y: 4)
-        }
+        content.background(LedgerCardPalette.surface, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 }
 
@@ -41,13 +33,13 @@ struct LedgerCardLabel: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(text).balancedFont(size: 12.5, weight: .medium).tracking(0.375)
+            Text(text).balancedFont(size: LedgerType.note, weight: .regular)
             Spacer(minLength: 8)
-            if let trailing { Text(trailing).balancedFont(size: 12) }
+            if let trailing { Text(trailing).balancedFont(size: LedgerType.note) }
         }
         .foregroundStyle(BalancedPalette.meta)
-        .padding(.horizontal, 6)
-        .padding(.top, 20)
+        .padding(.horizontal, 16)
+        .padding(.top, 24)
         .padding(.bottom, 8)
         .accessibilityAddTraits(.isHeader)
     }
@@ -55,14 +47,16 @@ struct LedgerCardLabel: View {
 
 /// A rounded group of rows on the page.
 struct LedgerCard<Content: View>: View {
-    var padding: CGFloat = 6
+    var padding: CGFloat = 0
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(spacing: 2) { content }
+        VStack(spacing: 0) { content }
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .ledgerCardSurface(cornerRadius: 20)
+            .ledgerCardSurface(cornerRadius: LedgerRound.card)
+            // Each row draws the hairline over itself; the first one's is cut off here.
+            .clipShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
     }
 }
 
@@ -92,7 +86,7 @@ struct LedgerCardChevron: View {
     }
 }
 
-/// A row inside a `LedgerCard`: icon well, title, one line of detail, and
+/// A row inside a `LedgerCard`: symbol, title, one line of detail, and
 /// whatever ends the row (a value, a switch, a chevron).
 struct LedgerCardRow<Trailing: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -104,11 +98,17 @@ struct LedgerCardRow<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if let systemImage, !dynamicTypeSize.isAccessibilitySize { LedgerIconWell(systemImage: systemImage) }
+            if let systemImage, !dynamicTypeSize.isAccessibilitySize {
+                Image(systemName: systemImage)
+                    .font(.system(size: 19, weight: .regular))
+                    .foregroundStyle(BalancedPalette.ink)
+                    .frame(width: 26)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 if let detail {
-                    Text(detail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 }
             }
@@ -116,10 +116,13 @@ struct LedgerCardRow<Trailing: View>: View {
             trailing
         }
         .opacity(dimmed ? 0.45 : 1)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, LedgerSpace.card)
         .padding(.vertical, 10)
-        .frame(minHeight: 44)
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(minHeight: detail == nil ? 52 : 64)
+        .overlay(alignment: .top) {
+            BalancedPalette.rule.frame(height: 0.5).padding(.horizontal, LedgerSpace.card).offset(y: -0.5)
+        }
+        .contentShape(Rectangle())
     }
 }
 
@@ -132,7 +135,7 @@ extension LedgerCardRow where Trailing == LedgerCardChevron {
 
 /// A button style for rows and tiles: a soft fill while pressed, no rule.
 struct LedgerCardPressStyle: ButtonStyle {
-    var cornerRadius: CGFloat = 14
+    var cornerRadius: CGFloat = LedgerRound.inset
     var pressedFill: Color = LedgerCardPalette.pressed
 
     func makeBody(configuration: Configuration) -> some View {
@@ -151,7 +154,7 @@ struct LedgerStatusPill: View {
 
     var body: some View {
         Text(text)
-            .balancedFont(size: 12)
+            .balancedFont(size: LedgerType.note)
             .foregroundStyle(on ? BalancedPalette.income : BalancedPalette.secondary)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
@@ -176,13 +179,13 @@ struct LedgerCardSegments<Value: Hashable>: View {
                     withAnimation(.easeOut(duration: 0.15)) { selection = option }
                 } label: {
                     Text(title(option))
-                        .balancedFont(size: 13, weight: selected ? .semibold : .regular)
+                        .balancedFont(size: LedgerType.note, weight: selected ? .semibold : .regular)
                         .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.meta)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: 32)
                         .background(selected ? BalancedPalette.mark : .clear,
-                                    in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                    in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -191,66 +194,6 @@ struct LedgerCardSegments<Value: Hashable>: View {
             }
         }
         .padding(3)
-        .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-}
-
-/// A square entry in a two-column grid: icon well on top, title and detail
-/// below, an optional badge at the top right.
-struct LedgerCardTile<Badge: View>: View {
-    let systemImage: String
-    let title: String
-    var detail: String? = nil
-    var dark = false
-    @ViewBuilder var badge: Badge
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 16))
-                    .foregroundStyle(dark ? Color(white: 0.91) : BalancedPalette.ink)
-                    .frame(width: 34, height: 34)
-                    .background(dark ? Color(white: 0.14) : LedgerCardPalette.well,
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .accessibilityHidden(true)
-                Spacer(minLength: 4)
-                badge
-            }
-            Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).balancedFont(size: 15, weight: .semibold)
-                    .foregroundStyle(dark ? Color(white: 0.91) : BalancedPalette.ink)
-                if let detail {
-                    Text(detail).balancedFont(size: 12)
-                        .foregroundStyle(dark ? Color(white: 0.56) : BalancedPalette.meta)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-        .modifier(LedgerTileGround(dark: dark))
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-}
-
-extension LedgerCardTile where Badge == EmptyView {
-    init(systemImage: String, title: String, detail: String? = nil, dark: Bool = false) {
-        self.init(systemImage: systemImage, title: title, detail: detail, dark: dark) { EmptyView() }
-    }
-}
-
-/// A tile's ground: the card surface, or the terminal's near-black.
-private struct LedgerTileGround: ViewModifier {
-    let dark: Bool
-
-    func body(content: Content) -> some View {
-        if dark {
-            content.background(Color(white: 0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        } else {
-            content.ledgerCardSurface(cornerRadius: 20)
-        }
+        .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
     }
 }

@@ -2,21 +2,22 @@
 import SwiftUI
 import UIKit
 
-/// A capsule button as `BalancedButtonStyle` draws one: 15pt medium text,
+/// A capsule button as `BalancedButtonStyle` draws one: body medium text,
 /// at least 48pt tall, 18pt in from its ends; grey with ink text, or ink
 /// with page-coloured text for the main action.
 final class LedgerAgentCapsuleButton: UIButton {
-    enum Variant { case outline, primary }
+    /// `quiet` is text alone, for the way out beside a card's main action.
+    enum Variant { case outline, primary, quiet }
 
     init(_ title: String, variant: Variant, action: @escaping () -> Void) {
         super.init(frame: .zero)
         var configuration = UIButton.Configuration.filled()
         configuration.cornerStyle = .capsule
-        configuration.baseBackgroundColor = variant == .primary ? .ledgerThemed(.ink) : .ledgerThemed(.sunken)
-        configuration.baseForegroundColor = variant == .primary ? .ledgerThemed(.page) : .ledgerThemed(.ink)
+        configuration.baseBackgroundColor = variant == .primary ? .ledgerThemed(.fill) : variant == .quiet ? .clear : .ledgerThemed(.sunken)
+        configuration.baseForegroundColor = variant == .primary ? .ledgerThemed(.onFill) : variant == .quiet ? .ledgerThemed(.secondary) : .ledgerThemed(.ink)
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18)
         configuration.attributedTitle = AttributedString(title, attributes: AttributeContainer([
-            .font: LedgerAgentRowType.font(15, .medium),
+            .font: LedgerAgentRowType.font(LedgerType.body, .medium),
         ]))
         configuration.titleLineBreakMode = .byTruncatingTail
         // The press dims the button rather than darkening its fill.
@@ -49,6 +50,8 @@ struct LedgerAgentAnswerActionsContent: Equatable {
     var latest: Bool
     var text: String
     var regenerateEnabled: Bool
+    /// How long it took, at the row's far end.
+    var duration: String?
     /// Shared text carries the amounts the privacy mask hides.
     var shares: Bool
     var version: Int
@@ -78,6 +81,7 @@ final class LedgerAgentAnswerActionsView: UIView {
     private let copy = UIButton(type: .system)
     private let regenerate = UIButton(type: .system)
     private let share = UIButton(type: .system)
+    private let duration = UILabel()
     private let versions = LedgerAgentVersionSwitchView()
 
     override init(frame: CGRect) {
@@ -104,6 +108,9 @@ final class LedgerAgentAnswerActionsView: UIView {
         }
         versions.onStep = { [weak self] in self?.handlers?.step($0) }
         addSubview(versions)
+        duration.font = LedgerAgentTransactionLine.digits(LedgerAgentRowType.font(LedgerType.note))
+        duration.textColor = .secondaryLabel
+        addSubview(duration)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -154,6 +161,8 @@ final class LedgerAgentAnswerActionsView: UIView {
         copy.isHidden = content.text.isEmpty
         regenerate.isEnabled = content.regenerateEnabled
         share.isHidden = !(content.shares && !content.text.isEmpty)
+        duration.text = content.duration
+        duration.isHidden = content.duration == nil
         versions.isHidden = content.versions < 2
         versions.show(index: content.version, count: content.versions, enabled: content.versionsEnabled)
         let leaving = was?.latest == true && !content.latest
@@ -198,6 +207,11 @@ final class LedgerAgentAnswerActionsView: UIView {
         }
         let size = versions.fittingSize
         versions.frame = CGRect(x: bounds.width - size.width, y: mid - 16, width: size.width, height: 32)
+        let time = duration.intrinsicContentSize
+        let end = versions.isHidden ? bounds.width : versions.frame.minX - 12
+        // Gives way to the buttons when a large type size leaves no room.
+        duration.alpha = end - time.width >= x ? 1 : 0
+        duration.frame = CGRect(x: end - time.width, y: mid - time.height / 2, width: time.width, height: time.height)
     }
 }
 
@@ -239,7 +253,7 @@ final class LedgerAgentFailureRow: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         accessibilityIdentifier = "ledger-agent-error"
-        headline.font = LedgerAgentRowType.font(15, .medium)
+        headline.font = LedgerAgentRowType.font(LedgerType.body, .medium)
         headline.textColor = .ledgerThemed(.expense)
         headline.numberOfLines = 0
         buttons.axis = .horizontal
@@ -294,7 +308,7 @@ final class LedgerAgentFailureRow: UIView {
         stack.addArrangedSubview(top)
 
         detail.attributedText = NSAttributedString(string: content.detail, attributes: [
-            .font: LedgerAgentRowType.font(13.5), .foregroundColor: UIColor.secondaryLabel,
+            .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.secondaryLabel,
         ])
         stack.addArrangedSubview(detail)
 

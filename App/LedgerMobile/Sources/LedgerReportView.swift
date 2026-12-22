@@ -144,7 +144,7 @@ struct LedgerReportView: View {
                         }
                         if data.isTruncated {
                             Text("本期交易较多，最大几笔和记账情况只统计了前 10,000 笔。")
-                                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                     } else if errorMessage == nil {
                         ProgressView().tint(BalancedPalette.fill).frame(maxWidth: .infinity, minHeight: 160)
@@ -173,7 +173,7 @@ struct LedgerReportView: View {
                     .accessibilityIdentifier("report-kind-\(kind.rawValue)")
                 }
             }
-            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
 
             HStack {
                 Button { period = reportCalendar.shifted(currentPeriod, by: -1) } label: {
@@ -186,7 +186,7 @@ struct LedgerReportView: View {
                     if currentPeriod.kind == .custom { customPresented = true }
                 } label: {
                     Text(reportCalendar.label(currentPeriod))
-                        .balancedFont(size: 15, weight: .medium)
+                        .balancedFont(size: LedgerType.body, weight: .medium)
                         .foregroundStyle(BalancedPalette.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -397,7 +397,7 @@ private struct ReportPlaceholder: View {
     let text: String
     var body: some View {
         Text(text)
-            .balancedFont(size: 14)
+            .balancedFont(size: LedgerType.note)
             .foregroundStyle(BalancedPalette.meta)
             .frame(maxWidth: .infinity, minHeight: 120)
     }
@@ -413,10 +413,10 @@ private struct ReportChangeText: View {
             let arrow = ratio > 0 ? "↑" : ratio < 0 ? "↓" : "→"
             let good = lowerIsBetter ? ratio < 0 : ratio > 0
             Text(verbatim: "\(arrow)\(Int((abs(ratio) * 100).rounded()))%")
-                .balancedFont(size: 12, weight: .medium)
+                .balancedFont(size: LedgerType.note, weight: .medium)
                 .foregroundStyle(ratio == 0 ? BalancedPalette.meta : good ? BalancedPalette.income : BalancedPalette.expense)
         } else {
-            Text(verbatim: "—").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+            Text(verbatim: "—").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
         }
     }
 }
@@ -432,7 +432,7 @@ private struct ReportOverview: View {
             row(String(localized: "结余"), data.net, color: BalancedPalette.ink, change: data.netChange, lowerIsBetter: false,
                 prefix: data.net < 0 ? "−" : "")
             Text("对比 \(LedgerReportCalendar().label(data.previousPeriod))")
-                .balancedFont(size: 11.5)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.meta)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -441,10 +441,10 @@ private struct ReportOverview: View {
     private func row(_ title: String, _ value: Int, color: Color, change: Double?, lowerIsBetter: Bool,
                      prefix: String = "") -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             Spacer()
             BalancedKeyTotalText.value(minorUnits: value, currency: data.currency, prefix: prefix, color: color,
-                amountsVisible: session.amountsVisible, size: 17, currencyScale: 0.78)
+                amountsVisible: session.amountsVisible, size: LedgerType.body, currencyScale: 0.78)
             ReportChangeText(ratio: change, lowerIsBetter: lowerIsBetter).frame(minWidth: 48, alignment: .trailing)
         }
     }
@@ -468,18 +468,18 @@ private struct ReportCategories: View {
 
     var body: some View {
         if data.categories.isEmpty {
-            Text("本期没有支出").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+            Text("本期没有支出").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
         } else {
             VStack(spacing: 10) {
                 ForEach(data.categories) { slice in
                     VStack(spacing: 4) {
                         HStack {
-                            Text(slice.label).balancedFont(size: 13).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                            Text(slice.label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                             Spacer()
                             Text(verbatim: "\(Int((slice.share * 100).rounded()))%")
-                                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             BalancedKeyTotalText.value(minorUnits: slice.amount, currency: data.currency, color: BalancedPalette.ink,
-                                amountsVisible: session.amountsVisible, size: 13, currencyScale: 0.78)
+                                amountsVisible: session.amountsVisible, size: LedgerType.note, currencyScale: 0.78)
                         }
                         ReportShareBar(share: slice.share)
                     }
@@ -502,7 +502,7 @@ private struct ReportDailyChart: View {
                 x: .value("日期", calendar.day(bucket.start) ?? Date(), unit: unit),
                 y: .value("支出", Double(bucket.amount) / 100)
             )
-            .foregroundStyle(BalancedPalette.chartExpense)
+            .foregroundStyle(BalancedPalette.chartAccent)
         }
         .chartYAxis(session.amountsVisible ? .automatic : .hidden)
         .frame(height: 160)
@@ -517,19 +517,19 @@ private struct ReportLargest: View {
 
     var body: some View {
         if data.largest.isEmpty {
-            Text("本期没有\(data.currency)支出").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+            Text("本期没有\(data.currency)支出").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
         } else {
             VStack(spacing: 0) {
                 ForEach(data.largest) { item in
                     NavigationLink { TransactionDetailView(transaction: item.transaction) } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title).balancedFont(size: 14).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                                Text(item.date).balancedFont(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                                Text(item.title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                                Text(item.date).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             }
                             Spacer()
                             BalancedKeyTotalText.value(minorUnits: item.minorUnits, currency: data.currency,
-                                color: BalancedPalette.expense, amountsVisible: session.amountsVisible, size: 14, currencyScale: 0.78)
+                                color: BalancedPalette.expense, amountsVisible: session.amountsVisible, size: LedgerType.body, currencyScale: 0.78)
                             Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(BalancedPalette.edge)
                         }
@@ -552,11 +552,11 @@ private struct ReportCoverageView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("\(coverage.elapsedDays) 天里有 \(coverage.recordedDays) 天有记录，\(coverage.blankDays.count) 天空白")
-                .balancedFont(size: 14).foregroundStyle(BalancedPalette.ink)
+                .balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
             if !coverage.blankDays.isEmpty {
                 Text(coverage.blankDays.prefix(10).map { String($0.suffix(5)) }.joined(separator: "  ")
                      + (coverage.blankDays.count > 10 ? " …" : ""))
-                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 HStack(spacing: 10) {
                     Button("去补记", action: onRecord).buttonStyle(.balanced(.outline))
                         .accessibilityIdentifier("report-record")
@@ -739,18 +739,18 @@ struct LedgerReportReceiptCard: View {
                 .scaledToFit()
                 .frame(width: 36, height: 36)
                 .grayscale(1)
-            Text(receipt.title).font(mono(16, .bold))
-            Text(receipt.periodLabel).font(mono(12))
+            Text(receipt.title).font(mono(LedgerType.body, .bold))
+            Text(receipt.periodLabel).font(mono(LedgerType.note))
             ReceiptDashedRule()
             ForEach(Array(receipt.blocks.enumerated()), id: \.offset) { _, block in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(block.section.title).font(mono(12, .bold))
+                    Text(block.section.title).font(mono(LedgerType.note, .bold))
                     ForEach(Array(block.lines.enumerated()), id: \.offset) { _, line in
                         VStack(spacing: 3) {
                             HStack(alignment: .firstTextBaseline) {
-                                Text(line.label).font(mono(11.5)).lineLimit(1)
+                                Text(line.label).font(mono(LedgerType.note)).lineLimit(1)
                                 Spacer(minLength: 8)
-                                Text(line.value).font(mono(11.5, .semibold)).lineLimit(1)
+                                Text(line.value).font(mono(LedgerType.note, .semibold)).lineLimit(1)
                             }
                             if let bar = line.bar {
                                 ZStack(alignment: .leading) {
@@ -766,8 +766,8 @@ struct LedgerReportReceiptCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 ReceiptDashedRule()
             }
-            Text(receipt.footer).font(mono(10.5))
-            Text("* * * 谢谢惠顾 * * *").font(mono(10.5))
+            Text(receipt.footer).font(mono(LedgerType.tiny))
+            Text("* * * 谢谢惠顾 * * *").font(mono(LedgerType.tiny))
         }
         .foregroundStyle(Color.black)
         .padding(.horizontal, 18)

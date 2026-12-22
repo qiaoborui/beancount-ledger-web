@@ -138,7 +138,7 @@ struct AddCategoryView: View {
 
                         if isCustom {
                             TextField("输入自定义分类名称（例如：私教课）", text: $customName)
-                                .balancedFont(size: 15)
+                                .balancedFont(size: LedgerType.body)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .onChange(of: customName) { _, _ in
@@ -146,7 +146,7 @@ struct AddCategoryView: View {
                                 }
                                 .padding(.horizontal, 12)
                                 .frame(minHeight: 44)
-                                .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
                                 .padding(.horizontal, 4)
                                 .padding(.vertical, 4)
                                 .accessibilityIdentifier("category-add-name")
@@ -158,7 +158,7 @@ struct AddCategoryView: View {
                     LedgerCard(padding: 14) {
                         VStack(alignment: .leading, spacing: 10) {
                             Text(verbatim: openDirectivePreview)
-                                .balancedMono(size: 11.5)
+                                .balancedMono(size: LedgerType.note)
                                 .foregroundStyle(BalancedPalette.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityIdentifier("category-add-preview")
@@ -168,7 +168,7 @@ struct AddCategoryView: View {
                                     .foregroundStyle(isPathValid ? BalancedPalette.income : BalancedPalette.expense)
                                     .accessibilityHidden(true)
                                 Text(isPathValid ? "路径合规" : "路径无效")
-                                    .balancedFont(size: 12.5)
+                                    .balancedFont(size: LedgerType.note)
                                     .foregroundStyle(BalancedPalette.meta)
                             }
                         }
@@ -186,19 +186,19 @@ struct AddCategoryView: View {
                                         isCustomPathEdited = true
                                     }
                                 ))
-                                .balancedMono(size: 12.5)
+                                .balancedMono(size: LedgerType.note)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .padding(.horizontal, 12)
                                 .frame(minHeight: 44)
-                                .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
 
                                 HStack {
                                     Text("分类中文名 (alias):")
-                                        .balancedFont(size: 12)
+                                        .balancedFont(size: LedgerType.note)
                                         .foregroundStyle(BalancedPalette.meta)
                                     Text(effectiveName.isEmpty ? String(localized: "（空）") : effectiveName)
-                                        .balancedFont(size: 12, weight: .medium)
+                                        .balancedFont(size: LedgerType.note, weight: .medium)
                                         .foregroundStyle(BalancedPalette.ink)
                                 }
 
@@ -207,14 +207,14 @@ struct AddCategoryView: View {
                                         isCustomPathEdited = false
                                         manualCategoryPath = ""
                                     }
-                                    .balancedFont(size: 12.5)
+                                    .balancedFont(size: LedgerType.note)
                                     .foregroundStyle(BalancedPalette.ink)
                                     .frame(minHeight: 44)
                                 }
                             }
                             .padding(.top, 10)
                         }
-                        .balancedFont(size: 14)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.secondary)
                     }
                     .padding(.top, 14)

@@ -213,7 +213,7 @@ struct ReconciliationView: View {
             if let successMessage, !session.isLocal || localReadable {
                 Section {
                     Text(successMessage)
-                        .balancedFont(size: 13).foregroundStyle(BalancedPalette.income)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.income)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
@@ -221,7 +221,7 @@ struct ReconciliationView: View {
 
             if localReadable, let localError {
                 Section {
-                    Text("对账读取失败：\(localError)").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                    Text("对账读取失败：\(localError)").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     Button("重试") { Task { await loadLocalRows() } }.buttonStyle(.balanced(.quiet))
                 }
                 .listRowBackground(Color.clear)
@@ -244,9 +244,9 @@ struct ReconciliationView: View {
                         ForEach(group.rows) { row in reconciliationRow(row) }
                     } header: {
                         HStack {
-                            Text(group.title).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                            Text(group.title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             Spacer()
-                            Text("\(group.rows.count) 个").balancedFont(size: 12).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                            Text("\(group.rows.count) 个").balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                         }
                         .textCase(nil)
                     }
@@ -296,9 +296,9 @@ struct ReconciliationView: View {
 
     private func summaryRow(title: String, count: Int, color: Color) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).balancedFont(size: 14).foregroundStyle(BalancedPalette.secondary)
+            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
             Spacer()
-            Text("\(count) 个账户").balancedFont(size: 15, weight: .text).monospacedDigit().foregroundStyle(color)
+            Text("\(count) 个账户").balancedFont(size: LedgerType.body, weight: .text).monospacedDigit().foregroundStyle(color)
         }
         .padding(.vertical, 3)
     }
@@ -312,7 +312,7 @@ struct ReconciliationView: View {
                     LedgerFeedback.selection()
                     withLedgerAnimation(LedgerMotion.segment) { selectedStatus = filter }
                 } label: {
-                    BalancedMark(title: title, selected: selectedStatus == filter, size: 14)
+                    BalancedMark(title: title, selected: selectedStatus == filter, size: LedgerType.body)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("reconciliation-filter-\(filter.rawValue)")
@@ -320,7 +320,7 @@ struct ReconciliationView: View {
             }
             Spacer(minLength: 0)
         }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
     /// `.row--stack`: label + (date/diff · status tag) meta line, amount
@@ -353,18 +353,18 @@ struct ReconciliationView: View {
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(row.label).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                    Text(row.label).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                     HStack(spacing: 4) {
-                        Text(leadText).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                        Text("·").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                        Text(leadText).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                        Text("·").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         BalancedTag(text: tagText, kind: tagText == String(localized: "已核平") ? .ok : .pending)
                     }
                 }
                 Spacer(minLength: 8)
-                BalancedAmount(minorUnits: row.ledgerBalance, currency: cur, size: 15, color: amountColor, showsCurrency: true, currencyScale: 0.78)
+                BalancedAmount(minorUnits: row.ledgerBalance, currency: cur, size: LedgerType.body, color: amountColor, showsCurrency: true, currencyScale: 0.78)
             }
             .padding(.vertical, 11)
-            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
             .contentShape(Rectangle())
         }
         .navigationLinkIndicatorVisibility(.hidden)
@@ -534,7 +534,7 @@ struct ReconciliationFormBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(row.account)
-                .balancedMono(size: 11.5)
+                .balancedMono(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.meta)
                 .padding(.bottom, 14)
 
@@ -552,14 +552,14 @@ struct ReconciliationFormBody: View {
             .balancedBand()
 
             Text(noteText)
-                .balancedFont(size: 12.5)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.meta)
                 .lineSpacing(2)
                 .padding(.bottom, asOfHint == nil && asOfError == nil ? 18 : 8)
 
             if let asOfHint {
                 Text(asOfHint)
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .lineSpacing(2)
                     .padding(.bottom, 18)
@@ -570,10 +570,10 @@ struct ReconciliationFormBody: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("实际余额").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                Text("实际余额").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 TextField("输入实际金额", text: $actualAmount)
                     .keyboardType(.decimalPad)
-                    .balancedFont(size: 15)
+                    .balancedFont(size: LedgerType.body)
                     .foregroundStyle(BalancedPalette.ink)
             }
             .padding(.vertical, 8)
@@ -582,12 +582,12 @@ struct ReconciliationFormBody: View {
             .accessibilityIdentifier("reconciliation-actual-amount")
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("对账日期").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                Text("对账日期").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 Button {
                     showingDatePicker = true
                 } label: {
                     HStack {
-                        Text(balanceDate).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
+                        Text(balanceDate).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                         Spacer()
                         Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
                     }
@@ -614,7 +614,7 @@ struct ReconciliationFormBody: View {
                 BalancedSectionLabel(text: String(localized: "将写入"), aside: "main.bean")
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(previewLines, id: \.self) { line in
-                        Text(line).balancedMono(size: 11, weight: .regular).foregroundStyle(BalancedPalette.ink)
+                        Text(line).balancedMono(size: LedgerType.note, weight: .regular).foregroundStyle(BalancedPalette.ink)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -622,7 +622,7 @@ struct ReconciliationFormBody: View {
             }
 
             if let errorMessage {
-                Text(errorMessage).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.expense).padding(.top, 10)
+                Text(errorMessage).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense).padding(.top, 10)
             }
 
             HStack(spacing: 12) {
@@ -775,7 +775,7 @@ struct SingleAccountReconciliationSheet: View {
                     if readable, completedKey == readKey, let localRow {
                         ReconciliationFormBody(row: localRow, accountStatus: localRow.snapshotStatus, onReconcileSuccess: { _ in dismiss() }).id("\(localRow.account)-\(localRow.ledgerBalance)")
                     } else if readable, let readError {
-                        Text(readError).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta).padding(20)
+                        Text(readError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(20)
                         Button("重试") { reload += 1 }.buttonStyle(.balanced(.quiet)).padding(.horizontal, 20)
                     } else {
                         ProgressView("正在读取账户对账快照…").padding(20)

@@ -195,7 +195,7 @@ final class LedgerVoiceClockLabel: UILabel {
     init(recorder: LedgerAgentVoiceRecorder, color: UIColor) {
         self.recorder = recorder
         super.init(frame: .zero)
-        let size = LedgerTextSizeOverride.scaledValue(14, style: .body)
+        let size = LedgerTextSizeOverride.scaledValue(LedgerType.body, style: .body)
         font = .monospacedDigitSystemFont(ofSize: size, weight: .regular)
         textColor = color
         setContentHuggingPriority(.required, for: .horizontal)
@@ -334,7 +334,7 @@ final class LedgerVoicePillView: UIView {
         layer.shadowOpacity = 0.22
         layer.shadowRadius = 7
         layer.shadowOffset = CGSize(width: 0, height: 6)
-        let hint = LedgerAgentAccessory.label(String(localized: "松开插入"), size: 14, color: UIColor.white.withAlphaComponent(0.92))
+        let hint = LedgerAgentAccessory.label(String(localized: "松开插入"), size: LedgerType.body, color: UIColor.white.withAlphaComponent(0.92))
         NSLayoutConstraint.activate([
             strip.widthAnchor.constraint(equalToConstant: 96),
             strip.heightAnchor.constraint(equalToConstant: 20),
@@ -389,7 +389,7 @@ final class LedgerVoiceFieldHoldView: UIView {
         square.layer.cornerCurve = .continuous
         square.translatesAutoresizingMaskIntoConstraints = false
         stop.addSubview(square)
-        let hint = LedgerAgentAccessory.label(String(localized: "松开以停止"), size: 15, color: .secondaryLabel)
+        let hint = LedgerAgentAccessory.label(String(localized: "松开以停止"), size: LedgerType.body, color: .secondaryLabel)
         hint.setContentCompressionResistancePriority(.required, for: .horizontal)
         hint.setContentHuggingPriority(.required, for: .horizontal)
         let send = UIView()
@@ -496,7 +496,7 @@ final class LedgerAgentComposerNoticesView: UIView {
         for view in column.arrangedSubviews { view.removeFromSuperview() }
         if inputs.busy {
             column.addArrangedSubview(inset(LedgerAgentAccessory.label(
-                String(localized: "另一个对话正在回答，答完后才能在这里提问"), size: 12, color: .secondaryLabel, lines: 0)))
+                String(localized: "另一个对话正在回答，答完后才能在这里提问"), size: LedgerType.note, color: .secondaryLabel, lines: 0)))
         }
         if let number = inputs.editing { column.addArrangedSubview(editBanner(number)) }
         if !inputs.staged.isEmpty || inputs.attaching || inputs.attachError != nil {
@@ -506,7 +506,7 @@ final class LedgerAgentComposerNoticesView: UIView {
         if let notice = inputs.notice {
             let line = UIStackView(arrangedSubviews: [
                 LedgerAgentAccessory.icon("waveform", size: 12, color: .secondaryLabel),
-                LedgerAgentAccessory.label(notice, size: 12, color: .secondaryLabel, lines: 2),
+                LedgerAgentAccessory.label(notice, size: LedgerType.note, color: .secondaryLabel, lines: 2),
             ])
             line.spacing = 8
             line.alignment = .center
@@ -534,7 +534,7 @@ final class LedgerAgentComposerNoticesView: UIView {
     private func editBanner(_ number: Int) -> UIView {
         var configuration = UIButton.Configuration.plain()
         configuration.attributedTitle = AttributedString(String(localized: "取消"), attributes: AttributeContainer([
-            .font: LedgerAgentRowType.font(12), .foregroundColor: UIColor.label,
+            .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.label,
         ]))
         configuration.contentInsets = .zero
         configuration.background.backgroundColorTransformer = UIConfigurationColorTransformer { _ in .clear }
@@ -544,9 +544,9 @@ final class LedgerAgentComposerNoticesView: UIView {
         cancel.accessibilityIdentifier = "ledger-agent-edit-cancel"
         cancel.addAction(UIAction { [weak model] _ in model?.cancelEditing() }, for: .touchUpInside)
         cancel.heightAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
-        let dot = LedgerAgentAccessory.label("·", size: 12, color: .secondaryLabel)
+        let dot = LedgerAgentAccessory.label("·", size: LedgerType.note, color: .secondaryLabel)
         dot.isAccessibilityElement = false
-        let title = LedgerAgentAccessory.label(String(localized: "正在编辑第 \(number) 个问题"), size: 12, color: .secondaryLabel)
+        let title = LedgerAgentAccessory.label(String(localized: "正在编辑第 \(number) 个问题"), size: LedgerType.note, color: .secondaryLabel)
         let line = UIStackView(arrangedSubviews: [
             LedgerAgentAccessory.icon("pencil", size: 11, weight: .semibold, color: .secondaryLabel), title, dot, cancel,
         ])
@@ -584,7 +584,7 @@ final class LedgerAgentComposerNoticesView: UIView {
             let spinner = UIActivityIndicatorView(style: .medium)
             spinner.startAnimating()
             let line = UIStackView(arrangedSubviews: [
-                spinner, LedgerAgentAccessory.label(String(localized: "正在读取附件…"), size: 12.5, color: .secondaryLabel),
+                spinner, LedgerAgentAccessory.label(String(localized: "正在读取附件…"), size: LedgerType.note, color: .secondaryLabel),
             ])
             line.spacing = 6
             line.alignment = .center
@@ -597,7 +597,7 @@ final class LedgerAgentComposerNoticesView: UIView {
             let button = UIButton(type: .custom)
             let line = UIStackView(arrangedSubviews: [
                 LedgerAgentAccessory.icon("exclamationmark.circle", size: 12.5, color: .ledgerThemed(.expense)),
-                LedgerAgentAccessory.label(error, size: 12.5, color: .ledgerThemed(.expense), lines: 2),
+                LedgerAgentAccessory.label(error, size: LedgerType.note, color: .ledgerThemed(.expense), lines: 2),
             ])
             line.spacing = 8
             line.alignment = .center
@@ -623,7 +623,7 @@ final class LedgerAgentComposerNoticesView: UIView {
         let button = UIButton(type: .custom)
         let line = UIStackView(arrangedSubviews: [
             LedgerAgentAccessory.icon("mic.slash", size: 12.5, color: .ledgerThemed(.expense)),
-            LedgerAgentAccessory.label(failure.message, size: 12.5, color: .ledgerThemed(.expense), lines: 2),
+            LedgerAgentAccessory.label(failure.message, size: LedgerType.note, color: .ledgerThemed(.expense), lines: 2),
         ])
         line.spacing = 8
         line.alignment = .center
@@ -657,9 +657,9 @@ final class LedgerAgentAttachmentChipView: UIView {
         super.init(frame: .zero)
         backgroundColor = .ledgerThemed(.sunken)
         layer.cornerCurve = .continuous
-        let name = LedgerAgentAccessory.label(file.name, size: 13, color: .label)
+        let name = LedgerAgentAccessory.label(file.name, size: LedgerType.note, color: .label)
         name.lineBreakMode = .byTruncatingMiddle
-        let detail = LedgerAgentAccessory.label(file.detail, size: 11, color: .secondaryLabel)
+        let detail = LedgerAgentAccessory.label(file.detail, size: LedgerType.note, color: .secondaryLabel)
         let text = UIStackView(arrangedSubviews: [name, detail])
         text.axis = .vertical
         text.spacing = 1
@@ -714,6 +714,12 @@ final class LedgerAgentComposerSecondRowView: UIView {
     private let model: LedgerAgentChatModel
     private let quick: LedgerAgentQuickSwitchView
     private let voiceBar: LedgerVoiceBarView
+    private var quickTrailing: NSLayoutConstraint!
+
+    /// The dock's corner buttons at this row's end.
+    var trailingRoom: CGFloat = LedgerAgentComposerView.reserve {
+        didSet { quickTrailing.constant = -trailingRoom }
+    }
 
     init(model: LedgerAgentChatModel) {
         self.model = model
@@ -735,7 +741,8 @@ final class LedgerAgentComposerSecondRowView: UIView {
                 view.heightAnchor.constraint(greaterThanOrEqualToConstant: 40),
             ])
         }
-        quick.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -reserve).isActive = true
+        quickTrailing = quick.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -reserve)
+        quickTrailing.isActive = true
         voiceBar.trailingAnchor.constraint(equalTo: trailingAnchor).isActive = true
         apply()
     }
@@ -836,7 +843,7 @@ final class LedgerAgentQuickSwitchView: UIView {
     private func set(_ button: UIButton, _ title: String, color: UIColor) {
         guard var configuration = button.configuration else { return }
         let text = AttributedString(title, attributes: AttributeContainer([
-            .font: LedgerAgentRowType.font(13), .foregroundColor: color,
+            .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: color,
         ]))
         guard configuration.attributedTitle != text else { return }
         configuration.attributedTitle = text
@@ -913,7 +920,7 @@ final class LedgerAgentContextMeterView: UIControl, UIPopoverPresentationControl
             shape.lineCap = .round
             ringView.layer.addSublayer(shape)
         }
-        label.font = LedgerAgentRowType.mono(11)
+        label.font = LedgerAgentRowType.mono(LedgerType.note)
         let row = UIStackView(arrangedSubviews: [ringView, label])
         row.spacing = 4
         row.alignment = .center
@@ -976,7 +983,7 @@ final class LedgerAgentContextMeterView: UIControl, UIPopoverPresentationControl
         let detail = UIViewController()
         let text = LedgerAgentAccessory.label(
             String(localized: "上下文已用 \(percent)% · \(usage.contextTokens.formatted()) / \(usage.contextWindow.formatted()) tokens"),
-            size: 13, color: .label, lines: 0)
+            size: LedgerType.note, color: .label, lines: 0)
         text.translatesAutoresizingMaskIntoConstraints = false
         detail.view.addSubview(text)
         NSLayoutConstraint.activate([

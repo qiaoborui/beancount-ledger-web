@@ -360,11 +360,12 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
     private var keyboardUp: Bool { view.keyboardLayoutGuide.layoutFrame.height > 1 }
 
     /// The greeting and the starters in the room between the bar and the
-    /// composer. At rest the two are centred together a little above the
-    /// middle. With the keyboard up the greeting is centred alone in the room
-    /// left, or stays where it rested if that is higher, so it only ever rises;
-    /// the starters, faded, follow under it. Placed here, in the layout pass of
-    /// the keyboard's animation, so the move is the keyboard's own.
+    /// composer. On a phone the greeting stands under the bar and the starters
+    /// over the composer, where a thumb reaches them. In a regular width,
+    /// where that would leave a page of nothing between them, the two stand
+    /// together a little above the middle, and the greeting rises alone when
+    /// the keyboard comes up. Placed here, in the layout pass of the
+    /// keyboard's animation, so the move is the keyboard's own.
     private func layoutEmptyState() {
         guard emptyShown else { return }
         let roomTop = bar.frame.maxY
@@ -379,7 +380,6 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         }
         let headHeight = height(of: greetingHost)
         let showsStarters = !startersHost.isHidden
-        let startersHeight = showsStarters ? height(of: startersHost) + Self.spacing : 0
         let up = keyboardUp
         let room = roomBottom - roomTop
         // The room at rest: the tallest it has been since the page's insets
@@ -394,15 +394,34 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         }
         if !up, room > restRoom { restRoom = room }
         let rest = restRoom > 0 ? restRoom : room
-        let restY = roomTop + Self.restTop + (rest - Self.restTop - Self.restFoot - headHeight - startersHeight) / 2
-        var y = restY
-        if up { y = min(restY, roomTop + room / 2 - headHeight / 2) }
-        // Never under the bar.
-        y = max(y, roomTop + Self.upMargin)
-        let x = pageInsets.left + 20 + extra
-        greetingHost.frame = CGRect(x: x, y: y, width: width, height: headHeight)
-        if showsStarters {
-            startersHost.frame = CGRect(x: x, y: y + headHeight + Self.spacing, width: width, height: startersHeight - Self.spacing)
+        let x = pageInsets.left + LedgerSpace.page + extra
+        if environment.horizontalSizeClass == .regular {
+            let startersHeight = showsStarters
+                ? startersHost.fit(width: width, room: rest - headHeight - Self.restTop) + Self.spacing : 0
+            let restY = roomTop + Self.restTop + (rest - Self.restTop - Self.restFoot - headHeight - startersHeight) / 2
+            var y = restY
+            if up { y = min(restY, roomTop + room / 2 - headHeight / 2) }
+            // Never under the bar.
+            y = max(y, roomTop + Self.upMargin)
+            greetingHost.frame = CGRect(x: x, y: y, width: width, height: headHeight)
+            if showsStarters {
+                startersHost.frame = CGRect(x: x, y: y + headHeight + Self.spacing, width: width,
+                                            height: startersHeight - Self.spacing)
+            }
+        } else {
+            // The questions stand over the composer, and the greeting a little
+            // above the middle of what they leave.
+            var free = rest
+            if showsStarters {
+                let foot = roomTop + rest - Self.upMargin
+                let startersHeight = startersHost.fit(
+                    width: width, room: foot - roomTop - Self.upMargin - headHeight - Self.spacing)
+                startersHost.frame = CGRect(x: x, y: foot - startersHeight, width: width, height: startersHeight)
+                free = rest - Self.upMargin - startersHeight
+            }
+            if up { free = min(free, room) }
+            let y = max(roomTop + (free - headHeight) * 0.44, roomTop + Self.upMargin)
+            greetingHost.frame = CGRect(x: x, y: y, width: width, height: headHeight)
         }
         if up != lastKeyboardUp {
             lastKeyboardUp = up
@@ -410,12 +429,12 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         }
     }
 
-    private static let spacing: CGFloat = 8
+    private static let spacing: CGFloat = 24
     /// Clear of the bar and of the composer at rest; the larger foot lifts the
     /// pair above the middle.
     private static let restTop: CGFloat = 28
     private static let restFoot: CGFloat = 132
-    /// Clear of the bar while the keyboard is up.
+    /// Clear of the bar and the composer.
     private static let upMargin: CGFloat = 8
 
     /// The starters leave quickly, ahead of the greeting rising into their
@@ -494,11 +513,11 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         icon.contentMode = .center
         let title = UILabel()
         title.text = String(localized: "松开以添加附件")
-        title.font = .systemFont(ofSize: 17, weight: .semibold)
+        title.font = .systemFont(ofSize: LedgerType.body, weight: .semibold)
         title.textColor = .label
         let detail = UILabel()
         detail.text = String(localized: "PDF、CSV、Excel 或图片，可以一次拖入多个")
-        detail.font = .systemFont(ofSize: 13)
+        detail.font = .systemFont(ofSize: LedgerType.note)
         detail.textColor = .secondaryLabel
         detail.numberOfLines = 0
         detail.textAlignment = .center
@@ -759,9 +778,11 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         let title = settings.isReady ? (model.conversationIsFresh ? String(localized: "新对话")
                                         : model.sessions.title(of: conversation)) : nil
         let toolbar = usesWindowToolbar
+        // The greeting is a fresh page's title; a window's toolbar still
+        // needs a name.
         bar.apply(.init(showsBack: !isRoot && onBack != nil, showsHistory: settings.isReady,
                         regular: regular, showsSidebar: sidebar?.hidden == true,
-                        title: title, showsNew: !model.conversationIsFresh, showsClose: onClose != nil,
+                        title: model.conversationIsFresh ? nil : title, showsNew: !model.conversationIsFresh, showsClose: onClose != nil,
                         hidesRow: toolbar))
         updateWindowToolbar(toolbar, title: title)
 

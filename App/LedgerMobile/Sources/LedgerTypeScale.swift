@@ -1,0 +1,35 @@
+import CoreGraphics
+
+/// The app's one type scale: five sizes.
+/// Weights are regular, medium and semibold. Page text takes its size from
+/// here, never from a number of its own (SwiftLint's `type_scale` rule).
+///
+/// - `hero` (medium): the one figure a page is about.
+/// - `title` (semibold): a tab's own title, a greeting; medium for a figure.
+/// - `body`: semibold for a section's, card's or pushed page's title, medium
+///   for a row's title, an amount or a button, regular for everything read.
+/// - `note` (regular, quiet): subtitles, dates, group labels, explanations.
+/// - `tiny` (regular): chart axes and badges only.
+enum LedgerType {
+    static let hero: CGFloat = 28
+    static let title: CGFloat = 18
+    static let body: CGFloat = 14
+    static let note: CGFloat = 11
+    static let tiny: CGFloat = 10
+}
+
+/// The app's spacing steps.
+enum LedgerSpace {
+    /// A title and its subtitle.
+    static let tight: CGFloat = 4
+    /// Controls of one group, neighbouring cards.
+    static let small: CGFloat = 8
+    /// A symbol and its text, a section's title and its content.
+    static let medium: CGFloat = 12
+    /// Inside a card, between paragraphs.
+    static let card: CGFloat = 16
+    /// A page's side margins.
+    static let page: CGFloat = 20
+    /// Between two sections.
+    static let section: CGFloat = 32
+}

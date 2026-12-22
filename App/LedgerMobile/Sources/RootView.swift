@@ -364,7 +364,7 @@ struct ServerConfigurationView: View {
                         LedgerBrandMark(size: 52)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("你的个人账本").font(.title2.weight(.semibold))
-                            Text("连接服务器，随时查看与整理收支。").font(.subheadline).foregroundStyle(.secondary)
+                            Text("连接服务器，随时查看与整理收支。").font(.body).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 12)
@@ -425,11 +425,11 @@ private struct LoginView: View {
                         .foregroundStyle(BalancedPalette.meta)
                         .padding(.bottom, 20)
                     Text(ledgerTitle)
-                        .balancedFont(size: 19, weight: .medium)
+                        .balancedFont(size: LedgerType.title, weight: .medium)
                         .foregroundStyle(BalancedPalette.ink)
                         .padding(.bottom, 6)
                     Text(authenticated ? "验证身份后即可继续查看。账本内容在此之前不会出现在屏幕上。" : "使用账本密码或已启用的解锁方式登录。")
-                        .balancedFont(size: 13.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 260)
@@ -438,7 +438,7 @@ private struct LoginView: View {
 
                 if session.isAuthenticationBusy {
                     ProgressView("正在安全恢复账本")
-                        .balancedFont(size: 13)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .padding(.bottom, 12)
                 }
@@ -467,9 +467,9 @@ private struct LoginView: View {
                     if !session.isLocal {
                         if showingPasswordField || !(session.canUseBiometricUnlock || session.passkeyAvailable) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("账本密码").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                                Text("账本密码").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 SecureField("输入密码", text: $session.password)
-                                    .balancedFont(size: 15)
+                                    .balancedFont(size: LedgerType.body)
                                     .textContentType(.password)
                                     .submitLabel(.go)
                                     .focused($passwordFocused)

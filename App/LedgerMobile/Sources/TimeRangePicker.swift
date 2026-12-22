@@ -12,7 +12,7 @@ struct LedgerTimeRangeButton: View {
                 Image(systemName: "calendar")
                     .font(.system(size: 13, weight: .semibold))
                 Text(session.selectedRange.toolbarTitle())
-                    .font(.system(.subheadline, design: .monospaced, weight: .semibold))
+                    .font(.system(.body, weight: .medium).monospacedDigit())
                     .lineLimit(1)
             }
             .frame(minHeight: 44)
@@ -226,14 +226,14 @@ private struct LedgerTimeRangeSheet: View {
             stepButton(delta: -1, systemImage: "chevron.left", label: String(localized: "上一周期"))
             VStack(spacing: 3) {
                 Text(heroTitle)
-                    .balancedFont(size: 26, weight: .semibold, relativeTo: .title)
+                    .balancedFont(size: LedgerType.title, weight: .semibold, relativeTo: .title)
                     .foregroundStyle(BalancedPalette.ink)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .accessibilityIdentifier("time-range-title")
                 Text(heroMeta)
-                    .balancedFont(size: 12.5, relativeTo: .caption)
+                    .balancedFont(size: LedgerType.note, relativeTo: .caption)
                     .foregroundStyle(BalancedPalette.meta)
                     .monospacedDigit()
                     .lineLimit(1)
@@ -295,7 +295,7 @@ private struct LedgerTimeRangeSheet: View {
                 let selected = item == mode
                 Button { select(item) } label: {
                     Text(item.title)
-                        .balancedFont(size: 14, weight: selected ? .medium : .regular)
+                        .balancedFont(size: LedgerType.body, weight: selected ? .medium : .regular)
                         .foregroundStyle(selected ? BalancedPalette.ink : BalancedPalette.meta)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
@@ -308,7 +308,7 @@ private struct LedgerTimeRangeSheet: View {
                 .accessibilityIdentifier("time-range-mode-\(item.rawValue)")
             }
         }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         .padding(.horizontal, 20)
     }
 
@@ -348,12 +348,12 @@ private struct LedgerTimeRangeSheet: View {
                                     Circle().frame(width: 4, height: 4).opacity(0.7)
                                 }
                             }
-                            .balancedFont(size: 14, weight: selected ? .medium : .regular)
+                            .balancedFont(size: LedgerType.body, weight: selected ? .medium : .regular)
                             .monospacedDigit()
                             .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.meta)
                             .padding(.horizontal, 10)
                             .frame(minHeight: 32)
-                            .background(selected ? BalancedPalette.mark : .clear, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                            .background(selected ? BalancedPalette.mark : .clear, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
@@ -392,7 +392,7 @@ private struct LedgerTimeRangeSheet: View {
                     Spacer()
                     Text("全年 \(figure(stats.total))").monospacedDigit()
                 }
-                .balancedFont(size: 12.5, relativeTo: .caption)
+                .balancedFont(size: LedgerType.note, relativeTo: .caption)
                 .foregroundStyle(BalancedPalette.meta)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
@@ -413,20 +413,20 @@ private struct LedgerTimeRangeSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(LedgerDateLabel.month(number: month))
-                        .balancedFont(size: 15, weight: future ? .regular : .medium)
+                        .balancedFont(size: LedgerType.body, weight: future ? .regular : .medium)
                         .foregroundStyle(future ? BalancedPalette.meta : ink)
                     Spacer(minLength: 0)
                     if isCurrent {
-                        Text("本月").balancedFont(size: 10.5, relativeTo: .caption2)
+                        Text("本月").balancedFont(size: LedgerType.tiny, relativeTo: .caption2)
                             .foregroundStyle(ink.opacity(0.7))
                     }
                 }
                 Spacer(minLength: 4)
                 if !future, stats != nil {
                     Text(figure(amount, compact: true))
-                        .balancedFont(size: 12, relativeTo: .caption)
+                        .balancedFont(size: LedgerType.note, relativeTo: .caption)
                         .monospacedDigit()
-                        .foregroundStyle(selected ? BalancedPalette.page.opacity(0.7) : BalancedPalette.meta)
+                        .foregroundStyle(selected ? BalancedPalette.onMark.opacity(0.7) : BalancedPalette.meta)
                         .lineLimit(1)
                     ratioBar(Double(amount) / Double(peak), selected: selected)
                         .padding(.top, 5)
@@ -436,12 +436,12 @@ private struct LedgerTimeRangeSheet: View {
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
                     .fill(selected ? BalancedPalette.mark : future ? .clear : BalancedPalette.sunken)
             }
             .overlay {
                 if future {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
                         .strokeBorder(BalancedPalette.ruleStrong, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
             }
@@ -464,8 +464,8 @@ private struct LedgerTimeRangeSheet: View {
     private func ratioBar(_ ratio: Double, selected: Bool) -> some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(selected ? BalancedPalette.page.opacity(0.2) : BalancedPalette.rule)
-                Capsule().fill(selected ? BalancedPalette.page.opacity(0.85) : BalancedPalette.expense.opacity(0.55))
+                Capsule().fill(selected ? BalancedPalette.onMark.opacity(0.2) : BalancedPalette.rule)
+                Capsule().fill(selected ? BalancedPalette.onMark.opacity(0.85) : BalancedPalette.edge)
                     .frame(width: proxy.size.width * min(1, max(0, ratio)))
             }
         }
@@ -547,14 +547,14 @@ private struct LedgerTimeRangeSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(title)
-                            .balancedFont(size: 15.5, weight: selected ? .semibold : .text)
+                            .balancedFont(size: LedgerType.body, weight: selected ? .semibold : .text)
                             .foregroundStyle(disabled ? BalancedPalette.meta : BalancedPalette.ink)
                         if let badge {
-                            Text(badge).balancedFont(size: 12, relativeTo: .caption).foregroundStyle(BalancedPalette.meta)
+                            Text(badge).balancedFont(size: LedgerType.note, relativeTo: .caption).foregroundStyle(BalancedPalette.meta)
                         }
                     }
                     if let subtitle {
-                        Text(subtitle).balancedFont(size: 12.5, relativeTo: .caption)
+                        Text(subtitle).balancedFont(size: LedgerType.note, relativeTo: .caption)
                             .foregroundStyle(BalancedPalette.meta).monospacedDigit()
                     }
                     if amount != nil {
@@ -564,7 +564,7 @@ private struct LedgerTimeRangeSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let amount {
                     Text(figure(amount, compact: true))
-                        .balancedFont(size: 15)
+                        .balancedFont(size: LedgerType.body)
                         .monospacedDigit()
                         .foregroundStyle(BalancedPalette.ink)
                 }
@@ -572,7 +572,7 @@ private struct LedgerTimeRangeSheet: View {
             .padding(.vertical, 10)
             .frame(minHeight: 60)
             .contentShape(Rectangle())
-            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -598,13 +598,13 @@ private struct LedgerTimeRangeSheet: View {
                             session.setDraftRange(range)
                         } label: {
                             Text(shortcut.title)
-                                .balancedFont(size: 13)
+                                .balancedFont(size: LedgerType.note)
                                 .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.secondary)
                                 .padding(.horizontal, 11)
                                 .frame(minHeight: 32)
-                                .background(selected ? BalancedPalette.mark : .clear, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                                .background(selected ? BalancedPalette.mark : .clear, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
                                 .overlay {
-                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
                                         .strokeBorder(selected ? BalancedPalette.ink : BalancedPalette.edge, lineWidth: 1)
                                 }
                                 .frame(minHeight: 44)
@@ -622,7 +622,7 @@ private struct LedgerTimeRangeSheet: View {
 
             HStack(alignment: .bottom, spacing: 10) {
                 endField(title: String(localized: "开始"), value: draft.start, active: false)
-                Text(verbatim: "→").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta).padding(.bottom, 9)
+                Text(verbatim: "→").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.bottom, 9)
                 endField(title: String(localized: "结束"), value: pendingStart == nil ? draft.end : nil, active: pendingStart != nil)
             }
             .padding(.horizontal, 20)
@@ -633,12 +633,12 @@ private struct LedgerTimeRangeSheet: View {
                     Image(systemName: "info.circle").font(.system(size: 13))
                     Text("只想看这一天？直接按“查看”，开始和结束都是这一天。")
                 }
-                .balancedFont(size: 12.5, relativeTo: .caption)
+                .balancedFont(size: LedgerType.note, relativeTo: .caption)
                 .foregroundStyle(BalancedPalette.secondary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
             }
@@ -661,13 +661,13 @@ private struct LedgerTimeRangeSheet: View {
 
     private func endField(title: String, value: String?, active: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).balancedFont(size: 11.5, relativeTo: .caption2).foregroundStyle(BalancedPalette.meta)
+            Text(title).balancedFont(size: LedgerType.note, relativeTo: .caption2).foregroundStyle(BalancedPalette.meta)
             Group {
                 if let value {
-                    Text(verbatim: value).font(.system(size: 17, weight: .medium, design: .monospaced))
+                    Text(verbatim: value).font(.system(size: LedgerType.body, weight: .medium).monospacedDigit())
                         .foregroundStyle(BalancedPalette.ink)
                 } else {
-                    Text("点选日期").balancedFont(size: 15).foregroundStyle(BalancedPalette.meta)
+                    Text("点选日期").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.meta)
                 }
             }
             .lineLimit(1)
@@ -687,14 +687,14 @@ private struct LedgerTimeRangeSheet: View {
         HStack(spacing: 0) {
             ForEach(Self.mondayFirst, id: \.self) { weekday in
                 Text(LedgerDateLabel.weekday(number: weekday).replacingOccurrences(of: "周", with: ""))
-                    .balancedFont(size: 11.5, relativeTo: .caption2)
+                    .balancedFont(size: LedgerType.note, relativeTo: .caption2)
                     .foregroundStyle(BalancedPalette.meta)
                     .frame(maxWidth: .infinity)
             }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 4)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         .accessibilityHidden(true)
     }
 
@@ -722,7 +722,7 @@ private struct LedgerTimeRangeSheet: View {
             + (0..<days).map { calendar.date(byAdding: .day, value: $0, to: first) }
         return VStack(alignment: .leading, spacing: 6) {
             Text(LedgerDateLabel.yearMonth(first))
-                .balancedFont(size: 14, weight: .semibold)
+                .balancedFont(size: LedgerType.body, weight: .semibold)
                 .foregroundStyle(BalancedPalette.ink)
                 .padding(.horizontal, 4)
                 .padding(.top, 14)
@@ -756,17 +756,17 @@ private struct LedgerTimeRangeSheet: View {
                 }
                 .padding(.vertical, 1)
                 Text(verbatim: String(calendar.component(.day, from: date)))
-                    .balancedFont(size: 15, weight: isStart || isEnd ? .semibold : .regular)
+                    .balancedFont(size: LedgerType.body, weight: isStart || isEnd ? .semibold : .regular)
                     .monospacedDigit()
                     .foregroundStyle(isStart || isEnd ? BalancedPalette.onMark : BalancedPalette.ink)
                     .frame(width: 38, height: 38)
                     .background {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
                             .fill(isStart || isEnd ? BalancedPalette.mark : .clear)
                     }
                     .overlay {
                         if isToday && !(isStart || isEnd) {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(BalancedPalette.edge, lineWidth: 1)
+                            RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).strokeBorder(BalancedPalette.edge, lineWidth: 1)
                         }
                     }
                 if hasExpense && !(isStart || isEnd) {
@@ -813,7 +813,7 @@ private struct LedgerTimeRangeSheet: View {
                     Spacer()
                     Text("\(dayCount) 天").monospacedDigit()
                 }
-                .balancedFont(size: 12.5, relativeTo: .caption)
+                .balancedFont(size: LedgerType.note, relativeTo: .caption)
                 .foregroundStyle(BalancedPalette.meta)
             }
             Button {
@@ -821,12 +821,12 @@ private struct LedgerTimeRangeSheet: View {
                 Task { await session.applyDraftRange() }
             } label: {
                 Text("查看 \(applyTitle)")
-                    .balancedFont(size: 16, weight: .medium)
+                    .balancedFont(size: LedgerType.body, weight: .medium)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .foregroundStyle(BalancedPalette.onFill)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(BalancedPalette.fill, in: Capsule())
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -836,7 +836,7 @@ private struct LedgerTimeRangeSheet: View {
         .padding(.top, 10)
         .padding(.bottom, 8)
         .background(BalancedPalette.page)
-        .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
     private var applyTitle: String {

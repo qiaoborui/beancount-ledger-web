@@ -54,22 +54,22 @@ struct LocalLedgerStorageView: View {
                 .listRowSeparator(.hidden)
             } footer: {
                 Text("查询、统计、校验和保存都在本机执行。存储提供方负责版本交换，离线时仍可继续使用账本。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .listRowBackground(BalancedPalette.page)
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             }
             if let error {
-                Section { Text(error).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.expense).textSelection(.enabled) }
+                Section { Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense).textSelection(.enabled) }
             }
             if error == nil, let message = status?.message {
-                Section { Text(message).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary).textSelection(.enabled) }
+                Section { Text(message).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).textSelection(.enabled) }
             }
             if let paths = status?.conflictPaths, !paths.isEmpty {
                 Section {
                     ForEach(paths, id: \.self) { path in
-                        Text(path).balancedMono(size: 12.5).foregroundStyle(BalancedPalette.ink)
+                        Text(path).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                             .frame(minHeight: 44, alignment: .leading)
-                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                             .textSelection(.enabled)
                             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                             .listRowBackground(Color.clear)
@@ -117,7 +117,7 @@ struct LocalLedgerStorageView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
                 footer: {
                     Text(iCloudFooter)
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
@@ -125,9 +125,9 @@ struct LocalLedgerStorageView: View {
             if session.localFolderConfiguration == nil, !usesDiskFolder {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("仓库地址").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        Text("仓库地址").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         TextField("https://git.example.com/owner/ledger.git", text: $repositoryURL)
-                            .balancedMono(size: 15)
+                            .balancedMono(size: LedgerType.body)
                             .foregroundStyle(BalancedPalette.ink)
                             .padding(.bottom, 10)
                             .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
@@ -138,9 +138,9 @@ struct LocalLedgerStorageView: View {
                     .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 10, trailing: 20))
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("分支").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        Text("分支").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         TextField("分支", text: $branch)
-                            .balancedMono(size: 15)
+                            .balancedMono(size: LedgerType.body)
                             .foregroundStyle(BalancedPalette.ink)
                             .padding(.bottom, 10)
                             .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
@@ -150,9 +150,9 @@ struct LocalLedgerStorageView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 10, trailing: 20))
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Git 用户名（可选）").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        Text("Git 用户名（可选）").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         TextField("Git 用户名（可选）", text: $username)
-                            .balancedFont(size: 15)
+                            .balancedFont(size: LedgerType.body)
                             .foregroundStyle(BalancedPalette.ink)
                             .padding(.bottom, 10)
                             .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
@@ -161,9 +161,9 @@ struct LocalLedgerStorageView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 10, trailing: 20))
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("访问令牌").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        Text("访问令牌").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         SecureField("访问令牌（留空保留已有凭据）", text: $token)
-                            .balancedMono(size: 15)
+                            .balancedMono(size: LedgerType.body)
                             .foregroundStyle(BalancedPalette.ink)
                             .padding(.bottom, 10)
                             .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
@@ -180,7 +180,7 @@ struct LocalLedgerStorageView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
                 footer: {
                     Text("填写 HTTPS 仓库地址。令牌仅存于此设备的钥匙串。保存后将按自动同步设置交换本地与远端变更，请确认仓库和分支。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
@@ -190,7 +190,7 @@ struct LocalLedgerStorageView: View {
                     Toggle("自动同步", isOn: Binding(get: { session.localAutomaticSyncEnabled }, set: { enabled in
                         Task { await session.setLocalAutomaticSyncEnabled(enabled); await reloadStatus() }
                     }))
-                    .balancedFont(size: 15)
+                    .balancedFont(size: LedgerType.body)
                     .accessibilityIdentifier("local-git-auto-sync")
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     Button("立即同步") {
@@ -207,7 +207,7 @@ struct LocalLedgerStorageView: View {
                     }
                 } footer: {
                     Text("保存后自动同步，联网及回到前台时自动重试。后台同步由 iOS 调度；设备首次解锁后可在锁屏时运行。冲突或凭据失效时暂停，账本仍保存在本机。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
@@ -417,34 +417,34 @@ struct GitLedgerSetupView: View {
         NavigationStack {
             List {
                 Section {
-                    TextField("名称", text: $name).balancedFont(size: 15)
+                    TextField("名称", text: $name).balancedFont(size: LedgerType.body)
                     TextField("入口文件", text: $entrypoint)
-                        .balancedMono(size: 13.5)
+                        .balancedMono(size: LedgerType.note)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 } header: { TerminalSectionLabel(text: String(localized: "账本")).listRowBackground(BalancedPalette.page).listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
                 Section {
                     TextField("HTTPS 仓库地址", text: $repositoryURL)
-                        .balancedMono(size: 13)
+                        .balancedMono(size: LedgerType.note)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityIdentifier("local-git-clone-url")
                     TextField("分支", text: $branch)
-                        .balancedMono(size: 13)
+                        .balancedMono(size: LedgerType.note)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField("Git 用户名（可选）", text: $username)
-                        .balancedFont(size: 14)
+                        .balancedFont(size: LedgerType.body)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("访问令牌（私有仓库）", text: $token)
-                        .balancedMono(size: 13)
+                        .balancedMono(size: LedgerType.note)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 } header: { TerminalSectionLabel(text: String(localized: "Git 仓库")).listRowBackground(BalancedPalette.page).listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
                 Section {
                     Text("下载工作区并在此设备上校验。之后所有账本功能都使用本地文件；本次添加只读取远端仓库。")
-                        .balancedFont(size: 12.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                 }
                 if let error = session.errorMessage {
-                    Section { Text(error).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.expense) }
+                    Section { Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense) }
                 }
                 if session.isLocalOperationBusy { Section { ProgressView("正在下载并校验工作区") } }
             }
@@ -485,12 +485,12 @@ private struct StorageKeyRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label).balancedFont(size: 14).foregroundStyle(BalancedPalette.secondary)
+            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
             Spacer()
             if mono {
-                Text(value).balancedMono(size: 12).foregroundStyle(color)
+                Text(value).balancedMono(size: LedgerType.note).foregroundStyle(color)
             } else {
-                Text(value).balancedFont(size: 15, weight: .text).foregroundStyle(color)
+                Text(value).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(color)
             }
         }
         .padding(.vertical, 3)

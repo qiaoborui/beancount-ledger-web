@@ -11,12 +11,9 @@ import UIKit
 
 enum LedgerUIPalette {
     /// `LedgerCardPalette.surface`.
-    static let surface = UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0x15 / 255, green: 0x15 / 255, blue: 0x17 / 255, alpha: 1) : .white }
+    static let surface = UIColor.ledgerThemed(.sunken)
     /// `LedgerCardPalette.well`, and the pressed fill.
-    static let well = UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0x23 / 255, green: 0x23 / 255, blue: 0x26 / 255, alpha: 1)
-        : UIColor(red: 0xF0 / 255, green: 0xF0 / 255, blue: 0xF1 / 255, alpha: 1) }
+    static let well = UIColor.ledgerThemed(.selected)
 }
 
 @MainActor
@@ -122,7 +119,7 @@ enum LedgerUI {
     /// The line under a card's control that says what the choice means
     /// (`agentSettingsNote`).
     static func note(_ text: String, color: UIColor = .ledgerThemed(.meta)) -> UILabel {
-        label(text, font: font(12), color: color)
+        label(text, font: font(LedgerType.note), color: color)
     }
 
     static func notePadded(_ label: UILabel) -> UIView {
@@ -132,47 +129,20 @@ enum LedgerUI {
 
 // MARK: - Surfaces
 
-/// A card's ground (`ledgerCardSurface`): white on the light page with a soft
-/// two-layer shadow, the raised dark tone without one at night.
+/// A card's ground (`ledgerCardSurface`): the sunken fill, no shadow.
 @MainActor
 class LedgerAgentCardSurface: UIView {
-    private let near = CALayer()
     let radius: CGFloat
 
-    init(radius: CGFloat = 20) {
+    init(radius: CGFloat = LedgerRound.card) {
         self.radius = radius
         super.init(frame: .zero)
         backgroundColor = LedgerUIPalette.surface
         layer.cornerRadius = radius
         layer.cornerCurve = .continuous
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowRadius = 4
-        layer.shadowOffset = CGSize(width: 0, height: 4)
-        near.shadowColor = UIColor.black.cgColor
-        near.shadowRadius = 0.5
-        near.shadowOffset = CGSize(width: 0, height: 1)
-        near.cornerRadius = radius
-        near.cornerCurve = .continuous
-        layer.insertSublayer(near, at: 0)
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LedgerAgentCardSurface, _) in view.paint() }
-        paint()
     }
 
     required init?(coder: NSCoder) { nil }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        near.frame = bounds
-        near.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: radius).cgPath
-        layer.shadowPath = near.shadowPath
-    }
-
-    private func paint() {
-        let light = traitCollection.userInterfaceStyle != .dark
-        layer.shadowOpacity = light ? 0.04 : 0
-        near.shadowOpacity = light ? 0.04 : 0
-        near.backgroundColor = LedgerUIPalette.surface.resolvedColor(with: traitCollection).cgColor
-    }
 }
 
 /// `LedgerCard`: rows two points apart on a card, inset by `padding`.
@@ -180,7 +150,7 @@ class LedgerAgentCardSurface: UIView {
 final class LedgerUICard: LedgerAgentCardSurface {
     let rows = UIStackView()
 
-    init(padding: CGFloat = 6, radius: CGFloat = 20, _ views: [UIView] = []) {
+    init(padding: CGFloat = 6, radius: CGFloat = LedgerRound.card, _ views: [UIView] = []) {
         super.init(radius: radius)
         rows.axis = .vertical
         rows.spacing = 2
@@ -305,7 +275,7 @@ final class LedgerUIStatusPill: UIView {
     required init?(coder: NSCoder) { nil }
 
     func set(_ text: String, on: Bool) {
-        LedgerUI.set(label, text, font: LedgerUI.font(12), color: on ? .ledgerThemed(.income) : .ledgerThemed(.secondary))
+        LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: on ? .ledgerThemed(.income) : .ledgerThemed(.secondary))
         backgroundColor = on ? UIColor.ledgerThemed(.income).withAlphaComponent(0.14) : LedgerUIPalette.well
         accessibilityLabel = text
     }
@@ -333,7 +303,7 @@ final class LedgerUICardLabel: UIView {
             row.topAnchor.constraint(equalTo: topAnchor, constant: 20),
             row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
         ])
-        LedgerUI.set(title, text, font: LedgerUI.font(12.5, .medium), color: .ledgerThemed(.meta), tracking: 0.375)
+        LedgerUI.set(title, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         title.accessibilityTraits = .header
         setTrailing(trailing)
     }
@@ -342,11 +312,11 @@ final class LedgerUICardLabel: UIView {
 
     func setTrailing(_ text: String?) {
         trailing.isHidden = text == nil
-        LedgerUI.set(trailing, text ?? "", font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+        LedgerUI.set(trailing, text ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
     }
 }
 
-/// `BalancedSectionLabel`: 12.5pt, at the foot of a 28pt line, with an aside
+/// `BalancedSectionLabel`: note size, at the foot of a 28pt line, with an aside
 /// at the trailing end.
 @MainActor
 final class LedgerUISectionLabel: UIView {
@@ -354,7 +324,7 @@ final class LedgerUISectionLabel: UIView {
 
     init(_ text: String, aside: String? = nil) {
         super.init(frame: .zero)
-        let title = LedgerUI.label(text, font: LedgerUI.font(12.5, .medium), color: .ledgerThemed(.meta), tracking: 0.375)
+        let title = LedgerUI.label(text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         title.accessibilityTraits = .header
         let row = LedgerUI.stack([title, LedgerUI.spacer(), self.aside], axis: .horizontal, spacing: 10, alignment: .firstBaseline)
         row.translatesAutoresizingMaskIntoConstraints = false
@@ -373,7 +343,7 @@ final class LedgerUISectionLabel: UIView {
 
     func setAside(_ text: String?) {
         aside.isHidden = text == nil
-        LedgerUI.set(aside, text ?? "", font: LedgerUI.font(12.5), color: .ledgerThemed(.meta))
+        LedgerUI.set(aside, text ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
     }
 }
 
@@ -485,9 +455,9 @@ final class LedgerUICardRow: UIView {
     }
 
     func set(title: String, detail: String?) {
-        LedgerUI.set(self.title, title, font: LedgerUI.font(15, .medium), color: .ledgerThemed(.ink))
+        LedgerUI.set(self.title, title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink))
         self.detail.isHidden = detail == nil
-        LedgerUI.set(self.detail, detail ?? "", font: LedgerUI.font(12), color: .ledgerThemed(.meta))
+        LedgerUI.set(self.detail, detail ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         if press.isAccessibilityElement { press.accessibilityLabel = [title, detail].compactMap { $0 }.joined(separator: "，") }
     }
 
@@ -571,7 +541,7 @@ final class LedgerUISegments<Value: Hashable>: UIView {
                 let selected = option == selection
                 button.backgroundColor = selected ? .ledgerThemed(.ink) : .clear
                 button.setAttributedTitle(NSAttributedString(string: self.title(option), attributes: [
-                    .font: LedgerUI.font(13, selected ? .semibold : .regular),
+                    .font: LedgerUI.font(LedgerType.note, selected ? .semibold : .regular),
                     .foregroundColor: selected ? UIColor.ledgerThemed(.page) : .ledgerThemed(.meta),
                 ]), for: .normal)
                 button.accessibilityTraits = selected ? [.button, .selected] : .button
@@ -603,8 +573,8 @@ final class LedgerUICardTile: LedgerUIPressable {
         let iconWell = LedgerUIWell(color: LedgerUIPalette.well, radius: 10)
         icon.translatesAutoresizingMaskIntoConstraints = false
         iconWell.addSubview(icon)
-        let titleLabel = LedgerUI.label(title, font: LedgerUI.font(15, .semibold), color: .ledgerThemed(.ink))
-        let detailLabel = LedgerUI.label(detail ?? "", font: LedgerUI.font(12), color: .ledgerThemed(.meta), lines: 2)
+        let titleLabel = LedgerUI.label(title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(.ink))
+        let detailLabel = LedgerUI.label(detail ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lines: 2)
         detailLabel.isHidden = detail == nil
         let top = LedgerUI.stack([iconWell, LedgerUI.spacer(), badge], axis: .horizontal, spacing: 4, alignment: .top)
         let text = LedgerUI.stack([titleLabel, detailLabel], spacing: 3)

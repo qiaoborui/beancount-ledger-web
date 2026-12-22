@@ -251,10 +251,10 @@ struct LedgerSetupView: View {
                     .padding(.bottom, -6)
                     .accessibilityHidden(true)
                 Text("你好，我是 Pilot")
-                    .font(BalancedReading.font(.regular, size: 28, relativeTo: .title))
+                    .font(BalancedReading.font(.regular, size: LedgerType.hero, relativeTo: .title))
                     .foregroundStyle(BalancedPalette.secondary)
                 Text("先帮你把账本准备好。你现在是哪种情况？")
-                    .balancedFont(size: 15).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.meta)
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
@@ -284,7 +284,7 @@ struct LedgerSetupView: View {
             .accessibilityIdentifier("local-ledger-open-sample")
 
             Text("账本只存放在这台设备上。确认之前，不会创建或写入任何文件。")
-                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .multilineTextAlignment(.center)
                 .padding(.top, 18)
                 .padding(.horizontal, 16)
@@ -330,9 +330,9 @@ struct LedgerSetupView: View {
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(prominent ? BalancedPalette.page.opacity(0.14) : BalancedPalette.page))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).balancedFont(size: 16, weight: .medium)
+                    Text(title).balancedFont(size: LedgerType.body, weight: .medium)
                         .foregroundStyle(prominent ? BalancedPalette.onFill : BalancedPalette.ink)
-                    Text(detail).balancedFont(size: 12.5)
+                    Text(detail).balancedFont(size: LedgerType.note)
                         .foregroundStyle(prominent ? BalancedPalette.page.opacity(0.7) : BalancedPalette.meta)
                         .multilineTextAlignment(.leading)
                 }
@@ -342,8 +342,8 @@ struct LedgerSetupView: View {
             }
             .padding(16)
             .background(prominent ? BalancedPalette.fill : BalancedPalette.sunken,
-                        in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(busy)
@@ -379,7 +379,7 @@ struct LedgerSetupView: View {
     private func userBubble(_ text: String) -> some View {
         HStack {
             Spacer(minLength: 48)
-            Text(text).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
+            Text(text).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                 .lineSpacing(4)
                 .textSelection(.enabled)
                 .padding(.horizontal, 15)
@@ -398,11 +398,11 @@ struct LedgerSetupView: View {
 
     private func cardHeader(_ title: String, lock: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+            Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
             Spacer(minLength: 8)
             if let lock {
                 Label(lock, systemImage: "lock.fill").labelStyle(.titleAndIcon)
-                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.income)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.income)
             }
         }
         .padding(.horizontal, 4)
@@ -410,7 +410,7 @@ struct LedgerSetupView: View {
 
     private func fieldRow<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
         HStack(spacing: 10) {
-            Text(label).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .frame(width: 64, alignment: .leading)
             field()
         }
@@ -426,7 +426,7 @@ struct LedgerSetupView: View {
             VStack(spacing: 0) {
                 fieldRow(String(localized: "地址")) {
                     TextField("https://github.com/你/账本", text: $gitURL)
-                        .balancedMono(size: 13)
+                        .balancedMono(size: LedgerType.note)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityIdentifier("local-git-clone-url")
@@ -434,13 +434,13 @@ struct LedgerSetupView: View {
                 Divider().overlay(BalancedPalette.rule)
                 fieldRow(String(localized: "分支")) {
                     TextField("main", text: $gitBranch)
-                        .balancedMono(size: 13)
+                        .balancedMono(size: LedgerType.note)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
                 Divider().overlay(BalancedPalette.rule)
                 fieldRow(String(localized: "令牌")) {
                     SecureField(String(localized: "私有仓库需要"), text: $gitToken)
-                        .balancedMono(size: 13)
+                        .balancedMono(size: LedgerType.note)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityIdentifier("ledger-setup-git-token")
                 }
@@ -448,13 +448,13 @@ struct LedgerSetupView: View {
                     Divider().overlay(BalancedPalette.rule)
                     fieldRow(String(localized: "用户名")) {
                         TextField(String(localized: "可选"), text: $gitUser)
-                            .balancedFont(size: 14)
+                            .balancedFont(size: LedgerType.body)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
                     Divider().overlay(BalancedPalette.rule)
                     fieldRow(String(localized: "入口文件")) {
                         TextField("main.bean", text: $gitEntrypoint)
-                            .balancedMono(size: 13)
+                            .balancedMono(size: LedgerType.note)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
                 }
@@ -471,13 +471,13 @@ struct LedgerSetupView: View {
                         .foregroundStyle(BalancedPalette.ink)
                 }
             }
-            .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             .padding(.horizontal, 4)
 
             if session.isLocalOperationBusy {
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small)
-                    Text("正在下载仓库并在本机校验…").balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary)
+                    Text("正在下载仓库并在本机校验…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                 }
                 .padding(.horizontal, 14)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -485,10 +485,10 @@ struct LedgerSetupView: View {
                 .accessibilityIdentifier("ledger-setup-git-progress")
             } else if let gitFailure {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("没有连上").balancedFont(size: 14, weight: .medium).foregroundStyle(BalancedPalette.expense)
-                    Text(gitFailure).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.secondary)
+                    Text("没有连上").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.expense)
+                    Text(gitFailure).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                         .textSelection(.enabled)
-                    Text(gitHint(for: gitFailure)).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    Text(gitHint(for: gitFailure)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
                 .padding(.horizontal, 4)
                 .accessibilityIdentifier("ledger-setup-git-error")
@@ -581,8 +581,8 @@ struct LedgerSetupView: View {
                 Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(BalancedPalette.secondary)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
-                    Text(detail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
@@ -590,10 +590,10 @@ struct LedgerSetupView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .frame(minHeight: 52)
-            .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 0.5))
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .frame(minHeight: 48)
+            .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 0.5))
+            .contentShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(busy)
@@ -609,7 +609,7 @@ struct LedgerSetupView: View {
             Text(LedgerBuiltinModel.isAvailable
                  ? String(localized: "试用额度已用完，或你选的是自己的 API Key。买断或订阅后可以继续用 Pilot 开账，也可以用表单向导，不收费。")
                  : String(localized: "Pilot 需要买断或订阅。你也可以用表单向导开账，不收费。"))
-                .balancedFont(size: 12)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.meta)
                 .padding(.horizontal, 4)
             Button("查看购买方案") { unlockPresented = true }
@@ -659,7 +659,7 @@ struct LedgerSetupView: View {
                 Divider().overlay(BalancedPalette.rule)
                 fieldRow("API Key") {
                     SecureField(String(localized: "粘贴你的 Key"), text: $modelKey)
-                        .balancedMono(size: 13)
+                        .balancedMono(size: LedgerType.note)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.done)
                         .onSubmit(saveModelKey)
@@ -668,7 +668,7 @@ struct LedgerSetupView: View {
             }
             .ledgerInsetWell()
             Text(modelFailure ?? String(localized: "对话只发给你选的服务。Key 不会出现在对话里，也不随账本同步。"))
-                .balancedFont(size: 12)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(modelFailure == nil ? BalancedPalette.meta : BalancedPalette.expense)
                 .padding(.horizontal, 4)
             Button("保存并继续", action: saveModelKey)
@@ -687,7 +687,7 @@ struct LedgerSetupView: View {
 
     private func menuLabel(_ text: String) -> some View {
         HStack(spacing: 4) {
-            Text(verbatim: text).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+            Text(verbatim: text).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
             Spacer(minLength: 4)
             Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .medium))
                 .foregroundStyle(BalancedPalette.meta)
@@ -759,7 +759,7 @@ struct LedgerSetupView: View {
             HStack(spacing: 10) {
                 LedgerThinkingDots()
                 Text(conversation.status ?? String(localized: "正在思考"))
-                    .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
                     .contentTransition(.opacity)
                     .animation(.easeOut(duration: 0.2), value: conversation.status)
             }
@@ -772,9 +772,9 @@ struct LedgerSetupView: View {
 
     private func failure(_ error: LedgerAgentError) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(error.headline).balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.expense)
+            Text(error.headline).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.expense)
             if let detail = error.detail {
-                Text(detail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.secondary).lineLimit(4)
+                Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).lineLimit(4)
             }
             HStack(spacing: 10) {
                 if case .locked = error {
@@ -810,7 +810,7 @@ struct LedgerSetupView: View {
     private var createCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             cardHeader(plan.title)
-            Text(planSummary).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary).padding(.horizontal, 4)
+            Text(planSummary).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).padding(.horizontal, 4)
             HStack(spacing: 8) {
                 Button("查看结构") { planPresented = true }
                     .buttonStyle(.balanced())
@@ -844,7 +844,7 @@ struct LedgerSetupView: View {
             HStack(spacing: 4) {
                 ForEach(state.coverage.items) { item in
                     Text(item.label)
-                        .balancedFont(size: 12)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(item.isDone ? BalancedPalette.ink : BalancedPalette.meta)
                         .lineLimit(1)
                         .contentTransition(.numericText())
@@ -908,7 +908,7 @@ struct LedgerSetupView: View {
                 Group {
                     if planIsEmpty {
                         Text("还没有内容。回答问题后，账户和分类会出现在这里。")
-                            .balancedFont(size: 14.5).foregroundStyle(BalancedPalette.secondary).lineSpacing(3)
+                            .balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary).lineSpacing(3)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .ledgerCard(padding: 16)
                     } else {
@@ -946,27 +946,27 @@ struct LedgerSetupView: View {
     private var planBand: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(plan.title).balancedFont(size: 17, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Text(plan.title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 Spacer()
                 Text(conversation.state.canCreate ? String(localized: "方案已就绪") : String(localized: "整理中"))
-                    .balancedFont(size: 12).foregroundStyle(conversation.state.canCreate ? BalancedPalette.income : BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(conversation.state.canCreate ? BalancedPalette.income : BalancedPalette.meta)
             }
             Text(plan.startDate.isEmpty ? String(localized: "\(plan.currency) · 期初为创建当天") : String(localized: "\(plan.currency) · 期初 \(plan.startDate)"))
-                .balancedMono(size: 12).foregroundStyle(BalancedPalette.meta)
+                .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             ForEach(plan.accountGroups, id: \.kind) { group in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(LedgerOnboardingDraft.kindTitle(group.kind))
-                        .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .padding(.horizontal, 4)
                     VStack(spacing: 0) {
                         ForEach(Array(group.accounts.enumerated()), id: \.element.id) { index, account in
                             if index > 0 { Divider().overlay(BalancedPalette.rule) }
                             HStack(alignment: .firstTextBaseline) {
-                                Text(account.name).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
+                                Text(account.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                                 Spacer(minLength: 12)
                                 if !account.openingBalance.isEmpty {
                                     Text(balanceText(account))
-                                        .balancedMono(size: 13)
+                                        .balancedMono(size: LedgerType.note)
                                         .foregroundStyle(account.isLiability ? BalancedPalette.expense : BalancedPalette.ink)
                                 }
                             }
@@ -1002,8 +1002,8 @@ struct LedgerSetupView: View {
 
     private func settingRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(label).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta).frame(width: 40, alignment: .leading)
-            Text(value).balancedFont(size: 14).foregroundStyle(BalancedPalette.ink).lineLimit(2)
+            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).frame(width: 40, alignment: .leading)
+            Text(value).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(2)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14)
@@ -1014,7 +1014,7 @@ struct LedgerSetupView: View {
     /// so what is created is what was seen.
     private var planFiles: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("会写入的文件").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
+            Text("会写入的文件").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
             VStack(spacing: 0) {
                 let files = plan.files(today: LedgerOnboardingConversation.localDay())
                 ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
@@ -1022,15 +1022,15 @@ struct LedgerSetupView: View {
                     DisclosureGroup {
                         ScrollView(.horizontal, showsIndicators: false) {
                             Text(file.content)
-                                .balancedMono(size: 11.5).foregroundStyle(BalancedPalette.secondary)
+                                .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                                 .textSelection(.enabled)
                                 .fixedSize()
                                 .padding(10)
                         }
-                        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
                         .padding(.bottom, 8)
                     } label: {
-                        Text(file.path).balancedMono(size: 13).foregroundStyle(BalancedPalette.ink)
+                        Text(file.path).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                     }
                     .tint(BalancedPalette.meta)
                     .padding(.horizontal, 14)
@@ -1053,10 +1053,10 @@ struct LedgerSetupView: View {
     private func categories(_ title: String, _ items: [LedgerOnboardingDraft.Category]) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
+                Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
                 LedgerSetupFlow(spacing: 6) {
                     ForEach(items) { item in
-                        Text(item.name).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.ink)
+                        Text(item.name).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                             .padding(.horizontal, 11)
                             .frame(minHeight: 30)
                             .background(Capsule().fill(BalancedPalette.page))

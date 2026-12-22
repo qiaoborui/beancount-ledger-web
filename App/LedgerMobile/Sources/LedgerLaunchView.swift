@@ -248,7 +248,7 @@ struct LedgerLaunchBrand: View {
             .overlay(alignment: .top) {
                 VStack(spacing: 10) {
                     Text("BeanPilot")
-                        .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                        .font(.system(size: LedgerType.title, weight: .semibold, design: .monospaced))
                         .foregroundStyle(BalancedPalette.ink)
                         .opacity(title)
                         .offset(y: 8 * (1 - title))

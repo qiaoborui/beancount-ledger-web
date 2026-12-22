@@ -128,7 +128,7 @@ struct GlobalSearchView: View {
                 }
                 if let errorMessage {
                     Section {
-                        Text(errorMessage).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                        Text(errorMessage).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         Button("重新加载") { Task { await load(forceRefresh: true) } }.buttonStyle(.balanced(.quiet))
                     }
                     .listRowBackground(Color.clear)
@@ -136,7 +136,7 @@ struct GlobalSearchView: View {
                 }
                 if let documentError {
                     Section {
-                        Text(documentError).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                        Text(documentError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         Button("重新加载文件") { Task { await load() } }.buttonStyle(.balanced(.quiet))
                     }
                     .listRowBackground(Color.clear)
@@ -151,7 +151,7 @@ struct GlobalSearchView: View {
                                     session.recordGlobalSearch(recent)
                                 } label: {
                                     HStack {
-                                        Text(recent).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                        Text(recent).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
                                         Spacer()
                                         Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
                                     }
@@ -159,14 +159,14 @@ struct GlobalSearchView: View {
                                 }
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
-                                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                             }
                         } header: {
                             HStack {
-                                Text("最近搜索").balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.meta)
+                                Text("最近搜索").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
                                 Spacer()
                                 Button("清除") { session.clearRecentGlobalSearches() }
-                                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.secondary)
+                                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                             }
                             .textCase(nil)
                         }
@@ -202,7 +202,7 @@ struct GlobalSearchView: View {
                             ForEach(results.destinations) { destination in
                                 NavigationLink { LedgerDestinationView(destination: destination).toolbar(.visible, for: .navigationBar).onAppear(perform: recordResultOpen) } label: {
                                     Label(destination.title, systemImage: destination.systemImage)
-                                        .balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                        .balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
                                 }
                             }
                         } header: { searchSectionHeader(String(localized: "功能")) }
@@ -214,20 +214,20 @@ struct GlobalSearchView: View {
                                 NavigationLink { AccountDetailView(account: account.account, currency: detailCurrency(for: account)).toolbar(.visible, for: .navigationBar).onAppear(perform: recordResultOpen) } label: {
                                     if columns {
                                         HStack(alignment: .firstTextBaseline, spacing: GlobalSearchColumns.spacing) {
-                                            Text(account.label).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                            Text(account.label).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
                                                 .lineLimit(1)
                                                 .frame(width: GlobalSearchColumns.name, alignment: .leading)
-                                            Text(account.account).balancedMono(size: 12).foregroundStyle(BalancedPalette.meta)
+                                            Text(account.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                                 .lineLimit(1).truncationMode(.middle)
                                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                            Text(account.currency).balancedMono(size: 12).foregroundStyle(BalancedPalette.meta)
+                                            Text(account.currency).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                                 .frame(width: GlobalSearchColumns.amount, alignment: .trailing)
                                         }
                                         .frame(minHeight: 36)
                                     } else {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(account.label).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                            Text(account.account).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                                            Text(account.label).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                            Text(account.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                         }
                                     }
                                 }
@@ -252,7 +252,7 @@ struct GlobalSearchView: View {
                                         .toolbar(.visible, for: .navigationBar)
                                     }
                                 } label: {
-                                    Label(tag, systemImage: "number").balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                    Label(tag, systemImage: "number").balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
                                 }
                                 .accessibilityIdentifier("global-search-tag-" + tag)
                                 .disabled(session.isLocal && localSearching)
@@ -276,7 +276,7 @@ struct GlobalSearchView: View {
                                         .buttonStyle(.balanced(.quiet))
                                         .disabled(localPageIndex == 0 || localSearching)
                                     Spacer()
-                                    Text("第 \(localPageIndex + 1) 页").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                                    Text("第 \(localPageIndex + 1) 页").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                     Spacer()
                                     Button("下一页") { localPageIndex += 1 }
                                         .buttonStyle(.balanced(.quiet))
@@ -296,7 +296,7 @@ struct GlobalSearchView: View {
                                         LabeledContent(String(localized: "文件"), value: document.name ?? String(localized: "账单归档"))
                                         LabeledContent(String(localized: "渠道"), value: document.provider ?? String(localized: "其他"))
                                         LabeledContent("覆盖日期", value: LedgerImportHistory.coverageText(document))
-                                        if let path = document.path { Text(path).font(.caption).textSelection(.enabled) }
+                                        if let path = document.path { Text(path).font(.footnote).textSelection(.enabled) }
                                         NavigationLink("查看导入记录") { ImportHistoryView() }
                                     }.navigationTitle("导入文件")
                                         .onAppear(perform: recordResultOpen)
@@ -304,24 +304,24 @@ struct GlobalSearchView: View {
                                 } label: {
                                     if columns {
                                         HStack(alignment: .firstTextBaseline, spacing: GlobalSearchColumns.spacing) {
-                                            Text(document.name ?? String(localized: "账单归档")).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                            Text(document.name ?? String(localized: "账单归档")).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
                                                 .lineLimit(1)
                                                 .frame(width: GlobalSearchColumns.name, alignment: .leading)
-                                            Text(document.provider ?? String(localized: "其他")).balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary)
+                                            Text(document.provider ?? String(localized: "其他")).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                                                 .lineLimit(1)
                                                 .frame(width: GlobalSearchColumns.category, alignment: .leading)
-                                            Text(document.path ?? "").balancedMono(size: 12).foregroundStyle(BalancedPalette.meta)
+                                            Text(document.path ?? "").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                                 .lineLimit(1).truncationMode(.middle)
                                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                            Text(LedgerImportHistory.coverageText(document)).balancedFont(size: 12.5).monospacedDigit()
+                                            Text(LedgerImportHistory.coverageText(document)).balancedFont(size: LedgerType.note).monospacedDigit()
                                                 .foregroundStyle(BalancedPalette.meta).lineLimit(1)
                                                 .fixedSize()
                                         }
                                         .frame(minHeight: 36)
                                     } else {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(document.name ?? String(localized: "账单归档")).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                            Text(document.path ?? "").balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                                            Text(document.name ?? String(localized: "账单归档")).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                            Text(document.path ?? "").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
                                         }
                                     }
                                 }
@@ -579,13 +579,13 @@ struct GlobalSearchView: View {
     /// not a control.
     private func searchHintRow(label: String, value: String, valueMono: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label).balancedFont(size: 14).foregroundStyle(BalancedPalette.secondary)
+            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
             Spacer()
             Group {
                 if valueMono {
-                    Text(value).balancedMono(size: 12)
+                    Text(value).balancedMono(size: LedgerType.note)
                 } else {
-                    Text(value).balancedFont(size: 14)
+                    Text(value).balancedFont(size: LedgerType.body)
                 }
             }
             .foregroundStyle(BalancedPalette.ink)
@@ -672,12 +672,12 @@ struct GlobalSearchView: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 34)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(BalancedPalette.sunken))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 0.5))
+        .background(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).fill(BalancedPalette.sunken))
+        .overlay(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 0.5))
     }
 
     private func filterChip(_ title: String, remove: @escaping () -> Void) -> some View {
-        Button(action: remove) { Label(title, systemImage: "xmark.circle.fill").font(.subheadline) }
+        Button(action: remove) { Label(title, systemImage: "xmark.circle.fill").font(.body) }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .accessibilityLabel("移除筛选：\(title)")
@@ -752,7 +752,7 @@ private struct LocalSearchTagTransactionsView: View {
                     HStack {
                         Button("上一页") { pageIndex -= 1 }.disabled(pageIndex == 0 || loading)
                         Spacer()
-                        Text("第 \(pageIndex + 1) 页").font(.caption).foregroundStyle(.secondary)
+                        Text("第 \(pageIndex + 1) 页").font(.footnote).foregroundStyle(.secondary)
                         Spacer()
                         Button("下一页") { pageIndex += 1 }.disabled(window.continuation == nil || loading)
                     }
@@ -823,17 +823,17 @@ private struct GlobalSearchTransactionRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Text(ledeDate)
-                .balancedFont(size: 12)
+                .balancedFont(size: LedgerType.note)
                 .monospacedDigit()
                 .foregroundStyle(BalancedPalette.meta)
                 .padding(.top, 2)
                 .frame(width: 34, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
-                Text(presentation.title).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                Text(presentation.title).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                 HStack(spacing: 6) {
-                    Text(visual.categoryLabel).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    Text(visual.categoryLabel).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     ForEach(transaction.tags ?? [], id: \.self) { tag in
-                        Text("#" + tag).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                        Text("#" + tag).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     }
                 }
             }
@@ -841,14 +841,14 @@ private struct GlobalSearchTransactionRow: View {
             BalancedAmount(
                 minorUnits: presentation.minorUnits,
                 currency: presentation.currency,
-                size: 15,
-                color: presentation.kind == .income ? BalancedPalette.income : presentation.kind == .expense ? BalancedPalette.expense : BalancedPalette.ink,
+                size: LedgerType.body,
+                color: presentation.kind == .income ? BalancedPalette.income : presentation.kind == .expense ? BalancedPalette.ink : BalancedPalette.ink,
                 showsCurrency: true,
                 currencyScale: 0.78
             )
         }
         .padding(.vertical, 11)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         .contentShape(Rectangle())
     }
 }
@@ -877,12 +877,12 @@ private struct GlobalSearchColumnsHeader: View {
             title("金额").frame(width: GlobalSearchColumns.amount, alignment: .trailing)
         }
         .padding(.vertical, 2)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         .accessibilityHidden(true)
     }
 
     private func title(_ key: LocalizedStringKey) -> some View {
-        Text(key).balancedFont(size: 12, weight: .medium).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+        Text(key).balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta).lineLimit(1)
     }
 }
 
@@ -909,26 +909,26 @@ private struct GlobalSearchTransactionColumnsRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: GlobalSearchColumns.spacing) {
             Text(TransactionLedgerTable.dateLabel(row.date))
-                .balancedFont(size: 13).monospacedDigit().foregroundStyle(BalancedPalette.secondary)
+                .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.secondary)
                 .lineLimit(1)
                 .frame(width: GlobalSearchColumns.date, alignment: .leading)
                 .accessibilityLabel(TransactionDateHeaderFormatter.format(row.date))
             VStack(alignment: .leading, spacing: 3) {
-                Text(row.payee).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                Text(row.payee).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                 if !detail.isEmpty {
-                    Text(detail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(row.isRefund ? String(localized: "退款") + " · " + row.category : row.category)
-                .balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
                 .frame(width: GlobalSearchColumns.category, alignment: .leading)
             Text(row.accounts)
-                .balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: GlobalSearchColumns.accounts, alignment: .leading)
             Text(amountText)
-                .font(BalancedWeight.medium.font(size: 14, relativeTo: .body))
+                .font(BalancedWeight.medium.font(size: LedgerType.body, relativeTo: .body))
                 .monospacedDigit()
                 .foregroundStyle(row.kind == .income ? BalancedPalette.income : BalancedPalette.ink)
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -936,7 +936,7 @@ private struct GlobalSearchTransactionColumnsRow: View {
                 .accessibilityLabel(session.amountsVisible ? amountText : String(localized: "金额已隐藏"))
         }
         .padding(.vertical, 9)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

@@ -31,9 +31,9 @@ private struct LedgerAgentProgramContent: View {
             if let failure = program.failure {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("这个互动组件没能画出来：\(failure)")
-                        .balancedFont(size: 13).foregroundStyle(LedgerAgentPalette.secondary)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.secondary)
                     Button("让 Pilot 修一下") { onAsk(String(localized: "刚才的互动组件没能画出来：\(failure)。请修正后重新写一遍。")) }
-                        .balancedFont(size: 14, weight: .medium)
+                        .balancedFont(size: LedgerType.body, weight: .medium)
                         .foregroundStyle(LedgerAgentPalette.ink)
                         .frame(minHeight: 36)
                 }
@@ -89,7 +89,7 @@ struct LedgerAgentControlView: View {
                     title
                     Spacer(minLength: 8)
                     Text(verbatim: shown(dragged ?? control.value))
-                        .balancedFont(size: 15, weight: .semibold).monospacedDigit().foregroundStyle(LedgerAgentPalette.ink)
+                        .balancedFont(size: LedgerType.body, weight: .semibold).monospacedDigit().foregroundStyle(LedgerAgentPalette.ink)
                 }
                 .accessibilityHidden(true)
                 Slider(value: Binding(get: { dragged ?? control.value }, set: { raw in
@@ -111,7 +111,7 @@ struct LedgerAgentControlView: View {
                     title
                     Spacer(minLength: 8)
                     Text(verbatim: shown(control.value))
-                        .balancedFont(size: 15, weight: .semibold).monospacedDigit().foregroundStyle(LedgerAgentPalette.ink)
+                        .balancedFont(size: LedgerType.body, weight: .semibold).monospacedDigit().foregroundStyle(LedgerAgentPalette.ink)
                 }
             }
         case .toggle:
@@ -124,7 +124,7 @@ struct LedgerAgentControlView: View {
                         ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                             let selected = Double(index) == control.value
                             Button { program?.send(control.handler, Double(index)) } label: {
-                                BalancedMark(title: option, selected: selected, size: 14)
+                                BalancedMark(title: option, selected: selected, size: LedgerType.body)
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -137,10 +137,10 @@ struct LedgerAgentControlView: View {
                 taps += 1
                 program?.send(control.handler, 0, isTap: true)
             } label: {
-                Text(verbatim: control.label ?? "").balancedFont(size: 14, weight: .medium).foregroundStyle(LedgerAgentPalette.ink)
+                Text(verbatim: control.label ?? "").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(LedgerAgentPalette.ink)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 40)
-                    .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(LedgerAgentPalette.ruleStrong, lineWidth: 1) }
+                    .overlay { RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).stroke(LedgerAgentPalette.ruleStrong, lineWidth: 1) }
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -150,7 +150,7 @@ struct LedgerAgentControlView: View {
 
     @ViewBuilder private var title: some View {
         if let label = control.label {
-            Text(verbatim: label).balancedFont(size: 14).foregroundStyle(LedgerAgentPalette.secondary)
+            Text(verbatim: label).balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.secondary)
         }
     }
 

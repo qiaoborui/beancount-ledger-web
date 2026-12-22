@@ -24,8 +24,8 @@ enum LedgerFontWarmup {
                      "SourceSerif4-Regular", "SourceSerif4-Semibold",
                      "STSongti-SC-Regular", "STSongti-SC-Bold"]
         var fonts = names.compactMap { UIFont(name: $0, size: 16) }
-        fonts.append(.systemFont(ofSize: 16))
-        fonts.append(.systemFont(ofSize: 16, weight: .semibold))
+        fonts.append(.systemFont(ofSize: LedgerType.body))
+        fonts.append(.systemFont(ofSize: LedgerType.body, weight: .semibold))
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
         _ = renderer.image { _ in
             for font in fonts {
