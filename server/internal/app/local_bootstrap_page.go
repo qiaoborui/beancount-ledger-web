@@ -15,6 +15,8 @@ import (
 type localBootstrapPage struct {
 	Bootstrap       BootstrapResult `json:"bootstrap"`
 	TransactionPage json.RawMessage `json:"transactionPage"`
+	// Declared plugins that did not run; the ledger is read-only when any.
+	UnsupportedPlugins []string `json:"unsupportedPlugins"`
 }
 
 func localBootstrapPageResponse(cfg Config, snapshot *LedgerSnapshot, query map[string]string) (int, json.RawMessage, error) {
@@ -45,7 +47,8 @@ func localBootstrapPageResponse(cfg Config, snapshot *LedgerSnapshot, query map[
 		return status, nil, err
 	}
 	summary := buildLedgerBootstrap(snapshot, start, end, true, query["valuationCurrency"], today, false, false, true)
-	payload := localBootstrapPage{Bootstrap: summary, TransactionPage: page}
+	payload := localBootstrapPage{Bootstrap: summary, TransactionPage: page,
+		UnsupportedPlugins: cfg.localCanonical.UnsupportedPlugins()}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return 500, nil, errors.New("cannot encode native bootstrap page")

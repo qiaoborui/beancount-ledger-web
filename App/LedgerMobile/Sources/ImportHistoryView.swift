@@ -266,8 +266,8 @@ struct ImportHistoryView: View {
                 Text(isReadingFile ? "正在读取文件..." : "选择账单文件")
             }
         }
-        .buttonStyle(.balanced(.primary, disabled: isReadingFile))
-        .disabled(isReadingFile)
+        .buttonStyle(.balanced(.primary, disabled: isReadingFile || session.isReadOnlyLedger))
+        .disabled(isReadingFile || session.isReadOnlyLedger)
         .accessibilityIdentifier("import-select-file")
         .padding(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
         .ledgerGlassDock()
@@ -289,7 +289,7 @@ struct ImportHistoryView: View {
                                    value: importDraft.savedAt.formatted(date: .omitted, time: .shortened))
                     }
                     .buttonStyle(.plain)
-                    .disabled(isReadingFile)
+                    .disabled(isReadingFile || session.isReadOnlyLedger)
                     .accessibilityIdentifier("import-continue-draft")
                 }
                 if let sharedInboxError {
@@ -302,7 +302,7 @@ struct ImportHistoryView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("shared-import-review-\(item.name)")
-                        .disabled(isReadingFile)
+                        .disabled(isReadingFile || session.isReadOnlyLedger)
                         Button { sharedItemToRemove = item } label: {
                             Image(systemName: "trash").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
                         }

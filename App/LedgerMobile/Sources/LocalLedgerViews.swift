@@ -422,7 +422,7 @@ private struct LocalLedgerFileEditor: View {
                 .font(.system(.body, design: .monospaced))
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityIdentifier("local-ledger-file-editor")
-                .disabled(draft == nil || saving)
+                .disabled(draft == nil || saving || session.isReadOnlyLedger)
         }
         .navigationTitle(path)
         .terminalNativeChrome()
@@ -430,7 +430,7 @@ private struct LocalLedgerFileEditor: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(saving ? "正在校验" : "保存") { confirming = true }
-                    .disabled(draft == nil || saving || text == draft?.text)
+                    .disabled(draft == nil || saving || text == draft?.text || session.isReadOnlyLedger)
                     .accessibilityIdentifier("local-ledger-file-save")
             }
         }

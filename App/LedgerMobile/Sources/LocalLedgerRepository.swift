@@ -22,6 +22,12 @@ actor LocalLedgerRepository: LedgerRepository {
     /// Publication validator for writes: it also retains the validated stage
     /// model so the commit can promote it instead of importing it again.
     private let writeValidator: LocalLedgerCatalog.Validator
+    /// Validator for versions that arrive by synchronization, which may make
+    /// the ledger read-only; the two above refuse to.
+    private let syncValidator: LocalLedgerCatalog.Validator
+    /// The unsupported plugins of the last revision that was asked about.
+    /// Derived from the revision's files, never stored.
+    private var pluginCheck: (revisionID: UUID, plugins: [String])?
     private(set) var presentedRevisionID: UUID?
     private var importRevisionIDs: [String: UUID] = [:]
     /// Revision a post date backfill scan read; apply writes against it.
@@ -48,13 +54,15 @@ actor LocalLedgerRepository: LedgerRepository {
          validator: @escaping LocalLedgerCatalog.Validator = { root, entry in
              try await EmbeddedBeancountValidator.shared.validate(workspace: root, entryFile: entry)
          },
-         writeValidator: LocalLedgerCatalog.Validator? = nil) {
+         writeValidator: LocalLedgerCatalog.Validator? = nil,
+         syncValidator: LocalLedgerCatalog.Validator? = nil) {
         self.descriptor = descriptor
         self.workspace = workspace
         self.storage = DeviceLocalStorage(workspace: workspace)
         self.engine = engine
         self.validator = validator
         self.writeValidator = writeValidator ?? validator
+        self.syncValidator = syncValidator ?? validator
         importAuthorizationURL = Self.importAuthorizationURL(for: descriptor.id)
         let restored = Self.loadImportAuthorizations(from: importAuthorizationURL)
         importRevisionIDs = restored.revisions
@@ -64,13 +72,15 @@ actor LocalLedgerRepository: LedgerRepository {
     init(descriptor: LocalLedgerDescriptor, storage: any LogicalLocalStorage,
          engine: any LocalLedgerEngine = EmbeddedLocalLedgerEngine.shared,
          validator: @escaping LocalLedgerCatalog.Validator,
-         writeValidator: LocalLedgerCatalog.Validator? = nil) {
+         writeValidator: LocalLedgerCatalog.Validator? = nil,
+         syncValidator: LocalLedgerCatalog.Validator? = nil) {
         self.descriptor = descriptor
         self.storage = storage
         self.workspace = storage.workspace
         self.engine = engine
         self.validator = validator
         self.writeValidator = writeValidator ?? validator
+        self.syncValidator = syncValidator ?? validator
         importAuthorizationURL = Self.importAuthorizationURL(for: descriptor.id)
         let restored = Self.loadImportAuthorizations(from: importAuthorizationURL)
         importRevisionIDs = restored.revisions
@@ -126,13 +136,38 @@ actor LocalLedgerRepository: LedgerRepository {
         }
     }
 
+    /// The plugins of the current version that this app does not run. Any
+    /// makes the ledger read-only until a version without them arrives.
+    func unsupportedPlugins() async throws -> [String] {
+        let known = pluginCheck, engine = engine, entrypoint = descriptor.entrypoint
+        guard try await workspace.currentRevision() != nil else { return [] }
+        let check: (revisionID: UUID, plugins: [String]) = try await workspace.withCurrentSnapshot { revision, root in
+            if let known, known.revisionID == revision.id { return known }
+            return (revision.id, try await engine.unsupportedPlugins(workspace: root, entrypoint: entrypoint))
+        }
+        pluginCheck = check
+        return check.plugins
+    }
+
+    private func rememberPlugins(of page: LocalBootstrapPage, revisionID: UUID) {
+        if let plugins = page.unsupportedPlugins { pluginCheck = (revisionID, plugins) }
+    }
+
+    /// Every write in this app starts here. The staged tree is validated
+    /// without unsupported plugins as well, but only this check keeps a write
+    /// from being the one that takes the plugin's line out.
+    private func ensureWritable() async throws {
+        let plugins = try await unsupportedPlugins()
+        guard plugins.isEmpty else { throw LocalLedgerError.readOnly(plugins: plugins) }
+    }
+
     func storageStatus() async throws -> LocalStorageSyncStatus { try await storage.status() }
     func synchronize() async throws -> LocalStorageSyncStatus {
-        let validate = validator, entry = descriptor.entrypoint
+        let validate = syncValidator, entry = descriptor.entrypoint
         return try await storage.synchronize { root in try await validate(root, entry) }
     }
     func resolveSyncConflicts(keepingLocal: Bool) async throws -> LocalStorageSyncStatus {
-        let validate = validator, entry = descriptor.entrypoint
+        let validate = syncValidator, entry = descriptor.entrypoint
         return try await storage.resolveConflicts(keepingLocal: keepingLocal) { root in try await validate(root, entry) }
     }
     func exportSyncConflictVersions() async throws -> URL { try await storage.exportConflictVersions() }
@@ -167,6 +202,7 @@ actor LocalLedgerRepository: LedgerRepository {
             try Task.checkCancellation()
             guard current?.id == expectedRevisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
             presentedRevisionID = expectedRevisionID
+            rememberPlugins(of: restored, revisionID: expectedRevisionID)
             return restored
         }
         let (_, response) = try await readSnapshot("/api/ledger/bootstrap/page", query: query,
@@ -179,6 +215,7 @@ actor LocalLedgerRepository: LedgerRepository {
         guard current?.id == expectedRevisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
         if let data = try? response.resultData() { cache.save(data, revisionID: expectedRevisionID, query: query) }
         presentedRevisionID = expectedRevisionID
+        rememberPlugins(of: result, revisionID: expectedRevisionID)
         return result
     }
 
@@ -226,6 +263,7 @@ actor LocalLedgerRepository: LedgerRepository {
         try Task.checkCancellation()
         guard current?.id == restored.revisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
         presentedRevisionID = restored.revisionID
+        rememberPlugins(of: restored.page, revisionID: restored.revisionID)
         return restored
     }
 
@@ -807,12 +845,14 @@ actor LocalLedgerRepository: LedgerRepository {
     }
     /// Stages the selected fills for the change preview, like a bill import.
     func preparePostDateBackfill(fillIDs: [String]) async throws -> PreparedBookkeepingChange {
+        try await ensureWritable()
         guard let expected = postDateBackfillRevisionID else { throw LocalLedgerError.previewRequired }
         return try await prepare(draftRevision: UUID(), expected: expected, operations: [
             ("/api/ledger/imports/post-date-backfill/apply", .object(["fillIds": .array(fillIDs.map { .string($0) })])),
         ])
     }
     func applyPostDateBackfill(fillIDs: [String]) async throws -> LedgerPostDateBackfillApplyResult {
+        try await ensureWritable()
         guard let expected = postDateBackfillRevisionID else { throw LocalLedgerError.previewRequired }
         let result: LedgerPostDateBackfillApplyResult = try await mutate("/api/ledger/imports/post-date-backfill/apply",
             method: "POST", body: .object(["fillIds": .array(fillIDs.map { .string($0) })]), expected: expected)
@@ -820,6 +860,7 @@ actor LocalLedgerRepository: LedgerRepository {
         return result
     }
     func commitImport(request: LedgerImportCommitRequest) async throws -> LedgerImportCommitResult {
+        try await ensureWritable()
         if LedgerCSVImportParser.isDeviceImportID(request.importID) {
             let prepared = try await prepareDeviceImport(request)
             guard let result = try await commitPrepared(prepared) else { throw LocalLedgerError.previewRequired }
@@ -963,6 +1004,7 @@ actor LocalLedgerRepository: LedgerRepository {
                 return ("DELETE", try json(LedgerTransactionDeleteRequest(source: source, reason: reason)))
             }
         }
+        try await ensureWritable()
         let engine = engine, validator = writeValidator, entrypoint = descriptor.entrypoint
         let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path
         let revision: LocalLedgerWorkspace.Revision
@@ -1055,6 +1097,7 @@ actor LocalLedgerRepository: LedgerRepository {
     }
 
     func prepareBeanTransactions(_ text: String) async throws -> PreparedBookkeepingChange {
+        try await ensureWritable()
         let count = try BeanTransactionParser.transactionCount(text)
         guard let revision = try await workspace.currentRevision() else { throw LocalLedgerError.previewRequired }
         let evidence = BookkeepingDraft.Evidence.make(.beancount, original: text)
@@ -1101,6 +1144,7 @@ actor LocalLedgerRepository: LedgerRepository {
                          importID: String? = nil, archive: (path: String, data: Data)? = nil,
                          deviceResult: LocalLedgerResponse? = nil,
                          additions: ImportAdditions = .init()) async throws -> PreparedBookkeepingChange {
+        try await ensureWritable()
         let engine = engine, validator = validator, entrypoint = descriptor.entrypoint
         let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path
         let box = ResultBox()
@@ -1160,6 +1204,8 @@ actor LocalLedgerRepository: LedgerRepository {
     /// stage model the write validator retained. Best effort: a failure leaves
     /// the generation to register through the full path on its first read.
     private func promotePublishedGeneration(_ revision: LocalLedgerWorkspace.Revision) async {
+        // The write validator refused any unsupported plugin in this version.
+        pluginCheck = (revision.id, [])
         guard let generation = try? await workspace.publishedWorkspaceRoot(for: revision) else {
             await discardRetainedStageModel()
             return
@@ -1181,6 +1227,7 @@ actor LocalLedgerRepository: LedgerRepository {
               preview.ledgerID == descriptor.id, Date().timeIntervalSince(operation.preview.createdAt) < 900 else {
             throw BookkeepingError.expiredPreview
         }
+        try await ensureWritable()
         let validator = writeValidator, entrypoint = descriptor.entrypoint
         let revision: LocalLedgerWorkspace.Revision
         do {
@@ -1214,6 +1261,7 @@ actor LocalLedgerRepository: LedgerRepository {
     func addAccounts(_ accounts: [LedgerAccountInput], openingEntry entry: LedgerTransactionEntry?) async throws {
         var bodies = try accounts.map { ("/api/ledger/accounts", try json($0)) }
         if let entry { bodies.append(("/api/ledger/append", try json(entry))) }
+        try await ensureWritable()
         guard let revisionID = presentedRevisionID else { throw LocalLedgerError.previewRequired }
         let operations = bodies
         let engine = engine, validator = writeValidator, entrypoint = descriptor.entrypoint
@@ -1246,6 +1294,7 @@ actor LocalLedgerRepository: LedgerRepository {
         var bodies = try openingAccounts.map { ("/api/ledger/accounts", try json($0)) }
         bodies.append(("/api/ledger/append", try json(entry)))
         let operations = bodies
+        try await ensureWritable()
         let engine = engine, validator = validator, entrypoint = descriptor.entrypoint
         let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path
         let box = ResultBox()
@@ -1316,6 +1365,7 @@ actor LocalLedgerRepository: LedgerRepository {
     }
     func saveFile(_ draft: LocalLedgerFileDraft, text: String) async throws {
         try validBeanPath(draft.path)
+        try await ensureWritable()
         let validator = writeValidator, entry = descriptor.entrypoint
         let revision: LocalLedgerWorkspace.Revision
         do {
@@ -1340,6 +1390,7 @@ actor LocalLedgerRepository: LedgerRepository {
         guard FileManager.default.fileExists(atPath: directory.appendingPathComponent(entry).path) else {
             throw LedgerBackupError.entrypointMissing(entry)
         }
+        try await ensureWritable()
         let validator = writeValidator
         let revision: LocalLedgerWorkspace.Revision
         do {
@@ -1589,8 +1640,10 @@ actor LocalLedgerRepository: LedgerRepository {
         return (revision, LedgerAgentStarterCache.digest(await workspace.agentMemory()))
     }
 
-    /// A private copy of the current ledger for one Agent conversation.
+    /// A private copy of the current ledger for one Agent conversation. A
+    /// read-only ledger gives none, which leaves the turn without write tools.
     func openAgentDraft() async throws -> LedgerAgentDraft {
+        try await ensureWritable()
         await workspace.removeAgentDrafts(olderThan: Date().addingTimeInterval(-24 * 60 * 60))
         let id = UUID()
         let (revision, root) = try await workspace.makeAgentDraft(id: id)
@@ -1608,6 +1661,7 @@ actor LocalLedgerRepository: LedgerRepository {
     /// meantime are kept, and only changes to the same lines are refused.
     /// nil when the draft matches the ledger.
     func reviewAgentDraft(_ draft: LedgerAgentDraft) async throws -> LedgerAgentReview? {
+        try await ensureWritable()
         let validator = validator, entrypoint = descriptor.entrypoint, source = draft.root
         var prepared: LocalLedgerWorkspace.PreparedFiles?
         // Another commit can land between reading the revision and staging it.
@@ -1713,6 +1767,7 @@ actor LocalLedgerRepository: LedgerRepository {
     /// commits made since are kept and only edits to the same lines refuse.
     /// Nothing is committed when the ledger already reads as before.
     func undoAgentWrite(_ record: LedgerAgentWriteRecord) async throws {
+        try await ensureWritable()
         let before = try await workspace.committedTree(revisionID: record.parent)
         let after = try await workspace.committedTree(revisionID: record.revision)
         let validator = validator, entrypoint = descriptor.entrypoint
@@ -1825,6 +1880,7 @@ actor LocalLedgerRepository: LedgerRepository {
 
     private func mutateWithRevision<T: Decodable & Sendable>(_ path: String, method: String, body: BQLCell,
         expected: UUID? = nil, consumingImportID: String? = nil) async throws -> CommittedResult<T> {
+        try await ensureWritable()
         guard let revisionID = expected ?? presentedRevisionID else { throw LocalLedgerError.previewRequired }
         let engine = engine, validator = writeValidator, entrypoint = descriptor.entrypoint
         let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path

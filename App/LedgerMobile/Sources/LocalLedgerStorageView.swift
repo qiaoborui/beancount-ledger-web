@@ -279,6 +279,7 @@ struct LocalLedgerStorageView: View {
 
     private var statusTitle: String {
         if busy || session.isStorageSyncBusy { return String(localized: "正在处理") }
+        if status?.phase == .failed, session.isReadOnlyLedger { return String(localized: "只读 · 本机改动未上传") }
         if usesDiskFolder {
             switch status?.phase {
             case .synced: return String(localized: "与磁盘文件夹一致")

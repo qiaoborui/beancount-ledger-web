@@ -1,8 +1,11 @@
 use std::ffi::{CStr, CString, c_char};
+use std::path::PathBuf;
 
 pub mod canonical;
 pub mod preflight;
 pub mod stream;
+
+use preflight::PluginPolicy;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Diagnostic {
@@ -52,24 +55,81 @@ pub fn export_canonical_json(workspace: &str, entry_file: &str, output: &str) ->
     run(workspace, entry_file, Export::Stream(output.to_owned()))
 }
 
-fn run(workspace: &str, entry_file: &str, export: Export) -> String {
-    match validate_impl(workspace, entry_file, export) {
+/// Like `export_canonical_json`, but a plugin outside the allowlist is left
+/// out and named in `unsupportedPlugins` instead of refusing the ledger. Every
+/// other check is the same. The result is for reading only.
+pub fn export_readable_json(workspace: &str, entry_file: &str, output: &str) -> String {
+    let mut unsupported = Vec::new();
+    let result = validate_impl(
+        workspace,
+        entry_file,
+        Export::Stream(output.to_owned()),
+        PluginPolicy::ReadOnly,
+        &mut unsupported,
+    );
+    // Named on failure too: a plugin that did not run is often why a ledger
+    // that Beancount accepts does not validate here.
+    let mut payload = match result {
         Ok(payload) => payload,
+        Err(diagnostic) => serde_json::json!({ "errors": [diagnostic] }),
+    };
+    payload["unsupportedPlugins"] = serde_json::json!(unsupported);
+    payload.to_string()
+}
+
+/// Names the declared plugins outside the allowlist without loading the
+/// ledger. `errors` is set when the files cannot be scanned.
+pub fn unsupported_plugins_json(workspace: &str, entry_file: &str) -> String {
+    let scan = || -> Result<Vec<String>, Diagnostic> {
+        let (root, entry) = resolve(workspace, entry_file)?;
+        Ok(preflight::preflight(&root, &entry, PluginPolicy::ReadOnly)?.unsupported_plugins)
+    };
+    match scan() {
+        Ok(names) => serde_json::json!({ "errors": [], "unsupportedPlugins": names }).to_string(),
+        Err(diagnostic) => {
+            serde_json::json!({ "errors": [diagnostic], "unsupportedPlugins": [] }).to_string()
+        }
+    }
+}
+
+fn run(workspace: &str, entry_file: &str, export: Export) -> String {
+    let mut unsupported = Vec::new();
+    match validate_impl(
+        workspace,
+        entry_file,
+        export,
+        PluginPolicy::Strict,
+        &mut unsupported,
+    ) {
+        Ok(payload) => payload.to_string(),
         Err(diagnostic) => serde_json::json!({ "errors": [diagnostic] }).to_string(),
     }
 }
 
-fn validate_impl(workspace: &str, entry_file: &str, export: Export) -> Result<String, Diagnostic> {
+fn resolve(workspace: &str, entry_file: &str) -> Result<(PathBuf, PathBuf), Diagnostic> {
     let root = preflight::resolve_root(workspace)?;
     if entry_file.starts_with('/') {
         return Err(Diagnostic::message("账本入口路径无效"));
     }
     let entry = preflight::confined(&root, &root.join(entry_file))?;
-    let checked = preflight::preflight(&root, &entry)?;
+    Ok((root, entry))
+}
+
+fn validate_impl(
+    workspace: &str,
+    entry_file: &str,
+    export: Export,
+    policy: PluginPolicy,
+    unsupported: &mut Vec<String>,
+) -> Result<serde_json::Value, Diagnostic> {
+    let (root, entry) = resolve(workspace, entry_file)?;
+    let checked = preflight::preflight(&root, &entry, policy)?;
+    unsupported.clone_from(&checked.unsupported_plugins);
     let include_option = canonical::include_option(&root, &checked.files);
-    let loaded = canonical::load_ledger(&root, &entry, checked.verified)?;
+    let loaded =
+        canonical::load_ledger(&root, &entry, checked.verified, checked.unsupported_plugins)?;
     if !loaded.errors.is_empty() {
-        return Ok(serde_json::json!({ "errors": loaded.errors }).to_string());
+        return Ok(serde_json::json!({ "errors": loaded.errors }));
     }
     let mut payload = serde_json::Map::new();
     payload.insert("errors".into(), serde_json::Value::Array(Vec::new()));
@@ -99,7 +159,7 @@ fn validate_impl(workspace: &str, entry_file: &str, export: Export) -> Result<St
             payload.insert("stream".into(), value);
         }
     }
-    Ok(serde_json::Value::Object(payload).to_string())
+    Ok(serde_json::Value::Object(payload))
 }
 
 fn round3(value: f64) -> f64 {
@@ -152,6 +212,28 @@ pub extern "C" fn BRExportCanonical(
     let entry = unsafe { CStr::from_ptr(entry_file) }.to_string_lossy();
     let output = unsafe { CStr::from_ptr(stream_path) }.to_string_lossy();
     guarded(|| export_canonical_json(&workspace, &entry, &output))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn BRExportReadable(
+    workspace_path: *const c_char,
+    entry_file: *const c_char,
+    stream_path: *const c_char,
+) -> *mut c_char {
+    let workspace = unsafe { CStr::from_ptr(workspace_path) }.to_string_lossy();
+    let entry = unsafe { CStr::from_ptr(entry_file) }.to_string_lossy();
+    let output = unsafe { CStr::from_ptr(stream_path) }.to_string_lossy();
+    guarded(|| export_readable_json(&workspace, &entry, &output))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn BRUnsupportedPlugins(
+    workspace_path: *const c_char,
+    entry_file: *const c_char,
+) -> *mut c_char {
+    let workspace = unsafe { CStr::from_ptr(workspace_path) }.to_string_lossy();
+    let entry = unsafe { CStr::from_ptr(entry_file) }.to_string_lossy();
+    guarded(|| unsupported_plugins_json(&workspace, &entry))
 }
 
 #[unsafe(no_mangle)]

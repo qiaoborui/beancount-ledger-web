@@ -71,9 +71,11 @@ finished:
   screen has the filter bar described above. `DESIGN.md` needs a decision:
   either the filter bar is the intended design and the sentence is stale, or
   the filter bar is unplanned work.
-- Opening a ledger that uses an unlisted plugin or an external path fails with a
-  compatibility error and cannot be opened read-only. This is the one item
-  `docs/ios-local-first-ledger.md` still calls future work.
+- A ledger that uses an unlisted plugin opens read-only, without the plugin's
+  effects. One that only validates because of what the plugin does (accounts it
+  opens, for example), or that sets `insert_pythonpath`, still cannot be opened.
+- Opening a ledger that uses an external path fails with a compatibility error
+  and cannot be opened read-only.
 - App-host tests (SwiftUI rendering, bundled resources, Keychain) and the UI
   suite run through the Xcode scheme, not in CI. CI runs `swift test` and an
   iOS SDK cross-build only.

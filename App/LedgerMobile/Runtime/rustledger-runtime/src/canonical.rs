@@ -24,8 +24,16 @@ pub struct Loaded {
     /// Display filenames (relative to the workspace) that `Place::file` indexes.
     pub files: Vec<String>,
     pub errors: Vec<Diagnostic>,
+    /// Declared plugins that were left out; see `UNSUPPORTED_PLUGINS_OPTION`.
+    pub unsupported_plugins: Vec<String>,
     pub timings: Timings,
 }
+
+/// The exported option that names the plugins a read-only load left out, one
+/// per line. Beancount has no option of this name, so a ledger cannot set it,
+/// and it is absent when every plugin ran. Go refuses writes to a model that
+/// carries it.
+pub const UNSUPPORTED_PLUGINS_OPTION: &str = "unsupported_plugins";
 
 /// A directive's source location, worked out once per directive: sorting and
 /// every export read it, and resolving it means a line lookup and a path.
@@ -103,6 +111,7 @@ pub fn load_ledger(
     root: &Path,
     entry: &Path,
     verified: std::collections::HashSet<PathBuf>,
+    unsupported_plugins: Vec<String>,
 ) -> Result<Loaded, Diagnostic> {
     let mut options = LoadOptions::default();
     options.native_plugins_only = true;
@@ -122,6 +131,13 @@ pub fn load_ledger(
         .load(entry)
         .map_err(|e| Diagnostic::message(e.to_string()))?;
     let parse_elapsed = started.elapsed().as_secs_f64() * 1000.0;
+
+    // Whatever the loader would do with them, only allowlisted plugins reach
+    // it. A `python:` prefix is stripped from the name and asks for an
+    // external interpreter, so it is never the bundled plugin.
+    raw.plugins.retain(|plugin| {
+        !plugin.force_python && crate::preflight::ALLOWED_PLUGINS.contains(&plugin.name.as_str())
+    });
 
     let parse_failures = raw.take_parse_errors();
     let parse_errors: Vec<_> = parse_failures
@@ -181,6 +197,7 @@ pub fn load_ledger(
         places,
         files,
         errors,
+        unsupported_plugins,
         timings,
     })
 }
@@ -693,9 +710,10 @@ pub fn canonical_posting(posting: &Posting) -> Value {
 pub fn exported_options(
     root: &Path,
     entry: &Path,
-    options: &Options,
+    loaded: &Loaded,
     include_option: Option<&str>,
 ) -> Vec<(String, String)> {
+    let options = &loaded.ledger.options;
     let mut result = Vec::new();
     let mut push = |key: &str, value: String| result.push((key.to_string(), value));
     let relative_entry = entry
@@ -768,6 +786,12 @@ pub fn exported_options(
         "plugin_processing_mode",
         options.plugin_processing_mode.clone(),
     );
+    if !loaded.unsupported_plugins.is_empty() {
+        push(
+            UNSUPPORTED_PLUGINS_OPTION,
+            loaded.unsupported_plugins.join("\n"),
+        );
+    }
     result
 }
 
@@ -801,7 +825,7 @@ pub fn canonical_model(
         strings_json(commodities(&loaded.ledger.options)),
     );
     let mut options = Map::new();
-    for (key, value) in exported_options(root, entry, &loaded.ledger.options, include_option) {
+    for (key, value) in exported_options(root, entry, loaded, include_option) {
         options.insert(key, Value::String(value));
     }
     model.insert("options".into(), Value::Object(options));
