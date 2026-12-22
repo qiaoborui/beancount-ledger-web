@@ -42,19 +42,19 @@ export async function revealLedgerSetupMenu(screen: Screen) {
 }
 
 /**
- * Taps 创建 on the new-ledger sheet until the ledger is being created (the
- * button is disabled, then the sheet closes): a tap while the sheet still
- * slides up is lost.
+ * From the open setup menu, 新建空账本 and then 创建 on its sheet. A tap while
+ * the menu still opens or the sheet still slides up is lost, so each repeats
+ * until it took effect; creating the ledger closes the sheet.
  */
-export async function confirmCreateLedger(screen: Screen) {
+export async function createLedgerFromMenu(screen: Screen) {
   const create = screen.getByTestId('local-ledger-confirm-create');
-  await tapUntil(create, async () => !(await create.isVisible()) || !(await create.isEnabled().catch(() => false)));
+  await tapUntil(screen.getByTestId('local-ledger-create'), () => create.isVisible(), 4_000);
+  await tapUntil(create, async () => !(await create.isVisible()), 8_000);
 }
 
 /** Creates an empty local ledger and waits for its overview. */
 export async function createEmptyLedger(screen: Screen) {
   await revealLedgerSetupMenu(screen);
-  await screen.getByTestId('local-ledger-create').tap();
-  await confirmCreateLedger(screen);
+  await createLedgerFromMenu(screen);
   await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 40_000 });
 }
