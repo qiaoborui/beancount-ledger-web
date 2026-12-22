@@ -18,18 +18,18 @@ struct LedgerAIConsentView: View {
             HStack(spacing: 8) {
                 Image(systemName: "hand.raised.fill").foregroundStyle(BalancedPalette.secondary)
                     .accessibilityHidden(true)
-                Text(LedgerAIConsentCopy.title).balancedFont(size: 17, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                Text(LedgerAIConsentCopy.title).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
             }
             Text({ () -> AttributedString in
                 let line = LedgerAIConsentCopy.recipientLine(settings.consentRecipient)
                 return (try? AttributedString(markdown: line)) ?? AttributedString(line)
             }())
-                .balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
+                .balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(LedgerAIConsentCopy.points(builtin: settings.usesBuiltinService), id: \.symbol) { point($0.symbol, $0.text) }
             }
             Link("隐私政策", destination: LedgerAIConsentView.privacyURL)
-                .balancedFont(size: 13)
+                .balancedFont(size: LedgerType.note)
             Button("同意并继续") { settings.grantAIConsent() }
                 .buttonStyle(.balanced(.primary))
                 .accessibilityIdentifier("ai-consent-agree")
@@ -53,7 +53,7 @@ struct LedgerAIConsentView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(BalancedPalette.meta).frame(width: 18)
                 .accessibilityHidden(true)
-            Text(text).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary)
+            Text(text).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

@@ -39,12 +39,12 @@ struct LedgerLinuxInstallCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("内置 Linux 还没有下载", systemImage: "shippingbox")
-                .balancedFont(size: 16, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                .balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
             Text("下载后，Pilot 可以在一个只看得到本次对话草稿的 Alpine Linux 里运行命令和 Python 脚本，你也可以在终端里自己用。系统从 Alpine 官方镜像下载（约 \(ByteCountFormatter.string(fromByteCount: LedgerLinuxMachine.rootfsApproximateBytes, countStyle: .file))），校验后在本机解包；之后用 apk 装软件包也需要联网。")
-                .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if case let .failed(message) = installer.phase {
-                Text(message).balancedFont(size: 13).foregroundStyle(BalancedPalette.expense)
+                Text(message).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
             }
             Button {
                 installer.install()

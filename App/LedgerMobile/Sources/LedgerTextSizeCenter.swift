@@ -253,7 +253,7 @@ struct LedgerTextSizePicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("文字与界面大小")
-                .balancedFont(size: 15)
+                .balancedFont(size: LedgerType.body)
                 .foregroundStyle(BalancedPalette.ink)
             Picker("文字与界面大小", selection: binding) {
                 if !LedgerTextSizeCenter.isMac {
@@ -268,7 +268,7 @@ struct LedgerTextSizePicker: View {
             .accessibilityIdentifier("settings-text-size")
             Text(LedgerTextSizeCenter.isMac ? String(localized: "也可在菜单栏「显示」中用 ⌘+、⌘- 和 ⌘0 调整。")
                 : String(localized: "只改变本 App；跟随系统时使用系统的“文字大小”。"))
-                .balancedFont(size: 12, relativeTo: .caption)
+                .balancedFont(size: LedgerType.note, relativeTo: .caption)
                 .foregroundStyle(BalancedPalette.meta)
         }
         .padding(.vertical, 4)

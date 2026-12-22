@@ -25,7 +25,7 @@ struct InstitutionPickerSheet: View {
                                     .font(.system(size: 36))
                                     .foregroundStyle(BalancedPalette.secondary)
                                 Text("未找到匹配的预设机构")
-                                    .font(.subheadline)
+                                    .font(.body)
                                     .foregroundStyle(BalancedPalette.secondary)
                                 if let onSelectCustom {
                                     Button("使用自定义名称") {
@@ -66,7 +66,7 @@ struct InstitutionPickerSheet: View {
                                     }
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("自定义机构或名称")
-                                            .font(.callout.weight(.semibold))
+                                            .font(.body.weight(.semibold))
                                             .foregroundStyle(BalancedPalette.ink)
                                         Text("输入任意机构、非标银行或特定卡号")
                                             .font(.caption2)
@@ -74,7 +74,7 @@ struct InstitutionPickerSheet: View {
                                     }
                                     Spacer()
                                     Image(systemName: "chevron.right")
-                                        .font(.caption.weight(.bold))
+                                        .font(.footnote.weight(.bold))
                                         .foregroundStyle(BalancedPalette.secondary)
                                 }
                                 .padding(.vertical, 2)
@@ -126,10 +126,10 @@ struct InstitutionPickerSheet: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name)
-                        .font(.callout.weight(.medium))
+                        .font(.body.weight(.medium))
                         .foregroundStyle(BalancedPalette.ink)
                     Text(item.defaultAccount)
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.system(size: LedgerType.note, design: .monospaced))
                         .foregroundStyle(BalancedPalette.secondary)
                 }
 

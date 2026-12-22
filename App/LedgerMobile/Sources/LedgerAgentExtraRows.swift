@@ -50,18 +50,18 @@ private enum LedgerAgentExtras {
         return line
     }
 
-    /// The quiet 撤销 of a write or a settings change: grey text, 48pt tall,
-    /// a spinner while it runs.
-    static func undoButton(undoing: Bool, enabled: Bool, action: @escaping () -> Void) -> UIButton {
+    /// The quiet 撤销 of a write or a settings change: grey text ending on
+    /// the row's edge, 44pt tall, a spinner while it runs.
+    static func undoButton(undoing: Bool, enabled: Bool, size: CGFloat = LedgerType.body, action: @escaping () -> Void) -> UIButton {
         var configuration = UIButton.Configuration.plain()
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18)
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 0)
         configuration.baseForegroundColor = .ledgerThemed(.secondary)
         configuration.background.backgroundColorTransformer = UIConfigurationColorTransformer { _ in .clear }
         if undoing {
             configuration.showsActivityIndicator = true
         } else {
             configuration.attributedTitle = AttributedString(String(localized: "撤销"), attributes: AttributeContainer([
-                .font: LedgerAgentRowType.font(15, .medium), .foregroundColor: UIColor.ledgerThemed(.secondary),
+                .font: LedgerAgentRowType.font(size, size == LedgerType.body ? .medium : .regular), .foregroundColor: UIColor.ledgerThemed(.secondary),
             ]))
         }
         let button = UIButton(configuration: configuration)
@@ -69,7 +69,7 @@ private enum LedgerAgentExtras {
         button.isEnabled = enabled
         button.configurationUpdateHandler = { $0.alpha = !$0.isEnabled ? 0.38 : $0.isHighlighted ? 0.75 : 1 }
         button.addAction(UIAction { _ in action() }, for: .touchUpInside)
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
         return button
@@ -86,13 +86,13 @@ private enum LedgerAgentExtras {
 
     static func rule(on view: UIView, top: Bool) {
         let rule = UIView()
-        rule.backgroundColor = .ledgerThemed(.rule)
+        rule.backgroundColor = .separator
         rule.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(rule)
         NSLayoutConstraint.activate([
             rule.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             rule.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            rule.heightAnchor.constraint(equalToConstant: 1),
+            rule.heightAnchor.constraint(equalToConstant: 0.5),
             top ? rule.topAnchor.constraint(equalTo: view.topAnchor) : rule.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
     }
@@ -127,14 +127,26 @@ private final class LedgerAgentUnfolding {
 
 // MARK: - 核对并写入账本
 
-/// The outlined capsule under a reply with a Beancount draft.
+/// The capsule under a reply with a Beancount draft: the main action while
+/// that draft is what comes next, grey once it is behind.
 @MainActor
 final class LedgerAgentRecordButton: UIView {
     var action: () -> Void = {}
 
+    var isPrimary = false {
+        didSet { if isPrimary != oldValue { build() } }
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
-        let button = LedgerAgentCapsuleButton(String(localized: "核对并写入账本"), variant: .outline) { [weak self] in self?.action() }
+        build()
+    }
+
+    private func build() {
+        for view in subviews { view.removeFromSuperview() }
+        let button = LedgerAgentCapsuleButton(String(localized: "核对并写入账本"), variant: isPrimary ? .primary : .outline) { [weak self] in
+            self?.action()
+        }
         button.accessibilityIdentifier = "ledger-agent-record"
         LedgerAgentCards.pin(button, in: self, insets: .zero)
     }
@@ -152,7 +164,7 @@ final class LedgerAgentMemoryLine: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         let row = LedgerAgentTapRow { [weak self] in self?.action() }
-        row.fill(with: LedgerAgentExtras.iconLabel("brain", String(localized: "已更新记忆"), size: 12.5, color: .secondaryLabel),
+        row.fill(with: LedgerAgentExtras.iconLabel("brain", String(localized: "已更新记忆"), size: LedgerType.note, color: .secondaryLabel),
                  minHeight: 32)
         row.isAccessibilityElement = true
         row.accessibilityLabel = String(localized: "已更新记忆")
@@ -209,15 +221,16 @@ final class LedgerAgentSettingsChangeLine: UIView {
         let change = content.change
         if change.undoneAt != nil {
             let line = LedgerAgentExtras.iconLabel("arrow.uturn.backward", String(localized: "已撤销设置改动 · \(change.titles)"),
-                                               size: 13, color: .ledgerThemed(.meta))
+                                               size: LedgerType.note, color: .ledgerThemed(.meta))
             line.alignment = .firstBaseline
             (line.arrangedSubviews.last as? UILabel)?.numberOfLines = 0
             column.addArrangedSubview(line)
         } else {
             let label = LedgerAgentExtras.iconLabel("slider.horizontal.3", String(localized: "已更改设置：\(change.titles)"),
-                                                    size: 13, color: .ledgerThemed(.meta))
+                                                    size: LedgerType.note, color: .ledgerThemed(.meta))
             (label.arrangedSubviews.last as? UILabel)?.numberOfLines = 0
-            let undo = LedgerAgentExtras.undoButton(undoing: content.undoing, enabled: content.canUndo) { [weak self] in self?.onUndo() }
+            let undo = LedgerAgentExtras.undoButton(undoing: content.undoing, enabled: content.canUndo,
+                                                    size: LedgerType.note) { [weak self] in self?.onUndo() }
             undo.accessibilityIdentifier = "ledger-agent-undo-settings"
             // The line as wide as its text, 撤销 at the end.
             let row = UIView()
@@ -240,7 +253,7 @@ final class LedgerAgentSettingsChangeLine: UIView {
         if let failure = content.undoFailure {
             let text = LedgerAgentReplyTextView()
             text.attributedText = NSAttributedString(string: failure, attributes: [
-                .font: LedgerAgentRowType.font(12.5), .foregroundColor: UIColor.ledgerThemed(.expense),
+                .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.expense),
             ])
             column.addArrangedSubview(text)
         }
@@ -249,25 +262,31 @@ final class LedgerAgentSettingsChangeLine: UIView {
 
 // MARK: - Choices
 
-/// The options of an `ask_user` card. One tap answers a single choice;
+/// The options of an `ask_user` card, as rows of one card with hairlines
+/// between them, and how else to answer under it. One tap answers a single choice;
 /// several choices are ticked, then sent together.
 @MainActor
 final class LedgerAgentChoicesCard: UIView {
     private let column = UIStackView()
+    private let options = UIStackView()
+    private let card = UIView()
     private var ask: LedgerAgentAsk?
     private var picked: Set<String> = []
     private var onAnswer: (String) -> Void = { _ in }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .ledgerThemed(.sunken)
-        layer.cornerRadius = LedgerRound.card
-        layer.cornerCurve = .continuous
+        card.backgroundColor = .ledgerThemed(.sunken)
+        card.layer.cornerRadius = LedgerRound.card
+        card.layer.cornerCurve = .continuous
         accessibilityIdentifier = "ledger-agent-ask"
+        options.axis = .vertical
+        options.alignment = .fill
+        LedgerAgentCards.pin(options, in: card, insets: UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16))
         column.axis = .vertical
-        column.spacing = 6
+        column.spacing = LedgerSpace.medium
         column.alignment = .fill
-        LedgerAgentCards.pin(column, in: self, insets: UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12))
+        LedgerAgentCards.pin(column, in: self, insets: .zero)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -283,10 +302,16 @@ final class LedgerAgentChoicesCard: UIView {
     private func rebuild() {
         guard let ask else { return }
         LedgerAgentExtras.clear(column)
-        for option in ask.options { column.addArrangedSubview(optionRow(option, multiple: ask.allowsMultiple)) }
+        LedgerAgentExtras.clear(options)
+        for (index, option) in ask.options.enumerated() {
+            let row = optionRow(option, multiple: ask.allowsMultiple)
+            if index > 0 { LedgerAgentExtras.rule(on: row, top: true) }
+            options.addArrangedSubview(row)
+        }
+        column.addArrangedSubview(card)
         let hint = LedgerAgentExtras.label(ask.allowsMultiple ? String(localized: "可多选；也可以直接在下面输入")
                                                : String(localized: "也可以直接在下面输入"),
-                                           size: 12, color: .ledgerThemed(.meta))
+                                           size: LedgerType.note, color: .ledgerThemed(.meta))
         let footer = UIStackView(arrangedSubviews: [hint, UIView()])
         footer.spacing = 10
         footer.alignment = .center
@@ -300,9 +325,7 @@ final class LedgerAgentChoicesCard: UIView {
             send.setContentCompressionResistancePriority(.required, for: .horizontal)
             footer.addArrangedSubview(send)
         }
-        let padded = LedgerAgentCards.padded(footer, UIEdgeInsets(top: 0, left: 4, bottom: 0, right: 4))
-        column.addArrangedSubview(padded)
-        column.setCustomSpacing(8, after: column.arrangedSubviews[column.arrangedSubviews.count - 2])
+        column.addArrangedSubview(footer)
     }
 
     private func optionRow(_ option: String, multiple: Bool) -> UIView {
@@ -316,16 +339,7 @@ final class LedgerAgentChoicesCard: UIView {
                 self.onAnswer(option)
             }
         }
-        row.backgroundColor = .ledgerThemed(.page)
-        row.layer.cornerRadius = 22
-        row.layer.cornerCurve = .continuous
-        row.layer.borderWidth = on ? 1.2 : 0.5
-        let border = on ? UIColor.ledgerThemed(.ink) : UIColor.ledgerThemed(.rule)
-        row.layer.borderColor = border.resolvedColor(with: traitCollection).cgColor
-        row.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: UIView, _) in
-            view.layer.borderColor = border.resolvedColor(with: view.traitCollection).cgColor
-        }
-        let text = LedgerAgentExtras.label(option, size: 15, color: .ledgerThemed(.ink))
+        let text = LedgerAgentExtras.label(option, size: LedgerType.body, color: .ledgerThemed(.ink))
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let line = UIStackView()
         line.spacing = 10
@@ -341,7 +355,7 @@ final class LedgerAgentChoicesCard: UIView {
             arrow.setContentHuggingPriority(.required, for: .horizontal)
             line.addArrangedSubview(arrow)
         }
-        row.fill(with: line, minHeight: 44, insets: UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16))
+        row.fill(with: line, minHeight: 48)
         row.isAccessibilityElement = true
         row.accessibilityLabel = option
         row.accessibilityTraits = multiple && on ? [.button, .selected] : .button
@@ -412,7 +426,7 @@ final class LedgerAgentLegacyToolsView: UIView {
     private func rebuild() {
         LedgerAgentExtras.clear(column)
         let capsule = UIStackView(arrangedSubviews: [
-            LedgerAgentExtras.label(LedgerAgentProcess.toolSummary(calls), size: 13, color: .secondaryLabel, lines: 1),
+            LedgerAgentExtras.label(LedgerAgentProcess.toolSummary(calls), size: LedgerType.note, color: .secondaryLabel, lines: 1),
             LedgerAgentExtras.chevron(open: open, color: .systemGray3),
         ])
         capsule.spacing = 6
@@ -445,11 +459,11 @@ final class LedgerAgentLegacyToolsView: UIView {
         let rows = UIStackView()
         rows.axis = .vertical
         for call in calls {
-            let title = LedgerAgentExtras.label(call.title, size: 13.5, color: .secondaryLabel, lines: 2)
+            let title = LedgerAgentExtras.label(call.title, size: LedgerType.note, color: .secondaryLabel, lines: 2)
             title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             let name = UILabel()
             name.text = call.isError ? String(localized: "失败") : call.name
-            name.font = LedgerAgentRowType.mono(11)
+            name.font = LedgerAgentRowType.mono(LedgerType.note)
             name.textColor = call.isError ? .ledgerThemed(.expense) : .secondaryLabel
             name.setContentHuggingPriority(.required, for: .horizontal)
             name.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -463,7 +477,7 @@ final class LedgerAgentLegacyToolsView: UIView {
             if let source = call.source {
                 let text = LedgerAgentReplyTextView()
                 text.attributedText = NSAttributedString(string: source, attributes: [
-                    .font: LedgerAgentRowType.mono(11.5), .foregroundColor: UIColor.secondaryLabel,
+                    .font: LedgerAgentRowType.mono(LedgerType.note), .foregroundColor: UIColor.secondaryLabel,
                 ])
                 entry.addArrangedSubview(LedgerAgentCards.padded(text, UIEdgeInsets(top: 2, left: 0, bottom: 0, right: 0)))
             }
@@ -505,61 +519,25 @@ final class LedgerAgentWriteCardView: UIView {
     static let listedAtOnce = 3
 
     private let column = UIStackView()
-    private let lift = UIView()
     private var content: LedgerAgentWriteContent?
     private var expanded: Bool?
     private var onUndo: () -> Void = {}
     private var context: LedgerAgentRowContext?
     private let unfolding = LedgerAgentUnfolding()
 
-    /// A card's ground, as `ledgerCardSurface` draws it.
-    private static let surface = UIColor {
-        $0.userInterfaceStyle == .dark ? UIColor(red: 0x15 / 255, green: 0x15 / 255, blue: 0x17 / 255, alpha: 1) : .white
-    }
-    static let well = UIColor {
-        $0.userInterfaceStyle == .dark ? UIColor(red: 0x23 / 255, green: 0x23 / 255, blue: 0x26 / 255, alpha: 1)
-            : UIColor(red: 0xF0 / 255, green: 0xF0 / 255, blue: 0xF1 / 255, alpha: 1)
-    }
-
     override init(frame: CGRect) {
         super.init(frame: frame)
         accessibilityIdentifier = "ledger-agent-written"
-        // Two soft shadows, light only: one close, one wide.
-        for (view, radius, offset) in [(lift, 8.0, 4.0), (self as UIView, 1.0, 1.0)] {
-            view.layer.shadowColor = UIColor.black.cgColor
-            view.layer.shadowRadius = radius / 2
-            view.layer.shadowOffset = CGSize(width: 0, height: offset)
-        }
-        lift.backgroundColor = Self.surface
-        lift.layer.cornerRadius = 18
-        lift.layer.cornerCurve = .continuous
-        lift.isUserInteractionEnabled = false
-        backgroundColor = Self.surface
-        layer.cornerRadius = 18
+        backgroundColor = .ledgerThemed(.sunken)
+        layer.cornerRadius = LedgerRound.card
         layer.cornerCurve = .continuous
-        LedgerAgentCards.pin(lift, in: self, insets: .zero)
-        shade()
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LedgerAgentWriteCardView, _) in view.shade() }
         column.axis = .vertical
         column.spacing = 10
         column.alignment = .fill
-        LedgerAgentCards.pin(column, in: self, insets: UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14))
+        LedgerAgentCards.pin(column, in: self, insets: UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16))
     }
 
     required init?(coder: NSCoder) { nil }
-
-    private func shade() {
-        let opacity: Float = traitCollection.userInterfaceStyle == .dark ? 0 : 0.04
-        lift.layer.shadowOpacity = opacity
-        layer.shadowOpacity = opacity
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let path = UIBezierPath(roundedRect: bounds, cornerRadius: 18).cgPath
-        layer.shadowPath = path
-        lift.layer.shadowPath = path
-    }
 
     func show(_ content: LedgerAgentWriteContent, onUndo: @escaping () -> Void, context: LedgerAgentRowContext) {
         self.onUndo = onUndo
@@ -585,13 +563,13 @@ final class LedgerAgentWriteCardView: UIView {
                 summary.otherText.map { String(localized: "同时改动：\($0)") },
                 summary.skippedFiles > 0 ? String(localized: "有 \(summary.skippedFiles) 个文件太大，没有逐笔统计") : nil,
             ].compactMap({ $0 }) {
-                column.addArrangedSubview(LedgerAgentExtras.label(note, size: 12, color: .ledgerThemed(.meta)))
+                column.addArrangedSubview(LedgerAgentExtras.label(note, size: LedgerType.note, color: .ledgerThemed(.meta)))
             }
         }
         if let failure = content.undoFailure {
             let text = LedgerAgentReplyTextView()
             text.attributedText = NSAttributedString(string: failure, attributes: [
-                .font: LedgerAgentRowType.font(12.5), .foregroundColor: UIColor.ledgerThemed(.expense),
+                .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.expense),
             ])
             text.accessibilityIdentifier = "ledger-agent-undo-failure"
             column.addArrangedSubview(text)
@@ -602,20 +580,20 @@ final class LedgerAgentWriteCardView: UIView {
 
     private func header(_ content: LedgerAgentWriteContent) -> UIView {
         let title = LedgerAgentExtras.label(undone ? String(localized: "已撤销这次写入") : String(localized: "已写入账本"),
-                                            size: 14.5, weight: .semibold,
+                                            size: LedgerType.body, weight: .semibold,
                                             color: undone ? .ledgerThemed(.meta) : .ledgerThemed(.ink))
         let texts = UIStackView(arrangedSubviews: [title])
         texts.axis = .vertical
         texts.spacing = 2
         let detail = summary?.headline ?? String(localized: "\(content.write.files.count) 个文件")
         if !detail.isEmpty {
-            let line = LedgerAgentExtras.label(detail, size: 13, color: .ledgerThemed(.secondary))
+            let line = LedgerAgentExtras.label(detail, size: LedgerType.note, color: .ledgerThemed(.secondary))
             line.accessibilityIdentifier = "ledger-agent-write-headline"
             texts.addArrangedSubview(line)
         }
         let heading = UIStackView(arrangedSubviews: [iconWell(undone ? "arrow.uturn.backward" : "checkmark", inverted: !undone), texts])
         heading.spacing = 10
-        heading.alignment = .top
+        heading.alignment = summary?.headline.isEmpty == false || !detail.isEmpty ? .top : .center
         heading.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         guard !undone else { return heading }
         let undo = LedgerAgentExtras.undoButton(undoing: content.undoing, enabled: content.canUndo) { [weak self] in self?.onUndo() }
@@ -638,14 +616,13 @@ final class LedgerAgentWriteCardView: UIView {
     }
 
     private func iconWell(_ symbol: String, inverted: Bool) -> UIView {
-        let size: CGFloat = 32
+        let size: CGFloat = 26
         let well = UIView()
-        well.backgroundColor = inverted ? .ledgerThemed(.ink) : Self.well
-        well.layer.cornerRadius = size * 0.3
-        well.layer.cornerCurve = .continuous
+        well.backgroundColor = inverted ? .ledgerThemed(.fill) : .ledgerThemed(.selected)
+        well.layer.cornerRadius = size / 2
         let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(
-            font: .systemFont(ofSize: size * 0.48, weight: .regular))))
-        icon.tintColor = inverted ? .ledgerThemed(.page) : .ledgerThemed(.ink)
+            pointSize: 12, weight: .semibold)))
+        icon.tintColor = inverted ? .ledgerThemed(.onFill) : .ledgerThemed(.ink)
         icon.translatesAutoresizingMaskIntoConstraints = false
         well.addSubview(icon)
         well.translatesAutoresizingMaskIntoConstraints = false
@@ -666,10 +643,10 @@ final class LedgerAgentWriteCardView: UIView {
             let text = summary.breakdown(change, labels: labels)
             guard !text.isEmpty else { return nil }
             let line = NSMutableAttributedString(string: Self.name(change) + "  ", attributes: [
-                .font: LedgerAgentRowType.font(13), .foregroundColor: UIColor.ledgerThemed(.meta),
+                .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.meta),
             ])
             line.append(NSAttributedString(string: text, attributes: [
-                .font: LedgerAgentRowType.font(13), .foregroundColor: UIColor.ledgerThemed(.ink),
+                .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.ink),
             ]))
             let label = UILabel()
             label.attributedText = line
@@ -689,7 +666,7 @@ final class LedgerAgentWriteCardView: UIView {
         if rows.count > Self.listedAtOnce {
             let open = isExpanded
             let text = LedgerAgentExtras.label(open ? String(localized: "收起明细") : String(localized: "查看 \(summary.transactionCount) 笔明细"),
-                                               size: 13, color: .ledgerThemed(.secondary))
+                                               size: LedgerType.note, color: .ledgerThemed(.secondary))
             let rest = UIView()
             rest.setContentHuggingPriority(.init(1), for: .horizontal)
             let line = UIStackView(arrangedSubviews: [text, LedgerAgentExtras.chevron(open: open, color: .ledgerThemed(.edge)), rest])
@@ -748,7 +725,7 @@ final class LedgerAgentTransactionLine: UIView {
         let strike: [NSAttributedString.Key: Any] = strikesThrough ? [.strikethroughStyle: NSUnderlineStyle.single.rawValue] : [:]
         let name = UILabel()
         name.attributedText = NSAttributedString(string: title, attributes: strike.merging([
-            .font: LedgerAgentRowType.font(14.5, .medium), .foregroundColor: UIColor.ledgerThemed(.ink),
+            .font: LedgerAgentRowType.font(LedgerType.body, .medium), .foregroundColor: UIColor.ledgerThemed(.ink),
         ]) { $1 })
         name.numberOfLines = 0
         let titles = UIStackView(arrangedSubviews: [name])
@@ -757,14 +734,14 @@ final class LedgerAgentTransactionLine: UIView {
         if let subtitle, !subtitle.isEmpty {
             let sub = UILabel()
             sub.text = subtitle
-            sub.font = Self.digits(LedgerAgentRowType.font(12))
+            sub.font = Self.digits(LedgerAgentRowType.font(LedgerType.note))
             sub.textColor = .ledgerThemed(.meta)
             sub.numberOfLines = 0
             titles.addArrangedSubview(sub)
         }
         let money = UILabel()
         money.attributedText = NSAttributedString(string: (isIncome ? "+" : "−") + amount, attributes: strike.merging([
-            .font: Self.digits(LedgerAgentRowType.font(14.5, .medium)),
+            .font: Self.digits(LedgerAgentRowType.font(LedgerType.body, .medium)),
             .foregroundColor: isIncome ? UIColor.ledgerThemed(.income) : UIColor.ledgerThemed(.ink),
         ]) { $1 })
         money.setContentHuggingPriority(.required, for: .horizontal)
@@ -789,7 +766,7 @@ final class LedgerAgentTransactionLine: UIView {
         if let note, !note.isEmpty {
             let label = UILabel()
             label.text = note
-            label.font = LedgerAgentRowType.font(12)
+            label.font = LedgerAgentRowType.font(LedgerType.note)
             label.textColor = .ledgerThemed(.meta)
             label.numberOfLines = 0
             stack.addArrangedSubview(label)
@@ -817,7 +794,7 @@ final class LedgerAgentCategoryTag: UIView {
         let color: UIColor = label.isUncategorized ? .ledgerThemed(.expense) : .ledgerThemed(.secondary)
         let text = UILabel()
         text.text = label.text
-        text.font = LedgerAgentRowType.font(12, label.isUncategorized ? .semibold : .regular, relativeTo: .caption1)
+        text.font = LedgerAgentRowType.font(LedgerType.note, label.isUncategorized ? .medium : .regular)
         text.textColor = color
         text.numberOfLines = 0
         let line = UIStackView(arrangedSubviews: [text])
@@ -834,7 +811,7 @@ final class LedgerAgentCategoryTag: UIView {
                 view.layer.borderColor = UIColor.ledgerThemed(.expense).resolvedColor(with: view.traitCollection).cgColor
             }
         } else {
-            backgroundColor = LedgerAgentWriteCardView.well
+            backgroundColor = .ledgerThemed(.selected)
         }
         LedgerAgentCards.pin(line, in: self, insets: UIEdgeInsets(top: 3, left: 9, bottom: 3, right: 9))
         isAccessibilityElement = true

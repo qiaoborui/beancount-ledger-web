@@ -277,7 +277,7 @@ struct LedgerAgentReplyBlock: View, Equatable {
         case let .prose(text):
             prose(text)
         case let .heading(level, text):
-            let size: CGFloat = level == 1 ? 20 : level == 2 ? 18 : 16.5
+            let size: CGFloat = level == 1 ? LedgerType.title : LedgerType.body
             Text(Self.inline(text, serif: true, weight: .semibold, size: size, relativeTo: .headline))
                 .font(BalancedReading.font(.semibold, size: size, relativeTo: .headline))
                 .foregroundStyle(LedgerAgentPalette.ink)
@@ -309,7 +309,7 @@ struct LedgerAgentReplyBlock: View, Equatable {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 0) {
                     GridRow {
                         ForEach(Array(header.enumerated()), id: \.offset) { column, cell in
-                            Text(Self.inline(cell)).balancedFont(size: 13, weight: .medium).foregroundStyle(LedgerAgentPalette.meta)
+                            Text(Self.inline(cell)).balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(LedgerAgentPalette.meta)
                                 .padding(.vertical, 6)
                                 .gridColumnAlignment(Self.isAmountColumn(column, rows) ? .trailing : .leading)
                         }
@@ -318,7 +318,7 @@ struct LedgerAgentReplyBlock: View, Equatable {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                         GridRow {
                             ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                                Text(Self.inline(cell)).balancedFont(size: 14).monospacedDigit().foregroundStyle(LedgerAgentPalette.ink)
+                                Text(Self.inline(cell)).balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(LedgerAgentPalette.ink)
                                     .padding(.vertical, 7)
                             }
                         }
@@ -338,7 +338,7 @@ struct LedgerAgentReplyBlock: View, Equatable {
                         UIPasteboard.general.string = code
                         copies += 1
                     } label: {
-                        Label("复制", systemImage: "doc.on.doc").balancedFont(size: 12)
+                        Label("复制", systemImage: "doc.on.doc").balancedFont(size: LedgerType.note)
                             .foregroundStyle(LedgerAgentPalette.meta)
                             .frame(minHeight: 28)
                             .contentShape(Rectangle())
@@ -348,7 +348,7 @@ struct LedgerAgentReplyBlock: View, Equatable {
                     .accessibilityIdentifier("ledger-agent-code-copy")
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Text(code).balancedMono(size: 12.5).foregroundStyle(LedgerAgentPalette.ink)
+                    Text(code).balancedMono(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.ink)
                         .textSelection(.enabled)
                         .fixedSize()
                 }
@@ -494,11 +494,11 @@ struct LedgerAgentRowBuilder {
     /// Shown once after the native core aborted the app during a turn.
     func crashBand(_ report: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("上次回答时 App 意外退出").balancedFont(size: 15, weight: .medium).foregroundStyle(LedgerAgentPalette.expense)
+            Text("上次回答时 App 意外退出").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(LedgerAgentPalette.expense)
             Text("下面是设备端引擎留下的诊断信息，不含 API Key。复制后发给开发者可以定位原因。")
-                .balancedFont(size: 12.5).foregroundStyle(LedgerAgentPalette.meta)
+                .balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
             ScrollView {
-                Text(report).balancedMono(size: 11).foregroundStyle(LedgerAgentPalette.secondary)
+                Text(report).balancedMono(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.secondary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -541,7 +541,9 @@ struct LedgerAgentRowBuilder {
                                         canUndoSettings: conversation.canUndoAppSettings(message),
                                         canStart: canStartVersion, canBranch: conversation.canBranch,
                                         version: versions.index, versions: versions.count,
-                                        shares: session.amountsVisible, labels: accountLabelsVersion)
+                                        shares: session.amountsVisible,
+                                        recordLeads: message.write == nil && conversation.pending == nil && message.id == last,
+                                        labels: accountLabelsVersion)
                 rows.append(answerRow(message, token: token))
             }
         }
@@ -606,6 +608,9 @@ struct LedgerAgentRowBuilder {
         let undoingSettings, canUndoSettings, canStart, canBranch: Bool
         let version, versions: Int
         let shares: Bool
+        /// 核对并写入账本 is what comes next: the latest draft, not yet
+        /// written or waiting in a change card.
+        let recordLeads: Bool
         /// The category names the answer's cards show, so a rename or a new
         /// category redraws them.
         let labels: Int
@@ -679,7 +684,9 @@ struct LedgerAgentRowBuilder {
         }
         if LedgerAgentReplyText.beancountDraft(in: message.text) != nil {
             let model = self.model
+            let primary = token.recordLeads
             native("record", { LedgerAgentRecordButton() }, update: { [weak model] view, _ in
+                view.isPrimary = primary
                 view.action = { model?.previewDraft(in: message) }
             })
         }
@@ -705,14 +712,12 @@ struct LedgerAgentRowBuilder {
                 view.action = { model?.present(.memory) }
             })
         }
-        if let footer = Self.footer(message) {
-            blocks.append(("footer", .text(.note(footer, centered: false, identifier: nil))))
-        }
         let versions = conversation.versions(of: message.id)
         let model = self.model
         let id = message.id
         let actions = LedgerAgentAnswerActionsContent(
             message: id, latest: token.latest, text: message.text, regenerateEnabled: token.canStart,
+            duration: Self.duration(message),
             shares: token.shares, version: versions.index, versions: versions.count, versionsEnabled: token.canBranch)
         let handlers = LedgerAgentAnswerActionHandlers(
             copy: { [weak model] in model?.copy($0) },
@@ -722,14 +727,11 @@ struct LedgerAgentRowBuilder {
                                         mascot: { LedgerAgentAnswerMascotView(dock: mascots, id: id) })
     }
 
-    /// How long the reply took, and how many tools it called.
-    private static func footer(_ message: LedgerAgentMessage) -> String? {
+    /// How long the reply took. How many reads it made is in the line over it.
+    private static func duration(_ message: LedgerAgentMessage) -> String? {
         guard let duration = message.duration else { return nil }
         let seconds = duration.formatted(.number.precision(.fractionLength(1)))
-        let tools = message.steps.isEmpty ? message.toolCalls.count : message.steps.filter { $0.kind == .tool }.count
-        return tools == 0
-            ? String(localized: "\(seconds) 秒")
-            : String(localized: "\(tools) 次工具调用 · \(seconds) 秒")
+        return String(localized: "\(seconds) 秒")
     }
 
     /// A question, with edit beside it, and the switch between its versions

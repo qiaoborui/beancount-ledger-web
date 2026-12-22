@@ -14,8 +14,8 @@ protocol LedgerAgentDrawerContent: AnyObject {
 
 /// Saved conversations of this ledger, as the content of the drawer that
 /// opens beside the chat from the left: the title with 新对话 beside it, the
-/// assistant's places, 已置顶 then 最近 (the rest, in the order of
-/// `LedgerAgentHistoryGroup`), and settings and search at the bottom.
+/// assistant's places, 已置顶 then the rest by day (`LedgerAgentHistoryGroup`),
+/// and settings and search at the bottom.
 /// Picking a conversation switches the page to it; a running one keeps
 /// running. A row can be renamed, pinned, shared as plain text or deleted
 /// from its long-press menu, and pinned by a swipe from the left. A drag to
@@ -30,12 +30,12 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
     LedgerAgentDrawerContent {
     private enum Item: Hashable {
         case place(LedgerAgentDrawerRoute)
-        case title(LedgerAgentHistoryRow.Section)
+        case title(LedgerAgentHistoryGroup.Kind)
         case conversation(UUID)
         case note(Note)
     }
 
-    private enum Note: Hashable { case empty, noMatch, footer }
+    private enum Note: Hashable { case empty, noMatch }
 
     /// What a conversation's row shows; a row is drawn again only when it
     /// changed.
@@ -154,10 +154,8 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
         view.addSubview(header)
 
         titleLabel.text = String(localized: "Pilot")
-        // A wordmark, in the launch cover's BeanPilot face: at the rows' face
-        // and weight five Latin letters read as one more row, not a name.
-        titleLabel.font = LedgerTextSizeOverride.scaledFont(
-            .monospacedSystemFont(ofSize: 26, weight: .semibold), style: .title2)
+        // A page's own title, as 概览 and 流水 set theirs.
+        titleLabel.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: LedgerType.title, weight: .semibold), style: .title2)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = .label
         titleLabel.adjustsFontSizeToFitWidth = true
@@ -173,7 +171,7 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
         glass.tintColor = .secondaryLabel
         glass.setContentHuggingPriority(.required, for: .horizontal)
         searchField.placeholder = String(localized: "搜索标题、问题和回答")
-        searchField.font = Self.font(15)
+        searchField.font = Self.font(LedgerType.body)
         searchField.adjustsFontForContentSizeCategory = true
         searchField.returnKeyType = .search
         searchField.autocorrectionType = .no
@@ -213,10 +211,10 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
             headerButton.bottomAnchor.constraint(equalTo: header.bottomAnchor),
             headerButton.widthAnchor.constraint(equalToConstant: 44),
             headerButton.heightAnchor.constraint(equalToConstant: 44),
-            titleLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 24),
+            titleLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: LedgerSpace.page),
             titleLabel.trailingAnchor.constraint(equalTo: headerButton.leadingAnchor, constant: -12),
             titleLabel.centerYAnchor.constraint(equalTo: headerButton.centerYAnchor),
-            searchBox.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 24),
+            searchBox.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: LedgerSpace.page),
             searchBox.trailingAnchor.constraint(equalTo: headerButton.leadingAnchor, constant: -12),
             searchBox.centerYAnchor.constraint(equalTo: headerButton.centerYAnchor),
             searchBox.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
@@ -254,16 +252,15 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
         }
         let textCell = UICollectionView.CellRegistration<LedgerAgentHistoryTextCell, Item> { cell, _, item in
             switch item {
-            case .title(let section):
-                cell.show(section == .pinned ? String(localized: "已置顶") : String(localized: "最近"), size: 14,
-                          insets: NSDirectionalEdgeInsets(top: 25, leading: 24, bottom: 11, trailing: 16), header: true)
+            case .title(let kind):
+                cell.show(kind == .pinned ? String(localized: "已置顶") : LedgerAgentHistoryGroup(kind: kind, items: []).title,
+                          insets: NSDirectionalEdgeInsets(top: 20, leading: 20, bottom: 4, trailing: 16), header: true)
             case .note(let note):
                 let text = switch note {
                 case .empty: String(localized: "还没有历史对话。问过的问题会按账本存在本机。")
                 case .noMatch: String(localized: "没有匹配的对话。")
-                case .footer: String(localized: "对话跟着账本存在本机，不进 Git 同步、备份或导出。置顶的对话不会因为数量太多被自动清理。")
                 }
-                cell.show(text, size: 13, insets: NSDirectionalEdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 20),
+                cell.show(text, insets: NSDirectionalEdgeInsets(top: 20, leading: 20, bottom: 14, trailing: 20),
                           header: false)
             default:
                 break
@@ -317,14 +314,14 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
         footerBottom.priority = .defaultHigh
         footerOverKeyboard = footer.bottomAnchor.constraint(lessThanOrEqualTo: keyboard.topAnchor, constant: -4)
         NSLayoutConstraint.activate([
-            settingsButton.leadingAnchor.constraint(equalTo: footer.leadingAnchor, constant: 20),
-            searchButton.trailingAnchor.constraint(equalTo: footer.trailingAnchor, constant: -20),
+            settingsButton.leadingAnchor.constraint(equalTo: footer.leadingAnchor, constant: 8),
+            searchButton.trailingAnchor.constraint(equalTo: footer.trailingAnchor, constant: -16),
             footer.leadingAnchor.constraint(equalTo: header.leadingAnchor),
             footer.trailingAnchor.constraint(equalTo: header.trailingAnchor),
             footerBottom,
             footerOverKeyboard,
             // The list ends above the footer instead of running under it.
-            collection.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 12),
+            collection.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 4),
             collection.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -12),
             collection.leadingAnchor.constraint(equalTo: header.leadingAnchor),
             collection.trailingAnchor.constraint(equalTo: header.trailingAnchor),
@@ -382,15 +379,12 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
         let all = sessions.saved
         // Grouped once per update: a search reads every message.
         let groups = LedgerAgentHistoryGroup.grouping(all.filter { $0.matches(query) })
-        let pinned = groups.first { $0.kind == .pinned }?.items ?? []
-        // Everything not pinned, newest first, as the groups order it.
-        let recent = groups.filter { $0.kind != .pinned }.flatMap(\.items)
 
         var items: [Item] = []
         // Claude puts its places (项目, Code, …) above the conversations;
         // these are the assistant's. A search is about conversations, so they
         // step aside while one is typed.
-        if query.isEmpty { items += LedgerAgentDrawerRoute.available.map(Item.place) }
+        if query.isEmpty { items += LedgerAgentDrawerRoute.drawer.map(Item.place) }
         if all.isEmpty {
             items.append(.note(.empty))
         } else if groups.isEmpty {
@@ -398,11 +392,9 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
         }
         var next: [UUID: RowState] = [:]
         var changed: [Item] = []
-        for row in LedgerAgentHistoryRow.rows(pinned: pinned, recent: recent) {
-            switch row {
-            case .title(let section):
-                items.append(.title(section))
-            case .conversation(let item):
+        for group in groups {
+            items.append(.title(group.kind))
+            for item in group.items {
                 let state = RowState(title: item.title, selected: item.id == sessions.current.id,
                                      running: isRunning(item.id), unwritten: item.unwrittenChange,
                                      pinned: item.pinnedAt != nil)
@@ -411,7 +403,6 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
                 items.append(.conversation(item.id))
             }
         }
-        if !all.isEmpty { items.append(.note(.footer)) }
         rows = next
         saved = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
@@ -705,8 +696,8 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
     }
 }
 
-/// A place or a conversation: its symbol and name on one line, 50pt tall,
-/// the name starting 60pt in. A conversation sits on a rounded pill (filled
+/// A place, its symbol before its name, or a conversation, its name alone on
+/// the title's edge; one line, 48pt tall. A conversation sits on a rounded pill (filled
 /// when it is the one on screen), which is also what a long press lifts; one
 /// answering shows a spinner at the end, and one holding a change not yet
 /// written a dot.
@@ -721,7 +712,7 @@ final class LedgerAgentHistoryRowCell: UICollectionViewListCell {
     private let dot = UIView()
     private var pillLeading: NSLayoutConstraint!
     private var pillTrailing: NSLayoutConstraint!
-    private var iconLeading: NSLayoutConstraint!
+    private var labelLeading: NSLayoutConstraint!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -730,7 +721,7 @@ final class LedgerAgentHistoryRowCell: UICollectionViewListCell {
         pill.layer.cornerCurve = .continuous
         icon.tintColor = .label
         icon.contentMode = .center
-        label.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: 17), style: .body)
+        label.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: LedgerType.body), style: .body)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = .label
         label.lineBreakMode = .byTruncatingTail
@@ -748,15 +739,15 @@ final class LedgerAgentHistoryRowCell: UICollectionViewListCell {
         for view in [icon, label, redaction, spinner, dot] { pill.addSubview(view) }
         pillLeading = pill.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
         pillTrailing = contentView.trailingAnchor.constraint(equalTo: pill.trailingAnchor)
-        iconLeading = icon.leadingAnchor.constraint(equalTo: pill.leadingAnchor)
-        let tall = pill.heightAnchor.constraint(greaterThanOrEqualToConstant: 50)
+        labelLeading = label.leadingAnchor.constraint(equalTo: pill.leadingAnchor)
+        let tall = pill.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)
         NSLayoutConstraint.activate([
-            pillLeading, pillTrailing, iconLeading, tall,
+            pillLeading, pillTrailing, labelLeading, tall,
             pill.topAnchor.constraint(equalTo: contentView.topAnchor),
             pill.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-            icon.widthAnchor.constraint(equalToConstant: 26),
+            icon.leadingAnchor.constraint(equalTo: pill.leadingAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 24),
             icon.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
-            label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 12),
             label.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
             label.topAnchor.constraint(greaterThanOrEqualTo: pill.topAnchor, constant: 8),
             label.trailingAnchor.constraint(lessThanOrEqualTo: spinner.leadingAnchor, constant: -4),
@@ -781,9 +772,10 @@ final class LedgerAgentHistoryRowCell: UICollectionViewListCell {
     }
 
     func showPlace(_ route: LedgerAgentDrawerRoute) {
-        pillLeading.constant = 22
-        pillTrailing.constant = 22
-        iconLeading.constant = 0
+        pillLeading.constant = LedgerSpace.page
+        pillTrailing.constant = LedgerSpace.page
+        labelLeading.constant = 24 + LedgerSpace.medium
+        icon.isHidden = false
         pill.backgroundColor = .clear
         setSymbol(route.symbol)
         label.text = route.name
@@ -799,13 +791,13 @@ final class LedgerAgentHistoryRowCell: UICollectionViewListCell {
     }
 
     func showConversation(title: String, selected: Bool, running: Bool, unwritten: Bool, redacted: Bool) {
-        pillLeading.constant = 12
-        pillTrailing.constant = 12
-        iconLeading.constant = 10
+        pillLeading.constant = 8
+        pillTrailing.constant = 8
+        labelLeading.constant = LedgerSpace.medium
+        icon.isHidden = true
         // An unselected row is filled with the drawer's own colour: invisible
         // in the list, and a solid pill when a long press lifts it.
-        pill.backgroundColor = selected ? .ledgerThemed(.selected) : .ledgerThemed(.page)
-        setSymbol("bubble.left")
+        pill.backgroundColor = selected ? .ledgerThemed(.sunken) : .ledgerThemed(.page)
         label.text = title
         label.textColor = redacted ? .clear : .label
         redaction.isHidden = !redacted
@@ -823,7 +815,7 @@ final class LedgerAgentHistoryRowCell: UICollectionViewListCell {
     }
 }
 
-/// A section's title (已置顶, 最近) or a note, in the quiet colour.
+/// A section's title (已置顶, 今天, …) or a note, in the quiet colour.
 final class LedgerAgentHistoryTextCell: UICollectionViewListCell {
     private let label = UILabel()
     private var edges: [NSLayoutConstraint] = []
@@ -840,9 +832,9 @@ final class LedgerAgentHistoryTextCell: UICollectionViewListCell {
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ text: String, size: CGFloat, insets: NSDirectionalEdgeInsets, header: Bool) {
+    func show(_ text: String, insets: NSDirectionalEdgeInsets, header: Bool) {
         label.text = text
-        label.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: size), style: .body)
+        label.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: LedgerType.note), style: .footnote)
         label.accessibilityTraits = header ? .header : .staticText
         NSLayoutConstraint.deactivate(edges)
         edges = [
@@ -855,33 +847,10 @@ final class LedgerAgentHistoryTextCell: UICollectionViewListCell {
     }
 }
 
-/// A row of the history list below its places: a section's title or a
-/// conversation, keyed so that a conversation keeps its key in either
-/// section.
-enum LedgerAgentHistoryRow: Identifiable {
-    enum Section { case pinned, recent }
-
-    case title(Section)
-    case conversation(LedgerAgentSavedConversation)
-
-    var id: String {
-        switch self {
-        case .title(let section): "title-\(section)"
-        case .conversation(let item): item.id.uuidString
-        }
-    }
-
-    static func rows(pinned: [LedgerAgentSavedConversation], recent: [LedgerAgentSavedConversation]) -> [Self] {
-        var rows: [Self] = []
-        if !pinned.isEmpty { rows.append(.title(.pinned)); rows += pinned.map(Self.conversation) }
-        if !recent.isEmpty { rows.append(.title(.recent)); rows += recent.map(Self.conversation) }
-        return rows
-    }
-}
-
-/// The places at the top of the drawer, pushed on the chat page's stack:
-/// the built-in Linux's terminal and files when the engine is in this
-/// build, then the assistant's artifacts, skills and memory.
+/// The assistant's places, pushed on the chat page's stack: the built-in
+/// Linux's terminal and files when the engine is in this build, then its
+/// artifacts, skills and memory. The drawer lists the last three; the Linux
+/// is in 更多, and in the page's menu on an iPad and a Mac.
 enum LedgerAgentDrawerRoute: String, Identifiable, Hashable, CaseIterable {
     case terminal, files, artifacts, skills, memory
 
@@ -906,6 +875,8 @@ enum LedgerAgentDrawerRoute: String, Identifiable, Hashable, CaseIterable {
         case .memory: "brain"
         }
     }
+
+    static let drawer: [LedgerAgentDrawerRoute] = [.artifacts, .skills, .memory]
 
     static var available: [LedgerAgentDrawerRoute] {
         LedgerLinuxMachine.engineAvailable ? allCases : [.artifacts, .skills, .memory]

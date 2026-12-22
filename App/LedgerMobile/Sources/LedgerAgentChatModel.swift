@@ -279,6 +279,13 @@ final class LedgerAgentChatModel: ObservableObject {
     /// Nothing to send and nothing to stop: the button waits, dimmed.
     var sendIsResting: Bool { !conversation.isRunning && !canSend }
 
+    /// Whether the send button is in the dock at all: with nothing to send
+    /// its corner is the microphone's.
+    var showsSend: Bool {
+        conversation.isRunning || canSend || !conversation.staged.isEmpty
+            || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     /// The suggestion shown faintly in an empty composer: the likely next
     /// question after an answer, or the first starter in a new conversation.
     var ghost: String? { ghost(for: draft) }
@@ -296,7 +303,7 @@ final class LedgerAgentChatModel: ObservableObject {
 
     var placeholder: String {
         if !conversation.staged.isEmpty { return String(localized: "说说要对哪个账户，或直接发送") }
-        return conversation.pending == nil ? String(localized: "问问账本，比如「上个月餐饮花了多少」")
+        return conversation.pending == nil ? String(localized: "问账本，或记一笔")
             : String(localized: "还要怎么改…")
     }
 

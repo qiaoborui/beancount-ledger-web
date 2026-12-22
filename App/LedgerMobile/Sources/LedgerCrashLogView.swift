@@ -18,7 +18,7 @@ struct LedgerCrashLogView: View {
             Section {
                 if entries.isEmpty {
                     Text("没有崩溃记录")
-                        .balancedFont(size: 14)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .frame(minHeight: 44, alignment: .leading)
                         .listRowBackground(BalancedPalette.page)
@@ -46,7 +46,7 @@ struct LedgerCrashLogView: View {
                     .listRowBackground(BalancedPalette.page)
             } footer: {
                 Text("最近 20 条，超出后自动删掉最旧的。记录只有时间、App 版本、页面和操作路径，不含 API Key、金额或交易内容。点一条可以复制或分享给开发者。")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .listRowBackground(BalancedPalette.page)
             }
@@ -65,7 +65,7 @@ struct LedgerCrashLogView: View {
                         .listRowBackground(BalancedPalette.page)
                 } footer: {
                     Text("设备端引擎留下的诊断信息。Pilot 页面仍会在下次打开时提示一次。")
-                        .balancedFont(size: 12.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                 }
@@ -77,7 +77,7 @@ struct LedgerCrashLogView: View {
                         confirmingClear = true
                     } label: {
                         Text("清空全部崩溃日志")
-                            .balancedFont(size: 15, weight: .text)
+                            .balancedFont(size: LedgerType.body, weight: .text)
                             .foregroundStyle(BalancedPalette.expense)
                             .frame(minHeight: 44, alignment: .leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -109,15 +109,15 @@ struct LedgerCrashLogView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title)
-                    .balancedFont(size: 15, weight: .text)
+                    .balancedFont(size: LedgerType.body, weight: .text)
                     .foregroundStyle(BalancedPalette.ink)
                 Text(entry.date.formatted(date: .abbreviated, time: .shortened))
-                    .balancedFont(size: 12)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
             }
             Spacer(minLength: 8)
             Text(ByteCountFormatter.string(fromByteCount: Int64(entry.size), countStyle: .file))
-                .balancedFont(size: 12)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.meta)
         }
         .frame(minHeight: 44)
@@ -161,7 +161,7 @@ private struct LedgerCrashLogDetailView: View {
             Section {
                 ScrollView {
                     Text(entry.text)
-                        .balancedMono(size: 11)
+                        .balancedMono(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.secondary)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -204,7 +204,7 @@ private struct LedgerCrashLogDetailView: View {
                 .listRowBackground(BalancedPalette.page)
             } footer: {
                 Text("报告只含固定的诊断字段，不含 API Key、账本金额或交易内容。")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .listRowBackground(BalancedPalette.page)
             }

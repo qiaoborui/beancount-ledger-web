@@ -317,7 +317,7 @@ struct TransactionFilterBar: View {
         HStack(spacing: 0) {
             ForEach(TransactionKindFilter.allCases) { filter in
                 Button { kindFilter = filter } label: {
-                    Text(filter.title).terminalFont(size: 13, weight: kindFilter == filter ? .semibold : .regular)
+                    Text(filter.title).terminalFont(size: LedgerType.note, weight: kindFilter == filter ? .semibold : .regular)
                         .foregroundStyle(kindFilter == filter ? BalancedPalette.ink : BalancedPalette.secondary)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .overlay(alignment: .bottom) {
@@ -345,13 +345,13 @@ private struct BalancedTransactionFilterBar: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 22) {
+            HStack(spacing: 24) {
                 ForEach(TransactionKindFilter.allCases) { filter in
                     Button { kindFilter = filter } label: {
                         HStack(spacing: 4) {
-                            Text(filter.title).balancedFont(size: 14.5, weight: kindFilter == filter ? .semibold : .regular)
+                            Text(filter.title).balancedFont(size: LedgerType.body, weight: kindFilter == filter ? .semibold : .regular)
                             Text(countText(filter))
-                                .balancedFont(size: 11.5).monospacedDigit()
+                                .balancedFont(size: LedgerType.body, weight: kindFilter == filter ? .semibold : .regular).monospacedDigit()
                         }
                         .foregroundStyle(kindFilter == filter ? BalancedPalette.ink : BalancedPalette.meta)
                         .frame(minHeight: 44)
@@ -362,7 +362,7 @@ private struct BalancedTransactionFilterBar: View {
                 }
             }
         }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         .accessibilityIdentifier("transaction-kind-filter")
     }
 }
@@ -383,7 +383,7 @@ private struct BalancedTransactionFilterSettle: View {
     private var totalColor: Color {
         switch kind {
         case .income: BalancedPalette.income
-        case .expense: BalancedPalette.expense
+        case .expense: BalancedPalette.ink
         case .all, .transfer: BalancedPalette.ink
         }
     }
@@ -391,33 +391,33 @@ private struct BalancedTransactionFilterSettle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text("筛选结果").balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.secondary)
+                Text("筛选结果").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.secondary)
                 Spacer(minLength: 12)
-                Text("\(count) 笔").balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                Text("\(count) 笔").balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
             }.padding(.bottom, 10)
             VStack(spacing: 0) {
                 ForEach(rows, id: \.label) { row in
                     HStack(alignment: .firstTextBaseline, spacing: 16) {
-                        Text(row.label).balancedFont(size: 15).foregroundStyle(BalancedPalette.secondary)
+                        Text(row.label).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
                         Spacer(minLength: 8)
                         // No `.minimumScaleFactor` here: inside a List row it can lock
                         // onto an incorrect (far too small) scale from an early
                         // measurement pass. These strings are short and always fit.
                         Text(session.amountsVisible ? sign + MoneyText.format(minorUnits: abs(row.minorUnits), currency: currency, showsCurrency: false) : "••••••")
-                            .font(BalancedWeight.text.font(size: 15, relativeTo: .body))
+                            .font(BalancedWeight.text.font(size: LedgerType.body, relativeTo: .body))
                             .monospacedDigit().foregroundStyle(BalancedPalette.ink).lineLimit(1).fixedSize()
                             .ledgerRollingAmount(row.minorUnits)
                     }.padding(.vertical, 6)
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Text("合计").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                Text("合计").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 Spacer(minLength: 8)
                 // `.settle-total dd`: 30/500/-0.025em, same as OverviewView's settle total.
                 // Rolls like AmountLabel; BalancedAmount itself is not used because its
                 // `.minimumScaleFactor` mismeasures inside List rows (see above).
                 Text(session.amountsVisible ? sign + MoneyText.format(minorUnits: abs(total), currency: currency, showsCurrency: false) : "••••••")
-                    .font(BalancedWeight.medium.font(size: 30, relativeTo: .title))
+                    .font(BalancedWeight.medium.font(size: LedgerType.hero, relativeTo: .title))
                     .tracking(-0.75).monospacedDigit().foregroundStyle(totalColor).lineLimit(1).fixedSize()
                     .ledgerRollingAmount(total)
             }
@@ -430,9 +430,8 @@ private struct BalancedTransactionFilterSettle: View {
     }
 }
 
-/// `.daysep` — date (bold, ink-2) + weekday (ink-3) on the left, the day's
-/// kind summary (if any), then a 1px rule that grows to fill the rest of the
-/// row inline — not a separate rule drawn under the whole header.
+/// A day's heading: its date and weekday, the day's kind summary (if any) at
+/// the trailing end, and a hairline under both.
 private struct BalancedTransactionDayHeader: View {
     let date: String
     let weekday: String
@@ -440,18 +439,18 @@ private struct BalancedTransactionDayHeader: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            (Text(date).font(BalancedWeight.semibold.font(size: 12.5, relativeTo: .caption)).foregroundColor(BalancedPalette.secondary)
-             + Text(" " + weekday).font(BalancedWeight.regular.font(size: 12.5, relativeTo: .caption)).foregroundColor(BalancedPalette.meta))
-                .monospacedDigit()
+            Text(date + " " + weekday).balancedFont(size: LedgerType.note).monospacedDigit()
+                .foregroundStyle(BalancedPalette.secondary)
+            Spacer(minLength: 8)
             if !summary.text.isEmpty {
-                Text(summary.text).balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.secondary)
+                Text(summary.text).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.secondary)
                     .ledgerRollingAmount(summary.minorUnits)
             }
-            BalancedPalette.rule.frame(height: 1)
         }
         .frame(minHeight: 20)
         .padding(.top, 20)
-        .padding(.bottom, 6)
+        .padding(.bottom, 8)
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         .textCase(nil)
     }
 }
@@ -500,12 +499,12 @@ private struct BalancedLedgerTransactionRow: View {
             : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         layout {
             VStack(alignment: .leading, spacing: 3) {
-                Text(presentation.title).balancedFont(size: 15.5, weight: .text)
+                Text(presentation.title).balancedFont(size: LedgerType.body, weight: .medium)
                     .foregroundStyle(BalancedPalette.ink).lineLimit(2)
                 if let transferPath {
-                    Text(transferPath).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta).lineLimit(2)
+                    Text(transferPath).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(2)
                 } else {
-                    Text(presentation.subtitle).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta).lineLimit(2)
+                    Text(presentation.subtitle).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(2)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 3) {
@@ -513,17 +512,17 @@ private struct BalancedLedgerTransactionRow: View {
                 // colour; expense and transfers stay ink and carry their meaning
                 // in the sign — batch 1's opposed-pair rule.
                 Text(amountText)
-                    .font(BalancedWeight.medium.font(size: 15.5, relativeTo: .body))
+                    .font(BalancedWeight.medium.font(size: LedgerType.body, relativeTo: .body))
                     .monospacedDigit()
                     .foregroundStyle(presentation.kind == .income ? BalancedPalette.income : BalancedPalette.ink)
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityIdentifier("transaction-card-amount-\(transaction.source.line)")
-                Text(presentation.isRefund ? String(localized: "退款") : presentation.kind == .transfer ? String(localized: "转账") : visual.categoryLabel).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                Text(presentation.isRefund ? String(localized: "退款") : presentation.kind == .transfer ? String(localized: "转账") : visual.categoryLabel).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .accessibilityIdentifier("transaction-category-\(transaction.source.line)")
             }
         }
-        .padding(.vertical, 11)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         .contentShape(Rectangle())
     }
 }
@@ -936,9 +935,6 @@ struct TransactionsView: View {
         // A remote list's displayed rows already are the filtered rows; a local
         // list never shows the remote footer. Filtering again per body was waste.
         let filtered = session.isLocal ? [] : displayed
-        let count: Int? = session.isLocal
-            ? session.localTransactionSummary?.matchedCount ?? session.localTransactionKindCountsHint(for: filters)?[filters.kind]
-            : displayed.count
         let grouped = Dictionary(grouping: displayed, by: \.date)
             .map { (date: $0.key, transactions: $0.value) }
             .sorted { $0.date > $1.date }
@@ -957,7 +953,7 @@ struct TransactionsView: View {
                     HStack(spacing: 9) {
                         Image(systemName: "magnifyingglass").font(.system(size: 15))
                         TextField("商户、备注或标签", text: $searchText)
-                            .balancedFont(size: 14.5).autocorrectionDisabled()
+                            .balancedFont(size: LedgerType.body).autocorrectionDisabled()
                             .accessibilityIdentifier("transaction-quick-search")
                             // ⌘F (LedgerKeyboardCommands.swift).
                             .ledgerFindTarget()
@@ -967,18 +963,16 @@ struct TransactionsView: View {
                         }
                     }
                     .foregroundStyle(BalancedPalette.meta).padding(.horizontal, 12)
-                    .frame(minHeight: 40)
-                    .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .padding(.bottom, 14)
-                    BalancedTransactionFilterBar(kindFilter: $filters.kind, counts: kindCounts)
-                    HStack {
-                        Text((filters.account.flatMap { labels[$0] ?? $0 } ?? String(localized: "全部账户")) + " · " + (count.map { String(localized: "\($0) 笔") } ?? String(localized: "统计中")))
-                            .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
-                        Spacer(minLength: 8)
+                    .frame(minHeight: 44)
+                    .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
+                    .padding(.bottom, 8)
+                    HStack(spacing: 8) {
+                        BalancedTransactionFilterBar(kindFilter: $filters.kind, counts: kindCounts)
                         Button("筛选", systemImage: "line.3.horizontal.decrease") { filterPresented = true }
-                            .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.ink).frame(minHeight: 44)
+                            .labelStyle(.iconOnly).font(.system(size: 17))
+                            .foregroundStyle(BalancedPalette.ink).buttonStyle(.plain)
+                            .frame(width: 36, height: 44, alignment: .trailing).contentShape(Rectangle())
                     }
-                    .padding(.top, 10)
                 }
                 .padding(.top, 4)
                 .id("transaction-list-top")
@@ -1030,7 +1024,7 @@ struct TransactionsView: View {
                         ProgressView().controlSize(.small).tint(BalancedPalette.meta)
                         Text("正在读取流水…")
                     }
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .accessibilityElement(children: .combine)
@@ -1080,7 +1074,7 @@ struct TransactionsView: View {
                         infiniteScrollFooter
                     } else {
                         Text(balancedListFootnote(count: displayed.count))
-                            .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             .padding(.top, 12).padding(.bottom, 20)
                     }
                 }
@@ -1090,7 +1084,7 @@ struct TransactionsView: View {
             } else if !session.isLocal && !filtered.isEmpty {
                 Section {
                     Text("\(filtered.count) / \(transactions.count) 笔")
-                        .balancedFont(size: 12.5).monospacedDigit()
+                        .balancedFont(size: LedgerType.note).monospacedDigit()
                         .foregroundStyle(BalancedPalette.meta)
                 }
                 .listRowBackground(Color.clear)
@@ -1123,7 +1117,7 @@ struct TransactionsView: View {
                     Text("继续加载")
                 }
             }
-            .balancedFont(size: 12)
+            .balancedFont(size: LedgerType.note)
             .foregroundStyle(BalancedPalette.meta)
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
@@ -1230,7 +1224,7 @@ struct TransactionsView: View {
                 HStack(spacing: 9) {
                     Image(systemName: "magnifyingglass").font(.system(size: 14))
                     TextField("商户、备注或标签", text: $searchText)
-                        .balancedFont(size: 14).autocorrectionDisabled()
+                        .balancedFont(size: LedgerType.body).autocorrectionDisabled()
                         .accessibilityIdentifier("transaction-quick-search")
                     if !searchText.isEmpty {
                         Button { searchText = ""; filters.query = "" } label: { Image(systemName: "xmark.circle") }
@@ -1240,23 +1234,23 @@ struct TransactionsView: View {
                 }
                 .foregroundStyle(BalancedPalette.meta).padding(.horizontal, 12)
                 .frame(minHeight: 34)
-                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
                 .frame(maxWidth: 320)
                 BalancedTransactionFilterBar(kindFilter: $filters.kind, counts: displayedKindCounts)
                     .frame(maxWidth: 420)
                 Spacer(minLength: 8)
                 Text((filters.account.flatMap { labels[$0] ?? $0 } ?? String(localized: "全部账户")) + " · "
                      + (count.map { String(localized: "\($0) 笔") } ?? String(localized: "统计中")))
-                    .balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                     .lineLimit(1)
                 Button("筛选", systemImage: "line.3.horizontal.decrease") { filterPresented = true }
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.ink)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                     .buttonStyle(.plain)
                 Button(tableEditMode.isEditing ? String(localized: "完成") : String(localized: "选择")) {
                     tableEditMode = tableEditMode.isEditing ? .inactive : .active
                     if !tableEditMode.isEditing { tableSelection.removeAll() }
                 }
-                .balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                .balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("transaction-table-select-mode")
             }
@@ -1305,7 +1299,7 @@ struct TransactionsView: View {
                 ProgressView().controlSize(.small).tint(BalancedPalette.meta)
                 Text("正在读取流水…")
             }
-            .balancedFont(size: 12.5)
+            .balancedFont(size: LedgerType.note)
             .foregroundStyle(BalancedPalette.meta)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .combine)
@@ -1328,7 +1322,7 @@ struct TransactionsView: View {
             Text(hasMore
                  ? String(localized: "已加载 \(loadedCount) 笔，排序和全选只作用于已加载的流水")
                  : String(localized: "已全部加载 \(loadedCount) 笔"))
-                .balancedFont(size: 12).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
             Spacer(minLength: 8)
             if hasMore {
                 Button {
@@ -1341,14 +1335,14 @@ struct TransactionsView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .balancedFont(size: 12).foregroundStyle(BalancedPalette.ink)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                 .disabled(loading)
                 .accessibilityIdentifier("transaction-load-more")
             }
         }
         .padding(.horizontal, 20)
         .frame(minHeight: 36)
-        .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
     /// One entry point for the selection bar, the context menu and the keys.
@@ -1428,7 +1422,7 @@ struct TransactionsView: View {
     private var transactionActions: some View {
         if isSelecting {
             Button("完成") { endSelection() }
-                .font(.system(size: 13)).frame(minWidth: 44, minHeight: 44)
+                .font(.system(size: LedgerType.note)).frame(minWidth: 44, minHeight: 44)
                 .accessibilityLabel("完成多选")
         } else if actionRequestID != nil {
             ProgressView().frame(width: 44, height: 44).accessibilityLabel("准备交易操作")
@@ -2052,7 +2046,7 @@ private struct TransactionFilterChips: View {
                     filters.account = nil
                     filters.tags.removeAll()
                 }
-                .balancedFont(size: 12.5, weight: .medium)
+                .balancedFont(size: LedgerType.note, weight: .medium)
                 .foregroundStyle(BalancedPalette.ink)
                 .frame(minHeight: 32)
                 .buttonStyle(.plain)
@@ -2066,10 +2060,10 @@ private struct TransactionFilterChips: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Text(title)
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .lineLimit(1)
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 9, weight: .semibold))
             }
             .foregroundStyle(BalancedPalette.secondary)
             .padding(.bottom, 6)
@@ -2143,19 +2137,19 @@ private struct TransactionFilterSheet: View {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(BalancedPalette.meta)
                         TextField("搜索标签", text: $tagQuery)
-                            .balancedFont(size: 15)
+                            .balancedFont(size: LedgerType.body)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                     }
 
                     if !facetsReady && availableTags.isEmpty && tags.isEmpty {
-                        Text("完整标签列表尚未读取").balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                        Text("完整标签列表尚未读取").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     } else if availableTags.isEmpty, tags.isEmpty {
                         Text("当前范围没有标签")
-                            .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     } else if displayedTags.isEmpty {
                         Text("没有匹配标签")
-                            .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     } else {
                         ForEach(displayedTags, id: \.self) { tag in
                             Button {
@@ -2166,7 +2160,7 @@ private struct TransactionFilterSheet: View {
                                 }
                             } label: {
                                 HStack {
-                                    Text("#\(tag)").balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
+                                    Text("#\(tag)").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                                     Spacer()
                                     if tags.contains(tag) {
                                         Image(systemName: "checkmark")
@@ -2183,23 +2177,23 @@ private struct TransactionFilterSheet: View {
                     }
                 } header: {
                     HStack {
-                        Text("标签").balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.meta)
+                        Text("标签").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
                         if !tags.isEmpty {
-                            Text("已选 \(tags.count)").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                            Text("已选 \(tags.count)").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                     }
                     .listRowBackground(BalancedPalette.page)
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("选择多个标签时，显示包含其中任一标签的交易。")
-                            .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         if let onOpenEventReports {
                             Button {
                                 onDone()
                                 onOpenEventReports()
                             } label: {
                                 Text("打开事件与项目独立核算看板")
-                                    .balancedFont(size: 13, weight: .medium)
+                                    .balancedFont(size: LedgerType.note, weight: .medium)
                                     .foregroundStyle(BalancedPalette.ink)
                                     .padding(.bottom, 1)
                                     .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
@@ -2252,14 +2246,14 @@ struct TransactionContextLine: View {
             : AnyLayout(HStackLayout(spacing: 4))
         layout {
             Text(category)
-                .ledgerScaledFont(size: 12, weight: .medium)
+                .ledgerScaledFont(size: LedgerType.note, weight: .medium)
                 .foregroundStyle(BalancedPalette.secondary)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .layoutPriority(1)
                 .accessibilityIdentifier("transaction-category-\(transaction.source.line)")
             if !note.isEmpty {
                 Text("· \(note)")
-                    .ledgerScaledFont(size: 12)
+                    .ledgerScaledFont(size: LedgerType.note)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -2324,7 +2318,7 @@ struct TransactionRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 headingLayout {
                     Text(presentation.title)
-                        .ledgerScaledFont(size: 15, weight: .medium)
+                        .ledgerScaledFont(size: LedgerType.body, weight: .medium)
                         .foregroundStyle(BalancedPalette.ink)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -2332,7 +2326,7 @@ struct TransactionRow: View {
                         minorUnits: presentation.minorUnits,
                         currency: presentation.currency,
                         prefix: amountPrefix(presentation.kind),
-                        font: .system(size: 15.5, weight: .semibold, design: .monospaced),
+                        font: .system(size: LedgerType.body, weight: .semibold).monospacedDigit(),
                         color: amountColor(presentation.kind)
                     )
                     .lineLimit(1)
@@ -2341,7 +2335,7 @@ struct TransactionRow: View {
 
                     if let selectionState {
                         Image(systemName: selectionState ? "checkmark.circle.fill" : "circle")
-                            .font(.system(.title3, design: .default, weight: .semibold))
+                            .font(.system(.title2, design: .default, weight: .semibold))
                             .foregroundStyle(selectionState ? BalancedPalette.ink : BalancedPalette.secondary)
                             .frame(width: 28, height: 28)
                             .accessibilityIdentifier("transaction-card-selection-\(transaction.source.line)")
@@ -2410,14 +2404,14 @@ private struct TransactionBatchActionBar: View {
     var body: some View {
         HStack(spacing: LedgerSpacing.sm) {
             Button(allSelected ? allSelectedTitle : String(localized: "全选")) { onToggleAll() }
-                .font(.system(.caption, design: .default, weight: .semibold))
+                .font(.system(.footnote, design: .default, weight: .semibold))
                 .foregroundStyle(BalancedPalette.ink)
                 .frame(minWidth: 44, minHeight: 40)
                 .disabled(!canToggleAll || totalCount == 0)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(isCounting ? "正在统计已选" : "已选 \(selectedCount) 笔")
-                    .font(.system(.caption, design: .default, weight: .semibold).monospacedDigit())
+                    .font(.system(.footnote, design: .default, weight: .semibold).monospacedDigit())
                     .foregroundStyle(BalancedPalette.ink)
                 Text("当前可选 \(totalCount) 笔")
                     .font(.system(.caption2, design: .default).monospacedDigit())
@@ -2496,30 +2490,30 @@ private struct TransactionTagEditorSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("使用空格或逗号分隔多个标签。选中的标签会加到这批流水上，用来做跨月的事件报表。")
-                        .balancedFont(size: 12.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .padding(.top, 2)
                         .padding(.bottom, 14)
 
                     HStack {
                         Text("将添加到")
-                            .balancedFont(size: 14)
+                            .balancedFont(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.secondary)
                         Spacer()
                         Text("\(selectedCount) 条流水")
-                            .balancedFont(size: 14, weight: .text)
+                            .balancedFont(size: LedgerType.body, weight: .text)
                             .monospacedDigit()
                             .foregroundStyle(BalancedPalette.ink)
                     }
                     .frame(minHeight: 44)
-                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
 
                     if !typedTags.isEmpty {
                         BalancedSectionLabel(text: String(localized: "将应用"))
                         ForEach(typedTags, id: \.self) { tag in
                             HStack {
                                 Text("#" + tag)
-                                    .balancedFont(size: 15, weight: .text)
+                                    .balancedFont(size: LedgerType.body, weight: .text)
                                     .foregroundStyle(BalancedPalette.ink)
                                 Spacer()
                                 Image(systemName: "checkmark")
@@ -2527,13 +2521,13 @@ private struct TransactionTagEditorSheet: View {
                                     .foregroundStyle(BalancedPalette.ink)
                             }
                             .frame(minHeight: 44)
-                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                         }
                     }
 
                     BalancedSectionLabel(text: String(localized: "新建标签"))
                     TextField("#", text: $input)
-                        .balancedMono(size: 15)
+                        .balancedMono(size: LedgerType.body)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         // Tags are letters, digits, - and _ only; a pinyin
@@ -2551,7 +2545,7 @@ private struct TransactionTagEditorSheet: View {
 
                     if let errorMessage {
                         Text(errorMessage)
-                            .balancedFont(size: 12.5)
+                            .balancedFont(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.expense)
                             .padding(.top, 8)
                     }
@@ -2668,7 +2662,7 @@ struct TransactionMoneyFlowView: View {
     var body: some View {
         if !flow.fromLegs.isEmpty || !flow.toLegs.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("资金流向").balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.meta)
+                Text("资金流向").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
                 HStack(alignment: .top, spacing: 12) {
                     column(String(localized: "来源"), legs: flow.fromLegs)
                     Image(systemName: "arrow.right")
@@ -2684,12 +2678,12 @@ struct TransactionMoneyFlowView: View {
                 NavigationStack {
                     List {
                         Section {
-                            Text(leg.label).balancedFont(size: 15)
-                            Text(leg.account).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta).textSelection(.enabled)
+                            Text(leg.label).balancedFont(size: LedgerType.body)
+                            Text(leg.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).textSelection(.enabled)
                         } header: { TerminalSectionLabel(text: String(localized: "账户")) }
                         Section {
                             AmountLabel(minorUnits: leg.amount, currency: leg.currency,
-                                font: BalancedWeight.text.font(size: 15))
+                                font: BalancedWeight.text.font(size: LedgerType.body))
                                 .monospacedDigit()
                         } header: { TerminalSectionLabel(text: String(localized: "本笔金额")) }
                     }
@@ -2708,11 +2702,11 @@ struct TransactionMoneyFlowView: View {
 
     private func column(_ title: String, legs: [TransactionMoneyFlowLeg]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             ForEach(legs) { leg in
                 VStack(alignment: .leading, spacing: 4) {
                     Image(systemName: outlineGlyph(leg.iconName))
-                        .font(.system(size: 15, weight: .light))
+                        .font(.system(size: 15, weight: .regular))
                         .symbolRenderingMode(.monochrome)
                         .foregroundStyle(BalancedPalette.ink)
                         .frame(width: 28, height: 28)
@@ -2720,12 +2714,12 @@ struct TransactionMoneyFlowView: View {
                             Circle().stroke(BalancedPalette.edge, lineWidth: 1)
                         }
                     Text(leg.label)
-                        .balancedFont(size: 14, weight: .medium)
+                        .balancedFont(size: LedgerType.body, weight: .medium)
                         .foregroundStyle(BalancedPalette.ink)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Text(leg.account)
-                        .balancedMono(size: 11)
+                        .balancedMono(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -2734,10 +2728,10 @@ struct TransactionMoneyFlowView: View {
                             // ImageRenderer has no LedgerSession environment. Explicit exports
                             // use the same standalone amount presentation as the receipt header.
                             ShareAmountText(minorUnits: leg.amount, currency: leg.currency,
-                                font: BalancedWeight.medium.font(size: 14))
+                                font: BalancedWeight.medium.font(size: LedgerType.body))
                         } else {
                             AmountLabel(minorUnits: leg.amount, currency: leg.currency,
-                                font: BalancedWeight.medium.font(size: 14),
+                                font: BalancedWeight.medium.font(size: LedgerType.body),
                                 color: BalancedPalette.ink)
                         }
                     }
@@ -2753,7 +2747,7 @@ struct TransactionMoneyFlowView: View {
                 .accessibilityHint(compact ? "" : "查看账户全称与金额")
             }
             if legs.isEmpty {
-                Text("无对应分录").balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                Text("无对应分录").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -2813,9 +2807,9 @@ struct TransactionDetailView: View {
                             .font(.system(size: 13))
                             .foregroundStyle(BalancedPalette.expense)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("待核对交易").balancedFont(size: 13, weight: .medium).foregroundStyle(BalancedPalette.expense)
+                            Text("待核对交易").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.expense)
                             Text(transaction.pendingReasons.map(\.label).joined(separator: " · "))
-                                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                         Spacer()
                     }
@@ -2826,8 +2820,8 @@ struct TransactionDetailView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(categoryVisual.categoryLabel).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                            Text(transaction.date).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                            Text(categoryVisual.categoryLabel).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
+                            Text(transaction.date).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                         Spacer()
                         BalancedTag(text: kindBadgeText(presentation), kind: {
@@ -2845,7 +2839,7 @@ struct TransactionDetailView: View {
                             minorUnits: presentation.minorUnits,
                             currency: presentation.currency,
                             prefix: amountPrefix(presentation.kind),
-                            font: BalancedWeight.medium.font(size: 28),
+                            font: BalancedWeight.medium.font(size: LedgerType.hero),
                             color: amountColor(presentation.kind)
                         )
                         .monospacedDigit()
@@ -2853,13 +2847,13 @@ struct TransactionDetailView: View {
                         .minimumScaleFactor(0.6)
 
                         Text(presentation.title)
-                            .balancedFont(size: 17, weight: .medium)
+                            .balancedFont(size: LedgerType.body, weight: .medium)
                             .foregroundStyle(BalancedPalette.ink)
                             .multilineTextAlignment(.center)
 
                         if !presentation.subtitle.isEmpty {
                             Text(presentation.subtitle)
-                                .balancedFont(size: 14)
+                                .balancedFont(size: LedgerType.note)
                                 .foregroundStyle(BalancedPalette.meta)
                                 .multilineTextAlignment(.center)
                         }
@@ -2868,7 +2862,7 @@ struct TransactionDetailView: View {
                     .padding(.vertical, 6)
                     .padding(.bottom, 10)
 
-                    BalancedPalette.rule.frame(height: 1).padding(.bottom, 14)
+                    BalancedPalette.rule.frame(height: 0.5).padding(.bottom, 14)
 
                     // Money Flow
                     let moneyFlow = TransactionMoneyFlow.build(
@@ -2879,7 +2873,7 @@ struct TransactionDetailView: View {
                     TransactionMoneyFlowView(flow: moneyFlow)
                         .padding(.bottom, 14)
 
-                    BalancedPalette.rule.frame(height: 1).padding(.bottom, 10)
+                    BalancedPalette.rule.frame(height: 0.5).padding(.bottom, 10)
 
                     // Info Rows
                     VStack(spacing: 10) {
@@ -2887,7 +2881,7 @@ struct TransactionDetailView: View {
 
                         if let tags = transaction.tags, !tags.isEmpty {
                             HStack(alignment: .center) {
-                                Text("交易标签").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                                Text("交易标签").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 Spacer()
                                 HStack(spacing: 10) {
                                     ForEach(tags, id: \.self) { tag in
@@ -2895,7 +2889,7 @@ struct TransactionDetailView: View {
                                             selectedEventTag = tag
                                         } label: {
                                             Text("#\(tag)")
-                                                .balancedFont(size: 12.5)
+                                                .balancedFont(size: LedgerType.note)
                                                 .foregroundStyle(BalancedPalette.ink)
                                                 .padding(.bottom, 1)
                                                 .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
@@ -2916,7 +2910,7 @@ struct TransactionDetailView: View {
                     Spacer()
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                        Text("借贷平衡").balancedFont(size: 11.5)
+                        Text("借贷平衡").balancedFont(size: LedgerType.note)
                     }
                     .foregroundStyle(BalancedPalette.income)
                 }
@@ -2929,19 +2923,19 @@ struct TransactionDetailView: View {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(accountLabel(posting.account))
-                                        .balancedFont(size: 15, weight: .text)
+                                        .balancedFont(size: LedgerType.body, weight: .text)
                                         .foregroundStyle(BalancedPalette.ink)
                                         .lineLimit(1)
                                         .truncationMode(.middle)
-                                    Text(posting.account).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                                    Text(posting.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
                                 }
                                 Spacer()
                                 AmountLabel(
                                     minorUnits: abs(posting.amount),
                                     currency: posting.currency ?? presentation.currency,
                                     prefix: posting.amount < 0 ? "−" : "",
-                                    font: BalancedWeight.text.font(size: 15),
-                                    color: posting.amount >= 0 ? BalancedPalette.ink : BalancedPalette.expense
+                                    font: BalancedWeight.text.font(size: LedgerType.body),
+                                    color: BalancedPalette.ink
                                 )
                                 .monospacedDigit()
                                 Image(systemName: "chevron.right")
@@ -2951,7 +2945,7 @@ struct TransactionDetailView: View {
                             .frame(minHeight: 44)
                         }
                         .buttonStyle(PressScaleButtonStyle())
-                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                     }
                 }
                 .padding(.bottom, 18)
@@ -2960,10 +2954,10 @@ struct TransactionDetailView: View {
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(transaction.source.file):\(transaction.source.line)")
-                            .balancedMono(size: 11.5).foregroundStyle(BalancedPalette.secondary)
+                            .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                             .textSelection(.enabled)
                         if let h = transaction.source.hash, !h.isEmpty {
-                            Text("哈希指纹 \(h.prefix(12))").balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                            Text("哈希指纹 \(h.prefix(12))").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                         #if targetEnvironment(macCatalyst)
                         if session.localDiskFolderConfiguration != nil,
@@ -2982,7 +2976,7 @@ struct TransactionDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 8)
                 } label: {
-                    Text("账本源码来源").balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary)
+                    Text("账本源码来源").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                 }
                 .balancedBand()
                 .padding(.bottom, 18)
@@ -3252,9 +3246,9 @@ struct TransactionDetailView: View {
 
     private func receiptInfoRow(title: String, value: String) -> some View {
         HStack {
-            Text(title).balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             Spacer()
-            Text(value).balancedFont(size: 13, weight: .medium).foregroundStyle(BalancedPalette.ink)
+            Text(value).balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.ink)
         }
     }
 
@@ -3320,12 +3314,12 @@ private struct TransactionDeleteSheet: View {
                     TerminalSectionLabel(text: String(localized: "确认删除这笔交易")).listRowBackground(BalancedPalette.page)
                 } footer: {
                     Text("确认后从流水和统计中移除，原交易会作为注释保留在账本文件中。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                 }
                 Section {
                     TextField("例如：重复导入", text: $reason, axis: .vertical)
-                        .balancedFont(size: 15)
+                        .balancedFont(size: LedgerType.body)
                         .lineLimit(2...4)
                 } header: { TerminalSectionLabel(text: String(localized: "删除原因（可选）")).listRowBackground(BalancedPalette.page) }
                 if let errorMessage {
@@ -3445,7 +3439,7 @@ enum CookieEntryKind: String, CaseIterable, Identifiable {
 
     var themeColor: Color {
         switch self {
-        case .expense: BalancedPalette.expense
+        case .expense: BalancedPalette.ink
         case .income: BalancedPalette.income
         case .transfer: BalancedPalette.ink
         }
@@ -3680,10 +3674,10 @@ struct CookieKeypadView: View {
             action()
         } label: {
             Text(label)
-                .balancedFont(size: 22, weight: .text)
+                .balancedFont(size: LedgerType.title, weight: .text)
                 .monospacedDigit()
                 .foregroundStyle(BalancedPalette.ink)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: 48)
                 .background(BalancedPalette.sunken)
         }
         .buttonStyle(PressScaleButtonStyle(enablesHaptic: false))
@@ -3698,9 +3692,9 @@ struct CookieKeypadView: View {
             // U+2212 for the displayed minus (display only — the expression
             // the calculator parses stays ASCII `-`).
             Text(op == "-" ? "−" : op)
-                .balancedFont(size: 22, weight: .text)
+                .balancedFont(size: LedgerType.title, weight: .text)
                 .foregroundStyle(BalancedPalette.ink)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: 48)
                 .background(BalancedPalette.sunken)
         }
         .buttonStyle(PressScaleButtonStyle(enablesHaptic: false))
@@ -3715,7 +3709,7 @@ struct CookieKeypadView: View {
             Image(systemName: "delete.backward")
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(BalancedPalette.ink)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: 48)
                 .background(BalancedPalette.sunken)
         }
         .simultaneousGesture(
@@ -3740,11 +3734,11 @@ struct CookieKeypadView: View {
                         .tint(BalancedPalette.onFill)
                 } else {
                     Text(actionTitle)
-                        .balancedFont(size: 17, weight: .medium)
+                        .balancedFont(size: LedgerType.body, weight: .medium)
                         .foregroundStyle(BalancedPalette.onFill)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: 48)
             .background(BalancedPalette.fill)
 
         }
@@ -4019,7 +4013,7 @@ struct CookieFastTransactionEditorBody: View {
                         LedgerFeedback.light()
                         onSwitchToAdvanced(date, payee, narration, activePostings)
                     }
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: LedgerType.body, weight: .medium))
                     .disabled(saving)
                 }
                 ToolbarItemGroup(placement: .keyboard) {
@@ -4027,20 +4021,20 @@ struct CookieFastTransactionEditorBody: View {
                         Button("切换到备注") {
                             focusedField = .narration
                         }
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: LedgerType.note, weight: .medium))
                         .foregroundStyle(BalancedPalette.ink)
                     } else if focusedField == .narration {
                         Button("切换到商户") {
                             focusedField = .payee
                         }
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: LedgerType.note, weight: .medium))
                         .foregroundStyle(BalancedPalette.ink)
                     }
                     Spacer()
                     Button("收起键盘") {
                         focusedField = nil
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: LedgerType.body, weight: .semibold))
                     .foregroundStyle(BalancedPalette.ink)
                 }
             }
@@ -4072,7 +4066,7 @@ struct CookieFastTransactionEditorBody: View {
             if isSplitMode {
                 HStack(spacing: 8) {
                     Text("多分录拆分模式")
-                        .balancedFont(size: 14, weight: .medium)
+                        .balancedFont(size: LedgerType.body, weight: .medium)
                         .foregroundStyle(BalancedPalette.ink)
 
                     Spacer()
@@ -4084,7 +4078,7 @@ struct CookieFastTransactionEditorBody: View {
                         }
                     } label: {
                         Text("返回单分类")
-                            .balancedFont(size: 12.5)
+                            .balancedFont(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.ink)
                             .padding(.bottom, 1)
                             .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
@@ -4113,17 +4107,16 @@ struct CookieFastTransactionEditorBody: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
             }
         }
     }
 
-    /// Direction is the one thing chroma means in Balanced, so the draft amount
-    /// takes `--out` / `--in`; a transfer or a split has no single direction.
+    /// Only income is drawn in colour; an expense carries its sign.
     private var amountColor: Color {
         guard !isSplitMode else { return BalancedPalette.ink }
         switch kind {
-        case .expense: return BalancedPalette.expense
+        case .expense: return BalancedPalette.ink
         case .income: return BalancedPalette.income
         case .transfer: return BalancedPalette.ink
         }
@@ -4134,7 +4127,7 @@ struct CookieFastTransactionEditorBody: View {
             HStack(alignment: .center) {
                 Text(isSplitMode && splitPostings.indices.contains(activePostingIndex)
                      ? "分录 \(activePostingIndex + 1) / \(splitPostings.count)" : "金额")
-                    .balancedFont(size: 12.5, weight: .medium)
+                    .balancedFont(size: LedgerType.note, weight: .medium)
                     .tracking(0.375)
                     .foregroundStyle(BalancedPalette.meta)
                 Spacer()
@@ -4145,14 +4138,14 @@ struct CookieFastTransactionEditorBody: View {
                 // `.key--total`: the currency symbol at 0.62em in `--ink-3`, so
                 // the figure reads as a number first and a currency second.
                 Text(currencySymbol)
-                    .balancedFont(size: 25, weight: .text, relativeTo: .title)
+                    .balancedFont(size: LedgerType.title, weight: .text, relativeTo: .title)
                     .foregroundStyle(BalancedPalette.meta)
                 // U+2212 for the displayed minus; the calculator's own expression
                 // stays ASCII so parsing is unaffected.
                 // Digits roll as they are typed, and "=" rolls the expression
                 // into its result, like every other amount in the app.
                 Text(calculator.displayText.replacingOccurrences(of: "-", with: "−"))
-                    .balancedFont(size: 40, weight: .medium, relativeTo: .largeTitle)
+                    .balancedFont(size: LedgerType.hero, weight: .medium, relativeTo: .largeTitle)
                     .monospacedDigit()
                     .tracking(-0.4)
                     .foregroundStyle(amountColor)
@@ -4162,7 +4155,7 @@ struct CookieFastTransactionEditorBody: View {
                 Spacer(minLength: 8)
                 if !isSplitMode, calculator.isCalculationPending, let res = calculator.evaluatedResult {
                     Text(verbatim: "= \(res)")
-                        .balancedFont(size: 15)
+                        .balancedFont(size: LedgerType.body)
                         .monospacedDigit()
                         .foregroundStyle(BalancedPalette.meta)
                         .contentTransition(.numericText())
@@ -4194,7 +4187,7 @@ struct CookieFastTransactionEditorBody: View {
         } label: {
             HStack(spacing: 4) {
                 Text(selectedCurrency)
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.secondary)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .semibold))
@@ -4215,7 +4208,7 @@ struct CookieFastTransactionEditorBody: View {
             VStack(spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text("分录")
-                        .balancedFont(size: 12.5, weight: .medium)
+                        .balancedFont(size: LedgerType.note, weight: .medium)
                         .tracking(0.375)
                         .foregroundStyle(BalancedPalette.meta)
                     Spacer()
@@ -4224,7 +4217,7 @@ struct CookieFastTransactionEditorBody: View {
                         BalancedTag(text: String(localized: "已配平"), kind: .ok)
                     } else {
                         Text("差额 \(formattedDecimal(-sum))")
-                            .balancedFont(size: 12.5)
+                            .balancedFont(size: LedgerType.note)
                             .monospacedDigit()
                             .foregroundStyle(BalancedPalette.expense)
                         Button {
@@ -4249,12 +4242,12 @@ struct CookieFastTransactionEditorBody: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(posting.account.isEmpty ? String(localized: "选择账户") : accountDisplayName(posting.account))
-                                    .balancedFont(size: 15, weight: .text)
+                                    .balancedFont(size: LedgerType.body, weight: .text)
                                     .foregroundStyle(posting.account.isEmpty ? BalancedPalette.expense : BalancedPalette.ink)
                                     .lineLimit(1)
                                 if !posting.account.isEmpty {
                                     Text(posting.account)
-                                        .balancedMono(size: 11.5)
+                                        .balancedMono(size: LedgerType.note)
                                         .foregroundStyle(BalancedPalette.meta)
                                         .lineLimit(1)
                                 }
@@ -4268,7 +4261,7 @@ struct CookieFastTransactionEditorBody: View {
                             selectPosting(index: index)
                         } label: {
                             Text(amount.replacingOccurrences(of: "-", with: "−"))
-                                .balancedFont(size: 15, weight: isSelected ? .medium : .text)
+                                .balancedFont(size: LedgerType.body, weight: isSelected ? .medium : .text)
                                 .monospacedDigit()
                                 .foregroundStyle(BalancedPalette.ink)
                                 .padding(.bottom, 5)
@@ -4301,7 +4294,7 @@ struct CookieFastTransactionEditorBody: View {
                         if isSelected { BalancedPalette.ink.frame(width: 2) }
                     }
                     .overlay(alignment: .bottom) {
-                        BalancedPalette.rule.frame(height: 1).padding(.leading, LedgerSpacing.lg)
+                        BalancedPalette.rule.frame(height: 0.5).padding(.leading, LedgerSpacing.lg)
                     }
                 }
 
@@ -4431,7 +4424,7 @@ struct CookieFastTransactionEditorBody: View {
                     customExpenseAccount = nil
                     customIncomeAccount = nil
                 } label: {
-                    BalancedMark(title: cat.name, selected: isSelected, size: 14)
+                    BalancedMark(title: cat.name, selected: isSelected, size: LedgerType.body)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .bottom)
@@ -4446,7 +4439,7 @@ struct CookieFastTransactionEditorBody: View {
                 focusedField = nil
                 activeAccountPickerPurpose = .customCategory
             } label: {
-                BalancedMark(title: customName ?? String(localized: "更多…"), selected: customName != nil, size: 14)
+                BalancedMark(title: customName ?? String(localized: "更多…"), selected: customName != nil, size: LedgerType.body)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .bottom)
@@ -4459,7 +4452,7 @@ struct CookieFastTransactionEditorBody: View {
         .padding(.horizontal, LedgerSpacing.md)
         .padding(.top, 4)
         .padding(.bottom, 10)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
     private var customCategoryDisplayName: String? {
@@ -4477,7 +4470,7 @@ struct CookieFastTransactionEditorBody: View {
     private func fieldRow<Value: View>(_ label: String, @ViewBuilder value: () -> Value) -> some View {
         HStack(spacing: 16) {
             Text(label)
-                .balancedFont(size: 14)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.secondary)
                 .fixedSize()
             Spacer(minLength: 8)
@@ -4486,7 +4479,7 @@ struct CookieFastTransactionEditorBody: View {
         .frame(minHeight: 44)
         .padding(.horizontal, LedgerSpacing.lg)
         .overlay(alignment: .bottom) {
-            BalancedPalette.rule.frame(height: 1).padding(.leading, LedgerSpacing.lg)
+            BalancedPalette.rule.frame(height: 0.5).padding(.leading, LedgerSpacing.lg)
         }
     }
 
@@ -4499,7 +4492,7 @@ struct CookieFastTransactionEditorBody: View {
             fieldRow(label) {
                 HStack(spacing: 8) {
                     Text(value)
-                        .balancedFont(size: 15, weight: .text)
+                        .balancedFont(size: LedgerType.body, weight: .text)
                         .foregroundStyle(BalancedPalette.ink)
                         .lineLimit(1)
                     Image(systemName: "chevron.right")
@@ -4517,7 +4510,7 @@ struct CookieFastTransactionEditorBody: View {
     private func textRow(_ label: String, text: Binding<String>, field: FocusedField, identifier: String) -> some View {
         fieldRow(label) {
             TextField("选填", text: text)
-                .balancedFont(size: 15, weight: .text)
+                .balancedFont(size: LedgerType.body, weight: .text)
                 .foregroundStyle(BalancedPalette.ink)
                 .multilineTextAlignment(.trailing)
                 .textInputAutocapitalization(.never)
@@ -4561,7 +4554,7 @@ struct CookieFastTransactionEditorBody: View {
     /// `.link`: 12.5px text over a 1px `--rule-strong` underline.
     private func linkLabel(_ title: String, color: Color = BalancedPalette.secondary) -> some View {
         Text(title)
-            .balancedFont(size: 12.5)
+            .balancedFont(size: LedgerType.note)
             .foregroundStyle(color)
             .padding(.bottom, 1)
             .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
@@ -4720,7 +4713,7 @@ struct CookieFastTransactionEditorBody: View {
             showDatePickerSheet = false
         } label: {
             Text(title)
-                .balancedFont(size: 13, weight: isSameDay ? .medium : .regular)
+                .balancedFont(size: LedgerType.note, weight: isSameDay ? .medium : .regular)
                 .foregroundStyle(isSameDay ? BalancedPalette.onMark : BalancedPalette.secondary)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 32)
@@ -5356,7 +5349,7 @@ struct TransactionEditorView: View {
                             )
                         } label: {
                             LabeledContent("账户", value: postings[index].account)
-                                .font(.subheadline)
+                                .font(.body)
                         }
                         TextField("账户路径", text: $postings[index].account)
                             .textInputAutocapitalization(.never)
@@ -5423,7 +5416,7 @@ struct TransactionEditorView: View {
                             mode = .fast
                         }
                     }
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: LedgerType.body, weight: .medium))
                     .disabled(saving || requiresAdvancedEditor || !Self.fastEditorRepresents(postings))
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -5463,7 +5456,7 @@ struct TransactionEditorView: View {
                         LabeledContent("说明", value: entry.narration)
                         ForEach(Array(entry.postings.enumerated()), id: \.offset) { _, posting in
                             LabeledContent(posting.account, value: posting.amount.isEmpty ? String(localized: "自动配平") : "\(posting.amount) \(posting.currency)")
-                                .font(.subheadline.monospaced())
+                                .font(.body.monospaced())
                         }
                         if !entry.tags.isEmpty { Text(entry.tags.map { "#" + $0 }.joined(separator: " ")) }
                         if !entry.metadata.isEmpty { Text(Self.metadataText(entry.metadata)).font(.footnote.monospaced()) }
@@ -5714,7 +5707,7 @@ struct TransactionEditorView: View {
             }
         } label: {
             Text(title)
-                .font(.system(size: 12, weight: isSelected ? .semibold : .medium, design: .monospaced))
+                .font(.system(size: LedgerType.note, weight: isSelected ? .semibold : .medium).monospacedDigit())
                 .foregroundStyle(isSelected ? Color(uiColor: .systemBackground) : Color.primary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
@@ -5774,7 +5767,7 @@ func amountPrefix(_ kind: TransactionKind) -> String {
 
 func amountColor(_ kind: TransactionKind) -> Color {
     switch kind {
-    case .expense: return BalancedPalette.expense
+    case .expense: return BalancedPalette.ink
     case .income: return BalancedPalette.income
     case .transfer: return BalancedPalette.ink
     }

@@ -23,12 +23,12 @@ struct LedgerLibraryView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("AI 开账").balancedFont(size: 15, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                            Text("AI 开账").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                             Spacer()
-                            Text("聊几句就好").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                            Text("聊几句就好").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                         Text("告诉 Pilot 你用哪些卡和钱包、主要的收支，它会搭好账户、分类和期初余额。确认后才创建，数据只存放在本设备。")
-                            .balancedFont(size: 13.5)
+                            .balancedFont(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.secondary)
                             .lineSpacing(3)
 
@@ -88,14 +88,14 @@ struct LedgerLibraryView: View {
                                     HStack(alignment: .top, spacing: 0) {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(ledger.name)
-                                                .balancedFont(size: 15, weight: .text)
+                                                .balancedFont(size: LedgerType.body, weight: .text)
                                                 .foregroundStyle(BalancedPalette.ink)
                                             HStack(spacing: 4) {
                                                 Text(ledger.disk != nil ? "磁盘文件夹" : ledger.folder?.isICloudContainer == true ? "iCloud 同步"
                                                      : ledger.folder != nil ? "iCloud 云盘文件夹同步" : ledger.git != nil ? "Git 同步" : "仅本机")
-                                                    .balancedFont(size: 12)
-                                                Text("·").balancedFont(size: 12)
-                                                Text(ledger.entrypoint).balancedMono(size: 11.5)
+                                                    .balancedFont(size: LedgerType.note)
+                                                Text("·").balancedFont(size: LedgerType.note)
+                                                Text(ledger.entrypoint).balancedMono(size: LedgerType.note)
                                             }
                                             .foregroundStyle(BalancedPalette.meta)
                                         }
@@ -135,7 +135,7 @@ struct LedgerLibraryView: View {
                                 .accessibilityIdentifier("local-ledger-menu-\(ledger.id.uuidString)")
                             }
                             .padding(.vertical, 2)
-                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) {
                                     deletingLedger = ledger
@@ -186,7 +186,7 @@ struct LedgerLibraryView: View {
 
                 Section {
                     Text("查询、统计、校验与保存都在本机执行。存储提供方只负责版本交换。")
-                        .balancedFont(size: 12.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
@@ -266,26 +266,26 @@ struct LocalLedgerSetupView: View {
                 }
                 Section {
                     TextField("名称", text: $name)
-                        .balancedFont(size: 15)
+                        .balancedFont(size: LedgerType.body)
                         .accessibilityIdentifier("local-ledger-name")
                     if importing {
                         TextField("入口文件", text: $entrypoint)
-                            .balancedMono(size: 13.5)
+                            .balancedMono(size: LedgerType.note)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                     } else {
                         TextField("主要币种", text: $currency)
-                            .balancedFont(size: 15)
+                            .balancedFont(size: LedgerType.body)
                             .textInputAutocapitalization(.characters).autocorrectionDisabled()
                             .accessibilityIdentifier("local-ledger-currency")
                     }
                 } header: { TerminalSectionLabel(text: String(localized: "账本信息")).listRowBackground(BalancedPalette.page) }
                 Section {
                     Text("存储在这台设备 · 生物识别保护")
-                        .balancedFont(size: 13.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.secondary)
                 } footer: {
                     Text(importing ? "选择包含入口文件及 include 文件的完整文件夹。导入时会在本机校验账本。" : "创建空账本和常用账户。之后可直接编辑 .bean 文件、记账或导入账单。")
-                        .balancedFont(size: 12.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                 }
@@ -316,7 +316,7 @@ struct LocalLedgerSetupView: View {
                 if session.isLocalOperationBusy {
                     ProgressView("正在校验账本")
                         .tint(BalancedPalette.fill)
-                        .balancedFont(size: 13.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.ink)
                         .padding(16)
                         .background(BalancedPalette.page)
@@ -353,13 +353,13 @@ struct LocalLedgerFilesView: View {
     var body: some View {
         List {
             if let error {
-                Section { Text(error).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.expense) }
+                Section { Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense) }
             }
             Section {
                 ForEach(files, id: \.self) { path in
                     NavigationLink { LocalLedgerFileEditor(path: path) } label: {
                         HStack {
-                            Text(path).balancedMono(size: 13).foregroundStyle(BalancedPalette.ink)
+                            Text(path).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
@@ -368,7 +368,7 @@ struct LocalLedgerFilesView: View {
                         .frame(minHeight: 44)
                     }
                     .navigationLinkIndicatorVisibility(.hidden)
-                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -392,7 +392,7 @@ struct LocalLedgerFilesView: View {
                 }
             } footer: {
                 Text("共 \(files.count) 个文件。改动会先校验再落盘，失败时回滚到上一个可用版本。")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .listRowBackground(BalancedPalette.page)
             }
@@ -498,29 +498,29 @@ struct EditLedgerSheet: View {
 
                 Section {
                     TextField("账本名称", text: $name)
-                        .balancedFont(size: 15)
+                        .balancedFont(size: LedgerType.body)
                         .accessibilityIdentifier("edit-ledger-name")
                     TextField("入口文件", text: $entrypoint)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .balancedMono(size: 13.5)
+                        .balancedMono(size: LedgerType.note)
                         .accessibilityIdentifier("edit-ledger-entrypoint")
                 } header: {
                     TerminalSectionLabel(text: String(localized: "基本信息")).listRowBackground(BalancedPalette.page)
                 } footer: {
                     Text("入口文件通常为 main.bean，需位于账本根目录下。")
-                        .balancedFont(size: 12.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                 }
 
                 Section {
                     LabeledContent(String(localized: "存储方式"), value: ledger.disk != nil ? String(localized: "磁盘文件夹") : ledger.folder?.isICloudContainer == true ? String(localized: "iCloud 同步") : ledger.folder != nil ? String(localized: "iCloud 云盘文件夹同步") : ledger.git == nil ? String(localized: "本机独立存储") : String(localized: "Git 仓库协同"))
-                        .balancedFont(size: 14)
+                        .balancedFont(size: LedgerType.body)
                     LabeledContent("创建时间", value: ledger.createdAt.formatted(date: .abbreviated, time: .shortened))
-                        .balancedFont(size: 14)
+                        .balancedFont(size: LedgerType.body)
                     LabeledContent("账本标识", value: String(ledger.id.uuidString.prefix(8)))
-                        .balancedMono(size: 12.5)
+                        .balancedMono(size: LedgerType.note)
                 } header: { TerminalSectionLabel(text: String(localized: "账本属性")).listRowBackground(BalancedPalette.page) }
 
                 Section {
@@ -533,7 +533,7 @@ struct EditLedgerSheet: View {
                     .listRowSeparator(.hidden)
                 } footer: {
                     Text("删除操作将永久清空此账本在本机的所有数据文件，不可撤销。")
-                        .balancedFont(size: 12.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                 }
@@ -566,7 +566,7 @@ struct EditLedgerSheet: View {
                 if saving {
                     ProgressView("正在保存修改")
                         .tint(BalancedPalette.fill)
-                        .balancedFont(size: 13.5)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.ink)
                         .padding(16)
                         .background(BalancedPalette.page)
@@ -621,14 +621,14 @@ struct ICloudJoinSheet: View {
                 if available == false {
                     Section {
                         Text("这个版本或这台设备现在用不了 App 的 iCloud 空间。请确认已登录 Apple 账户，并在“设置 › Apple 账户 › iCloud”里允许本 App 使用 iCloud 云盘。也可以选择 iCloud 云盘里的同步文件夹。")
-                            .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary)
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                     }
                 } else if loading {
                     Section { ProgressView("正在读取 iCloud") }
                 } else if ledgers.isEmpty {
                     Section {
                         Text("iCloud 里还没有其他设备的账本。在那台设备的“设置 › 存储与同步”里开启 iCloud 同步，等几秒再回来刷新。")
-                            .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary)
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                     }
                 } else {
                     Section {
@@ -640,8 +640,8 @@ struct ICloudJoinSheet: View {
                                 }
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(ledger.name).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                    Text(detail(ledger)).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                                    Text(ledger.name).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                    Text(detail(ledger)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 }
                                 .frame(minHeight: 44, alignment: .leading)
                             }
@@ -650,7 +650,7 @@ struct ICloudJoinSheet: View {
                     } header: { TerminalSectionLabel(text: String(localized: "iCloud 里的账本")) }
                 }
                 if let error = session.errorMessage {
-                    Section { Text(error).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.expense) }
+                    Section { Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense) }
                 }
                 Section {
                     Button("选择 iCloud 云盘文件夹") {
@@ -661,7 +661,7 @@ struct ICloudJoinSheet: View {
                     .buttonStyle(.balanced(.quiet))
                 } footer: {
                     Text("用旧版本在 iCloud 云盘里选过同步文件夹的账本，从这里选同一个文件夹加入。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -714,8 +714,8 @@ private struct LibraryActionRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
-                    Text(detail).balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    Text(title).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
+                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
@@ -723,7 +723,7 @@ private struct LibraryActionRow: View {
                     .foregroundStyle(BalancedPalette.edge)
             }
             .frame(minHeight: 44)
-            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

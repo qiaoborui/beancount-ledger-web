@@ -42,6 +42,12 @@ only_rules:
   - custom_rules
 
 custom_rules:
+  type_scale:
+    name: "Type scale"
+    included: '.*/Sources/.*\.swift$'
+    regex: '((balancedFont|balancedMono|ledgerScaledFont|terminalFont)\(size: |(RowType|LedgerUI)\.(font|mono)\()\d'
+    message: "Text sizes come from LedgerType (hero, title, body, note, tiny)"
+    severity: warning
   no_print:
     name: "No print"
     included: '.*/(Sources|WidgetExtension|ShareExtension)/.*\.swift$'

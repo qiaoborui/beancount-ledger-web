@@ -35,14 +35,14 @@ struct LocalLedgerBackupView: View {
                 .listRowSeparator(.hidden)
             } footer: {
                 Text("备份是整个账本目录的完整快照，保存为单个 .ledgerbackup 文件。建议在“文件”中选择 iCloud 云盘里的文件夹，由 iCloud 负责上传和多设备可见。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .listRowBackground(BalancedPalette.page)
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             }
             if let error {
-                Section { Text(error).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.expense).textSelection(.enabled) }
+                Section { Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense).textSelection(.enabled) }
             } else if let notice {
-                Section { Text(notice).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary) }
+                Section { Text(notice).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary) }
             }
             Section {
                 Button(folder == nil ? "选择备份文件夹" : "更换备份文件夹") { choosingFolder = true }
@@ -58,13 +58,13 @@ struct LocalLedgerBackupView: View {
                         automatic = enabled
                         if let ledgerID { LedgerBackupFolder.setAutomatic(enabled, for: ledgerID) }
                     }))
-                    .balancedFont(size: 15)
+                    .balancedFont(size: LedgerType.body)
                     .accessibilityIdentifier("local-backup-automatic")
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
             } footer: {
                 Text("自动备份在打开并解锁账本时运行，每天最多一次；内容未变化时不会重复写入。每个账本保留最近 30 份。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .listRowBackground(BalancedPalette.page)
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             }
@@ -76,7 +76,7 @@ struct LocalLedgerBackupView: View {
             }
             Section {
                 Text("iCloud 云盘中的备份未做额外加密；开启 iCloud 高级数据保护后由 Apple 端到端加密。恢复前会先备份当前账本，恢复内容需通过完整账本校验才会生效。已连接 Git 的账本恢复后会作为一次本地修改同步到远端；若远端同时有修改，会进入现有的冲突处理。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             .listRowBackground(Color.clear)
@@ -90,7 +90,7 @@ struct LocalLedgerBackupView: View {
             if busy {
                 ProgressView("正在处理备份")
                     .tint(BalancedPalette.fill)
-                    .balancedFont(size: 13.5)
+                    .balancedFont(size: LedgerType.note)
                     .padding(16)
                     .background(BalancedPalette.page)
             }
@@ -126,7 +126,7 @@ struct LocalLedgerBackupView: View {
     private func backupSection(title: String, entries: [LedgerBackupEntry], empty: String?) -> some View {
         Section {
             if entries.isEmpty, let empty {
-                Text(empty).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                Text(empty).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
@@ -135,21 +135,21 @@ struct LocalLedgerBackupView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.createdAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: LedgerLocale.current)))
-                                .balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink)
+                                .balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
                             Text(entry.ledgerID == ledgerID ? entry.digestPrefix : "\(entry.ledgerName) · \(entry.digestPrefix)")
-                                .balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                                .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                         Spacer(minLength: 8)
                         if let size = entry.size {
                             Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
-                                .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                     }
                     .frame(minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
@@ -215,9 +215,9 @@ private struct BackupKeyRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label).balancedFont(size: 14).foregroundStyle(BalancedPalette.secondary)
+            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
             Spacer()
-            Text(value).balancedFont(size: 15, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+            Text(value).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
         }
         .padding(.vertical, 3)
     }

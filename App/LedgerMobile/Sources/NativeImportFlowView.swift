@@ -383,9 +383,9 @@ struct NativeImportFlowView: View {
     /// The file being imported, as the head of the parsing and input steps.
     private var fileHead: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(file.name).balancedFont(size: 15.5, weight: .medium).foregroundStyle(BalancedPalette.ink)
+            Text(file.name).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(fileSizeText).balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+            Text(fileSizeText).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
@@ -406,7 +406,7 @@ struct NativeImportFlowView: View {
                 parsingStep(String(localized: "与账本比对重复"), detail: String(localized: "同日同额的交易默认排除"), state: .waiting)
             } footer: {
                 Text("离开这一页会停止解析，原始账单文件保留。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         }
         .listStyle(.plain)
@@ -432,9 +432,9 @@ struct NativeImportFlowView: View {
             .font(.system(size: 15))
             .frame(width: 22, height: 20)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).balancedFont(size: 15, weight: state == .waiting ? .regular : .medium)
+                Text(title).balancedFont(size: LedgerType.body, weight: state == .waiting ? .regular : .medium)
                     .foregroundStyle(state == .waiting ? BalancedPalette.meta : BalancedPalette.ink)
-                Text(detail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
             Spacer(minLength: 0)
         }
@@ -452,10 +452,10 @@ struct NativeImportFlowView: View {
             if let errorMessage {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("没能生成预览").balancedFont(size: 15, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                        Text(errorMessage).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary)
+                        Text("没能生成预览").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                        Text(errorMessage).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("检查文件或手动指定渠道后重试。").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        Text("检查文件或手动指定渠道后重试。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     }
                     .padding(.vertical, 6)
                     .accessibilityElement(children: .combine)
@@ -466,14 +466,14 @@ struct NativeImportFlowView: View {
             if file.isZIP {
                 Section {
                     SecureField("输入账单压缩包密码", text: $archivePassword)
-                        .balancedFont(size: 15)
+                        .balancedFont(size: LedgerType.body)
                         .textContentType(.password)
                         .accessibilityIdentifier("import-archive-password")
                 } header: {
                     TerminalSectionLabel(text: String(localized: "压缩包密码")).listRowBackground(BalancedPalette.page)
                 } footer: {
                     Text("没有密码的压缩包留空即可。密码只用于这次解压，不会保存。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
             }
 
@@ -511,20 +511,20 @@ struct NativeImportFlowView: View {
                     Text(provider.label).tag(Optional(provider.id))
                 }
             }
-            .balancedFont(size: 15).tint(BalancedPalette.fill)
+            .balancedFont(size: LedgerType.body).tint(BalancedPalette.fill)
             .accessibilityIdentifier("import-provider-menu")
         } header: {
             TerminalSectionLabel(text: String(localized: "解析选项")).listRowBackground(BalancedPalette.page)
         } footer: {
-            Text(selectedProviderDetail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+            Text(selectedProviderDetail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
         }
 
         if providerOverride.map({ LedgerImportChannelRegistry.current.channel($0)?.has(.fundRounding) == true }) ?? true {
             Section {
                 Toggle("支付宝基金 9.99 → 10.00 补差", isOn: $alipayFundRounding)
-                    .balancedFont(size: 15).toggleStyle(BalancedToggleStyle())
+                    .balancedFont(size: LedgerType.body).toggleStyle(BalancedToggleStyle())
             } footer: {
-                Text("仅在确认该基金定投需要补 0.01 时开启。").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                Text("仅在确认该基金定投需要补 0.01 时开启。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         }
     }
@@ -543,7 +543,7 @@ struct NativeImportFlowView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("会按新的选项重新生成预览，本次核对修改会清除。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     HStack(spacing: 10) {
                         Button("取消") { parseOptionsPresented = false }
                             .buttonStyle(.balanced(.outline))
@@ -592,14 +592,14 @@ struct NativeImportFlowView: View {
                 ForEach(groups) { group in fundingRow(group, provider: preview.provider, open: open) }
                 if canRememberFunding(preview), groups.contains(where: { !$0.method.isEmpty }) {
                     Toggle("记住这些对应关系", isOn: $rememberFundingMappings)
-                        .balancedFont(size: 14.5)
+                        .balancedFont(size: LedgerType.body)
                         .accessibilityIdentifier("import-funding-remember")
                 }
             } header: {
                 TerminalSectionLabel(text: String(localized: "付款账户")).listRowBackground(BalancedPalette.page)
             } footer: {
                 Text("新建的账户在你写入账单时才会开立，放弃导入不会留下空账户。")
-                    .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         }
     }
@@ -617,9 +617,9 @@ struct NativeImportFlowView: View {
         let methodTitle = group.method.isEmpty ? String(localized: "未标注付款方式") : group.method
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(methodTitle).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink).lineLimit(1)
+                Text(methodTitle).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
                 Text(fundingDetail(group, open: open))
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(attention ? BalancedPalette.secondary : BalancedPalette.meta)
                     .lineLimit(2)
             }
@@ -636,14 +636,14 @@ struct NativeImportFlowView: View {
                 Button("选择已有账户…") { fundingPickerMethod = group.method }
             } label: {
                 Text(attention ? "指定" : "更改")
-                    .balancedFont(size: 14, weight: attention ? .semibold : .regular)
+                    .balancedFont(size: LedgerType.body, weight: attention ? .semibold : .regular)
                     .foregroundStyle(attention ? BalancedPalette.ink : BalancedPalette.meta)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("import-funding-menu-\(group.method)")
         }
-        .frame(minHeight: 52)
+        .frame(minHeight: 48)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("import-funding-row-\(group.method)")
     }
@@ -742,18 +742,18 @@ struct NativeImportFlowView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(providerLabel(preview.provider) + " · " + importRangeText(preview))
-                        .balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
+                        .balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
                     Spacer(minLength: 8)
                     Text("已勾选 \(selectedEntries.count) / \(reviewedEntries.count)")
-                        .balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                 }.padding(.bottom, 14)
                 settleRow(String(localized: "勾选金额合计"), totalsText(selectedTotals, fallbackCurrency: currency))
                 settleRow(String(localized: "重复，已跳过"), amountText(preview.skippedDuplicateCount, currency: "", suffix: String(localized: " 行")))
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text("将写入").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                    Text("将写入").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     Spacer(minLength: 0)
                     Text("\(selectedEntries.count) 笔")
-                        .font(BalancedWeight.medium.font(size: 22, relativeTo: .title2))
+                        .font(BalancedWeight.medium.font(size: LedgerType.title, relativeTo: .title2))
                         .monospacedDigit().foregroundStyle(BalancedPalette.ink).lineLimit(1).fixedSize()
                 }
                 .padding(.top, 14)
@@ -770,7 +770,7 @@ struct NativeImportFlowView: View {
 
             DisclosureGroup(isExpanded: $warningsExpanded) {
                 if preview.skippedDuplicateCount > 0, !preview.dedupReport.isEmpty {
-                    Text(preview.dedupReport).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.secondary)
+                    Text(preview.dedupReport).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 kvRow(String(localized: "识别渠道"), providerLabel(preview.provider))
@@ -778,14 +778,14 @@ struct NativeImportFlowView: View {
                 kvRow(String(localized: "候选交易"), String(localized: "\(preview.candidateCount) 条"))
                 if preview.skippedDuplicateCount > 0 { kvRow(String(localized: "已跳过重复"), String(localized: "\(preview.skippedDuplicateCount) 条")) }
                 if !preview.providerDetection.reason.isEmpty {
-                    Text(preview.providerDetection.reason).balancedFont(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                    Text(preview.providerDetection.reason).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
                 ForEach(Array(preview.warnings.enumerated()), id: \.offset) { _, warning in
-                    Text(warning).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.ink)
+                    Text(warning).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                         .fixedSize(horizontal: false, vertical: true).padding(.vertical, 2)
                 }
             } label: {
-                Text(previewDetailTitle(preview)).balancedFont(size: 13).foregroundStyle(BalancedPalette.secondary)
+                Text(previewDetailTitle(preview)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
             }
             .tint(BalancedPalette.fill)
             .listRowBackground(BalancedPalette.page)
@@ -806,7 +806,7 @@ struct NativeImportFlowView: View {
 
     private func settleRow(_ label: String, _ value: Text) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(label).balancedFont(size: 15).foregroundStyle(BalancedPalette.secondary)
+            Text(label).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
             Spacer(minLength: 0)
             value.lineLimit(1).fixedSize()
         }.padding(.vertical, 6)
@@ -815,7 +815,7 @@ struct NativeImportFlowView: View {
     private func amountText(_ minorUnits: Int, currency: String, suffix: String = "") -> Text {
         let formatted = currency.isEmpty ? "\(minorUnits)\(suffix)" : MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: false) + suffix
         return Text(formatted)
-            .font(BalancedWeight.text.font(size: 15, relativeTo: .body))
+            .font(BalancedWeight.text.font(size: LedgerType.body, relativeTo: .body))
             .monospacedDigit().foregroundColor(BalancedPalette.ink)
     }
 
@@ -827,15 +827,15 @@ struct NativeImportFlowView: View {
         }
         let formatted = totals.map { MoneyText.format(minorUnits: $0.minorUnits, currency: $0.currency) }.joined(separator: " · ")
         return Text(formatted)
-            .font(BalancedWeight.text.font(size: 15, relativeTo: .body))
+            .font(BalancedWeight.text.font(size: LedgerType.body, relativeTo: .body))
             .monospacedDigit().foregroundColor(BalancedPalette.ink)
     }
 
     private func kvRow(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             Spacer()
-            Text(value).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.secondary)
+            Text(value).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
         }
     }
 
@@ -850,8 +850,8 @@ struct NativeImportFlowView: View {
                         reviewFilter = filter
                     } label: {
                         HStack(spacing: 4) {
-                            Text(filter.title).balancedFont(size: 14, weight: isSelected ? .semibold : .regular)
-                            Text("\(queue.count(for: filter))").balancedFont(size: 11.5).monospacedDigit()
+                            Text(filter.title).balancedFont(size: LedgerType.body, weight: isSelected ? .semibold : .regular)
+                            Text("\(queue.count(for: filter))").balancedFont(size: LedgerType.note).monospacedDigit()
                                 .foregroundStyle(BalancedPalette.meta)
                         }
                         .foregroundStyle(isSelected ? BalancedPalette.ink : BalancedPalette.meta)
@@ -881,7 +881,7 @@ struct NativeImportFlowView: View {
         return Section {
             if ids.isEmpty {
                 Text(emptyFilterText(filter))
-                    .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 18)
                     .listRowSeparator(.hidden)
@@ -902,7 +902,7 @@ struct NativeImportFlowView: View {
             }
         } footer: {
             Text("点按勾选框决定是否写入；点按一行其余位置打开编辑。")
-                .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .padding(.top, 8)
         }
     }
@@ -963,7 +963,7 @@ struct NativeImportFlowView: View {
             List {
                 Section {
                     TextField("travel, trip-2026", text: $bulkTagInput)
-                        .balancedFont(size: 15)
+                        .balancedFont(size: LedgerType.body)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("import-bulk-tag-input")
@@ -982,7 +982,7 @@ struct NativeImportFlowView: View {
                     TerminalSectionLabel(text: String(localized: "标签")).listRowBackground(BalancedPalette.page)
                 } footer: {
                     Text("作用于「\(activeFilter.title)」里已勾选的 \(targets.count) 笔。")
-                        .balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
 
                 Section {
@@ -1046,8 +1046,8 @@ struct NativeImportFlowView: View {
 
     private func batchRowLabel(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
-            Text(detail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+            Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+            Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
@@ -1059,15 +1059,15 @@ struct NativeImportFlowView: View {
     private func commitBar(_ preview: LedgerImportPreview) -> some View {
         VStack(spacing: 10) {
             if let editedEntryStatus {
-                Text(editedEntryStatus).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.ink)
+                Text(editedEntryStatus).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("import-edit-saved-status")
             }
             if let commitErrorMessage {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(commitOutcomeNeedsReconciliation ? "保存结果待确认" : "保存没有完成")
-                        .balancedFont(size: 13, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                    Text(commitErrorMessage).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.secondary)
+                        .balancedFont(size: LedgerType.note, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                    Text(commitErrorMessage).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1151,14 +1151,14 @@ struct NativeImportFlowView: View {
                     .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(result.count == 0 ? "账单已归档" : "已写入 \(result.count) 条交易")
-                            .font(BalancedWeight.medium.font(size: 22, relativeTo: .title2))
+                            .font(BalancedWeight.medium.font(size: LedgerType.title, relativeTo: .title2))
                             .foregroundStyle(BalancedPalette.ink)
                         Text(completionDetail(result))
-                            .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             .fixedSize(horizontal: false, vertical: true)
                         if let fillCount = result.postDateFillCount, fillCount > 0 {
                             Text("另为 \(fillCount) 笔已有交易补写了记账日。")
-                                .balancedFont(size: 13.5).foregroundStyle(BalancedPalette.meta)
+                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("import-post-date-fill-count")
                         }
@@ -1178,7 +1178,7 @@ struct NativeImportFlowView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         if let preview {
                             Text(providerLabel(preview.provider) + " · " + importRangeText(preview))
-                                .balancedFont(size: 12.5, weight: .medium).foregroundStyle(BalancedPalette.secondary)
+                                .balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.secondary)
                                 .padding(.bottom, 10)
                         }
                         if !committedEntries.isEmpty {
@@ -1193,10 +1193,10 @@ struct NativeImportFlowView: View {
                                                                                suffix: String(localized: " 行")))
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 16) {
-                            Text("写入").balancedFont(size: 13).foregroundStyle(BalancedPalette.meta)
+                            Text("写入").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             Spacer(minLength: 0)
                             Text("\(result.count) 笔")
-                                .font(BalancedWeight.medium.font(size: 22, relativeTo: .title2))
+                                .font(BalancedWeight.medium.font(size: LedgerType.title, relativeTo: .title2))
                                 .monospacedDigit().foregroundStyle(BalancedPalette.ink)
                         }
                         .padding(.top, 12)
@@ -1232,26 +1232,26 @@ struct NativeImportFlowView: View {
                 }
 
                 if unclassified > 0 {
-                    Text("接下来").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                    Text("接下来").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         .padding(EdgeInsets(top: 24, leading: 20, bottom: 6, trailing: 20))
                     Button {
                         pendingInboxPresented = true
                     } label: {
                         HStack(spacing: 14) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("整理 \(unclassified) 笔未分类").balancedFont(size: 15.5).foregroundStyle(BalancedPalette.ink)
-                                Text("这批里分类仍是 Unknown 的交易").balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                                Text("整理 \(unclassified) 笔未分类").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+                                Text("这批里分类仍是 Unknown 的交易").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             }
                             Spacer(minLength: 0)
-                            Text("待整理").balancedFont(size: 14).foregroundStyle(BalancedPalette.meta)
+                            Text("待整理").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
                         }
                         .padding(.horizontal, 20)
-                        .frame(minHeight: 52)
+                        .frame(minHeight: 48)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                     .accessibilityIdentifier("import-open-pending")
                 }
             }
@@ -1272,12 +1272,12 @@ struct NativeImportFlowView: View {
     private func completionRow(title: String, detail: String, busy: Bool = false, mono: Bool = false) -> some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).balancedFont(size: 15.5).foregroundStyle(BalancedPalette.ink)
+                Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
                 Group {
                     if mono {
-                        Text(detail).balancedMono(size: 11.5)
+                        Text(detail).balancedMono(size: LedgerType.note)
                     } else {
-                        Text(detail).balancedFont(size: 12.5)
+                        Text(detail).balancedFont(size: LedgerType.note)
                     }
                 }
                 .foregroundStyle(BalancedPalette.meta)
@@ -1288,7 +1288,7 @@ struct NativeImportFlowView: View {
         }
         .padding(.horizontal, 20)
         .frame(minHeight: 56)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
         .accessibilityElement(children: .combine)
     }
 
@@ -1437,7 +1437,7 @@ struct NativeImportFlowView: View {
                     .listRowBackground(BalancedPalette.page)
             } footer: {
                 Text("这些银行行与账本里已有的支付宝/微信/美团分录金额一致，写入时只把记账日补到已有分录上，不新增交易。取消勾选则跳过补写。")
-                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityIdentifier("import-post-date-fills")
@@ -1808,7 +1808,7 @@ private struct ImportEntryEditor: View {
                 Section {
                     LabeledContent(entry.currency) {
                         TextField("0.00", text: $amountText)
-                            .font(.title3.monospacedDigit())
+                            .font(.title2.monospacedDigit())
                             .multilineTextAlignment(.trailing)
                             .keyboardType(.decimalPad)
                             .disabled(!entry.supportsMainAmountEditing)
@@ -1849,14 +1849,14 @@ private struct ImportEntryEditor: View {
                     }
                     if let orderID = entry.orderID, !orderID.isEmpty {
                         LabeledContent("订单号") {
-                            Text(orderID).balancedMono(size: 12.5).textSelection(.enabled)
+                            Text(orderID).balancedMono(size: LedgerType.note).textSelection(.enabled)
                         }
                     }
                     ForEach(Array(entry.postings.enumerated()), id: \.offset) { _, posting in
                         LabeledContent {
                             Text(posting.amount + " " + posting.currency).monospacedDigit()
                         } label: {
-                            Text(posting.account).balancedMono(size: 12.5).textSelection(.enabled)
+                            Text(posting.account).balancedMono(size: LedgerType.note).textSelection(.enabled)
                         }
                     }
                 } header: {
@@ -1915,7 +1915,7 @@ private struct ImportEntryEditor: View {
     private func queueHeader(_ position: ImportEditorPosition) -> some View {
         HStack(spacing: 12) {
             Text("\(position.title) \(position.index) / \(position.count)")
-                .balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
             Spacer(minLength: 0)
             HStack(spacing: 0) {
                 Button { onStep(-1) } label: {
@@ -2049,22 +2049,22 @@ private struct ImportEntryReviewRow: View {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(payeeText)
-                                .balancedFont(size: 15, weight: .medium)
+                                .balancedFont(size: LedgerType.body, weight: .medium)
                                 .foregroundStyle(included ? BalancedPalette.ink : BalancedPalette.meta)
                                 .lineLimit(1)
                             Text(metaText)
-                                .balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                                .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                                 .lineLimit(1)
                             // Wraps with the text size instead of cutting the
                             // category off; a missing one is outlined.
                             LedgerCategoryTag(label: category, identifier: "import-entry-category-\(entry.id)")
                             if let tags = entry.tags, !tags.isEmpty {
                                 Text(tags.prefix(2).map { "#\($0)" }.joined(separator: " "))
-                                    .balancedFont(size: 11).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                                    .balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta).lineLimit(1)
                             }
                             if let hint = entry.duplicateHint {
                                 Text(hint.summary)
-                                    .balancedFont(size: 12).foregroundStyle(BalancedPalette.secondary)
+                                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .padding(.top, 2)
                                     .accessibilityIdentifier("import-entry-duplicate-hint-\(entry.id)")
@@ -2072,7 +2072,7 @@ private struct ImportEntryReviewRow: View {
                             if let attention {
                                 HStack(spacing: 6) {
                                     Circle().stroke(BalancedPalette.ink, lineWidth: 1.5).frame(width: 6, height: 6)
-                                    Text(attention).balancedFont(size: 12, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                                    Text(attention).balancedFont(size: LedgerType.note, weight: .semibold).foregroundStyle(BalancedPalette.ink)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 .padding(.top, 2)
@@ -2081,7 +2081,7 @@ private struct ImportEntryReviewRow: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         Text(importAmountText(entry))
-                            .font(BalancedWeight.medium.font(size: 15, relativeTo: .body))
+                            .font(BalancedWeight.medium.font(size: LedgerType.body, relativeTo: .body))
                             .monospacedDigit().foregroundStyle(included ? BalancedPalette.ink : BalancedPalette.meta)
                             .lineLimit(1).fixedSize()
                     }
@@ -2093,7 +2093,7 @@ private struct ImportEntryReviewRow: View {
                 .accessibilityIdentifier("import-entry-edit-\(entry.id)")
             }
         }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 1) }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
     private func importAmountText(_ entry: LedgerImportEntry) -> String {
@@ -2134,18 +2134,18 @@ struct ImportPostDateFillRow: View {
                 .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(payeeText)
-                        .balancedFont(size: 15, weight: .medium)
+                        .balancedFont(size: LedgerType.body, weight: .medium)
                         .foregroundStyle(included ? BalancedPalette.ink : BalancedPalette.meta)
                         .lineLimit(1)
                     Text("\(fill.date) · 银行 \(fill.bankPayee)")
-                        .balancedFont(size: 12.5).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                        .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                         .lineLimit(1)
                     Text("记账日 \(fill.postDate)")
-                        .balancedMono(size: 12).foregroundStyle(BalancedPalette.secondary)
+                        .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(amountText)
-                    .font(BalancedWeight.medium.font(size: 15, relativeTo: .body))
+                    .font(BalancedWeight.medium.font(size: LedgerType.body, relativeTo: .body))
                     .monospacedDigit().foregroundStyle(included ? BalancedPalette.ink : BalancedPalette.meta)
                     .lineLimit(1).fixedSize()
             }

@@ -13,7 +13,7 @@ struct AcknowledgementsView: View {
         List {
             Section {
                 Text("这个 App 建立在 Beancount 的纯文本复式记账格式和它的社区之上。感谢 Martin Blais 设计了 Beancount，感谢 rustledger 的作者们把它用 Rust 重新实现，也感谢下面每个开源项目的维护者。")
-                    .balancedFont(size: 14)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 8)
@@ -59,7 +59,7 @@ struct AcknowledgementsView: View {
                     .listRowBackground(BalancedPalette.page)
             } footer: {
                 Text("内置 Linux 的 Alpine 根文件系统在使用时才下载，不随 App 分发，其中的软件包遵循各自的许可证。")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .listRowBackground(BalancedPalette.page)
             }
@@ -71,8 +71,8 @@ struct AcknowledgementsView: View {
 
     private func row(title: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
-            Text(detail).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+            Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+            Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
         }
         .frame(minHeight: 48, alignment: .leading)
     }
@@ -98,10 +98,10 @@ private struct RuntimeCratesView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
-                                Text(crate.name).balancedFont(size: 15).foregroundStyle(BalancedPalette.ink)
-                                Text(crate.version).balancedMono(size: 11.5).foregroundStyle(BalancedPalette.meta)
+                                Text(crate.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+                                Text(crate.version).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                             }
-                            Text(crate.license).balancedFont(size: 12.5).foregroundStyle(BalancedPalette.meta)
+                            Text(crate.license).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                         }
                         .frame(minHeight: 44, alignment: .leading)
                     }
@@ -109,7 +109,7 @@ private struct RuntimeCratesView: View {
                 }
             } footer: {
                 Text("账本引擎静态链接了这些 crate，每个 crate 自带的许可证原文都在 App 里。")
-                    .balancedFont(size: 12.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                     .listRowBackground(BalancedPalette.page)
             }
@@ -133,12 +133,12 @@ private struct LicenseTextView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if files.count > 1 {
                             Text(file.lastPathComponent)
-                                .balancedMono(size: 12)
+                                .balancedMono(size: LedgerType.note)
                                 .foregroundStyle(BalancedPalette.ink)
                         }
                         Text(verbatim: (try? String(contentsOf: file, encoding: .utf8))
                              ?? String(localized: "无法读取这个文件"))
-                            .balancedMono(size: 11)
+                            .balancedMono(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.secondary)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)

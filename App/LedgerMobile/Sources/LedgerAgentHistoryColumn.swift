@@ -139,11 +139,11 @@ struct LedgerAgentHistoryColumn: View {
     @State private var clearing = false
     @Environment(\.displayScale) private var displayScale
 
-    @ScaledMetric(relativeTo: .headline) private var headerSize: CGFloat = isMac ? 19 : 17
-    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = isMac ? 17 : 15
-    @ScaledMetric(relativeTo: .footnote) private var previewSize: CGFloat = isMac ? 15 : 13
-    @ScaledMetric(relativeTo: .caption2) private var timeSize: CGFloat = isMac ? 14 : 12
-    @ScaledMetric(relativeTo: .caption) private var sectionSize: CGFloat = isMac ? 14 : 12
+    @ScaledMetric(relativeTo: .headline) private var headerSize: CGFloat = LedgerType.title
+    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = LedgerType.body
+    @ScaledMetric(relativeTo: .footnote) private var previewSize: CGFloat = LedgerType.note
+    @ScaledMetric(relativeTo: .caption2) private var timeSize: CGFloat = LedgerType.note
+    @ScaledMetric(relativeTo: .caption) private var sectionSize: CGFloat = LedgerType.note
     @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = isMac ? 40 : 36
 
     /// The header's row: the Mac toolbar's height under it, the assistant
@@ -306,9 +306,9 @@ struct LedgerAgentHistoryColumn: View {
         }
         .padding(.horizontal, 8)
         .frame(height: fieldHeight)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(BalancedPalette.page))
+        .background(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).fill(BalancedPalette.page))
         .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
                 .strokeBorder(searchFocused ? BalancedPalette.edge : BalancedPalette.rule, lineWidth: 1)
         }
         .contentShape(Rectangle())
@@ -414,7 +414,7 @@ struct LedgerAgentHistoryColumn: View {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Image(systemName: content.hasHistory ? "magnifyingglass" : "bubble.left.and.text.bubble.right")
-                .font(.system(size: 28, weight: .light))
+                .font(.system(size: 28, weight: .regular))
                 .foregroundStyle(BalancedPalette.meta)
             Text(content.hasHistory ? String(localized: "没有匹配的对话。") : String(localized: "还没有对话"))
                 .font(.system(size: previewSize, weight: .medium))

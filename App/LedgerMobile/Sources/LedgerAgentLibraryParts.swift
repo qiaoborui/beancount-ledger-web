@@ -19,7 +19,7 @@ struct LedgerAgentNote: View {
                 .foregroundStyle(tone)
                 .accessibilityHidden(true)
             Text(text)
-                .balancedFont(size: 12.5)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(tone)
                 .lineSpacing(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -27,7 +27,7 @@ struct LedgerAgentNote: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
     }
 }
 
@@ -56,7 +56,7 @@ struct LedgerAgentTag: View {
 
     var body: some View {
         Text(text)
-            .balancedFont(size: 10.5, weight: .medium)
+            .balancedFont(size: LedgerType.tiny, weight: .medium)
             .foregroundStyle(tone)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
@@ -77,7 +77,7 @@ struct LedgerAgentSearchField: View {
             Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
                 .accessibilityHidden(true)
             TextField(prompt, text: $text)
-                .balancedFont(size: 15)
+                .balancedFont(size: LedgerType.body)
                 .submitLabel(.search)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()

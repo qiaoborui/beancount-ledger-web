@@ -43,7 +43,7 @@ enum LedgerIconTabs {
                         Image(systemName: item.systemImage)
                             .font(.system(size: 17, weight: .regular))
                             .frame(width: 24)
-                        Text(item.title).balancedFont(size: 16)
+                        Text(item.title).balancedFont(size: LedgerType.body)
                     }
                     .foregroundStyle(BalancedPalette.ink)
                 }

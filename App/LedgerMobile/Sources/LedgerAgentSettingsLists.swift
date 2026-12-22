@@ -64,7 +64,7 @@ class LedgerUIListController: UIViewController, UICollectionViewDataSource, UICo
         header = .init(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] view, _, index in
             var content = self?.appearance == .plain ? UIListContentConfiguration.plainHeader() : .groupedHeader()
             content.text = self?.shown[safe: index.section]?.header
-            content.textProperties.font = LedgerUI.font(self?.appearance == .plain ? 15 : 13)
+            content.textProperties.font = LedgerUI.font(self?.appearance == .plain ? LedgerType.body : LedgerType.note)
             content.textProperties.color = .secondaryLabel
             view.contentConfiguration = content
         }
@@ -72,7 +72,7 @@ class LedgerUIListController: UIViewController, UICollectionViewDataSource, UICo
             var content = self?.appearance == .plain ? UIListContentConfiguration.plainFooter() : .groupedFooter()
             content.text = self?.shown[safe: index.section]?.footer
             if self?.appearance == .plain {
-                content.textProperties.font = LedgerUI.font(15)
+                content.textProperties.font = LedgerUI.font(LedgerType.body)
                 content.textProperties.color = .ledgerThemed(.ink)
                 content.directionalLayoutMargins.top += 10
                 content.directionalLayoutMargins.bottom = max(0, content.directionalLayoutMargins.bottom - 4)
@@ -165,10 +165,10 @@ class LedgerUIListController: UIViewController, UICollectionViewDataSource, UICo
         LedgerUIListRow(configure: { cell in
             var content = UIListContentConfiguration.subtitleCell()
             content.text = title
-            content.textProperties.font = LedgerUI.font(15)
+            content.textProperties.font = LedgerUI.font(LedgerType.body)
             content.textProperties.color = titleColor
             content.secondaryText = detail
-            content.secondaryTextProperties.font = mono ? LedgerUI.mono(11.5) : LedgerUI.font(12)
+            content.secondaryTextProperties.font = mono ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.note)
             content.secondaryTextProperties.color = .ledgerThemed(.meta)
             content.textToSecondaryTextVerticalPadding = mono ? 3 : 2
             cell.contentConfiguration = content
@@ -183,7 +183,7 @@ class LedgerUIListController: UIViewController, UICollectionViewDataSource, UICo
         LedgerUIListRow(configure: { cell in
             var content = UIListContentConfiguration.cell()
             content.text = title
-            content.textProperties.font = LedgerUI.font(15)
+            content.textProperties.font = LedgerUI.font(LedgerType.body)
             content.textProperties.color = .ledgerThemed(.ink)
             cell.contentConfiguration = content
             let toggle = LedgerUI.toggle(on, identifier: identifier, label: title, changed: changed)
@@ -335,7 +335,7 @@ private final class LedgerLinuxSettingsController: LedgerUIListController {
             LedgerUIListRow(configure: { cell in
                 var content = UIListContentConfiguration.cell()
                 content.text = title
-                content.textProperties.font = LedgerUI.font(15)
+                content.textProperties.font = LedgerUI.font(LedgerType.body)
                 content.textProperties.color = .ledgerThemed(.ink)
                 content.image = UIImage(systemName: symbol)
                 content.imageProperties.tintColor = .ledgerThemed(.ink)
@@ -359,10 +359,10 @@ private final class LedgerLinuxSettingsController: LedgerUIListController {
         let space = LedgerUIListRow(configure: { cell in
             var content = UIListContentConfiguration.valueCell()
             content.text = String(localized: "占用空间")
-            content.textProperties.font = LedgerUI.font(15)
+            content.textProperties.font = LedgerUI.font(LedgerType.body)
             content.textProperties.color = .ledgerThemed(.ink)
             content.secondaryText = usage.map { $0 == 0 ? String(localized: "未安装") : ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
-            content.secondaryTextProperties.font = LedgerUI.font(15)
+            content.secondaryTextProperties.font = LedgerUI.font(LedgerType.body)
             content.secondaryTextProperties.color = .ledgerThemed(.meta)
             cell.contentConfiguration = content
             if usage == nil {
@@ -374,7 +374,7 @@ private final class LedgerLinuxSettingsController: LedgerUIListController {
         let reset = LedgerUIListRow(configure: { cell in
             var content = UIListContentConfiguration.cell()
             content.text = String(localized: "重置系统")
-            content.textProperties.font = LedgerUI.font(15)
+            content.textProperties.font = LedgerUI.font(LedgerType.body)
             content.textProperties.color = .systemRed
             cell.contentConfiguration = content
             cell.accessibilityIdentifier = "ledger-agent-linux-reset"
@@ -491,10 +491,10 @@ private final class LedgerAgentModelPickerController: LedgerUIListController {
             rows.append(LedgerUIListRow(configure: { cell in
                 var content = UIListContentConfiguration.subtitleCell()
                 content.text = model.title
-                content.textProperties.font = LedgerUI.font(15)
+                content.textProperties.font = LedgerUI.font(LedgerType.body)
                 content.textProperties.color = .ledgerThemed(.ink)
                 content.secondaryText = model.id
-                content.secondaryTextProperties.font = LedgerUI.mono(11.5)
+                content.secondaryTextProperties.font = LedgerUI.mono(LedgerType.note)
                 content.secondaryTextProperties.color = .ledgerThemed(.meta)
                 content.textToSecondaryTextVerticalPadding = 2
                 cell.contentConfiguration = content

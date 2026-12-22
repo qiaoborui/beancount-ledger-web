@@ -40,7 +40,7 @@ struct LedgerAgentArtifactNativePage: View {
                 LedgerAgentVisualView(visual: resolved, onAsk: onAsk)
             } else if failed {
                 Text("这个产物的数据没能读出来，试试让 Pilot 修一下。")
-                    .balancedFont(size: 13.5).foregroundStyle(LedgerAgentPalette.meta)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 12)
             } else {

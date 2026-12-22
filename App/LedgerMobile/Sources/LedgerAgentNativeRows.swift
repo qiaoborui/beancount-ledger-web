@@ -69,11 +69,6 @@ final class LedgerAgentRowText: UITextView {
 
 // MARK: - A question
 
-/// A question: right-aligned in a grey bubble with 12pt corners and padding
-/// (FlowDown's shape), the files sent with it listed over the text, outlined
-/// while it is in the composer being edited. Under it, right-aligned: edit,
-/// the way back to the earlier answer when a regenerate left it without one,
-/// and the switch between its versions.
 /// One file sent with a question, as the bubble draws it.
 struct LedgerAgentQuestionAttachment: Equatable {
     var name: String
@@ -104,11 +99,17 @@ struct LedgerAgentQuestionActions {
     var preview: (String) -> Void
 }
 
+/// A question: right-aligned in a round grey bubble, the files sent with it
+/// listed over the text, outlined while it is in the composer being edited.
+/// Edit stands beside the bubble, on its last line. Under it, only when there
+/// is one: the way back to the earlier answer when a regenerate left it
+/// without one, and the switch between its versions.
 @MainActor
 final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
     /// Room kept free beside the bubble.
     static let lead: CGFloat = 48 + 8
-    static let padding: CGFloat = 12
+    static let padding: CGFloat = 16
+    static let paddingV: CGFloat = 10
 
     private var content: LedgerAgentQuestionContent?
     private var actions: LedgerAgentQuestionActions?
@@ -125,7 +126,7 @@ final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
     override init(frame: CGRect) {
         super.init(frame: frame)
         bubble.backgroundColor = .ledgerThemed(.sunken)
-        bubble.layer.cornerRadius = 12
+        bubble.layer.cornerRadius = LedgerRound.bubble
         bubble.layer.cornerCurve = .continuous
         addSubview(bubble)
         updateBorderColor()
@@ -137,23 +138,21 @@ final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
         var plain = UIButton.Configuration.plain()
         plain.contentInsets = .zero
         plain.image = LedgerAgentRowType.symbol("pencil", size: 12, weight: .medium)
-        plain.baseForegroundColor = .secondaryLabel
+        plain.baseForegroundColor = .ledgerThemed(.edge)
         edit.configuration = plain
         edit.accessibilityLabel = String(localized: "编辑后重新发送")
         edit.accessibilityIdentifier = "ledger-agent-edit-question"
-        // The glyph keeps to the row's trailing edge, under the bubble's.
-        if Self.pointerSized { edit.contentHorizontalAlignment = .trailing }
         edit.addAction(UIAction { [weak self] _ in self?.actions?.edit() }, for: .touchUpInside)
         addSubview(edit)
 
         var back = UIButton.Configuration.plain()
         back.contentInsets = .zero
         // As SwiftUI's `Label`: the symbol at the text's size, beside it.
-        back.image = LedgerAgentRowType.symbol("arrow.uturn.backward", size: 12.5)
-        back.imagePadding = 10.5
+        back.image = LedgerAgentRowType.symbol("arrow.uturn.backward", size: 13)
+        back.imagePadding = 8
         back.baseForegroundColor = .secondaryLabel
         back.attributedTitle = AttributedString(String(localized: "回到之前的回答"),
-                                                attributes: AttributeContainer([.font: LedgerAgentRowType.font(12.5)]))
+                                                attributes: AttributeContainer([.font: LedgerAgentRowType.font(LedgerType.note)]))
         latest.configuration = back
         latest.accessibilityIdentifier = "ledger-agent-latest-answer"
         latest.addAction(UIAction { [weak self] _ in self?.actions?.latest() }, for: .touchUpInside)
@@ -228,7 +227,7 @@ final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 4
         return NSAttributedString(string: text, attributes: [
-            .font: LedgerAgentRowType.font(15), .foregroundColor: UIColor.label, .paragraphStyle: paragraph,
+            .font: LedgerAgentRowType.font(LedgerType.body), .foregroundColor: UIColor.label, .paragraphStyle: paragraph,
         ])
     }
 
@@ -253,7 +252,7 @@ final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
             return cards[index].fittingSize(maxWidth: inner)
         }
         let contentWidth = min(inner, max(textSize.width, cardSizes.map(\.width).max() ?? 0))
-        var y = Self.padding
+        var y = Self.paddingV
         let right = Self.padding + contentWidth
         for index in content.attachments.indices {
             if index > 0 { y += 8 }
@@ -266,18 +265,23 @@ final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
             layout.text = CGRect(x: right - textSize.width, y: y, width: textSize.width, height: textSize.height)
             y += textSize.height
         }
-        y += Self.padding
+        y += Self.paddingV
         let bubbleWidth = contentWidth + Self.padding * 2
         layout.bubble = CGRect(x: width - bubbleWidth, y: 0, width: bubbleWidth, height: y)
 
-        // The row under it, right-aligned. With a pointer (a Mac) it is a
-        // smaller row close under the bubble, its glyphs in from the bubble's
-        // corner rather than floating in a 32pt touch square.
+        // Edit beside it, level with its last line.
+        let editSize: CGFloat = 32
+        if content.showsEdit {
+            let line = LedgerAgentRowType.font(LedgerType.body).lineHeight
+            layout.edit = CGRect(x: layout.bubble.minX - 4 - editSize, y: max(0, y - Self.paddingV - line / 2 - editSize / 2),
+                                 width: editSize, height: editSize)
+        }
+
+        // The row under it, right-aligned; with a pointer (a Mac) closer.
         let pointer = Self.pointerSized
         var x = width - (pointer ? Self.padding / 2 : 0)
         let top = y + (pointer ? 2 : 4)
         let actionHeight: CGFloat = pointer ? 24 : 32
-        let editWidth: CGFloat = pointer ? 24 : 32
         var any = false
         if content.versions > 1 {
             let size = versions.fittingSize
@@ -293,12 +297,7 @@ final class LedgerAgentQuestionRow: UIView, LedgerAgentSizedRow {
             x -= 4
             any = true
         }
-        if content.showsEdit {
-            x -= editWidth
-            layout.edit = CGRect(x: x, y: top, width: editWidth, height: actionHeight)
-            any = true
-        }
-        layout.height = top + (any ? actionHeight : 0)
+        layout.height = any ? top + actionHeight : y
         return layout
     }
 
@@ -418,11 +417,11 @@ final class LedgerAgentAttachmentCardView: UIView {
         icon.isAccessibilityElement = false
         iconWell.addSubview(icon)
 
-        name.font = LedgerAgentRowType.font(13.5, .medium)
+        name.font = LedgerAgentRowType.font(LedgerType.note, .medium)
         name.textColor = .label
         name.lineBreakMode = .byTruncatingMiddle
         name.isAccessibilityElement = false
-        detail.font = LedgerAgentRowType.font(11.5)
+        detail.font = LedgerAgentRowType.font(LedgerType.note)
         detail.textColor = .secondaryLabel
         detail.lineBreakMode = .byTruncatingMiddle
         detail.isAccessibilityElement = false
@@ -434,7 +433,7 @@ final class LedgerAgentAttachmentCardView: UIView {
         caption.backgroundColor = UIColor.black.withAlphaComponent(0.62)
         caption.clipsToBounds = true
         caption.isAccessibilityElement = false
-        captionLabel.font = LedgerAgentRowType.font(12, .medium)
+        captionLabel.font = LedgerAgentRowType.font(LedgerType.note, .medium)
         captionLabel.textColor = .white
         captionLabel.lineBreakMode = .byTruncatingMiddle
         captionLabel.isAccessibilityElement = false
@@ -587,7 +586,7 @@ final class LedgerAgentVersionSwitchView: UIView {
             button.addAction(UIAction { [weak self] _ in self?.onStep(offset) }, for: .touchUpInside)
             addSubview(button)
         }
-        label.font = LedgerAgentRowType.mono(12)
+        label.font = LedgerAgentRowType.mono(LedgerType.note)
         label.textColor = .secondaryLabel
         label.isAccessibilityElement = false
         addSubview(label)
@@ -670,11 +669,11 @@ final class LedgerAgentNoteRow: UIView, LedgerAgentSizedRow {
         accessibilityIdentifier = content.identifier
         switch content.style {
         case .boxed:
-            label.font = LedgerAgentRowType.font(12.5)
+            label.font = LedgerAgentRowType.font(LedgerType.note)
             box.isHidden = false
             icon.isHidden = true
         case let .mark(symbol):
-            label.font = LedgerAgentRowType.font(13)
+            label.font = LedgerAgentRowType.font(LedgerType.note)
             box.isHidden = true
             icon.isHidden = false
             icon.image = LedgerAgentRowType.symbol(symbol, size: 12)

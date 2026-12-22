@@ -82,7 +82,7 @@ struct LedgerLinuxFilesView: View {
                 }
             }
         }
-        .font(.subheadline)
+        .font(.body)
         .ledgerSubpageChrome(path == "/" ? "/" : (path as NSString).lastPathComponent, actions: AnyView(
             Menu {
                 Button("导入文件", systemImage: "square.and.arrow.down") { importing = true }

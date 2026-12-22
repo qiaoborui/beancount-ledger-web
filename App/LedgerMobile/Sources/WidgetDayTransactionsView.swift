@@ -220,12 +220,12 @@ struct WidgetDayTransactionsView: View {
             dayButton(-1, systemImage: "chevron.left", label: String(localized: "前一天"), identifier: "day-sheet-previous")
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: "\(LedgerDateLabel.monthDay(date)) \(LedgerDateLabel.weekday(date))")
-                    .balancedFont(size: 22, weight: .semibold, relativeTo: .title2)
+                    .balancedFont(size: LedgerType.title, weight: .semibold, relativeTo: .title2)
                     .foregroundStyle(BalancedPalette.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text(verbatim: headerMeta)
-                    .font(.system(size: 12.5, design: .monospaced))
+                    .font(.system(size: LedgerType.note).monospacedDigit())
                     .foregroundStyle(BalancedPalette.meta)
                     .lineLimit(1)
             }
@@ -301,13 +301,13 @@ struct WidgetDayTransactionsView: View {
             HStack(alignment: .bottom) {
                 Group {
                     if let total {
-                        (Text(verbatim: currencySymbol).font(.system(size: 18)).foregroundStyle(BalancedPalette.meta)
+                        (Text(verbatim: currencySymbol).font(.system(size: LedgerType.body)).foregroundStyle(BalancedPalette.meta)
                             + Text(verbatim: figure(total)).foregroundStyle(BalancedPalette.expense))
                     } else {
                         Text(verbatim: "—").foregroundStyle(BalancedPalette.meta)
                     }
                 }
-                .balancedFont(size: 34, weight: .medium, relativeTo: .largeTitle)
+                .balancedFont(size: LedgerType.hero, weight: .medium, relativeTo: .largeTitle)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -318,7 +318,7 @@ struct WidgetDayTransactionsView: View {
                         Text("本月日均 \(figure(comparison.average))")
                         Text(comparison.text)
                     }
-                    .balancedFont(size: 12.5, relativeTo: .caption)
+                    .balancedFont(size: LedgerType.note, relativeTo: .caption)
                     .foregroundStyle(BalancedPalette.secondary)
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
@@ -394,7 +394,7 @@ struct WidgetDayTransactionsView: View {
                         .frame(width: 20)
                         VStack(spacing: 3) {
                             Text(verbatim: weekLabel(key))
-                                .balancedFont(size: 11, weight: selected ? .semibold : .regular, relativeTo: .caption2)
+                                .balancedFont(size: LedgerType.tiny, weight: selected ? .semibold : .regular, relativeTo: .caption2)
                                 .foregroundStyle(selected ? BalancedPalette.ink : BalancedPalette.meta)
                                 .lineLimit(1)
                                 .fixedSize()
@@ -464,10 +464,10 @@ struct WidgetDayTransactionsView: View {
     private var emptyState: some View {
         VStack(spacing: 4) {
             Text("这一天没有花钱")
-                .balancedFont(size: 16, weight: .medium)
+                .balancedFont(size: LedgerType.body, weight: .medium)
                 .foregroundStyle(BalancedPalette.ink)
             Text("收入和转账不在这里显示")
-                .balancedFont(size: 13, relativeTo: .caption)
+                .balancedFont(size: LedgerType.note, relativeTo: .caption)
                 .foregroundStyle(BalancedPalette.meta)
             actions.padding(.top, 10)
         }
@@ -496,10 +496,10 @@ struct WidgetDayTransactionsView: View {
         HStack(alignment: .top, spacing: 12) {
             BalancedPalette.expense.frame(width: 2)
             VStack(alignment: .leading, spacing: 4) {
-                Text("读取失败").balancedFont(size: 13.5, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                Text(message).balancedFont(size: 13.5).foregroundStyle(BalancedPalette.secondary)
+                Text("读取失败").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Text(message).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                 Button("重试", action: retry)
-                    .balancedFont(size: 13.5)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.ink)
                     .underline()
                     .buttonStyle(.plain)
@@ -533,13 +533,13 @@ struct WidgetDayTransactionsView: View {
             action()
         } label: {
             Text(title)
-                .balancedFont(size: 14.5)
+                .balancedFont(size: LedgerType.body)
                 .foregroundStyle(BalancedPalette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(BalancedPalette.edge, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).strokeBorder(BalancedPalette.edge, lineWidth: 1)
                 }
                 .contentShape(Rectangle())
         }
@@ -564,7 +564,7 @@ struct WidgetDayTransactionsView: View {
             }
             .disabled(window.isComplete || loading)
         }
-        .balancedFont(size: 13.5)
+        .balancedFont(size: LedgerType.note)
         .foregroundStyle(BalancedPalette.ink)
         .buttonStyle(.borderless)
         .listRowBackground(Color.clear)
@@ -660,7 +660,7 @@ private struct FlowLegend: View {
                 HStack(spacing: 6) {
                     RoundedRectangle(cornerRadius: 2, style: .continuous).fill(item.color).frame(width: 8, height: 8)
                     Text(verbatim: item.text)
-                        .balancedFont(size: 12.5, relativeTo: .caption)
+                        .balancedFont(size: LedgerType.note, relativeTo: .caption)
                         .foregroundStyle(BalancedPalette.secondary)
                         .monospacedDigit()
                 }
