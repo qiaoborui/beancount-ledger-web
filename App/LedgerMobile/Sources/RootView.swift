@@ -3,6 +3,8 @@ import UIKit
 
 struct RootView: View {
     @State private var showsLaunchAnimation = true
+    /// The launch cover is fading, with the page already showing through.
+    @State private var launchCoverLeaving = false
     /// The privacy cover, when it lifts, hands over to a settled launch
     /// cover (`LedgerLaunchView(settled:)`).
     @State private var liftsPrivacyCover = false
@@ -78,8 +80,10 @@ struct RootView: View {
                 }
 
             }
-            .accessibilityHidden(showsLaunchAnimation || coverVisible)
-            .allowsHitTesting(!showsLaunchAnimation && !coverVisible)
+            // Open from the moment the launch cover starts to fade: waiting
+            // for its end lost taps on a page that was already in view.
+            .accessibilityHidden(launchCoverBlocks || coverVisible)
+            .allowsHitTesting(!launchCoverBlocks && !coverVisible)
 
             // The cover gets its own animation scope so only its own presence
             // animates. Animating `session.phase` instead cross-fades the cover,
@@ -95,7 +99,8 @@ struct RootView: View {
                 if showsLaunchAnimation {
                     LedgerLaunchView(contentReady: session.phase != .checking && !coverVisible,
                                      coverPending: coverVisible,
-                                     expectsGreeting: launchLandsOnGreeting) {
+                                     expectsGreeting: launchLandsOnGreeting,
+                                     onLeaving: { launchCoverLeaving = true }) {
                         showsLaunchAnimation = false
                     }
                 } else if liftsPrivacyCover, !coverVisible {
@@ -321,6 +326,8 @@ struct RootView: View {
         if session.primaryDestinationID == LedgerDestination.agent.rawValue { return true }
         return LedgerLaunchPage.stored().destination(tabs: session.compactTabDestinations) == .agent
     }
+
+    private var launchCoverBlocks: Bool { showsLaunchAnimation && !launchCoverLeaving }
 
     private var coverVisible: Bool {
         isStartupCover || session.presentsPrivacyCover(sceneIsActive: scenePhase == .active)

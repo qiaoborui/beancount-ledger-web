@@ -75,6 +75,9 @@ struct LedgerLaunchView: View {
     /// once that page has laid out, a beat after the content is ready, so
     /// the cover waits for it rather than leaving without a hand-off.
     var expectsGreeting = false
+    /// The cover starts to fade: the page shows from here on, so it has to
+    /// take touches from here on too.
+    var onLeaving: () -> Void = {}
     let onFinished: () -> Void
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -91,11 +94,13 @@ struct LedgerLaunchView: View {
     /// `settled` starts on the still brand with no entrance: the privacy
     /// cover's lift, which takes over from that cover's identical picture.
     init(settled: Bool = false, contentReady: Bool, coverPending: Bool = false,
-         expectsGreeting: Bool = false, onFinished: @escaping () -> Void) {
+         expectsGreeting: Bool = false, onLeaving: @escaping () -> Void = {},
+         onFinished: @escaping () -> Void) {
         self.settled = settled
         self.contentReady = contentReady
         self.coverPending = coverPending
         self.expectsGreeting = expectsGreeting
+        self.onLeaving = onLeaving
         self.onFinished = onFinished
         _foldFinished = State(initialValue: settled)
         _holdFinished = State(initialValue: settled)
@@ -187,7 +192,10 @@ struct LedgerLaunchView: View {
                     }
                     var hide = Transaction()
                     hide.disablesAnimations = true
-                    withTransaction(hide) { LedgerLaunchHandoff.flight.landing = true }
+                    withTransaction(hide) {
+                        LedgerLaunchHandoff.flight.landing = true
+                        onLeaving()
+                    }
                     withAnimation(.timingCurve(0.65, 0, 0.25, 1, duration: duration)) { handoff = motion }
                     withAnimation(.easeOut(duration: LedgerLaunchTiming.handoffFadeDuration)
                         .delay(LedgerLaunchTiming.handoffFadeDelay)) { fading = true }
@@ -200,6 +208,7 @@ struct LedgerLaunchView: View {
                     return
                 }
                 let duration = reduceMotion ? LedgerLaunchTiming.reducedMotionDuration : LedgerLaunchTiming.exitDuration
+                onLeaving()
                 withAnimation(reduceMotion ? .linear(duration: duration) : .easeIn(duration: duration)) {
                     fading = true
                 }
