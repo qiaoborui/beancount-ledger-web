@@ -3,7 +3,7 @@
 import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
-import { createEmptyLedger, openLocal, relaunch } from './local.ts';
+import { confirmCreateLedger, createEmptyLedger, openLocal, relaunch } from './local.ts';
 import { dismissOpenInAlert, backButton, scrollClearOfTabBar, tabBar, swipeUntilVisible, tabLocator, tapTab, tapUntil } from './support.ts';
 
 // An alert an earlier test left up would block this file's launches.
@@ -125,7 +125,7 @@ test('local settings and imports expose device features', async ({ device, scree
   await expect(screen.getByTestId('local-ledger-import')).toBeVisible();
   await expect(screen.getByTestId('ledger-remote-connect')).toHaveCount(0);
   await screen.getByTestId('local-ledger-create').tap();
-  await screen.getByTestId('local-ledger-confirm-create').tap();
+  await confirmCreateLedger(screen);
   await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 40_000 });
   // A local-only ledger has nothing to sync, so the overview shows no indicator.
   await expect(screen.getByTestId('ledger-sync-status')).toHaveCount(0);

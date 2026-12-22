@@ -10,7 +10,7 @@ import type { Locator, Screen } from 'e2e';
 
 type Device = { isKeyboardShown(): Promise<boolean>; viewport(): Promise<{ width: number; height: number }> };
 import { test } from '@e2e-dev/mobile';
-import { createEmptyLedger, openLocal, relaunch, revealLedgerSetupMenu } from './local.ts';
+import { confirmCreateLedger, createEmptyLedger, openLocal, relaunch, revealLedgerSetupMenu } from './local.ts';
 import { dismissOpenInAlert, backButton, openAppLink, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
 
 // An alert an earlier test left up would block this file's launches.
@@ -398,7 +398,7 @@ test('create offline ledger, add a transaction and restart', async ({ device, sc
   await revealLedgerSetupMenu(screen);
   await expect(screen.getByPlaceholder('https://ledger.example.com')).toHaveCount(0);
   await screen.getByTestId('local-ledger-create').tap();
-  await screen.getByTestId('local-ledger-confirm-create').tap();
+  await confirmCreateLedger(screen);
   await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 30_000 });
   await openTransactions(screen);
   await addTransaction(device, screen, 'Offline coffee');

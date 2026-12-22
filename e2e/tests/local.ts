@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'e2e';
 import type { Screen } from 'e2e';
-import { BUNDLE } from './support.ts';
+import { BUNDLE, tapUntil } from './support.ts';
 
 type Device = { openApp(app: string, options?: { relaunch?: boolean; launchArguments?: readonly string[] }): Promise<void> };
 
@@ -41,10 +41,20 @@ export async function revealLedgerSetupMenu(screen: Screen) {
   await expect(create).toBeVisible();
 }
 
+/**
+ * Taps 创建 on the new-ledger sheet until the ledger is being created (the
+ * button is disabled, then the sheet closes): a tap while the sheet still
+ * slides up is lost.
+ */
+export async function confirmCreateLedger(screen: Screen) {
+  const create = screen.getByTestId('local-ledger-confirm-create');
+  await tapUntil(create, async () => !(await create.isVisible()) || !(await create.isEnabled().catch(() => false)));
+}
+
 /** Creates an empty local ledger and waits for its overview. */
 export async function createEmptyLedger(screen: Screen) {
   await revealLedgerSetupMenu(screen);
   await screen.getByTestId('local-ledger-create').tap();
-  await screen.getByTestId('local-ledger-confirm-create').tap();
+  await confirmCreateLedger(screen);
   await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 40_000 });
 }
