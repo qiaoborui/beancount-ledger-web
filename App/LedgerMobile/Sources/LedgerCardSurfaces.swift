@@ -93,6 +93,8 @@ struct LedgerCardRow<Trailing: View>: View {
     let systemImage: String?
     let title: String
     var detail: String? = nil
+    /// The symbol's column, so rows of one card line their titles up.
+    var symbolWidth: CGFloat = 26
     var dimmed = false
     @ViewBuilder var trailing: Trailing
 
@@ -102,7 +104,7 @@ struct LedgerCardRow<Trailing: View>: View {
                 Image(systemName: systemImage)
                     .font(.system(size: 19, weight: .regular))
                     .foregroundStyle(BalancedPalette.ink)
-                    .frame(width: 26)
+                    .frame(width: symbolWidth)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -118,7 +120,7 @@ struct LedgerCardRow<Trailing: View>: View {
         .opacity(dimmed ? 0.45 : 1)
         .padding(.horizontal, LedgerSpace.card)
         .padding(.vertical, 10)
-        .frame(minHeight: detail == nil ? 52 : 64)
+        .frame(minHeight: detail == nil ? 48 : 56)
         .overlay(alignment: .top) {
             BalancedPalette.rule.frame(height: 0.5).padding(.horizontal, LedgerSpace.card).offset(y: -0.5)
         }
@@ -195,5 +197,29 @@ struct LedgerCardSegments<Value: Hashable>: View {
         }
         .padding(3)
         .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
+    }
+}
+
+/// An entry in a grid of cards: its symbol over its title.
+struct LedgerCardTile: View {
+    let systemImage: String
+    let title: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: LedgerSpace.medium) {
+            Image(systemName: systemImage)
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(BalancedPalette.ink)
+                .frame(height: 24)
+                .accessibilityHidden(true)
+            Text(title).balancedFont(size: LedgerType.body, weight: .medium)
+                .foregroundStyle(BalancedPalette.ink)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+        }
+        .padding(LedgerSpace.card)
+        .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
+        .ledgerCardSurface(cornerRadius: LedgerRound.card)
+        .contentShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
     }
 }

@@ -15,6 +15,8 @@ struct MoreView: View {
     }
 
     @AppStorage(LedgerMoreLayout.storageKey) private var layoutStorage = ""
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editing = false
     @State private var dragging: LedgerMoreEntry?
 
@@ -108,11 +110,26 @@ struct MoreView: View {
         withAnimation(.snappy(duration: 0.25)) { editing = on }
     }
 
-    /// 设置, fixed at the top, saying which ledger.
+    /// 设置, fixed at the top: the ledger's initial, the page, and which ledger.
     private var settingsCard: some View {
         LedgerCard {
             NavigationLink { SettingsView(isRoot: false) } label: {
-                LedgerCardRow(systemImage: "gearshape", title: String(localized: "设置"), detail: settingsDetail)
+                HStack(spacing: LedgerSpace.medium) {
+                    Text(String(settingsInitial))
+                        .balancedFont(size: LedgerType.title, weight: .semibold)
+                        .foregroundStyle(BalancedPalette.onFill)
+                        .frame(width: 40, height: 40)
+                        .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("设置").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                        Text(settingsDetail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    LedgerCardChevron()
+                }
+                .padding(LedgerSpace.card)
+                .contentShape(Rectangle())
             }
             .buttonStyle(LedgerCardPressStyle(cornerRadius: 0))
             .navigationLinkIndicatorVisibility(.hidden)
@@ -127,6 +144,17 @@ struct MoreView: View {
         }
     }
 
+    private var settingsInitial: Character {
+        let name = session.isLocal ? session.localLedgerName : (session.serverURL?.host ?? "Ledger")
+        return name.trimmingCharacters(in: .whitespaces).uppercased().first ?? "L"
+    }
+
+    /// Three across where that fills the rows, or there are many; else two.
+    private func pinnedColumns(_ count: Int) -> [GridItem] {
+        let across = dynamicTypeSize.isAccessibilitySize ? 1 : count == 3 || count > 4 ? 3 : 2
+        return Array(repeating: GridItem(.flexible(), spacing: LedgerSpace.small), count: across)
+    }
+
     @ViewBuilder private func pinnedGrid(_ pinned: [LedgerMoreEntry]) -> some View {
         if pinned.isEmpty {
             Text(editing ? "在下面的列表里点 + 固定到这里" : "还没有常用入口，点「编辑」固定")
@@ -138,7 +166,7 @@ struct MoreView: View {
                 .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
                 .accessibilityIdentifier("more-pinned-empty")
         } else {
-            LedgerCard {
+            LazyVGrid(columns: pinnedColumns(pinned.count), spacing: LedgerSpace.small) {
                 ForEach(pinned) { entry in tile(entry, pinned: pinned) }
             }
         }
@@ -146,10 +174,13 @@ struct MoreView: View {
 
     @ViewBuilder private func tile(_ entry: LedgerMoreEntry, pinned: [LedgerMoreEntry]) -> some View {
         if editing {
-            LedgerCardRow(systemImage: entry.systemImage, title: entry.title, detail: entry.detail) {
-                editAction("minus", filled: false, label: String(localized: "从常用移出\(entry.title)"),
-                           identifier: "more-unpin-\(entry.rawValue)") { update { $0.unpin(entry) } }
-            }
+            LedgerCardTile(systemImage: entry.systemImage, title: entry.title)
+                .overlay(alignment: .topTrailing) {
+                    editAction("minus", filled: false, label: String(localized: "从常用移出\(entry.title)"),
+                               identifier: "more-unpin-\(entry.rawValue)") { update { $0.unpin(entry) } }
+                        .padding(LedgerSpace.tight)
+                }
+                .modifier(LedgerMoreWiggle(active: !reduceMotion, phase: (pinned.firstIndex(of: entry) ?? 0) % 2 == 0))
                 .opacity(dragging == entry ? 0.35 : 1)
                 .onDrag {
                     dragging = entry
@@ -163,8 +194,9 @@ struct MoreView: View {
                 .accessibilityAction(named: Text("后移")) { update { $0.shift(entry, by: 1) } }
                 .accessibilityIdentifier(entry.accessibilityIdentifier)
         } else {
-            open(entry) { LedgerCardRow(systemImage: entry.systemImage, title: entry.title, detail: entry.detail) }
-                .buttonStyle(LedgerCardPressStyle(cornerRadius: 0))
+            open(entry) { LedgerCardTile(systemImage: entry.systemImage, title: entry.title) }
+                .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
+                .accessibilityHint(Text(verbatim: entry.detail))
                 .accessibilityIdentifier(entry.accessibilityIdentifier)
         }
     }
@@ -172,7 +204,7 @@ struct MoreView: View {
     @ViewBuilder private func row(_ entry: LedgerMoreEntry, hidden: Bool) -> some View {
         if editing {
             LedgerCardRow(systemImage: entry.systemImage, title: entry.title,
-                          detail: hidden ? String(localized: "已隐藏") : entry.detail, dimmed: hidden) {
+                          detail: hidden ? String(localized: "已隐藏") : nil, dimmed: hidden) {
                 HStack(spacing: 6) {
                     editAction(hidden ? "eye.slash" : "eye", filled: false,
                                label: hidden ? String(localized: "显示\(entry.title)") : String(localized: "隐藏\(entry.title)"),
@@ -186,8 +218,9 @@ struct MoreView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(entry.accessibilityIdentifier)
         } else {
-            open(entry) { LedgerCardRow(systemImage: entry.systemImage, title: entry.title, detail: entry.detail) }
+            open(entry) { LedgerCardRow(systemImage: entry.systemImage, title: entry.title) }
                 .buttonStyle(LedgerCardPressStyle(cornerRadius: 0))
+                .accessibilityHint(Text(verbatim: entry.detail))
                 .accessibilityIdentifier(entry.accessibilityIdentifier)
         }
     }
@@ -390,6 +423,22 @@ private extension LedgerMoreEntry {
         case .linuxFiles: "more-linux-files"
         default: "more-\(rawValue)"
         }
+    }
+}
+
+/// The edit-mode wobble of a pinned tile; off with Reduce Motion.
+private struct LedgerMoreWiggle: ViewModifier {
+    let active: Bool
+    let phase: Bool
+    @State private var tilted = false
+
+    func body(content: Content) -> some View {
+        content
+            .rotationEffect(.degrees(active ? (tilted ? 0.6 : -0.6) * (phase ? 1 : -1) : 0))
+            .onAppear {
+                guard active else { return }
+                withAnimation(.easeInOut(duration: 0.28).repeatForever(autoreverses: true)) { tilted = true }
+            }
     }
 }
 

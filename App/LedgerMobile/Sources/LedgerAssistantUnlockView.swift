@@ -429,7 +429,8 @@ struct LedgerAssistantEntryLink: View {
     }
 
     private var row: some View {
-        LedgerCardRow(systemImage: "sparkles", title: String(localized: "Pilot"), detail: store.access.shortStatus)
+        LedgerCardRow(systemImage: "sparkles", title: String(localized: "Pilot"), detail: store.access.shortStatus,
+                      symbolWidth: prominent ? 40 : 26) { LedgerCardChevron() }
     }
 }
 
