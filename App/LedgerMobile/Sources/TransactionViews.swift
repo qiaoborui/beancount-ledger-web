@@ -935,9 +935,6 @@ struct TransactionsView: View {
         // A remote list's displayed rows already are the filtered rows; a local
         // list never shows the remote footer. Filtering again per body was waste.
         let filtered = session.isLocal ? [] : displayed
-        let count: Int? = session.isLocal
-            ? session.localTransactionSummary?.matchedCount ?? session.localTransactionKindCountsHint(for: filters)?[filters.kind]
-            : displayed.count
         let grouped = Dictionary(grouping: displayed, by: \.date)
             .map { (date: $0.key, transactions: $0.value) }
             .sorted { $0.date > $1.date }
