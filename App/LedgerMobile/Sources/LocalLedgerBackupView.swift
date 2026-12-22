@@ -116,6 +116,7 @@ struct LocalLedgerBackupView: View {
         ), titleVisibility: .visible, presenting: selected) { entry in
             Button("恢复为新账本") { Task { await restoreAsNew(entry) } }
             Button("替换当前账本", role: .destructive) { Task { await restoreCurrent(entry) } }
+                .disabled(session.isReadOnlyLedger)
         } message: { _ in
             Text("恢复为新账本不会改动当前账本。替换会先把“\(session.localLedgerName)”的当前内容备份到同一文件夹，再用所选备份替换全部文件。")
         }

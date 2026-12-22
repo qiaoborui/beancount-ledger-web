@@ -106,6 +106,7 @@ actor DiskFolderLocalStorage: LogicalLocalStorage {
     private let entrypoint: String
     private let location: DiskFolderLocation
     private let validator: @Sendable (URL, String) async throws -> Void
+    private let publishRefusal: LocalPublishRefusal
     private let stateURL: URL
     private let now: @Sendable () -> Date
 
@@ -133,6 +134,7 @@ actor DiskFolderLocalStorage: LogicalLocalStorage {
 
     init(workspace: LocalLedgerWorkspace, configuration: LocalDiskFolderConfiguration, ledgerID: UUID,
          entrypoint: String, location: DiskFolderLocation? = nil,
+         publishRefusal: @escaping LocalPublishRefusal = { _ in nil },
          validator: @escaping @Sendable (URL, String) async throws -> Void,
          now: @escaping @Sendable () -> Date = { Date() }) {
         self.workspace = workspace
@@ -141,6 +143,7 @@ actor DiskFolderLocalStorage: LogicalLocalStorage {
         self.entrypoint = entrypoint
         self.location = location ?? .configured(configuration)
         self.validator = validator
+        self.publishRefusal = publishRefusal
         self.now = now
         stateURL = workspace.rootDirectory.appendingPathComponent("disk-folder", isDirectory: true)
             .appendingPathComponent(configuration.id.uuidString + ".json")
@@ -311,7 +314,16 @@ actor DiskFolderLocalStorage: LogicalLocalStorage {
         // The folder only ever moves from one app revision to the next, so a
         // conflict holds every export back until it is resolved.
         var exportFailure: String?
+        var refusedExport = false
         if plan.conflicts.isEmpty, !plan.toExport.isEmpty {
+            let refuse = publishRefusal, revisionID = current.id
+            exportFailure = try await workspace.withCurrentSnapshot { revision, root in
+                guard revision.id == revisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
+                return await refuse(root)
+            }
+            refusedExport = exportFailure != nil
+        }
+        if plan.conflicts.isEmpty, !plan.toExport.isEmpty, !refusedExport {
             let paths = plan.toExport
             let revisionID = current.id
             let contents: [String: Data] = try await workspace.withCurrentSnapshot { revision, root in
@@ -398,6 +410,14 @@ actor DiskFolderLocalStorage: LogicalLocalStorage {
             state.lastSyncedAt = now()
         }
         try saveState(state)
+        if refusedExport, outcome.changedLedger {
+            // The imported edit may have removed the plugin that held the
+            // app's own changes back, and no event would follow it.
+            var next = try await pass(folder: folder, validator: validator)
+            next.imported = outcome.imported + next.imported
+            next.revisionID = next.revisionID ?? outcome.revisionID
+            return next
+        }
         return outcome
     }
 

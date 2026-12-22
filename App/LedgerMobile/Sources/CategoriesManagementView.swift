@@ -63,6 +63,7 @@ struct CategoriesManagementView: View {
                 Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44)
                     .foregroundStyle(BalancedPalette.ink)
             }
+            .disabled(session.isReadOnlyLedger)
             .accessibilityLabel("新建分类")
             .accessibilityIdentifier("category-add")
         ))

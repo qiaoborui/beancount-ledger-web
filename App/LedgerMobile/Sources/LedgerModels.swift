@@ -587,6 +587,9 @@ struct APIErrorPayload: Decodable {
 struct LocalBootstrapPage: Decodable, Sendable {
     let bootstrap: LedgerBootstrap
     let transactionPage: LedgerTransactionPage
+    /// Declared plugins that did not run; the ledger is read-only when any.
+    /// Nil in a page cached by a version that did not say.
+    var unsupportedPlugins: [String]? = nil
 }
 
 struct LedgerBootstrap: Decodable, Sendable {

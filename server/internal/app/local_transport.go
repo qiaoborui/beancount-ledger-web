@@ -191,6 +191,9 @@ func DispatchLocalRequest(input LocalRequest) (int, json.RawMessage, error) {
 	if mutation && !input.Staging {
 		return http.StatusConflict, nil, errors.New("ledger mutations require a staging workspace")
 	}
+	if plugins := cfg.localCanonical.UnsupportedPlugins(); mutation && len(plugins) > 0 {
+		return http.StatusConflict, nil, &LocalReadOnlyError{Plugins: plugins}
+	}
 	body, contentType, err := localRequestBody(input, cfg.LedgerRoot)
 	if err != nil {
 		return http.StatusBadRequest, nil, err

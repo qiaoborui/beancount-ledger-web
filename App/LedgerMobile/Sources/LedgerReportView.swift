@@ -266,7 +266,7 @@ struct LedgerReportView: View {
     }
 
     private func openRecord() {
-        afterClosing { session.quickEntry = LedgerQuickEntryRequest(kind: .record) }
+        afterClosing { session.presentQuickEntry() }
     }
 
     private func openImports() {

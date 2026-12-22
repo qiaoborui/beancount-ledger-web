@@ -66,4 +66,62 @@ final class LocalCanonicalPluginIntegrationTests: XCTestCase {
         throw XCTSkip("Requires app-linked Go and Beancount runtimes")
         #endif
     }
+
+    private func page(_ repository: LocalLedgerRepository) async throws -> LocalBootstrapPage {
+        let revision = try await repository.workspace.currentRevision()
+        return try await repository.bootstrapPage(start: "2026-09-01", end: "2026-10-01", today: "2026-09-15",
+            valuationCurrency: "USD", expectedRevisionID: XCTUnwrap(revision).id)
+    }
+
+    /// With the real runtimes: the ledger opens without running the plugin,
+    /// refuses writes, and takes them again once the linked folder has a
+    /// version without it.
+    func testUnsupportedPluginOpensReadOnlyUntilItIsGone() async throws {
+        #if os(iOS)
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("ReadOnlyPlugin-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("source")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let main = source.appendingPathComponent("main.bean")
+        let ledger = """
+        option "operating_currency" "USD"
+        2026-01-01 open Assets:Cash USD
+        2026-01-01 open Expenses:Food USD
+        2026-09-01 * "Fixture" "Lunch"
+          Expenses:Food  5 USD
+          Assets:Cash  -5 USD
+
+        """
+        try Data(("plugin \"invented.interest\"\n" + ledger).utf8).write(to: main)
+        let catalog = LocalLedgerCatalog(rootDirectory: root.appendingPathComponent("managed"),
+                                         diskLocation: { _ in .directory(source) })
+        let descriptor = try await catalog.openDiskFolder(source, name: "Read-only fixture")
+        let repository = catalog.repository(for: descriptor)
+        let opened = try await page(repository)
+        XCTAssertEqual(opened.unsupportedPlugins, ["invented.interest"])
+        let transaction = try XCTUnwrap(opened.transactionPage.transactions.first)
+        XCTAssertEqual(transaction.payee, "Fixture")
+        do {
+            try await repository.deleteTransaction(source: transaction.source, reason: "Fixture")
+            XCTFail("a read-only ledger was written")
+        } catch { XCTAssertEqual(error as? LocalLedgerError, .readOnly(plugins: ["invented.interest"])) }
+
+        try Data(ledger.utf8).write(to: main)
+        _ = try await repository.synchronize()
+        let next = try await page(repository)
+        XCTAssertEqual(next.unsupportedPlugins, [])
+        let current = try XCTUnwrap(next.transactionPage.transactions.first)
+        try await repository.addTransactionTags(sources: [current.source], tags: ["verified"])
+
+        // A write cannot bring an unsupported plugin in.
+        let draft = try await repository.readFile(path: "main.bean")
+        do {
+            try await repository.saveFile(draft, text: "plugin \"invented.interest\"\n" + draft.text)
+            XCTFail("an unsupported plugin was written")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("invented.interest"), error.localizedDescription) }
+        #else
+        throw XCTSkip("Requires app-linked Go and Beancount runtimes")
+        #endif
+    }
 }

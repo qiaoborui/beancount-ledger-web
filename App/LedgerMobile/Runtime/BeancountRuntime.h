@@ -10,6 +10,12 @@ char *BRValidateOnly(const char *workspace_path, const char *entry_file);
 /// Validates then writes an exclusive bounded record stream outside source.
 /// Returns owned diagnostics/descriptor JSON, never the full canonical model.
 char *BRExportCanonical(const char *workspace_path, const char *entry_file, const char *stream_path);
+/// Like BRExportCanonical, but leaves plugins outside the allowlist out instead
+/// of refusing the ledger, and names them in "unsupportedPlugins". They are
+/// never run. The export is for reading only.
+char *BRExportReadable(const char *workspace_path, const char *entry_file, const char *stream_path);
+/// Names the declared plugins outside the allowlist without loading the ledger.
+char *BRUnsupportedPlugins(const char *workspace_path, const char *entry_file);
 void BRFree(char *value);
 
 #endif
