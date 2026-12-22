@@ -10,7 +10,7 @@ import type { Locator, Screen } from 'e2e';
 
 type Device = { isKeyboardShown(): Promise<boolean>; viewport(): Promise<{ width: number; height: number }> };
 import { test } from '@e2e-dev/mobile';
-import { createEmptyLedger, openLocal, relaunch, revealLedgerSetupMenu } from './local.ts';
+import { createEmptyLedger, createLedgerFromMenu, openLocal, relaunch, revealLedgerSetupMenu } from './local.ts';
 import { dismissOpenInAlert, backButton, openAppLink, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
 
 // An alert an earlier test left up would block this file's launches.
@@ -104,7 +104,8 @@ test('292 transactions scroll loads every row without jumping', async ({ device,
   await seedPaginationLedger(screen);
   await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 30_000 });
   await openTransactions(screen);
-  await expect(screen.getByText('全部账户 · 292 笔')).toBeVisible();
+  // The 全部 filter carries the count.
+  await expect(screen.getByRole('button', '全部、292')).toBeVisible();
   // The newest row leads the list.
   await expect(screen.getByTestId('transaction-row-4')).toBeVisible();
   expect((await rows(screen).first().boundingBox())!.y).toBe((await screen.getByTestId('transaction-row-4').boundingBox())!.y);
@@ -154,7 +155,9 @@ test('slow local unlock keeps one launch surface', async ({ device, screen }) =>
   });
   // The old privacy splash must not replace the new launch while authentication is pending.
   // Only the new launch's cover may carry that text, no second splash.
-  await expect(screen.getByTestId('ledger-privacy-cover')).toBeAttached({ timeout: 2_000 });
+  // The engine's first read of a relaunched app alone takes over 2 s; 8 s is
+  // still inside the 10 s the unlock is held for.
+  await expect(screen.getByTestId('ledger-privacy-cover')).toBeAttached({ timeout: 8_000 });
   await expect(screen.getByText(/敏感数据已隐藏/)).toHaveCount(1);
   await expect(tabLocator(screen, '概览'), 'protected content stays inaccessible during authentication').toHaveCount(0);
   await expect(screen.getByTestId('ledger-privacy-cover')).toBeAttached();
@@ -397,8 +400,7 @@ test('create offline ledger, add a transaction and restart', async ({ device, sc
   const launch = await openLocal(device);
   await revealLedgerSetupMenu(screen);
   await expect(screen.getByPlaceholder('https://ledger.example.com')).toHaveCount(0);
-  await screen.getByTestId('local-ledger-create').tap();
-  await screen.getByTestId('local-ledger-confirm-create').tap();
+  await createLedgerFromMenu(screen);
   await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 30_000 });
   await openTransactions(screen);
   await addTransaction(device, screen, 'Offline coffee');

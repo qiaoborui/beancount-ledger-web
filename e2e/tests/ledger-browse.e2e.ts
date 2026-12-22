@@ -5,7 +5,7 @@ import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { dismissOpenInAlert,
-  BUNDLE, backButton, launchArguments, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapMenuItem, tapTab,
+  BUNDLE, backButton, launchArguments, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapMenuItem, tapTab, tapUntil,
 } from './support.ts';
 
 // An alert an earlier test left up would block this file's launches.
@@ -128,7 +128,9 @@ test('search keeps its query across tabs and detail navigation', async ({ app, s
   await expect(search).toBeVisible({ timeout: 3_000 });
   await search.fill('不存在的交易');
   await expect(screen.getByText(/不存在的交易/).first()).toBeVisible({ timeout: 3_000 });
-  await search.clear();
+  // The field still moves with the rising keyboard just after typing.
+  await tapUntil(screen.getByRole('button', '清除文本'), async () => (await search.inputValue()) === '');
+  await expect(search).toHaveValue('');
   await search.fill('城市');
   await search.press('Enter');
   const row = screen.getByTestId('transaction-row-88').first();
@@ -265,8 +267,11 @@ test('read-only navigation and responsive surfaces', async ({ app, device, scree
   await scrollClearOfTabBar(screen, longAccount);
   await longAccount.tap();
   await expect(screen.getByText(/期末余额/).first()).toBeVisible({ timeout: 3_000 });
-  await expect(screen.getByText(longName)).toHaveCount(1);
-  await expect(screen.getByText('期初余额').first()).toBeAttached();
+  // The short label heads the balance card and titles the navigation bar; the
+  // full name is on the card's line with the group and currency.
+  await expect(screen.getByText('家庭长期储备与教育基金', { exact: true }).first()).toBeVisible();
+  await expect(screen.getByText(`${longName} · 储蓄与资产 · CNY`)).toBeVisible();
+  await expect(screen.getByText('期初').first()).toBeAttached();
   await expect(screen.getByText('期间变化').first()).toBeAttached();
   await expect(rangeButton(screen).first()).toBeAttached();
   const trend = screen.getByTestId('account-balance-trend-chart').first();

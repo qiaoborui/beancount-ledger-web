@@ -73,6 +73,10 @@ fi
 xcrun simctl bootstatus "$device" -b >/dev/null || { sleep 10; xcrun simctl bootstatus "$device" -b >/dev/null; }
 bash "$repo_root/.github/scripts/slim-simulator.sh" "$device"
 xcrun simctl bootstatus "$device" -b >/dev/null
+# The engine types as a hardware keyboard, and iOS then minimizes the software
+# one: the field keeps its focus and its 完成 bar, but the keys move off screen,
+# and whether the keyboard is shown cannot be told. Keep it on screen.
+xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false
 
 app="${E2E_IOS_APP:-}"
 if [[ -z "$app" ]]; then

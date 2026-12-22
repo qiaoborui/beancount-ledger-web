@@ -74,6 +74,22 @@ export async function tapMenuItem(item: Locator) {
 const TOP_BARS = 100;
 
 /**
+ * The locator's frame once a swipe's momentum has stopped moving it: read
+ * while the list still glides, a row can pass under a bar after the check.
+ */
+async function settledBox(locator: Locator) {
+  let box = (await locator.boundingBox())!;
+  for (let i = 0; i < 10; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const next = await locator.boundingBox();
+    if (!next) return box;
+    if (Math.abs(next.y - box.y) < 1) return next;
+    box = next;
+  }
+  return box;
+}
+
+/**
  * Swipes until `locator` is on screen, wholly above the bottom tab bar and
  * below the status bar: a row half under either is visible, but a tap at its
  * centre lands on the bar, and one on the status bar scrolls the page back to
@@ -85,7 +101,7 @@ export async function scrollClearOfTabBar(screen: Screen, locator: Locator, trie
   for (let i = 0; i <= tries; i++) {
     let down = false;
     if (await locator.isVisible()) {
-      const box = (await locator.boundingBox())!;
+      const box = await settledBox(locator);
       const barBox = (await bar.isVisible()) ? await bar.boundingBox() : null;
       down = box.y < TOP_BARS;
       if (!down && (!barBox || box.y + box.height <= barBox.y)) return;

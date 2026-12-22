@@ -1761,109 +1761,128 @@ private struct ImportEntryEditor: View {
             || categoryAccount != entry.categoryAccount
     }
 
-    var body: some View {
-        NavigationStack {
-            List {
-                if let position, position.count > 1 {
-                    Section {
-                        queueHeader(position)
-                    }
-                    .listRowBackground(Color.clear)
-                }
-                Section("交易信息") {
-                    TextField("商家", text: $payee)
-                        .textContentType(.organizationName)
-                        .focused($focusedField, equals: .payee)
-                        .accessibilityIdentifier("import-edit-payee")
-                    TextField("标题", text: $narration)
-                        .focused($focusedField, equals: .narration)
-                        .accessibilityIdentifier("import-edit-narration")
-                    DatePicker("日期", selection: $date, displayedComponents: .date)
-                    Picker("状态", selection: $flag) {
-                        Text("已确认").tag("*")
-                        Text("待核对").tag("!")
-                    }
-                }
+    private var entryList: some View {
+        List {
+            if let position, position.count > 1 {
                 Section {
-                    NavigationLink {
-                        LedgerAccountPicker(title: String(localized: "选择来源账户"), accounts: accounts, selection: $fundingAccount)
-                    } label: {
-                        LabeledContent("来源账户", value: accountChoice(fundingAccount).label)
-                    }
-                    .accessibilityIdentifier("import-edit-source-account")
-
-                    NavigationLink {
-                        LedgerAccountPicker(title: String(localized: "选择目标账户"), accounts: accounts, selection: $categoryAccount)
-                    } label: {
-                        LabeledContent("目标账户", value: accountChoice(categoryAccount).label)
-                    }
-                    .accessibilityIdentifier("import-edit-target-account")
-
-                    if fundingAccount == categoryAccount {
-                        Text("来源账户和目标账户需使用不同账户。").foregroundStyle(BalancedPalette.expense)
-                    }
-                } header: {
-                    Text("资金流向")
+                    queueHeader(position)
                 }
-                Section {
-                    LabeledContent(entry.currency) {
-                        TextField("0.00", text: $amountText)
-                            .font(.title2.monospacedDigit())
-                            .multilineTextAlignment(.trailing)
-                            .keyboardType(.decimalPad)
-                            .disabled(!entry.supportsMainAmountEditing)
-                            .focused($focusedField, equals: .amount)
-                            .accessibilityIdentifier("import-edit-amount")
-                    }
-                } header: {
-                    Text("金额")
-                } footer: {
-                    if entry.supportsMainAmountEditing {
-                        Text(parsedAmount == nil ? "请输入大于 0 且最多两位小数的金额。" : "金额会同步应用到来源与目标分录。")
-                            .foregroundStyle(parsedAmount == nil ? BalancedPalette.expense : BalancedPalette.secondary)
-                    } else {
-                        Text("该交易包含拆分、多币种或价格信息，当前保留原分录金额。")
-                    }
-                }
-                Section {
-                    TextField("空格或逗号分隔", text: $tagsText)
-                        // Tags are ASCII only; a Pinyin keyboard would hold them as uncommitted marked text.
-                        .keyboardType(.asciiCapable)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($focusedField, equals: .tags)
-                        .accessibilityIdentifier("import-edit-tags")
-                } header: {
-                    Text("标签")
-                } footer: {
-                    if parsedTags == nil {
-                        Text("标签仅支持字母、数字、下划线和连字符，单个最长 64 个字符。")
-                            .foregroundStyle(BalancedPalette.expense)
-                    } else {
-                        Text("保存后返回核对，确认导入时才会写入账本。")
-                    }
-                }
-                Section {
-                    if let method = entry.method, !method.isEmpty {
-                        LabeledContent("支付方式", value: method)
-                    }
-                    if let orderID = entry.orderID, !orderID.isEmpty {
-                        LabeledContent("订单号") {
-                            Text(orderID).balancedMono(size: LedgerType.note).textSelection(.enabled)
-                        }
-                    }
-                    ForEach(Array(entry.postings.enumerated()), id: \.offset) { _, posting in
-                        LabeledContent {
-                            Text(posting.amount + " " + posting.currency).monospacedDigit()
-                        } label: {
-                            Text(posting.account).balancedMono(size: LedgerType.note).textSelection(.enabled)
-                        }
-                    }
-                } header: {
-                    Text("原始账单")
+                .listRowBackground(Color.clear)
+            }
+            Section("交易信息") {
+                TextField("商家", text: $payee)
+                    .textContentType(.organizationName)
+                    .focused($focusedField, equals: .payee)
+                    .accessibilityIdentifier("import-edit-payee")
+                    .id(ImportEditorField.payee)
+                TextField("标题", text: $narration)
+                    .focused($focusedField, equals: .narration)
+                    .accessibilityIdentifier("import-edit-narration")
+                    .id(ImportEditorField.narration)
+                DatePicker("日期", selection: $date, displayedComponents: .date)
+                Picker("状态", selection: $flag) {
+                    Text("已确认").tag("*")
+                    Text("待核对").tag("!")
                 }
             }
-            .accessibilityIdentifier("import-edit-content")
+            Section {
+                NavigationLink {
+                    LedgerAccountPicker(title: String(localized: "选择来源账户"), accounts: accounts, selection: $fundingAccount)
+                } label: {
+                    LabeledContent("来源账户", value: accountChoice(fundingAccount).label)
+                }
+                .accessibilityIdentifier("import-edit-source-account")
+
+                NavigationLink {
+                    LedgerAccountPicker(title: String(localized: "选择目标账户"), accounts: accounts, selection: $categoryAccount)
+                } label: {
+                    LabeledContent("目标账户", value: accountChoice(categoryAccount).label)
+                }
+                .accessibilityIdentifier("import-edit-target-account")
+
+                if fundingAccount == categoryAccount {
+                    Text("来源账户和目标账户需使用不同账户。").foregroundStyle(BalancedPalette.expense)
+                }
+            } header: {
+                Text("资金流向")
+            }
+            Section {
+                LabeledContent(entry.currency) {
+                    TextField("0.00", text: $amountText)
+                        .font(.title2.monospacedDigit())
+                        .multilineTextAlignment(.trailing)
+                        .keyboardType(.decimalPad)
+                        .disabled(!entry.supportsMainAmountEditing)
+                        .focused($focusedField, equals: .amount)
+                        .accessibilityIdentifier("import-edit-amount")
+                }
+                .id(ImportEditorField.amount)
+            } header: {
+                Text("金额")
+            } footer: {
+                if entry.supportsMainAmountEditing {
+                    Text(parsedAmount == nil ? "请输入大于 0 且最多两位小数的金额。" : "金额会同步应用到来源与目标分录。")
+                        .foregroundStyle(parsedAmount == nil ? BalancedPalette.expense : BalancedPalette.secondary)
+                } else {
+                    Text("该交易包含拆分、多币种或价格信息，当前保留原分录金额。")
+                }
+            }
+            Section {
+                TextField("空格或逗号分隔", text: $tagsText)
+                    // Tags are ASCII only; a Pinyin keyboard would hold them as uncommitted marked text.
+                    .keyboardType(.asciiCapable)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($focusedField, equals: .tags)
+                    .accessibilityIdentifier("import-edit-tags")
+                    .id(ImportEditorField.tags)
+            } header: {
+                Text("标签")
+            } footer: {
+                if parsedTags == nil {
+                    Text("标签仅支持字母、数字、下划线和连字符，单个最长 64 个字符。")
+                        .foregroundStyle(BalancedPalette.expense)
+                } else {
+                    Text("保存后返回核对，确认导入时才会写入账本。")
+                }
+            }
+            Section {
+                if let method = entry.method, !method.isEmpty {
+                    LabeledContent("支付方式", value: method)
+                }
+                if let orderID = entry.orderID, !orderID.isEmpty {
+                    LabeledContent("订单号") {
+                        Text(orderID).balancedMono(size: LedgerType.note).textSelection(.enabled)
+                    }
+                }
+                ForEach(Array(entry.postings.enumerated()), id: \.offset) { _, posting in
+                    LabeledContent {
+                        Text(posting.amount + " " + posting.currency).monospacedDigit()
+                    } label: {
+                        Text(posting.account).balancedMono(size: LedgerType.note).textSelection(.enabled)
+                    }
+                }
+            } header: {
+                Text("原始账单")
+            }
+        }
+        .accessibilityIdentifier("import-edit-content")
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+                entryList
+                    // The keyboard's own avoidance ignores the bar below, so a
+                    // focused 标签 ended up under it or under the keys. Scroll
+                    // once the keyboard is up, and when focus moves under it.
+                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                        reveal(focusedField, in: proxy)
+                    }
+                    .onChange(of: focusedField) { previous, field in
+                        if previous != nil { reveal(field, in: proxy) }
+                    }
+            }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let position, position.count > 1, onSaveAndNext != nil {
@@ -1908,6 +1927,11 @@ private struct ImportEntryEditor: View {
         } message: {
             Text("这条交易将保留打开编辑页时的内容。")
         }
+    }
+
+    private func reveal(_ field: ImportEditorField?, in proxy: ScrollViewProxy) {
+        guard let field else { return }
+        withLedgerAnimation(LedgerMotion.disclose) { proxy.scrollTo(field, anchor: .center) }
     }
 
     /// 待确认 2 / 5 with previous / next. Moving away is blocked while this

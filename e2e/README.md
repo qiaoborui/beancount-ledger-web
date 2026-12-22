@@ -100,6 +100,9 @@ every 150 ms instead of waiting for the app to go idle after each action.
   moves the button, and is lost; `tapUntil` in `tests/support.ts` taps until
   the change it should cause shows. A button under the keyboard takes the tap
   as a key: submit with `press('Enter')` or lower the keyboard first.
+- `run-ios.sh` turns off the simulator's automatic keyboard minimization: the
+  engine's typing counts as a hardware keyboard, which made iOS hide the keys
+  now and then and `isKeyboardShown` fail.
 - `ledger://` links: `openAppLink` waits for the page a link leads to and
   answers the simulator's "在“Ledger”中打开？" whenever it shows, which can be
   seconds late. Every file cancels one an earlier test left up before each

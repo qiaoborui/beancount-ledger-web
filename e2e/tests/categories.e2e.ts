@@ -45,7 +45,8 @@ test('分类管理 adds a category, searches and switches between 支出 and 收
   await search.fill('不存在的分类名');
   await expect(screen.getByText('未找到匹配的分类。')).toBeVisible();
   await expect(screen.getByTestId('category-empty-add')).toHaveCount(0);
-  await screen.getByRole('button', '清除搜索').tap();
+  // The keyboard can still move the field just after typing.
+  await tapUntil(screen.getByRole('button', '清除搜索'), async () => (await screen.getByText('未找到匹配的分类。').count()) === 0);
   await expect(screen.getByText('未找到匹配的分类。')).toHaveCount(0);
 
   // 新建分类: a custom name becomes a category under 餐饮美食 and shows on its card.
