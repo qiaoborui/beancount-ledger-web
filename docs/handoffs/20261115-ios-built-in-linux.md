@@ -1,7 +1,7 @@
 # 20261115-ios-built-in-linux
 
-- Status: active
-- Last updated: 2026-11-15 (UTC+8)
+- Status: completed (maintainer confirmed the built-in Linux works, 2026-12-22)
+- Last updated: 2026-12-22 (UTC+8)
 - Branch: `claude/project-thread-itgbao`, PR #710 (design doc + phase 0)
 
 ## Goal
@@ -27,7 +27,8 @@ lollipopkit/ShellBox v1.0.55), with the conversation's draft at /workspace.
 
 1. (done) CI green on 2546a7f, incl. iOS app compile, link and unit tests.
 2. (done) `ALPINE_SHA256` pinned.
-3. Device test: first command unpacks and boots; `apk add python3`; timeout and
+3. (closed 2026-12-22 on the maintainer's word; no per-item results recorded)
+   Device test: first command unpacks and boots; `apk add python3`; timeout and
    stop kill the command; the app survives a guest crash; background turns.
 4. Then: decide release (`需要发版：新增内置 Linux（助手 bash 工具）`).
 

@@ -1,7 +1,8 @@
 # 20261116-agent-code-mode
 
-- Status: active
-- Last updated: 2026-11-16 (UTC+8)
+- Status: completed for phase 1 (maintainer confirmed it works, 2026-12-22);
+  phases 2 and 3 not started
+- Last updated: 2026-12-22 (UTC+8)
 - Branch: `claude/project-thread-w1d29c`
 
 ## Goal
@@ -38,6 +39,9 @@ Approved by the maintainer: phase 1 only (tool bridge inside `bash`).
 `archive_statement`, `reconcile_attachment`, `load_skill`.
 
 ## Remaining
+
+Items 1 and 2 are closed on the maintainer's word (2026-12-22); no timings were
+recorded here.
 
 1. CI green, then device test: `ledger tools`; `time ledger call get_accounts`;
    after `apk add python3`, `python3 -c 'import ledger'` time; a 12-month
