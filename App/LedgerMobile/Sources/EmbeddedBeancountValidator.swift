@@ -61,8 +61,14 @@ actor EmbeddedBeancountValidator {
         /// Present only when the runtime timing sink was explicitly enabled;
         /// older exporters omit it and decoding stays compatible.
         var timings: [String: Double]? = nil
+        /// Declared plugins this runtime does not support. They did not run, so
+        /// the stream lacks their effects and the ledger is read-only.
+        var unsupportedPlugins: [String]? = nil
     }
 
+    /// Exports a ledger for reading. A plugin outside the allowlist is left
+    /// out and named in the descriptor instead of failing the export; `validate`
+    /// still refuses it.
     func exportCanonical(workspace: URL, entryFile: String = "main.bean", to output: URL) throws -> StreamDescriptor {
         #if canImport(BeancountRuntime)
         LocalLedgerPerformance.preparePythonTimings()
@@ -78,7 +84,7 @@ actor EmbeddedBeancountValidator {
         }
         let pointer = root.path.withCString { root in
             entryFile.withCString { entry in
-                target.path.withCString { BRExportCanonical(root, entry, $0) }
+                target.path.withCString { BRExportReadable(root, entry, $0) }
             }
         }
         guard let pointer else { throw ValidationError(message: String(localized: "本地导出内存不足")) }
@@ -86,16 +92,24 @@ actor EmbeddedBeancountValidator {
         struct Reply: Decodable {
             let errors: [Result.Diagnostic]
             let stream: StreamDescriptor?
+            let unsupportedPlugins: [String]?
         }
         let reply = try JSONDecoder().decode(Reply.self, from: Data(String(cString: pointer).utf8))
         // Exports now stand in for validate-only publication checks, so report
         // diagnostics with the same file:line prefix.
-        guard reply.errors.isEmpty else { throw ValidationError(message: Self.message(for: reply.errors)) }
-        guard let descriptor = reply.stream, descriptor.version == 1,
+        guard reply.errors.isEmpty else {
+            var message = Self.message(for: reply.errors)
+            if let plugins = reply.unsupportedPlugins, !plugins.isEmpty {
+                message += "\n" + String(localized: "本机没有运行插件 \(LedgerPluginNames.list(plugins))，以上错误可能与此有关。")
+            }
+            throw ValidationError(message: message)
+        }
+        guard var descriptor = reply.stream, descriptor.version == 1,
               descriptor.bytes > 0, descriptor.bytes <= 256 * 1024 * 1024,
               descriptor.entries >= 0, descriptor.sha256.count == 64 else {
             throw ValidationError(message: String(localized: "本地模型导出描述无效"))
         }
+        descriptor.unsupportedPlugins = reply.unsupportedPlugins
         if let timings = descriptor.timings {
             LocalLedgerPerformance.recordPythonTimings(timings)
         }
@@ -107,6 +121,26 @@ actor EmbeddedBeancountValidator {
             .init(canonicalEntries: descriptor.entries, streamBytes: descriptor.bytes,
                   streamSha256: descriptor.sha256))
         return descriptor
+        #else
+        throw ValidationError(message: String(localized: "此构建缺少本地 Beancount 校验运行时"))
+        #endif
+    }
+
+    /// The declared plugins this runtime does not support, without loading the
+    /// ledger.
+    func unsupportedPlugins(workspace: URL, entryFile: String = "main.bean") throws -> [String] {
+        #if canImport(BeancountRuntime)
+        try initializeIfNeeded()
+        let pointer = workspace.path.withCString { root in entryFile.withCString { BRUnsupportedPlugins(root, $0) } }
+        guard let pointer else { throw ValidationError(message: String(localized: "本地校验器内存不足")) }
+        defer { BRFree(pointer) }
+        struct Reply: Decodable {
+            let errors: [Result.Diagnostic]
+            let unsupportedPlugins: [String]?
+        }
+        let reply = try JSONDecoder().decode(Reply.self, from: Data(String(cString: pointer).utf8))
+        guard reply.errors.isEmpty else { throw ValidationError(message: Self.message(for: reply.errors)) }
+        return reply.unsupportedPlugins ?? []
         #else
         throw ValidationError(message: String(localized: "此构建缺少本地 Beancount 校验运行时"))
         #endif

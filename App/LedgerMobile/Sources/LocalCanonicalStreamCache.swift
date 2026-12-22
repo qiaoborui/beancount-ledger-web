@@ -59,7 +59,12 @@ struct LocalCanonicalStreamCache {
         self.build = build
     }
 
-    private struct Entry: Codable { let bytes: Int; let sha256: String }
+    private struct Entry: Codable {
+        let bytes: Int
+        let sha256: String
+        /// Plugins the export left out; absent when there were none.
+        var unsupportedPlugins: [String]? = nil
+    }
 
     private static func isSourceVersion(_ value: String) -> Bool {
         value.count == 64 && value.allSatisfy { "0123456789abcdef".contains($0) }
@@ -74,7 +79,8 @@ struct LocalCanonicalStreamCache {
 
     /// True when a verified stream or snapshot for this source exists. Either
     /// one exists only after an export passed canonical validation, so this also
-    /// answers "is it valid".
+    /// answers "is it valid" for reading; `unsupportedPlugins` says whether it
+    /// is read-only.
     func contains(_ sourceVersion: String) -> Bool {
         Format.allCases.contains { contains(sourceVersion, format: $0) }
     }
@@ -114,7 +120,17 @@ struct LocalCanonicalStreamCache {
 
     /// Best-effort: a failure here only costs a later re-export.
     func store(_ stream: URL, sourceVersion: String, descriptor: EmbeddedBeancountValidator.StreamDescriptor) {
-        store(stream, sourceVersion: sourceVersion, format: .records, expectedBytes: descriptor.bytes)
+        store(stream, sourceVersion: sourceVersion, format: .records, expectedBytes: descriptor.bytes,
+              unsupportedPlugins: descriptor.unsupportedPlugins ?? [])
+    }
+
+    /// The plugins the cached export of this source left out, or nil when no
+    /// stream entry says (only a snapshot is cached, or nothing).
+    func unsupportedPlugins(_ sourceVersion: String) -> [String]? {
+        guard let paths = try? names(for: sourceVersion),
+              let data = try? Data(contentsOf: paths.entry),
+              let entry = try? JSONDecoder().decode(Entry.self, from: data) else { return nil }
+        return entry.unsupportedPlugins ?? []
     }
 
     /// Keeps the snapshot Go wrote after registering `sourceVersion`. There is
@@ -125,7 +141,8 @@ struct LocalCanonicalStreamCache {
         store(snapshot, sourceVersion: sourceVersion, format: .snapshot, expectedBytes: bytes)
     }
 
-    private func store(_ stream: URL, sourceVersion: String, format: Format, expectedBytes: Int) {
+    private func store(_ stream: URL, sourceVersion: String, format: Format, expectedBytes: Int,
+                       unsupportedPlugins: [String] = []) {
         guard let paths = try? names(for: sourceVersion, format: format) else { return }
         let target = paths.stream, entry = paths.entry
         do {
@@ -143,7 +160,8 @@ struct LocalCanonicalStreamCache {
             // (Go verifies that one on ingest); the entry pins the whole file.
             guard Self.size(of: temporaryStream) == expectedBytes,
                   let digest = Self.sha256(of: temporaryStream) else { return }
-            try JSONEncoder().encode(Entry(bytes: expectedBytes, sha256: digest)).write(to: temporaryEntry)
+            try JSONEncoder().encode(Entry(bytes: expectedBytes, sha256: digest,
+                unsupportedPlugins: unsupportedPlugins.isEmpty ? nil : unsupportedPlugins)).write(to: temporaryEntry)
             _ = try? fileManager.removeItem(at: target)
             try fileManager.moveItem(at: temporaryStream, to: target)
             _ = try? fileManager.removeItem(at: entry)

@@ -146,7 +146,15 @@ final class LocalLedgerSessionTests: XCTestCase {
                 summary["expense"] = 777
                 payload["summary"] = summary
             }
-            return try SyntheticBootstrapPage.response(JSONSerialization.data(withJSONObject: payload), request: request)
+            let page = try SyntheticBootstrapPage.response(JSONSerialization.data(withJSONObject: payload), request: request)
+            guard text.contains("invented.interest") else { return page }
+            var object = try XCTUnwrap(JSONSerialization.jsonObject(with: page) as? [String: Any])
+            object["unsupportedPlugins"] = ["invented.interest"]
+            return try JSONSerialization.data(withJSONObject: object)
+        }
+        func unsupportedPlugins(workspace: URL, entrypoint: String) async throws -> [String] {
+            let text = try String(contentsOf: workspace.appendingPathComponent(entrypoint), encoding: .utf8)
+            return text.contains("invented.interest") ? ["invented.interest"] : []
         }
     }
 
@@ -177,6 +185,36 @@ final class LocalLedgerSessionTests: XCTestCase {
             if url.lastPathComponent == "workspace" { counter.increment() }
             return try super.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
         }
+    }
+
+    /// The session shows what the version on screen says, and nothing stays
+    /// behind when a version without the plugin arrives.
+    func testReadOnlyStateFollowsTheVersionOnScreen() async throws {
+        let fixture = try await openedResumeFixture()
+        let session = fixture.session
+        defer { session.chooseLedger() }
+        XCTAssertFalse(session.isReadOnlyLedger)
+        XCTAssertNil(session.readOnlyNotice)
+        let workspace = try XCTUnwrap(session.localRepository).workspace
+        func publish(_ text: String) async throws {
+            let current = try await workspace.currentRevision()
+            try await workspace.commit(expectedRevisionID: current?.id,
+                                       changes: [.write(Data(text.utf8), to: "main.bean")]) { _ in }
+            await session.refresh()
+        }
+
+        try await publish("plugin \"invented.interest\"\n")
+        XCTAssertEqual(session.unsupportedPlugins, ["invented.interest"])
+        XCTAssertTrue(session.readOnlyNotice?.contains("invented.interest") == true)
+        session.presentQuickEntry()
+        XCTAssertNil(session.quickEntry)
+        XCTAssertTrue(session.errorMessage?.contains("invented.interest") == true)
+
+        try await publish("; plugin removed\n")
+        XCTAssertEqual(session.unsupportedPlugins, [])
+        XCTAssertNil(session.readOnlyNotice)
+        session.presentQuickEntry()
+        XCTAssertNotNil(session.quickEntry)
     }
 
     func testCombinedStartupCacheValidatesTwiceAndRejectsChangedScopeAndUnsafeTree() async throws {

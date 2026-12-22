@@ -30,6 +30,20 @@ enum LedgerLocale {
     }
 }
 
+/// Plugin names as messages and the read-only notice list them.
+enum LedgerPluginNames {
+    static func list(_ names: [String]) -> String {
+        names.formatted(.list(type: .and).locale(LedgerLocale.current))
+    }
+
+    /// The first three and how many there are, for a line that stays on screen.
+    static func short(_ names: [String]) -> String {
+        guard names.count > 3 else { return list(names) }
+        let shown = names.prefix(3).formatted(.list(type: .and, width: .narrow).locale(LedgerLocale.current))
+        return String(localized: "\(shown) 等 \(names.count) 个")
+    }
+}
+
 /// Localized date labels shared by lists, headers, and widgets.
 enum LedgerDateLabel {
     /// "10月22日" / "Oct 22"

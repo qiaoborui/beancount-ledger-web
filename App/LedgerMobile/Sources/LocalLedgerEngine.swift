@@ -9,12 +9,17 @@ enum LocalLedgerError: LocalizedError, Equatable {
     case operationFailed(String)
     case previewRequired
     case staleTransactionCursor
+    /// The ledger declares plugins this app does not run, so nothing may
+    /// write to it here.
+    case readOnly(plugins: [String])
 
     var errorDescription: String? {
         switch self {
         case .runtimeUnavailable: String(localized: "此版本缺少设备端账本引擎，请安装完整的本地账本版本")
         case let .invalidConfiguration(message), let .operationFailed(message): message
         case .staleTransactionCursor: String(localized: "账本版本已变更，请重新加载交易列表")
+        case let .readOnly(plugins):
+            String(localized: "账本使用了本机不支持的插件 \(LedgerPluginNames.list(plugins))，目前只能查看，不能修改。")
         case .previewRequired: String(localized: "请刷新账本并预览修改后再保存")
         }
     }
@@ -56,6 +61,9 @@ protocol LocalLedgerEngine: Sendable {
     /// Agent). `replacing` names a handle the core reported unavailable, which
     /// is dropped first. Nil when the engine has no native models.
     func committedModelHandle(for request: LocalLedgerEngineRequest, replacing stale: String?) async throws -> String?
+    /// The plugins the ledger in `workspace` declares and this engine does not
+    /// run. Any makes the ledger read-only.
+    func unsupportedPlugins(workspace: URL, entrypoint: String) async throws -> [String]
 }
 
 extension LocalLedgerEngine {
@@ -68,6 +76,7 @@ extension LocalLedgerEngine {
     func promoteRetainedStageModel(ledgerRoot: URL, runtimeRoot: URL, entrypoint: String, generationRoot: URL) async {}
     func discardRetainedStageModel(ledgerRoot: URL, entrypoint: String) async {}
     func committedModelHandle(for request: LocalLedgerEngineRequest, replacing stale: String?) async throws -> String? { nil }
+    func unsupportedPlugins(workspace: URL, entrypoint: String) async throws -> [String] { [] }
 }
 
 /// Retain the native envelope until the caller knows its result type. Only the
@@ -339,6 +348,10 @@ actor EmbeddedLocalLedgerEngine: LocalLedgerEngine {
         exportCanonical = exporter
     }
 
+    func unsupportedPlugins(workspace: URL, entrypoint: String) async throws -> [String] {
+        try await EmbeddedBeancountValidator.shared.unsupportedPlugins(workspace: workspace, entryFile: entrypoint)
+    }
+
     /// Resolving a committed read also marks that ledger most recently used, so
     /// the memory-pressure eviction keeps the ledger the user is viewing rather
     /// than the one that happened to be registered last.
@@ -527,6 +540,9 @@ actor EmbeddedLocalLedgerEngine: LocalLedgerEngine {
     /// `retainForPromotion` is only for a tree that is about to be published;
     /// the retained model is then promoted into the generation after commit so
     /// the first read reuses it instead of importing the stream again.
+    /// `requiringSupportedPlugins` is for a tree a write in this app produced:
+    /// a tree opened, imported or synced may declare unsupported plugins (it is
+    /// then read-only), but a write must not introduce one.
     ///
     /// Validation holds the writer lane throughout but never blocks committed
     /// reads for the export. Nothing it does before the retention bookkeeping is
@@ -548,12 +564,13 @@ actor EmbeddedLocalLedgerEngine: LocalLedgerEngine {
     /// published, and the generation a read sees changes only when the
     /// workspace swaps its revision pointer after validation succeeds.
     func validateCanonical(workspaceRoot: String, runtimeRoot: String, entrypoint: String,
-                           retainForPromotion: Bool = false) async throws {
+                           retainForPromotion: Bool = false, requiringSupportedPlugins: Bool = false) async throws {
         await lane.acquire()
         do {
             try Task.checkCancellation()
             try await serializedValidateCanonical(workspaceRoot: workspaceRoot, runtimeRoot: runtimeRoot,
-                entrypoint: entrypoint, retainForPromotion: retainForPromotion)
+                entrypoint: entrypoint, retainForPromotion: retainForPromotion,
+                requiringSupportedPlugins: requiringSupportedPlugins)
             await lane.release()
         } catch {
             await lane.release()
@@ -563,7 +580,8 @@ actor EmbeddedLocalLedgerEngine: LocalLedgerEngine {
 
     /// Caller holds the lane, not the gate.
     private func serializedValidateCanonical(workspaceRoot: String, runtimeRoot: String, entrypoint: String,
-                                             retainForPromotion: Bool) async throws {
+                                             retainForPromotion: Bool,
+                                             requiringSupportedPlugins: Bool) async throws {
         #if canImport(LedgerCore)
         let interval = LocalLedgerPerformance.begin(.canonicalValidate)
         defer { LocalLedgerPerformance.end(interval) }
@@ -584,6 +602,11 @@ actor EmbeddedLocalLedgerEngine: LocalLedgerEngine {
             defer { try? FileManager.default.removeItem(at: output) }
             let descriptor = try await exportCanonical(URL(fileURLWithPath: workspaceRoot), entrypoint, output)
             cache.store(output, sourceVersion: version.sourceVersion, descriptor: descriptor)
+        }
+        // `validate` refuses unsupported plugins with the file and line of
+        // each. A missing entry (only a snapshot is cached) asks it as well.
+        if requiringSupportedPlugins, cache.unsupportedPlugins(version.sourceVersion) != [] {
+            try await EmbeddedBeancountValidator.shared.validate(workspace: URL(fileURLWithPath: workspaceRoot), entryFile: entrypoint)
         }
         if retainForPromotion {
             // Retention is an optimization only: a failure must never block the

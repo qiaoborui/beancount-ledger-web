@@ -248,6 +248,7 @@ actor FolderLocalStorage: LogicalLocalStorage {
     private let ledger: LocalLedgerDescriptor
     private let location: FolderSyncLocation
     private let now: @Sendable () -> Date
+    private let publishRefusal: LocalPublishRefusal
     private let syncRoot: URL
     private var synchronizing = false
 
@@ -268,12 +269,14 @@ actor FolderLocalStorage: LogicalLocalStorage {
     }
 
     init(workspace: LocalLedgerWorkspace, configuration: LocalFolderSyncConfiguration, ledger: LocalLedgerDescriptor,
-         location: FolderSyncLocation? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
+         location: FolderSyncLocation? = nil, publishRefusal: @escaping LocalPublishRefusal = { _ in nil },
+         now: @escaping @Sendable () -> Date = { Date() }) {
         self.workspace = workspace
         self.configuration = configuration
         self.ledger = ledger
         self.location = location ?? .configured(configuration)
         self.now = now
+        self.publishRefusal = publishRefusal
         syncRoot = workspace.rootDirectory.appendingPathComponent("sync", isDirectory: true)
             .appendingPathComponent(configuration.id.uuidString, isDirectory: true)
     }
@@ -415,6 +418,30 @@ actor FolderLocalStorage: LogicalLocalStorage {
         }
 
         let digest = Self.digest(of: merged)
+        // A tree another device already published is only acknowledged; one
+        // with changes of its own is this device publishing them.
+        if !known.contains(digest) {
+            let refuse = publishRefusal
+            let refusal: String? = try await workspace.withCurrentSnapshot { current, root in
+                guard current.id == published.id else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
+                return await refuse(root)
+            }
+            if let refusal {
+                let previousAttempt = state.conflictAttemptID
+                // The merged heads are in the workspace; only publishing waits.
+                state.known = known
+                state.syncedRevisionID = nil
+                state.pendingRevisionID = published.id
+                state.conflictPaths = []
+                state.conflictAttemptID = nil
+                state.conflictLocalRevisionID = nil
+                state.conflictPeer = nil
+                state.failure = refusal
+                try saveState(state)
+                discardAttempt(previousAttempt)
+                return
+            }
+        }
         if state.baseDigest != digest || mergedPeer || !FolderFiles.exists(ownHead) {
             try publishSnapshot(merged, digest: digest, revisionID: published.id, to: folder, staging: attempt)
             known = Self.prepend([digest], to: known)

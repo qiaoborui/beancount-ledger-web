@@ -531,6 +531,16 @@
         }
       }
     },
+    "（系统提示：账本使用了本机不支持的插件 %@，这些插件没有运行，所以账本只读，结果也可能与 Beancount 不同。不能修改账本；用户要求修改时，请说明这个原因。）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(System note: the ledger uses plugins this app does not support: %@. They were not run, so the ledger is read-only and results may differ from Beancount. You cannot change the ledger; if the user asks for a change, explain why.)"
+          }
+        }
+      }
+    },
     "（系统提示：账本在草稿之后有了新的改动，和你在这些文件里的修改冲突：%@。这些文件已恢复为账本当前的内容，你之前对它们的修改需要重新做。）" : {
       "localizations" : {
         "en" : {
@@ -1321,6 +1331,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ and more"
+          }
+        }
+      }
+    },
+    "%@ 等 %lld 个" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and others (%2$lld in all)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ 等 %2$lld 个"
           }
         }
       }
@@ -10617,6 +10643,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Only SELECT, BALANCES or JOURNAL queries are allowed"
+          }
+        }
+      }
+    },
+    "只读 · 本机改动未上传" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only · Changes on this device not uploaded"
+          }
+        }
+      }
+    },
+    "只读：插件 %@ 没有运行，结果可能与 Beancount 不同" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only: %@ not run, so results may differ from Beancount"
           }
         }
       }
@@ -23096,6 +23142,16 @@
         }
       }
     },
+    "本机没有运行插件 %@，以上错误可能与此有关。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app did not run the plugins %@, which may be why the ledger has these errors."
+          }
+        }
+      }
+    },
     "本机独立存储" : {
       "localizations" : {
         "en" : {
@@ -32053,6 +32109,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The book balance only counts transactions before %@. If your actual balance already includes that day's transactions, set the reconcile date to the next day."
+          }
+        }
+      }
+    },
+    "账本使用了本机不支持的插件 %@，目前只能查看，不能修改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ledger uses plugins the app does not support (%@), so it can be viewed but not changed."
+          }
+        }
+      }
+    },
+    "账本使用了本机不支持的插件 %@，目前只读，本机改动不会上传。仍会接收其他设备的更新。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ledger uses plugins the app does not support (%@), so it is read-only and changes on this device are not uploaded. Updates from other devices still arrive."
           }
         }
       }

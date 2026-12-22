@@ -103,7 +103,7 @@ private struct LedgerTransactionActions: ViewModifier {
 
     private func canWrite(_ transaction: LedgerTransaction) -> Bool {
         transaction.source.hash?.isEmpty == false
-            && session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites != true
+            && !session.blocksWrites(to: transaction)
     }
 
     func body(content: Content) -> some View {
@@ -280,7 +280,7 @@ struct LedgerQuickEntryButton: View {
     var accessibilityID = "quick-entry"
 
     var body: some View {
-        if session.isLocal {
+        if session.isLocal, !session.isReadOnlyLedger {
             Button {
                 LedgerFeedback.light()
                 presented = true
@@ -564,8 +564,8 @@ struct TransactionsView: View {
     @State private var preparingLegacyShare = false
     @State private var fileExport: LocalTransactionShareExport?
     @State private var fileExportOwner: LocalTransactionShareExport?
-    /// The page's width, which decides between the list and the table.
-    @State private var pageWidth: CGFloat = 0
+    /// Whether the page is wide enough for the table (`tableMinimumWidth`).
+    @State private var pageFitsTable = false
     @State private var tableSelection: Set<LedgerTransaction.ID> = []
     @State private var tableSortOrder = [KeyPathComparator(\TransactionTableRow.date, order: .reverse)]
     @State private var tableEditMode: EditMode = .inactive
@@ -575,14 +575,14 @@ struct TransactionsView: View {
 
     /// From this width an iPad or a Mac window shows 流水 as a table with
     /// columns (`TransactionLedgerTable`) instead of the two-line list.
-    static let tableMinimumWidth: CGFloat = 900
+    nonisolated static let tableMinimumWidth: CGFloat = 900
 
     /// The table, on an iPad or a Mac with a regular width of at least
     /// `tableMinimumWidth`. An iPhone always keeps the list.
     private var usesTable: Bool {
         UIDevice.current.userInterfaceIdiom != .phone
             && horizontalSizeClass == .regular
-            && pageWidth >= Self.tableMinimumWidth
+            && pageFitsTable
     }
 
     private struct WindowRequestKey: Equatable {
@@ -1176,7 +1176,7 @@ struct TransactionsView: View {
     }
 
     private var tableCanWrite: Bool {
-        session.isLocal && session.phase == .ready && !session.privacyShielded
+        session.isLocal && session.phase == .ready && !session.privacyShielded && !session.isReadOnlyLedger
     }
 
     private func clearTablePresentation() {
@@ -1457,7 +1457,7 @@ struct TransactionsView: View {
                                            action: { endSelection() }, title: String(localized: "完成"))]
         }
         var buttons: [LedgerMacToolbarButton] = []
-        if session.isLocal { buttons.append(.record) }
+        if session.isLocal, !session.isReadOnlyLedger { buttons.append(.record) }
         let filter = $filterPresented
         let storage = $storagePresented
         let events = $eventTagListPresented
@@ -1624,7 +1624,13 @@ struct TransactionsView: View {
                     )
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+            // Measured by a background view rather than on this chain: an
+            // `onGeometryChange` wrapping the sheets' presenter rebuilt the
+            // open tag sheet when a write began, which lost what was typed.
+            .background {
+                Color.clear
+                    .onGeometryChange(for: Bool.self) { $0.size.width >= Self.tableMinimumWidth } action: { pageFitsTable = $0 }
+            }
             .onChange(of: usesTable) { _, table in
                 // Each layout has its own selection; switching drops the other's.
                 if table { endSelection() } else { tableSelection.removeAll(); tableEditMode = .inactive }
@@ -1782,6 +1788,7 @@ struct TransactionsView: View {
                         Label("再记一笔", systemImage: "plus.square.on.square")
                     }
                     .tint(BalancedPalette.fill)
+                    .disabled(session.isReadOnlyLedger)
                 }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -1792,7 +1799,7 @@ struct TransactionsView: View {
                     Label("删除", systemImage: "trash")
                 }
                 .disabled(transaction.source.hash?.isEmpty != false
-                    || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true)
+                    || session.blocksWrites(to: transaction))
 
                 if session.isLocal {
                     Button {
@@ -1803,7 +1810,7 @@ struct TransactionsView: View {
                     }
                     .tint(.orange)
                     .disabled(transaction.source.hash?.isEmpty != false
-                        || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true)
+                        || session.blocksWrites(to: transaction))
                 }
 
                 Button {
@@ -1887,7 +1894,7 @@ struct TransactionsView: View {
 
     private func isTagEligible(_ transaction: LedgerTransaction) -> Bool {
         transaction.source.hash?.isEmpty == false
-            && session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites != true
+            && !session.blocksWrites(to: transaction)
     }
 
     private func prepareLocalSelectedTags() {
@@ -2999,7 +3006,8 @@ struct TransactionDetailView: View {
                             LedgerFeedback.light()
                             duplicatePresented = true
                         }
-                        .buttonStyle(.balanced(.outline))
+                        .buttonStyle(.balanced(.outline, disabled: session.isReadOnlyLedger))
+                        .disabled(session.isReadOnlyLedger)
 
                         Button("编辑交易") {
                             LedgerFeedback.light()
@@ -3009,13 +3017,13 @@ struct TransactionDetailView: View {
                             transaction.source.hash?.isEmpty != false
                                 || (!session.isLocal && transaction.editableEntry == nil)
                                 || sourceUnavailable || detailRequestID != nil
-                                || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true
+                                || session.blocksWrites(to: transaction)
                         ))
                         .disabled(
                             transaction.source.hash?.isEmpty != false
                                 || (!session.isLocal && transaction.editableEntry == nil)
                                 || sourceUnavailable || detailRequestID != nil
-                                || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true
+                                || session.blocksWrites(to: transaction)
                         )
                     }
                 }
@@ -3061,7 +3069,7 @@ struct TransactionDetailView: View {
                         Label("删除交易", systemImage: "trash")
                     }
                     .disabled(transaction.source.hash?.isEmpty != false || sourceUnavailable || detailRequestID != nil
-                        || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true)
+                        || session.blocksWrites(to: transaction))
                     .accessibilityIdentifier("transaction-delete")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -3071,7 +3079,7 @@ struct TransactionDetailView: View {
                             transaction.source.hash?.isEmpty != false
                                 || (!session.isLocal && transaction.editableEntry == nil)
                                 || sourceUnavailable || detailRequestID != nil
-                                || session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites == true
+                                || session.blocksWrites(to: transaction)
                         )
                         .accessibilityIdentifier("transaction-edit")
                 }
@@ -3197,7 +3205,7 @@ struct TransactionDetailView: View {
 
     private func hydrateDetail() async {
         guard session.isLocal, !localEditCompleted, detailRequestID == nil,
-              session.transactionMutationPhase(for: transaction)?.blocksFurtherWrites != true else { return }
+              !session.blocksWrites(to: transaction) else { return }
         let id = UUID()
         detailRequestID = id
         defer { if detailRequestID == id { detailRequestID = nil } }

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -27,8 +27,20 @@ const POLICY_KEYWORDS: &[&[u8]] = &[
     b"insert_pythonpath",
 ];
 
+/// What to do with a plugin outside `ALLOWED_PLUGINS`. Neither choice runs it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PluginPolicy {
+    /// Refuse the ledger. Every write is validated this way.
+    Strict,
+    /// Report the plugin and leave it out, so the ledger can be read.
+    ReadOnly,
+}
+
 pub struct PreflightResult {
     pub files: HashSet<PathBuf>,
+    /// Plugins outside the allowlist, by declared name, sorted and without
+    /// repeats. Always empty under `PluginPolicy::Strict`.
+    pub unsupported_plugins: Vec<String>,
     /// Every path (directories and files) under the root that was seen to
     /// exist and not be a symlink, so its real path is the path itself.
     pub verified: HashSet<PathBuf>,
@@ -125,10 +137,15 @@ fn is_true(value: &str) -> bool {
     matches!(value.to_ascii_lowercase().as_str(), "1" | "true" | "yes")
 }
 
-pub fn preflight(root: &Path, entry: &Path) -> Result<PreflightResult, Diagnostic> {
+pub fn preflight(
+    root: &Path,
+    entry: &Path,
+    policy: PluginPolicy,
+) -> Result<PreflightResult, Diagnostic> {
     let mut confiner = Confiner::new(root);
     let mut pending = vec![entry.to_path_buf()];
     let mut seen: HashSet<PathBuf> = HashSet::new();
+    let mut unsupported: BTreeSet<String> = BTreeSet::new();
     while let Some(next) = pending.pop() {
         let filename = confiner.confine(&next)?;
         if !seen.insert(filename.clone()) {
@@ -161,9 +178,13 @@ pub fn preflight(root: &Path, entry: &Path) -> Result<PreflightResult, Diagnosti
             }
         }
         for (name, _config, _span) in &parsed.plugins {
-            if !ALLOWED_PLUGINS.contains(&name.as_str()) {
+            if ALLOWED_PLUGINS.contains(&name.as_str()) {
+                continue;
+            }
+            if policy == PluginPolicy::Strict {
                 return Err(Diagnostic::message(format!("本地账本暂不支持插件：{name}")));
             }
+            unsupported.insert(name.clone());
         }
         for directive in &parsed.directives {
             if let rustledger_core::Directive::Document(document) = &directive.value {
@@ -194,6 +215,7 @@ pub fn preflight(root: &Path, entry: &Path) -> Result<PreflightResult, Diagnosti
     }
     Ok(PreflightResult {
         files: seen,
+        unsupported_plugins: unsupported.into_iter().collect(),
         verified: confiner.verified,
     })
 }

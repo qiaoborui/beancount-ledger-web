@@ -72,6 +72,11 @@ struct LocalSyncPresentation: Equatable {
     }
 }
 
+/// Why the tree at the given root must not leave this device, or nil when it
+/// may. A read-only ledger still receives changes; what it has not published
+/// stays here until a version without the unsupported plugin arrives.
+typealias LocalPublishRefusal = @Sendable (URL) async -> String?
+
 /// Every provider exposes the same device-private, immutable ledger workspace.
 /// Network synchronization is an explicit operation, separate from local writes.
 protocol LogicalLocalStorage: Sendable {

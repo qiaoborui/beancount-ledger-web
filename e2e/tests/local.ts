@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'e2e';
 import type { Screen } from 'e2e';
-import { BUNDLE } from './support.ts';
+import { BUNDLE, tapUntil } from './support.ts';
 
 type Device = { openApp(app: string, options?: { relaunch?: boolean; launchArguments?: readonly string[] }): Promise<void> };
 
@@ -41,10 +41,20 @@ export async function revealLedgerSetupMenu(screen: Screen) {
   await expect(create).toBeVisible();
 }
 
+/**
+ * From the open setup menu, 新建空账本 and then 创建 on its sheet. A tap while
+ * the menu still opens or the sheet still slides up is lost, so each repeats
+ * until it took effect; creating the ledger closes the sheet.
+ */
+export async function createLedgerFromMenu(screen: Screen) {
+  const create = screen.getByTestId('local-ledger-confirm-create');
+  await tapUntil(screen.getByTestId('local-ledger-create'), () => create.isVisible(), 4_000);
+  await tapUntil(create, async () => !(await create.isVisible()), 8_000);
+}
+
 /** Creates an empty local ledger and waits for its overview. */
 export async function createEmptyLedger(screen: Screen) {
   await revealLedgerSetupMenu(screen);
-  await screen.getByTestId('local-ledger-create').tap();
-  await screen.getByTestId('local-ledger-confirm-create').tap();
+  await createLedgerFromMenu(screen);
   await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 40_000 });
 }

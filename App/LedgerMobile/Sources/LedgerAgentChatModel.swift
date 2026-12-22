@@ -577,6 +577,10 @@ final class LedgerAgentChatModel: ObservableObject {
         // read and change them; the conversation applies what it changed.
         let appSettings = LedgerAgentAppSettings.load(valuationCurrency: session.ledger?.valuationCurrency ?? "CNY")
         let conversation = conversation, conversationID = conversation.id
+        // The turn gets no draft to edit (`openAgentDraft`); this tells the
+        // model why, and that the figures lack the plugins' effects.
+        let readOnlyNote = session.isReadOnlyLedger ? String(localized:
+            "（系统提示：账本使用了本机不支持的插件 \(LedgerPluginNames.list(session.unsupportedPlugins))，这些插件没有运行，所以账本只读，结果也可能与 Beancount 不同。不能修改账本；用户要求修改时，请说明这个原因。）") + "\n\n" : ""
         let location = repository.workspace.agentAttachmentLocation(id: conversationID)
         conversation.editor = .live(repository)
         conversation.writePolicy = settings.writePolicy
@@ -596,7 +600,7 @@ final class LedgerAgentChatModel: ObservableObject {
             // files again.
             let transcript = await conversation.transcript
             let attachments = await conversation.turnAttachmentPayloads(in: location)
-            return try await repository.runAgentTurn(message: message, history: history, choice: choice,
+            return try await repository.runAgentTurn(message: readOnlyNote + message, history: history, choice: choice,
                                               apiKey: key, sensitiveUnlocked: true, thinking: thinking,
                                               draft: draftRoot, transcript: transcript,
                                               conversationID: conversationID, attachments: attachments,

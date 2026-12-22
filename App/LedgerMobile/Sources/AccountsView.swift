@@ -142,6 +142,7 @@ struct AccountsView: View {
         .terminalPageChrome(String(localized: "账户"), isRoot: isRoot, showsTimeRange: true, actions: AnyView(
             Menu {
                 Button("新建账户") { showingAddAccount = true }
+                    .disabled(session.isReadOnlyLedger)
                     .accessibilityIdentifier("accounts-add-button")
                 Button("账户对账") { showingReconciliationView = true }
             } label: {
@@ -563,12 +564,12 @@ struct AccountsView: View {
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button { selectedAccountForReconciliation = row } label: {
                     Label("校对余额", systemImage: "checkmark.seal")
-                }.tint(BalancedPalette.fill)
+                }.tint(BalancedPalette.fill).disabled(session.isReadOnlyLedger)
             }
             .contextMenu {
                 Button { selectedAccountForReconciliation = row } label: {
                     Label("校对余额 (对账)", systemImage: "checkmark.seal")
-                }
+                }.disabled(session.isReadOnlyLedger)
             }
         }
     }
@@ -597,12 +598,12 @@ struct AccountsView: View {
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button { selectedAccountForReconciliation = row } label: {
                     Label("校对余额", systemImage: "checkmark.seal")
-                }.tint(BalancedPalette.fill)
+                }.tint(BalancedPalette.fill).disabled(session.isReadOnlyLedger)
             }
             .contextMenu {
                 Button { selectedAccountForReconciliation = row } label: {
                     Label("校对余额 (对账)", systemImage: "checkmark.seal")
-                }
+                }.disabled(session.isReadOnlyLedger)
             }
         }
     }
@@ -1048,7 +1049,7 @@ struct AccountDetailView: View {
                         AccountDetailHero(
                             detail: detail,
                             range: displayedRange,
-                            onReconcile: { showingReconcileSheet = true }
+                            onReconcile: session.isReadOnlyLedger ? nil : { showingReconcileSheet = true }
                         )
                         .frame(width: 320)
                         VStack(spacing: LedgerSpacing.md) { trendBlock(detail) }
@@ -1059,7 +1060,7 @@ struct AccountDetailView: View {
                     AccountDetailHero(
                         detail: detail,
                         range: displayedRange,
-                        onReconcile: { showingReconcileSheet = true }
+                        onReconcile: session.isReadOnlyLedger ? nil : { showingReconcileSheet = true }
                     )
                     errorBlock
                     trendBlock(detail)

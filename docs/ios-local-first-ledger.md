@@ -323,11 +323,24 @@ loads, books and validates the workspace with beancount-compatible semantics and
 returns structured filename, line, code, and message diagnostics.
 
 The validator checks every Beancount `plugin` directive before executing plugins.
-Only its explicit bundled safe-plugin allowlist is accepted. Unknown plugins,
-external paths, and unsupported plugin configuration block import or publication
-with a compatibility error; the original source folder remains unchanged.
-Read-only opening of incompatible ledgers is future work. Canonical validation
-and the Go read-side limits both pass before a generation can become current.
+Only plugins on its explicit bundled safe-plugin allowlist run. External paths
+and `insert_pythonpath` block import or publication with a compatibility error;
+the original source folder remains unchanged. Canonical validation and the Go
+read-side limits both pass before a generation can become current.
+
+A ledger that declares any other plugin opens read-only. The runtime leaves the
+plugin out and records its name in the canonical stream, so its effects are
+missing and results may differ from Beancount; the app says so under every
+page's bar. The rest of the ledger must still validate. The state is read from
+the current generation's files and never stored as a flag:
+
+- The repository refuses every write before staging, and the Go core refuses
+  every mutation on such a model. A write also cannot introduce an unsupported
+  plugin into a writable ledger.
+- Git, shared-folder and linked-folder storage keep receiving versions but do
+  not publish local changes; synchronization reports why.
+- A received version without the plugin restores writing, and changes held back
+  are then published.
 
 The runtime is a static Rust library (`rustledger` crates pinned by
 `Cargo.lock`) linked into the app executable. No Python interpreter or embedded

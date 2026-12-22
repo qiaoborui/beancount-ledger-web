@@ -46,9 +46,12 @@ See [DESIGN.md](DESIGN.md) for the shared navigation, typography, and privacy ru
   and original source retain that metadata.
 - Validate local writes with canonical Beancount checks. Includes and documents
   stay inside the local workspace; supported plugins are explicitly allowlisted.
-  Unsupported plugins and validation failures prevent publication of the change.
-  A ledger whose plugin list is not allowlisted therefore cannot be opened at
-  all, even read-only; `FEATURE_PARITY.md` tracks that as a known gap.
+  Validation failures prevent publication of the change.
+- Open a ledger that uses a plugin outside the allowlist read-only. The plugin
+  is never run, so a notice under every page's bar names it and says results may
+  differ from Beancount. The repository refuses every write, and storage keeps
+  local changes from being uploaded. Writing returns once a synced version no
+  longer declares the plugin.
 - Configure HTTPS Git storage with device-only Keychain credentials, pull and
   validate remote changes, and push local revisions with a non-forced ref update.
   Review file conflicts and export both versions before choosing a resolution.
