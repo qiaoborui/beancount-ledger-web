@@ -192,3 +192,41 @@ func TestImportedBillOfUserLedgerGoesToSubtree(t *testing.T) {
 		t.Fatalf("the predicted output path does not find the commit: %v %v", exists, err)
 	}
 }
+
+func TestAccountIconIsWrittenBesideTheAlias(t *testing.T) {
+	dir, writer := layoutTestWriter(t, map[string]string{
+		"main.bean":           "include \"books/accounts.bean\"\n",
+		"books/accounts.bean": "1970-01-01 open Expenses:Food:Coffee\n  alias: \"咖啡\"\n\n1970-01-01 open Expenses:Food:Coffee:Beans\n",
+	})
+	operation := AccountOperation{Kind: "update", Date: "2026-12-03", Account: "Expenses:Food:Coffee", Alias: "咖啡奶茶", Icon: "cup.and.saucer.fill"}
+	for range 2 {
+		if _, err := writer.ApplyAccountOperations([]AccountOperation{operation}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := "1970-01-01 open Expenses:Food:Coffee\n  alias: \"咖啡奶茶\"\n  icon: \"cup.and.saucer.fill\"\n\n1970-01-01 open Expenses:Food:Coffee:Beans\n"
+	if got := string(mustRead(t, filepath.Join(dir, "books", "accounts.bean"))); got != want {
+		t.Fatalf("books/accounts.bean:\n%s", got)
+	}
+	if err := (AccountOperation{Kind: "update", Date: "2026-12-03", Account: "Expenses:Food", Icon: "a\"\nb"}).Validate(); err == nil {
+		t.Fatal("an icon that is not a symbol name was accepted")
+	}
+}
+
+func TestEnableRemovesTheCloseWhereItIsWritten(t *testing.T) {
+	dir, writer := layoutTestWriter(t, map[string]string{
+		"main.bean":           "include \"books/accounts.bean\"\ninclude \"books/closed.bean\"\n",
+		"books/accounts.bean": "1970-01-01 open Expenses:Gym\n1970-01-01 open Expenses:Gym:Coach\n",
+		"books/closed.bean":   "2026-01-01 close Expenses:Gym\n  note: \"moved\"\n2026-01-01 close Expenses:Gym:Coach\n",
+	})
+	enable := []AccountOperation{{Kind: "enable", Date: "2026-12-03", Account: "Expenses:Gym"}}
+	if _, err := writer.ApplyAccountOperations(enable); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(mustRead(t, filepath.Join(dir, "books", "closed.bean"))); got != "2026-01-01 close Expenses:Gym:Coach\n" {
+		t.Fatalf("books/closed.bean:\n%s", got)
+	}
+	if _, err := writer.ApplyAccountOperations(enable); err == nil {
+		t.Fatal("an open account was enabled again")
+	}
+}

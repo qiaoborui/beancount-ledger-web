@@ -570,6 +570,28 @@ public struct LedgerAccountInput: Codable, Equatable, Sendable {
     }
 }
 
+/// A change to an account the ledger already has (`accounts/operations`).
+struct LedgerAccountOperation: Codable, Equatable, Sendable {
+    enum Kind: String, Codable, Sendable {
+        /// Writes `alias` and `icon` under the account's `open`.
+        case update
+        /// Closes the account from `date`.
+        case disable
+        /// Takes the account's `close` out again.
+        case enable
+    }
+
+    let kind: Kind
+    let date: String
+    let account: String
+    var alias: String? = nil
+    var icon: String? = nil
+}
+
+struct LedgerAccountOperationsRequest: Codable, Sendable {
+    let operations: [LedgerAccountOperation]
+}
+
 /// The import configurations a new ledger starts with. Every account they
 /// name is one the ledger opens: a rule whose account the ledger lacks is
 /// left out, and a category it lacks falls back to 其他支出.
