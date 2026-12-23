@@ -102,6 +102,13 @@ final class LedgerExternalRouteTests: XCTestCase {
         XCTAssertNil(LedgerQuickLink(shortcutType: "com.example.quick.agent"))
     }
 
+    func testLinksToTheRemovedReportsOpenIncomeAndExpense() throws {
+        for raw in ["ledger://report", "ledger://report?period=week&start=2026-11-16",
+                    "ledger://report?period=custom&start=2026-11-01&end=2026-11-09"] {
+            XCTAssertEqual(try parse(raw), .page(.incomeExpense))
+        }
+    }
+
     func testQuickEntryWaitsForReadyLedger() async throws {
         let suite = "ledger-external-quick-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

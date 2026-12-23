@@ -3,22 +3,20 @@ import Foundation
 /// An entry of the 更多 page. 设置 is not one: it stays at the top.
 enum LedgerMoreEntry: String, CaseIterable, Identifiable, Sendable {
     case overview, transactions, accounts
-    case incomeExpense, investments, reports
+    case incomeExpense, investments
     case search, categories, imports, query
-    case linuxTerminal, linuxFiles
 
     var id: String { rawValue }
 
     enum Group: CaseIterable, Sendable {
-        case ledger, analysis, tools, linux
+        case ledger, analysis, tools
     }
 
     var group: Group {
         switch self {
         case .overview, .transactions, .accounts: .ledger
-        case .incomeExpense, .investments, .reports: .analysis
+        case .incomeExpense, .investments: .analysis
         case .search, .categories, .imports, .query: .tools
-        case .linuxTerminal, .linuxFiles: .linux
         }
     }
 }

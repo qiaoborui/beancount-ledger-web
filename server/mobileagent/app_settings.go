@@ -15,7 +15,7 @@ import (
 	"github.com/MichaelKinsy/PiG/ai"
 )
 
-// The App's own settings — the pages, tabs, reminders and reports the shell
+// The App's own settings — the pages, tabs and reminders the shell
 // keeps in UserDefaults — are not files in the ledger, so the ledger tools
 // cannot reach them. The shell sends a snapshot of them with every ordinary
 // turn and applies the changed sections itself when the turn succeeds; this
@@ -31,7 +31,6 @@ type appSettingsV1 struct {
 	Tabs      appTabsV1      `json:"tabs"`
 	Valuation appValuationV1 `json:"valuation"`
 	Reminders appRemindersV1 `json:"reminders"`
-	Reports   appReportsV1   `json:"reports"`
 }
 
 // appOverviewV1 is the overview page: the blocks shown, in order. A block left
@@ -77,32 +76,6 @@ type appImportReminderV1 struct {
 	Time    string `json:"time"`
 }
 
-type appReportsV1 struct {
-	Weekly                     appWeeklyReportV1    `json:"weekly"`
-	Monthly                    appMonthlyReportV1   `json:"monthly"`
-	ImportReminderBeforeReport bool                 `json:"importReminderBeforeReport"`
-	FirstWeekday               int                  `json:"firstWeekday"`
-	Sections                   []appReportSectionV1 `json:"sections"`
-}
-
-type appWeeklyReportV1 struct {
-	Enabled bool   `json:"enabled"`
-	Weekday int    `json:"weekday"`
-	Time    string `json:"time"`
-}
-
-type appMonthlyReportV1 struct {
-	Enabled bool   `json:"enabled"`
-	Day     int    `json:"day"`
-	Time    string `json:"time"`
-}
-
-// appReportSectionV1 is one block of the report and whether it prints.
-type appReportSectionV1 struct {
-	ID      string `json:"id"`
-	Visible bool   `json:"visible"`
-}
-
 // appSettingsResultV1 is what a turn returns when it changed settings: the
 // settings as they now stand and the sections that moved.
 type appSettingsResultV1 struct {
@@ -118,7 +91,6 @@ type appSettingsUpdateV1 struct {
 	Tabs      *appTabsUpdateV1      `json:"tabs,omitempty"`
 	Valuation *appValuationUpdateV1 `json:"valuation,omitempty"`
 	Reminders *appRemindersUpdateV1 `json:"reminders,omitempty"`
-	Reports   *appReportsUpdateV1   `json:"reports,omitempty"`
 }
 
 type appOverviewUpdateV1 struct {
@@ -155,44 +127,22 @@ type appImportReminderUpdateV1 struct {
 	Time    *string `json:"time,omitempty"`
 }
 
-type appReportsUpdateV1 struct {
-	Weekly                     *appWeeklyReportUpdateV1  `json:"weekly,omitempty"`
-	Monthly                    *appMonthlyReportUpdateV1 `json:"monthly,omitempty"`
-	ImportReminderBeforeReport *bool                     `json:"importReminderBeforeReport,omitempty"`
-	FirstWeekday               *int                      `json:"firstWeekday,omitempty"`
-	Sections                   *[]appReportSectionV1     `json:"sections,omitempty"`
-}
-
-type appWeeklyReportUpdateV1 struct {
-	Enabled *bool   `json:"enabled,omitempty"`
-	Weekday *int    `json:"weekday,omitempty"`
-	Time    *string `json:"time,omitempty"`
-}
-
-type appMonthlyReportUpdateV1 struct {
-	Enabled *bool   `json:"enabled,omitempty"`
-	Day     *int    `json:"day,omitempty"`
-	Time    *string `json:"time,omitempty"`
-}
-
 // The ids the shell's settings use, in the order it lists them.
 var (
 	appOverviewSections = []string{"retention", "periodStats", "spendingTrend", "spendingCategories",
 		"creditCards", "topPayees", "incomeBreakdown", "balanceSheet", "currencyExposure"}
 	// 更多 and 账本助手 are not tab choices: 更多 holds the pages that are not
 	// tabs and the assistant is always the first tab.
-	appCompactTabs    = []string{"overview", "incomeExpense", "investments", "currencies", "query", "imports", "transactions", "accounts", "search"}
-	appReportSections = []string{"overview", "categories", "daily", "largest", "coverage", "assistant"}
-	appRepeats        = []string{"daily", "weekdays", "custom"}
-	appCadences       = []string{"weekly", "monthly"}
-	appSettingsNames  = []string{"overview", "tabs", "valuation", "reminders", "reports"}
-	appLaunchPages    = []string{"assistant", "ledger"}
+	appCompactTabs   = []string{"overview", "incomeExpense", "investments", "currencies", "query", "imports", "transactions", "accounts", "search"}
+	appRepeats       = []string{"daily", "weekdays", "custom"}
+	appCadences      = []string{"weekly", "monthly"}
+	appSettingsNames = []string{"overview", "tabs", "valuation", "reminders"}
+	appLaunchPages   = []string{"assistant", "ledger"}
 )
 
 // appSettingsNameTitles name the sections as the chat shows them.
 var appSettingsNameTitles = map[string]string{
 	"overview": "首页布局", "tabs": "底部标签", "valuation": "估值币种", "reminders": "提醒",
-	"reports": "周报月报",
 }
 
 const maxCompactTabs = 3
@@ -208,7 +158,7 @@ const appSettingsPrompt = `
 
 App 设置：
 - 除了账本文件，App 自身的设置也能改：get_app_settings 读取当前值，update_app_settings 修改。它们存在本机，不在账本里，不要用文件工具去找。
-- 用户提出这类要求时直接改，不必先问：说「每天晚上提醒我记账」「提醒改到 22 点、只在工作日」就改 reminders；「首页别显示预算」「首页先看支出分类」「把这个产物放到首页」改 overview（overview.sections 里写 artifact:<产物 id> 就能把已保存的产物放到首页，排在哪里由顺序决定）；「底部标签换成…」改 tabs.tabs；「打开 App 直接进账本／先进 Pilot」改 tabs.launch；「周报改到周日发」「月报关掉」改 reports；「用美元看资产」改 valuation。
+- 用户提出这类要求时直接改，不必先问：说「每天晚上提醒我记账」「提醒改到 22 点、只在工作日」就改 reminders；「首页别显示预算」「首页先看支出分类」「把这个产物放到首页」改 overview（overview.sections 里写 artifact:<产物 id> 就能把已保存的产物放到首页，排在哪里由顺序决定）；「底部标签换成…」改 tabs.tabs；「打开 App 直接进账本／先进 Pilot」改 tabs.launch；「用美元看资产」改 valuation。
 - 只改用户说的那一项，用局部更新；拿不准当前值就先 get_app_settings。时间用 24 小时制 HH:MM。星期用 1=周日 … 7=周六。
 - 改完在回答末尾用一句话说改了什么，例如「已把记账提醒改到每天 22:00，只在周一到周五」。App 会在回答下显示一行改动记录，用户可以撤销。
 - 这些设置以外的东西（模型、API Key、隐私锁、通知权限）不能改；用户要改就说明在设置页里改。`
@@ -226,20 +176,12 @@ func (s appSettingsV1) normalized() appSettingsV1 {
 		sort.Ints(ordered)
 		s.Reminders.Bookkeeping.Days = ordered
 	}
-	s.Reports.Sections = nonNilSections(s.Reports.Sections)
 	return s
 }
 
 func nonNil(values []string) []string {
 	if values == nil {
 		return []string{}
-	}
-	return values
-}
-
-func nonNilSections(values []appReportSectionV1) []appReportSectionV1 {
-	if values == nil {
-		return []appReportSectionV1{}
 	}
 	return values
 }
@@ -268,10 +210,7 @@ func (s appSettingsV1) validate() error {
 	if !onboardingCurrency.MatchString(s.Valuation.Currency) {
 		return fmt.Errorf("valuation.currency %q 不是货币代码；用 CNY、USD、HKD 这样的三字母代码", s.Valuation.Currency)
 	}
-	if err := validateReminders(s.Reminders); err != nil {
-		return err
-	}
-	return validateReports(s.Reports)
+	return validateReminders(s.Reminders)
 }
 
 func validateOverview(overview appOverviewV1) error {
@@ -358,41 +297,6 @@ func validateReminders(reminders appRemindersV1) error {
 	return nil
 }
 
-func validateReports(reports appReportsV1) error {
-	if err := validateClock("reports.weekly.time", reports.Weekly.Time); err != nil {
-		return err
-	}
-	if err := validateWeekday("reports.weekly.weekday", reports.Weekly.Weekday); err != nil {
-		return err
-	}
-	if err := validateClock("reports.monthly.time", reports.Monthly.Time); err != nil {
-		return err
-	}
-	if err := validateMonthDay("reports.monthly.day", reports.Monthly.Day); err != nil {
-		return err
-	}
-	if reports.FirstWeekday != 1 && reports.FirstWeekday != 2 {
-		return fmt.Errorf("reports.firstWeekday 只能是 1（周日）或 2（周一），现在收到 %d", reports.FirstWeekday)
-	}
-	seen := map[string]bool{}
-	for _, section := range reports.Sections {
-		if !contains(appReportSections, section.ID) {
-			return fmt.Errorf("reports.sections 里的 %q 不是报告分区；sections 要按显示顺序列出全部 %d 项：%s",
-				section.ID, len(appReportSections), strings.Join(appReportSections, "、"))
-		}
-		if seen[section.ID] {
-			return fmt.Errorf("reports.sections 里的 %q 出现了两次", section.ID)
-		}
-		seen[section.ID] = true
-	}
-	for _, id := range appReportSections {
-		if !seen[id] {
-			return fmt.Errorf("reports.sections 缺少 %q；要按显示顺序列出全部 %d 项，不要的写 visible: false", id, len(appReportSections))
-		}
-	}
-	return nil
-}
-
 func validateClock(name, value string) error {
 	if !appClock.MatchString(value) {
 		return fmt.Errorf("%s 要写成 24 小时制的 HH:MM，例如 22:00，现在收到 %q", name, value)
@@ -474,39 +378,6 @@ func (s appSettingsV1) merge(update appSettingsUpdateV1) appSettingsV1 {
 			if imports.Time != nil {
 				s.Reminders.Imports.Time = strings.TrimSpace(*imports.Time)
 			}
-		}
-	}
-	if section := update.Reports; section != nil {
-		if weekly := section.Weekly; weekly != nil {
-			if weekly.Enabled != nil {
-				s.Reports.Weekly.Enabled = *weekly.Enabled
-			}
-			if weekly.Weekday != nil {
-				s.Reports.Weekly.Weekday = *weekly.Weekday
-			}
-			if weekly.Time != nil {
-				s.Reports.Weekly.Time = strings.TrimSpace(*weekly.Time)
-			}
-		}
-		if monthly := section.Monthly; monthly != nil {
-			if monthly.Enabled != nil {
-				s.Reports.Monthly.Enabled = *monthly.Enabled
-			}
-			if monthly.Day != nil {
-				s.Reports.Monthly.Day = *monthly.Day
-			}
-			if monthly.Time != nil {
-				s.Reports.Monthly.Time = strings.TrimSpace(*monthly.Time)
-			}
-		}
-		if section.ImportReminderBeforeReport != nil {
-			s.Reports.ImportReminderBeforeReport = *section.ImportReminderBeforeReport
-		}
-		if section.FirstWeekday != nil {
-			s.Reports.FirstWeekday = *section.FirstWeekday
-		}
-		if section.Sections != nil {
-			s.Reports.Sections = append([]appReportSectionV1{}, (*section.Sections)...)
 		}
 	}
 	return s
@@ -632,8 +503,6 @@ func sameSection(name string, before, after appSettingsV1) bool {
 		return before.Valuation == after.Valuation
 	case "reminders":
 		return sameReminders(before.Reminders, after.Reminders)
-	case "reports":
-		return sameReports(before.Reports, after.Reports)
 	}
 	return true
 }
@@ -665,20 +534,6 @@ func sameInts(before, after []int) bool {
 	}
 	for index := range before {
 		if before[index] != after[index] {
-			return false
-		}
-	}
-	return true
-}
-
-func sameReports(before, after appReportsV1) bool {
-	if before.Weekly != after.Weekly || before.Monthly != after.Monthly ||
-		before.ImportReminderBeforeReport != after.ImportReminderBeforeReport ||
-		before.FirstWeekday != after.FirstWeekday || len(before.Sections) != len(after.Sections) {
-		return false
-	}
-	for index := range before.Sections {
-		if before.Sections[index] != after.Sections[index] {
 			return false
 		}
 	}
@@ -779,10 +634,8 @@ func sectionValue(section string, settings appSettingsV1) any {
 		return settings.Tabs
 	case "valuation":
 		return settings.Valuation
-	case "reminders":
-		return settings.Reminders
 	}
-	return settings.Reports
+	return settings.Reminders
 }
 
 // appSettingsGuide spells out what each section accepts, so the model can
@@ -801,14 +654,6 @@ func appSettingsGuide() map[string]any {
 				"skipsRecordedDays": "当天已经记过账就跳过提醒"},
 			"imports": map[string]any{"cadence": appCadences, "time": "HH:MM", "weekday": "1 到 7，1 是周日（cadence 为 weekly 时用）",
 				"day": "1 到 28，或 -1 表示当月最后一天（cadence 为 monthly 时用）"},
-		},
-		"reports": map[string]any{
-			"weekly":                     map[string]any{"weekday": "1 到 7，1 是周日", "time": "HH:MM"},
-			"monthly":                    map[string]any{"day": "1 到 28，或 -1 表示当月最后一天", "time": "HH:MM"},
-			"importReminderBeforeReport": "出报告前一晚提醒导入账单",
-			"firstWeekday":               "1 是周日，2 是周一",
-			"sections":                   "按显示顺序列出全部报告分区，不要的写 visible: false",
-			"sectionIds":                 appReportSections,
 		},
 	}
 }
@@ -856,22 +701,6 @@ func appSettingsUpdateSchema() map[string]any {
 				"time":    clock,
 			}),
 		}),
-		"reports": objectParameters(map[string]any{
-			"weekly": objectParameters(map[string]any{
-				"enabled": enabled, "weekday": weekday, "time": clock,
-			}),
-			"monthly": objectParameters(map[string]any{
-				"enabled": enabled, "day": monthDay, "time": clock,
-			}),
-			"importReminderBeforeReport": field(boolean, "出报告前一晚提醒导入账单"),
-			"firstWeekday":               map[string]any{"type": integer, "enum": []int{1, 2}, "description": "1 是周日，2 是周一"},
-			"sections": map[string]any{"type": "array", "minItems": len(appReportSections), "maxItems": len(appReportSections),
-				"items": objectParameters(map[string]any{
-					"id":      map[string]any{"type": str, "enum": appReportSections},
-					"visible": field(boolean, "是否出现在报告里"),
-				}, "id", "visible"),
-				"description": "按显示顺序列出全部报告分区，不要的写 visible: false"},
-		}),
 	})
 	return objectParameters(map[string]any{"updates": sections}, "updates")
 }
@@ -888,14 +717,13 @@ func appSettingsReadSchema() map[string]any {
 func appSettingsToolSchema(update bool) ai.ToolSchema {
 	if !update {
 		return ai.ToolSchema{Name: "get_app_settings",
-			Description: "读取 App 自身的设置（不是账本文件）：首页显示哪些分区、底部标签、估值币种、记账与导入提醒、周报月报。每轮请求里已经带了当前值，需要确认或用户问「现在是什么设置」时再调用。返回设置和每个字段允许的取值。",
+			Description: "读取 App 自身的设置（不是账本文件）：首页显示哪些分区、底部标签、估值币种、记账与导入提醒。每轮请求里已经带了当前值，需要确认或用户问「现在是什么设置」时再调用。返回设置和每个字段允许的取值。",
 			Parameters:  appSettingsReadSchema()}
 	}
 	return ai.ToolSchema{Name: "update_app_settings",
 		Description: "修改 App 自身的设置（不是账本文件）。只传要改的分区与字段，没传的保持不变；每个分区都校验，错了会说明怎么改。可以改：" +
 			"overview 首页分区与顺序；tabs 底部标签（≤3 个）与启动时打开；valuation 估值币种；" +
-			"reminders 记账提醒（开关、时间、每天/工作日/自定义星期、记过账就跳过）与导入账单提醒（开关、每周星期几或每月几号、时间）；" +
-			"reports 周报与月报（开关、星期几/几号、时间、报告分区、是否出报告前提醒导入）。" +
+			"reminders 记账提醒（开关、时间、每天/工作日/自定义星期、记过账就跳过）与导入账单提醒（开关、每周星期几或每月几号、时间）。" +
 			"改完用一句话告诉用户改了什么；用户可以在回答下撤销。凭据、隐私锁和模型设置不在其中。",
 		Parameters: appSettingsUpdateSchema()}
 }

@@ -259,7 +259,7 @@ private struct SeedBuilder {
                             object(["name": monthTitle(last), "values": top.map { round2($0.amount) }]),
                         ]]),
                 object(["type": "actions", "items": [
-                    object(["label": "看\(monthTitle(last))月报", "link": "ledger://report?period=month&start=\(last)-01"]),
+                    object(["label": "看收支分析", "link": "ledger://page?name=incomeExpense"]),
                     object(["label": "哪些开销可以省？", "ask": "\(monthTitle(last))哪些开销可以省一点？"]),
                 ]]),
             ],

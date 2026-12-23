@@ -359,56 +359,6 @@ struct PrivacyCover: View {
     }
 }
 
-struct ServerConfigurationView: View {
-    @EnvironmentObject private var session: LedgerSession
-    @FocusState private var serverFocused: Bool
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 16) {
-                        LedgerBrandMark(size: 52)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("你的个人账本").font(.title2.weight(.semibold))
-                            Text("连接服务器，随时查看与整理收支。").font(.body).foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 12)
-                }
-                Section {
-                    TextField("https://ledger.example.com", text: $session.serverInput)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                        .submitLabel(.continue)
-                        .focused($serverFocused)
-                        .onSubmit { Task { await session.saveServer() } }
-                } header: {
-                    Text("服务器地址")
-                } footer: {
-                    Text("输入 Ledger 服务器的 HTTPS 地址。验证连接后即可登录。")
-                }
-                if let error = session.errorMessage {
-                    Section { StatusBanner(message: error, onDismiss: session.dismissError) }
-                }
-                Section {
-                    Button("验证并继续") {
-                        serverFocused = false
-                        Task { await session.saveServer() }
-                    }
-                    .disabled(session.serverInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .navigationTitle("欢迎使用 BeanPilot")
-            .terminalNativeChrome()
-            .navigationBarTitleDisplayMode(.inline)
-            .scrollDismissesKeyboard(.interactively)
-        }
-    }
-}
-
 /// `.empty` — the locked state shows no ledger content at all, not even the
 /// ledger name's account figures. A 1px-stroke lock glyph, a title, one
 /// sentence, then the unlock actions as a `.btn` stack (primary first).
@@ -601,21 +551,8 @@ private struct MainTabView: View {
         )
     }
 
-    private var reportBinding: Binding<LedgerReportRequest?> {
-        Binding(
-            get: { session.agentSheetOnScreen || session.quickEntry != nil ? nil : session.reportRequest },
-            set: {
-                if $0 == nil {
-                    session.reportRequest = nil
-                    // A route waiting for this sheet can present now.
-                    Task { await session.applyPendingExternalRoute() }
-                }
-            }
-        )
-    }
-
-    /// Every request for the assistant (a shortcut, a notification, a link,
-    /// a report's 问 Pilot) selects its page: the first tab on a phone, its
+    /// Every request for the assistant (a shortcut, a notification, a link)
+    /// selects its page: the first tab on a phone, its
     /// row in the iPad sidebar, its page in 更多 on a remote ledger.
     private func routeAgent() {
         guard session.agentPresented else { return }
@@ -664,13 +601,6 @@ private struct MainTabView: View {
                 initialDate: request.date.flatMap(LedgerDateRange.parse)
             ) { entry in
                 try await session.addLocalTransaction(entry)
-            }
-            .ledgerPrivacyProtectedSheet()
-        }
-        // 周报 / 月报 from a report notification or a ledger://report link.
-        .sheet(item: reportBinding) { request in
-            NavigationStack {
-                LedgerReportView(initialTarget: request.target, onClose: { session.reportRequest = nil })
             }
             .ledgerPrivacyProtectedSheet()
         }
@@ -730,7 +660,7 @@ private struct MainTabView: View {
         // Not when the launch came with somewhere else to go (a widget, a
         // notification, a quick entry), nor for a UI test fixture.
         guard agentIsTab, session.pendingExternalRoute == nil, session.quickEntry == nil,
-              session.reportRequest == nil, !LedgerAgentLaunch.isFixture else { return }
+              !LedgerAgentLaunch.isFixture else { return }
         let page = LedgerLaunchPage.stored().destination(tabs: session.compactTabDestinations)
         session.primaryDestinationID = page.rawValue
     }

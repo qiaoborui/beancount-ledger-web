@@ -580,7 +580,7 @@ struct LedgerAgentAbility: Equatable, Sendable {
                            prompt: String(localized: "这个月花了多少，主要花在哪")),
         LedgerAgentAbility(symbol: "square.grid.2x2", title: String(localized: "页面布局"),
                            brief: String(localized: "首页、标签和提醒"),
-                           detail: String(localized: "调整首页分区和底部标签，设置记账提醒和周报月报"),
+                           detail: String(localized: "调整首页分区和底部标签，设置记账提醒"),
                            prompt: String(localized: "帮我调整首页")),
     ]
 }

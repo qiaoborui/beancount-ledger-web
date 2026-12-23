@@ -274,33 +274,6 @@ struct LedgerAmbientMotion<Content: View>: View {
     }
 }
 
-struct LedgerBrandMark: View {
-    var size: CGFloat = 40
-    /// The privacy cover lets the mark breathe; ordinary chrome keeps it still.
-    var breathes = false
-
-    var body: some View {
-        if breathes {
-            LedgerAmbientMotion(duration: LedgerMotion.Cover.breathDuration) { phase in
-                mark(scale: 1 + 0.04 * (phase ?? 0))
-            }
-        } else {
-            mark(scale: 1)
-        }
-    }
-
-    private func mark(scale: CGFloat) -> some View {
-        Image(systemName: "waveform.path.ecg")
-            .font(.system(size: size * 0.46, weight: .medium))
-            .foregroundStyle(BalancedPalette.onFill)
-            .frame(width: size, height: size)
-            .background(BalancedPalette.fill)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
-            .scaleEffect(scale)
-            .accessibilityHidden(true)
-    }
-}
-
 extension Color {
     fileprivate static func dynamic(light: UInt, dark: UInt) -> Color {
         Color(uiColor: UIColor { traits in
@@ -568,22 +541,6 @@ private struct LedgerPrivacyProtectedSheet: ViewModifier {
     }
 }
 
-struct LedgerToolbarButton<Label: View>: View {
-    let action: () -> Void
-    let accessibilityLabel: String
-    @ViewBuilder let label: Label
-
-    var body: some View {
-        Button(action: action) {
-            label
-                .font(.body.weight(.medium))
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(accessibilityLabel)
-    }
-}
-
 /// Balanced has one grouping device — a sunken well, square corners, no
 /// border, no shadow. Cards are the thing this design language is defined
 /// against; `cornerRadius` is accepted for call-site compatibility and ignored.
@@ -836,22 +793,6 @@ struct LedgerStorageSheet: View {
                 .toolbar { ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
                 } }
-        }
-    }
-}
-
-struct PrivacyToolbarButton: View {
-    @EnvironmentObject private var session: LedgerSession
-
-    var body: some View {
-        LedgerToolbarButton(
-            action: {
-                LedgerFeedback.selection()
-                session.toggleAmounts()
-            },
-            accessibilityLabel: session.amountsVisible ? String(localized: "隐藏金额") : String(localized: "显示金额")
-        ) {
-            Image(systemName: session.amountsVisible ? "eye.slash" : "eye")
         }
     }
 }

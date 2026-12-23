@@ -7,27 +7,19 @@ import Foundation
 // `UNUserNotificationCenter`. Every reminder is scheduled as a one-off
 // `UNCalendarNotificationTrigger` for a concrete minute over a short horizon,
 // and the whole set is rebuilt on every reschedule (foreground, ledger write,
-// settings change). That lets 智能跳过 drop just today's 记账提醒, lets other
-// features add reminders of their own, and keeps the count far below iOS's 64
-// pending notifications.
-//
-// Other features (周报 / 月报) plug in through `LedgerReminderContribution`:
-// they add their own occurrences and ask for 导入账单 reminders before them,
-// which the planner merges with the user's own import reminder so the two never
-// arrive together.
+// settings change). That lets 智能跳过 drop just today's 记账提醒 and keeps the
+// count far below iOS's 64 pending notifications.
 
 /// What a reminder is for. Also the priority when two fall on the same minute:
 /// only the highest is kept.
 enum LedgerReminderKind: String, Codable, CaseIterable, Sendable {
     case bookkeeping
     case importBills
-    case report
 
     var priority: Int {
         switch self {
         case .bookkeeping: 0
         case .importBills: 1
-        case .report: 2
         }
     }
 }
@@ -126,18 +118,15 @@ struct LedgerReminderOccurrence: Equatable, Sendable, Identifiable {
     let categoryIdentifier: String
     /// A `ledger://` link, opened through `LedgerExternalRoute`.
     let url: URL
-    /// Distinguishes several reminders of one kind, e.g. 周报 and 月报.
-    let tag: String
 
     init(kind: LedgerReminderKind, fireDate: Date, title: String, body: String,
-         categoryIdentifier: String, url: URL, tag: String = "") {
+         categoryIdentifier: String, url: URL) {
         self.kind = kind
         self.fireDate = fireDate
         self.title = title
         self.body = body
         self.categoryIdentifier = categoryIdentifier
         self.url = url
-        self.tag = tag
     }
 
     /// The notification request identifier. Every pending reminder carries
@@ -145,24 +134,7 @@ struct LedgerReminderOccurrence: Equatable, Sendable, Identifiable {
     /// replace exactly its own requests.
     var id: String {
         let minute = Int(fireDate.timeIntervalSince1970 / 60)
-        let suffix = tag.isEmpty ? "" : "." + tag
-        return LedgerReminderNotification.identifierPrefix + kind.rawValue + suffix + "." + String(minute)
-    }
-}
-
-/// What another feature (周报 / 月报) adds to the reminder schedule.
-struct LedgerReminderContribution: Equatable, Sendable {
-    /// Its own notifications, e.g. 「上周的周报好了」.
-    var occurrences: [LedgerReminderOccurrence]
-    /// When a 导入账单 reminder should come before its own, e.g. the evening
-    /// before a report. Merged with the user's import reminder: within
-    /// `LedgerReminderPlanner.importMergeWindow` of one of these, the user's
-    /// occurrence is dropped, so only one arrives.
-    var importReminderDates: [Date]
-
-    init(occurrences: [LedgerReminderOccurrence] = [], importReminderDates: [Date] = []) {
-        self.occurrences = occurrences
-        self.importReminderDates = importReminderDates
+        return LedgerReminderNotification.identifierPrefix + kind.rawValue + "." + String(minute)
     }
 }
 
@@ -173,8 +145,6 @@ enum LedgerReminderNotification {
 
     static let bookkeepingCategory = "ledger.reminder.bookkeeping"
     static let importCategory = "ledger.reminder.import"
-    /// For contributions that only need a tap, with no buttons.
-    static let plainCategory = "ledger.reminder.plain"
 
     static let recordAction = "ledger.reminder.action.record"
     static let agentAction = "ledger.reminder.action.agent"
@@ -213,28 +183,23 @@ enum LedgerReminderPlanner {
     static let bookkeepingHorizonDays = 14
     /// How many upcoming 导入账单 occurrences are kept pending.
     static let importOccurrenceCount = 3
-    /// A user import reminder this close to a requested one is the same reminder.
-    static let importMergeWindow: TimeInterval = 24 * 60 * 60
 
     /// Everything that should be pending after `now`, earliest first: at most
     /// one per minute and at most `maximumPending` in all.
     static func plan(settings: LedgerReminderSettings,
                      now: Date,
                      calendar: Calendar = .current,
-                     recordedToday: Bool,
-                     contributions: [LedgerReminderContribution] = []) -> [LedgerReminderOccurrence] {
+                     recordedToday: Bool) -> [LedgerReminderOccurrence] {
         var all: [LedgerReminderOccurrence] = []
         if settings.bookkeeping.isEnabled {
             let skip = settings.bookkeeping.skipsRecordedDays && recordedToday
             all += bookkeepingDates(settings.bookkeeping, now: now, calendar: calendar, skippingToday: skip)
                 .map(bookkeepingOccurrence)
         }
-        let requested = contributions.flatMap(\.importReminderDates).filter { $0 > now }
-        let user = settings.imports.isEnabled
-            ? importDates(settings.imports, after: now, count: importOccurrenceCount, calendar: calendar) : []
-        let merged = mergeImportDates(user: user, requested: requested)
-        all += merged.map { importOccurrence($0.date, cadence: $0.requested ? nil : settings.imports.cadence) }
-        all += contributions.flatMap(\.occurrences).filter { $0.fireDate > now }
+        if settings.imports.isEnabled {
+            all += importDates(settings.imports, after: now, count: importOccurrenceCount, calendar: calendar)
+                .map { importOccurrence($0, cadence: settings.imports.cadence) }
+        }
         return limited(onePerMinute(all))
     }
 
@@ -301,20 +266,6 @@ enum LedgerReminderPlanner {
         return dates
     }
 
-    /// Requested import reminders win: one within `window` of an earlier kept
-    /// request is dropped, and so is a user occurrence within `window` of any
-    /// kept request.
-    static func mergeImportDates(user: [Date], requested: [Date],
-                                 window: TimeInterval = importMergeWindow) -> [(date: Date, requested: Bool)] {
-        var kept: [Date] = []
-        for date in requested.sorted() where !kept.contains(where: { abs($0.timeIntervalSince(date)) < window }) {
-            kept.append(date)
-        }
-        let users = user.filter { date in !kept.contains { abs($0.timeIntervalSince(date)) < window } }
-        let all = kept.map { (date: $0, requested: true) } + users.map { (date: $0, requested: false) }
-        return all.sorted { $0.date < $1.date }
-    }
-
     static func at(_ time: LedgerReminderTime, on day: Date, calendar: Calendar) -> Date? {
         var components = calendar.dateComponents([.year, .month, .day], from: day)
         components.hour = time.hour
@@ -333,13 +284,11 @@ enum LedgerReminderPlanner {
             url: LedgerReminderNotification.recordURL)
     }
 
-    /// `cadence` is nil for an import reminder another feature asked for.
-    static func importOccurrence(_ date: Date, cadence: LedgerImportReminderCadence?) -> LedgerReminderOccurrence {
+    static func importOccurrence(_ date: Date, cadence: LedgerImportReminderCadence) -> LedgerReminderOccurrence {
         let body: String
         switch cadence {
         case .weekly: body = String(localized: "把上周的微信 / 支付宝账单导进来吧。")
         case .monthly: body = String(localized: "把上个月的微信 / 支付宝账单导进来吧。")
-        case nil: body = String(localized: "出报告前，把微信 / 支付宝账单导进来吧。")
         }
         return LedgerReminderOccurrence(kind: .importBills, fireDate: date,
             title: String(localized: "该导入账单了"), body: body,

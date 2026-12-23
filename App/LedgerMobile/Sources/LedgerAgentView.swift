@@ -693,7 +693,7 @@ struct LedgerAgentRowBuilder {
                 view.show(content, onUndo: { model?.undo(message) }, context: context)
             })
         }
-        if let settings = message.settings {
+        if let settings = message.settings, !settings.sections.isEmpty {
             let conversation = self.conversation
             let content = LedgerAgentSettingsChangeContent(change: settings, undoing: token.undoingSettings,
                                                            canUndo: token.canUndoSettings, undoFailure: token.undoFailure)

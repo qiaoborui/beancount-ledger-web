@@ -61,109 +61,6 @@ struct TerminalReportGrid<Content: View>: View {
     }
 }
 
-struct TerminalReportRow: View {
-    let title: String
-    var detail: String = ""
-    let amount: Int
-    let currency: String
-    var annotation: String = ""
-    var showsCurrency = false
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).terminalFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                if !detail.isEmpty {
-                    Text(detail).terminalFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 4) {
-                TerminalAmount(minorUnits: amount, currency: currency, size: LedgerType.body, showsCurrency: showsCurrency)
-                if !annotation.isEmpty {
-                    Text(annotation).terminalFont(size: LedgerType.note).monospacedDigit()
-                        .foregroundStyle(BalancedPalette.secondary)
-                }
-            }
-        }
-        .padding(.vertical, 12).frame(minHeight: 48)
-        .contentShape(Rectangle())
-        .overlay(alignment: .bottom) { TerminalRule() }
-    }
-}
-
-/// Hiding amounts also hides chart geometry and derived ratios, not only labels.
-private struct TerminalReportChart: View {
-    @EnvironmentObject private var session: LedgerSession
-    let points: [LedgerCashflowPoint]
-    let currency: String
-    var netOnly = false
-    @State private var showsData = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !session.amountsVisible {
-                Text("金额已隐藏").terminalFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 140)
-            } else if points.isEmpty {
-                Text("所选范围暂无趋势数据").terminalFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.secondary).frame(minHeight: 100)
-            } else {
-                Chart(points) { point in
-                    if netOnly {
-                        LineMark(x: .value("月份", point.month), y: .value("结余", Double(point.net) / 100))
-                            .foregroundStyle(BalancedPalette.chartAccent).lineStyle(StrokeStyle(lineWidth: 2))
-                        PointMark(x: .value("月份", point.month), y: .value("结余", Double(point.net) / 100))
-                            .foregroundStyle(BalancedPalette.chartAccent).symbolSize(14)
-                    } else {
-                        BarMark(x: .value("月份", point.month), y: .value("收入", Double(point.income) / 100))
-                            .position(by: .value("类别", "收入")).foregroundStyle(BalancedPalette.chartAccent)
-                        BarMark(x: .value("月份", point.month), y: .value("支出", Double(point.expense) / 100))
-                            .position(by: .value("类别", "支出")).foregroundStyle(BalancedPalette.chartMuted)
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
-                        AxisGridLine().foregroundStyle(BalancedPalette.rule)
-                        AxisValueLabel {
-                            if let amount = value.as(Double.self) {
-                                Text(amount.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(LedgerLocale.current)))
-                                    .font(.system(size: LedgerType.tiny).monospacedDigit())
-                                    .foregroundStyle(BalancedPalette.secondary)
-                            }
-                        }
-                    }
-                }
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) }
-                .chartLegend(.hidden)
-                .frame(height: 156)
-                .accessibilityLabel(netOnly ? "结余趋势" : "月度收支")
-                .accessibilityIdentifier(netOnly ? "terminal-net-chart" : "terminal-cashflow-chart")
-                if !netOnly {
-                    HStack(spacing: 16) {
-                        legend(String(localized: "收入"), color: BalancedPalette.ink)
-                        legend(String(localized: "支出"), color: BalancedPalette.ink)
-                    }
-                }
-                DisclosureGroup("查看数据 · \(currency)", isExpanded: $showsData) {
-                    ForEach(points) { point in
-                        TerminalReportRow(title: point.month,
-                            detail: netOnly ? String(localized: "结余") : String(localized: "收入 / 支出"),
-                            amount: netOnly ? point.net : point.income, currency: currency,
-                            annotation: netOnly ? "" : MoneyText.format(minorUnits: point.expense, currency: currency))
-                    }
-                }.terminalFont(size: LedgerType.note).tint(BalancedPalette.fill)
-            }
-        }.padding(.vertical, 12)
-    }
-
-    private func legend(_ label: String, color: Color) -> some View {
-        HStack(spacing: 8) {
-            Rectangle().fill(color).frame(width: 12, height: 4)
-            Text(label).terminalFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-        }
-    }
-}
-
 /// `.sechead` — plain 15/600 heading with a right-aligned aside, no numbered
 /// prefix. A private copy of `OverviewView`'s section head (that one stays
 /// file-private there) so this report can stay self-contained.
@@ -252,15 +149,15 @@ private struct BalancedAnalysisTable: View {
 
 /// Design batch 1, 收支分析 (b05 light · 月度收支, b06 dark · 分类与商户). KPI
 /// grid, two charts with ink/--out opposed colours, category tables with a
-/// share column, and real flagged transactions under 异常与提示 — the mock's
-/// prose insights ("本月支出低于前三月均值…") have no backing data source, so
-/// this reads the actual anomaly rows instead of inventing summary text.
+/// share column, and the largest expenses under 最大几笔 — the mock's prose
+/// insights ("本月支出低于前三月均值…") have no backing data source.
 struct TerminalIncomeExpenseReport: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.ledgerReadableContentWidth) private var contentWidth
     let data: LedgerIncomeExpenseAnalysis
     @State private var incomeCategories = false
+    @State private var showsAllAccounts = false
     @State private var showsMonthlyData = false
     @State private var eventsPresented = false
     @State private var selectedTag: String?
@@ -291,10 +188,8 @@ struct TerminalIncomeExpenseReport: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // b05/b06 order: KPI grid, two charts, 支出构成, 支出商户, 资金来源,
-            // (收入来源 — omitted, see below), 异常与提示. Existing functionality
-            // the mock doesn't show (分类明细 toggle, 事件与项目, 账户明细) follows
-            // after, so the mock's own section order stays intact up top.
+            // b05/b06 order: KPI grid, two charts, 收支分类, 支出商户, 资金来源,
+            // (收入来源 — omitted, see below), 最大几笔, then 事件与项目.
             //
             // On a wide iPad or Mac column the sections pair up, charts beside
             // the breakdown they explain; one column stacks each pair's
@@ -304,7 +199,7 @@ struct TerminalIncomeExpenseReport: View {
                 monthlyChart
                 netTrendChart
             } trailing: {
-                expenseComposition
+                categorySection
                 payeesSection
                 fundingSection
             }
@@ -313,14 +208,9 @@ struct TerminalIncomeExpenseReport: View {
             // destination asset account, so that table is omitted rather than
             // approximated.
             LedgerWideColumns(spacing: 8) {
-                anomaliesSection
+                largestSection
             } trailing: {
-                categoryToggleSection
-            }
-            LedgerWideColumns(spacing: 8) {
                 eventsSection
-            } trailing: {
-                accountDetailSection
             }
         }
         .padding(.horizontal, horizontalSizeClass == .regular ? 0 : -20)
@@ -428,7 +318,7 @@ struct TerminalIncomeExpenseReport: View {
                 }
             }
         }
-        // Beside 支出构成 its rule starts the row as that section's does.
+        // Beside 收支分类 its rule starts the row as that section's does.
         .overlay(alignment: .top) { if wide { BalancedPalette.rule.frame(height: 0.5) } }
     }
 
@@ -488,29 +378,49 @@ struct TerminalIncomeExpenseReport: View {
 
     // MARK: Tables (`.tbl`)
 
-    private var expenseComposition: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Text("支出构成").balancedFont(size: LedgerType.body, weight: .medium).tracking(-0.12).foregroundStyle(BalancedPalette.ink)
-                Spacer(minLength: 0)
-                HStack(spacing: 4) {
-                    Text(session.amountsVisible ? MoneyText.format(minorUnits: statement.totalExpense, currency: currency, showsCurrency: false) : "••••••")
-                        .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                    Text(currency).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-            }.padding(EdgeInsets(top: 26, leading: 20, bottom: 10, trailing: 20))
-            if statement.expenseAnalytics.isEmpty {
-                empty(String(localized: "所选区间暂无支出"))
+    /// 收支分类: the largest categories of one side with their shares, and
+    /// 展开全部账户 for that side's whole account tree.
+    private var categorySection: some View {
+        let nodes = incomeCategories ? statement.income : statement.expense
+        let total = incomeCategories ? statement.totalIncome : statement.totalExpense
+        let rows = categoryRows
+        return VStack(alignment: .leading, spacing: 0) {
+            balancedSechead(String(localized: "收支分类"), aside: currency)
+            HStack(spacing: 22) {
+                categoryTab(String(localized: "支出"), income: false)
+                categoryTab(String(localized: "收入"), income: true)
+            }.padding(.horizontal, 20).overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
+            if rows.isEmpty && nodes.isEmpty {
+                empty(incomeCategories ? String(localized: "所选区间暂无收入") : String(localized: "所选区间暂无支出"))
             } else {
-                BalancedAnalysisTable(rows: statement.expenseAnalytics.prefix(5).map { item in
-                    .init(id: item.id, label: item.label, detail: String(localized: "\(item.txCount) 笔"), minorUnits: item.amount,
-                        share: item.share ?? share(item.amount, total: statement.totalExpense),
-                        action: { session.navigateToTransactions(kind: .expense, account: item.account) })
-                }, currency: currency, total: (String(localized: "合计"), statement.totalExpense))
+                if showsAllAccounts {
+                    accountNodes(nodes, kind: incomeCategories ? .income : .expense)
+                } else {
+                    BalancedAnalysisTable(rows: rows, currency: currency, total: (String(localized: "合计"), total))
+                }
+                if showsAllAccounts || flatten(nodes).count > rows.count {
+                    Button(showsAllAccounts ? "收起" : "展开全部账户") { showsAllAccounts.toggle() }
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink).frame(minHeight: 44)
+                        .padding(.horizontal, 20)
+                        .accessibilityIdentifier("analysis-category-expand")
+                }
             }
-            Text("占比按所选区间重算，不引用历史缓存。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .padding(EdgeInsets(top: 12, leading: 20, bottom: 20, trailing: 20))
         }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
+    }
+
+    private var categoryRows: [BalancedAnalysisTable.Row] {
+        if incomeCategories {
+            return statement.income.sorted { $0.amount > $1.amount }.prefix(5).map { node in
+                .init(id: node.id, label: node.label, detail: String(localized: "\(node.txCount) 笔"), minorUnits: node.amount,
+                    share: share(node.amount, total: statement.totalIncome),
+                    action: { session.navigateToTransactions(kind: .income, account: node.account) })
+            }
+        }
+        return statement.expenseAnalytics.prefix(5).map { item in
+            .init(id: item.id, label: item.label, detail: String(localized: "\(item.txCount) 笔"), minorUnits: item.amount,
+                share: item.share ?? share(item.amount, total: statement.totalExpense),
+                action: { session.navigateToTransactions(kind: .expense, account: item.account) })
+        }
     }
 
     private var payeesSection: some View {
@@ -541,38 +451,6 @@ struct TerminalIncomeExpenseReport: View {
         }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
-    /// 收入分类 isn't part of the b05/b06 mock, but the existing feature (a
-    /// toggle onto the income breakdown) stays — reskinned onto the same
-    /// `.sechead` / `.tbl` idiom rather than dropped.
-    private var categoryToggleSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(incomeCategories ? String(localized: "收入分类") : String(localized: "支出分类明细"), aside: String(localized: "按分类"))
-            HStack(spacing: 22) {
-                categoryTab(String(localized: "支出"), income: false)
-                categoryTab(String(localized: "收入"), income: true)
-            }.padding(.horizontal, 20).overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-            if incomeCategories {
-                if statement.income.isEmpty {
-                    empty(String(localized: "暂无收入分类"))
-                } else {
-                    BalancedAnalysisTable(rows: statement.income.map { node in
-                        .init(id: node.id, label: node.label, detail: String(localized: "\(node.txCount) 笔"), minorUnits: node.amount,
-                            share: share(node.amount, total: statement.totalIncome),
-                            action: { session.navigateToTransactions(kind: .income, account: node.account) })
-                    }, currency: currency)
-                }
-            } else if statement.expenseAnalytics.isEmpty {
-                empty(String(localized: "暂无支出分类"))
-            } else {
-                BalancedAnalysisTable(rows: statement.expenseAnalytics.map { item in
-                    .init(id: item.id, label: item.label, detail: String(localized: "\(item.txCount) 笔") + categoryChange(item.changeRatio), minorUnits: item.amount,
-                        share: share(item.amount, total: statement.totalExpense),
-                        action: { session.navigateToTransactions(kind: .expense, account: item.account) })
-                }, currency: currency)
-            }
-        }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
-    }
-
     private var eventsSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             balancedSechead(String(localized: "事件与项目"), aside: String(localized: "独立核算"))
@@ -597,22 +475,16 @@ struct TerminalIncomeExpenseReport: View {
         }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
-    private var accountDetailSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(String(localized: "账户明细"), aside: currency)
-            accountNodes(statement.income, kind: .income)
-            accountNodes(statement.expense, kind: .expense)
-        }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
-    }
-
-    private var anomaliesSection: some View {
-        let anomalies = data.dashboard.anomalies
+    /// The range's largest expenses: what the dashboard calls anomalies is its
+    /// expense postings by amount.
+    private var largestSection: some View {
+        let largest = data.dashboard.anomalies
         return VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(String(localized: "异常与提示"), aside: String(localized: "\(anomalies.count) 条"))
-            if anomalies.isEmpty {
-                empty(String(localized: "区间内未发现异常交易"))
+            balancedSechead(String(localized: "最大几笔"), aside: String(localized: "按金额"))
+            if largest.isEmpty {
+                empty(String(localized: "所选区间暂无支出"))
             } else {
-                ForEach(anomalies.prefix(6)) { item in
+                ForEach(largest.prefix(6)) { item in
                     Button { session.navigateToTransactions(account: item.account) } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.payee.isEmpty ? item.narration : item.payee)
@@ -626,8 +498,6 @@ struct TerminalIncomeExpenseReport: View {
                         .contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
-                Text("未记录的消费不会被推算，只提示差异。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .padding(EdgeInsets(top: 12, leading: 20, bottom: 24, trailing: 20))
             }
         }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
     }
@@ -637,10 +507,6 @@ struct TerminalIncomeExpenseReport: View {
     private func share(_ amount: Int, total: Int) -> Double? {
         guard total > 0 else { return nil }
         return Double(amount) / Double(total)
-    }
-    private func categoryChange(_ ratio: Double?) -> String {
-        guard session.amountsVisible, let ratio, ratio.isFinite else { return "" }
-        return String(localized: " · 较上期 ") + ratio.formatted(.percent.precision(.fractionLength(1)).sign(strategy: .always()))
     }
     private func categoryTab(_ label: String, income: Bool) -> some View {
         Button { incomeCategories = income } label: {

@@ -3,36 +3,17 @@ import Foundation
 import UIKit
 @preconcurrency import UserNotifications
 
-/// What a contributing feature builds its reminders from.
-struct LedgerReminderContext {
-    let now: Date
-    let calendar: Calendar
-    let settings: LedgerReminderSettings
-    let session: LedgerSession
-}
-
-/// Schedules the local reminders: 记账提醒, 导入账单提醒 and whatever other
-/// features contribute (周报 / 月报). Only for a local ledger, only with local
-/// notifications, nothing over the network.
+/// Schedules the local reminders: 记账提醒 and 导入账单提醒. Only for a
+/// local ledger, only with local notifications, nothing over the network.
 ///
 /// `reschedule()` rebuilds the whole pending set from the settings
 /// (`LedgerReminderPlanner`); it is idempotent and runs when the settings
 /// change, when the app comes to the front, and when the presented ledger
 /// revision moves (a write, an import, a sync). Taps arrive through
 /// `LedgerNotificationDelegate` and open `ledger://` links.
-///
-/// Other features register a provider once, e.g. at launch:
-///
-///     LedgerLocalReminders.shared.register(source: "reports") { context in
-///         LedgerReminderContribution(occurrences: [...], importReminderDates: [...])
-///     }
-///
-/// and call `reschedule()` when their own settings change.
 @MainActor
 final class LedgerLocalReminders: ObservableObject {
     static let shared = LedgerLocalReminders()
-
-    typealias Provider = @MainActor (LedgerReminderContext) async -> LedgerReminderContribution
 
     enum Permission: Equatable, Sendable {
         case notDetermined
@@ -54,8 +35,6 @@ final class LedgerLocalReminders: ObservableObject {
     }
 
     private var pendingURL: URL?
-    private var providers: [String: Provider] = [:]
-    private var extraCategories: [String: UNNotificationCategory] = [:]
     private weak var session: LedgerSession?
     private var running: Task<Void, Never>?
     private var rerun = false
@@ -74,38 +53,15 @@ final class LedgerLocalReminders: ObservableObject {
         reschedule()
     }
 
-    /// Adds a feature's reminders to every reschedule. Registering the same
-    /// source again replaces its provider.
-    func register(source: String, provider: @escaping Provider) {
-        providers[source] = provider
-        reschedule()
-    }
-
-    func unregister(source: String) {
-        guard providers.removeValue(forKey: source) != nil else { return }
-        reschedule()
-    }
-
-    /// A notification category with buttons of a contributing feature. Its
-    /// identifier must start with `LedgerReminderNotification.identifierPrefix`
-    /// so taps are routed here; action buttons open the notification's link.
-    func register(category: UNNotificationCategory) {
-        extraCategories[category.identifier] = category
-        UNUserNotificationCenter.current().setNotificationCategories(categories)
-    }
-
     var categories: Set<UNNotificationCategory> {
         typealias N = LedgerReminderNotification
         let record = UNNotificationAction(identifier: N.recordAction, title: String(localized: "记一笔"), options: [.foreground])
         let agent = UNNotificationAction(identifier: N.agentAction, title: String(localized: "问 Pilot"), options: [.foreground])
         let imports = UNNotificationAction(identifier: N.importAction, title: String(localized: "导入账单"), options: [.foreground])
-        var all: Set<UNNotificationCategory> = [
+        return [
             UNNotificationCategory(identifier: N.bookkeepingCategory, actions: [record, agent], intentIdentifiers: [], options: []),
             UNNotificationCategory(identifier: N.importCategory, actions: [imports], intentIdentifiers: [], options: []),
-            UNNotificationCategory(identifier: N.plainCategory, actions: [], intentIdentifiers: [], options: []),
         ]
-        all.formUnion(extraCategories.values)
-        return all
     }
 
     /// A tap on a reminder or one of its buttons.
@@ -202,16 +158,10 @@ final class LedgerLocalReminders: ObservableObject {
                 recordedToday = defaults.string(forKey: Self.lastRecordedDayKey) == today
             }
         }
-        let context = LedgerReminderContext(now: now, calendar: calendar, settings: current, session: session)
-        var contributions: [LedgerReminderContribution] = []
-        for source in providers.keys.sorted() {
-            guard let provider = providers[source] else { continue }
-            contributions.append(await provider(context))
-        }
         // The ledger may have changed under the reads above.
         guard self.session === session, session.location == location else { return }
         let plan = LedgerReminderPlanner.plan(settings: current, now: now, calendar: calendar,
-            recordedToday: recordedToday, contributions: contributions)
+            recordedToday: recordedToday)
         submit(plan, replacing: ours, calendar: calendar)
         if recordedToday { clearDeliveredBookkeeping() }
     }

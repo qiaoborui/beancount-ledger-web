@@ -9,7 +9,6 @@ struct SettingsView: View {
     @State private var launchPage = LedgerLaunchPage.stored()
     @State private var overviewSectionsPresented = false
     /// Re-read on appear: the report settings screen saves to UserDefaults.
-    @State private var reportSettings = LedgerReportSettings.load()
     @State private var editingCurrentLedger = false
     @State private var confirmingDeleteCurrent = false
     @State private var showingLockIntervalPicker = false
@@ -146,13 +145,7 @@ struct SettingsView: View {
                         LedgerRemindersSettingsView()
                     }
                     .accessibilityIdentifier("settings-import-reminder")
-                    if session.isLocal {
-                        SettingsNavRow(icon: "doc.text.below.ecg", title: String(localized: "周报 / 月报"), value: reportSettings.summary) {
-                            LedgerReportSettingsView(showsDone: false)
-                        }
-                        .accessibilityIdentifier("settings-reports")
-                    }
-                    if reminders.permission == .denied, reminders.settings.anyEnabled || (session.isLocal && reportSettings.anyEnabled) {
+                    if reminders.permission == .denied, reminders.settings.anyEnabled {
                         Text("通知已关闭，去系统设置打开")
                             .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
                             .listRowBackground(BalancedPalette.page)
@@ -281,7 +274,6 @@ struct SettingsView: View {
         // of a Mac settings window, rather than rows stretched to the edges.
         .ledgerNavigation(String(localized: "设置"), isRoot: isRoot,
                           readableWidth: LedgerWideLayout.settingsContentWidth)
-        .onAppear { reportSettings = LedgerReportSettings.load() }
         .sheet(isPresented: $overviewSectionsPresented) {
             OverviewSectionConfigurationView(initialEntries: session.overviewEntries) { entries in
                 session.setOverviewEntries(entries)

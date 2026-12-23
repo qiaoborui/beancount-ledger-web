@@ -52,7 +52,7 @@ final class LedgerGlassTabsTests: XCTestCase {
         let bar = model(Self.five)
         let global: [LedgerTabMenuItem] = [.link(.record), .link(.search)]
         XCTAssertEqual(bar.menu(.agent), [[.newConversation], global])
-        XCTAssertEqual(bar.menu(.overview), [[.report], global])
+        XCTAssertEqual(bar.menu(.overview), [global])
         XCTAssertEqual(bar.menu(.transactions), [[.link(.imports)], global])
         XCTAssertEqual(bar.menu(.accounts), [global])
     }

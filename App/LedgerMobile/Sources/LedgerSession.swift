@@ -3904,8 +3904,6 @@ final class LedgerSession: ObservableObject {
     /// An entry form a widget or home screen quick action asked for, shown
     /// over whichever page is open once the ledger is ready.
     @Published var quickEntry: LedgerQuickEntryRequest?
-    /// 周报 / 月报 a notification or link asked for, shown over the current tab.
-    @Published var reportRequest: LedgerReportRequest?
     func takePendingAgentQuestion() -> String? {
         defer { pendingAgentQuestion = nil }
         return pendingAgentQuestion?.text
@@ -3965,12 +3963,12 @@ final class LedgerSession: ObservableObject {
             noteDeferredRoute(request)
             return
         }
-        // Another sheet or cover (a widget day, a quick entry, a report) in
+        // Another sheet or cover (a widget day, a quick entry) in
         // front of the shell makes a second presentation fail; wait for it to
         // close, then this runs again.
         if request.route.opensAgent, !agentPresented {
             guard !agentSheetOnScreen,
-                  reportRequest == nil, quickEntry == nil,
+                  quickEntry == nil,
                   pendingWidgetExpenseDay == nil else {
                 noteDeferredRoute(request)
                 return
@@ -4014,13 +4012,6 @@ final class LedgerSession: ObservableObject {
             LedgerCrashLog.shared.record("外部路由：打开 Pilot")
             pendingAgentQuestion = LedgerAgentPendingQuestion(text: question)
             agentPresented = true
-        case let .report(target):
-            // Reports read the on-device ledger only.
-            if isLocal {
-                reportRequest = LedgerReportRequest(target: target)
-            } else {
-                errorMessage = String(localized: "周报 / 月报仅支持本机账本")
-            }
         case .record:
             // The entry form writes through the local repository only.
             if isLocal {
@@ -4088,12 +4079,6 @@ final class LedgerSession: ObservableObject {
         }
         revealsBackgroundAgent = false
         agentPresented = false
-        // 周报 / 月报 is a sheet over the current tab, so the tab stays.
-        if let route, route.opensReport {
-            pendingWidgetExpenseDay = nil
-            pendingExternalRoute = LedgerExternalRouteRequest(route: route)
-            return
-        }
         if url.host?.lowercased() == "transactions",
            let day = LedgerWidgetLink.expenseDay(from: url) {
             pendingExternalRoute = nil
@@ -4159,7 +4144,6 @@ final class LedgerSession: ObservableObject {
         case .transactions: return "transactions"
         case .search: return "search"
         case .agent: return "agent"
-        case .report: return "report"
         case .record: return "record"
         }
     }
@@ -4167,7 +4151,7 @@ final class LedgerSession: ObservableObject {
     private func noteDeferredRoute(_ request: LedgerExternalRouteRequest) {
         guard deferredRouteNote != request.id else { return }
         deferredRouteNote = request.id
-        LedgerCrashLog.shared.record("route deferred \(crashRouteLabel(request.route)) active=\(applicationActive) agent=\(agentPresented) sheet=\(agentSheetOnScreen) other=\(reportRequest != nil || quickEntry != nil || pendingWidgetExpenseDay != nil)")
+        LedgerCrashLog.shared.record("route deferred \(crashRouteLabel(request.route)) active=\(applicationActive) agent=\(agentPresented) sheet=\(agentSheetOnScreen) other=\(quickEntry != nil || pendingWidgetExpenseDay != nil)")
     }
 
     func navigateToTransactions(
