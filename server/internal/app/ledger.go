@@ -90,6 +90,12 @@ type AccountStatus struct {
 	LastEntryType   *string `json:"lastEntryType"`
 	AssertionAmount *int    `json:"assertionAmount"`
 	ComputedBalance *int    `json:"computedBalance"`
+	// The assertion the two amounts above belong to; absent when the account was
+	// never asserted. TransactionsSince counts the transactions dated on or
+	// after the latest assertion, which it does not cover (all, with none).
+	AssertionDate     *string `json:"assertionDate,omitempty"`
+	AssertionCurrency *string `json:"assertionCurrency,omitempty"`
+	TransactionsSince *int    `json:"transactionsSince,omitempty"`
 }
 
 type Summary struct {
@@ -1437,74 +1443,6 @@ func accountDetailFromSequenceInCurrency(account, currency string, sortedTxns it
 		}
 	}
 
-	return out
-}
-
-func AccountStatusIndicators(txns []Transaction, assertions []BalanceAssertion, accounts []Account) []AccountStatus {
-	staleCutoff := time.Now().AddDate(0, 0, -60).Format("2006-01-02")
-	var out []AccountStatus
-	for _, acct := range accounts {
-		if !acct.Active || !(strings.HasPrefix(acct.Account, "Assets:") || strings.HasPrefix(acct.Account, "Liabilities:")) {
-			continue
-		}
-		account := acct.Account
-		var lastAssertion *BalanceAssertion
-		for i := range assertions {
-			if assertions[i].Account == account && (lastAssertion == nil || assertions[i].Date > lastAssertion.Date) {
-				lastAssertion = &assertions[i]
-			}
-		}
-		var lastTxnDate *string
-		for _, txn := range txns {
-			for _, posting := range txn.Postings {
-				if posting.Account == account && (lastTxnDate == nil || txn.Date > *lastTxnDate) {
-					date := txn.Date
-					lastTxnDate = &date
-				}
-			}
-		}
-		var lastDate *string
-		var lastType *string
-		if lastAssertion != nil && lastTxnDate != nil {
-			if lastAssertion.Date >= *lastTxnDate {
-				date, typ := lastAssertion.Date, "balance"
-				lastDate, lastType = &date, &typ
-			} else {
-				typ := "transaction"
-				lastDate, lastType = lastTxnDate, &typ
-			}
-		} else if lastAssertion != nil {
-			date, typ := lastAssertion.Date, "balance"
-			lastDate, lastType = &date, &typ
-		} else if lastTxnDate != nil {
-			typ := "transaction"
-			lastDate, lastType = lastTxnDate, &typ
-		}
-		if lastDate == nil {
-			out = append(out, AccountStatus{Account: account, Status: "grey"})
-			continue
-		}
-		if *lastDate < staleCutoff {
-			var assertionAmount *int
-			if lastAssertion != nil {
-				amount := lastAssertion.Amount
-				assertionAmount = &amount
-			}
-			out = append(out, AccountStatus{Account: account, Status: "grey", LastEntryDate: lastDate, LastEntryType: lastType, AssertionAmount: assertionAmount})
-			continue
-		}
-		if lastType != nil && *lastType == "balance" && lastAssertion != nil {
-			computed := balanceBefore(account, acct.Currency, txns, lastAssertion.Date)
-			assertion := lastAssertion.Amount
-			status := "red"
-			if computed == assertion {
-				status = "green"
-			}
-			out = append(out, AccountStatus{Account: account, Status: status, LastEntryDate: lastDate, LastEntryType: lastType, AssertionAmount: &assertion, ComputedBalance: &computed})
-			continue
-		}
-		out = append(out, AccountStatus{Account: account, Status: "yellow", LastEntryDate: lastDate, LastEntryType: lastType})
-	}
 	return out
 }
 

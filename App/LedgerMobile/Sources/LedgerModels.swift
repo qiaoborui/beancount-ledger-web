@@ -742,10 +742,40 @@ struct LedgerAccountStatus: Codable, Equatable, Identifiable, Sendable {
     let lastEntryType: String?
     let assertionAmount: Int?
     let computedBalance: Int?
+    /// Of the assertion above. Absent when never asserted, or from an older server.
+    var assertionDate: String? = nil
+    var assertionCurrency: String? = nil
+    /// Transactions the latest assertion does not cover (all of them when never
+    /// asserted). Absent from an older server.
+    var transactionsSince: Int? = nil
 
     var isReconciled: Bool { status == "green" }
     var hasIssue: Bool { status == "red" }
     var needsReconciliation: Bool { status == "yellow" }
+}
+
+/// What an account's latest assertion says about its balance.
+enum LedgerAssertionStanding: Equatable {
+    /// The assertion does not match the book; book minus asserted, when known.
+    case failed(difference: Int?, currency: String?)
+    case balanced(date: String?)
+    /// Transactions the latest assertion does not cover, when the server counts them.
+    case unverified(count: Int?)
+    case neverAsserted
+}
+
+extension LedgerAccountStatus {
+    var standing: LedgerAssertionStanding {
+        if hasIssue {
+            let difference = assertionAmount.flatMap { asserted in computedBalance.map { $0 - asserted } }
+            return .failed(difference: difference, currency: assertionCurrency)
+        }
+        if isReconciled { return .balanced(date: assertionDate) }
+        // Only a server that counts transactions tells "never asserted" from
+        // "asserted a while ago".
+        if assertionDate == nil, transactionsSince != nil { return .neverAsserted }
+        return .unverified(count: transactionsSince)
+    }
 }
 
 struct LedgerReconciliationRow: Codable, Equatable, Identifiable, Sendable {
@@ -1372,6 +1402,35 @@ struct LedgerAccountDetail: Decodable, Equatable, Sendable {
     var openingBalance: Int? = nil
     var closingBalance: Int? = nil
     var periodChange: Int? = nil
+    /// Absent from an older server, and for a parent account asserted over its children.
+    var assertions: LedgerAccountAssertions? = nil
+}
+
+/// A balance assertion with the book balance before its day.
+struct LedgerCheckedAssertion: Decodable, Equatable, Sendable {
+    let date: String
+    let amount: Int
+    let computedBalance: Int
+
+    var holds: Bool { amount == computedBalance }
+    /// Book minus asserted.
+    var difference: Int { computedBalance - amount }
+}
+
+/// The period's closing balance split at its latest assertion:
+/// `latest.computedBalance + changeSince` is the closing balance.
+struct LedgerAccountAssertions: Decodable, Equatable, Sendable {
+    /// Newest first, within the period or on the day after it.
+    let rows: [LedgerCheckedAssertion]
+    /// The newest up to the period's end, possibly from before the period.
+    let latest: LedgerCheckedAssertion?
+    let transactionsSince: Int
+    let changeSince: Int
+    /// A later assertion that holds, and so vouches for the whole period.
+    var coveredBy: LedgerCheckedAssertion? = nil
+
+    /// Nothing in the period is left to verify.
+    var isSettled: Bool { coveredBy != nil || (latest?.holds == true && transactionsSince == 0) }
 }
 
 struct LedgerAccountDetailRow: Decodable, Equatable, Identifiable, Sendable {
@@ -1394,11 +1453,40 @@ struct LedgerAccountDetailRow: Decodable, Equatable, Identifiable, Sendable {
     }
 }
 
+enum LedgerAccountHistoryEntry: Equatable, Sendable {
+    case day(date: String, rows: [LedgerAccountDetailRow])
+    case assertion(LedgerCheckedAssertion)
+}
+
 struct LedgerAccountBalanceTrendPoint: Equatable, Identifiable, Sendable {
     let date: String
     let balance: Int
 
     var id: String { "\(date):\(balance)" }
+}
+
+/// Which part of a balance line an assertion vouches for.
+struct LedgerAssertedTrend: Equatable {
+    /// The last point the assertion covers; later ones are not verified. Nil
+    /// when the whole line reads the same.
+    let lastVerifiedIndex: Int?
+    /// The assertion, when it falls within the line.
+    let markerDate: String?
+
+    init(points: [LedgerAccountBalanceTrendPoint], assertions: LedgerAccountAssertions?) {
+        guard let assertions, assertions.coveredBy == nil, let latest = assertions.latest, let first = points.first,
+              // After a failed one, only an earlier one that held says anything.
+              let held = latest.holds ? latest : assertions.rows.first(where: \.holds) else {
+            lastVerifiedIndex = nil
+            markerDate = nil
+            return
+        }
+        // An assertion holds at the start of its day.
+        let covered = points.lastIndex { $0.date < held.date }
+        let open = latest.holds ? assertions.transactionsSince > 0 : true
+        lastVerifiedIndex = open ? (covered ?? 0) : nil
+        markerDate = held.date > first.date && covered != nil ? held.date : nil
+    }
 }
 
 extension LedgerAccountDetail {
@@ -1436,6 +1524,28 @@ extension LedgerAccountDetail {
             closingBalance: closing,
             periodChange: closing - opening
         )
+    }
+
+    /// The days of the account's history, newest first, with each assertion
+    /// placed below the transactions it does not cover. With `complete` false
+    /// (more pages to load), assertions older than every loaded row wait.
+    static func history(rows: [LedgerAccountDetailRow], assertions: [LedgerCheckedAssertion],
+                        complete: Bool) -> [LedgerAccountHistoryEntry] {
+        var entries: [LedgerAccountHistoryEntry] = []
+        var pending = assertions[...]
+        for row in rows {
+            while let assertion = pending.first, row.date < assertion.date {
+                entries.append(.assertion(assertion))
+                pending.removeFirst()
+            }
+            if case .day(let date, let dayRows)? = entries.last, date == row.date {
+                entries[entries.count - 1] = .day(date: date, rows: dayRows + [row])
+            } else {
+                entries.append(.day(date: row.date, rows: [row]))
+            }
+        }
+        if complete { entries.append(contentsOf: pending.map(LedgerAccountHistoryEntry.assertion)) }
+        return entries
     }
 
     var balanceTrend: [LedgerAccountBalanceTrendPoint] {

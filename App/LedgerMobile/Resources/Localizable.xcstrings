@@ -276,6 +276,16 @@
         }
       }
     },
+    "，差额在这之前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "; the gap is earlier"
+          }
+        }
+      }
+    },
     "、" : {
       "localizations" : {
         "en" : {
@@ -557,6 +567,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "(default)"
+          }
+        }
+      }
+    },
+    "「%@」已经打开，可以用了。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is open and ready to use."
+          }
+        }
+      }
+    },
+    "「%@」建好了，用 %@ 记账。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is ready, in %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "「%1$@」建好了，用 %2$@ 记账。"
           }
         }
       }
@@ -1073,6 +1109,16 @@
         }
       }
     },
+    "%@ 余额断言" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance assertion %@"
+          }
+        }
+      }
+    },
     "%@ 余额断言已成功记录！" : {
       "localizations" : {
         "en" : {
@@ -1135,16 +1181,16 @@
     },
     "%@ 到期 · 另有 %lld 期" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ 到期 · 另有 %2$lld 期"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Due %1$@ · %2$lld more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ 到期 · 另有 %2$lld 期"
           }
         }
       }
@@ -1265,6 +1311,16 @@
         }
       }
     },
+    "%@ 核平" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balanced %@"
+          }
+        }
+      }
+    },
     "%@ 欠 %@ %@" : {
       "localizations" : {
         "en" : {
@@ -1297,6 +1353,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ cash"
+          }
+        }
+      }
+    },
+    "%@ 的断言已核平本期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verified by the %@ assertion"
           }
         }
       }
@@ -2342,6 +2408,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld to do"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld 笔未核" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unverified"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unverified"
                 }
               }
             }
@@ -4324,6 +4412,26 @@
         }
       }
     },
+    "与断言不符" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doesn't match assertion"
+          }
+        }
+      }
+    },
+    "与断言差 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off by %@"
+          }
+        }
+      }
+    },
     "与日均持平" : {
       "localizations" : {
         "en" : {
@@ -5680,6 +5788,26 @@
         }
       }
     },
+    "从未断言" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never asserted"
+          }
+        }
+      }
+    },
+    "从未断言，还不能确认这个余额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never asserted, so this balance is unconfirmed"
+          }
+        }
+      }
+    },
     "从相册选截图或照片" : {
       "localizations" : {
         "en" : {
@@ -5796,6 +5924,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The token is kept in the keychain, never in the conversation"
+          }
+        }
+      }
+    },
+    "以上 %lld 笔未核，以下已核平" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld above unverified, all below balanced"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld above unverified, all below balanced"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "以下已核平" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All below balanced"
           }
         }
       }
@@ -6352,22 +6512,22 @@
         }
       }
     },
-    "例如：把外卖和堂食合并成「吃饭」" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For example: merge Takeaway and Dining into Eating out"
-          }
-        }
-      }
-    },
     "例如：房租" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "e.g. Rent"
+          }
+        }
+      }
+    },
+    "例如：把外卖和堂食合并成「吃饭」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For example: merge Takeaway and Dining into Eating out"
           }
         }
       }
@@ -10261,6 +10421,16 @@
         }
       }
     },
+    "发来支付宝、微信或银行账单，补上账本里缺的流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send an Alipay, WeChat or bank statement and I’ll add what the ledger is missing"
+          }
+        }
+      }
+    },
     "发给模型的内容" : {
       "localizations" : {
         "en" : {
@@ -11626,6 +11796,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tell it from the other one"
+          }
+        }
+      }
+    },
+    "和账单逐笔核对，或给账户加一条余额断言" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check entries against a statement, or add a balance assertion to an account"
           }
         }
       }
@@ -13915,6 +14095,16 @@
         }
       }
     },
+    "展开全部账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show all accounts"
+          }
+        }
+      }
+    },
     "展开思考" : {
       "localizations" : {
         "en" : {
@@ -15335,16 +15525,16 @@
     },
     "帮我修改分类「%@」（%@）：%@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "帮我修改分类「%1$@」（%2$@）：%3$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Help me change the category “%1$@” (%2$@): %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "帮我修改分类「%1$@」（%2$@）：%3$@"
           }
         }
       }
@@ -15385,6 +15575,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check the attachment against my ledger and list what doesn't match"
+          }
+        }
+      }
+    },
+    "帮我看看有哪些账户，要不要调整" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show me my accounts and suggest changes"
+          }
+        }
+      }
+    },
+    "帮我给一个账户对账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me reconcile an account"
+          }
+        }
+      }
+    },
+    "帮我记一笔账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me record an entry"
           }
         }
       }
@@ -17056,6 +17276,16 @@
         }
       }
     },
+    "所选区间暂无收入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No income in this range"
+          }
+        }
+      }
+    },
     "所选期间" : {
       "localizations" : {
         "en" : {
@@ -18195,6 +18425,16 @@
         }
       }
     },
+    "按时间、分类、商户统计收支，画成图表" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total income and spending by time, category or payee, with charts"
+          }
+        }
+      }
+    },
     "按月汇总 · 转账不计收支" : {
       "localizations" : {
         "en" : {
@@ -18732,6 +18972,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alipay Balance"
+          }
+        }
+      }
+    },
+    "支付宝、微信、银行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alipay, WeChat, banks"
           }
         }
       }
@@ -19547,6 +19797,16 @@
         }
       }
     },
+    "数据分析" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysis"
+          }
+        }
+      }
+    },
     "数据授权" : {
       "localizations" : {
         "en" : {
@@ -19935,6 +20195,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New conversation"
+          }
+        }
+      }
+    },
+    "新建、改名、停用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add, rename, close"
+          }
+        }
+      }
+    },
+    "新建、改名、停用或删除账户，查余额和明细" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add, rename, close or delete accounts; check balances and entries"
           }
         }
       }
@@ -20451,22 +20731,22 @@
         }
       }
     },
-    "无法预览附件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can't preview attachment"
-          }
-        }
-      }
-    },
     "无法锁定本地同步目录" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Can't lock the local sync folder"
+          }
+        }
+      }
+    },
+    "无法预览附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't preview attachment"
           }
         }
       }
@@ -23859,6 +24139,16 @@
         }
       }
     },
+    "核对当前余额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check current balance"
+          }
+        }
+      }
+    },
     "核对期初" : {
       "localizations" : {
         "en" : {
@@ -25228,6 +25518,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This accepts transaction snippets. For a full ledger with accounts, includes, or options, use “Import local ledger”."
+          }
+        }
+      }
+    },
+    "此后 %lld 笔未核" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unverified since"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unverified since"
+                }
+              }
+            }
           }
         }
       }
@@ -27275,6 +27587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The same transactions were already imported. Check the existing records."
+          }
+        }
+      }
+    },
+    "看收支分析" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open income & expense"
           }
         }
       }
@@ -29473,6 +29795,16 @@
         }
       }
     },
+    "虚线部分尚未核对" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dashed part is unverified"
+          }
+        }
+      }
+    },
     "蚂蚁花呗" : {
       "localizations" : {
         "en" : {
@@ -29579,6 +29911,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add payee"
+          }
+        }
+      }
+    },
+    "补记漏记、改分类、删重复，每次写入都可以撤销" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill in missing entries, recategorize, remove duplicates; every write can be undone"
           }
         }
       }
@@ -30049,6 +30391,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Receipt"
+          }
+        }
+      }
+    },
+    "记账和改账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording and editing"
           }
         }
       }
@@ -30541,6 +30893,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Say it, and it’s recorded"
+          }
+        }
+      }
+    },
+    "说一句就记好，能撤销" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just say it; undo anytime"
           }
         }
       }
@@ -31187,6 +31549,16 @@
         }
       }
     },
+    "调整首页分区和底部标签，设置记账提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrange Home sections and tabs, and set bookkeeping reminders"
+          }
+        }
+      }
+    },
     "调用了 %lld 次工具，改了草稿 %lld 处" : {
       "localizations" : {
         "en" : {
@@ -31476,16 +31848,6 @@
         }
       }
     },
-    "账户持仓" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Holdings by account"
-          }
-        }
-      }
-    },
     "账户" : {
       "localizations" : {
         "en" : {
@@ -31622,6 +31984,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reconcile accounts"
+          }
+        }
+      }
+    },
+    "账户持仓" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holdings by account"
           }
         }
       }
@@ -31793,6 +32165,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ledger unavailable"
+          }
+        }
+      }
+    },
+    "账本与断言的差额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger vs. assertion"
           }
         }
       }
@@ -32234,6 +32616,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A ledger file changed during the backup"
+          }
+        }
+      }
+    },
+    "账本是" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger had"
           }
         }
       }
@@ -33060,22 +33452,22 @@
         }
       }
     },
-    "轻点预览附件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to preview attachment"
-          }
-        }
-      }
-    },
     "轻点打开系统设置" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap to open Settings"
+          }
+        }
+      }
+    },
+    "轻点预览附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to preview attachment"
           }
         }
       }
@@ -33864,22 +34256,22 @@
         }
       }
     },
-    "这个文件不在本机，可能还没有同步过来。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This file isn't on this device yet. It may not have synced."
-          }
-        }
-      }
-    },
     "这个产物的数据没能读出来，试试让 Pilot 修一下。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't load this artifact's data. Ask Pilot to fix it."
+          }
+        }
+      }
+    },
+    "这个文件不在本机，可能还没有同步过来。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file isn't on this device yet. It may not have synced."
           }
         }
       }
@@ -34021,6 +34413,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This ledger is linked to a Beancount folder on disk. Unlink it in storage settings first"
+          }
+        }
+      }
+    },
+    "这些事都可以交给我，点一个开始，或者直接说。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I can take care of all of these. Tap one to start, or just tell me."
           }
         }
       }
@@ -34919,6 +35321,16 @@
         }
       }
     },
+    "逐笔核对，断言余额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Line by line, or assert a balance"
+          }
+        }
+      }
+    },
     "通知已关闭" : {
       "localizations" : {
         "en" : {
@@ -35592,6 +36004,16 @@
         }
       }
     },
+    "钱花在哪，画成图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See where money goes"
+          }
+        }
+      }
+    },
     "钱都放在哪" : {
       "localizations" : {
         "en" : {
@@ -35963,6 +36385,16 @@
         }
       }
     },
+    "页面布局" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layout"
+          }
+        }
+      }
+    },
     "页面还没载入完，或者内容太长。稍后再试。" : {
       "localizations" : {
         "en" : {
@@ -36110,6 +36542,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "First date"
+          }
+        }
+      }
+    },
+    "首页、标签和提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview, tabs, reminders"
           }
         }
       }
@@ -36312,252 +36754,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Default."
-          }
-        }
-      }
-    },
-    "新建、改名、停用或删除账户，查余额和明细" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add, rename, close or delete accounts; check balances and entries"
-          }
-        }
-      }
-    },
-    "记账和改账" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recording and editing"
-          }
-        }
-      }
-    },
-    "补记漏记、改分类、删重复，每次写入都可以撤销" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fill in missing entries, recategorize, remove duplicates; every write can be undone"
-          }
-        }
-      }
-    },
-    "发来支付宝、微信或银行账单，补上账本里缺的流水" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send an Alipay, WeChat or bank statement and I’ll add what the ledger is missing"
-          }
-        }
-      }
-    },
-    "和账单逐笔核对，或给账户加一条余额断言" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check entries against a statement, or add a balance assertion to an account"
-          }
-        }
-      }
-    },
-    "数据分析" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Analysis"
-          }
-        }
-      }
-    },
-    "按时间、分类、商户统计收支，画成图表" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Total income and spending by time, category or payee, with charts"
-          }
-        }
-      }
-    },
-    "页面布局" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Layout"
-          }
-        }
-      }
-    },
-    "「%@」已经打开，可以用了。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” is open and ready to use."
-          }
-        }
-      }
-    },
-    "「%@」建好了，用 %@ 记账。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” is ready, in %@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "「%1$@」建好了，用 %2$@ 记账。"
-          }
-        }
-      }
-    },
-    "说一句就记好，能撤销" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Just say it; undo anytime"
-          }
-        }
-      }
-    },
-    "支付宝、微信、银行" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alipay, WeChat, banks"
-          }
-        }
-      }
-    },
-    "新建、改名、停用" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add, rename, close"
-          }
-        }
-      }
-    },
-    "逐笔核对，断言余额" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Line by line, or assert a balance"
-          }
-        }
-      }
-    },
-    "钱花在哪，画成图" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See where money goes"
-          }
-        }
-      }
-    },
-    "首页、标签和提醒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Overview, tabs, reminders"
-          }
-        }
-      }
-    },
-    "帮我记一笔账" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Help me record an entry"
-          }
-        }
-      }
-    },
-    "帮我看看有哪些账户，要不要调整" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show me my accounts and suggest changes"
-          }
-        }
-      }
-    },
-    "帮我给一个账户对账" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Help me reconcile an account"
-          }
-        }
-      }
-    },
-    "这些事都可以交给我，点一个开始，或者直接说。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I can take care of all of these. Tap one to start, or just tell me."
-          }
-        }
-      }
-    },
-    "展开全部账户" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show all accounts"
-          }
-        }
-      }
-    },
-    "看收支分析" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open income & expense"
-          }
-        }
-      }
-    },
-    "所选区间暂无收入" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No income in this range"
-          }
-        }
-      }
-    },
-    "调整首页分区和底部标签，设置记账提醒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrange Home sections and tabs, and set bookkeeping reminders"
           }
         }
       }
