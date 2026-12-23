@@ -1,9 +1,11 @@
 import CoreGraphics
 
-/// The app's one type scale: five sizes.
+/// The app's one type scale: five sizes, and one for an
+/// amount being typed.
 /// Weights are regular, medium and semibold. Page text takes its size from
 /// here, never from a number of its own (SwiftLint's `type_scale` rule).
 ///
+/// - `entry` (semibold): the amount being typed on 记一笔, and nothing else.
 /// - `hero` (medium): the one figure a page is about.
 /// - `title` (semibold): a tab's own title, a greeting; medium for a figure.
 /// - `body`: semibold for a section's, card's or pushed page's title, medium
@@ -11,6 +13,7 @@ import CoreGraphics
 /// - `note` (regular, quiet): subtitles, dates, group labels, explanations.
 /// - `tiny` (regular): chart axes and badges only.
 enum LedgerType {
+    static let entry: CGFloat = 46
     static let hero: CGFloat = 28
     static let title: CGFloat = 18
     static let body: CGFloat = 14

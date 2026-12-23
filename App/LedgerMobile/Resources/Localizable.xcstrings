@@ -2276,6 +2276,22 @@
         }
       }
     },
+    "%@ · %lld 条分录" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld 条分录"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld postings"
+          }
+        }
+      }
+    },
     "%@ · %lld 次" : {
       "localizations" : {
         "en" : {
@@ -2823,6 +2839,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ cash"
+          }
+        }
+      }
+    },
+    "%@ 的内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Value of %@"
           }
         }
       }
@@ -4059,6 +4085,16 @@
     },
     "+" : {
       "shouldTranslate" : false
+    },
+    "＋ 成本或价格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ Cost or price"
+          }
+        }
+      }
     },
     "<%@> 没有正确关闭，写成了 %@" : {
       "localizations" : {
@@ -5602,6 +5638,16 @@
         }
       }
     },
+    "下一项" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        }
+      }
+    },
     "下个月" : {
       "localizations" : {
         "en" : {
@@ -5962,6 +6008,16 @@
         }
       }
     },
+    "两边不能是同一个账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The two sides must be different accounts"
+          }
+        }
+      }
+    },
     "个人养老金" : {
       "localizations" : {
         "en" : {
@@ -6268,6 +6324,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Books"
+          }
+        }
+      }
+    },
+    "买入持仓时的价格，之后按它计算盈亏。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you paid for the holding; gains and losses are worked out from it."
           }
         }
       }
@@ -7094,6 +7160,16 @@
         }
       }
     },
+    "从" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From"
+          }
+        }
+      }
+    },
     "从 %@ 的 %@ 到 %@ 的 %@" : {
       "localizations" : {
         "en" : {
@@ -7490,6 +7566,22 @@
         }
       }
     },
+    "价格 %@ %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "价格 %1$@ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price %1$@ %2$@"
+          }
+        }
+      }
+    },
     "任意文字" : {
       "localizations" : {
         "en" : {
@@ -7636,6 +7728,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checkups & wellness"
+          }
+        }
+      }
+    },
+    "余下" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rest"
           }
         }
       }
@@ -9716,6 +9818,16 @@
         }
       }
     },
+    "内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Value"
+          }
+        }
+      }
+    },
     "内容创作" : {
       "localizations" : {
         "en" : {
@@ -9932,6 +10044,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The built-in catalog updates with the app. Tap refresh at the top right to fetch the provider's current models with the saved key."
+          }
+        }
+      }
+    },
+    "再加一项" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add an item"
           }
         }
       }
@@ -10527,6 +10649,16 @@
         }
       }
     },
+    "减" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minus"
+          }
+        }
+      }
+    },
     "凭据已失效" : {
       "localizations" : {
         "en" : {
@@ -10724,6 +10856,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Postings:"
+          }
+        }
+      }
+    },
+    "分录与元数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postings and metadata"
           }
         }
       }
@@ -11157,6 +11299,16 @@
         }
       }
     },
+    "删除字段 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove field %@"
+          }
+        }
+      }
+    },
     "删除当前账本" : {
       "localizations" : {
         "en" : {
@@ -11213,6 +11365,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete posting %lld"
+          }
+        }
+      }
+    },
+    "删除第 %lld 项" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove item %lld"
           }
         }
       }
@@ -11303,6 +11465,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Interest paid"
+          }
+        }
+      }
+    },
+    "到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To"
           }
         }
       }
@@ -11473,6 +11645,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Features"
+          }
+        }
+      }
+    },
+    "加" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus"
           }
         }
       }
@@ -11653,6 +11835,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Each statement file can be up to 10 MB"
+          }
+        }
+      }
+    },
+    "单价" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per unit"
           }
         }
       }
@@ -12527,6 +12719,16 @@
         }
       }
     },
+    "各项加起来已经达到总额，最后一项没有余下的金额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The items already add up to the total, leaving nothing for the last one"
+          }
+        }
+      }
+    },
     "合并、移动、拆分，说一句就行" : {
       "localizations" : {
         "en" : {
@@ -12543,6 +12745,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Merge, move or split"
+          }
+        }
+      }
+    },
+    "合并为一项" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merge into one"
           }
         }
       }
@@ -13380,6 +13592,16 @@
         }
       }
     },
+    "商户、备注" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payee, note"
+          }
+        }
+      }
+    },
     "商户、备注或标签" : {
       "localizations" : {
         "en" : {
@@ -13406,6 +13628,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Payee"
+          }
+        }
+      }
+    },
+    "商户和备注，%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payee and note, %@"
           }
         }
       }
@@ -13466,6 +13698,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This month"
+          }
+        }
+      }
+    },
+    "回到键盘记账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to the keypad"
           }
         }
       }
@@ -13877,6 +14119,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter an HTTPS repository URL. The token is stored only in this device's Keychain. After saving, local and remote changes sync according to your auto-sync setting, so double-check the repository and branch."
+          }
+        }
+      }
+    },
+    "填写商户和备注" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a payee and note"
           }
         }
       }
@@ -14451,6 +14703,16 @@
         }
       }
     },
+    "字段名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field name"
+          }
+        }
+      }
+    },
     "存储与同步" : {
       "localizations" : {
         "en" : {
@@ -14961,6 +15223,16 @@
         }
       }
     },
+    "对调转出和转入账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swap the two accounts"
+          }
+        }
+      }
+    },
     "对账" : {
       "localizations" : {
         "en" : {
@@ -15404,6 +15676,16 @@
         }
       }
     },
+    "小数点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decimal point"
+          }
+        }
+      }
+    },
     "小组件会在本地账本更新后显示新的摘要。切换账本会保留文件；删除账本将永久抹除所有本地数据。" : {
       "localizations" : {
         "en" : {
@@ -15530,26 +15812,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No preview yet"
-          }
-        }
-      }
-    },
-    "尝试搜索分类中文名称或完整路径。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try a category name or full path."
-          }
-        }
-      }
-    },
-    "尝试搜索账户中文名称或完整路径。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try an account name or full path."
           }
         }
       }
@@ -17023,6 +17285,22 @@
         }
       }
     },
+    "带入：%@ · %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "带入：%1$@ · %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fills in: %1$@ · %2$@"
+          }
+        }
+      }
+    },
     "带有 #%@ 标签" : {
       "localizations" : {
         "en" : {
@@ -18340,12 +18618,54 @@
         }
       }
     },
+    "总价" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
+        }
+      }
+    },
+    "总价 %@ %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "总价 %1$@ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total price %1$@ %2$@"
+          }
+        }
+      }
+    },
     "总大小超过限制" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Total size exceeds the limit"
+          }
+        }
+      }
+    },
+    "总成本 %@ %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "总成本 %1$@ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total cost %1$@ %2$@"
           }
         }
       }
@@ -18560,12 +18880,68 @@
         }
       }
     },
+    "成交或兑换时的价格，例如外币的汇率。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The price it changed hands at, such as an exchange rate."
+          }
+        }
+      }
+    },
     "成本" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cost"
+          }
+        }
+      }
+    },
+    "成本 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost %@"
+          }
+        }
+      }
+    },
+    "成本 %@ %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "成本 %1$@ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "成本与价格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost and price"
+          }
+        }
+      }
+    },
+    "成本批次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost lot"
           }
         }
       }
@@ -19565,6 +19941,16 @@
         }
       }
     },
+    "拆成几项" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split"
+          }
+        }
+      }
+    },
     "拆成更细的分类，按商户归类" : {
       "localizations" : {
         "en" : {
@@ -19861,6 +20247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Channel · %@"
+          }
+        }
+      }
+    },
+    "按 Beancount 的写法填写；清空后可以改填金额。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Written as in Beancount. Clear it to enter an amount instead."
           }
         }
       }
@@ -21226,6 +21622,16 @@
         }
       }
     },
+    "放弃" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard"
+          }
+        }
+      }
+    },
     "放弃交易修改？" : {
       "localizations" : {
         "en" : {
@@ -21283,6 +21689,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Discard draft"
+          }
+        }
+      }
+    },
+    "放弃这笔记录？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard this entry?"
           }
         }
       }
@@ -21910,6 +22326,16 @@
         }
       }
     },
+    "新标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New tag"
+          }
+        }
+      }
+    },
     "方案已就绪" : {
       "localizations" : {
         "en" : {
@@ -21957,6 +22383,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Travel & vacations"
+          }
+        }
+      }
+    },
+    "无" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
           }
         }
       }
@@ -24505,6 +24941,16 @@
         }
       }
     },
+    "本月 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ this month"
+          }
+        }
+      }
+    },
     "本月 1 日" : {
       "localizations" : {
         "en" : {
@@ -25960,6 +26406,16 @@
         }
       }
     },
+    "欠 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Owe %@"
+          }
+        }
+      }
+    },
     "欠 %@ %@" : {
       "localizations" : {
         "en" : {
@@ -26982,6 +27438,16 @@
         }
       }
     },
+    "正在验证…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
+          }
+        }
+      }
+    },
     "正在验证并保存" : {
       "localizations" : {
         "en" : {
@@ -27588,16 +28054,6 @@
         }
       }
     },
-    "没有匹配的分类" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No matching categories"
-          }
-        }
-      }
-    },
     "没有匹配的对话。" : {
       "localizations" : {
         "en" : {
@@ -28141,6 +28597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't add tags; the previous view was restored. Check and try again: %@"
+          }
+        }
+      }
+    },
+    "添加字段" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add field"
           }
         }
       }
@@ -28941,6 +29407,16 @@
         }
       }
     },
+    "用过 %lld 次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used %lld×"
+          }
+        }
+      }
+    },
     "由 Beancount 生成" : {
       "localizations" : {
         "en" : {
@@ -29714,6 +30190,16 @@
         }
       }
     },
+    "第 %lld 条分录币种" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posting %lld currency"
+          }
+        }
+      }
+    },
     "第 %lld 条分录币种格式无效" : {
       "localizations" : {
         "en" : {
@@ -29740,6 +30226,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose an account for posting %lld"
+          }
+        }
+      }
+    },
+    "第 %lld 条分录金额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posting %lld amount"
           }
         }
       }
@@ -29885,6 +30381,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Third-party notices"
+          }
+        }
+      }
+    },
+    "等于" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equals"
           }
         }
       }
@@ -30572,6 +31078,16 @@
         }
       }
     },
+    "编辑分录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit postings"
+          }
+        }
+      }
+    },
     "编辑分类" : {
       "localizations" : {
         "en" : {
@@ -30953,6 +31469,16 @@
         }
       }
     },
+    "自动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        }
+      }
+    },
     "自动写入" : {
       "localizations" : {
         "en" : {
@@ -30999,6 +31525,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automatic backup runs when you open and unlock the ledger, at most once a day, and skips unchanged content. The latest 30 backups are kept for each ledger."
+          }
+        }
+      }
+    },
+    "自动补足余下的金额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takes whatever is left"
           }
         }
       }
@@ -31565,6 +32101,16 @@
         }
       }
     },
+    "计价方式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priced"
+          }
+        }
+      }
+    },
     "计算口径" : {
       "localizations" : {
         "en" : {
@@ -31811,6 +32357,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remember these mappings"
+          }
+        }
+      }
+    },
+    "记后 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After: %@"
+          }
+        }
+      }
+    },
+    "记后欠 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After: owe %@"
           }
         }
       }
@@ -32447,6 +33013,16 @@
         }
       }
     },
+    "请为第 %lld 项选择去处" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose where item %lld goes"
+          }
+        }
+      }
+    },
     "请先关闭 iCloud 云盘同步，再连接 Git 仓库" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -32588,12 +33164,32 @@
         }
       }
     },
+    "请先选择分类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a category first"
+          }
+        }
+      }
+    },
     "请先选择备份文件夹" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a backup folder first"
+          }
+        }
+      }
+    },
+    "请先选择账户；账本里没有的话，可以在「全部账户」中添加" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an account first. If the ledger has none, add one under All accounts"
           }
         }
       }
@@ -32665,6 +33261,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter a currency."
+          }
+        }
+      }
+    },
+    "请填写有效的金额和币种" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a valid amount and currency"
           }
         }
       }
@@ -32775,6 +33381,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter a server address"
+          }
+        }
+      }
+    },
+    "请输入第 %lld 项的金额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the amount of item %lld"
           }
         }
       }
@@ -33217,7 +33833,6 @@
       }
     },
     "账单" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34176,6 +34791,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ledger check failed; nothing was written: %@"
+          }
+        }
+      }
+    },
+    "账本校验通过" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger check passed"
           }
         }
       }
@@ -35335,6 +35960,16 @@
         }
       }
     },
+    "返回修改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to editing"
+          }
+        }
+      }
+    },
     "返回单分类" : {
       "localizations" : {
         "en" : {
@@ -35372,6 +36007,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Back to Edit"
+          }
+        }
+      }
+    },
+    "还差 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off by %@"
           }
         }
       }
@@ -35642,6 +36287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not chosen yet; Alipay and WeChat are prepared"
+          }
+        }
+      }
+    },
+    "还清" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid off"
           }
         }
       }
@@ -36600,6 +37255,16 @@
         }
       }
     },
+    "选择去处" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose where it goes"
+          }
+        }
+      }
+    },
     "选择另一台设备已开启同步的文件夹" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -36661,6 +37326,16 @@
         }
       }
     },
+    "选择支出分类或账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a category or account"
+          }
+        }
+      }
+    },
     "选择收入分类" : {
       "localizations" : {
         "en" : {
@@ -36707,6 +37382,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose date"
+          }
+        }
+      }
+    },
+    "选择日期，当前%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the date, now %@"
           }
         }
       }
@@ -37956,6 +38641,16 @@
         }
       }
     },
+    "预览并保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review and save"
+          }
+        }
+      }
+    },
     "预览并记账" : {
       "localizations" : {
         "en" : {
@@ -38264,6 +38959,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Default."
+          }
+        }
+      }
+    },
+    "暂无可选项" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to choose yet"
+          }
+        }
+      }
+    },
+    "点击右上角 + 新建。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap + at the top right to add one."
+          }
+        }
+      }
+    },
+    "没有匹配的结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matches"
+          }
+        }
+      }
+    },
+    "换个名称或路径试试，也可以点右上角 + 新建。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try another name or path, or tap + at the top right to add one."
           }
         }
       }

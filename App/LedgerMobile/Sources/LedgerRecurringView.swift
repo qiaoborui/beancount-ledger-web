@@ -435,9 +435,9 @@ private struct LedgerRecurringEditor: View {
         _name = State(initialValue: rule?.name ?? "")
         _payee = State(initialValue: rule?.payee ?? "")
         _amount = State(initialValue: rule?.amount ?? "")
-        _currency = State(initialValue: rule?.currency ?? TransactionEditorView.defaultCurrency(
+        _currency = State(initialValue: rule?.currency ?? ManualEntryDefaults.currency(
             valuation: session.ledger?.valuationCurrency, commodities: session.ledger?.commodities ?? []))
-        _from = State(initialValue: rule?.fromAccount ?? TransactionEditorView.defaultFundingAccount(funding))
+        _from = State(initialValue: rule?.fromAccount ?? ManualEntryDefaults.funding(funding))
         _to = State(initialValue: rule?.toAccount ?? "")
         _unit = State(initialValue: rule?.unit ?? .month)
         _interval = State(initialValue: rule?.interval ?? 1)

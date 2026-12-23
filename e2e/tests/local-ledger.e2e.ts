@@ -11,7 +11,7 @@ import type { Locator, Screen } from 'e2e';
 type Device = { isKeyboardShown(): Promise<boolean>; viewport(): Promise<{ width: number; height: number }> };
 import { test } from '@e2e-dev/mobile';
 import { createEmptyLedger, createLedgerFromMenu, openLocal, relaunch, revealLedgerSetupMenu } from './local.ts';
-import { dismissOpenInAlert, backButton, openAppLink, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab } from './support.ts';
+import { dismissOpenInAlert, backButton, openAppLink, openPostings, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab, tapUntil } from './support.ts';
 
 // An alert an earlier test left up would block this file's launches.
 test.beforeEach(({ screen }) => dismissOpenInAlert(screen));
@@ -31,10 +31,10 @@ async function openTransactions(screen: Screen) {
   await expect(quickSearch(screen)).toBeVisible({ timeout: 10_000 });
 }
 
-/** Closes the keyboard with its toolbar's 完成, which `dismissKeyboard` does not always do here. */
+/** Closes the posting editor's keyboard with the 完成 above it, which `dismissKeyboard` does not always do here. */
 async function closeKeyboard(device: Device, screen: Screen) {
   if (!(await device.isKeyboardShown())) return;
-  await screen.getByRole('toolbar').getByRole('button', '完成').first().tap();
+  await tapUntil(screen.getByTestId('transaction-edit-keyboard-done'), async () => !(await device.isKeyboardShown()));
   await expect.poll(() => device.isKeyboardShown()).toBe(false);
 }
 
@@ -42,7 +42,7 @@ async function closeKeyboard(device: Device, screen: Screen) {
 async function confirmSave(screen: Screen) {
   await screen.getByTestId('bookkeeping-confirm-save').tap();
   await expect(screen.getByTestId('bookkeeping-confirm-save')).toHaveCount(0, { timeout: 30_000 });
-  await expect(screen.getByText('记一笔 (高级)')).toHaveCount(0, { timeout: 30_000 });
+  await expect(screen.getByTestId('transaction-edit-save')).toHaveCount(0, { timeout: 30_000 });
   await expect(quickSearch(screen)).toBeVisible({ timeout: 30_000 });
 }
 
@@ -56,7 +56,7 @@ async function swipeRowLeft(screen: Screen, row: Locator) {
 /** Adds a 12.34 transaction to `payee` through the local editor and confirms it. */
 async function addTransaction(device: Device, screen: Screen, payee: string) {
   await screen.getByTestId('transaction-create-local').tap();
-  await screen.getByRole('button', '高级').tap();
+  await openPostings(screen);
   await screen.getByTestId('transaction-edit-payee').fill(payee);
   for (const [row, amount] of [[0, '12.34'], [1, '-12.34']] as const) {
     await closeKeyboard(device, screen);
@@ -236,8 +236,9 @@ test('local context menu and detail editors cancel, then an edit commits', async
   await cancel.tap();
   await expect(screen.getByTestId('transaction-delete-confirm')).toHaveCount(0);
   await edit.tap();
-  await screen.getByRole('button', '高级').tap();
+  await openPostings(screen);
   await replaceText(screen.getByTestId('transaction-edit-payee'), 'Synthetic action edited');
+  await closeKeyboard(device, screen);
   await screen.getByTestId('transaction-edit-save').tap();
   await expect(detailTitle(screen)).toBeHidden({ timeout: 30_000 });
   const editedRow = screen.getByText('Synthetic action edited').first();
@@ -342,6 +343,8 @@ test('local account history and widget day reach the transaction, and a delete c
   await expect(screen.getByTestId('reconciliation-card-Assets:Bank').first()).toHaveCount(0, { timeout: 10_000 });
   const accountRow = screen.getByTestId(/^account-history-row-/).first();
   await expect(accountRow).toBeAttached({ timeout: 10_000 });
+  // From above the trend chart, which keeps a drag that starts on it.
+  await screen.swipe({ from: { x: '50%', y: '45%' }, to: { x: '50%', y: '15%' }, duration: 250 });
   await scrollClearOfTabBar(screen, accountRow);
   await accountRow.tap();
   await expect(detailTitle(screen)).toBeVisible({ timeout: 10_000 });
@@ -403,7 +406,7 @@ test('create offline ledger, add a transaction and restart', async ({ device, sc
   await expect(screen.getByText('财务概览')).toBeVisible({ timeout: 30_000 });
   await openTransactions(screen);
   await addTransaction(device, screen, 'Offline coffee');
-  await expect(screen.getByText('完整账本校验通过')).toBeVisible();
+  await expect(screen.getByText('账本校验通过')).toBeVisible();
   await confirmSave(screen);
   await expect(screen.getByText('Offline coffee').first()).toBeVisible({ timeout: 10_000 });
   await relaunch(device, launch);
