@@ -3244,6 +3244,10 @@ struct EventTagSummary: Identifiable, Equatable, Sendable {
     let endDate: String?
     let daysCount: Int
     let dailyAverage: Int
+    /// Spending and income apart for each currency, which the totals above are not.
+    var amounts: [EventTagAmount] = []
+    /// Oldest first; empty when there are too many (`EventTagDayTally`).
+    var days: [EventTagDay] = []
     var id: String { tag }
 }
 
@@ -3382,7 +3386,7 @@ enum EventTagCalculator {
 
     /// Memoizes the last aggregation.
     ///
-    /// `EventTagViews`, `AnalysisViews` and `TerminalAnalysisViews` all call
+    /// `LedgerEventsView`, `LedgerEventReportView` and `TerminalAnalysisViews` all call
     /// `summarizeAllTags` from computed properties inside view bodies, so an
     /// unrelated publish recomputes the whole scan. The result depends only on
     /// the transactions and labels, so the last pair is kept.
@@ -3429,6 +3433,7 @@ enum EventTagCalculator {
             var startDate: String?
             var endDate: String?
             var indices: [Int] = []
+            var tally = EventTagDayTally()
         }
 
         var totals: [String: Accumulator] = [:]
@@ -3448,6 +3453,7 @@ enum EventTagCalculator {
                 }
             }
             let countedIncome = income < 0 ? abs(income) : 0
+            let amounts = EventTagAmount.of(tx.postings)
 
             // A transaction may repeat a tag; the original per-tag filter counted
             // it once, so dedupe before accumulating.
@@ -3459,6 +3465,7 @@ enum EventTagCalculator {
                 entry.totalExpense += expense
                 entry.totalIncome += countedIncome
                 entry.indices.append(index)
+                entry.tally.add(date: tx.date, amounts: amounts)
                 if entry.startDate == nil || tx.date < entry.startDate! { entry.startDate = tx.date }
                 if entry.endDate == nil || tx.date > entry.endDate! { entry.endDate = tx.date }
                 totals[tag] = entry
@@ -3498,7 +3505,9 @@ enum EventTagCalculator {
                 startDate: entry.startDate,
                 endDate: entry.endDate,
                 daysCount: daysCount,
-                dailyAverage: daysCount > 0 ? totalExpense / daysCount : totalExpense
+                dailyAverage: daysCount > 0 ? totalExpense / daysCount : totalExpense,
+                amounts: entry.tally.amounts,
+                days: entry.tally.sortedDays
             )
         }
 

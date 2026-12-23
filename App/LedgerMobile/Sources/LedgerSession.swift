@@ -309,7 +309,8 @@ final class LedgerSession: ObservableObject {
     private var localStartupPrefetch: LocalStartupPrefetch?
     private var systemAuthenticationInProgress = false
     private var requestGeneration = 0
-    private var sessionEpoch = 0
+    /// Read by the extensions in other files; only this file changes it.
+    private(set) var sessionEpoch = 0
     fileprivate struct LocalPresentation: Equatable, Sendable {
         let ledgerID: UUID
         let revisionID: UUID?

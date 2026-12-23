@@ -1073,11 +1073,16 @@ actor LocalLedgerRepository: LedgerRepository {
     /// Changes the rules as one validated revision. `change` runs on the
     /// newest rules and throws when what it was made for is gone.
     func editRecurring(_ change: @escaping @Sendable (inout LedgerRecurringFile) throws -> Void) async throws {
-        guard let current = try await workspace.currentRevision() else { throw LocalLedgerError.previewRequired }
         let entrypoint = descriptor.entrypoint
-        try await commitFileChange(expecting: current.id) { root in
+        try await commitStage { root in
             try Self.changeRecurring(in: root, entrypoint: entrypoint, change)
         }
+    }
+
+    /// `commitFileChange` on the newest revision.
+    func commitStage(_ mutate: @escaping @Sendable (URL) throws -> Void) async throws {
+        guard let current = try await workspace.currentRevision() else { throw LocalLedgerError.previewRequired }
+        try await commitFileChange(expecting: current.id, mutate)
     }
 
     /// Publishes `change`, made to a private copy of the ledger's files, as

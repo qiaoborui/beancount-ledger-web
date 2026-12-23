@@ -1490,7 +1490,7 @@ struct TransactionsView: View {
                     Button("存储与同步", systemImage: "internaldrive") { storagePresented = true }
                         .accessibilityIdentifier("transaction-storage")
                 }
-                Button("事件与项目核算", systemImage: "tag") { eventTagListPresented = true }
+                Button("事件", systemImage: "flag") { eventTagListPresented = true }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 18)).frame(width: 44, height: 44)
                     .foregroundStyle(BalancedPalette.ink)
@@ -1533,7 +1533,7 @@ struct TransactionsView: View {
                         storage.wrappedValue = true
                     })
                 }
-                items.append(UIAction(title: String(localized: "事件与项目核算"), image: UIImage(systemName: "tag")) { _ in
+                items.append(UIAction(title: String(localized: "事件"), image: UIImage(systemName: "flag")) { _ in
                     events.wrappedValue = true
                 })
                 return items
@@ -1609,7 +1609,7 @@ struct TransactionsView: View {
                 .ledgerPrivacyProtectedSheet()
             }
             .sheet(isPresented: $eventTagListPresented) {
-                EventTagListView()
+                EventTagListSheet()
                     .ledgerPrivacyProtectedSheet()
             }
             .sheet(isPresented: $tagEditorPresented, onDismiss: revokeListAction) {
@@ -2252,7 +2252,7 @@ private struct TransactionFilterSheet: View {
                                 onDone()
                                 onOpenEventReports()
                             } label: {
-                                Text("打开事件与项目独立核算看板")
+                                Text("查看全部事件")
                                     .balancedFont(size: LedgerType.note, weight: .medium)
                                     .foregroundStyle(BalancedPalette.ink)
                                     .padding(.bottom, 1)

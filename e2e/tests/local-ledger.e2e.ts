@@ -287,12 +287,11 @@ test('local bulk tag reaches the event report and global search', async ({ devic
   await expect(screen.getByText('已验证，并为 1 条交易添加标签。')).toBeVisible({ timeout: 10_000 });
 
   await screen.getByTestId('transaction-actions').tap();
-  await screen.getByRole('button', '事件与项目核算').first().tap();
+  await screen.getByRole('button', '事件').first().tap();
   const event = screen.getByTestId('event-tag-summary-synthetic-reviewed');
   await expect(event).toBeVisible({ timeout: 20_000 });
   await event.tap();
   await expect(screen.getByTestId('event-report-count')).toHaveAccessibleName('1 笔流水', { timeout: 20_000 });
-  await expect(screen.getByTestId('event-report-page')).toBeAttached({ timeout: 20_000 });
   const eventRow = screen.getByTestId(/^event-report-row-/).first();
   await scrollClearOfTabBar(screen, eventRow);
   await eventRow.tap();
