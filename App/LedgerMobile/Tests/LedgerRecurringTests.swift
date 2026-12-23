@@ -177,7 +177,7 @@ final class LedgerRecurringTests: XCTestCase {
             let entry = try JSONDecoder().decode(LedgerTransactionEntry.self, from: JSONEncoder().encode(body))
             let url = URL(fileURLWithPath: request.workspaceRoot).appendingPathComponent(request.entrypoint)
             var text = try String(contentsOf: url, encoding: .utf8)
-            text += "; \(entry.date) \(entry.narration) \(entry.postings[1].amount ?? "")\n"
+            text += "; \(entry.date) \(entry.narration) \(entry.postings[1].amount)\n"
             try Data(text.utf8).write(to: url)
             return Data(#"{"ok":true}"#.utf8)
         }
