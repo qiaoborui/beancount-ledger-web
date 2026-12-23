@@ -205,12 +205,12 @@ private struct OverviewPage: View, Equatable {
                 }
             }
         case .balanceSheet:
-            let totals = ledger.balanceSheetTotals
+            let totals = periodBalanceSheet(ledger)?.closing ?? ledger.balanceSheetTotals
             if totals.assets != 0 || totals.liabilities != 0 {
                 balanceSheet(totals, currency: ledger.valuationCurrency)
             }
         case .currencyExposure:
-            if let exposure = OverviewCurrencyExposure(balances: ledger.accountBalances) {
+            if let exposure = OverviewCurrencyExposure(balances: ledger.accountBalances, closing: periodBalanceSheet(ledger) != nil) {
                 currencyExposure(exposure, currency: ledger.valuationCurrency)
             }
         }
@@ -269,15 +269,24 @@ private struct OverviewPage: View, Equatable {
         .padding(.horizontal, 20)
     }
 
+    /// The period's own balance sheet, under the same condition the accounts
+    /// page uses for its 期末 figures.
+    private func periodBalanceSheet(_ ledger: LedgerBootstrap) -> PeriodBalanceSheet? {
+        session.accountPeriodBalancesAvailable ? ledger.periodBalanceSheet : nil
+    }
+
     /// 本期指标: six figures drawn from data the page already holds (bootstrap
-    /// summary, comparisons, net-worth windows, the category aggregate), so the
+    /// summary, comparisons, account balances, the category aggregate), so the
     /// grid appears with the page and never shows a loading state of its own.
     private func periodStats(_ ledger: LedgerBootstrap) -> some View {
         let range = session.selectedRange, currency = ledger.summary.currency
         let transactionStats = session.overviewTransactionStats
+        let balanceSheet = periodBalanceSheet(ledger)
+        // A month opens on the previous month end; any other period only on its own start.
+        let sinceMonthEnd = balanceSheet == nil || range.preset == .month
         let stats = OverviewPeriodStats(start: range.start, end: range.end, today: LedgerDateRange.today(now: session.now),
             summary: ledger.summary, comparisons: ledger.comparisons, netWorthWindows: ledger.netWorthWindows,
-            transactionCount: transactionStats?.transactionCount)
+            balanceSheet: balanceSheet, transactionCount: transactionStats?.transactionCount)
         let baseline = stats.isInProgress ? String(localized: "比上月同期") : String(localized: "比上月")
         let yearBaseline = stats.isInProgress ? String(localized: "比去年同期") : String(localized: "比去年同月")
         return VStack(alignment: .leading, spacing: 0) {
@@ -317,11 +326,14 @@ private struct OverviewPage: View, Equatable {
             } trailing: {
                 statTile(String(localized: "净资产"),
                          value: stats.netWorth.map { amount(abs($0), currency: currency, prefix: $0 < 0 ? "−" : "", size: LedgerType.title, weight: .medium) } ?? dash,
-                         caption: stats.netWorthMonthChange.map { change in
-                            guard session.amountsVisible else { return String(localized: "较上月末 ••••") }
+                         caption: stats.netWorthChange.map { change in
+                            guard session.amountsVisible else {
+                                return sinceMonthEnd ? String(localized: "较上月末 ••••") : String(localized: "较期初 ••••")
+                            }
                             let sign = change > 0 ? "+" : change < 0 ? "−" : ""
-                            return String(localized: "较上月末 \(sign + MoneyText.format(minorUnits: abs(change), currency: currency, showsCurrency: false))")
-                         } ?? String(localized: "暂无上月末数据"))
+                            let text = sign + MoneyText.format(minorUnits: abs(change), currency: currency, showsCurrency: false)
+                            return sinceMonthEnd ? String(localized: "较上月末 \(text)") : String(localized: "较期初 \(text)")
+                         } ?? (sinceMonthEnd ? String(localized: "暂无上月末数据") : String(localized: "暂无期初数据")))
             }
         }
     }

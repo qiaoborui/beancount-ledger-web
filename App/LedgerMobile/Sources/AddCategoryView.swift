@@ -4,12 +4,24 @@ struct AddCategoryView: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
 
-    var initialKind: CategoryKind = .expense
+    @State private var selectedKind: CategoryKind
+    @State private var selectedSection: CategorySectionPreset
+    @State private var selectedItem: CategoryItemPreset?
+    @State private var isCustom: Bool
+    /// The subject the page asked for when it is one of the ledger's own.
+    private let ledgerSection: CategorySectionPreset?
 
-    @State private var selectedKind: CategoryKind = .expense
-    @State private var selectedSection: CategorySectionPreset = CategoryPresets.sections(for: .expense)[0]
-    @State private var selectedItem: CategoryItemPreset? = nil
-    @State private var isCustom = false
+    /// - Parameter initialSection: the subject to add to; the kind's first when nil.
+    init(initialKind: CategoryKind = .expense, initialSection: CategorySectionPreset? = nil) {
+        let presets = CategoryPresets.sections(for: initialKind)
+        let section = initialSection ?? presets[0]
+        ledgerSection = presets.contains(section) ? nil : section
+        _selectedKind = State(initialValue: initialKind)
+        _selectedSection = State(initialValue: section)
+        _selectedItem = State(initialValue: nil)
+        _isCustom = State(initialValue: section.items.isEmpty)
+    }
+
     @State private var customName: String = ""
 
     // 高级选项
@@ -21,7 +33,22 @@ struct AddCategoryView: View {
     @State private var errorMessage: String? = nil
 
     private var availableSections: [CategorySectionPreset] {
-        CategoryPresets.sections(for: selectedKind)
+        let presets = CategoryPresets.sections(for: selectedKind)
+        guard let ledgerSection, ledgerSection.kind == selectedKind else { return presets }
+        return [ledgerSection] + presets
+    }
+
+    /// The subject's presets the ledger has not opened yet.
+    private var availableItems: [CategoryItemPreset] {
+        let opened = Set((session.ledger?.accounts ?? []).map(\.account))
+        return selectedSection.items.filter { !opened.contains("\(selectedSection.rootAccount):\($0.code)") }
+    }
+
+    private func select(_ section: CategorySectionPreset) {
+        selectedSection = section
+        selectedItem = nil
+        isCustom = availableItems.isEmpty
+        isCustomPathEdited = false
     }
 
     private var effectiveName: String {
@@ -80,10 +107,8 @@ struct AddCategoryView: View {
                     }
 
                     // ── 1. 支出 / 收入 ──
-                    LedgerCard(padding: 12) {
-                        LedgerCardSegments(options: CategoryKind.allCases, selection: $selectedKind, title: \.title,
-                                           identifier: { "category-add-kind-\($0.rawValue)" })
-                    }
+                    LedgerCardSegments(options: CategoryKind.allCases, selection: $selectedKind, title: \.title,
+                                       identifier: { "category-add-kind-\($0.rawValue)" })
                     .padding(.top, 6)
 
                     // ── 2. 一级大类 ──
@@ -92,10 +117,7 @@ struct AddCategoryView: View {
                         Menu {
                             ForEach(availableSections) { sec in
                                 Button(sec.name) {
-                                    selectedSection = sec
-                                    selectedItem = sec.items.first
-                                    isCustom = false
-                                    isCustomPathEdited = false
+                                    select(sec)
                                 }
                             }
                         } label: {
@@ -108,8 +130,8 @@ struct AddCategoryView: View {
 
                     // ── 3. 二级子分类选择 / 自定义 ──
                     LedgerCardLabel(text: String(localized: "子分类"))
-                    LedgerCard {
-                        ForEach(selectedSection.items) { item in
+                    CategoryGridCard {
+                        ForEach(availableItems) { item in
                             let isSelected = !isCustom && selectedItem?.id == item.id
                             Button {
                                 LedgerFeedback.selection()
@@ -117,65 +139,46 @@ struct AddCategoryView: View {
                                 isCustom = false
                                 isCustomPathEdited = false
                             } label: {
-                                LedgerCardRow(systemImage: item.icon, title: item.name) { selectionMark(isSelected) }
+                                CategoryTile(systemImage: item.icon, title: item.name, style: isSelected ? .selected : .plain)
                             }
-                            .buttonStyle(LedgerCardPressStyle())
+                            .buttonStyle(CategoryTilePressStyle())
                             .accessibilityAddTraits(isSelected ? .isSelected : [])
                             .accessibilityIdentifier("category-add-item-\(item.id)")
                         }
-
                         Button {
                             LedgerFeedback.selection()
                             isCustom = true
                             selectedItem = nil
                             isCustomPathEdited = false
                         } label: {
-                            LedgerCardRow(systemImage: "square.and.pencil", title: String(localized: "自定义")) { selectionMark(isCustom) }
+                            CategoryTile(systemImage: "square.and.pencil", title: String(localized: "自定义"),
+                                         style: isCustom ? .selected : .outline)
                         }
-                        .buttonStyle(LedgerCardPressStyle())
+                        .buttonStyle(CategoryTilePressStyle())
                         .accessibilityAddTraits(isCustom ? .isSelected : [])
                         .accessibilityIdentifier("category-add-custom")
-
-                        if isCustom {
-                            TextField("输入自定义分类名称（例如：私教课）", text: $customName)
-                                .balancedFont(size: LedgerType.body)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .onChange(of: customName) { _, _ in
-                                    isCustomPathEdited = false
-                                }
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 44)
-                                .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-                                .padding(.horizontal, 4)
-                                .padding(.vertical, 4)
-                                .accessibilityIdentifier("category-add-name")
-                        }
                     }
-
-                    // ── 4. 将创建 ──
-                    LedgerCardLabel(text: String(localized: "将创建"))
-                    LedgerCard(padding: 14) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(verbatim: openDirectivePreview)
-                                .balancedMono(size: LedgerType.note)
-                                .foregroundStyle(BalancedPalette.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .accessibilityIdentifier("category-add-preview")
-                            HStack(spacing: 6) {
-                                Image(systemName: isPathValid ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(isPathValid ? BalancedPalette.income : BalancedPalette.expense)
-                                    .accessibilityHidden(true)
-                                Text(isPathValid ? "路径合规" : "路径无效")
-                                    .balancedFont(size: LedgerType.note)
-                                    .foregroundStyle(BalancedPalette.meta)
+                    if isCustom {
+                        TextField("输入自定义分类名称（例如：私教课）", text: $customName)
+                            .balancedFont(size: LedgerType.body)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .onChange(of: customName) { _, _ in
+                                isCustomPathEdited = false
                             }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 48)
+                            .background(LedgerCardPalette.surface, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
+                            .padding(.top, 10)
+                            .accessibilityIdentifier("category-add-name")
                     }
 
-                    // ── 5. 高级设置 ──
+                    if !effectiveName.isEmpty, !isPathValid {
+                        Text("路径无效").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
+                            .padding(.horizontal, 16).padding(.top, 8)
+                    }
+
+                    // ── 4. 高级设置 ──
                     LedgerCard(padding: 14) {
                         DisclosureGroup("高级：Beancount 路径规范", isExpanded: $showAdvanced) {
                             VStack(alignment: .leading, spacing: 10) {
@@ -192,6 +195,11 @@ struct AddCategoryView: View {
                                 .padding(.horizontal, 12)
                                 .frame(minHeight: 44)
                                 .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
+
+                                Text(verbatim: openDirectivePreview)
+                                    .balancedMono(size: LedgerType.note)
+                                    .foregroundStyle(BalancedPalette.secondary)
+                                    .accessibilityIdentifier("category-add-preview")
 
                                 HStack {
                                     Text("分类中文名 (alias):")
@@ -219,7 +227,7 @@ struct AddCategoryView: View {
                     }
                     .padding(.top, 14)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
             .scrollContentBackground(.hidden)
@@ -227,12 +235,7 @@ struct AddCategoryView: View {
             .background(BalancedPalette.page)
             .tint(BalancedPalette.fill)
             .onChange(of: selectedKind) { _, newKind in
-                if let firstSection = CategoryPresets.sections(for: newKind).first {
-                    selectedSection = firstSection
-                    selectedItem = firstSection.items.first
-                    isCustom = false
-                    isCustomPathEdited = false
-                }
+                if let first = CategoryPresets.sections(for: newKind).first { select(first) }
             }
             .navigationTitle("新建分类")
             .terminalNativeChrome()
@@ -251,23 +254,7 @@ struct AddCategoryView: View {
                     .accessibilityIdentifier("category-add-save")
                 }
             }
-            .onAppear {
-                selectedKind = initialKind
-                if let firstSec = CategoryPresets.sections(for: initialKind).first {
-                    selectedSection = firstSec
-                    selectedItem = firstSec.items.first
-                }
-            }
-        }
-    }
-
-    /// A row's trailing check, shown on the chosen one.
-    @ViewBuilder private func selectionMark(_ selected: Bool) -> some View {
-        if selected {
-            Image(systemName: "checkmark")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(BalancedPalette.ink)
-                .accessibilityHidden(true)
+            .onAppear { if availableItems.isEmpty { isCustom = true } }
         }
     }
 

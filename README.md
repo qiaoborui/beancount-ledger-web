@@ -18,9 +18,25 @@ for browsing, reviewing, and safely updating it.
 
 ## Screenshots
 
-The gallery uses the safe sample data in `examples/preview-ledger`.
+The gallery uses made-up data only: `examples/demo-ledger` for the iPhone app
+and `examples/preview-ledger` for the web app.
 
-### Desktop
+### iPhone app
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/assets/demo/ios-overview.png" alt="iPhone overview with the monthly net, income, expenses, and key figures" /></td>
+    <td width="33%"><img src="docs/assets/demo/ios-transactions.png" alt="iPhone transaction list with search and filters, grouped by day" /></td>
+    <td width="33%"><img src="docs/assets/demo/ios-accounts.png" alt="iPhone accounts with the net worth trend and account groups" /></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/assets/demo/ios-analysis.png" alt="iPhone income and expense analysis with daily charts" /></td>
+    <td width="33%"><img src="docs/assets/demo/ios-report.png" alt="iPhone monthly report with the spending breakdown" /></td>
+    <td width="33%"><img src="docs/assets/demo/ios-pilot.png" alt="Pilot, the ledger assistant, answering what a trip cost" /></td>
+  </tr>
+</table>
+
+### Desktop web
 
 <table>
   <tr>
@@ -41,7 +57,7 @@ The gallery uses the safe sample data in `examples/preview-ledger`.
   </tr>
 </table>
 
-### Mobile
+### Mobile web
 
 ![Mobile overview, transactions, and accounts](docs/assets/demo/showcase-mobile-daily.png)
 

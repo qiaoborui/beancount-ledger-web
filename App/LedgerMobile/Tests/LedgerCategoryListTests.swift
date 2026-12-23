@@ -3,10 +3,12 @@ import XCTest
 
 /// What the 分类管理 page lists: which accounts, in which groups, with which symbols.
 final class LedgerCategoryListTests: XCTestCase {
-    private func account(_ path: String, label: String? = nil, alias: String? = nil, active: Bool = true) -> LedgerAccount {
+    private func account(_ path: String, label: String? = nil, alias: String? = nil, active: Bool = true,
+                         icon: String? = nil) -> LedgerAccount {
         LedgerAccount(account: path, openDate: "2020-01-01", closeDate: active ? nil : "2024-01-01", currency: "CNY",
                       alias: alias, label: label ?? String(path.split(separator: ":").last ?? ""),
-                      group: String(path.split(separator: ":").first ?? ""), active: active)
+                      group: String(path.split(separator: ":").first ?? ""), active: active,
+                      metadata: icon.map { .init(icon: $0) })
     }
 
     private var ledger: [LedgerAccount] {
@@ -32,14 +34,24 @@ final class LedgerCategoryListTests: XCTestCase {
         XCTAssertTrue(LedgerCategoryList.accounts(ledger, kind: .expense, query: "不存在").isEmpty)
     }
 
-    func testGroupsFollowFirstLevelSubjectInPathOrder() {
+    func testGroupsFollowThePresetsThenThePath() {
         let expenses = LedgerCategoryList.accounts(ledger, kind: .expense, query: "")
         let groups = LedgerCategoryList.groups(expenses, kind: .expense)
-        XCTAssertEqual(groups.map(\.section), ["Custom", "Food", "Other"])
-        XCTAssertEqual(groups[1].rows.map(\.account), ["Expenses:Food:Dining", "Expenses:Food:Takeaway"])
-        // A category directly under the root is its own group.
+        // A category directly under the root has no heading of its own.
+        XCTAssertEqual(groups.map(\.section), ["Food", "Custom", ""])
+        XCTAssertEqual(groups[0].rows.map(\.account), ["Expenses:Food:Dining", "Expenses:Food:Takeaway"])
         XCTAssertEqual(groups[2].rows.map(\.account), ["Expenses:Other"])
         XCTAssertTrue(LedgerCategoryList.groups([], kind: .income).isEmpty)
+    }
+
+    func testAFlatLedgerIsOneGroupAndASubjectOfItsOwnUsesItsName() {
+        let flat = LedgerCategoryList.groups([account("Expenses:Gym"), account("Expenses:Food")], kind: .expense)
+        XCTAssertEqual(flat.map(\.section), [""])
+        XCTAssertEqual(flat[0].rows.map(\.account), ["Expenses:Food", "Expenses:Gym"])
+        let own = LedgerCategoryList.groups([account("Expenses:Baby", label: "育儿"), account("Expenses:Baby:Milk")], kind: .expense)
+        XCTAssertEqual(own.map(\.title), ["育儿"])
+        XCTAssertEqual(LedgerCategoryList.newCategorySection(for: own[0], kind: .expense)?.rootAccount, "Expenses:Baby")
+        XCTAssertNil(LedgerCategoryList.newCategorySection(for: flat[0], kind: .expense))
     }
 
     func testGroupTitleUsesThePresetNameOnlyForKnownSubjects() {
@@ -57,5 +69,52 @@ final class LedgerCategoryListTests: XCTestCase {
         XCTAssertEqual(LedgerCategoryList.icon(forAccount: "Expenses:Food:Mine", kind: .expense), food.icon)
         XCTAssertEqual(LedgerCategoryList.icon(forAccount: "Expenses:Food", kind: .expense), food.icon)
         XCTAssertEqual(LedgerCategoryList.icon(forAccount: "Expenses:Custom:Gym", kind: .expense), LedgerCategoryList.fallbackIcon)
+    }
+
+    func testAPickedIconWinsAndAnUnknownOneIsIgnored() {
+        XCTAssertEqual(LedgerCategoryList.icon(for: account("Expenses:Food:Takeaway", icon: "gift.fill"), kind: .expense), "gift.fill")
+        XCTAssertEqual(LedgerCategoryList.icon(for: account("Expenses:Custom:X", label: "杂", icon: "http://icon"), kind: .expense),
+                       LedgerCategoryList.fallbackIcon)
+        XCTAssertEqual(LedgerCategoryList.icon(for: account("Expenses:Custom:Gym", label: "私教课"), kind: .expense), "dumbbell.fill")
+    }
+
+    func testSuggestionReadsWordsNotLetters() {
+        XCTAssertEqual(CategoryIconCatalog.suggestion(for: "Pet food"), "pawprint.fill")
+        XCTAssertNil(CategoryIconCatalog.suggestion(for: "Team carpet"))
+        XCTAssertNil(CategoryIconCatalog.suggestion(for: ""))
+    }
+
+    func testEditWritesOnlyWhatChanged() {
+        let takeaway = account("Expenses:Food:Takeaway", label: "外卖", alias: "外卖/Takeaway")
+        let icon = LedgerCategoryList.icon(for: takeaway, kind: .expense)
+        XCTAssertNil(LedgerCategoryList.edit(takeaway, name: " 外卖 ", icon: icon, kind: .expense, date: "2026-01-02"))
+        // What follows the label in the alias stays.
+        XCTAssertEqual(LedgerCategoryList.edit(takeaway, name: "点外卖", icon: icon, kind: .expense, date: "2026-01-02"),
+                       LedgerAccountOperation(kind: .update, date: "2026-01-02", account: "Expenses:Food:Takeaway", alias: "点外卖/Takeaway"))
+        XCTAssertEqual(LedgerCategoryList.edit(takeaway, name: "外卖", icon: "tag", kind: .expense, date: "2026-01-02"),
+                       LedgerAccountOperation(kind: .update, date: "2026-01-02", account: "Expenses:Food:Takeaway", icon: "tag"))
+        XCTAssertFalse(LedgerCategoryList.isValidName("a/b"))
+        XCTAssertFalse(LedgerCategoryList.isValidName("  "))
+    }
+
+    func testPilotQuestionSurvivesTheLinkThatCarriesIt() throws {
+        let question = LedgerCategoryList.pilotQuestion("合并 A&B + C=D？", about: account("Expenses:Food:Dining", label: "堂食"))
+        XCTAssertTrue(question.contains("Expenses:Food:Dining"))
+        let url = try XCTUnwrap(LedgerExternalRoute.agentURL(question: question))
+        XCTAssertEqual(LedgerExternalRoute.parse(url), .agent(question))
+        let long = LedgerCategoryList.pilotQuestion(String(repeating: "长", count: 5_000), about: nil)
+        XCTAssertNotNil(LedgerExternalRoute.agentURL(question: long).flatMap(LedgerExternalRoute.parse))
+    }
+
+    func testAnIconOfAnotherTypeDoesNotFailTheLedger() throws {
+        func decode(_ metadata: String) throws -> LedgerAccount {
+            try JSONDecoder().decode(LedgerAccount.self, from: Data("""
+            {"account":"Expenses:Food","openDate":"2020-01-01","closeDate":null,"currency":"","alias":null,
+             "label":"Food","group":"expense","active":true\(metadata)}
+            """.utf8))
+        }
+        XCTAssertNil(try decode("").icon)
+        XCTAssertNil(try decode(#","metadata":{"icon":5,"lineno":3}"#).icon)
+        XCTAssertEqual(try decode(#","metadata":{"icon":"tag","lineno":3}"#).icon, "tag")
     }
 }

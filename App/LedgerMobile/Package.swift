@@ -57,6 +57,8 @@ let package = Package(
                 "AddCategoryView.swift",
                 "CategoriesManagementView.swift",
                 "LedgerRecurringView.swift",
+                "CategoryEditorView.swift",
+                "CategoryPilotSheet.swift",
                 "OnboardingWizardView.swift",
                 "LedgerSetupView.swift",
                 "LedgerSetupCards.swift",

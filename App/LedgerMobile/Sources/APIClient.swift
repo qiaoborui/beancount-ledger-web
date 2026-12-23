@@ -143,6 +143,7 @@ protocol LedgerAPI: Sendable {
     func reconciliationBalance(baseURL: URL, account: String, date: String) async throws -> LedgerReconciliationBalance
     func accountStatuses(baseURL: URL) async throws -> [LedgerAccountStatus]
     func addAccount(baseURL: URL, input: LedgerAccountInput) async throws
+    func applyAccountOperations(baseURL: URL, operations: [LedgerAccountOperation]) async throws
     func lock(baseURL: URL) async throws
     func logout(baseURL: URL) async throws
 }
@@ -166,6 +167,10 @@ extension LedgerAPI {
 
     func addAccount(baseURL: URL, input: LedgerAccountInput) async throws {
         throw LedgerAPIError.incompatibleServer(String(localized: "服务器暂不支持添加账户"))
+    }
+
+    func applyAccountOperations(baseURL: URL, operations: [LedgerAccountOperation]) async throws {
+        throw LedgerAPIError.incompatibleServer(String(localized: "服务器暂不支持修改账户"))
     }
     func homeReport(
         baseURL: URL,
@@ -406,6 +411,7 @@ protocol LedgerRepository: AnyObject, Sendable {
     func reconcile(request: LedgerReconcileRequest) async throws -> LedgerReconciliationResult
     func reconciliationBalance(account: String, date: String) async throws -> LedgerReconciliationBalance
     func addAccount(input: LedgerAccountInput) async throws
+    func applyAccountOperations(_ operations: [LedgerAccountOperation]) async throws
     func deleteBQLHistory(id: String) async throws
 }
 
@@ -428,6 +434,10 @@ extension LedgerRepository {
 
     func addAccount(input: LedgerAccountInput) async throws {
         throw LedgerRepositoryError.capabilityUnavailable("add account")
+    }
+
+    func applyAccountOperations(_ operations: [LedgerAccountOperation]) async throws {
+        throw LedgerRepositoryError.capabilityUnavailable("edit account")
     }
 
     func postDateBackfill() async throws -> LedgerPostDateBackfill {
@@ -454,6 +464,10 @@ final class RemoteLedgerRepository: LedgerRepository, RemoteLedgerCapabilities {
 
     func addAccount(input: LedgerAccountInput) async throws {
         try await api.addAccount(baseURL: baseURL, input: input)
+    }
+
+    func applyAccountOperations(_ operations: [LedgerAccountOperation]) async throws {
+        try await api.applyAccountOperations(baseURL: baseURL, operations: operations)
     }
 
     func reconciliation(start: String, end: String) async throws -> LedgerReconciliationResponse {
@@ -1027,6 +1041,15 @@ struct LedgerAPIClient: LedgerAPI, @unchecked Sendable {
             path: "/api/ledger/accounts",
             method: "POST",
             body: input
+        )
+    }
+
+    func applyAccountOperations(baseURL: URL, operations: [LedgerAccountOperation]) async throws {
+        let _: EmptySuccess = try await send(
+            baseURL: baseURL,
+            path: "/api/ledger/accounts/operations",
+            method: "POST",
+            body: LedgerAccountOperationsRequest(operations: operations)
         )
     }
 

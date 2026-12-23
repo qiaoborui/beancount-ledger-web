@@ -42,6 +42,15 @@ enum LedgerExternalRoute: Equatable, Sendable {
         }
     }
 
+    /// The link that opens Pilot with `question`.
+    static func agentURL(question: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "ledger"
+        components.host = "agent"
+        components.queryItems = [URLQueryItem(name: "q", value: question)]
+        return components.url
+    }
+
     static func parse(_ url: URL) -> Self? {
         guard url.scheme?.lowercased() == "ledger", url.user == nil, url.password == nil,
               url.port == nil, url.fragment == nil,

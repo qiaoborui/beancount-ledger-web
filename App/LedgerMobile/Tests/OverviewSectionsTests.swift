@@ -94,6 +94,25 @@ final class OverviewSectionsTests: XCTestCase {
         XCTAssertNil(OverviewCurrencyExposure(balances: Array(balances.prefix(2))))
     }
 
+    /// A past period shares out what was held when it ended.
+    func testCurrencyExposureUsesClosingBalancesForAPeriod() throws {
+        var bank = balance("Assets:Bank", "CNY", amount: 0, valuation: 0)
+        bank.closingAmount = 300_000
+        bank.closingValuation = 300_000
+        // No price yet when the period opened, valued by its end.
+        var broker = balance("Assets:Broker", "USD", amount: 90_000, valuation: 900_000)
+        broker.closingAmount = 10_000
+        broker.closingValuation = 100_000
+        broker.periodValuationMissing = true
+        var coins = balance("Assets:Coins", "BTC", amount: 0, valuation: 0)
+        coins.closingAmount = 1
+        coins.closingValuation = 0
+        coins.periodValuationMissing = true
+        let exposure = try XCTUnwrap(OverviewCurrencyExposure(balances: [bank, broker, coins], closing: true))
+        XCTAssertEqual(exposure.slices.map(\.valuation), [300_000, 100_000])
+        XCTAssertEqual(exposure.unvaluedCurrencies, ["BTC"])
+    }
+
     private func card(_ account: String, outstanding: Int, billCycleSpend: Int, due: String) -> LedgerCreditCard {
         LedgerCreditCard(account: account, alias: nil, label: account, outstanding: outstanding, periodSpend: 0,
                          billCycleSpend: billCycleSpend, statementDate: "2026-08-18", dueDate: due)

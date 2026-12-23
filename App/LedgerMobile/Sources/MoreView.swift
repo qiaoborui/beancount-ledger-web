@@ -400,7 +400,7 @@ private extension LedgerMoreEntry {
         case .reports: String(localized: "按周、按月的收支小结与小票")
         case .recurring: String(localized: "房租、订阅、工资等定期收支")
         case .search: String(localized: "交易、账户、标签与文件")
-        case .categories: String(localized: "查看与新增收支分类")
+        case .categories: String(localized: "整理收支分类的名称和图标")
         case .imports: String(localized: "账单导入与归档")
         case .query: String(localized: "查询与历史")
         case .linuxTerminal: String(localized: "内置 Alpine Linux")

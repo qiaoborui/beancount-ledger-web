@@ -2094,6 +2094,24 @@ final class LedgerSession: ObservableObject {
         await refresh()
     }
 
+    /// Renames, redraws, closes or reopens accounts the ledger already has, as
+    /// one validated write.
+    func applyAccountOperations(_ operations: [LedgerAccountOperation]) async throws {
+        guard phase == .ready else {
+            throw LedgerAPIError.incompatibleServer(String(localized: "当前账本会话不可用"))
+        }
+        let epoch = sessionEpoch
+        if let localRepository {
+            try await localRepository.applyAccountOperations(operations)
+            guard epoch == sessionEpoch else { throw CancellationError() }
+        } else {
+            _ = try await performSensitiveRequest { repository in
+                try await repository.applyAccountOperations(operations)
+            }
+        }
+        await refresh()
+    }
+
     /// Reads an opening balance typed on a `.decimalPad`, which shows the
     /// locale's decimal separator ("12,50" in de_DE). Anything that is not a
     /// plain number returns nil instead of a truncated prefix.
