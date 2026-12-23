@@ -6,7 +6,7 @@
 import { expect } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { createEmptyLedger, openLocal } from './local.ts';
-import { BUNDLE, tapTab } from './support.ts';
+import { BUNDLE, tabLocator, tapUntil } from './support.ts';
 
 test('the history drawer opened right after a cold launch is drawn, not a skeleton', async ({ device, screen }) => {
   // The history button shows only with a model set up; nothing on the page
@@ -23,7 +23,8 @@ test('the history drawer opened right after a cold launch is drawn, not a skelet
   const probe = screen.getByTestId('ledger-agent-history-redaction');
   const coldOpen = async (extra: string[] = []) => {
     await device.openApp(BUNDLE, { relaunch: true, launchArguments: [...launch.launchArguments, ...extra] });
-    await tapTab(screen, 'Pilot');
+    // A tap while the launch screen still fades is lost now and then.
+    await tapUntil(tabLocator(screen, 'Pilot'), () => history.isVisible(), 5_000);
     await expect(history).toBeVisible({ timeout: 30_000 });
     await history.tap();
     await expect(list).toBeVisible({ timeout: 10_000 });

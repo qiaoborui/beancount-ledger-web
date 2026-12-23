@@ -92,6 +92,9 @@ private struct OverviewPage: View, Equatable {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let error = session.errorMessage { StatusBanner(message: error, onDismiss: session.dismissError).padding(.horizontal, 20).padding(.bottom, 16) }
+                if inputs.isLocal {
+                    LedgerRecurringDueRow(session: session, refreshKey: "\(inputs.generation)|\(inputs.today)")
+                }
                 if let ledger = session.ledger {
                     OverviewColumns(entries: session.overviewEntries) { entry in
                         switch entry {

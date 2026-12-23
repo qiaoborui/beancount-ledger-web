@@ -603,10 +603,23 @@ private struct MainTabView: View {
 
     private var reportBinding: Binding<LedgerReportRequest?> {
         Binding(
-            get: { session.agentSheetOnScreen || session.quickEntry != nil ? nil : session.reportRequest },
+            get: { session.agentSheetOnScreen || session.quickEntry != nil || session.recurringPresented ? nil : session.reportRequest },
             set: {
                 if $0 == nil {
                     session.reportRequest = nil
+                    // A route waiting for this sheet can present now.
+                    Task { await session.applyPendingExternalRoute() }
+                }
+            }
+        )
+    }
+
+    private var recurringBinding: Binding<Bool> {
+        Binding(
+            get: { session.recurringPresented && !session.agentSheetOnScreen && session.quickEntry == nil },
+            set: {
+                if !$0 {
+                    session.recurringPresented = false
                     // A route waiting for this sheet can present now.
                     Task { await session.applyPendingExternalRoute() }
                 }
@@ -671,6 +684,13 @@ private struct MainTabView: View {
         .sheet(item: reportBinding) { request in
             NavigationStack {
                 LedgerReportView(initialTarget: request.target, onClose: { session.reportRequest = nil })
+            }
+            .ledgerPrivacyProtectedSheet()
+        }
+        // 周期记账 from a due reminder or the overview's due row.
+        .sheet(isPresented: recurringBinding) {
+            NavigationStack {
+                LedgerRecurringView()
             }
             .ledgerPrivacyProtectedSheet()
         }

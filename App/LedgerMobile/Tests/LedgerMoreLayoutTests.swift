@@ -33,7 +33,7 @@ final class LedgerMoreLayoutTests: XCTestCase {
         var layout = LedgerMoreLayout.standard
         layout.toggleHidden(.imports)
         XCTAssertFalse(layout.isPinned(.imports))
-        XCTAssertEqual(layout.listed(.tools, available: everything, includingHidden: false), [.search, .categories, .query].filter { !layout.isPinned($0) })
+        XCTAssertEqual(layout.listed(.tools, available: everything, includingHidden: false), [.recurring, .search, .categories, .query].filter { !layout.isPinned($0) })
         XCTAssertTrue(layout.listed(.tools, available: everything, includingHidden: true).contains(.imports))
         layout.pin(.imports)
         XCTAssertFalse(layout.isHidden(.imports))

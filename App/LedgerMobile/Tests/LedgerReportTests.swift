@@ -323,8 +323,8 @@ final class LedgerReportTests: XCTestCase {
             .report(LedgerReportRouteTarget(kind: .custom, start: "2026-10-01", end: "2026-10-15")))
         let custom = LedgerReportRouteTarget(kind: .custom, start: "2026-10-01", end: "2026-10-15")
         XCTAssertEqual(LedgerExternalRoute.parse(custom.url), .report(custom))
-        XCTAssertTrue(LedgerExternalRoute.report(nil).opensReport)
-        XCTAssertFalse(LedgerExternalRoute.record.opensReport)
+        XCTAssertTrue(LedgerExternalRoute.report(nil).opensOverCurrentTab)
+        XCTAssertFalse(LedgerExternalRoute.record.opensOverCurrentTab)
         for raw in [
             "ledger://report?period=week", "ledger://report?start=2026-10-01", "ledger://report?period=year&start=2026-10-01",
             "ledger://report?period=week&start=2026-02-30", "ledger://report?period=week&start=2026-10-01&end=2026-10-02",

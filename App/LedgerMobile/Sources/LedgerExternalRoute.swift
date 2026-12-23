@@ -11,6 +11,8 @@ enum LedgerExternalRoute: Equatable, Sendable {
     case record
     /// 周报 / 月报, over the current tab: one period, or the latest when nil.
     case report(LedgerReportRouteTarget?)
+    /// 周期记账, over the current tab, from a due reminder.
+    case recurring
 
     var destination: LedgerDestination {
         switch self {
@@ -20,14 +22,16 @@ enum LedgerExternalRoute: Equatable, Sendable {
         case .search: .search
         case .agent: .agent
         case .record: .transactions
-        case .report: .overview
+        case .report, .recurring: .overview
         }
     }
 
-    /// The report opens as a sheet over whichever tab is showing.
-    var opensReport: Bool {
-        if case .report = self { return true }
-        return false
+    /// The page opens as a sheet over whichever tab is showing.
+    var opensOverCurrentTab: Bool {
+        switch self {
+        case .report, .recurring: true
+        default: false
+        }
     }
 
     /// Pilot is a full-screen cover over the current tab rather than a tab of its own.
@@ -92,6 +96,8 @@ enum LedgerExternalRoute: Equatable, Sendable {
         case "search":
             guard Set(query.keys).isSubset(of: ["q"]), (query["q"] ?? "").count <= 500 else { return nil }
             return .search(query["q"] ?? "")
+        case "recurring":
+            return query.isEmpty ? .recurring : nil
         case "report":
             guard !query.isEmpty else { return .report(nil) }
             guard let kind = query["period"].flatMap(LedgerReportPeriodKind.init(rawValue:)),
