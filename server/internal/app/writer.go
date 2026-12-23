@@ -64,6 +64,8 @@ type AccountOperation struct {
 	Alias    string `json:"alias,omitempty"`
 	Currency string `json:"currency,omitempty"`
 	Group    string `json:"group,omitempty"`
+	// Icon is the symbol name a client draws the account with (`icon` metadata).
+	Icon string `json:"icon,omitempty"`
 }
 
 type LedgerEntry struct {
@@ -572,20 +574,25 @@ func (w *LedgerWriter) resolveAccountsFile(tx *LedgerWriteTransaction) (string, 
 	return file, []byte(""), nil
 }
 
-// accountOpenFile is the ledger file holding the account's open directive,
+// accountDirectiveFile is the ledger file holding the account's `open` or `close`,
 // or "" when no file does.
-func (w *LedgerWriter) accountOpenFile(tx *LedgerWriteTransaction, account string) (string, error) {
+func (w *LedgerWriter) accountDirectiveFile(tx *LedgerWriteTransaction, directive, account string) (string, error) {
 	lines, err := tx.ReadLedgerLines(mainBeanPath(w.cfg), map[string]bool{})
 	if err != nil {
 		return "", err
 	}
-	open := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\s+open\s+` + regexp.QuoteMeta(account) + `(?:\s|$)`)
+	pattern := directivePattern(directive, account)
 	for _, line := range lines {
-		if open.MatchString(line.Text) {
+		if pattern.MatchString(line.Text) {
 			return line.File, nil
 		}
 	}
 	return "", nil
+}
+
+// directivePattern matches the first line of an account's `open` or `close`.
+func directivePattern(directive, account string) *regexp.Regexp {
+	return regexp.MustCompile(`(?m)^\d{4}-\d{2}-\d{2}[ \t]+` + directive + `[ \t]+` + regexp.QuoteMeta(account) + `(?:\s|$)`)
 }
 
 // writeAccountsFile writes the accounts file resolveAccountsFile chose and
@@ -652,9 +659,43 @@ func (w *LedgerWriter) ApplyAccountOperations(operations []AccountOperation) ([]
 			return err
 		}
 		next := string(before)
-		// An account opened in another file of the ledger is updated where
-		// it is opened; new directives go to the accounts file.
+		// An account opened or closed in another file of the ledger is edited
+		// there; new directives go to the accounts file.
 		others := map[string]string{}
+		editIn := func(directive, account string, edit func(string) (string, error)) error {
+			target := file
+			if !directivePattern(directive, account).MatchString(next) {
+				found, err := w.accountDirectiveFile(tx, directive, account)
+				if err != nil {
+					return err
+				}
+				if found != "" {
+					target = found
+				}
+			}
+			if target == file {
+				updated, err := edit(next)
+				if err != nil {
+					return err
+				}
+				next = updated
+				return nil
+			}
+			content, ok := others[target]
+			if !ok {
+				raw, err := tx.ReadFile(target)
+				if err != nil {
+					return err
+				}
+				content = string(raw)
+			}
+			updated, err := edit(content)
+			if err != nil {
+				return err
+			}
+			others[target] = updated
+			return nil
+		}
 		texts = []string{}
 		for _, operation := range normalized {
 			var text string
@@ -663,41 +704,22 @@ func (w *LedgerWriter) ApplyAccountOperations(operations []AccountOperation) ([]
 				text = AccountToBeanWithMetadata(operation.Date, operation.Account, operation.Alias, operation.Currency, accountOperationMetadata(operation))
 				next = appendText(next, text)
 			case "update":
-				target := file
-				if _, _, _, findErr := accountBlock(next, operation.Account); findErr != nil {
-					opened, err := w.accountOpenFile(tx, operation.Account)
-					if err != nil {
-						return err
-					}
-					if opened != "" && opened != file {
-						target = opened
-					}
-				}
-				if target == file {
-					updated, err := updateAccountMetadata(next, operation)
-					if err != nil {
-						return err
-					}
-					next = updated
-				} else {
-					content, ok := others[target]
-					if !ok {
-						raw, err := tx.ReadFile(target)
-						if err != nil {
-							return err
-						}
-						content = string(raw)
-					}
-					updated, err := updateAccountMetadata(content, operation)
-					if err != nil {
-						return err
-					}
-					others[target] = updated
+				if err := editIn("open", operation.Account, func(content string) (string, error) {
+					return updateAccountMetadata(content, operation)
+				}); err != nil {
+					return err
 				}
 				text = operationSummary(operation)
 			case "disable":
 				text = fmt.Sprintf("%s close %s\n", operation.Date, operation.Account)
 				next = appendText(next, text)
+			case "enable":
+				if err := editIn("close", operation.Account, func(content string) (string, error) {
+					return removeCloseDirective(content, operation.Account)
+				}); err != nil {
+					return err
+				}
+				text = operationSummary(operation)
 			}
 			texts = append(texts, text)
 		}
@@ -1403,6 +1425,9 @@ func accountOperationMetadata(operation AccountOperation) map[string]MetadataVal
 	if group := normalizeGroup(operation.Group); group != "" {
 		metadata["group"] = group
 	}
+	if icon := strings.TrimSpace(operation.Icon); icon != "" {
+		metadata["icon"] = icon
+	}
 	return metadata
 }
 
@@ -1435,6 +1460,16 @@ func validateAccountOperations(operations []AccountOperation, accounts []Account
 			}
 			account.Active = false
 			known[operation.Account] = account
+		case "enable":
+			account, exists := known[operation.Account]
+			if !exists {
+				return fmt.Errorf("operation %d: account does not exist: %s", i+1, operation.Account)
+			}
+			if account.Active {
+				return fmt.Errorf("operation %d: account is not closed: %s", i+1, operation.Account)
+			}
+			account.Active = true
+			known[operation.Account] = account
 		}
 	}
 	return nil
@@ -1452,22 +1487,48 @@ func updateAccountMetadata(text string, operation AccountOperation) (string, err
 	if group := normalizeGroup(operation.Group); group != "" {
 		block = setMetadataLine(block, "group", metadataValueToBean(group))
 	}
+	if icon := strings.TrimSpace(operation.Icon); icon != "" {
+		block = setMetadataLine(block, "icon", metadataValueToBean(icon))
+	}
 	nextLines := append([]string{}, lines[:start]...)
 	nextLines = append(nextLines, block...)
 	nextLines = append(nextLines, lines[end:]...)
 	return strings.TrimRight(strings.Join(nextLines, "\n"), "\n") + "\n", nil
 }
 
+// removeCloseDirective drops every `close` of the account, with the metadata
+// under it, so the account is open again.
+func removeCloseDirective(text, account string) (string, error) {
+	lines := strings.Split(text, "\n")
+	pattern := directivePattern("close", account)
+	kept := make([]string, 0, len(lines))
+	removed := false
+	for i := 0; i < len(lines); i++ {
+		if !pattern.MatchString(lines[i]) {
+			kept = append(kept, lines[i])
+			continue
+		}
+		removed = true
+		for i+1 < len(lines) && strings.TrimSpace(lines[i+1]) != "" && strings.HasPrefix(lines[i+1], " ") {
+			i++
+		}
+	}
+	if !removed {
+		return "", fmt.Errorf("找不到账本中的账户关闭记录：%s", account)
+	}
+	return strings.Join(kept, "\n"), nil
+}
+
 func accountBlock(text, account string) ([]string, int, int, error) {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	openPattern := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\s+open\s+` + regexp.QuoteMeta(account) + `(?:\s|$)`)
-	directivePattern := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\s+`)
+	datedLine := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\s+`)
 	for start, line := range lines {
 		if !openPattern.MatchString(line) {
 			continue
 		}
 		end := start + 1
-		for end < len(lines) && strings.TrimSpace(lines[end]) != "" && (strings.HasPrefix(lines[end], " ") || strings.HasPrefix(strings.TrimSpace(lines[end]), ";")) && !directivePattern.MatchString(lines[end]) {
+		for end < len(lines) && strings.TrimSpace(lines[end]) != "" && (strings.HasPrefix(lines[end], " ") || strings.HasPrefix(strings.TrimSpace(lines[end]), ";")) && !datedLine.MatchString(lines[end]) {
 			end++
 		}
 		return lines, start, end, nil
@@ -1494,6 +1555,9 @@ func operationSummary(operation AccountOperation) string {
 	}
 	if group := normalizeGroup(operation.Group); group != "" {
 		parts = append(parts, "group="+group)
+	}
+	if icon := strings.TrimSpace(operation.Icon); icon != "" {
+		parts = append(parts, "icon="+icon)
 	}
 	return strings.Join(parts, " ") + "\n"
 }

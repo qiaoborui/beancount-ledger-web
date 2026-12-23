@@ -275,12 +275,7 @@ struct LedgerReportView: View {
 
     private func askAssistant() {
         let question = String(localized: "帮我总结一下 \(reportCalendar.label(currentPeriod)) 的收支，有什么值得注意的")
-        var components = URLComponents()
-        components.scheme = "ledger"
-        components.host = "agent"
-        components.queryItems = [URLQueryItem(name: "q", value: question)]
-        guard let url = components.url else { return }
-        afterClosing { session.openWidgetURL(url) }
+        afterClosing { session.askAgent(question) }
     }
 
     private func updateSettings(_ change: (inout LedgerReportSettings) -> Void) {

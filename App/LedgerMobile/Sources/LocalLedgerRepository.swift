@@ -1255,6 +1255,10 @@ actor LocalLedgerRepository: LedgerRepository {
     func addAccount(input: LedgerAccountInput) async throws {
         let _: BQLCell = try await mutate("/api/ledger/accounts", method: "POST", body: json(input))
     }
+    func applyAccountOperations(_ operations: [LedgerAccountOperation]) async throws {
+        let _: BQLCell = try await mutate("/api/ledger/accounts/operations", method: "POST",
+                                          body: json(LedgerAccountOperationsRequest(operations: operations)))
+    }
     /// Opens `accounts` and appends `entry` as one revision. Separate commits
     /// left the account behind when the opening balance failed validation, so
     /// saving again wrote a duplicate `open`.

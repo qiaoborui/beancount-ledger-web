@@ -1326,6 +1326,24 @@ struct LedgerAccount: Decodable, Equatable, Sendable {
     let label: String
     let group: String
     let active: Bool
+    var metadata: Metadata? = nil
+
+    /// The symbol picked for a category (`icon` metadata on its `open`).
+    var icon: String? { metadata?.icon }
+
+    /// The metadata the app reads. A ledger can hold any value under these
+    /// keys, so one of another type is ignored rather than failing the read.
+    struct Metadata: Decodable, Equatable, Sendable {
+        let icon: String?
+
+        init(icon: String?) { self.icon = icon }
+
+        private enum CodingKeys: String, CodingKey { case icon }
+
+        init(from decoder: any Decoder) throws {
+            icon = try? decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(String.self, forKey: .icon)
+        }
+    }
 }
 
 /// A partial ascending history window plus complete account balances/count.

@@ -67,11 +67,7 @@ extension LedgerSession {
     /// Opens Pilot on a new conversation asking `question`, the way a
     /// ledger://agent?q= link does.
     func askAgent(_ question: String) {
-        var components = URLComponents()
-        components.scheme = "ledger"
-        components.host = "agent"
-        components.queryItems = [URLQueryItem(name: "q", value: question)]
-        if let url = components.url { openWidgetURL(url) }
+        if let url = LedgerExternalRoute.agentURL(question: question) { openWidgetURL(url) }
     }
 
     /// What a live page reruns its queries for.

@@ -303,11 +303,14 @@ func (i AccountInput) Validate() error {
 	return nil
 }
 
+// accountIconPattern accepts a symbol name such as `cup.and.saucer.fill`.
+var accountIconPattern = regexp.MustCompile(`^[a-z0-9]+(\.[a-z0-9]+)*$`)
+
 func (o AccountOperation) Validate() error {
 	switch o.Kind {
-	case "create", "update", "disable":
+	case "create", "update", "disable", "enable":
 	default:
-		return fmt.Errorf("kind must be create, update, or disable")
+		return fmt.Errorf("kind must be create, update, disable, or enable")
 	}
 	if err := validateDate("date", o.Date); err != nil {
 		return err
@@ -323,8 +326,11 @@ func (o AccountOperation) Validate() error {
 	if o.Group != "" && normalizeGroup(o.Group) == "" {
 		return fmt.Errorf("group is not supported")
 	}
-	if o.Kind == "update" && strings.TrimSpace(o.Alias) == "" && strings.TrimSpace(o.Group) == "" {
-		return fmt.Errorf("update requires alias or group")
+	if o.Icon != "" && !accountIconPattern.MatchString(o.Icon) {
+		return fmt.Errorf("icon is invalid")
+	}
+	if o.Kind == "update" && strings.TrimSpace(o.Alias) == "" && strings.TrimSpace(o.Group) == "" && o.Icon == "" {
+		return fmt.Errorf("update requires alias, group, or icon")
 	}
 	return nil
 }

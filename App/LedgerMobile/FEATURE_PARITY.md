@@ -100,18 +100,24 @@ finished:
   new order (VoiceOver: 前移 / 后移), hides a page from the list, and
   恢复默认布局 resets all of it; 完成 sits beside 常用 and at the bottom. The
   layout is kept on the device.
-- 更多 › 分类管理 lists the ledger's 支出分类 or 收入分类 (a two-way switch) on
-  rounded cards like 更多, one card per first-level subject headed by its name
-  (the preset's Chinese name when it is a known subject) and count. Each row
-  shows the category's symbol (its preset's, else the subject's, else a tag),
-  its name and its Beancount path; a closed category is dimmed and tagged
-  已停用. A search field matches name, path and alias, and says how many
-  categories match; with none the page shows an empty state (with 新建分类
-  unless a search is active). 新建分类, from the plus or the empty state, is a
-  card sheet: kind, 上级科目 (a menu), a preset 子分类 or 自定义 name, the
-  `open` directive it will write with a path check, and an editable Beancount
-  path under 高级. The rows open nothing and have no edit, archive or reorder
-  action; a category is opened, not renamed or closed, from the app.
+- 更多 › 分类管理 shows the ledger's 支出分类 or 收入分类 (a two-way switch) as
+  grids of round symbols, one rounded card per first-level subject headed by
+  its name and count: the presets' subjects in their own order, then the
+  ledger's own, then 单独分类 for categories with no subject. A category's
+  symbol is the one picked for it (`icon` metadata on its `open`), else its
+  preset's, else one its name suggests, else its subject's. A search field
+  matches name, path and alias; with no category the page shows an empty state
+  (with 新建分类 unless a search is active). At accessibility text sizes the
+  grids become rows. A tap opens 编辑分类: name and symbol, saved together as
+  `alias` and `icon`; 查看流水; 停用, which writes a `close` dated today after a
+  confirmation, or 重新启用, which takes it out again. Closed categories are
+  folded under 已停用 at the end of the page. 新建分类, from the plus, a card's
+  添加 (which opens on that subject) or the empty state, offers the subject's
+  presets the ledger lacks or a 自定义 name, with the `open` directive and an
+  editable Beancount path under 高级. 让 Pilot 帮你改分类, on local ledgers,
+  takes one sentence (or an example) for what moves transactions: merging,
+  moving and splitting; 编辑分类 opens the same sheet about its category. It
+  starts a Pilot conversation that is asked to show its plan first.
 - iPad uses `NavigationSplitView`; the sidebar lists every destination and keeps
   its visibility across selection changes. It is drawn like the phone's tab
   bar: grey icons, the selected row's symbol filled in ink on the bar's
