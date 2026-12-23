@@ -112,6 +112,7 @@ pub fn load_ledger(
     entry: &Path,
     verified: std::collections::HashSet<PathBuf>,
     unsupported_plugins: Vec<String>,
+    allow_missing_documents: bool,
 ) -> Result<Loaded, Diagnostic> {
     let mut options = LoadOptions::default();
     options.native_plugins_only = true;
@@ -159,6 +160,9 @@ pub fn load_ledger(
         {
             continue;
         }
+        if allow_missing_documents && is_missing_document(error) {
+            continue;
+        }
         errors.push(diagnostic_from_error(error, root));
     }
     for warning in &ledger.options.warnings {
@@ -200,6 +204,12 @@ pub fn load_ledger(
         unsupported_plugins,
         timings,
     })
+}
+
+/// A `document` whose file is gone. The code alone does not say so: the loader
+/// uses E8001 for a plugin it cannot find as well.
+fn is_missing_document(error: &rustledger_loader::LedgerError) -> bool {
+    error.code == "E8001" && error.message.starts_with("Document file not found")
 }
 
 fn diagnostic_from_error(error: &rustledger_loader::LedgerError, root: &Path) -> Diagnostic {

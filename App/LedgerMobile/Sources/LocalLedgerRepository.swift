@@ -1073,13 +1073,22 @@ actor LocalLedgerRepository: LedgerRepository {
     /// Changes the rules as one validated revision. `change` runs on the
     /// newest rules and throws when what it was made for is gone.
     func editRecurring(_ change: @escaping @Sendable (inout LedgerRecurringFile) throws -> Void) async throws {
-        try await ensureWritable()
         guard let current = try await workspace.currentRevision() else { throw LocalLedgerError.previewRequired }
+        let entrypoint = descriptor.entrypoint
+        try await commitFileChange(expecting: current.id) { root in
+            try Self.changeRecurring(in: root, entrypoint: entrypoint, change)
+        }
+    }
+
+    /// Publishes `change`, made to a private copy of the ledger's files, as
+    /// one validated revision.
+    func commitFileChange(expecting revisionID: UUID, _ change: @escaping @Sendable (URL) throws -> Void) async throws {
+        try await ensureWritable()
         let validator = writeValidator, entrypoint = descriptor.entrypoint
         let revision: LocalLedgerWorkspace.Revision
         do {
-            revision = try await workspace.commit(expectedRevisionID: current.id, changes: [], mutateStage: { root in
-                try Self.changeRecurring(in: root, entrypoint: entrypoint, change)
+            revision = try await workspace.commit(expectedRevisionID: revisionID, changes: [], mutateStage: { root in
+                try change(root)
             }, validator: { root in try await validator(root, entrypoint) })
         } catch {
             await discardRetainedStageModel()
@@ -1089,6 +1098,23 @@ actor LocalLedgerRepository: LedgerRepository {
         presentedRevisionID = revision.id
         await storage.didCommit(revision)
         NotificationCenter.default.post(name: Self.didSaveNotification, object: descriptor.id)
+    }
+
+    // MARK: 附件
+
+    /// The engine's document list (`/api/ledger/documents`) of the current
+    /// generation, handed over with that generation's files.
+    func withDocumentList<Value: Sendable>(
+        _ body: @escaping @Sendable (_ revisionID: UUID, _ root: URL, _ response: LocalLedgerResponse) throws -> Value
+    ) async throws -> Value {
+        guard try await workspace.currentRevision() != nil else { throw LocalLedgerError.previewRequired }
+        let engine = engine, entrypoint = descriptor.entrypoint
+        let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path
+        return try await workspace.withCurrentSnapshot { revision, root in
+            let response = try await engine.response(.init(workspaceRoot: root.path, runtimeRoot: runtimeRoot,
+                entrypoint: entrypoint, method: "GET", path: "/api/ledger/documents"))
+            return try body(revision.id, root, response)
+        }
     }
 
     /// The transactions of `records` and the moved `next` of their rules, as
