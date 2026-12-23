@@ -99,38 +99,16 @@ final class LedgerLocalReminderScheduleTests: XCTestCase {
         XCTAssertEqual(LedgerReminderMonthDay.day(31).resolved(daysInMonth: 31), 28)
     }
 
-    func testRequestedImportRemindersReplaceNearbyUserOnes() {
-        var settings = LedgerReminderSettings()
-        settings.imports = .init(isEnabled: true, cadence: .weekly(weekday: 1), time: .init(hour: 20, minute: 0))
-        let report = LedgerReminderContribution(importReminderDates: [
-            date(2026, 11, 22, 9), date(2026, 11, 22, 12), // the second is the same reminder
-            date(2026, 11, 10, 9), // already past
-        ])
-        let plan = LedgerReminderPlanner.plan(settings: settings, now: date(2026, 11, 12, 10),
-            calendar: calendar, recordedToday: false, contributions: [report])
-        XCTAssertEqual(plan.map(\.fireDate), [date(2026, 11, 15, 20), date(2026, 11, 22, 9), date(2026, 11, 29, 20)])
-        XCTAssertTrue(plan.allSatisfy { $0.kind == .importBills && $0.url == LedgerReminderNotification.importsURL })
-        XCTAssertNotEqual(plan[0].body, plan[1].body)
-    }
-
-    func testRequestedImportRemindersWorkWithoutTheUserReminder() {
-        let plan = LedgerReminderPlanner.plan(settings: LedgerReminderSettings(), now: date(2026, 11, 12, 10),
-            calendar: calendar, recordedToday: false,
-            contributions: [.init(importReminderDates: [date(2026, 11, 15, 20)])])
-        XCTAssertEqual(plan.map(\.fireDate), [date(2026, 11, 15, 20)])
-    }
-
     func testOnlyOneReminderPerMinuteByPriority() {
         var settings = LedgerReminderSettings()
         settings.bookkeeping = .init(isEnabled: true, time: .init(hour: 20, minute: 0), repeats: .daily, skipsRecordedDays: true)
         settings.imports = .init(isEnabled: true, cadence: .weekly(weekday: 1), time: .init(hour: 20, minute: 0))
-        let report = LedgerReminderOccurrence(kind: .report, fireDate: date(2026, 11, 22, 20), title: "周报",
-            body: "", categoryIdentifier: LedgerReminderNotification.plainCategory,
-            url: URL(string: "ledger://overview")!, tag: "week")
+        let due = LedgerReminderOccurrence(kind: .recurring, fireDate: date(2026, 11, 22, 20), title: "",
+            body: "", categoryIdentifier: LedgerReminderNotification.plainCategory, url: LedgerRecurringReminders.url)
         let plan = LedgerReminderPlanner.plan(settings: settings, now: date(2026, 11, 12, 10),
-            calendar: calendar, recordedToday: false, contributions: [.init(occurrences: [report])])
+            calendar: calendar, recordedToday: false, contributions: [.init(occurrences: [due])])
         XCTAssertEqual(plan.filter { $0.fireDate == date(2026, 11, 15, 20) }.map(\.kind), [.importBills])
-        XCTAssertEqual(plan.filter { $0.fireDate == date(2026, 11, 22, 20) }.map(\.kind), [.report])
+        XCTAssertEqual(plan.filter { $0.fireDate == date(2026, 11, 22, 20) }.map(\.kind), [.recurring])
         XCTAssertEqual(plan.filter { $0.fireDate == date(2026, 11, 16, 20) }.map(\.kind), [.bookkeeping])
         XCTAssertEqual(Set(plan.map(\.id)).count, plan.count)
         XCTAssertTrue(plan.allSatisfy { $0.id.hasPrefix(LedgerReminderNotification.identifierPrefix) })
@@ -139,13 +117,10 @@ final class LedgerLocalReminderScheduleTests: XCTestCase {
     func testNeverMoreThanTheLimit() {
         let start = date(2026, 11, 12, 10)
         let many = (1...100).map {
-            LedgerReminderOccurrence(kind: .report, fireDate: start.addingTimeInterval(Double($0) * 3600), title: "",
-                body: "", categoryIdentifier: LedgerReminderNotification.plainCategory, url: LedgerReminderNotification.recordURL)
+            LedgerReminderOccurrence(kind: .bookkeeping, fireDate: start.addingTimeInterval(Double($0) * 3600), title: "",
+                body: "", categoryIdentifier: LedgerReminderNotification.bookkeepingCategory, url: LedgerReminderNotification.recordURL)
         }
-        var settings = bookkeeping()
-        settings.imports.isEnabled = true
-        let plan = LedgerReminderPlanner.plan(settings: settings, now: start, calendar: calendar,
-            recordedToday: false, contributions: [.init(occurrences: many)])
+        let plan = LedgerReminderPlanner.limited(many)
         XCTAssertEqual(plan.count, LedgerReminderPlanner.maximumPending)
         XCTAssertLessThanOrEqual(plan.count, 64)
         XCTAssertEqual(plan.map(\.fireDate), plan.map(\.fireDate).sorted())

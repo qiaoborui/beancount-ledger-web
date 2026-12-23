@@ -22,15 +22,6 @@ const appSettingsJSON = `{
     "bookkeeping": {"enabled": true, "time": "21:30", "repeat": "daily", "days": [1, 2, 3, 4, 5, 6, 7],
       "skipsRecordedDays": true},
     "imports": {"enabled": false, "cadence": "weekly", "weekday": 1, "day": 1, "time": "20:00"}
-  },
-  "reports": {
-    "weekly": {"enabled": false, "weekday": 2, "time": "09:00"},
-    "monthly": {"enabled": false, "day": 1, "time": "09:00"},
-    "importReminderBeforeReport": true,
-    "firstWeekday": 2,
-    "sections": [{"id": "overview", "visible": true}, {"id": "categories", "visible": true},
-      {"id": "daily", "visible": true}, {"id": "largest", "visible": true},
-      {"id": "coverage", "visible": true}, {"id": "assistant", "visible": true}]
   }
 }`
 
@@ -67,7 +58,7 @@ func TestAppSettingsSnapshotFromTheShellValidates(t *testing.T) {
 	settings := shellAppSettings(t)
 	if settings.Valuation.Currency != "CNY" || !settings.Reminders.Bookkeeping.Enabled ||
 		settings.Reminders.Bookkeeping.Time != "21:30" || settings.Reminders.Imports.Cadence != "weekly" ||
-		len(settings.Overview.Sections) != len(appOverviewSections) || len(settings.Reports.Sections) != len(appReportSections) {
+		len(settings.Overview.Sections) != len(appOverviewSections) {
 		t.Fatalf("snapshot = %+v", settings)
 	}
 	// A daily reminder's days follow from its repeat, whatever the shell sent.
@@ -128,25 +119,6 @@ func TestAppSettingsUpdateAcceptsEverySection(t *testing.T) {
 					t.Fatalf("imports = %+v", imports)
 				}
 			}},
-		{"reports", `{"reports": {"weekly": {"enabled": true, "weekday": 1, "time": "18:30"}, "monthly": {"enabled": true, "day": 28},
-			"importReminderBeforeReport": false, "firstWeekday": 1}}`,
-			func(t *testing.T, settings appSettingsV1) {
-				reports := settings.Reports
-				if !reports.Weekly.Enabled || reports.Weekly.Weekday != 1 || reports.Weekly.Time != "18:30" ||
-					!reports.Monthly.Enabled || reports.Monthly.Day != 28 || reports.ImportReminderBeforeReport ||
-					reports.FirstWeekday != 1 {
-					t.Fatalf("reports = %+v", reports)
-				}
-			}},
-		{"report sections", `{"reports": {"sections": [{"id": "categories", "visible": true}, {"id": "overview", "visible": false},
-			{"id": "daily", "visible": true}, {"id": "largest", "visible": true}, {"id": "coverage", "visible": false},
-			{"id": "assistant", "visible": true}]}}`,
-			func(t *testing.T, settings appSettingsV1) {
-				sections := settings.Reports.Sections
-				if len(sections) != 6 || sections[0].ID != "categories" || sections[1].Visible {
-					t.Fatalf("sections = %+v", sections)
-				}
-			}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -174,7 +146,7 @@ func TestAppSettingsUpdateRejectsUnknownFieldsAndBadValues(t *testing.T) {
 	cases := map[string]string{
 		"unknown section":            `{"theme": {"dark": true}}`,
 		"unknown field":              `{"reminders": {"bookkeeping": {"at": "22:00"}}}`,
-		"unknown nested field":       `{"reports": {"weekly": {"weekday": 2, "repeat": "weekly"}}}`,
+		"unknown nested field":       `{"reminders": {"imports": {"weekday": 2, "repeat": "weekly"}}}`,
 		"number as time":             `{"reminders": {"bookkeeping": {"time": 2200}}}`,
 		"bad clock hour":             `{"reminders": {"bookkeeping": {"time": "24:00"}}}`,
 		"bad clock form":             `{"reminders": {"bookkeeping": {"time": "9:00"}}}`,
@@ -184,8 +156,8 @@ func TestAppSettingsUpdateRejectsUnknownFieldsAndBadValues(t *testing.T) {
 		"repeated day":               `{"reminders": {"bookkeeping": {"repeat": "custom", "days": [2, 2]}}}`,
 		"bad cadence":                `{"reminders": {"imports": {"cadence": "yearly"}}}`,
 		"bad month day":              `{"reminders": {"imports": {"cadence": "monthly", "day": 31}}}`,
-		"bad weekday":                `{"reports": {"weekly": {"weekday": 8}}}`,
-		"bad first weekday":          `{"reports": {"firstWeekday": 3}}`,
+		"bad weekday":                `{"reminders": {"imports": {"cadence": "weekly", "weekday": 8}}}`,
+		"removed reports section":    `{"reports": {"weekly": {"enabled": true}}}`,
 		"bad currency":               `{"valuation": {"currency": "元"}}`,
 		"empty overview":             `{"overview": {"sections": []}}`,
 		"unknown overview section":   `{"overview": {"sections": ["budget"]}}`,
@@ -193,8 +165,6 @@ func TestAppSettingsUpdateRejectsUnknownFieldsAndBadValues(t *testing.T) {
 		"too many tabs":              `{"tabs": {"tabs": ["overview", "transactions", "accounts", "search"]}}`,
 		"settings tab":               `{"tabs": {"tabs": ["settings"]}}`,
 		"unknown launch page":        `{"tabs": {"launch": "search"}}`,
-		"missing report section":     `{"reports": {"sections": [{"id": "overview", "visible": true}]}}`,
-		"unknown report section":     `{"reports": {"sections": [{"id": "summary", "visible": true}]}}`,
 	}
 	for name, update := range cases {
 		t.Run(name, func(t *testing.T) {

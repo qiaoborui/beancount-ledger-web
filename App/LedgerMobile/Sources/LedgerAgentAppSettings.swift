@@ -1,7 +1,7 @@
 import Foundation
 
 // The App's own settings — the overview's blocks, the bottom tabs, the
-// valuation currency, the reminders and the reports — are kept in
+// valuation currency and the reminders — are kept in
 // `UserDefaults`, not in the ledger, so the file tools cannot reach them. The
 // assistant reads them as one JSON snapshot per turn and changes them through
 // the native settings tools; the shell applies the sections a turn changed and
@@ -69,41 +69,10 @@ struct LedgerAgentAppSettings: Codable, Equatable, Sendable {
         var imports: Imports
     }
 
-    struct Reports: Codable, Equatable, Sendable {
-        struct Weekly: Codable, Equatable, Sendable {
-            var enabled: Bool
-            /// `Calendar` numbering: 1 is Sunday.
-            var weekday: Int
-            var time: String
-        }
-
-        struct Monthly: Codable, Equatable, Sendable {
-            var enabled: Bool
-            /// 1 to 28, or -1 for the month's last day.
-            var day: Int
-            var time: String
-        }
-
-        struct Section: Codable, Equatable, Sendable {
-            var id: String
-            var visible: Bool
-        }
-
-        var weekly: Weekly
-        var monthly: Monthly
-        /// Ask for a 导入账单 reminder the evening before every report.
-        var importReminderBeforeReport: Bool
-        /// `Calendar` numbering: 1 is Sunday.
-        var firstWeekday: Int
-        /// Every report section, in the order the report prints them.
-        var sections: [Section]
-    }
-
     var overview: Overview
     var tabs: Tabs
     var valuation: Valuation
     var reminders: Reminders
-    var reports: Reports
 
     /// The keys the screens already write; the snapshot reads the same values.
     enum Keys {
@@ -119,7 +88,6 @@ enum LedgerAgentAppSettingsSection: String, Codable, CaseIterable, Identifiable,
     case tabs
     case valuation
     case reminders
-    case reports
 
     var id: String { rawValue }
 
@@ -129,7 +97,6 @@ enum LedgerAgentAppSettingsSection: String, Codable, CaseIterable, Identifiable,
         case .tabs: String(localized: "底部标签")
         case .valuation: String(localized: "估值币种")
         case .reminders: String(localized: "提醒")
-        case .reports: String(localized: "周报月报")
         }
     }
 }
@@ -154,6 +121,20 @@ struct LedgerAgentAppSettingsChange: Codable, Equatable, Sendable {
 
     /// 首页布局、提醒 — the sections as one line.
     var titles: String { sections.map(\.title).joined(separator: "、") }
+}
+
+extension LedgerAgentAppSettingsChange {
+    private enum CodingKeys: String, CodingKey { case sections, previous, undoneAt }
+
+    /// A saved answer may name a section a later build dropped (周报月报 went
+    /// away): it is skipped, so the conversation still opens.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(sections: try values.decode([String].self, forKey: .sections)
+                      .compactMap(LedgerAgentAppSettingsSection.init(rawValue:)),
+                  previous: try values.decode(LedgerAgentAppSettings.self, forKey: .previous),
+                  undoneAt: try values.decodeIfPresent(Date.self, forKey: .undoneAt))
+    }
 }
 
 /// The App settings a turn changed, as the native loop reports them.
@@ -194,7 +175,6 @@ enum LedgerAgentAppSettingsPlan {
     case tabs([LedgerDestination], LedgerLaunchPage?)
     case valuation(String)
     case reminders(LedgerReminderSettings)
-    case reports(LedgerReportSettings)
 }
 
 // MARK: - Reading
@@ -203,7 +183,6 @@ extension LedgerAgentAppSettings {
     /// The settings as the screens have them now.
     static func load(defaults: UserDefaults = .standard, valuationCurrency: String) -> Self {
         let reminders = LedgerReminderSettings.load(from: defaults)
-        let reports = LedgerReportSettings.load(from: defaults)
         return LedgerAgentAppSettings(
             overview: .init(sections: overviewEntries(defaults: defaults).map(\.rawValue)),
             tabs: .init(tabs: compactTabs(defaults: defaults).map(\.rawValue),
@@ -218,16 +197,7 @@ extension LedgerAgentAppSettings {
                                              cadence: Self.rawValue(of: reminders.imports.cadence),
                                              weekday: Self.weekday(of: reminders.imports.cadence),
                                              day: Self.day(of: reminders.imports.cadence),
-                                             time: reminders.imports.time.text)),
-            reports: .init(weekly: .init(enabled: reports.weekly.isEnabled, weekday: reports.weekly.weekday,
-                                         time: reports.weekly.time.text),
-                           monthly: .init(enabled: reports.monthly.isEnabled, day: Self.day(of: reports.monthly.day),
-                                          time: reports.monthly.time.text),
-                           importReminderBeforeReport: reports.remindsImportBeforeReport,
-                           firstWeekday: reports.firstWeekday,
-                           sections: LedgerReportSectionPreference.normalized(reports.sections).map {
-                               .init(id: $0.section.rawValue, visible: $0.isVisible)
-                           }))
+                                             time: reminders.imports.time.text)))
     }
 
     static func overviewEntries(defaults: UserDefaults = .standard) -> [OverviewEntry] {
@@ -280,8 +250,7 @@ extension LedgerAgentAppSettings {
     /// The values of one section, checked the way the screen checks them and
     /// worked out as the app's own types. Throws the first problem in the
     /// section, worded so the model can correct it.
-    func plan(for section: LedgerAgentAppSettingsSection,
-              in defaults: UserDefaults = .standard) throws -> LedgerAgentAppSettingsPlan {
+    func plan(for section: LedgerAgentAppSettingsSection) throws -> LedgerAgentAppSettingsPlan {
         switch section {
         case .overview:
             guard !overview.sections.isEmpty else {
@@ -375,43 +344,6 @@ extension LedgerAgentAppSettings {
                 bookkeeping: .init(isEnabled: bookkeeping.enabled, time: time, repeats: repeats,
                                    skipsRecordedDays: bookkeeping.skipsRecordedDays),
                 imports: .init(isEnabled: imports.enabled, cadence: cadence, time: importTime)))
-
-        case .reports:
-            let weekly = reports.weekly
-            let monthly = reports.monthly
-            guard (1...7).contains(weekly.weekday) else {
-                throw LedgerAgentAppSettingsError(String(localized: "周报的星期 \(weekly.weekday) 不对；1 是周日，7 是周六"))
-            }
-            guard reports.firstWeekday == 1 || reports.firstWeekday == 2 else {
-                throw LedgerAgentAppSettingsError(String(localized: "一周从哪天开始只能是 1（周日）或 2（周一）"))
-            }
-            var seen = Set<LedgerReportSection>()
-            var preferences: [LedgerReportSectionPreference] = []
-            for item in reports.sections {
-                guard let section = LedgerReportSection(rawValue: item.id) else {
-                    throw LedgerAgentAppSettingsError(
-                        String(localized: "报告没有叫 \(item.id) 的分区；要按顺序列出全部六项：\(Self.reportIds)"))
-                }
-                guard seen.insert(section).inserted else {
-                    throw LedgerAgentAppSettingsError(String(localized: "报告分区 \(item.id) 出现了两次"))
-                }
-                preferences.append(.init(section: section, isVisible: item.visible))
-            }
-            for section in LedgerReportSection.allCases where !seen.contains(section) {
-                throw LedgerAgentAppSettingsError(
-                    String(localized: "报告分区缺少 \(section.rawValue)；要按顺序列出全部六项，不要的写 visible false"))
-            }
-            // Keep what the agent cannot change: the once-only offer flag.
-            var value = LedgerReportSettings.load(from: defaults)
-            value.weekly = .init(isEnabled: weekly.enabled, weekday: weekly.weekday,
-                                 time: try Self.time(weekly.time, at: String(localized: "周报的时间")))
-            value.monthly = .init(isEnabled: monthly.enabled,
-                                  day: try Self.monthDay(monthly.day, at: String(localized: "月报的日期")),
-                                  time: try Self.time(monthly.time, at: String(localized: "月报的时间")))
-            value.remindsImportBeforeReport = reports.importReminderBeforeReport
-            value.firstWeekday = reports.firstWeekday
-            value.sections = LedgerReportSectionPreference.normalized(preferences)
-            return .reports(value)
         }
     }
 
@@ -437,7 +369,6 @@ extension LedgerAgentAppSettings {
 
     private static var overviewIds: String { OverviewSection.allCases.map(\.rawValue).joined(separator: "、") }
     private static var tabIds: String { LedgerDestination.compactTabCandidates.map(\.rawValue).joined(separator: "、") }
-    private static var reportIds: String { LedgerReportSection.allCases.map(\.rawValue).joined(separator: "、") }
 }
 
 // MARK: - Applying
@@ -467,7 +398,7 @@ extension LedgerAgentAppSettingsHost {
             var result = LedgerAgentAppSettingsApply()
             for section in sections {
                 do {
-                    switch try settings.plan(for: section, in: defaults) {
+                    switch try settings.plan(for: section) {
                     case let .overview(values):
                         session.setOverviewEntries(values)
                     case let .tabs(values, launch):
@@ -487,9 +418,6 @@ extension LedgerAgentAppSettingsHost {
                             $0 = values
                             $0.recurring = recurring
                         }
-                    case let .reports(values):
-                        values.save(to: defaults)
-                        LedgerReportReminders.settingsChanged()
                     }
                     result.applied.append(section)
                 } catch {

@@ -16,15 +16,15 @@ final class LedgerMoreLayoutTests: XCTestCase {
         layout.pin(.query)
         layout.toggleHidden(.categories)
         XCTAssertEqual(LedgerMoreLayout(storage: layout.storage), layout)
-        // An entry a later version dropped (货币 went away) is skipped, an empty pin list kept.
-        XCTAssertEqual(LedgerMoreLayout(storage: "query,currencies|currencies,categories"),
+        // An entry a later version dropped (货币, 周报, Linux) is skipped, an empty pin list kept.
+        XCTAssertEqual(LedgerMoreLayout(storage: "query,currencies,reports|linuxTerminal,linuxFiles,categories"),
                        LedgerMoreLayout(pinned: [.query], hidden: [.categories]))
         XCTAssertEqual(LedgerMoreLayout(storage: "|").pinned, [])
     }
 
     func testPinnedEntriesLeaveTheirGroupAndFollowAvailability() {
         let layout = LedgerMoreLayout.standard
-        XCTAssertEqual(layout.listed(.analysis, available: everything, includingHidden: false), [.reports])
+        XCTAssertEqual(layout.listed(.analysis, available: everything, includingHidden: false), [])
         let noSearch = everything.subtracting([.search])
         XCTAssertEqual(layout.pinnedEntries(available: noSearch), [.incomeExpense, .investments, .imports])
     }
