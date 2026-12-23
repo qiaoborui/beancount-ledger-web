@@ -143,8 +143,8 @@ extension LocalLedgerRepository {
 
     // MARK: Writing
 
-    func previewDocument(_ draft: LedgerDocumentDraft) async throws -> LedgerDocumentWritePreview {
-        try await plan(draft, existing: nil).preview
+    func previewDocument(_ draft: LedgerDocumentDraft, existing path: String? = nil) async throws -> LedgerDocumentWritePreview {
+        try await plan(draft, existing: path).preview
     }
 
     func addDocument(_ draft: LedgerDocumentDraft, data: Data) async throws {

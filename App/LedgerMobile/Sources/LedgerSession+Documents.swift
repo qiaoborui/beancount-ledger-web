@@ -28,8 +28,10 @@ extension LedgerSession {
         try await withDocuments { try await $0.documentFile(path: path) }
     }
 
-    func previewDocument(_ draft: LedgerDocumentDraft) async throws -> LedgerDocumentWritePreview {
-        try await withDocuments { try await $0.previewDocument(draft) }
+    /// What `addDocument` writes, or `registerDocument` for a file already there.
+    func previewDocument(_ draft: LedgerDocumentDraft,
+                         existing: LedgerUnregisteredDocument? = nil) async throws -> LedgerDocumentWritePreview {
+        try await withDocuments { try await $0.previewDocument(draft, existing: existing?.path) }
     }
 
     /// Copies `file` into the ledger and writes its directive.
