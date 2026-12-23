@@ -2616,10 +2616,14 @@ extension BalanceSheetTotals {
     /// and an Assets row in the 其他 group is still an asset. Uses the period
     /// closing valuation where the row has one.
     init(closingRows rows: [AccountBalanceRow]) {
+        self.init(rows: rows) { $0.periodBalancesAvailable ? $0.closingValuation : $0.valuation }
+    }
+
+    private init(rows: [AccountBalanceRow], value valuation: (AccountBalanceRow) -> Int) {
         var assets = 0
         var liabilityBalance = 0
         for row in rows {
-            let value = row.periodBalancesAvailable ? row.closingValuation : row.valuation
+            let value = valuation(row)
             if row.account.hasPrefix("Assets:") {
                 assets += value
             } else if row.account.hasPrefix("Liabilities:") {
@@ -2627,6 +2631,26 @@ extension BalanceSheetTotals {
             }
         }
         self.init(assets: assets, liabilityBalance: liabilityBalance)
+    }
+
+    /// The same totals on the day before the period starts. Meaningful only
+    /// for rows that carry period balances.
+    init(openingRows rows: [AccountBalanceRow]) {
+        self.init(rows: rows, value: \.openingValuation)
+    }
+}
+
+/// The balance sheet at both ends of the page's period, from the rows the
+/// accounts page totals, so 概览 and 账户 agree for any period.
+struct PeriodBalanceSheet: Equatable {
+    let opening: BalanceSheetTotals
+    let closing: BalanceSheetTotals
+
+    /// nil when the ledger held nothing before the period: there is no
+    /// earlier figure to compare with.
+    var netWorthChange: Int? {
+        guard opening.assets != 0 || opening.liabilities != 0 else { return nil }
+        return closing.netWorth - opening.netWorth
     }
 }
 
@@ -2689,6 +2713,14 @@ extension LedgerBootstrap {
         !accountBalances.isEmpty && accountBalances.allSatisfy { $0.periodAvailable == true }
     }
 
+    /// nil when the server sent no period balances.
+    var periodBalanceSheet: PeriodBalanceSheet? {
+        guard periodAccountBalancesAvailable else { return nil }
+        let rows = accountSections(periodBalancesAvailable: true).flatMap(\.rows)
+        return PeriodBalanceSheet(opening: BalanceSheetTotals(openingRows: rows), closing: BalanceSheetTotals(closingRows: rows))
+    }
+
+    /// Current balances, whatever period the page shows.
     var balanceSheetTotals: BalanceSheetTotals {
         let valid = accountBalances.filter { !($0.valuationMissing ?? false) }
         let assets = valid
@@ -3482,12 +3514,15 @@ struct OverviewPeriodStats: Equatable {
     let incomeMonthOverMonth: LedgerPeriodComparison?
     let expenseYearOverYear: LedgerPeriodComparison?
     let incomeYearOverYear: LedgerPeriodComparison?
+    /// Net worth at the end of the period and its change since the period
+    /// began, which for a month is since the previous month end. Without
+    /// period balances: the latest figure and its change since last month end.
     let netWorth: Int?
-    let netWorthMonthChange: Int?
+    let netWorthChange: Int?
 
     init(start: String, end: String, today: String, summary: LedgerSummary,
          comparisons: LedgerPeriodComparisons?, netWorthWindows: LedgerNetWorthWindows?,
-         transactionCount: Int?) {
+         balanceSheet: PeriodBalanceSheet?, transactionCount: Int?) {
         let calendar = LedgerDateRange.calendar
         if let startDate = LedgerDateRange.parse(start), let endDate = LedgerDateRange.parse(end),
            let todayDate = LedgerDateRange.parse(today), todayDate >= startDate, endDate >= startDate {
@@ -3507,8 +3542,13 @@ struct OverviewPeriodStats: Equatable {
         incomeMonthOverMonth = comparisons?.income.monthOverMonth.nonEmpty
         expenseYearOverYear = comparisons?.expense.yearOverYear.nonEmpty
         incomeYearOverYear = comparisons?.income.yearOverYear.nonEmpty
-        netWorth = netWorthWindows?.latest?.netWorth
-        netWorthMonthChange = netWorthWindows?.monthChange
+        if let balanceSheet {
+            netWorth = balanceSheet.closing.netWorth
+            netWorthChange = balanceSheet.netWorthChange
+        } else {
+            netWorth = netWorthWindows?.latest?.netWorth
+            netWorthChange = netWorthWindows?.monthChange
+        }
     }
 }
 
@@ -3745,14 +3785,21 @@ struct OverviewCurrencyExposure: Equatable {
     let total: Int
     let unvaluedCurrencies: [String]
 
-    init?(balances: [AccountBalance]) {
+    /// `closing` takes the balances at the end of the page's period instead of
+    /// the current ones. A row the server could not value at one end of the
+    /// period is still counted when its closing valuation is there.
+    init?(balances: [AccountBalance], closing: Bool = false) {
         var totals: [String: Int] = [:]
         var unvalued = Set<String>()
-        for row in balances where row.account.hasPrefix("Assets:") && row.amount > 0 {
-            if row.valuationMissing ?? false {
+        for row in balances where row.account.hasPrefix("Assets:") {
+            let amount = closing ? row.closingAmount ?? row.amount : row.amount
+            let valuation = closing ? row.closingValuation ?? row.valuation : row.valuation
+            let missing = closing ? (row.periodValuationMissing ?? false) && valuation == 0 : row.valuationMissing ?? false
+            guard amount > 0 else { continue }
+            if missing {
                 unvalued.insert(row.currency)
-            } else if row.valuation > 0 {
-                totals[row.currency, default: 0] += row.valuation
+            } else if valuation > 0 {
+                totals[row.currency, default: 0] += valuation
             }
         }
         let total = totals.values.reduce(0, +)
