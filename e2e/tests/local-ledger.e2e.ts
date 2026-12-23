@@ -336,7 +336,7 @@ test('local account history and widget day reach the transaction, and a delete c
   await expect(screen.getByTestId('account-history-previous')).toHaveCount(0);
   await expect(screen.getByTestId('account-history-page')).toHaveCount(0);
   await expect(screen.getByTestId('account-balance-trend-chart')).toBeAttached({ timeout: 20_000 });
-  await screen.getByRole('button', '校对余额').first().tap();
+  await screen.getByRole('button', /^(校对余额|核对当前余额)$/).first().tap();
   await expect(screen.getByTestId('reconciliation-card-Assets:Bank').first()).toBeAttached({ timeout: 20_000 });
   await screen.getByRole('button', '取消').first().tap();
   await expect(screen.getByTestId('reconciliation-card-Assets:Bank').first()).toHaveCount(0, { timeout: 10_000 });

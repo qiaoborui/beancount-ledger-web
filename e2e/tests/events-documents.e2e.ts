@@ -7,7 +7,7 @@
 //
 // SHOTS_DIR=<dir> also saves screenshots of each page; CI leaves it unset.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'e2e';
@@ -67,6 +67,11 @@ async function openDemo(device: Device, screen: Screen): Promise<{ launch: Local
   await createEmptyLedger(screen);
   simctl('terminate', udid, BUNDLE);
   const root = workspace(launch);
+  // The app keeps what it derived from a version, and this rewrites one in place.
+  const ledger = root.slice(0, root.indexOf('/generations/'));
+  for (const name of readdirSync(ledger)) {
+    if (/^\.[a-z-]+-presentation/.test(name)) rmSync(join(ledger, name), { recursive: true });
+  }
   cpSync(demo, root, { recursive: true });
   const put = (path: string, lines: string[]) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });

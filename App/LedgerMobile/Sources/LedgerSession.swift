@@ -244,7 +244,7 @@ final class LedgerSession: ObservableObject {
     @Published var rangePickerPresented = false
     @Published private(set) var passkeyAvailable = false
     @Published private(set) var privacyShielded = true {
-        didSet { if privacyShielded { resetLocalTransactionWindow() } }
+        didSet { if privacyShielded { resetLocalTransactionWindow(); discardLocalEvents() } }
     }
     @Published private(set) var privacyCoverArmed = false
     @Published private(set) var isAuthenticationBusy = false
@@ -331,6 +331,7 @@ final class LedgerSession: ObservableObject {
                 cancelLocalTransactionReaders()
             } else {
                 resetLocalTransactionWindow()
+                discardLocalEvents()
             }
         }
     }
@@ -425,7 +426,14 @@ final class LedgerSession: ObservableObject {
     private var accountTrendRequestID: UUID?
     private var accountReadSequence: AccountReadSequence?
 
+    /// All of history, whatever the list of transactions shows, so a filter or
+    /// another month keeps it. After a write it stays until the new one is read.
     @Published private(set) var localEventTagSummaries: [EventTagSummary]?
+    private var eventTagSummaryRevision: UUID?
+    private var eventTagSummaryReading: UUID?
+    /// The names and dates last read, for pages that open before their own read.
+    @Published private(set) var localEvents: LedgerEventsSnapshot?
+    private var eventPrefetch: Task<Void, Never>?
     @Published private(set) var localEventTagSummaryError: String?
     @Published private(set) var isLocalEventTagSummaryLoading = false
     private var eventTagSummaryTask: Task<Void, Never>?
@@ -4623,6 +4631,7 @@ final class LedgerSession: ObservableObject {
                       expectedLocation == self.location, self.phase == .ready else { return }
                 self.prefetchAnalysis()
                 self.prefetchLocalTransactionSummary()
+                self.prefetchLocalEvents()
                 self.scheduleLocalWidgetPublish(.init(ledger: payload, contextURL: contextURL,
                     valuationCurrency: payload.valuationCurrency, generation: generation,
                     localRevisionID: presentationRevision))
@@ -4651,6 +4660,7 @@ final class LedgerSession: ObservableObject {
             }
             prefetchAnalysis()
             prefetchLocalTransactionSummary()
+            prefetchLocalEvents()
         }
     }
 
@@ -5148,9 +5158,6 @@ final class LedgerSession: ObservableObject {
         eventWindowTask?.cancel(); eventWindowTask = nil
         eventReportID = nil
         eventReportTask?.cancel(); eventReportTask = nil
-        eventTagSummaryID = nil
-        eventTagSummaryTask?.cancel(); eventTagSummaryTask = nil
-        localEventTagSummaries = nil; localEventTagSummaryError = nil; isLocalEventTagSummaryLoading = false
         widgetWindowRequestID = nil
         widgetWindowTask?.cancel(); widgetWindowTask = nil
         widgetSummaryRequestID = nil
@@ -5190,6 +5197,37 @@ final class LedgerSession: ObservableObject {
         localTransactionAppend.set(false)
         localTransactionWindowError = nil
         if let reader { Task { await reader.invalidate() } }
+    }
+
+    /// Another ledger, or a shielded one.
+    private func discardLocalEvents() {
+        eventPrefetch?.cancel(); eventPrefetch = nil
+        eventTagSummaryID = nil
+        eventTagSummaryTask?.cancel(); eventTagSummaryTask = nil
+        eventTagSummaryRevision = nil
+        if localEventTagSummaries != nil { localEventTagSummaries = nil }
+        if localEvents != nil { localEvents = nil }
+        localEventTagSummaryError = nil; isLocalEventTagSummaryLoading = false
+    }
+
+    func keepLocalEvents(_ snapshot: LedgerEventsSnapshot) {
+        if localEvents != snapshot { localEvents = snapshot }
+    }
+
+    /// Reads what 事件 and 附件 show before they are opened. A version already
+    /// read comes from disk; after a write the model is loaded anyway.
+    private func prefetchLocalEvents() {
+        eventPrefetch?.cancel()
+        guard Self.prefetchesLocalTransactionSummary, isLocal else { return }
+        eventPrefetch = Task(priority: .utility) { @MainActor [weak self] in
+            await Task.yield()
+            guard let self, !Task.isCancelled else { return }
+            _ = try? await self.events()
+            guard !Task.isCancelled else { return }
+            await self.loadLocalEventTagSummaries()
+            guard !Task.isCancelled else { return }
+            _ = try? await self.documents()
+        }
     }
 
     private func clearLocalTransactionRows() {
@@ -5581,7 +5619,7 @@ final class LedgerSession: ObservableObject {
         let task = Task { @MainActor [self] in
             try validateLocalRead(context)
             let reader = try await repository.makeTransactionWindow(start: Self.allHistoryEventRange.start,
-                end: Self.allHistoryEventRange.end, filter: .init(tags: [tag]),
+                end: Self.allHistoryEventRange.end, tag: tag, filter: .init(tags: [tag]),
                 expectedRevisionID: context.revisionID, limits: .init(maxRows: 100))
             do {
                 var window = try await reader.nextWindow()
@@ -5643,9 +5681,10 @@ final class LedgerSession: ObservableObject {
     func loadLocalEventTagSummaries(force: Bool = false) async {
         guard isLocal, !Task.isCancelled else { return }
         do {
-            let context = try localReadContext()
+            var context = try localReadContext()
+            context.windowScoped = false
             guard let repository = localRepository else { throw CancellationError() }
-            if localEventTagSummaries != nil && !force {
+            if localEventTagSummaries != nil, eventTagSummaryRevision == context.revisionID, !force {
                 let current = try await repository.workspace.currentRevision()
                 try validateLocalRead(context)
                 guard current?.id == context.revisionID else {
@@ -5655,16 +5694,17 @@ final class LedgerSession: ObservableObject {
                 }
                 return
             }
-            if let running = eventTagSummaryTask, !force {
+            if let running = eventTagSummaryTask, eventTagSummaryReading == context.revisionID, !force {
                 await running.value
                 return
             }
             eventTagSummaryTask?.cancel()
             let id = UUID(); eventTagSummaryID = id
+            eventTagSummaryReading = context.revisionID
             isLocalEventTagSummaryLoading = true; localEventTagSummaryError = nil
             // The session-owned task publishes and cleans up even if every view
             // waiter disappears. Only context invalidation/force cancels shared work.
-            let task = Task { @MainActor [self] in
+            let task = Task { @MainActor [self, context] in
                 defer {
                     if eventTagSummaryID == id {
                         isLocalEventTagSummaryLoading = false
@@ -5681,6 +5721,7 @@ final class LedgerSession: ObservableObject {
                     try validateLocalRead(context)
                     guard eventTagSummaryID == id else { return }
                     guard current?.id == context.revisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
+                    eventTagSummaryRevision = context.revisionID
                     localEventTagSummaries = result
                     localEventTagSummaryError = nil
                 } catch {

@@ -1083,12 +1083,7 @@ struct TransactionsView: View {
             }
             if showsPlaceholder {
                 Section {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small).tint(BalancedPalette.meta)
-                        Text("正在读取流水…")
-                    }
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
+                    LedgerLoadingView(title: String(localized: "正在读取流水…"), layout: .page)
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("transaction-list-loading")
@@ -1359,12 +1354,7 @@ struct TransactionsView: View {
     @ViewBuilder
     private var tableEmptyState: some View {
         if isAwaitingRows {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small).tint(BalancedPalette.meta)
-                Text("正在读取流水…")
-            }
-            .balancedFont(size: LedgerType.note)
-            .foregroundStyle(BalancedPalette.meta)
+            LedgerLoadingView(title: String(localized: "正在读取流水…"), layout: .page)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("transaction-list-loading")
@@ -2171,7 +2161,7 @@ private struct TransactionFilterSheet: View {
                         if let facetsError {
                             StatusBanner(message: facetsError, onDismiss: {})
                             Button("重新读取筛选项") { onRetryFacets?() }
-                        } else { ProgressView("正在读取完整范围筛选项") }
+                        } else { LedgerLoadingView(title: String(localized: "正在读取完整范围筛选项")) }
                     }
                 }
                 Section {

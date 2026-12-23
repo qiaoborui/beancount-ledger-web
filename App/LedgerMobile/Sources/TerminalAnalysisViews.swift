@@ -446,7 +446,7 @@ struct TerminalIncomeExpenseReport: View {
 
     /// The last few events, each opening its page, and the way to all of them.
     private var eventsSection: some View {
-        let catalog = LedgerEventCatalog(summaries: events, records: eventRecords, preferredCurrency: currency)
+        let catalog = LedgerEventCatalog(summaries: events, records: session.localEvents?.records ?? eventRecords, preferredCurrency: currency)
         return VStack(alignment: .leading, spacing: 0) {
             balancedSechead(String(localized: "事件"), aside: String(localized: "独立核算"))
             if session.isLocal, let error = session.localEventTagSummaryError {
@@ -454,7 +454,7 @@ struct TerminalIncomeExpenseReport: View {
                 Button("重试事件汇总") { Task { await session.loadLocalEventTagSummaries(force: true) } }
                     .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink).padding(.horizontal, 20).frame(minHeight: 44)
             } else if session.isLocal && session.localEventTagSummaries == nil {
-                ProgressView("正在统计事件…").padding(.horizontal, 20).padding(.vertical, 12)
+                LedgerLoadingView(title: String(localized: "正在统计事件…")).padding(.horizontal, 20).padding(.vertical, 12)
             } else if catalog.events.isEmpty {
                 empty(String(localized: "还没有事件"))
             }

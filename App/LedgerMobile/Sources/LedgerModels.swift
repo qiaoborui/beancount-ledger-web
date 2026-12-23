@@ -3233,7 +3233,7 @@ struct EventTagDailyPoint: Identifiable, Equatable, Sendable {
     var id: String { date }
 }
 
-struct EventTagSummary: Identifiable, Equatable, Sendable {
+struct EventTagSummary: Codable, Identifiable, Equatable, Sendable {
     let tag: String
     let transactionCount: Int
     let totalExpense: Int // net of refunds

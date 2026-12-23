@@ -1072,8 +1072,14 @@ final class LocalTransactionWindowSessionTests: XCTestCase {
         }
     }
 
-    func testEventTagSummaryCoalescesReadersAndResetRejectsLatePublication() async throws {
-        let (session, engine, _) = try await fixture()
+    /// Drops what is kept on disk, so the next read asks the engine.
+    private func repositoryWithoutKeptEvents(_ repository: LocalLedgerRepository) async throws {
+        let kept = repository.workspace.rootDirectory.appendingPathComponent(".event-tags-presentation")
+        if FileManager.default.fileExists(atPath: kept.path) { try FileManager.default.removeItem(at: kept) }
+    }
+
+    func testEventTagSummaryCoalescesReadersOutlivesResetsAndRejectsLatePublication() async throws {
+        let (session, engine, repository) = try await fixture()
         defer { session.chooseLedger() }
         let original = session.ledger?.transactions
         let entered = expectation(description: "events awaiting")
@@ -1093,14 +1099,16 @@ final class LocalTransactionWindowSessionTests: XCTestCase {
         await session.loadLocalEventTagSummaries()
         let cachedRequests = await engine.pageRequests
         XCTAssertEqual(cachedRequests.count, 1)
+        // Another filter or month is not another history.
         session.resetLocalTransactionWindow()
-        XCTAssertNil(session.localEventTagSummaries)
+        XCTAssertEqual(session.localEventTagSummaries?.first?.transactionCount, 3)
         let lateEntered = expectation(description: "late events")
         let lateGate = Gate(lateEntered)
         await engine.pause(gate: lateGate)
-        let late = Task { await session.loadLocalEventTagSummaries() }
+        try await repositoryWithoutKeptEvents(repository)
+        let late = Task { await session.loadLocalEventTagSummaries(force: true) }
         await fulfillment(of: [lateEntered], timeout: 3)
-        session.resetLocalTransactionWindow()
+        session.chooseLedger()
         await lateGate.release(); await late.value
         XCTAssertNil(session.localEventTagSummaries)
         XCTAssertFalse(session.isLocalEventTagSummaryLoading)

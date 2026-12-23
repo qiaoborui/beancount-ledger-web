@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -970,5 +971,61 @@ func TestLocalPendingCandidatesScopesFiltersAndByteLimits(t *testing.T) {
 	snapshot.Transactions[0].Metadata["status"] = strings.Repeat("<", localTransactionPageBytes/6+1)
 	if status, _, err := localTransactionPageResponse(cfg, snapshot, map[string]string{"dialect": localNativePendingCandidatesDialect}); status != 413 || err == nil {
 		t.Fatal("oversize pending evidence accepted")
+	}
+}
+
+func TestLocalTaggedCandidatePageSkipsOnlyRowsWithoutTheTag(t *testing.T) {
+	cfg, snapshot := pageFixture(30)
+	for i := range snapshot.Transactions {
+		snapshot.Transactions[i].Tags = nil
+		if i%3 == 0 {
+			snapshot.Transactions[i].Tags = []string{"trip"}
+		}
+		if i%10 == 0 {
+			snapshot.Transactions[i].Tags = append(snapshot.Transactions[i].Tags, "work")
+		}
+	}
+	read := func(query map[string]string) []Transaction {
+		rows := []Transaction{}
+		query["limit"] = "4"
+		for {
+			page := readCandidatePage(t, cfg, snapshot, query)
+			rows = append(rows, page.Transactions...)
+			if page.NextCursor == "" {
+				return rows
+			}
+			query["cursor"] = page.NextCursor
+		}
+	}
+	all := read(map[string]string{})
+	for _, tag := range []string{"", "trip", "work", "none"} {
+		want := []Transaction{}
+		for _, txn := range all {
+			if (tag == "" && len(txn.Tags) > 0) || queryStringSliceContains(txn.Tags, tag) {
+				want = append(want, txn)
+			}
+		}
+		query := map[string]string{"dialect": localNativeTaggedCandidatesDialect}
+		if tag != "" {
+			query["tag"] = tag
+		}
+		if got := read(query); !reflect.DeepEqual(got, want) {
+			t.Fatalf("tag %q: %d rows, want %d", tag, len(got), len(want))
+		}
+	}
+	for _, query := range []map[string]string{
+		{"dialect": localNativeTaggedCandidatesDialect, "tag": ""},
+		{"dialect": localNativeTaggedCandidatesDialect, "account": "Expenses:Food"},
+		{"dialect": localNativeCandidatesDialect, "tag": "trip"},
+	} {
+		if status, _, err := localTransactionPageResponse(cfg, snapshot, query); status != http.StatusBadRequest || err == nil {
+			t.Fatalf("accepted %v", query)
+		}
+	}
+	// A cursor belongs to its tag.
+	first := readCandidatePage(t, cfg, snapshot, map[string]string{"dialect": localNativeTaggedCandidatesDialect, "tag": "trip", "limit": "1"})
+	if status, _, _ := localTransactionPageResponse(cfg, snapshot, map[string]string{
+		"dialect": localNativeTaggedCandidatesDialect, "tag": "work", "cursor": first.NextCursor}); status != http.StatusConflict {
+		t.Fatalf("foreign cursor: %d", status)
 	}
 }

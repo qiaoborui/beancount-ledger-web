@@ -171,7 +171,7 @@ struct LedgerDocumentAddSheet: View {
                 }
             }
         } else if importing {
-            EventReportLoadingPanel(title: String(localized: "正在读取文件"))
+            LedgerLoadingView(title: String(localized: "正在读取文件"))
         } else {
             LedgerDocumentOriginMenu { origin = $0 } label: {
                 LedgerCard {
@@ -201,7 +201,7 @@ struct LedgerDocumentAddSheet: View {
             Text("会关联到打开的这笔交易").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
         }
         if reading {
-            EventReportLoadingPanel(title: String(localized: "正在识别金额和日期"))
+            LedgerLoadingView(title: String(localized: "正在识别金额和日期"))
         }
         Button { choosingTransaction = true } label: {
             Text(transactionSource == nil ? "选择交易，或只挂在账户上" : "选其他交易，或只挂在账户上")
@@ -484,7 +484,7 @@ private struct LedgerDocumentTransactionPicker: View {
             EventReportErrorPanel(title: String(localized: "交易没有读出来"), detail: errorMessage,
                                   action: String(localized: "重试")) { Task { await search() } }
         } else {
-            EventReportLoadingPanel(title: String(localized: "正在读取交易"))
+            LedgerLoadingView(title: String(localized: "正在读取交易"))
         }
     }
 

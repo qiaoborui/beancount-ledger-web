@@ -78,7 +78,7 @@ enum LedgerEventDay {
 // MARK: - Amounts
 
 /// What was spent in one currency. Currencies are never added together.
-struct EventTagAmount: Equatable, Identifiable, Sendable {
+struct EventTagAmount: Codable, Equatable, Identifiable, Sendable {
     let currency: String
     /// Expenses, less refunds.
     var spend = 0
@@ -132,7 +132,7 @@ struct EventTagAmount: Equatable, Identifiable, Sendable {
 }
 
 /// One day of a tag.
-struct EventTagDay: Equatable, Sendable {
+struct EventTagDay: Codable, Equatable, Sendable {
     let date: String
     var count: Int
     var amounts: [EventTagAmount]

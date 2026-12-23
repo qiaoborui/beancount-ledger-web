@@ -30,7 +30,7 @@ struct EventTagListView: View {
             ? session.localEventTagSummaries ?? []
             : EventTagCalculator.summarizeAllTags(from: session.visibleTransactions,
                 accountLabels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? []))
-        return LedgerEventCatalog(summaries: summaries, records: records, preferredCurrency: session.ledger?.valuationCurrency)
+        return LedgerEventCatalog(summaries: summaries, records: session.isLocal ? session.localEvents?.records ?? records : records, preferredCurrency: session.ledger?.valuationCurrency)
     }
 
     var body: some View {
@@ -49,7 +49,7 @@ struct EventTagListView: View {
                             Task { await session.loadLocalEventTagSummaries(force: true) }
                         }
                     } else if session.isLocal && session.localEventTagSummaries == nil {
-                        EventReportLoadingPanel(title: String(localized: "正在统计全部标签…"))
+                        LedgerLoadingView(title: String(localized: "正在统计全部标签…"))
                     } else {
                         let catalog = catalog
                         if catalog.isEmpty { emptyState } else if !trimmedQuery.isEmpty { results(catalog) } else { content(catalog, proxy) }

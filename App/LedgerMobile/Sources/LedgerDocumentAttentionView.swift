@@ -29,7 +29,7 @@ struct LedgerDocumentAttentionView: View {
                     EventReportErrorPanel(title: String(localized: "附件没有读出来"), detail: errorMessage,
                                           action: String(localized: "重试")) { Task { await load() } }
                 } else {
-                    EventReportLoadingPanel(title: String(localized: "正在读取附件"))
+                    LedgerLoadingView(title: String(localized: "正在读取附件"))
                 }
             }
             .padding(.horizontal, LedgerSpace.page)

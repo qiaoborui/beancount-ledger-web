@@ -131,7 +131,7 @@ struct LedgerDocumentDetailView: View {
                 } else if let fileError {
                     note("exclamationmark.circle", fileError, color: BalancedPalette.expense)
                 } else {
-                    ProgressView()
+                    LedgerLoadingView(title: String(localized: "正在读取文件"), layout: .page)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -301,7 +301,7 @@ private struct LedgerDocumentFilePreview: View {
                     Image(uiImage: image).resizable().scaledToFit()
                         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 } else {
-                    ProgressView()
+                    LedgerLoadingView(title: String(localized: "正在读取文件"), layout: .page)
                 }
             case .table, .other:
                 LedgerDocumentThumbnail(source: .picked(url), width: 200, height: 260, cornerRadius: 9)

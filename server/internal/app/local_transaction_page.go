@@ -31,6 +31,10 @@ const localNativeSearchCandidatesDialect = "native-search-candidates-v1"
 // Pending classification needs source editor flag evidence, but never a draft.
 const localNativePendingCandidatesDialect = "native-pending-candidates-v1"
 
+// Candidates with at least one tag, or with the one named by `tag`: most of a
+// ledger has none, and the event totals need not carry those rows across.
+const localNativeTaggedCandidatesDialect = "native-tagged-candidates-v1"
+
 // Process-scoped MAC makes cursors opaque: restarting the app requires a fresh
 // first page, and clients cannot substitute a source revision or filter set.
 var localCursorKey = func() []byte {
@@ -123,16 +127,18 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 	candidates := false
 	searchCandidates := false
 	pendingCandidates := false
+	taggedCandidates := false
 	if dialect, exists := query["dialect"]; exists {
 		if evidence {
 			return 400, nil, errors.New("dialect is not valid on history-page")
 		}
 		switch dialect {
-		case localNativeCandidatesDialect, localNativeSearchCandidatesDialect, localNativePendingCandidatesDialect:
+		case localNativeCandidatesDialect, localNativeSearchCandidatesDialect, localNativePendingCandidatesDialect, localNativeTaggedCandidatesDialect:
+			taggedCandidates = dialect == localNativeTaggedCandidatesDialect
 			// Presence, including an empty value, is an error: silently accepting
 			// a filter could make a caller mistake raw candidates for matches.
 			for _, key := range []string{"q", "account", "tag", "tags", "kind"} {
-				if _, exists := query[key]; exists {
+				if _, exists := query[key]; exists && !(taggedCandidates && key == "tag" && query[key] != "") {
 					return 400, nil, fmt.Errorf("%s is not valid on native candidate pages", key)
 				}
 			}
@@ -179,7 +185,7 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 	modelRevision := fmt.Sprintf("%s:%d", snapshot.Version, snapshot.localReadModelID)
 	scopeBytes, _ := json.Marshal([]string{cfg.LedgerRoot, cfg.localEntrypoint, modelRevision, effectiveStart, effectiveEnd, query["q"], query["account"], query["tag"], query["kind"], strconv.FormatBool(evidence)})
 	if candidates {
-		scopeBytes, _ = json.Marshal([]string{cfg.LedgerRoot, cfg.localEntrypoint, modelRevision, query["dialect"], start, end})
+		scopeBytes, _ = json.Marshal([]string{cfg.LedgerRoot, cfg.localEntrypoint, modelRevision, query["dialect"], start, end, query["tag"]})
 	}
 	scope := fmt.Sprintf("%x", sha256.Sum256(scopeBytes))
 	offset := 0
@@ -213,6 +219,15 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 		}
 		if filter != nil && !filter.Matches(txn) {
 			continue
+		}
+		if taggedCandidates {
+			if tag := query["tag"]; tag != "" {
+				if !queryStringSliceContains(txn.Tags, tag) {
+					continue
+				}
+			} else if len(txn.Tags) == 0 {
+				continue
+			}
 		}
 		if !candidates {
 			if account := query["account"]; account != "" && !transactionHasAccountPrefix(txn, account) {

@@ -9,7 +9,10 @@ extension LedgerSession {
         guard phase == .ready, let localRepository else {
             throw LedgerRepositoryError.capabilityUnavailable("events")
         }
-        return try await localRepository.events()
+        let snapshot = try await localRepository.events()
+        guard phase == .ready, !privacyShielded, self.localRepository === localRepository else { throw CancellationError() }
+        keepLocalEvents(snapshot)
+        return snapshot
     }
 
     /// Names or dates a tag in one validated change, then presents the new revision.

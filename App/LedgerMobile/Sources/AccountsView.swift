@@ -976,14 +976,7 @@ struct AccountDetailView: View {
             } else if session.isLocal {
                 localAccountSummary
             } else {
-                VStack(spacing: LedgerSpacing.md) {
-                    ProgressView()
-                        .tint(BalancedPalette.fill)
-                    Text("正在加载账户详情")
-                        .font(.system(.footnote, design: .default, weight: .medium))
-                        .foregroundStyle(BalancedPalette.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                LedgerLoadingView(title: String(localized: "正在加载账户详情"), layout: .page)
             }
         }
         .environment(\.ledgerChartRevealMemory, chartReveals)
@@ -1165,7 +1158,7 @@ struct AccountDetailView: View {
                 Text("余额趋势读取失败：\(trendError)").foregroundStyle(.secondary)
                 Button("重试余额趋势") { reloadToken += 1 }
             } else if trendLoading {
-                ProgressView("正在读取完整余额趋势…")
+                LedgerLoadingView(title: String(localized: "正在读取完整余额趋势…"))
             } else {
                 Text("余额趋势需要重新读取。").foregroundStyle(.secondary)
                 Button("重新读取余额趋势") { reloadToken += 1 }
@@ -1700,23 +1693,24 @@ private struct AccountBalanceTrendPanel: View {
         return start == end ? start : "\(start) – \(end)"
     }
 
+    /// A tap picks a day and a sideways drag moves along them. The drag waits
+    /// for some distance, so a swipe that starts on the chart scrolls the page.
     private func selectionOverlay(proxy: ChartProxy) -> some View {
         GeometryReader { geometry in
             Rectangle()
                 .fill(.clear)
                 .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            guard let plotFrame = proxy.plotFrame else { return }
-                            let frame = geometry[plotFrame]
-                            let x = value.location.x - frame.minX
-                            guard x >= 0, x <= frame.width,
-                                  let position: Double = proxy.value(atX: x) else { return }
-                            selectedIndex = axis.nearestIndex(to: position)
-                        }
-                )
+                .gesture(SpatialTapGesture().onEnded { select(at: $0.location, proxy: proxy, geometry: geometry) })
+                .gesture(DragGesture(minimumDistance: 16).onChanged { select(at: $0.location, proxy: proxy, geometry: geometry) })
         }
+    }
+
+    private func select(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) {
+        guard let plotFrame = proxy.plotFrame else { return }
+        let frame = geometry[plotFrame]
+        let x = location.x - frame.minX
+        guard x >= 0, x <= frame.width, let position: Double = proxy.value(atX: x) else { return }
+        selectedIndex = axis.nearestIndex(to: position)
     }
 }
 

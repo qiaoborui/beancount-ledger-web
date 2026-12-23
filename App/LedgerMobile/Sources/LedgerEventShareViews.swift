@@ -20,25 +20,6 @@ private struct EventReportLink: View {
     }
 }
 
-/// One stable loading row. A plain inline `ProgressView` sat above the scroll
-/// content and shifted layout as it appeared, disappeared and duplicated.
-struct EventReportLoadingPanel: View {
-    let title: String
-
-    var body: some View {
-        HStack(spacing: 10) {
-            ProgressView().controlSize(.small).tint(BalancedPalette.meta)
-            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 14)
-        .frame(minHeight: 44)
-        .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(title)
-    }
-}
-
 /// Inline retry affordance for a stale-but-usable aggregate.
 struct EventReportInlineNotice: View {
     let text: String

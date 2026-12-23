@@ -170,11 +170,7 @@ struct ImportHistoryView: View {
     }
 
     private var loadingState: some View {
-        VStack(spacing: 12) {
-            ProgressView().tint(BalancedPalette.fill)
-            Text("正在整理导入记录").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        LedgerLoadingView(title: String(localized: "正在整理导入记录"), layout: .page)
     }
 
     private func failureState(_ message: String) -> some View {

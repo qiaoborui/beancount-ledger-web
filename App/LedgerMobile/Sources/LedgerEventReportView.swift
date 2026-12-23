@@ -90,12 +90,12 @@ struct EventTagReportView: View {
     }
 
     private var summary: EventTagSummary? {
-        session.isLocal ? aggregate?.summary
+        session.isLocal ? (aggregateCurrent ? aggregate?.summary : nil) ?? session.localEventTagSummaries?.first { $0.tag == tag }
             : EventTagCalculator.summarizeAllTags(from: session.visibleTransactions, accountLabels: accountLabels).first { $0.tag == tag }
     }
 
     private var event: LedgerEvent {
-        LedgerEvent(tag: tag, summary: summary, record: record, preferredCurrency: session.ledger?.valuationCurrency)
+        LedgerEvent(tag: tag, summary: summary, record: aggregateCurrent ? record : record ?? session.localEvents?.records.first { $0.tag == tag }, preferredCurrency: session.ledger?.valuationCurrency)
     }
 
     var body: some View {
@@ -108,13 +108,14 @@ struct EventTagReportView: View {
                 if let message = exportError {
                     EventReportErrorPanel(title: String(localized: "完整事件文件生成失败"), detail: message, action: String(localized: "关闭")) { exportError = nil }
                 }
-                if exportID != nil { EventReportLoadingPanel(title: String(localized: "正在生成完整事件文件…")) }
-                if !session.isLocal || aggregateCurrent {
-                    sections(event)
+                if exportID != nil { LedgerLoadingView(title: String(localized: "正在生成完整事件文件…")) }
+                if !session.isLocal || aggregateCurrent || (summary != nil && !session.privacyShielded && aggregateError == nil) {
+                    // The list already has the figures; the rest follows them.
+                    sections(event, complete: !session.isLocal || aggregateCurrent)
                 } else if let aggregateError {
                     EventReportErrorPanel(title: String(localized: "事件汇总读取失败"), detail: aggregateError, action: String(localized: "重试汇总")) { reload += 1 }
                 } else {
-                    EventReportLoadingPanel(title: String(localized: "正在核算完整事件…"))
+                    LedgerLoadingView(title: String(localized: "正在核算完整事件…"))
                 }
             }
             .padding(.horizontal, LedgerSpace.page)
@@ -236,26 +237,28 @@ struct EventTagReportView: View {
 
     // MARK: Sections
 
-    @ViewBuilder private func sections(_ event: LedgerEvent) -> some View {
+    @ViewBuilder private func sections(_ event: LedgerEvent, complete: Bool) -> some View {
         let shown = event.amounts.first { $0.currency == currency }?.currency ?? event.amounts.first?.currency
             ?? session.ledger?.valuationCurrency ?? "CNY"
         let related = relatedDocuments
         header(event, currency: shown)
         split(event, currency: shown)
         rhythm(event, currency: shown)
-        categories(currency: shown)
-        let draft = draft(event)
-        if documents != nil, draft != nil || !related.isEmpty {
-            LedgerDocumentStrip(documents: related, draft: draft, onChange: { documentsReload += 1 })
+        if complete {
+            categories(currency: shown)
+            let draft = draft(event)
+            if documents != nil, draft != nil || !related.isEmpty {
+                LedgerDocumentStrip(documents: related, draft: draft, onChange: { documentsReload += 1 })
+                    .padding(.top, LedgerSpace.section)
+            }
+            LedgerEventHeading(title: String(localized: "流水"), trailing: String(localized: "\(event.transactionCount) 笔"))
                 .padding(.top, LedgerSpace.section)
+                .padding(.bottom, LedgerSpace.medium)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("\(event.transactionCount) 笔流水"))
+                .accessibilityIdentifier("event-report-count")
+            diary(event, currency: shown, documents: related)
         }
-        LedgerEventHeading(title: String(localized: "流水"), trailing: String(localized: "\(event.transactionCount) 笔"))
-            .padding(.top, LedgerSpace.section)
-            .padding(.bottom, LedgerSpace.medium)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("\(event.transactionCount) 笔流水"))
-            .accessibilityIdentifier("event-report-count")
-        diary(event, currency: shown, documents: related)
     }
 
     private func header(_ event: LedgerEvent, currency: String) -> some View {
@@ -483,7 +486,7 @@ struct EventTagReportView: View {
             if let windowError {
                 EventReportErrorPanel(title: String(localized: "事件流水读取失败"), detail: windowError, action: String(localized: "重试流水")) { reload += 1 }
             } else {
-                EventReportLoadingPanel(title: String(localized: "正在读取事件流水…"))
+                LedgerLoadingView(title: String(localized: "正在读取事件流水…"))
             }
         } else {
             let whole = !session.isLocal || (displayedPage == 0 && window?.isComplete != false)

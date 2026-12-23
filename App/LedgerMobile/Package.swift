@@ -62,6 +62,7 @@ let package = Package(
                 "CategoriesManagementView.swift",
                 "LedgerRecurringView.swift",
                 "LedgerDocumentViews.swift",
+                "LedgerLoadingView.swift",
                 "LedgerDocumentDetailView.swift",
                 "LedgerDocumentAddSheet.swift",
                 "LedgerDocumentAttentionView.swift",

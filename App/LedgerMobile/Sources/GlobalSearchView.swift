@@ -109,7 +109,7 @@ struct GlobalSearchView: View {
             searchHeader
             List {
                 if (loading || localSearching) && hasSearch {
-                    ProgressView("正在搜索…").accessibilityIdentifier("global-search-loading")
+                    LedgerLoadingView(title: String(localized: "正在搜索…")).accessibilityIdentifier("global-search-loading")
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
@@ -719,7 +719,7 @@ private struct LocalSearchTagTransactionsView: View {
     }
     var body: some View {
         List {
-            if loading { ProgressView("正在读取标签流水…") }
+            if loading { LedgerLoadingView(title: String(localized: "正在读取标签流水…")) }
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.secondary)
                 Button("重试") { reload += 1 }
