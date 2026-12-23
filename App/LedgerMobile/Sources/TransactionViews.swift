@@ -1083,12 +1083,7 @@ struct TransactionsView: View {
             }
             if showsPlaceholder {
                 Section {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small).tint(BalancedPalette.meta)
-                        Text("正在读取流水…")
-                    }
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
+                    LedgerLoadingView(title: String(localized: "正在读取流水…"), layout: .page)
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("transaction-list-loading")
@@ -1359,12 +1354,7 @@ struct TransactionsView: View {
     @ViewBuilder
     private var tableEmptyState: some View {
         if isAwaitingRows {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small).tint(BalancedPalette.meta)
-                Text("正在读取流水…")
-            }
-            .balancedFont(size: LedgerType.note)
-            .foregroundStyle(BalancedPalette.meta)
+            LedgerLoadingView(title: String(localized: "正在读取流水…"), layout: .page)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("transaction-list-loading")
@@ -1490,7 +1480,7 @@ struct TransactionsView: View {
                     Button("存储与同步", systemImage: "internaldrive") { storagePresented = true }
                         .accessibilityIdentifier("transaction-storage")
                 }
-                Button("事件与项目核算", systemImage: "tag") { eventTagListPresented = true }
+                Button("事件", systemImage: "flag") { eventTagListPresented = true }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 18)).frame(width: 44, height: 44)
                     .foregroundStyle(BalancedPalette.ink)
@@ -1533,7 +1523,7 @@ struct TransactionsView: View {
                         storage.wrappedValue = true
                     })
                 }
-                items.append(UIAction(title: String(localized: "事件与项目核算"), image: UIImage(systemName: "tag")) { _ in
+                items.append(UIAction(title: String(localized: "事件"), image: UIImage(systemName: "flag")) { _ in
                     events.wrappedValue = true
                 })
                 return items
@@ -1609,7 +1599,7 @@ struct TransactionsView: View {
                 .ledgerPrivacyProtectedSheet()
             }
             .sheet(isPresented: $eventTagListPresented) {
-                EventTagListView()
+                EventTagListSheet()
                     .ledgerPrivacyProtectedSheet()
             }
             .sheet(isPresented: $tagEditorPresented, onDismiss: revokeListAction) {
@@ -2171,7 +2161,7 @@ private struct TransactionFilterSheet: View {
                         if let facetsError {
                             StatusBanner(message: facetsError, onDismiss: {})
                             Button("重新读取筛选项") { onRetryFacets?() }
-                        } else { ProgressView("正在读取完整范围筛选项") }
+                        } else { LedgerLoadingView(title: String(localized: "正在读取完整范围筛选项")) }
                     }
                 }
                 Section {
@@ -2252,7 +2242,7 @@ private struct TransactionFilterSheet: View {
                                 onDone()
                                 onOpenEventReports()
                             } label: {
-                                Text("打开事件与项目独立核算看板")
+                                Text("查看全部事件")
                                     .balancedFont(size: LedgerType.note, weight: .medium)
                                     .foregroundStyle(BalancedPalette.ink)
                                     .padding(.bottom, 1)
@@ -2803,6 +2793,8 @@ struct TransactionDetailView: View {
     @State private var localAction: LedgerSession.LocalTransactionAction?
     @State private var detailError: String?
     @State private var localEditCompleted = false
+    /// nil until they are read, or when this ledger has no 附件.
+    @State private var documents: [LedgerDocument]?
     private let snapshotOnly: Bool
 
     init(transaction: LedgerTransaction, snapshotOnly: Bool = false) {
@@ -2932,6 +2924,13 @@ struct TransactionDetailView: View {
                 }
                 .balancedBand(lead: true)
                 .padding(.bottom, 18)
+
+                if let documents, !documents.isEmpty || documentDraft != nil {
+                    LedgerDocumentStrip(documents: documents, draft: documentDraft) {
+                        Task { await followAddedDocument() }
+                    }
+                    .padding(.bottom, 18)
+                }
 
                 // Double Entry Breakdown
                 BalancedSectionLabel(text: String(localized: "复式分录"), aside: nil)
@@ -3191,6 +3190,8 @@ struct TransactionDetailView: View {
             synchronizeTransaction(with: session.ledger)
         }
         .task { await hydrateDetail() }
+        .task(id: DocumentsKey(load: LedgerDocumentLoadKey(session), file: transaction.source.file,
+                               line: transaction.source.line)) { await loadDocuments() }
         .onDisappear {
             if !editorPresented && !deletionPresented { cancelDetail(); revokeAction() }
         }
@@ -3205,6 +3206,46 @@ struct TransactionDetailView: View {
         )) { Button("好", role: .cancel) { detailError = nil } }
         message: { Text(detailError ?? "") }
         .sensoryFeedback(.success, trigger: confirmationFeedback)
+    }
+
+    private struct DocumentsKey: Equatable {
+        let load: LedgerDocumentLoadKey
+        let file: String
+        let line: Int
+    }
+
+    /// What 添加 on this page starts from; nil where nothing can be written.
+    private var documentDraft: LedgerDocumentDraft? {
+        guard !session.isReadOnlyLedger, !sourceUnavailable, transaction.source.hash?.isEmpty == false,
+              !session.blocksWrites(to: transaction),
+              let account = LedgerDocumentPresentation.account(for: transaction) else { return nil }
+        return LedgerDocumentDraft(name: "", fileExtension: "", account: account, date: transaction.date,
+                                   tags: transaction.tags ?? [], transaction: transaction.source)
+    }
+
+    private func loadDocuments() async {
+        guard session.isLocal, !snapshotOnly, session.phase == .ready, !session.privacyShielded else { return }
+        do {
+            documents = try await session.documents().documents(for: transaction.source)
+        } catch is CancellationError {
+        } catch {
+            // The 附件 page explains what is wrong; this one stays about the transaction.
+            documents = nil
+        }
+    }
+
+    /// Adding a document gives the transaction a link, so its line and hash
+    /// change: take over the new version instead of keeping one that can no
+    /// longer be edited.
+    private func followAddedDocument() async {
+        let filters = LedgerGlobalSearchFilters(startDate: transaction.date, endDate: transaction.date)
+        if let window = try? await session.localGlobalSearchWindow(query: "", scope: .transactions, filters: filters,
+                                                                   limits: .init(rows: 1_000)),
+           let current = LedgerDocumentPresentation.current(transaction, in: window.result.transactions) {
+            transaction = current
+            await hydrateDetail()
+        }
+        await loadDocuments()
     }
 
     private func revokeAction() {

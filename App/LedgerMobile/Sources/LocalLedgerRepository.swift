@@ -219,6 +219,8 @@ actor LocalLedgerRepository: LedgerRepository {
         return result
     }
 
+    private var eventReports: [(key: EventReportKey, result: LocalEventTagReportScan.Result)] = []
+
     private func bootstrapPageCache(limit: Int) -> BootstrapPresentationCache {
         // Widget one-row pages must not evict the app's validated startup page.
         let suffix = limit == LocalTransactionWindow.listPageRows ? "" : "-\(limit)"
@@ -335,6 +337,14 @@ actor LocalLedgerRepository: LedgerRepository {
             cursor: cursor, limit: limit, expectedRevisionID: expectedRevisionID)
     }
 
+    /// Only candidates with a tag, or with `tag`: a ledger is mostly rows
+    /// without one, which the event totals would read for nothing.
+    func taggedCandidatePage(tag: String? = nil, start: String, end: String, cursor: String? = nil, limit: Int = 500,
+                             expectedRevisionID: UUID) async throws -> LedgerTransactionPage {
+        try await nativeCandidatePage(dialect: "native-tagged-candidates-v1", tag: tag, start: start, end: end,
+            cursor: cursor, limit: limit, expectedRevisionID: expectedRevisionID)
+    }
+
     /// Global-search evidence includes every metadata key/value. Matching and
     /// date+ID result ordering still belong to LedgerGlobalSearch, not this page.
     func searchCandidatePage(start: String = "0001-01-01", end: String = "9999-12-31",
@@ -356,7 +366,7 @@ actor LocalLedgerRepository: LedgerRepository {
         return page
     }
 
-    private func nativeCandidatePage(dialect: String, start: String, end: String, cursor: String?, limit: Int,
+    private func nativeCandidatePage(dialect: String, tag: String? = nil, start: String, end: String, cursor: String?, limit: Int,
                                      expectedRevisionID: UUID) async throws -> LedgerTransactionPage {
         guard (1...500).contains(limit),
               cursor.map({ !$0.isEmpty && $0.utf8.count <= 1_024 }) ?? true else {
@@ -364,6 +374,7 @@ actor LocalLedgerRepository: LedgerRepository {
         }
         var query = ["dialect": dialect, "start": start, "end": end, "limit": String(limit)]
         query["cursor"] = cursor
+        query["tag"] = tag
         try Task.checkCancellation()
         let (_, response) = try await readSnapshot("/api/ledger/transactions/page", query: query,
                                                   expectedRevisionID: expectedRevisionID)
@@ -479,12 +490,29 @@ actor LocalLedgerRepository: LedgerRepository {
         }
     }
 
+    /// Read again only when the ledger changes: the result of a version is kept
+    /// on disk, so a reopened app shows its events without loading the model.
     func eventTagSummaries(start: String, end: String, expectedRevisionID: UUID) async throws -> [EventTagSummary] {
+        // Bump "v" when the summary or its meaning changes.
+        let query = ["start": start, "end": end, "v": "1"], cache = derivedCache("event-tags")
+        if let kept = cache.loadValue([EventTagSummary].self, revisionID: expectedRevisionID, query: query),
+           try await workspace.currentRevision()?.id == expectedRevisionID { return kept }
+        let result = try await scanEventTagSummaries(start: start, end: end, expectedRevisionID: expectedRevisionID)
+        if let data = try? JSONEncoder().encode(result) { cache.save(data, revisionID: expectedRevisionID, query: query) }
+        return result
+    }
+
+    private func derivedCache(_ name: String) -> BootstrapPresentationCache {
+        BootstrapPresentationCache(ledgerID: descriptor.id, entrypoint: descriptor.entrypoint,
+            directory: workspace.rootDirectory.appendingPathComponent(".\(name)-presentation", isDirectory: true), legacyURL: nil)
+    }
+
+    private func scanEventTagSummaries(start: String, end: String, expectedRevisionID: UUID) async throws -> [EventTagSummary] {
         var scan: LocalEventTagSummaryScan?
         var cursor: String?
         while true {
             try Task.checkCancellation()
-            let page = try await candidatePage(start: start, end: end, cursor: cursor, expectedRevisionID: expectedRevisionID)
+            let page = try await taggedCandidatePage(start: start, end: end, cursor: cursor, expectedRevisionID: expectedRevisionID)
             try Task.checkCancellation()
             if scan == nil { scan = try LocalEventTagSummaryScan(revision: page.revision) }
             if let result = try scan?.consume(page, requestedCursor: cursor) {
@@ -497,13 +525,33 @@ actor LocalLedgerRepository: LedgerRepository {
         }
     }
 
+    /// Going back and forth between events reads each once per version.
     func eventTagReport(tag: String, start: String, end: String, accountLabels: [String: String],
                         expectedRevisionID: UUID) async throws -> LocalEventTagReportScan.Result {
+        let key = EventReportKey(tag: tag, start: start, end: end, accountLabels: accountLabels, revisionID: expectedRevisionID)
+        if let kept = eventReports.first(where: { $0.key == key })?.result,
+           try await workspace.currentRevision()?.id == expectedRevisionID { return kept }
+        let result = try await scanEventTagReport(tag: tag, start: start, end: end, accountLabels: accountLabels,
+                                                  expectedRevisionID: expectedRevisionID)
+        eventReports.removeAll { $0.key.revisionID != expectedRevisionID || $0.key == key }
+        eventReports.append((key, result))
+        if eventReports.count > 12 { eventReports.removeFirst() }
+        return result
+    }
+
+    private struct EventReportKey: Equatable {
+        let tag: String, start: String, end: String
+        let accountLabels: [String: String]
+        let revisionID: UUID
+    }
+
+    private func scanEventTagReport(tag: String, start: String, end: String, accountLabels: [String: String],
+                                    expectedRevisionID: UUID) async throws -> LocalEventTagReportScan.Result {
         var scan: LocalEventTagReportScan?
         var cursor: String?
         while true {
             try Task.checkCancellation()
-            let page = try await candidatePage(start: start, end: end, cursor: cursor, expectedRevisionID: expectedRevisionID)
+            let page = try await taggedCandidatePage(tag: tag, start: start, end: end, cursor: cursor, expectedRevisionID: expectedRevisionID)
             try Task.checkCancellation()
             if scan == nil {
                 scan = try LocalEventTagReportScan(revision: page.revision, tag: tag, accountLabels: accountLabels)
@@ -751,7 +799,8 @@ actor LocalLedgerRepository: LedgerRepository {
     /// after each new page read; it is NOT called when serving cached rows. The owner
     /// must explicitly invalidate the window on revision, workspace or lock changes
     /// and discard already returned windows. Authentication belongs to that session.
-    func makeTransactionWindow(start: String, end: String, filter: LedgerTransactionFilter = .init(),
+    /// `tag` leaves out rows without it before they are read; the filter still decides.
+    func makeTransactionWindow(start: String, end: String, tag: String? = nil, filter: LedgerTransactionFilter = .init(),
                                expectedRevisionID: UUID, limits: LocalTransactionWindow.Limits = .init(),
                                checkpoint: LocalTransactionWindow.Checkpoint? = nil) async throws -> LocalTransactionWindow {
         try Task.checkCancellation()
@@ -759,14 +808,19 @@ actor LocalLedgerRepository: LedgerRepository {
         try Task.checkCancellation()
         guard current?.id == expectedRevisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
         let workspaceID = descriptor.id
-        let scope = [workspaceID.uuidString, expectedRevisionID.uuidString, start, end].joined(separator: "|")
+        let scope = [workspaceID.uuidString, expectedRevisionID.uuidString, start, end, tag ?? ""].joined(separator: "|")
         return try LocalTransactionWindow(workspaceID: workspaceID, scope: scope, filter: filter, limits: limits,
                                           checkpoint: checkpoint) { request in
             guard request.workspaceID == workspaceID else {
                 throw LocalTransactionWindow.WindowError.invalidConfiguration
             }
-            let page = try await self.candidatePage(start: start, end: end, cursor: request.cursor,
-                                                  limit: request.limit, expectedRevisionID: expectedRevisionID)
+            let page = if let tag {
+                try await self.taggedCandidatePage(tag: tag, start: start, end: end, cursor: request.cursor,
+                                                   limit: request.limit, expectedRevisionID: expectedRevisionID)
+            } else {
+                try await self.candidatePage(start: start, end: end, cursor: request.cursor,
+                                             limit: request.limit, expectedRevisionID: expectedRevisionID)
+            }
             try Task.checkCancellation()
             if let expected = request.expectedRevision, page.revision != expected {
                 throw LocalTransactionWindow.WindowError.revisionMismatch
@@ -1073,13 +1127,27 @@ actor LocalLedgerRepository: LedgerRepository {
     /// Changes the rules as one validated revision. `change` runs on the
     /// newest rules and throws when what it was made for is gone.
     func editRecurring(_ change: @escaping @Sendable (inout LedgerRecurringFile) throws -> Void) async throws {
-        try await ensureWritable()
+        let entrypoint = descriptor.entrypoint
+        try await commitStage { root in
+            try Self.changeRecurring(in: root, entrypoint: entrypoint, change)
+        }
+    }
+
+    /// `commitFileChange` on the newest revision.
+    func commitStage(_ mutate: @escaping @Sendable (URL) throws -> Void) async throws {
         guard let current = try await workspace.currentRevision() else { throw LocalLedgerError.previewRequired }
+        try await commitFileChange(expecting: current.id, mutate)
+    }
+
+    /// Publishes `change`, made to a private copy of the ledger's files, as
+    /// one validated revision.
+    func commitFileChange(expecting revisionID: UUID, _ change: @escaping @Sendable (URL) throws -> Void) async throws {
+        try await ensureWritable()
         let validator = writeValidator, entrypoint = descriptor.entrypoint
         let revision: LocalLedgerWorkspace.Revision
         do {
-            revision = try await workspace.commit(expectedRevisionID: current.id, changes: [], mutateStage: { root in
-                try Self.changeRecurring(in: root, entrypoint: entrypoint, change)
+            revision = try await workspace.commit(expectedRevisionID: revisionID, changes: [], mutateStage: { root in
+                try change(root)
             }, validator: { root in try await validator(root, entrypoint) })
         } catch {
             await discardRetainedStageModel()
@@ -1089,6 +1157,30 @@ actor LocalLedgerRepository: LedgerRepository {
         presentedRevisionID = revision.id
         await storage.didCommit(revision)
         NotificationCenter.default.post(name: Self.didSaveNotification, object: descriptor.id)
+    }
+
+    // MARK: 附件
+
+    /// The engine's document list (`/api/ledger/documents`) of the current
+    /// generation, handed over with that generation's files.
+    func withDocumentList<Value: Sendable>(
+        _ body: @escaping @Sendable (_ revisionID: UUID, _ root: URL, _ response: LocalLedgerResponse) throws -> Value
+    ) async throws -> Value {
+        guard try await workspace.currentRevision() != nil else { throw LocalLedgerError.previewRequired }
+        let engine = engine, entrypoint = descriptor.entrypoint
+        let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path
+        // A version's records never change, only the files beside them, which
+        // `body` looks at each time. Bump "v" when the reply changes.
+        let cache = derivedCache("documents"), query = ["v": "1"]
+        return try await workspace.withCurrentSnapshot { revision, root in
+            if let kept = cache.loadPayload(revisionID: revision.id, query: query),
+               let value = try? body(revision.id, root, LocalLedgerResponse(result: kept)) { return value }
+            let response = try await engine.response(.init(workspaceRoot: root.path, runtimeRoot: runtimeRoot,
+                entrypoint: entrypoint, method: "GET", path: "/api/ledger/documents"))
+            let value = try body(revision.id, root, response)
+            if let data = try? response.resultData() { cache.save(data, revisionID: revision.id, query: query) }
+            return value
+        }
     }
 
     /// The transactions of `records` and the moved `next` of their rules, as
@@ -2092,6 +2184,20 @@ private struct BootstrapPresentationCache: Sendable {
               let payload = try? JSONDecoder().decode(LedgerOverviewCategories.self, from: record.payload),
               payload.sensitiveUnlocked else { return nil }
         return payload
+    }
+
+    func loadValue<Value: Decodable>(_ type: Value.Type, revisionID: UUID, query: [String: String]) -> Value? {
+        loadPayload(revisionID: revisionID, query: query).flatMap { try? JSONDecoder().decode(type, from: $0) }
+    }
+
+    func loadPayload(revisionID: UUID, query: [String: String]) -> Data? {
+        guard let data = cachedRecordData(for: query),
+              let record = try? JSONDecoder().decode(Record.self, from: data),
+              record.formatVersion == Self.formatVersion,
+              Self.compatibleApplicationVersion(record.applicationVersion),
+              record.ledgerID == ledgerID, record.revisionID == revisionID,
+              record.entrypoint == entrypoint, record.query == query else { return nil }
+        return record.payload
     }
 
     func save(_ payload: Data, revisionID: UUID, query: [String: String]) {

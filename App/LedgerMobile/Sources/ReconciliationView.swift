@@ -226,7 +226,7 @@ struct ReconciliationView: View {
                 }
                 .listRowBackground(Color.clear)
             } else if session.isLocal && !localRowsCurrent {
-                Section { ProgressView("正在读取对账账户…") }
+                Section { LedgerLoadingView(title: String(localized: "正在读取对账账户…")) }
                     .listRowBackground(Color.clear)
             } else if filteredRows.isEmpty {
                 Section {
@@ -778,7 +778,7 @@ struct SingleAccountReconciliationSheet: View {
                         Text(readError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(20)
                         Button("重试") { reload += 1 }.buttonStyle(.balanced(.quiet)).padding(.horizontal, 20)
                     } else {
-                        ProgressView("正在读取账户对账快照…").padding(20)
+                        LedgerLoadingView(title: String(localized: "正在读取账户对账快照…")).padding(20)
                     }
                 } else {
                     ReconciliationFormBody(row: resolvedRow, accountStatus: session.accountStatus(for: account), onReconcileSuccess: { _ in dismiss() }).id("\(resolvedRow.account)-\(resolvedRow.ledgerBalance)")

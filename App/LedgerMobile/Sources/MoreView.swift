@@ -38,7 +38,7 @@ struct MoreView: View {
         if tabs.contains(.transactions) { entries.remove(.transactions) }
         if tabs.contains(.accounts) { entries.remove(.accounts) }
         if directDestinations.contains(.search) { entries.remove(.search) }
-        if !session.isLocal { entries.remove(.recurring) }
+        if !session.isLocal { entries.subtract([.recurring, .documents]) }
         return entries
     }
 
@@ -249,6 +249,10 @@ struct MoreView: View {
                 .navigationLinkIndicatorVisibility(.hidden)
         case .recurring:
             NavigationLink { LedgerRecurringView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
+        case .events:
+            NavigationLink { EventTagListView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
+        case .documents:
+            NavigationLink { LedgerDocumentsView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
         case .categories:
             NavigationLink { CategoriesManagementView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
         case .overview, .transactions, .accounts, .search, .imports, .query:
@@ -358,7 +362,7 @@ private extension LedgerMoreEntry {
         case .search: .search
         case .imports: .imports
         case .query: .query
-        case .recurring, .categories: .settings
+        case .recurring, .categories, .events, .documents: .settings
         }
     }
 
@@ -369,6 +373,8 @@ private extension LedgerMoreEntry {
         case .accounts: String(localized: "账户")
         case .incomeExpense: String(localized: "收支")
         case .investments: String(localized: "投资")
+        case .events: String(localized: "事件")
+        case .documents: String(localized: "附件")
         case .recurring: String(localized: "周期记账")
         case .search: String(localized: "搜索")
         case .categories: String(localized: "分类管理")
@@ -384,6 +390,8 @@ private extension LedgerMoreEntry {
         case .accounts: String(localized: "余额与对账")
         case .incomeExpense: String(localized: "收入、支出与留存")
         case .investments: String(localized: "持仓与收益")
+        case .events: String(localized: "旅行、搬家等单独核算")
+        case .documents: String(localized: "发票、合同与账单原件")
         case .recurring: String(localized: "房租、订阅、工资等定期收支")
         case .search: String(localized: "交易、账户、标签与文件")
         case .categories: String(localized: "整理收支分类的名称和图标")
@@ -394,6 +402,8 @@ private extension LedgerMoreEntry {
 
     var systemImage: String {
         switch self {
+        case .events: "flag"
+        case .documents: "paperclip"
         case .recurring: "repeat"
         case .categories: "tag"
         default: overflowDestination.systemImage

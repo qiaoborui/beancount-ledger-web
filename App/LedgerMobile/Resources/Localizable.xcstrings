@@ -220,6 +220,96 @@
         }
       }
     },
+    "#%@ 已经是一个事件，请直接编辑它。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "#%@ is already an event. Edit that one instead."
+          }
+        }
+      }
+    },
+    "%@ 年 · %lld 个事件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld events"
+          }
+        }
+      }
+    },
+    "%@ 的预览" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview of %@"
+          }
+        }
+      }
+    },
+    "%lld 个文件没有登记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unregistered files: %lld"
+          }
+        }
+      }
+    },
+    "%lld 个文件没有登记，%lld 条记录找不到文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unregistered files: %lld, records with missing files: %lld"
+          }
+        }
+      }
+    },
+    "%lld 份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld"
+          }
+        }
+      }
+    },
+    "%lld 份 · 最近 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld · latest %@"
+          }
+        }
+      }
+    },
+    "%lld 份附件要处理" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attachments needing attention: %lld"
+          }
+        }
+      }
+    },
+    "%lld 条记录找不到文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records with missing files: %lld"
+          }
+        }
+      }
+    },
     "-" : {
       "shouldTranslate" : false
     },
@@ -243,6 +333,16 @@
         }
       }
     },
+    "PDF、图片、表格等，最大 25 MB" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDFs, images, spreadsheets and more, up to 25 MB"
+          }
+        }
+      }
+    },
     "—" : {
       "shouldTranslate" : false
     },
@@ -252,6 +352,1376 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "—— Page %lld ——"
+          }
+        }
+      }
+    },
+    "「%@」这笔交易也会加上 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The “%@” transaction also gets %@"
+          }
+        }
+      }
+    },
+    "上一年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous year"
+          }
+        }
+      }
+    },
+    "下一年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next year"
+          }
+        }
+      }
+    },
+    "不关联任何交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not linked to any transaction"
+          }
+        }
+      }
+    },
+    "不按起止日期算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No start or end date"
+          }
+        }
+      }
+    },
+    "也出现在同名标签的事件里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also appears in the events with these tags"
+          }
+        }
+      }
+    },
+    "事件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Events"
+          }
+        }
+      }
+    },
+    "交易没有读出来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load transactions"
+          }
+        }
+      }
+    },
+    "从文件选择" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose from Files"
+          }
+        }
+      }
+    },
+    "从照片选择" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose from Photos"
+          }
+        }
+      }
+    },
+    "会从 %@ 删掉「%@」这条附件记录，相关交易保留。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This deletes the attachment record from %@ for “%@”. Related transactions are kept."
+          }
+        }
+      }
+    },
+    "会关联到打开的这笔交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Will be linked to the transaction you opened"
+          }
+        }
+      }
+    },
+    "例如 trip-2026" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For example, trip-2026"
+          }
+        }
+      }
+    },
+    "例如：tokyo-trip" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. tokyo-trip"
+          }
+        }
+      }
+    },
+    "例如：东京" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. Tokyo"
+          }
+        }
+      }
+    },
+    "保留的文件会留在 documents 文件夹里，之后可以在「待处理」重新登记。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A kept file stays in the documents folder. You can register it again later under Needs Attention."
+          }
+        }
+      }
+    },
+    "全屏查看" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View full screen"
+          }
+        }
+      }
+    },
+    "关联 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked transactions: %lld"
+          }
+        }
+      }
+    },
+    "关联交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Related Transactions"
+          }
+        }
+      }
+    },
+    "写入 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writes to %@"
+          }
+        }
+      }
+    },
+    "写入 events.bean" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Written to events.bean"
+          }
+        }
+      }
+    },
+    "出发前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before leaving"
+          }
+        }
+      }
+    },
+    "分享附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share attachment"
+          }
+        }
+      }
+    },
+    "删除记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Record"
+          }
+        }
+      }
+    },
+    "删除这条记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Record"
+          }
+        }
+      }
+    },
+    "删除这条记录？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this record?"
+          }
+        }
+      }
+    },
+    "去掉名称和日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Name and Dates"
+          }
+        }
+      }
+    },
+    "去掉名称和日期？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the name and dates?"
+          }
+        }
+      }
+    },
+    "发票、合同与账单原件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receipts, contracts and original bills"
+          }
+        }
+      }
+    },
+    "只删除 events.bean 里的这一条，交易和它们的标签都会保留。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only this entry in events.bean is deleted. The transactions keep their tag."
+          }
+        }
+      }
+    },
+    "只挂在账户上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account only"
+          }
+        }
+      }
+    },
+    "只显示最近 100 笔，可以搜索更早的交易。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Showing the latest 100. Search to find earlier transactions."
+          }
+        }
+      }
+    },
+    "只移除记录，保留文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Record, Keep File"
+          }
+        }
+      }
+    },
+    "回来后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afterwards"
+          }
+        }
+      }
+    },
+    "图片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images"
+          }
+        }
+      }
+    },
+    "填好名称后，这里会显示写入账本的内容。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a name to see what will be written to the ledger."
+          }
+        }
+      }
+    },
+    "多个标签用空格分开。和事件用同一个标签，附件就会出现在那个事件里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separate tags with spaces. An attachment that shares an event’s tag also appears in that event."
+          }
+        }
+      }
+    },
+    "导出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        }
+      }
+    },
+    "已减去收入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income deducted"
+          }
+        }
+      }
+    },
+    "已定结束日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has an end date"
+          }
+        }
+      }
+    },
+    "开始前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before it started"
+          }
+        }
+      }
+    },
+    "开始日之前的交易算「出发前」，不计入日均。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions before the first day count as “Before leaving” and stay out of the daily average."
+          }
+        }
+      }
+    },
+    "开始日之前的交易算「开始前」，不计入日均。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions before the first day count as “Before it started” and stay out of the daily average."
+          }
+        }
+      }
+    },
+    "扫描件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan"
+          }
+        }
+      }
+    },
+    "扫描文稿" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan Document"
+          }
+        }
+      }
+    },
+    "找不到文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File missing"
+          }
+        }
+      }
+    },
+    "把发票、合同和账单存进账本，并挂到对应的账户或交易上。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep invoices, contracts and statements in your ledger, filed under an account or a transaction."
+          }
+        }
+      }
+    },
+    "拍照或选文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo or file"
+          }
+        }
+      }
+    },
+    "按时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By Date"
+          }
+        }
+      }
+    },
+    "按识别出的 %@ 找到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matched by the recognized %@"
+          }
+        }
+      }
+    },
+    "按识别出的金额找到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matched by the recognized amount"
+          }
+        }
+      }
+    },
+    "按账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By Account"
+          }
+        }
+      }
+    },
+    "换个名称或标签试试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try another name or tag."
+          }
+        }
+      }
+    },
+    "搜索事件和标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search events and tags"
+          }
+        }
+      }
+    },
+    "搜索名称、账户、标签或交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search name, account, tag or transaction"
+          }
+        }
+      }
+    },
+    "搜索商户、备注、账户或金额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search payee, note, account or amount"
+          }
+        }
+      }
+    },
+    "搜索附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search attachments"
+          }
+        }
+      }
+    },
+    "支出 %@ · 收入 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent %@ · Received %@"
+          }
+        }
+      }
+    },
+    "文件名没有日期，需要补" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No date in the file name"
+          }
+        }
+      }
+    },
+    "文件在 documents 里，账本没有记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the documents folder, not in the ledger"
+          }
+        }
+      }
+    },
+    "新建事件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Event"
+          }
+        }
+      }
+    },
+    "旅行、搬家、装修这类有始有终的事，给相关交易加上同一个标签，就能在这里单独核算。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the transactions of a trip, a move or a renovation the same tag, and see here what it cost on its own."
+          }
+        }
+      }
+    },
+    "旅行、搬家等单独核算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trips, moves and other events on their own"
+          }
+        }
+      }
+    },
+    "日期按最密集的几天猜出，可以改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dates are guessed from the busiest days, and you can change them. "
+          }
+        }
+      }
+    },
+    "更多操作" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More actions"
+          }
+        }
+      }
+    },
+    "有 %lld 个事件的写法无法识别，请在账本文件 events.bean 里检查。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld events could not be read. Check them in the ledger file events.bean."
+          }
+        }
+      }
+    },
+    "期间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "During"
+          }
+        }
+      }
+    },
+    "期间每周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each Week"
+          }
+        }
+      }
+    },
+    "期间每天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each Day"
+          }
+        }
+      }
+    },
+    "期间每月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each Month"
+          }
+        }
+      }
+    },
+    "查看全部事件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See All Events"
+          }
+        }
+      }
+    },
+    "标签不能为空，也不能包含空格或特殊符号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags can't be empty or contain spaces or special characters"
+          }
+        }
+      }
+    },
+    "正在生成写入内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing the ledger text"
+          }
+        }
+      }
+    },
+    "正在统计事件…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding up events…"
+          }
+        }
+      }
+    },
+    "正在识别金额和日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading the amount and date"
+          }
+        }
+      }
+    },
+    "正在读取文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading file"
+          }
+        }
+      }
+    },
+    "正在读取附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading attachments"
+          }
+        }
+      }
+    },
+    "每月支出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly Spending"
+          }
+        }
+      }
+    },
+    "没有关联" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not linked"
+          }
+        }
+      }
+    },
+    "没有找到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing Found"
+          }
+        }
+      }
+    },
+    "没有登记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not registered"
+          }
+        }
+      }
+    },
+    "没有符合的附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching attachments"
+          }
+        }
+      }
+    },
+    "添加到账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to Ledger"
+          }
+        }
+      }
+    },
+    "照片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo"
+          }
+        }
+      }
+    },
+    "照片无法读取" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo couldn’t be read"
+          }
+        }
+      }
+    },
+    "由 option \"documents\" 自动收录，没有单独的记录，所以不能在这里修改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found automatically by option \"documents\". It has no record of its own, so it can’t be edited here."
+          }
+        }
+      }
+    },
+    "登记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Register"
+          }
+        }
+      }
+    },
+    "登记 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Register %@"
+          }
+        }
+      }
+    },
+    "登记到账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Register in Ledger"
+          }
+        }
+      }
+    },
+    "登记附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Register Attachment"
+          }
+        }
+      }
+    },
+    "移除「%@」？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove “%@”?"
+          }
+        }
+      }
+    },
+    "移除记录并删除文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Record and Delete File"
+          }
+        }
+      }
+    },
+    "移除附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Attachment"
+          }
+        }
+      }
+    },
+    "第 %lld 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day %lld"
+          }
+        }
+      }
+    },
+    "结束后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After it ended"
+          }
+        }
+      }
+    },
+    "结束搜索" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End search"
+          }
+        }
+      }
+    },
+    "给交易加上 #%@ 标签，它们就会出现在这里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions tagged #%@ will appear here."
+          }
+        }
+      }
+    },
+    "编辑事件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Event"
+          }
+        }
+      }
+    },
+    "花在哪" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where It Went"
+          }
+        }
+      }
+    },
+    "请选择附件所属的账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the account this attachment belongs to"
+          }
+        }
+      }
+    },
+    "读取文件失败：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t read the file: "
+          }
+        }
+      }
+    },
+    "账本不保存这种临时文件，请换一个文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledgers don't keep temporary files like this one. Choose another file."
+          }
+        }
+      }
+    },
+    "账本按 documents 选项自动收录这个文件，删除文件后才会移除" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ledger's documents option includes this file automatically. Delete the file to remove it."
+          }
+        }
+      }
+    },
+    "账本校验会报错" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger validation will fail"
+          }
+        }
+      }
+    },
+    "账本里已经有这个文件：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ledger already has this file: %@"
+          }
+        }
+      }
+    },
+    "资产与信用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assets & Credit"
+          }
+        }
+      }
+    },
+    "还没有事件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Events Yet"
+          }
+        }
+      }
+    },
+    "还没有带日期的事件。打开一个标签，可以把它设成事件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No events with dates yet. Open a tag to make it an event."
+          }
+        }
+      }
+    },
+    "还没有附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Attachments Yet"
+          }
+        }
+      }
+    },
+    "这一年没有事件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No events this year."
+          }
+        }
+      }
+    },
+    "这个事件已经不在账本里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This event is no longer in the ledger."
+          }
+        }
+      }
+    },
+    "这个文件有 %@，附件最大 25 MB。请先压缩或拆分。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file is %@. Attachments can be up to 25 MB, so compress or split it first."
+          }
+        }
+      }
+    },
+    "这个账户没有附件了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This account has no attachments"
+          }
+        }
+      }
+    },
+    "这是一个文件夹，不能作为附件。请选择单个文件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a folder and can’t be attached. Choose a single file."
+          }
+        }
+      }
+    },
+    "这条记录要的是 %@ 文件，选的是 %@。请换一个，或删除记录后重新添加。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This record needs a %@ file, but you chose %@. Choose another, or delete the record and add the file again."
+          }
+        }
+      }
+    },
+    "这条附件记录的写法无法自动修改，请在账本文件中编辑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This attachment entry can't be changed automatically. Edit it in the ledger file."
+          }
+        }
+      }
+    },
+    "这笔交易也会加上 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The transaction also gets %@"
+          }
+        }
+      }
+    },
+    "进行中 · 第 %lld 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under way · Day %lld"
+          }
+        }
+      }
+    },
+    "选其他交易，或只挂在账户上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another transaction, or file under the account only"
+          }
+        }
+      }
+    },
+    "选好日期后，这里会显示写入账本的内容。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a date to see what will be written to the ledger."
+          }
+        }
+      }
+    },
+    "选好账户后，这里会显示写入账本的内容。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an account to see what will be written to the ledger."
+          }
+        }
+      }
+    },
+    "选择交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Transaction"
+          }
+        }
+      }
+    },
+    "选择交易，或只挂在账户上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a transaction, or file under the account only"
+          }
+        }
+      }
+    },
+    "选择文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose File"
+          }
+        }
+      }
+    },
+    "途中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "During the trip"
+          }
+        }
+      }
+    },
+    "途中每周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each Week of the Trip"
+          }
+        }
+      }
+    },
+    "途中每天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each Day of the Trip"
+          }
+        }
+      }
+    },
+    "途中每月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each Month of the Trip"
+          }
+        }
+      }
+    },
+    "都处理好了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All done"
+          }
+        }
+      }
+    },
+    "重新选择文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose File Again"
+          }
+        }
+      }
+    },
+    "金额已隐藏，附件内容也不显示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amounts are hidden, so the attachment is too"
+          }
+        }
+      }
+    },
+    "长期标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ongoing Tags"
+          }
+        }
+      }
+    },
+    "长期标签不按起止日期算，适合待报销、健身这类一直在用的标签。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An ongoing tag has no first and last day. Use it for tags you keep using, such as reimbursements or fitness."
+          }
+        }
+      }
+    },
+    "附件不能超过 25 MB" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attachments can't be larger than 25 MB"
+          }
+        }
+      }
+    },
+    "附件名称" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attachment name"
+          }
+        }
+      }
+    },
+    "附件日期无效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The attachment date is invalid"
+          }
+        }
+      }
+    },
+    "附件没有读出来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load attachments"
           }
         }
       }

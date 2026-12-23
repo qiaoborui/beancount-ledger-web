@@ -604,9 +604,18 @@ actor EmbeddedLocalLedgerEngine: LocalLedgerEngine {
             cache.store(output, sourceVersion: version.sourceVersion, descriptor: descriptor)
         }
         // `validate` refuses unsupported plugins with the file and line of
-        // each. A missing entry (only a snapshot is cached) asks it as well.
-        if requiringSupportedPlugins, cache.unsupportedPlugins(version.sourceVersion) != [] {
-            try await EmbeddedBeancountValidator.shared.validate(workspace: URL(fileURLWithPath: workspaceRoot), entryFile: entrypoint)
+        // each. A missing entry (only a snapshot is cached) scans for them:
+        // `validate` also refuses a document whose file is gone, which must
+        // not keep a ledger from being written.
+        if requiringSupportedPlugins {
+            let workspace = URL(fileURLWithPath: workspaceRoot)
+            var plugins = cache.unsupportedPlugins(version.sourceVersion)
+            if plugins == nil {
+                plugins = try await EmbeddedBeancountValidator.shared.unsupportedPlugins(workspace: workspace, entryFile: entrypoint)
+            }
+            if plugins != [] {
+                try await EmbeddedBeancountValidator.shared.validate(workspace: workspace, entryFile: entrypoint)
+            }
         }
         if retainForPromotion {
             // Retention is an optimization only: a failure must never block the

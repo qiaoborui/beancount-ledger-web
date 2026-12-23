@@ -304,6 +304,22 @@ final class DiskFolderSyncTests: XCTestCase {
         XCTAssertEqual(value11, revision)
     }
 
+    func testBinaryFilesCrossBothWaysUnchanged() async throws {
+        let linked = try await linked(["main.bean": "; main\n"])
+        let bytes = Data((0...255).map { UInt8($0) } + [0x0D, 0x0A, 0x00, 0xFF, 0xFE])
+        let mine = "documents/Assets/Cash/2026-01-02.收据.pdf", theirs = "documents/Assets/Cash/2026-01-03.scan.jpg"
+        let current = try await linked.workspace.currentRevision()
+        let revision = try await linked.workspace.commit(expectedRevisionID: current?.id, changes: [.write(bytes, to: mine)]) { _ in }
+        await linked.storage.didCommit(revision)
+        XCTAssertEqual(try Data(contentsOf: linked.folder.appendingPathComponent(mine)), bytes)
+
+        try bytes.write(to: linked.folder.appendingPathComponent(theirs))
+        let outcome = try await linked.storage.reconcile()
+        XCTAssertEqual(outcome.imported, [theirs])
+        let imported = try await linked.workspace.readFileSnapshot(at: theirs).data
+        XCTAssertEqual(imported, bytes)
+    }
+
     func testChangesToDifferentFilesMergeBothWays() async throws {
         let linked = try await linked(["main.bean": "; main\n", "food.bean": "; food\n", "rent.bean": "; rent\n"])
 

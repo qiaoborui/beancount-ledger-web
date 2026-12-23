@@ -534,6 +534,60 @@ fn document_in_an_included_file_resolves_against_that_file() {
 }
 
 #[test]
+fn a_missing_document_is_readable_but_not_valid() {
+    // A lost attachment must not lock the whole ledger, so the export for
+    // reading keeps the directive; strict validation still reports it.
+    let ledger = format!(
+        "{BASE}2026-01-02 document Assets:Cash \"docs/lost.pdf\" #trip ^doc-20260102-1\n\
+         2026-01-03 document Assets:Cash \"docs/gone.pdf\"\n"
+    );
+    let workspace = Workspace::with(&[("main.bean", &ledger)]);
+    let (payload, stream) = readable(&workspace, "readable.records");
+    assert!(errors(&payload).is_empty(), "{payload}");
+    assert_eq!(stream.matches("\"document\"").count(), 2);
+    let strict = json(&validate_only_json(workspace.root_str(), "main.bean"));
+    assert!(
+        error_messages(&strict)
+            .iter()
+            .any(|message| message.contains("Document file not found"))
+    );
+    // Only the file is forgiven: an unknown account still fails.
+    workspace.write(
+        "main.bean",
+        &format!("{BASE}2026-01-02 document Assets:Other \"docs/lost.pdf\"\n"),
+    );
+    assert!(!errors(&readable(&workspace, "unknown.records").0).is_empty());
+}
+
+#[test]
+fn an_explicit_document_is_not_discovered_again() {
+    let discovered = "docs/Assets/Cash/2026-01-02.receipt.pdf";
+    let workspace = Workspace::with(&[
+        (discovered, "pdf"),
+        ("docs/Assets/Cash/2026-01-03.other.pdf", "pdf"),
+        (
+            "transactions/2026/01.bean",
+            &format!("2026-01-02 document Assets:Cash \"../../{discovered}\" #trip\n"),
+        ),
+    ]);
+    let result = workspace.validate(&format!(
+        "option \"documents\" \"docs\"\ninclude \"transactions/2026/01.bean\"\n{BASE}"
+    ));
+    assert!(errors(&result).is_empty(), "{result}");
+    let documents: Vec<_> = result["canonical"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["Kind"] == "document")
+        .collect();
+    assert_eq!(documents.len(), 2, "{documents:?}");
+    // The directive keeps its place; a found file has the main file, line 0.
+    assert_eq!(documents[0]["File"], "transactions/2026/01.bean");
+    assert_eq!(documents[0]["Line"], 1);
+    assert_eq!(documents[1]["Line"].as_u64().unwrap_or(0), 0);
+}
+
+#[test]
 fn documents_option_discovers_files_and_reports_missing_root() {
     let workspace = Workspace::new();
     workspace.write("docs/receipt.pdf", "pdf");

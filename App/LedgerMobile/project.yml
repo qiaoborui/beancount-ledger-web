@@ -138,7 +138,7 @@ targets:
               - public.email-message
               - public.html
               - public.zip-archive
-        NSCameraUsageDescription: 拍摄票据或账单照片，交给 Pilot 识别记账。
+        NSCameraUsageDescription: 拍摄票据或账单照片，交给 Pilot 识别记账，或存为账本附件。
         NSMicrophoneUsageDescription: 用语音向 Pilot 提问或记账，录音只用于转成文字，不会保存。
         NSSpeechRecognitionUsageDescription: 把你说的话转成文字，放进 Pilot 的输入框。
         NSFaceIDUsageDescription: 使用 Face ID 解锁受保护的账本金额和财务数据。

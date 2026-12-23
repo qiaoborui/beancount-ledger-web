@@ -172,7 +172,7 @@ struct PendingInboxView: View {
         NavigationStack {
             Group {
                 if session.isLocal && !windowCurrent {
-                    if loading { ProgressView("正在统计全部待整理账单…") } else { Color.clear }
+                    if loading { LedgerLoadingView(title: String(localized: "正在统计全部待整理账单…"), layout: .page) } else { Color.clear }
                 } else if totalCount == 0 {
                     allCleanState
                 } else {

@@ -56,8 +56,9 @@ pub fn export_canonical_json(workspace: &str, entry_file: &str, output: &str) ->
 }
 
 /// Like `export_canonical_json`, but a plugin outside the allowlist is left
-/// out and named in `unsupportedPlugins` instead of refusing the ledger. Every
-/// other check is the same. The result is for reading only.
+/// out and named in `unsupportedPlugins` instead of refusing the ledger, and a
+/// `document` whose file is missing keeps its entry: a lost attachment must
+/// not lock the books. Every other check is the same. The result is for reading only.
 pub fn export_readable_json(workspace: &str, entry_file: &str, output: &str) -> String {
     let mut unsupported = Vec::new();
     let result = validate_impl(
@@ -126,8 +127,13 @@ fn validate_impl(
     let checked = preflight::preflight(&root, &entry, policy)?;
     unsupported.clone_from(&checked.unsupported_plugins);
     let include_option = canonical::include_option(&root, &checked.files);
-    let loaded =
-        canonical::load_ledger(&root, &entry, checked.verified, checked.unsupported_plugins)?;
+    let loaded = canonical::load_ledger(
+        &root,
+        &entry,
+        checked.verified,
+        checked.unsupported_plugins,
+        policy == PluginPolicy::ReadOnly,
+    )?;
     if !loaded.errors.is_empty() {
         return Ok(serde_json::json!({ "errors": loaded.errors }));
     }
