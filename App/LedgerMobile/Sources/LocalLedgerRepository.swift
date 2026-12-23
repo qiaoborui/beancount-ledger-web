@@ -1670,12 +1670,14 @@ actor LocalLedgerRepository: LedgerRepository {
     }
 
     /// Questions to suggest before anything is asked, drawn from this and
-    /// last month, the latest transactions, memory.md and recent questions.
+    /// last month, the latest transactions, memory.md and recent questions, away from the
+    /// kinds of question the user disliked.
     func agentStarterSuggestions(choice: LedgerAgentModelChoice, apiKey: String, recent: [String], usesMemory: Bool,
                                  count: Int = 4, assistant: LedgerAgentAssistant = .native) async throws -> [String] {
         let engine = engine, entrypoint = descriptor.entrypoint
         let runtimeRoot = workspace.rootDirectory.appendingPathComponent("runtime").path
         let memoryPath = usesMemory ? workspace.agentMemoryLocation.path : nil
+        let disliked = await workspace.agentStarterDislikes()
         return try await workspace.withCurrentSnapshot { _, root in
             let model = LocalLedgerEngineRequest(workspaceRoot: root.path, runtimeRoot: runtimeRoot,
                 entrypoint: entrypoint, method: "GET", path: "/api/ledger/version")
@@ -1683,7 +1685,7 @@ actor LocalLedgerRepository: LedgerRepository {
             let request = LedgerAgentAssistRequest(workspaceRoot: root.path, runtimeRoot: runtimeRoot, entrypoint: entrypoint,
                 modelHandle: handle, provider: choice.provider, model: choice.model, apiKey: apiKey,
                 custom: choice.isCustom ? choice.custom : nil, memoryPath: memoryPath,
-                recent: recent.isEmpty ? nil : recent, count: count)
+                recent: recent.isEmpty ? nil : recent, disliked: disliked.isEmpty ? nil : disliked, count: count)
             let data = try await assistant.suggest(try JSONEncoder().encode(request))
             return try LedgerAgentAssistant.decode(data).suggestions ?? []
         }

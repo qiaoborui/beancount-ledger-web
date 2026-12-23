@@ -36,6 +36,7 @@ const (
 	maxAssistTail       = 6
 	maxRecapBytes       = 24000
 	maxRecentQuestions  = 12
+	maxDisliked         = 20
 	defaultSuggestCount = 4
 )
 
@@ -56,7 +57,10 @@ type assistRequestV1 struct {
 	History []historyMessageV1 `json:"history,omitempty"`
 	// Recent are questions asked lately in other conversations.
 	Recent []string `json:"recent,omitempty"`
-	Count  int      `json:"count,omitempty"`
+	// Disliked are starters the user marked 不喜欢, newest first. Only starter
+	// suggestions read them.
+	Disliked []string `json:"disliked,omitempty"`
+	Count    int      `json:"count,omitempty"`
 }
 
 type assistResponseV1 struct {
@@ -74,6 +78,7 @@ const starterPrompt = `你为一个记账 App 里的助手「Pilot」生成「�
 - 依据给出的账本概况、记忆和最近问过的问题，写出这位用户此刻最可能想问或想做的事。要具体：用账本里真实出现的分类、商户、账户和月份，不要编造没有的。
 - 几条之间要有区别：比如一条看本月花销或异常、一条查某个商户或分类的明细、一条趋势或对比、一条整理或修改账目。记忆里提到的常做的事优先。
 - 不要和最近问过的问题重复。
+- 用户标过「不喜欢」的建议，看的是它属于哪类问题（想做的事），不只是字面：换个商户、分类、账户或月份仍算同类，不要再给；给别的类型。
 - 每条是用户口吻的一句中文，不超过 20 个字，不带编号和引号。
 - 只输出一个 JSON 对象：{"suggestions":["…","…"]}`
 
@@ -195,7 +200,7 @@ func assist(ctx context.Context, network *turnHTTP, requestJSON string, kind ass
 				return assistResponseV1{}, err
 			}
 		}
-		prompt, message = starterPrompt, starterMessage(facts, memoryText(request.MemoryPath), request.Recent, request.Count)
+		prompt, message = starterPrompt, starterMessage(facts, memoryText(request.MemoryPath), request.Recent, request.Disliked, request.Count)
 	}
 	reply, err := complete(ctx, network, model, assumed, request.APIKey, prompt, message)
 	if err != nil {
@@ -222,7 +227,16 @@ func assist(ctx context.Context, network *turnHTTP, requestJSON string, kind ass
 	if len(history) > 0 {
 		count = min(count, 3)
 	}
-	suggestions := parseSuggestions(reply, min(count, maxSuggestions), history)
+	var unwanted []string
+	if len(history) == 0 {
+		unwanted = request.Disliked
+	}
+	for _, entry := range history {
+		if entry.Role == "user" {
+			unwanted = append(unwanted, entry.Content)
+		}
+	}
+	suggestions := parseSuggestions(reply, min(count, maxSuggestions), unwanted)
 	if len(suggestions) == 0 {
 		return assistResponseV1{}, errors.New("模型没有给出建议")
 	}
@@ -310,7 +324,7 @@ func visibleHistory(history []historyMessageV1) []historyMessageV1 {
 	return kept
 }
 
-func starterMessage(facts, memory string, recent []string, count int) string {
+func starterMessage(facts, memory string, recent, disliked []string, count int) string {
 	if count <= 0 {
 		count = defaultSuggestCount
 	}
@@ -325,6 +339,13 @@ func starterMessage(facts, memory string, recent []string, count int) string {
 	if len(recent) > 0 {
 		out.WriteString("最近问过的问题：\n")
 		for _, question := range recent[:min(len(recent), maxRecentQuestions)] {
+			out.WriteString("- " + truncateRunes(oneLine(question), 80) + "\n")
+		}
+		out.WriteString("\n")
+	}
+	if len(disliked) > 0 {
+		out.WriteString("用户标过「不喜欢」的建议：\n")
+		for _, question := range disliked[:min(len(disliked), maxDisliked)] {
 			out.WriteString("- " + truncateRunes(oneLine(question), 80) + "\n")
 		}
 	}
@@ -480,8 +501,9 @@ var (
 )
 
 // parseSuggestions reads {"suggestions": [...]}, or failing that one
-// suggestion per line, and keeps distinct short ones not already asked.
-func parseSuggestions(reply string, count int, history []historyMessageV1) []string {
+// suggestion per line, and keeps distinct short ones that are not unwanted:
+// already asked, or disliked.
+func parseSuggestions(reply string, count int, unwanted []string) []string {
 	text := strings.TrimSpace(reply)
 	if match := fencePattern.FindStringSubmatch(text); match != nil {
 		text = strings.TrimSpace(match[1])
@@ -503,11 +525,9 @@ func parseSuggestions(reply string, count int, history []historyMessageV1) []str
 	if candidates == nil {
 		candidates = strings.Split(text, "\n")
 	}
-	asked := map[string]bool{}
-	for _, entry := range history {
-		if entry.Role == "user" {
-			asked[normalized(entry.Content)] = true
-		}
+	skip := map[string]bool{}
+	for _, text := range unwanted {
+		skip[normalized(text)] = true
 	}
 	seen := map[string]bool{}
 	out := []string{}
@@ -516,7 +536,7 @@ func parseSuggestions(reply string, count int, history []historyMessageV1) []str
 		candidate = strings.Trim(candidate, "\"'“”‘’「」 ")
 		key := normalized(candidate)
 		if candidate == "" || strings.ContainsAny(candidate, "{}[]") || utf8.RuneCountInString(candidate) > maxSuggestionRunes ||
-			seen[key] || asked[key] {
+			seen[key] || skip[key] {
 			continue
 		}
 		seen[key] = true

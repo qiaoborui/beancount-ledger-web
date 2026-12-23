@@ -40,6 +40,8 @@ struct LedgerAgentAssistRequest: Encodable, Sendable {
     var memoryPath: String? = nil
     var history: [LedgerAgentTurnRequest.HistoryEntry]? = nil
     var recent: [String]? = nil
+    /// Starters the user marked 不喜欢, newest first.
+    var disliked: [String]? = nil
     var count: Int? = nil
 }
 
@@ -102,7 +104,7 @@ struct LedgerAgentStarterCache: Codable, Equatable, Sendable {
     let day: String
     let revisionID: String?
     let memoryDigest: Int
-    let suggestions: [String]
+    var suggestions: [String]
     let createdAt: Date
 
     func isFresh(day: String, revisionID: String?, memoryDigest: Int, now: Date = Date()) -> Bool {
@@ -148,6 +150,9 @@ final class LedgerAgentStarters: ObservableObject {
     @Published private(set) var loading = false
     private var ledgerID: UUID?
     private var task: Task<Void, Never>?
+    /// Disliked since the ledger was opened. A load or a request already
+    /// under way must not bring one back.
+    private var removed: Set<String> = []
 
     struct Source: Sendable {
         var load: @Sendable () async -> LedgerAgentStarterCache?
@@ -167,6 +172,7 @@ final class LedgerAgentStarters: ObservableObject {
             loading = false
             suggestions = Self.fallback
             isDynamic = false
+            removed = []
         }
         guard task == nil else { return }
         loading = force
@@ -176,18 +182,37 @@ final class LedgerAgentStarters: ObservableObject {
             let day = LedgerAgentStarterCache.day()
             guard let self, self.ledgerID == id else { return }
             if let cached, !force || self.suggestions == Self.fallback {
-                self.suggestions = cached.suggestions
+                self.suggestions = cached.suggestions.filter { !self.removed.contains($0) }
                 self.isDynamic = true
             }
             defer { if self.ledgerID == id { self.task = nil; self.loading = false } }
             if !force, cached?.isFresh(day: day, revisionID: state.revisionID, memoryDigest: state.memoryDigest) == true { return }
             self.loading = true
-            guard let fetched = try? await source.fetch(), !fetched.isEmpty, self.ledgerID == id else { return }
+            guard var fetched = try? await source.fetch(), self.ledgerID == id else { return }
+            fetched.removeAll { self.removed.contains($0) }
+            guard !fetched.isEmpty else { return }
             self.suggestions = fetched
             self.isDynamic = true
             await source.save(.init(day: day, revisionID: state.revisionID, memoryDigest: state.memoryDigest,
                                     suggestions: fetched, createdAt: Date()))
         }
+    }
+
+    /// Takes a disliked suggestion off the list.
+    func remove(_ suggestion: String) {
+        removed.insert(suggestion)
+        suggestions.removeAll { $0 == suggestion }
+    }
+}
+
+/// The starters the user marked 不喜欢. New suggestions stay away from their
+/// kind of question.
+enum LedgerAgentStarterDislikes {
+    /// The older ones are forgotten, so a taste that changed fades out.
+    static let limit = 20
+
+    static func adding(_ question: String, to list: [String]) -> [String] {
+        Array(([question] + list.filter { $0 != question }).prefix(limit))
     }
 }
 

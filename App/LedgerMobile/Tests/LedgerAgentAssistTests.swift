@@ -271,6 +271,41 @@ final class LedgerAgentAssistTests: XCTestCase {
     }
 
     @MainActor
+    func testADislikedStarterStaysAwayFromARequestUnderWay() async throws {
+        let starters = LedgerAgentStarters()
+        let gate = Gate()
+        let saved = SavedStarters()
+        await saved.set(.init(day: "2026-11-03", revisionID: nil, memoryDigest: 0, suggestions: ["a", "b"], createdAt: Date()))
+        starters.refresh(ledger: UUID(), source: .init(load: { await saved.cache }, save: { await saved.set($0) },
+                                                       state: { ("r1", 1) }, fetch: { await gate.wait(); return ["a", "c"] }))
+        for _ in 0..<200 where !starters.isDynamic { try await Task.sleep(nanoseconds: 2_000_000) }
+        starters.remove("a")
+        XCTAssertEqual(starters.suggestions, ["b"])
+        await gate.open()
+        for _ in 0..<200 where starters.loading { try await Task.sleep(nanoseconds: 2_000_000) }
+        XCTAssertEqual(starters.suggestions, ["c"])
+        let cache = await saved.cache
+        XCTAssertEqual(cache?.suggestions, ["c"])
+    }
+
+    func testDislikesAreKeptNewestFirstAndLeaveTheSavedStarters() async throws {
+        let workspace = LocalLedgerWorkspace(rootDirectory: try root())
+        let cache = LedgerAgentStarterCache(day: "2026-11-03", revisionID: "r1", memoryDigest: 7, suggestions: ["a", "b"],
+                                            createdAt: Date(timeIntervalSince1970: 0))
+        try await workspace.saveAgentStarters(LedgerAgentAssistCoding.encoder.encode(cache))
+        for question in ["a", "x", "a"] { try await workspace.dislikeAgentStarter(question) }
+        let dislikes = await workspace.agentStarterDislikes()
+        XCTAssertEqual(dislikes, ["a", "x"])
+        let data = await workspace.agentStarters()
+        let left = try LedgerAgentAssistCoding.decoder.decode(LedgerAgentStarterCache.self, from: XCTUnwrap(data))
+        XCTAssertEqual(left.suggestions, ["b"])
+        try await workspace.clearAgentStarterDislikes()
+        let cleared = await workspace.agentStarterDislikes()
+        XCTAssertEqual(cleared, [])
+        XCTAssertEqual(LedgerAgentStarterDislikes.adding("new", to: (0..<20).map(String.init)).count, LedgerAgentStarterDislikes.limit)
+    }
+
+    @MainActor
     func testNextSuggestionIsDroppedOnceTheUserMovesOn() async throws {
         let conversation = LedgerAgentConversation()
         conversation.send("这个月餐饮多少") { _, _, _ in .init(ok: true, reply: "1820 元") }

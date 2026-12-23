@@ -119,6 +119,7 @@ final class LedgerAgentStartersView: UIView {
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let refresh = UIButton(type: .custom)
     private var shown: [String]?
+    private var shownDynamic = false
 
     init(model: LedgerAgentChatModel) {
         self.model = model
@@ -175,13 +176,19 @@ final class LedgerAgentStartersView: UIView {
         if loading { spinner.startAnimating() } else { spinner.stopAnimating() }
         refresh.isHidden = loading || !model.settings.assists
         let suggestions = model.starters.suggestions
-        guard suggestions != shown else { return }
+        // Only the model's suggestions learn from a dislike; the fixed ones
+        // do not change.
+        let dynamic = model.starters.isDynamic
+        guard suggestions != shown || dynamic != shownDynamic else { return }
         shown = suggestions
+        shownDynamic = dynamic
         for view in column.arrangedSubviews where view !== header { view.removeFromSuperview() }
         for suggestion in suggestions {
-            column.addArrangedSubview(row(suggestion))
+            column.addArrangedSubview(row(suggestion, dislikable: dynamic))
         }
         invalidateIntrinsicContentSize()
+        // Placed by frame: the page fits the list to its new height.
+        superview?.setNeedsLayout()
     }
 
     /// Leaves out the last questions when they would not fit in `room`, on a
@@ -203,8 +210,8 @@ final class LedgerAgentStartersView: UIView {
     }
 
     /// A question: a hairline over it, its text, and an arrow that says a tap
-    /// sends it.
-    private func row(_ suggestion: String) -> UIView {
+    /// sends it. A model's suggestion also has 不喜欢 at its end.
+    private func row(_ suggestion: String, dislikable: Bool) -> UIView {
         let label = UILabel()
         label.text = suggestion
         label.font = LedgerAgentRowType.font(LedgerType.body)
@@ -230,10 +237,25 @@ final class LedgerAgentStartersView: UIView {
         NSLayoutConstraint.activate([
             rule.topAnchor.constraint(equalTo: row.topAnchor),
             rule.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-            rule.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            // On past the row, over 不喜欢.
+            rule.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: dislikable ? 44 : 0),
             rule.heightAnchor.constraint(equalToConstant: 0.5),
         ])
-        return row
+        guard dislikable else { return row }
+        let dislike = UIButton(type: .custom)
+        dislike.setImage(LedgerAgentRowType.symbol("hand.thumbsdown", size: 13, weight: .medium), for: .normal)
+        dislike.tintColor = .secondaryLabel
+        dislike.contentHorizontalAlignment = .trailing
+        dislike.accessibilityLabel = String(localized: "不喜欢这类问题") + "，" + suggestion
+        dislike.accessibilityIdentifier = "ledger-agent-starter-dislike"
+        dislike.addAction(UIAction { [weak model] _ in
+            model?.dislikeStarter(suggestion)
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "以后少推荐这类问题"))
+        }, for: .touchUpInside)
+        dislike.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        let pair = UIStackView(arrangedSubviews: [row, dislike])
+        pair.alignment = .fill
+        return pair
     }
 }
 #endif

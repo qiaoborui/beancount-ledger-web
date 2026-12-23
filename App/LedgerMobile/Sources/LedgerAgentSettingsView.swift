@@ -58,7 +58,7 @@ private struct LedgerAgentSettingsRootPage: View {
 
     var body: some View {
         let open: (LedgerAgentSettingsRoute) -> Void = { route = $0 }
-        LedgerUIKitPage { LedgerAgentSettingsController(demo: session.isDemoMode, open: open) }
+        LedgerUIKitPage { LedgerAgentSettingsController(demo: session.isDemoMode, workspace: session.localRepository?.workspace, open: open) }
             .ledgerUIKitPageChrome(String(localized: "Pilot 设置"))
             .accessibilityIdentifier("ledger-agent-settings-list")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
@@ -89,6 +89,7 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
     private let skills = LedgerAgentSkillSettings.shared
     private let sync = LedgerAgentCloudSync.shared
     private let demo: Bool
+    private let workspace: LocalLedgerWorkspace?
     private let open: (LedgerAgentSettingsRoute) -> Void
 
     private let entry = LedgerAgentEntryCard()
@@ -102,12 +103,16 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
     private let syncPill = LedgerUIStatusPill()
     private var assists: UISwitch!
     private var suggestions: UISwitch!
+    private var dislikesRow: LedgerUICardRow!
+    private let dislikesValue = UILabel()
+    private var dislikes: [String] = []
     private let skillsValue = UILabel()
     private let linuxPill = LedgerUIStatusPill()
     private let consent = LedgerAgentConsentCard()
 
-    init(demo: Bool, open: @escaping (LedgerAgentSettingsRoute) -> Void) {
+    init(demo: Bool, workspace: LocalLedgerWorkspace?, open: @escaping (LedgerAgentSettingsRoute) -> Void) {
         self.demo = demo
+        self.workspace = workspace
         self.open = open
         super.init(top: 6)
     }
@@ -142,11 +147,18 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
         suggestions = LedgerUI.toggle(settings.suggestions, identifier: "ledger-agent-suggestions", label: String(localized: "推荐问题")) {
             settings.setSuggestions($0)
         }
+        dislikesValue.numberOfLines = 1
+        dislikesRow = LedgerUICardRow(symbol: "hand.thumbsdown", title: String(localized: "不喜欢的问题"),
+                                      detail: String(localized: "少推荐同类的问题"),
+                                      trailing: [dislikesValue, LedgerUI.chevron()]) { [weak self] in self?.offerClearingDislikes() }
+        dislikesRow.accessibilityIdentifier = "ledger-agent-dislikes"
+        dislikesRow.isHidden = true
         add(LedgerUICard([
             LedgerUICardRow(symbol: "wand.and.stars", title: String(localized: "智能建议"),
                             detail: String(localized: "回顾、预测下一句、给对话起名"), trailing: [assists]),
             LedgerUICardRow(symbol: "bubble.left", title: String(localized: "推荐问题"),
                             detail: String(localized: "空白对话里的「试试」"), trailing: [suggestions]),
+            dislikesRow,
         ]))
 
         add(LedgerUICardLabel(String(localized: "能力")))
@@ -178,6 +190,30 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
         super.viewWillAppear(animated)
         // What another page changed (内置 Linux is not observed).
         apply()
+        loadDislikes()
+    }
+
+    private func loadDislikes() {
+        guard let workspace else { return }
+        Task { [weak self] in
+            let dislikes = await workspace.agentStarterDislikes()
+            self?.dislikes = dislikes
+            self?.apply()
+        }
+    }
+
+    /// Lists what was marked 不喜欢, with a way to start over.
+    private func offerClearingDislikes() {
+        guard let workspace else { return }
+        let alert = UIAlertController(title: String(localized: "不喜欢的问题"), message: dislikes.joined(separator: "\n"), preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "取消"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "清空"), style: .destructive) { [weak self] _ in
+            Task {
+                try? await workspace.clearAgentStarterDislikes()
+                self?.loadDislikes()
+            }
+        })
+        present(alert, animated: true)
     }
 
     /// The model, which opens 模型与密钥, and its thinking effort right under it.
@@ -287,6 +323,8 @@ private final class LedgerAgentSettingsController: LedgerUIColumnController {
         syncPill.set(sync.isOn ? on : off, on: sync.isOn)
         if assists.isOn != settings.assists { assists.setOn(settings.assists, animated: true) }
         if suggestions.isOn != settings.suggestions { suggestions.setOn(settings.suggestions, animated: true) }
+        dislikesRow.isHidden = dislikes.isEmpty
+        LedgerUI.set(dislikesValue, String(localized: "\(dislikes.count) 个"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         // What the 技能 row says on the right. The catalog itself takes a read
         // of the ledger, so the list keeps only the part this device decided.
         let disabled = skills.disabled.count
