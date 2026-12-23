@@ -202,6 +202,11 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertEqual(rows.first(where: { $0.account == "Assets:Bank:Daily" })?.periodValuationChange, -8_500)
         XCTAssertTrue(rows.allSatisfy(\.periodBalancesAvailable))
 
+        let sheet = try XCTUnwrap(payload.periodBalanceSheet)
+        XCTAssertEqual(sheet.opening, BalanceSheetTotals(assets: 1_243_500, liabilities: 226_500, netWorth: 1_017_000))
+        XCTAssertEqual(sheet.closing, BalanceSheetTotals(assets: 1_235_000, liabilities: 235_000, netWorth: 1_000_000))
+        XCTAssertEqual(sheet.netWorthChange, -17_000)
+
         let legacyRows = payload.accountSections(periodBalancesAvailable: false).flatMap(\.rows)
         let daily = try XCTUnwrap(legacyRows.first(where: { $0.account == "Assets:Bank:Daily" }))
         XCTAssertFalse(daily.periodBalancesAvailable)

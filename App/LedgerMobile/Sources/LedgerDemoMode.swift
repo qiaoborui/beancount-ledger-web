@@ -252,7 +252,7 @@ private struct SeedBuilder {
                             object(["label": "收入", "value": round2(income)]),
                             object(["label": "结余", "value": round2(income - spent)]),
                         ]]),
-                object(["type": "chart", "kind": "bar", "title": "分类对比", "showValues": false,
+                object(["type": "chart", "kind": "bar", "title": "分类对比", "stacked": false, "showValues": false,
                         "labels": top.map { LedgerDemoMode.name($0.account) },
                         "series": [
                             object(["name": monthTitle(previous), "values": top.map { round2(then[$0.account] ?? 0) }, "color": "gray"]),
@@ -300,7 +300,7 @@ private struct SeedBuilder {
                         object(["label": "月均支出", "value": round2(spends.reduce(0, +) / Double(spends.count))]),
                     ]]),
                 ]]),
-                object(["type": "chart", "kind": "bar", "title": "收入与支出", "height": 220,
+                object(["type": "chart", "kind": "bar", "title": "收入与支出", "stacked": false, "height": 220,
                         "labels": months.map(monthTitle),
                         "series": [
                             object(["name": "收入", "values": incomes.map(round2), "color": "green"]),
@@ -457,8 +457,7 @@ private struct SeedBuilder {
         let names = ["Expenses:Travel:Tickets": "机票", "Expenses:Travel:Hotel": "住宿", "Expenses:Travel:Food": "吃饭",
                      "Expenses:Travel:Fun": "交通和门票", "Expenses:Shopping:Daily": "伴手礼"]
         let ranking: [Any] = sums.sorted { $0.value > $1.value }.map {
-            object(["label": names[$0.key] ?? LedgerDemoMode.name($0.key), "value": round2($0.value),
-                    "note": percent(total == 0 ? 0 : $0.value / total)])
+            object(["label": names[$0.key] ?? LedgerDemoMode.name($0.key), "value": round2($0.value)])
         }
         let rows: [Any] = entries.prefix(12).compactMap { transaction in
             guard let posting = transaction.postings.first(where: { $0.account.hasPrefix("Expenses:") }) else { return nil }

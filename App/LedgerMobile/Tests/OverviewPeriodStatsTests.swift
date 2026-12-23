@@ -13,9 +13,11 @@ final class OverviewPeriodStatsTests: XCTestCase {
     }
 
     private func stats(today: String, comparisons: LedgerPeriodComparisons? = nil,
-                       netWorth: LedgerNetWorthWindows? = nil) -> OverviewPeriodStats {
+                       netWorth: LedgerNetWorthWindows? = nil,
+                       balanceSheet: PeriodBalanceSheet? = nil) -> OverviewPeriodStats {
         OverviewPeriodStats(start: "2026-11-01", end: "2026-11-30", today: today, summary: summary,
-            comparisons: comparisons, netWorthWindows: netWorth, transactionCount: 42)
+            comparisons: comparisons, netWorthWindows: netWorth, balanceSheet: balanceSheet,
+            transactionCount: 42)
     }
 
     func testInProgressPeriodDividesByDaysSoFarIncludingToday() {
@@ -64,16 +66,36 @@ final class OverviewPeriodStatsTests: XCTestCase {
         let stats = stats(today: "2026-11-10")
         XCTAssertNil(stats.expenseMonthOverMonth)
         XCTAssertNil(stats.netWorth)
-        XCTAssertNil(stats.netWorthMonthChange)
+        XCTAssertNil(stats.netWorthChange)
     }
 
-    func testNetWorthComesFromLatestPointAndMonthChange() {
+    func testNetWorthFallsBackToTheLatestPointWithoutPeriodBalances() {
         let latest = LedgerNetWorthPoint(date: "2026-11-10", assets: 5_000_000, liabilities: -800_000, netWorth: 4_200_000)
         let windows = LedgerNetWorthWindows(latest: latest, previousMonthEnd: nil, monthChange: -150_000,
             sixMonth: .init(baseline: nil, change: nil, changeRatio: nil),
             twelveMonth: .init(baseline: nil, change: nil, changeRatio: nil))
         let stats = stats(today: "2026-11-10", netWorth: windows)
         XCTAssertEqual(stats.netWorth, 4_200_000)
-        XCTAssertEqual(stats.netWorthMonthChange, -150_000)
+        XCTAssertEqual(stats.netWorthChange, -150_000)
+    }
+
+    /// A past month shows the figure it ended on, not today's.
+    func testNetWorthIsThePeriodsOwnClosingFigure() {
+        let latest = LedgerNetWorthPoint(date: "2026-12-10", assets: 5_000_000, liabilities: 800_000, netWorth: 4_200_000)
+        let windows = LedgerNetWorthWindows(latest: latest, previousMonthEnd: nil, monthChange: -150_000,
+            sixMonth: .init(baseline: nil, change: nil, changeRatio: nil),
+            twelveMonth: .init(baseline: nil, change: nil, changeRatio: nil))
+        let sheet = PeriodBalanceSheet(opening: BalanceSheetTotals(assets: 4_500_000, liabilityBalance: -300_000),
+                                       closing: BalanceSheetTotals(assets: 5_050_000, liabilityBalance: -700_000))
+        let stats = stats(today: "2026-12-10", netWorth: windows, balanceSheet: sheet)
+        XCTAssertEqual(stats.netWorth, 4_350_000)
+        XCTAssertEqual(stats.netWorthChange, 150_000)
+    }
+
+    func testNetWorthChangeNeedsAnOpeningBalance() {
+        let sheet = PeriodBalanceSheet(opening: BalanceSheetTotals(assets: 0, liabilityBalance: 0),
+                                       closing: BalanceSheetTotals(assets: 100, liabilityBalance: 0))
+        XCTAssertEqual(stats(today: "2026-11-10", balanceSheet: sheet).netWorth, 100)
+        XCTAssertNil(stats(today: "2026-11-10", balanceSheet: sheet).netWorthChange)
     }
 }

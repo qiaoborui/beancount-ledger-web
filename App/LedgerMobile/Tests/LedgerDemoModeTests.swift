@@ -93,6 +93,21 @@ final class LedgerDemoModeTests: XCTestCase {
         XCTAssertTrue(comparison.messages[1].text.contains("**\(text) 元**"), comparison.messages[1].text.prefix(80).description)
     }
 
+    /// A ranking works out its own shares; a share in the note shows twice.
+    func testRankingsDoNotRepeatTheirShares() throws {
+        let (_, seed) = try seeded()
+        var rankings = 0
+        for reply in seed.conversations.compactMap(\.messages.last?.text) {
+            for fence in LedgerAgentVisualBlocksTests.fences(reply, language: "visual") {
+                for case let .ranking(ranking) in LedgerAgentVisual(json: fence)?.blocks ?? [] {
+                    rankings += 1
+                    XCTAssertEqual(ranking.items.compactMap(\.note), [])
+                }
+            }
+        }
+        XCTAssertGreaterThan(rankings, 0)
+    }
+
     func testNothingIsSeededWithoutHalfAYear() {
         let seed = LedgerDemoMode.seed(ledgerTexts: ["2026-01-05 * \"a\" \"b\"\n  Expenses:Food  1.00 CNY\n  Assets:Cash  -1.00 CNY\n"],
                                        now: day("2026-01-06"))

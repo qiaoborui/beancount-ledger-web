@@ -21311,6 +21311,16 @@
         }
       }
     },
+    "暂无期初数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No opening data"
+          }
+        }
+      }
+    },
     "暂无期间变化" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -33362,6 +33372,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Smaller"
+          }
+        }
+      }
+    },
+    "较期初 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vs. period start %@"
+          }
+        }
+      }
+    },
+    "较期初 ••••" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vs. period start ••••"
           }
         }
       }
