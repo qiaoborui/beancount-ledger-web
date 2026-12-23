@@ -28,7 +28,7 @@ test('reports share date header and keep drill-downs', async ({ app, screen }) =
   await openReport(screen, 'more-analysis-incomeExpense');
   await expect(screen.getByTestId('balanced-cashflow-chart')).toBeVisible({ timeout: 15_000 });
   await assertReportHeader(screen);
-  // 支出构成 rows (label "居住、3,800.00、68.4%") open the transactions page filtered to 支出.
+  // 收支分类 rows (label "居住、3,800.00、68.4%") open the transactions page filtered to 支出.
   const category = screen.getByRole('button', /^居住、/).first();
   await scrollClearOfTabBar(screen, category);
   await category.tap();
@@ -88,7 +88,7 @@ test('report accessibility keeps header and sections reachable', async ({ device
   await openReport(screen, 'more-analysis-incomeExpense');
   await expect(screen.getByTestId('analysis-content-incomeExpense')).toBeVisible({ timeout: 10_000 });
   await assertReportHeader(screen);
-  const categories = screen.getByText('支出构成');
+  const categories = screen.getByText('收支分类');
   await swipeUntilVisible(screen, categories, 'up', 5);
   await expect(categories).toBeVisible();
   await screen.getByRole('button', '返回上一页').tap();

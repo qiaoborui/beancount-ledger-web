@@ -29,8 +29,8 @@ struct MoreView: View {
     }
 
     /// The entries this session offers: 概览/交易/账户 only when they are not a
-    /// tab, 搜索 only when it is not beside the tab bar, 周报 and 周期记账 only on a
-    /// local ledger, the Linux pages only where the engine is built in.
+    /// tab, 搜索 only when it is not beside the tab bar, 周期记账 only on a
+    /// local ledger.
     private var available: Set<LedgerMoreEntry> {
         var entries = Set(LedgerMoreEntry.allCases)
         let tabs = session.compactTabDestinations
@@ -38,8 +38,7 @@ struct MoreView: View {
         if tabs.contains(.transactions) { entries.remove(.transactions) }
         if tabs.contains(.accounts) { entries.remove(.accounts) }
         if directDestinations.contains(.search) { entries.remove(.search) }
-        if !session.isLocal { entries.remove(.reports); entries.remove(.recurring) }
-        if !LedgerLinuxMachine.engineAvailable { entries.remove(.linuxTerminal); entries.remove(.linuxFiles) }
+        if !session.isLocal { entries.remove(.recurring) }
         return entries
     }
 
@@ -248,18 +247,10 @@ struct MoreView: View {
             let destination: LedgerDestination = entry == .incomeExpense ? .incomeExpense : .investments
             NavigationLink { LedgerDestinationView(destination: destination, isRoot: false) } label: { label() }
                 .navigationLinkIndicatorVisibility(.hidden)
-        case .reports:
-            NavigationLink { LedgerReportView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
         case .recurring:
             NavigationLink { LedgerRecurringView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
         case .categories:
             NavigationLink { CategoriesManagementView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
-        case .linuxTerminal:
-            NavigationLink { LedgerLinuxTerminalScreen().environment(\.ledgerBarlessPush, true) } label: { label() }
-                .navigationLinkIndicatorVisibility(.hidden)
-        case .linuxFiles:
-            NavigationLink { LedgerLinuxFilesView(path: "/root").environment(\.ledgerBarlessPush, true) } label: { label() }
-                .navigationLinkIndicatorVisibility(.hidden)
         case .overview, .transactions, .accounts, .search, .imports, .query:
             let destination = entry.overflowDestination
             Button {
@@ -352,7 +343,6 @@ private extension LedgerMoreEntry.Group {
         case .ledger: String(localized: "账本")
         case .analysis: String(localized: "财务分析")
         case .tools: String(localized: "账本工具")
-        case .linux: String(localized: "内置 Linux")
         }
     }
 }
@@ -368,7 +358,7 @@ private extension LedgerMoreEntry {
         case .search: .search
         case .imports: .imports
         case .query: .query
-        case .reports, .recurring, .categories, .linuxTerminal, .linuxFiles: .settings
+        case .recurring, .categories: .settings
         }
     }
 
@@ -379,14 +369,11 @@ private extension LedgerMoreEntry {
         case .accounts: String(localized: "账户")
         case .incomeExpense: String(localized: "收支")
         case .investments: String(localized: "投资")
-        case .reports: String(localized: "周报 / 月报")
         case .recurring: String(localized: "周期记账")
         case .search: String(localized: "搜索")
         case .categories: String(localized: "分类管理")
         case .imports: String(localized: "导入")
         case .query: String(localized: "查询")
-        case .linuxTerminal: String(localized: "终端")
-        case .linuxFiles: String(localized: "Linux 文件")
         }
     }
 
@@ -397,24 +384,18 @@ private extension LedgerMoreEntry {
         case .accounts: String(localized: "余额与对账")
         case .incomeExpense: String(localized: "收入、支出与留存")
         case .investments: String(localized: "持仓与收益")
-        case .reports: String(localized: "按周、按月的收支小结与小票")
         case .recurring: String(localized: "房租、订阅、工资等定期收支")
         case .search: String(localized: "交易、账户、标签与文件")
         case .categories: String(localized: "整理收支分类的名称和图标")
         case .imports: String(localized: "账单导入与归档")
         case .query: String(localized: "查询与历史")
-        case .linuxTerminal: String(localized: "内置 Alpine Linux")
-        case .linuxFiles: String(localized: "浏览、导入和导出内置 Linux 里的文件")
         }
     }
 
     var systemImage: String {
         switch self {
-        case .reports: "doc.text"
         case .recurring: "repeat"
         case .categories: "tag"
-        case .linuxTerminal: "terminal"
-        case .linuxFiles: "folder"
         default: overflowDestination.systemImage
         }
     }
@@ -424,8 +405,6 @@ private extension LedgerMoreEntry {
         switch self {
         case .incomeExpense: "more-analysis-incomeExpense"
         case .investments: "more-analysis-investments"
-        case .linuxTerminal: "more-linux-terminal"
-        case .linuxFiles: "more-linux-files"
         default: "more-\(rawValue)"
         }
     }

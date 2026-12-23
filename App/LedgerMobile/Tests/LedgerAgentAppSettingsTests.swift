@@ -19,15 +19,6 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
         "bookkeeping": {"enabled": true, "time": "21:30", "repeat": "daily", "days": [1, 2, 3, 4, 5, 6, 7],
           "skipsRecordedDays": true},
         "imports": {"enabled": false, "cadence": "weekly", "weekday": 1, "day": 1, "time": "20:00"}
-      },
-      "reports": {
-        "weekly": {"enabled": false, "weekday": 2, "time": "09:00"},
-        "monthly": {"enabled": false, "day": 1, "time": "09:00"},
-        "importReminderBeforeReport": true,
-        "firstWeekday": 2,
-        "sections": [{"id": "overview", "visible": true}, {"id": "categories", "visible": true},
-          {"id": "daily", "visible": true}, {"id": "largest", "visible": true},
-          {"id": "coverage", "visible": true}, {"id": "assistant", "visible": true}]
       }
     }
     """
@@ -69,24 +60,9 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
         let defaults = try defaults()
         defaults.set(["spendingCategories", "retention", "topPayees"], forKey: LedgerAgentAppSettings.Keys.overviewSections)
         defaults.set(["overview", "search"], forKey: LedgerAgentAppSettings.Keys.compactTabs)
-        var reports = LedgerReportSettings.load(from: defaults)
-        reports.weekly.isEnabled = true
-        reports.weekly.weekday = 1
-        reports.monthly.day = .last
-        reports.sections = LedgerReportSectionPreference.normalized([
-            .init(section: .categories, isVisible: true),
-            .init(section: .overview, isVisible: false),
-        ])
-        reports.save(to: defaults)
         let settings = snapshot(defaults)
         XCTAssertEqual(settings.overview.sections, ["spendingCategories", "retention", "topPayees"])
         XCTAssertEqual(settings.tabs.tabs, ["overview", "search"])
-        XCTAssertTrue(settings.reports.weekly.enabled)
-        XCTAssertEqual(settings.reports.weekly.weekday, 1)
-        XCTAssertEqual(settings.reports.monthly.day, -1)
-        XCTAssertEqual(settings.reports.sections.first?.id, "categories")
-        XCTAssertEqual(settings.reports.sections.first?.visible, true)
-        XCTAssertEqual(settings.reports.sections.count, LedgerReportSection.allCases.count)
     }
 
     func testCustomWeekdaysAndForeignCurrencyTravelAsTheirOwnValues() throws {
@@ -104,7 +80,7 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
         XCTAssertEqual(settings.valuation.currency, "USD")
 
         // And back again: the plan rebuilds the app's own values.
-        guard case let .reminders(reminders) = try settings.plan(for: .reminders, in: defaults) else { return XCTFail() }
+        guard case let .reminders(reminders) = try settings.plan(for: .reminders) else { return XCTFail() }
         XCTAssertEqual(reminders.bookkeeping.repeats, .custom([2, 4, 6]))
         XCTAssertEqual(reminders.bookkeeping.time, LedgerReminderTime(hour: 22, minute: 0))
         XCTAssertEqual(reminders.imports.cadence, .monthly(.last))
@@ -125,6 +101,17 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
         XCTAssertNil(dropped.appSettings)
     }
 
+    func testASavedChangeNamingARemovedSectionStillOpens() throws {
+        // Written before 周报 / 月报 went away.
+        let saved = """
+        {"sections":["reports","reminders"],"previous":\(Self.wireJSON)}
+        """
+        let change = try JSONDecoder().decode(LedgerAgentAppSettingsChange.self, from: Data(saved.utf8))
+        XCTAssertEqual(change.sections, [.reminders])
+        XCTAssertEqual(change.previous.reminders.bookkeeping.time, "21:30")
+        XCTAssertEqual(try JSONDecoder().decode(LedgerAgentAppSettingsChange.self, from: JSONEncoder().encode(change)), change)
+    }
+
     func testTheRequestCarriesTheSnapshot() throws {
         let defaults = try defaults()
         seed(defaults)
@@ -133,7 +120,7 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
             history: [], message: "m", appSettings: snapshot(defaults))
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
         let encoded = try XCTUnwrap(object["appSettings"] as? [String: Any])
-        XCTAssertEqual(Set(encoded.keys), Set(["overview", "tabs", "valuation", "reminders", "reports"]))
+        XCTAssertEqual(Set(encoded.keys), Set(["overview", "tabs", "valuation", "reminders"]))
         let reminders = try XCTUnwrap(encoded["reminders"] as? [String: Any])
         let bookkeeping = try XCTUnwrap(reminders["bookkeeping"] as? [String: Any])
         XCTAssertEqual(bookkeeping["time"] as? String, "21:30")
@@ -158,17 +145,11 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
         target.reminders.imports.enabled = true
         target.reminders.imports.cadence = "monthly"
         target.reminders.imports.day = 15
-        target.reports.weekly.enabled = true
-        target.reports.weekly.time = "18:30"
-        target.reports.sections = target.reports.sections.map {
-            .init(id: $0.id, visible: $0.id != "coverage")
-        }
         let sections = LedgerAgentAppSettingsSection.allCases
         let result = await store.host.apply(target, sections)
         XCTAssertEqual(result.failures, [])
         XCTAssertEqual(result.applied, sections)
         XCTAssertEqual(store.reschedules, 1)
-        XCTAssertEqual(store.reportChanges, 1)
 
         let now = store.host.snapshot()
         XCTAssertEqual(now.overview.sections, ["spendingCategories", "retention"])
@@ -182,9 +163,6 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
         XCTAssertTrue(now.reminders.imports.enabled)
         XCTAssertEqual(now.reminders.imports.cadence, "monthly")
         XCTAssertEqual(now.reminders.imports.day, 15)
-        XCTAssertTrue(now.reports.weekly.enabled)
-        XCTAssertEqual(now.reports.weekly.time, "18:30")
-        XCTAssertEqual(now.reports.sections.first { $0.id == "coverage" }?.visible, false)
     }
 
     func testBadValuesAreRefusedSectionBySectionAndChangeNothing() async throws {
@@ -351,17 +329,6 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
             (.reminders, { $0.reminders.imports.cadence = "yearly" }),
             (.reminders, { $0.reminders.imports.cadence = "monthly"; $0.reminders.imports.day = 31 }),
             (.reminders, { $0.reminders.imports.cadence = "weekly"; $0.reminders.imports.weekday = 8 }),
-            (.reports, { $0.reports.weekly.weekday = 8 }),
-            (.reports, { $0.reports.firstWeekday = 3 }),
-            (.reports, { $0.reports.monthly.day = 0 }),
-            (.reports, { settings in
-                let kept = Array(settings.reports.sections.prefix(2))
-                settings.reports.sections = kept
-            }),
-            (.reports, { settings in
-                let rest = Array(settings.reports.sections.dropFirst())
-                settings.reports.sections = [.init(id: "summary", visible: true)] + rest
-            }),
         ]
     }
 
@@ -380,7 +347,6 @@ private final class FakeAppSettings {
     let defaults: UserDefaults
     var currency = "CNY"
     var reschedules = 0
-    var reportChanges = 0
 
     init(defaults: UserDefaults) { self.defaults = defaults }
 
@@ -391,7 +357,7 @@ private final class FakeAppSettings {
             var result = LedgerAgentAppSettingsApply()
             for section in sections {
                 do {
-                    switch try settings.plan(for: section, in: self.defaults) {
+                    switch try settings.plan(for: section) {
                     case let .overview(values):
                         self.defaults.set(values.map(\.rawValue), forKey: LedgerAgentAppSettings.Keys.overviewSections)
                     case let .tabs(values, launch):
@@ -402,9 +368,6 @@ private final class FakeAppSettings {
                     case let .reminders(values):
                         values.save(to: self.defaults)
                         self.reschedules += 1
-                    case let .reports(values):
-                        values.save(to: self.defaults)
-                        self.reportChanges += 1
                     }
                     result.applied.append(section)
                 } catch {

@@ -59,14 +59,11 @@ enum LedgerTabMenuItem: Hashable {
     case link(LedgerQuickLink)
     /// Pilot's 新对话.
     case newConversation
-    /// 周报 / 月报 over the current page, the latest week first.
-    case report
 
     var title: String {
         switch self {
         case let .link(link): link.title
         case .newConversation: String(localized: "新对话")
-        case .report: String(localized: "周报 / 月报")
         }
     }
 
@@ -74,7 +71,6 @@ enum LedgerTabMenuItem: Hashable {
         switch self {
         case let .link(link): link.systemImage
         case .newConversation: "square.and.pencil"
-        case .report: "doc.text"
         }
     }
 
@@ -83,7 +79,6 @@ enum LedgerTabMenuItem: Hashable {
         switch self {
         case let .link(link): link.rawValue
         case .newConversation: "new-conversation"
-        case .report: "report"
         }
     }
 
@@ -92,7 +87,6 @@ enum LedgerTabMenuItem: Hashable {
         switch self {
         case let .link(link): link.url
         case .newConversation: nil
-        case .report: URL(string: "ledger://report")!
         }
     }
 }
@@ -189,7 +183,6 @@ struct LedgerIconTabBarModel: Equatable {
         let global: [LedgerTabMenuItem] = [.link(.record), .link(.search)]
         let own: [LedgerTabMenuItem] = switch destination {
         case .agent: [.newConversation]
-        case .overview, .incomeExpense: [.report]
         // Bills come in through 导入; offered here unless it is a tab of its own.
         case .transactions: destinations.contains(.imports) ? [] : [.link(.imports)]
         default: []
