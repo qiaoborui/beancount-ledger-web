@@ -80,13 +80,7 @@ struct LedgerAnalysisView: View {
                             .buttonStyle(PressScaleButtonStyle())
                     }
                 } else {
-                    VStack(spacing: LedgerSpacing.md) {
-                        ProgressView().tint(BalancedPalette.fill)
-                        Text("正在整理\(kind.title)数据")
-                            .ledgerScaledFont(size: LedgerType.note, weight: .medium)
-                            .foregroundStyle(BalancedPalette.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    LedgerLoadingView(title: String(localized: "正在整理\(kind.title)数据"), layout: .page)
                 }
             }
             .environment(\.ledgerChartRevealMemory, chartReveals)

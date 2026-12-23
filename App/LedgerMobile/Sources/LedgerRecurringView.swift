@@ -666,7 +666,7 @@ private struct LedgerRecurringEditor: View {
 }
 
 /// A form row: its name, and the control at the end.
-private struct LedgerRecurringField<Control: View>: View {
+struct LedgerRecurringField<Control: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: String
     @ViewBuilder var control: Control
@@ -692,7 +692,7 @@ private struct LedgerRecurringField<Control: View>: View {
     }
 }
 
-private extension View {
+extension View {
     /// The system's date button does not wrap: at the largest text sizes it is
     /// wider than the screen and pushes the whole form past both edges.
     func recurringControlSize() -> some View { dynamicTypeSize(...DynamicTypeSize.accessibility1) }

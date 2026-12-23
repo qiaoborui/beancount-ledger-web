@@ -228,7 +228,7 @@ struct RootView: View {
         }
         #endif
         .sheet(isPresented: $testingEventTags) {
-            EventTagListView()
+            EventTagListSheet()
                 .ledgerPrivacyProtectedSheet()
         }
         .sheet(isPresented: Binding(

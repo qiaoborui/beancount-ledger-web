@@ -27,7 +27,7 @@ test('accounts and more navigation', async ({ app, screen }) => {
   await group.tap();
   await expect(account).toBeVisible();
   await account.tap();
-  await expect(screen.getByTestId('account-reconcile').first()).toBeVisible();
+  await expect(screen.getByRole('button', /^(校对余额|核对当前余额)$/).first()).toBeVisible();
   await screen.getByRole('button', '返回上一页').tap();
   await expect(screen.getByTestId('accounts-list')).toBeVisible();
 

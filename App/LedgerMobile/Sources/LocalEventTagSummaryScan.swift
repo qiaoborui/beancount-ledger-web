@@ -9,6 +9,9 @@ struct LocalEventTagSummaryScan {
         var tags = 10_000
         var pages = 10_000
         var bytes = 4 * 1_024 * 1_024
+        /// Past these a tag, or the tags after, keep their totals but no days.
+        var daysPerTag = 1_000
+        var days = 40_000
     }
     enum ScanError: Error, Equatable {
         case invalidConfiguration, invalidPage, revision, cursor, order, capacity, failed, completed
@@ -20,6 +23,7 @@ struct LocalEventTagSummaryScan {
         var currency = "CNY"
         var start: String
         let end: String
+        var tally: EventTagDayTally
     }
     private let revision: String
     private let limits: Limits
@@ -28,6 +32,8 @@ struct LocalEventTagSummaryScan {
     private var cursor: String?
     private var previousDate: String?
     private var pages = 0
+    /// Days held by all tags together.
+    private var retainedDays = 0
     private var failed = false
     private var complete = false
     private(set) var retainedBytes = 0
@@ -72,6 +78,7 @@ struct LocalEventTagSummaryScan {
                 }
                 guard income != Int.min else { throw LocalTransactionScan.ScanError.arithmeticOverflow }
                 let received = income < 0 ? -income : 0
+                let amounts = EventTagAmount.of(row.postings)
                 for tag in row.tags ?? [] where !tag.isEmpty && !seen.contains(tag) {
                     guard seen.count < limits.tags else { throw ScanError.capacity }
                     rowTagBytes = try LocalTransactionScan.add(rowTagBytes, LocalTransactionScan.stringBytes(tag))
@@ -83,7 +90,8 @@ struct LocalEventTagSummaryScan {
                         try charge(LocalTransactionScan.stringBytes(row.date))
                         try charge(LocalTransactionScan.stringBytes(row.date))
                         try charge(LocalTransactionScan.stringBytes("CNY"))
-                        values[tag] = Totals(start: row.date, end: row.date)
+                        values[tag] = Totals(start: row.date, end: row.date,
+                                             tally: EventTagDayTally(dayLimit: limits.daysPerTag))
                     }
                     var total = values[tag]!
                     total.count = try LocalTransactionScan.add(total.count, 1)
@@ -94,6 +102,14 @@ struct LocalEventTagSummaryScan {
                     if let currency {
                         retainedBytes -= try LocalTransactionScan.stringBytes(total.currency)
                         try charge(LocalTransactionScan.stringBytes(currency)); total.currency = currency
+                    }
+                    // Taken out of the dictionary first: a second reference
+                    // would copy the tag's days for every row.
+                    values[tag] = nil
+                    retainedDays += total.tally.add(date: row.date, amounts: amounts)
+                    if retainedDays > limits.days {
+                        retainedDays -= total.tally.dayCount
+                        total.tally.dropDays()
                     }
                     values[tag] = total
                 }
@@ -113,7 +129,8 @@ struct LocalEventTagSummaryScan {
                 }
                 result.append(EventTagSummary(tag: tag, transactionCount: total.count, totalExpense: expense,
                     totalIncome: total.income, netSpend: max(0, net), currency: total.currency,
-                    startDate: total.start, endDate: total.end, daysCount: days, dailyAverage: expense / days))
+                    startDate: total.start, endDate: total.end, daysCount: days, dailyAverage: expense / days,
+                    amounts: total.tally.amounts, days: total.tally.sortedDays))
             }
             complete = true
             return result.sorted {
@@ -121,7 +138,7 @@ struct LocalEventTagSummaryScan {
                 return $0.totalExpense > $1.totalExpense
             }
         } catch {
-            failed = true; values.removeAll(); cursors.removeAll(); previousDate = nil; retainedBytes = 0
+            failed = true; values.removeAll(); cursors.removeAll(); previousDate = nil; retainedBytes = 0; retainedDays = 0
             throw error
         }
     }

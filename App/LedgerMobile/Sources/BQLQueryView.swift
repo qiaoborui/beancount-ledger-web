@@ -223,12 +223,7 @@ private struct BQLWorkbench: View {
             Divider().overlay(BalancedPalette.rule)
 
             if historyLoading {
-                HStack(spacing: LedgerSpacing.sm) {
-                    ProgressView().tint(BalancedPalette.fill)
-                    Text("正在加载查询历史")
-                        .ledgerScaledFont(size: LedgerType.note, weight: .medium)
-                        .foregroundStyle(BalancedPalette.secondary)
-                }
+                LedgerLoadingView(title: String(localized: "正在加载查询历史"))
                 .padding(LedgerSpacing.lg)
             } else {
                 if let historyError {
@@ -623,12 +618,7 @@ private struct BQLResultPanel: View {
                     BQLResultChart(model: chartModel, kind: visibleView)
                 }
             } else {
-                HStack(spacing: LedgerSpacing.sm) {
-                    ProgressView().tint(BalancedPalette.fill)
-                    Text("正在运行这条查询")
-                        .ledgerScaledFont(size: LedgerType.note, weight: .medium)
-                        .foregroundStyle(BalancedPalette.secondary)
-                }
+                LedgerLoadingView(title: String(localized: "正在运行这条查询"))
                 .padding(LedgerSpacing.lg)
             }
         }

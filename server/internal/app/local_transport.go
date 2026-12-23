@@ -66,6 +66,9 @@ func DispatchLocalRequest(input LocalRequest) (int, json.RawMessage, error) {
 	if input.Path == "/api/ledger/overview/categories" && (input.Staging || input.ImportFile != nil) {
 		return http.StatusBadRequest, nil, errors.New("overview categories require a committed generation without an import file")
 	}
+	if input.Path == "/api/ledger/documents" && (input.Staging || input.ImportFile != nil) {
+		return http.StatusBadRequest, nil, errors.New("documents require a committed generation without an import file")
+	}
 	if input.Path == "/api/ledger/transactions/history-page" {
 		if _, exists := input.Query["dialect"]; exists {
 			return http.StatusBadRequest, nil, errors.New("dialect is not valid on history-page")
@@ -150,6 +153,13 @@ func DispatchLocalRequest(input LocalRequest) (int, json.RawMessage, error) {
 			return http.StatusBadRequest, nil, err
 		}
 		return localOverviewCategoriesResponse(cfg, snapshot, input.Query)
+	}
+	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && input.Path == "/api/ledger/documents" {
+		snapshot, err := cache.Snapshot()
+		if err != nil {
+			return http.StatusBadRequest, nil, err
+		}
+		return localDocumentsResponse(cfg, snapshot, input.Query)
 	}
 	if strings.EqualFold(input.Method, http.MethodPost) && input.Path == "/api/ledger/bql" {
 		if input.ImportFile != nil {

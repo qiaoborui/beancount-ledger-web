@@ -794,16 +794,40 @@ actor LocalLedgerWorkspace {
     }
 
     /// runtime/agent-starters.json: the saved 试试 suggestions.
-    func agentStarters() -> Data? {
-        guard let file = try? importRuntimeDirectory("runtime").appendingPathComponent("agent-starters.json"),
+    func agentStarters() -> Data? { runtimeFile("agent-starters.json") }
+
+    func saveAgentStarters(_ data: Data) throws { try saveRuntimeFile("agent-starters.json", data) }
+
+    /// runtime/agent-starter-dislikes.json: the suggestions the user marked
+    /// 不喜欢, newest first. Kept on this device, like the suggestions.
+    func agentStarterDislikes() -> [String] {
+        runtimeFile("agent-starter-dislikes.json").flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+    }
+
+    /// Remembers a disliked suggestion and takes it out of the saved ones.
+    func dislikeAgentStarter(_ question: String) throws {
+        let dislikes = LedgerAgentStarterDislikes.adding(question, to: agentStarterDislikes())
+        try saveRuntimeFile("agent-starter-dislikes.json", JSONEncoder().encode(dislikes))
+        guard let data = agentStarters(),
+              var cache = try? LedgerAgentAssistCoding.decoder.decode(LedgerAgentStarterCache.self, from: data) else { return }
+        cache.suggestions.removeAll { $0 == question }
+        try saveAgentStarters(LedgerAgentAssistCoding.encoder.encode(cache))
+    }
+
+    func clearAgentStarterDislikes() throws {
+        try saveRuntimeFile("agent-starter-dislikes.json", JSONEncoder().encode([String]()))
+    }
+
+    private func runtimeFile(_ name: String) -> Data? {
+        guard let file = try? importRuntimeDirectory("runtime").appendingPathComponent(name),
               (try? itemKindIfPresent(at: file)) == .regularFile else { return nil }
         return try? Data(contentsOf: file)
     }
 
-    func saveAgentStarters(_ data: Data) throws {
+    private func saveRuntimeFile(_ name: String, _ data: Data) throws {
         let directory = try importRuntimeDirectory("runtime")
         try createProtectedDirectory(directory)
-        let file = directory.appendingPathComponent("agent-starters.json")
+        let file = directory.appendingPathComponent(name)
         if let kind = try itemKindIfPresent(at: file), kind != .regularFile { throw WorkspaceError.unsupportedItem(file.lastPathComponent) }
         try data.write(to: file, options: .atomic)
         try protect(file)
