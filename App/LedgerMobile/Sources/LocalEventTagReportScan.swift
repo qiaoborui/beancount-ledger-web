@@ -14,6 +14,8 @@ struct LocalEventTagReportScan {
         let summary: EventTagSummary
         let categoryBreakdown: [EventTagCategoryBreakdown]
         let dailySeries: [EventTagDailyPoint]
+        /// Each category in each currency, which `categoryBreakdown` adds up.
+        var categoryAmounts: [EventTagCategoryAmount] = []
     }
     enum ScanError: Error, Equatable {
         case invalidConfiguration, capacity, failed, completed
@@ -26,6 +28,7 @@ struct LocalEventTagReportScan {
     // Matching candidates are projected to one internal tag (even for empty tags).
     private var summary: LocalEventTagSummaryScan?
     private var categories: [String: Int] = [:]
+    private var categoryAmounts: [EventTagCategoryAmount.Key: Int] = [:]
     private var days: [String: Int] = [:]
     private var failed = false
     private var complete = false
@@ -42,7 +45,7 @@ struct LocalEventTagReportScan {
             throw ScanError.invalidConfiguration
         }
         self.revision = revision; self.tag = tag; self.labels = accountLabels; self.limits = limits
-        summary = try LocalEventTagSummaryScan(revision: revision, limits: .init(tags: 1))
+        summary = try LocalEventTagSummaryScan(revision: revision, limits: .init(tags: 1, daysPerTag: limits.days))
         retainedBytes = try LocalTransactionScan.add(512, LocalTransactionScan.stringBytes(tag))
         retainedBytes = try LocalTransactionScan.add(retainedBytes, LocalTransactionScan.stringBytes(revision))
         for (account, label) in accountLabels {
@@ -74,6 +77,9 @@ struct LocalEventTagReportScan {
                         try charge(LocalTransactionScan.stringBytes(posting.account))
                     }
                     categories[posting.account] = try LocalTransactionScan.add(categories[posting.account] ?? 0, posting.amount)
+                    let key = EventTagCategoryAmount.Key(posting)
+                    guard categoryAmounts[key] != nil || categoryAmounts.count < limits.categories else { throw ScanError.capacity }
+                    categoryAmounts[key] = try LocalTransactionScan.add(categoryAmounts[key] ?? 0, posting.amount)
                 }
                 // Legacy omits a zero-net transaction's day, but retains days
                 // whose nonzero transactions subsequently cancel each other.
@@ -114,13 +120,15 @@ struct LocalEventTagReportScan {
                     totalExpense: total?.totalExpense ?? 0, totalIncome: total?.totalIncome ?? 0,
                     netSpend: total?.netSpend ?? 0, currency: total?.currency ?? "CNY",
                     startDate: total?.startDate, endDate: total?.endDate,
-                    daysCount: total?.daysCount ?? 0, dailyAverage: total?.dailyAverage ?? 0),
-                categoryBreakdown: breakdown, dailySeries: daily)
+                    daysCount: total?.daysCount ?? 0, dailyAverage: total?.dailyAverage ?? 0,
+                    amounts: total?.amounts ?? [], days: total?.days ?? []),
+                categoryBreakdown: breakdown, dailySeries: daily,
+                categoryAmounts: EventTagCategoryAmount.sorted(categoryAmounts, labels: labels))
             complete = true
-            categories.removeAll(); days.removeAll(); summary = nil
+            categories.removeAll(); categoryAmounts.removeAll(); days.removeAll(); summary = nil
             return result
         } catch {
-            failed = true; categories.removeAll(); days.removeAll(); summary = nil; retainedBytes = 0
+            failed = true; categories.removeAll(); categoryAmounts.removeAll(); days.removeAll(); summary = nil; retainedBytes = 0
             throw error
         }
     }

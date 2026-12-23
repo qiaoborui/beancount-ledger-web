@@ -159,8 +159,7 @@ struct TerminalIncomeExpenseReport: View {
     @State private var incomeCategories = false
     @State private var showsAllAccounts = false
     @State private var showsMonthlyData = false
-    @State private var eventsPresented = false
-    @State private var selectedTag: String?
+    @State private var eventRecords: [LedgerEventRecord] = []
 
     private var statement: LedgerIncomeStatement { data.statement }
     private var currency: String { statement.valuationCurrency }
@@ -189,7 +188,7 @@ struct TerminalIncomeExpenseReport: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // b05/b06 order: KPI grid, two charts, 收支分类, 支出商户, 资金来源,
-            // (收入来源 — omitted, see below), 最大几笔, then 事件与项目.
+            // (收入来源 — omitted, see below), 最大几笔, then 事件.
             //
             // On a wide iPad or Mac column the sections pair up, charts beside
             // the breakdown they explain; one column stacks each pair's
@@ -214,16 +213,10 @@ struct TerminalIncomeExpenseReport: View {
             }
         }
         .padding(.horizontal, horizontalSizeClass == .regular ? 0 : -20)
-        .task(id: eventReadKey) { if session.isLocal { await session.loadLocalEventTagSummaries() } }
-        .sheet(isPresented: $eventsPresented) { EventTagListView().ledgerPrivacyProtectedSheet() }
-        .sheet(isPresented: Binding(get: { selectedTag != nil }, set: { if !$0 { selectedTag = nil } })) {
-            if let tag = selectedTag {
-                NavigationStack {
-                    EventTagReportView(tag: tag).toolbar {
-                        ToolbarItem(placement: .topBarLeading) { Button("关闭") { selectedTag = nil } }
-                    }
-                }.ledgerPrivacyProtectedSheet()
-            }
+        .task(id: eventReadKey) {
+            guard session.isLocal else { return }
+            eventRecords = (try? await session.events().records) ?? []
+            await session.loadLocalEventTagSummaries()
         }
     }
 
@@ -451,27 +444,41 @@ struct TerminalIncomeExpenseReport: View {
         }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
+    /// The last few events, each opening its page, and the way to all of them.
     private var eventsSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(String(localized: "事件与项目"), aside: String(localized: "独立核算"))
+        let catalog = LedgerEventCatalog(summaries: events, records: eventRecords, preferredCurrency: currency)
+        return VStack(alignment: .leading, spacing: 0) {
+            balancedSechead(String(localized: "事件"), aside: String(localized: "独立核算"))
             if session.isLocal, let error = session.localEventTagSummaryError {
                 Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 20)
                 Button("重试事件汇总") { Task { await session.loadLocalEventTagSummaries(force: true) } }
                     .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink).padding(.horizontal, 20).frame(minHeight: 44)
             } else if session.isLocal && session.localEventTagSummaries == nil {
-                ProgressView("正在统计事件与项目…").padding(.horizontal, 20).padding(.vertical, 12)
+                ProgressView("正在统计事件…").padding(.horizontal, 20).padding(.vertical, 12)
+            } else if catalog.events.isEmpty {
+                empty(String(localized: "还没有事件"))
             }
-            if events.isEmpty {
-                empty(String(localized: "暂无事件与项目"))
-            } else {
-                BalancedAnalysisTable(rows: events.prefix(3).map { event in
-                    .init(id: event.tag, label: "#" + event.tag, detail: String(localized: "\(event.transactionCount) 笔"), minorUnits: event.netSpend, share: nil,
-                        action: { selectedTag = event.tag })
-                }, currency: events.first?.currency ?? currency)
+            ForEach(catalog.events.prefix(3)) { event in
+                NavigationLink { EventTagReportView(tag: event.tag, barless: true) } label: {
+                    LedgerEventRow(event: event, currency: currency, today: LedgerDateRange.today(now: session.now))
+                        .padding(.horizontal, 20)
+                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
-            Button("查看全部事件与项目") { eventsPresented = true }
+            NavigationLink { EventTagListView() } label: {
+                HStack(spacing: LedgerSpace.small) {
+                    Text("查看全部事件")
+                    Spacer(minLength: 0)
+                    LedgerCardChevron()
+                }
                 .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink).frame(minHeight: 44)
                 .padding(.horizontal, 20)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("analysis-all-events")
         }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
