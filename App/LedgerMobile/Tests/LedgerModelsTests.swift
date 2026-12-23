@@ -1255,6 +1255,56 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertNil(row.assertionDifference(status: nil))
     }
 
+    func testAccountStandingReadsTheLatestAssertion() throws {
+        func decode(_ json: String) throws -> LedgerAssertionStanding {
+            try JSONDecoder().decode(LedgerAccountStatus.self, from: Data(json.utf8)).standing
+        }
+        XCTAssertEqual(try decode(#"{"account":"Assets:Bank","status":"red","assertionAmount":100,"computedBalance":130,"assertionDate":"2026-11-01","assertionCurrency":"USD","transactionsSince":4}"#),
+                       .failed(difference: 30, currency: "USD"))
+        XCTAssertEqual(try decode(#"{"account":"Assets:Bank","status":"green","assertionAmount":100,"computedBalance":100,"assertionDate":"2026-11-01","transactionsSince":0}"#),
+                       .balanced(date: "2026-11-01"))
+        XCTAssertEqual(try decode(#"{"account":"Assets:Bank","status":"yellow","assertionAmount":100,"computedBalance":100,"assertionDate":"2026-11-01","transactionsSince":4}"#),
+                       .unverified(count: 4))
+        XCTAssertEqual(try decode(#"{"account":"Assets:Bank","status":"yellow","transactionsSince":4}"#), .neverAsserted)
+        // A server from before the counts cannot say whether it was ever asserted.
+        XCTAssertEqual(try decode(#"{"account":"Assets:Bank","status":"yellow"}"#), .unverified(count: nil))
+    }
+
+    func testAccountHistoryPlacesAssertionsAboveWhatTheyCover() {
+        func row(_ date: String, line: Int) -> LedgerAccountDetailRow {
+            let transaction = LedgerTransaction(date: date, payee: "", narration: "", postings: [],
+                                                source: .init(file: "main.bean", line: line, hash: nil, gitSHA: nil))
+            return LedgerAccountDetailRow(date: date, payee: "", narration: "", change: 1, balance: 1, transaction: transaction)
+        }
+        func assertion(_ date: String) -> LedgerCheckedAssertion { .init(date: date, amount: 1, computedBalance: 1) }
+        let rows = [row("2026-11-10", line: 4), row("2026-11-08", line: 3), row("2026-11-08", line: 2), row("2026-11-02", line: 1)]
+        let assertions = [assertion("2026-11-08"), assertion("2026-11-01")]
+        // An assertion holds at the start of its day, so that day's rows stay above it.
+        let loaded: [LedgerAccountHistoryEntry] = [
+            .day(date: "2026-11-10", rows: [rows[0]]), .day(date: "2026-11-08", rows: [rows[1], rows[2]]),
+            .assertion(assertions[0]), .day(date: "2026-11-02", rows: [rows[3]])
+        ]
+        XCTAssertEqual(LedgerAccountDetail.history(rows: rows, assertions: assertions, complete: false), loaded)
+        XCTAssertEqual(LedgerAccountDetail.history(rows: rows, assertions: assertions, complete: true), loaded + [.assertion(assertions[1])])
+    }
+
+    func testAssertedTrendMarksWhatIsNotVerified() {
+        let points = ["2026-11-01", "2026-11-05", "2026-11-09"].map { LedgerAccountBalanceTrendPoint(date: $0, balance: 1) }
+        func trend(_ latest: LedgerCheckedAssertion?, rows: [LedgerCheckedAssertion] = [], since: Int = 1,
+                   coveredBy: LedgerCheckedAssertion? = nil) -> Int? {
+            LedgerAssertedTrend(points: points, assertions: .init(rows: rows, latest: latest, transactionsSince: since, changeSince: 0,
+                                                                  coveredBy: coveredBy)).lastVerifiedIndex
+        }
+        let held = LedgerCheckedAssertion(date: "2026-11-06", amount: 1, computedBalance: 1)
+        let failed = LedgerCheckedAssertion(date: "2026-11-08", amount: 2, computedBalance: 1)
+        XCTAssertEqual(trend(held), 1)
+        XCTAssertEqual(trend(failed, rows: [failed, held]), 1)
+        XCTAssertNil(trend(held, since: 0))
+        XCTAssertNil(trend(held, coveredBy: held))
+        XCTAssertNil(trend(nil))
+        XCTAssertNil(LedgerAssertedTrend(points: points, assertions: nil).lastVerifiedIndex)
+    }
+
     func testReconciliationBalanceDecodesServerShape() throws {
         let json = Data(#"{"account":"Assets:Bank","date":"2026-11-10","currency":"CNY","ledgerBalance":100000}"#.utf8)
         let balance = try JSONDecoder().decode(LedgerReconciliationBalance.self, from: json)

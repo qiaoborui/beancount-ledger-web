@@ -33,6 +33,7 @@ type AccountDetailResult struct {
 	OpeningBalance int                `json:"openingBalance"`
 	ClosingBalance int                `json:"closingBalance"`
 	PeriodChange   int                `json:"periodChange"`
+	Assertions     *AccountAssertions `json:"assertions,omitempty"`
 }
 
 func NewAccountService(cache *LedgerCache, writer *LedgerWriter) *AccountService {
@@ -107,6 +108,7 @@ func (s *AccountService) Detail(account, currency, start, end string) (AccountDe
 		OpeningBalance: openingBalance,
 		ClosingBalance: closingBalance,
 		PeriodChange:   closingBalance - openingBalance,
+		Assertions:     accountAssertions(snapshot.Transactions, snapshot.BalanceAssertions, account, currency, start, end, closingBalance),
 	}, nil
 }
 

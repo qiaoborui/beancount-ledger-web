@@ -38,7 +38,7 @@ func TestLocalReconciliationSnapshotStatusesUseSameSnapshotAndPreserveLegacy(t *
 	if err := json.Unmarshal(raw, &got); err != nil {
 		t.Fatal(err)
 	}
-	wantColors := []string{"red", "green", "yellow", "grey", "grey"}
+	wantColors := []string{"red", "green", "yellow", "red", "grey"}
 	legacy := buildReconciliationRows(snapshot, yesterday, tomorrow)
 	for i, row := range got.Rows {
 		if row.SnapshotStatus == nil || row.StatusError == nil {

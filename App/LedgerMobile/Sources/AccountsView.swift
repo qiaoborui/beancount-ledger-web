@@ -1042,6 +1042,10 @@ struct AccountDetailView: View {
     private func detailContent(_ detail: LedgerAccountDetail) -> some View {
         let accountLabels = TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
         let visibleRows: [LedgerAccountDetailRow] = session.isLocal && !accumulatedRows.isEmpty ? accumulatedRows : detail.rows
+        let history = LedgerAccountDetail.history(
+            rows: session.isLocal ? visibleRows : Array(detail.rows.reversed()),
+            assertions: detail.assertions?.rows ?? [],
+            complete: !session.isLocal || (localWindow != nil && localWindow?.continuation == nil))
         return ScrollView {
             LazyVStack(spacing: LedgerSpacing.md) {
                 if sideBySide {
@@ -1078,7 +1082,7 @@ struct AccountDetailView: View {
                 }
                 .padding(.top, LedgerSpacing.md)
 
-                if visibleRows.isEmpty {
+                if history.isEmpty {
                     VStack(spacing: LedgerSpacing.sm) {
                         Image(systemName: "tray")
                             .font(.system(size: 22, weight: .regular))
@@ -1092,19 +1096,25 @@ struct AccountDetailView: View {
                 } else {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         // By position: a date can recur if the rows are not strictly in order.
-                        ForEach(Array(Self.historyDays(session.isLocal ? visibleRows : Array(detail.rows.reversed())).enumerated()),
-                                id: \.offset) { _, day in
-                            AccountHistoryDayHeader(date: day.date)
-                            ForEach(day.rows) { row in
-                                NavigationLink {
-                                    TransactionDetailView(transaction: row.transaction)
-                                } label: {
-                                    AccountHistoryRow(row: row, currency: detail.currency, accountLabels: accountLabels)
+                        ForEach(Array(history.enumerated()), id: \.offset) { _, entry in
+                            switch entry {
+                            case let .assertion(assertion):
+                                AccountAssertionRow(assertion: assertion, currency: detail.currency,
+                                                    isLatest: assertion == detail.assertions?.latest && detail.assertions?.coveredBy == nil,
+                                                    transactionsSince: detail.assertions?.transactionsSince ?? 0)
+                            case let .day(date, rows):
+                                AccountHistoryDayHeader(date: date)
+                                ForEach(rows) { row in
+                                    NavigationLink {
+                                        TransactionDetailView(transaction: row.transaction)
+                                    } label: {
+                                        AccountHistoryRow(row: row, currency: detail.currency, accountLabels: accountLabels)
+                                    }
+                                    .buttonStyle(PressScaleButtonStyle())
+                                    .ledgerTransactionActions(row.transaction)
+                                    .disabled(session.isLocal && pageLoading)
+                                    .accessibilityIdentifier("account-history-row-" + row.transaction.id)
                                 }
-                                .buttonStyle(PressScaleButtonStyle())
-                                .ledgerTransactionActions(row.transaction)
-                                .disabled(session.isLocal && pageLoading)
-                                .accessibilityIdentifier("account-history-row-" + row.transaction.id)
                             }
                         }
                     }
@@ -1150,7 +1160,7 @@ struct AccountDetailView: View {
         if session.isLocal {
             if let completeTrend, completedTrendRequest == trendKey {
                 AccountBalanceTrendPanel(detail: completeTrend.detail, range: session.selectedRange,
-                    completePoints: completeTrend.points)
+                    completePoints: completeTrend.points, assertions: detail.assertions)
             } else if let trendError {
                 Text("余额趋势读取失败：\(trendError)").foregroundStyle(.secondary)
                 Button("重试余额趋势") { reloadToken += 1 }
@@ -1161,7 +1171,7 @@ struct AccountDetailView: View {
                 Button("重新读取余额趋势") { reloadToken += 1 }
             }
         } else {
-            AccountBalanceTrendPanel(detail: detail, range: session.selectedRange)
+            AccountBalanceTrendPanel(detail: detail, range: session.selectedRange, assertions: detail.assertions)
         }
     }
 
@@ -1196,16 +1206,6 @@ struct AccountDetailView: View {
         }
         .accessibilityIdentifier("account-history-load-more")
         .accessibilityLabel(busy ? "正在加载更多账户流水" : "继续加载更多账户流水")
-    }
-
-    /// Rows run in date order, so consecutive rows of one date form its day.
-    private static func historyDays(_ rows: [LedgerAccountDetailRow]) -> [(date: String, rows: [LedgerAccountDetailRow])] {
-        var days: [(date: String, rows: [LedgerAccountDetailRow])] = []
-        for row in rows {
-            if days.last?.date == row.date { days[days.count - 1].rows.append(row) }
-            else { days.append((row.date, [row])) }
-        }
-        return days
     }
 
     private func resetHistory() {
@@ -1352,6 +1352,10 @@ private struct AccountDetailHero: View {
 
     private var isLiability: Bool { detail.account.hasPrefix("Liabilities:") }
 
+    /// 核对 is the card's main action while part of the balance is unverified,
+    /// and a small one beside the path otherwise.
+    private var asksToReconcile: Bool { detail.active && detail.assertions.map { !$0.isSettled } == true }
+
     /// Alias (when it differs from the label), group and currency.
     private var subtitle: String {
         var parts: [String] = []
@@ -1454,6 +1458,17 @@ private struct AccountDetailHero: View {
             }
             .padding(.top, 10)
 
+            if let assertions = detail.assertions {
+                BalancedPalette.rule.frame(height: 0.5).padding(.vertical, 16)
+                AccountAssertionBreakdown(assertions: assertions, currency: detail.currency)
+                if let onReconcile, asksToReconcile {
+                    Button("核对当前余额", action: onReconcile)
+                        .buttonStyle(.balanced(.primary))
+                        .padding(.top, 16)
+                        .accessibilityIdentifier("account-reconcile")
+                }
+            }
+
             BalancedPalette.rule.frame(height: 0.5).padding(.top, 18)
 
             HStack(alignment: .center, spacing: LedgerSpacing.md) {
@@ -1463,7 +1478,7 @@ private struct AccountDetailHero: View {
                     .lineLimit(2)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let onReconcile {
+                if let onReconcile, !asksToReconcile {
                     Button(action: onReconcile) {
                         Label("校对", systemImage: "checkmark.seal")
                             .balancedFont(size: LedgerType.note, weight: .medium)
@@ -1492,6 +1507,7 @@ private struct AccountBalanceTrendPanel: View {
     let detail: LedgerAccountDetail
     let range: LedgerDateRange
     var completePoints: [LedgerAccountBalanceTrendPoint]? = nil
+    var assertions: LedgerAccountAssertions? = nil
 
     @State private var selectedIndex: Int?
 
@@ -1527,6 +1543,11 @@ private struct AccountBalanceTrendPanel: View {
                 trendEmptyState
             } else if session.amountsVisible {
                 trendChart
+                if LedgerAssertedTrend(points: points, assertions: assertions).lastVerifiedIndex != nil {
+                    Text("虚线部分尚未核对")
+                        .balancedFont(size: LedgerType.note)
+                        .foregroundStyle(BalancedPalette.meta)
+                }
             } else {
                 hiddenTrendState
             }
@@ -1568,6 +1589,9 @@ private struct AccountBalanceTrendPanel: View {
 
     private var trendChart: some View {
         let domain = yDomain
+        let points = points
+        let axis = axis
+        let asserted = LedgerAssertedTrend(points: points, assertions: assertions)
         return Chart {
             ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                 let x = axis.position(at: index)
@@ -1581,13 +1605,33 @@ private struct AccountBalanceTrendPanel: View {
                     startPoint: .top, endPoint: .bottom))
                 .interpolationMethod(.stepEnd)
 
-                LineMark(
-                    x: .value("日期", x),
-                    y: .value("余额", Double(point.balance))
-                )
-                .foregroundStyle(BalancedPalette.chartAccent)
-                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                .interpolationMethod(.stepEnd)
+                if index <= asserted.lastVerifiedIndex ?? .max {
+                    LineMark(
+                        x: .value("日期", x),
+                        y: .value("余额", Double(point.balance)),
+                        series: .value("核对", "verified")
+                    )
+                    .foregroundStyle(BalancedPalette.chartAccent)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .interpolationMethod(.stepEnd)
+                }
+                // Both parts share the last verified point, so the line does not break.
+                if let last = asserted.lastVerifiedIndex, index >= last {
+                    LineMark(
+                        x: .value("日期", x),
+                        y: .value("余额", Double(point.balance)),
+                        series: .value("核对", "open")
+                    )
+                    .foregroundStyle(BalancedPalette.edge)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: [3, 5]))
+                    .interpolationMethod(.stepEnd)
+                }
+            }
+
+            if asserted.markerDate != nil, let last = asserted.lastVerifiedIndex, points.indices.contains(last) {
+                PointMark(x: .value("日期", axis.position(at: last)), y: .value("余额", Double(points[last].balance)))
+                    .foregroundStyle(BalancedPalette.income)
+                    .symbolSize(56)
             }
 
             if let selectedIndex, points.indices.contains(selectedIndex) {
@@ -1833,18 +1877,16 @@ private struct AccountRowView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(row.label)
-                        .balancedFont(size: LedgerType.body, weight: .text)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .lineLimit(1)
-                    if let status = session.accountStatus(for: row.account) {
-                        Circle()
-                            .fill(status.statusColor)
-                            .frame(width: 6, height: 6)
-                    }
-                }
-                if let accountType {
+                Text(row.label)
+                    .balancedFont(size: LedgerType.body, weight: .text)
+                    .foregroundStyle(BalancedPalette.ink)
+                    .lineLimit(1)
+                // The symbol already tells the kind of account; the line under
+                // the name says whether its balance can be trusted.
+                if let status = session.accountStatus(for: row.account) {
+                    AccountStandingLabel(standing: status.standing, currency: row.nativeCurrency,
+                                         amountsVisible: session.amountsVisible)
+                } else if let accountType {
                     Text(accountType)
                         .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.meta)

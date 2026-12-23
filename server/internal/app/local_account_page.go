@@ -88,6 +88,10 @@ func localAccountPageResponse(cfg Config, snapshot *LedgerSnapshot, query map[st
 		Account: acct.Account, Label: acct.Label, Alias: acct.Alias, Group: acct.Group, Active: acct.Active, Currency: currency,
 		Start: start, End: end, Rows: make([]AccountDetailRow, 0, limit),
 	}}
+	// The closing balance is known only after the rows, so the change since the
+	// latest assertion is filled in at the end; the header reserves its bytes.
+	assertions := accountAssertions(snapshot.Transactions, snapshot.BalanceAssertions, account, currency, start, end, 0)
+	page.Detail.Assertions = assertions
 	txns := snapshotTransactionsAsc(snapshot)
 	if offset > txns.Len() {
 		return 400, nil, errors.New("invalid account cursor position")
@@ -225,6 +229,10 @@ func localAccountPageResponse(cfg Config, snapshot *LedgerSnapshot, query map[st
 		return capacity()
 	}
 	page.Detail.PeriodChange = change
+	page.Detail.Assertions = assertions
+	if assertions != nil && assertions.Latest != nil {
+		assertions.ChangeSince = closing - assertions.Latest.ComputedBalance
+	}
 	encoded, err := json.Marshal(page)
 	if err != nil {
 		return 500, nil, errors.New("cannot encode account page")

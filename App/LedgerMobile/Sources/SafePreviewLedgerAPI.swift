@@ -629,11 +629,31 @@ private enum SafePreviewLedgerData {
     ]
 
     static let accountStatuses = [
-        LedgerAccountStatus(account: "Assets:Bank:Daily", status: "yellow", lastEntryDate: "2026-08-26", lastEntryType: "transaction", assertionAmount: 8_000_000, computedBalance: 8_756_432),
-        LedgerAccountStatus(account: "Assets:Bank:FamilyEducationReserve", status: "green", lastEntryDate: "2026-08-15", lastEntryType: "balance", assertionAmount: 128_763_450, computedBalance: 128_763_450),
-        LedgerAccountStatus(account: "Liabilities:CreditCard", status: "yellow", lastEntryDate: "2026-08-28", lastEntryType: "transaction", assertionAmount: nil, computedBalance: -289_900),
-        LedgerAccountStatus(account: "Assets:Cash:USD", status: "green", lastEntryDate: "2026-08-01", lastEntryType: "balance", assertionAmount: 42_875, computedBalance: 42_875)
+        LedgerAccountStatus(account: "Assets:Bank:Daily", status: "yellow", lastEntryDate: "2026-08-26", lastEntryType: "transaction", assertionAmount: 8_000_000, computedBalance: 8_000_000,
+                            assertionDate: "2026-08-10", assertionCurrency: "CNY", transactionsSince: 5),
+        LedgerAccountStatus(account: "Assets:Bank:FamilyEducationReserve", status: "green", lastEntryDate: "2026-08-15", lastEntryType: "balance", assertionAmount: 128_763_450, computedBalance: 128_763_450,
+                            assertionDate: "2026-08-16", assertionCurrency: "CNY", transactionsSince: 0),
+        LedgerAccountStatus(account: "Liabilities:CreditCard", status: "red", lastEntryDate: "2026-08-28", lastEntryType: "transaction", assertionAmount: -200_000, computedBalance: -203_250,
+                            assertionDate: "2026-08-10", assertionCurrency: "CNY", transactionsSince: 2),
+        LedgerAccountStatus(account: "Assets:Cash:USD", status: "yellow", lastEntryDate: "2026-08-01", lastEntryType: "transaction", assertionAmount: nil, computedBalance: nil,
+                            transactionsSince: 1)
     ]
+
+    /// The preview asserts what its own rows add up to on the status's date,
+    /// less the status's difference.
+    private static func accountAssertions(account: String, rows: [LedgerAccountDetailRow], base: Int, closing: Int,
+                                          start: String, end: String) -> LedgerAccountAssertions {
+        guard let status = accountStatuses.first(where: { $0.account == account }), let date = status.assertionDate,
+              date <= end else {
+            return LedgerAccountAssertions(rows: [], latest: nil, transactionsSince: rows.count, changeSince: 0)
+        }
+        let computed = rows.last { $0.date < date }?.balance ?? base
+        let latest = LedgerCheckedAssertion(date: date, amount: computed - (status.computedBalance ?? 0) + (status.assertionAmount ?? 0),
+                                            computedBalance: computed)
+        return LedgerAccountAssertions(rows: date >= start ? [latest] : [], latest: latest,
+                                       transactionsSince: rows.filter { $0.date >= date && $0.date < end }.count,
+                                       changeSince: closing - computed)
+    }
 
     static func reconciliation(start: String, end: String) -> LedgerReconciliationResponse {
         LedgerReconciliationResponse(
@@ -1170,7 +1190,9 @@ private enum SafePreviewLedgerData {
             end: end,
             openingBalance: openingBalance,
             closingBalance: closingBalance,
-            periodChange: closingBalance - openingBalance
+            periodChange: closingBalance - openingBalance,
+            assertions: accountAssertions(account: account, rows: allRows, base: allRows.first.map { $0.balance - $0.change } ?? currentBalance,
+                                          closing: closingBalance, start: start, end: end)
         )
     }
 
