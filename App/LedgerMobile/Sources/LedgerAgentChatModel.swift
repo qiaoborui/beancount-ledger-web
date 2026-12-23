@@ -864,6 +864,17 @@ final class LedgerAgentChatModel: ObservableObject {
         starters.refresh(ledger: repository.descriptor.id, source: source, force: force)
     }
 
+    /// Takes a suggestion away and keeps later ones off its kind of question.
+    /// Asks for new ones once none is left.
+    func dislikeStarter(_ suggestion: String) {
+        guard let workspace = session.localRepository?.workspace else { return }
+        starters.remove(suggestion)
+        Task {
+            try? await workspace.dislikeAgentStarter(suggestion)
+            if starters.suggestions.isEmpty { refreshStarters(force: true) }
+        }
+    }
+
     func predictNext() {
         // Only the composer's ghost reads the prediction, so it follows the
         // same switch: no ghost, no request.

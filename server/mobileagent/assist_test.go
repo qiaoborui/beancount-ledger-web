@@ -63,6 +63,22 @@ func TestStarterSuggestionsReadTheLedgerAndMemory(t *testing.T) {
 	}
 }
 
+func TestStarterSuggestionsAvoidWhatTheUserDisliked(t *testing.T) {
+	var seen string
+	useFaux(t, ai.FauxFactoryStep(func(request ai.TranscriptContext, _ ai.StreamOptions, _ *ai.FauxProviderState, _ *ai.Model) (ai.AssistantMessage, error) {
+		seen = transcriptText(t, request)
+		return ai.FauxResponse{Content: []ai.FauxContentBlock{ai.FauxText(`{"suggestions":["最近 10 笔餐饮？","这个月花了多少"]}`)}, StopReason: "stop"}.AssistantMessage(), nil
+	}))
+	response := assistFor(t, SuggestJSON, map[string]any{"version": 1, "sensitiveUnlocked": true,
+		"provider": "faux", "model": "faux-1", "apiKey": "test", "disliked": []string{"最近 10 笔餐饮"}})
+	if want := []string{"这个月花了多少"}; !response.OK || !reflect.DeepEqual(response.Suggestions, want) {
+		t.Fatalf("response = %+v, want %v", response, want)
+	}
+	if !strings.Contains(seen, "用户标过「不喜欢」的建议：\n- 最近 10 笔餐饮") {
+		t.Fatalf("the disliked question did not reach the model:\n%s", seen)
+	}
+}
+
 func TestNextSuggestionFollowsTheConversation(t *testing.T) {
 	var seen string
 	useFaux(t, ai.FauxFactoryStep(func(request ai.TranscriptContext, _ ai.StreamOptions, _ *ai.FauxProviderState, _ *ai.Model) (ai.AssistantMessage, error) {

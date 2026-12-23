@@ -5802,6 +5802,26 @@
         }
       }
     },
+    "不喜欢的问题" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disliked questions"
+          }
+        }
+      }
+    },
+    "不喜欢这类问题" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dislike this kind of question"
+          }
+        }
+      }
+    },
     "不思考，直接回答和调用工具" : {
       "localizations" : {
         "en" : {
@@ -7436,6 +7456,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "and %lld more"
+          }
+        }
+      }
+    },
+    "以后少推荐这类问题" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fewer questions like this from now on"
           }
         }
       }
@@ -15450,6 +15480,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Less"
+          }
+        }
+      }
+    },
+    "少推荐同类的问题" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fewer suggestions like these"
           }
         }
       }
