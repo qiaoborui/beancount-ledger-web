@@ -177,6 +177,7 @@ struct EventTagListView: View {
             }
             .overlay(Capsule().stroke(BalancedPalette.rule, lineWidth: 1).frame(height: 36))
         }
+        .padding(.top, LedgerSpace.medium)
     }
 
     private func turn(to target: Int, _ symbol: String, label: String, in years: ClosedRange<Int>) -> some View {

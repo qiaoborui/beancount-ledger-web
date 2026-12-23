@@ -373,7 +373,8 @@ struct EventTagReportView: View {
                 Text(part.average.map { part.title + " · " + String(localized: "日均 \(session.amountsVisible ? money($0, currency) : "••••••")") } ?? part.title)
                     .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
             }
-            LedgerEventAmount(net: part.amount, currency: currency)
+            // Alone, it is the figure at the top.
+            if showsDot { LedgerEventAmount(net: part.amount, currency: currency) }
         }
         .accessibilityElement(children: .combine)
     }

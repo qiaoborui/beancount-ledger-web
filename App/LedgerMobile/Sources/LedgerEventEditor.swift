@@ -47,14 +47,17 @@ struct LedgerEventEditor: View {
             .background(BalancedPalette.page)
             .tint(BalancedPalette.fill)
             .safeAreaInset(edge: .bottom) {
-                Button { Task { await save() } } label: { PrimaryButtonLabel(title: String(localized: "保存"), loading: busy) }
-                    .buttonStyle(.plain)
-                    .disabled(busy || record.tag.isEmpty)
-                    .opacity(record.tag.isEmpty ? 0.4 : 1)
-                    .padding(.horizontal, LedgerSpace.page)
-                    .padding(.vertical, LedgerSpace.small)
-                    .background(BalancedPalette.page)
-                    .accessibilityIdentifier("event-save")
+                // The keyboard's 完成 floats over this place.
+                if !focused {
+                    Button { Task { await save() } } label: { PrimaryButtonLabel(title: String(localized: "保存"), loading: busy) }
+                        .buttonStyle(.plain)
+                        .disabled(busy || record.tag.isEmpty)
+                        .opacity(record.tag.isEmpty ? 0.4 : 1)
+                        .padding(.horizontal, LedgerSpace.page)
+                        .padding(.vertical, LedgerSpace.small)
+                        .background(BalancedPalette.page)
+                        .accessibilityIdentifier("event-save")
+                }
             }
             .navigationTitle(event == nil ? "新建事件" : "编辑事件")
             .terminalNativeChrome()

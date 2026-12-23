@@ -105,13 +105,21 @@ test('附件 lists documents, registers a loose file and deletes a lost record',
   await expect(screen.getByTestId('documents-row-新宿酒店订单')).toBeVisible({ timeout: 30_000 });
   await expect(screen.getByTestId('documents-attention')).toBeVisible();
   shot('documents');
-  await screen.getByTestId('documents-mode-account').tap();
+  const folder = screen.getByTestId('documents-folder-Expenses:Housing:Rent');
+  await tapUntil(screen.getByTestId('documents-mode-account'), async () => (await folder.count()) > 0, 3_000);
   shot('documents-by-account');
-  await screen.getByTestId('documents-mode-time').tap();
+  await tapUntil(screen.getByTestId('documents-mode-time'), async () => (await folder.count()) === 0, 3_000);
 
   await tapUntil(screen.getByTestId('documents-row-新宿酒店订单'), async () => (await screen.getByTestId('documents-detail').count()) > 0, 4_000);
   await expect(screen.getByTestId(/^documents-transaction-/).first()).toBeVisible({ timeout: 20_000 });
   shot('document');
+  // Its transaction shows it too.
+  const strip = screen.getByTestId('documents-tile-新宿酒店订单');
+  await tapUntil(screen.getByTestId(/^documents-transaction-/).first(), () => screen.getByText('交易详情').first().isVisible(), 4_000);
+  await swipeUntilVisible(screen, strip, 'up', 4);
+  await expect(strip).toBeVisible();
+  shot('transaction');
+  await tapUntil(backButton(screen), async () => (await strip.count()) === 0, 4_000);
   await tapUntil(backButton(screen), async () => (await screen.getByTestId('documents-detail').count()) === 0, 4_000);
 
   await tapUntil(screen.getByTestId('documents-attention'), async () => (await screen.getByTestId('documents-attention-list').count()) > 0, 4_000);
@@ -126,8 +134,8 @@ test('附件 lists documents, registers a loose file and deletes a lost record',
     '2026-10-12 document Expenses:Health:Medical "../../documents/Expenses/Health/Medical/2026-10-12.体检报告.pdf"');
 
   await screen.getByTestId('documents-missing-remove-耳机发票').tap();
-  await screen.getByTestId('documents-missing-remove-confirm').tap();
-  await expect(screen.getByTestId('documents-attention-done')).toBeVisible({ timeout: 30_000 });
+  await screen.getByTestId('documents-missing-remove-confirm').first().tap();
+  await expect(screen.getByTestId('documents-attention-done').first()).toBeVisible({ timeout: 30_000 });
   expect(readFileSync(join(root(), 'transactions/2026/01.bean'), 'utf8')).not.toContain('耳机发票');
 });
 
@@ -137,18 +145,24 @@ test('事件 names a tag, keeps its days in the ledger and shows its attachments
   const tokyo = screen.getByTestId('event-tag-summary-tokyo-trip');
   await expect(tokyo).toBeVisible({ timeout: 30_000 });
   shot('events');
-  await tapUntil(tokyo, async () => (await screen.getByTestId('event-report-count').count()) > 0, 5_000);
-  await expect(screen.getByTestId('event-report-count')).toHaveAccessibleName('18 笔流水', { timeout: 30_000 });
+  await tapUntil(tokyo, async () => (await screen.getByTestId('event-report-more').count()) > 0, 5_000);
+  await expect(screen.getByText('5 个分类')).toBeVisible({ timeout: 30_000 });
   shot('event');
-  await screen.swipe({ from: { x: '50%', y: '80%' }, to: { x: '50%', y: '20%' }, duration: 400 });
-  shot('event-2');
-  await screen.swipe({ from: { x: '50%', y: '80%' }, to: { x: '50%', y: '20%' }, duration: 400 });
-  shot('event-3');
+  // The diary is below the figures, with each day's documents under its entries.
+  const count = screen.getByTestId('event-report-count');
+  await swipeUntilVisible(screen, count, 'up', 4);
+  await expect(count).toHaveAccessibleName('18 笔流水');
+  const paper = screen.getByTestId('documents-row-新宿酒店订单');
+  await swipeUntilVisible(screen, paper, 'up', 4);
+  await expect(paper).toBeVisible();
+  shot('event-diary');
 
   await screen.getByTestId('event-report-more').tap();
   const name = screen.getByTestId('event-name');
   await tapUntil(screen.getByTestId('event-report-edit'), async () => (await name.count()) > 0, 4_000);
   await replaceText(name, '东京');
+  await screen.getByRole('toolbar').getByRole('button', '完成').first().tap();
+  await expect.poll(() => device.isKeyboardShown()).toBe(false);
   shot('event-edit');
   await tapUntil(screen.getByTestId('event-save'), async () => (await screen.getByTestId('event-save').count()) === 0, 30_000);
   await expect(screen.getByText('东京').first()).toBeVisible({ timeout: 30_000 });
