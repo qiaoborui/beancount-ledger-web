@@ -212,3 +212,14 @@ export async function tapUntil(target: Locator, done: () => Promise<boolean>, wa
   }
   expect(await done(), 'the tap did not take effect').toBe(true);
 }
+
+/** From 记一笔 or 编辑交易's keypad page, opens the posting view (分录与元数据); a no-op when it opened there. */
+export async function openPostings(screen: Screen) {
+  const postings = screen.getByTestId('transaction-edit-payee');
+  const more = screen.getByTestId('manual-entry-more');
+  await expect(postings.or(more).first()).toBeVisible({ timeout: 10_000 });
+  if (await postings.isVisible()) return;
+  const entry = screen.getByTestId('manual-entry-postings').or(screen.getByRole('button', '分录与元数据')).first();
+  await tapUntil(more, () => entry.isVisible());
+  await tapUntil(entry, () => postings.isVisible());
+}

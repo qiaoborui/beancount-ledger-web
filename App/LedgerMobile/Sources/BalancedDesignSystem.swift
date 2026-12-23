@@ -27,6 +27,9 @@ enum BalancedPalette {
     /// A selected chip, segment or day: ink by day, a grey step at night.
     static let mark = Color(uiColor: .ledgerThemed(.mark))
     static let onMark = Color(uiColor: .ledgerThemed(.onMark))
+    /// The chosen part of a `sunken` control (记一笔's two sides, a split's
+    /// active row): white by day, the `mark` step at night.
+    static let raised = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .ledgerThemed(.mark).resolvedColor(with: $0) : .white })
     /// A primary action, a switch that is on, a tick: ink by day, paper at night.
     static let fill = Color(uiColor: .ledgerThemed(.fill))
     static let onFill = Color(uiColor: .ledgerThemed(.onFill))

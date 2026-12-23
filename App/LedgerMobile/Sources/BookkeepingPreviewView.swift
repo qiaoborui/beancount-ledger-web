@@ -11,15 +11,17 @@ struct BookkeepingPreviewView: View {
     @State private var saving = false
     @State private var error: String?
 
-    private var visibleFiles: [LocalLedgerWorkspace.PreparedFiles.File] {
+    private var visibleFiles: [LocalLedgerWorkspace.PreparedFiles.File] { Self.visibleFiles(preview) }
+
+    static func visibleFiles(_ preview: PreparedBookkeepingChange) -> [LocalLedgerWorkspace.PreparedFiles.File] {
         // Writer receipts remain bound to the token; financial review presents
         // transaction text first and attachments afterward.
         preview.files.files.filter { !$0.path.hasPrefix(".ledger-write-receipts/") }.sorted { left, right in
             if left.path.hasSuffix(".bean") != right.path.hasSuffix(".bean") { return left.path.hasSuffix(".bean") }
-            let leftDiff = Self.diff(before: left.before, after: left.after)
-            let rightDiff = Self.diff(before: right.before, after: right.after)
-            let leftIncludeOnly = Self.isIncludeOnlyDiff(leftDiff)
-            let rightIncludeOnly = Self.isIncludeOnlyDiff(rightDiff)
+            let leftDiff = diff(before: left.before, after: left.after)
+            let rightDiff = diff(before: right.before, after: right.after)
+            let leftIncludeOnly = isIncludeOnlyDiff(leftDiff)
+            let rightIncludeOnly = isIncludeOnlyDiff(rightDiff)
             if leftIncludeOnly != rightIncludeOnly {
                 return !leftIncludeOnly
             }
@@ -167,15 +169,19 @@ struct BookkeepingPreviewView: View {
         return added.allSatisfy { $0.hasPrefix("include ") || $0.hasPrefix(";") }
     }
 
+    static func commit(_ preview: PreparedBookkeepingChange, session: LedgerSession) async throws -> LedgerImportCommitResult? {
+        guard session.phase == .ready, !session.privacyShielded,
+              let repository = session.localRepository, repository.descriptor.id == preview.ledgerID else {
+            throw BookkeepingError.expiredPreview
+        }
+        return try await repository.commitPrepared(preview)
+    }
+
     private func save() async {
         guard !saving else { return }
         saving = true
         do {
-            guard session.phase == .ready, !session.privacyShielded,
-                  let repository = session.localRepository, repository.descriptor.id == preview.ledgerID else {
-                throw BookkeepingError.expiredPreview
-            }
-            let result = try await repository.commitPrepared(preview)
+            let result = try await Self.commit(preview, session: session)
             if entryCount == nil {
                 LedgerSaveNotices.post(String(localized: "已记账"))
             } else {

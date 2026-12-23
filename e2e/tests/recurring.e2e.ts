@@ -43,7 +43,7 @@ async function addBill(device: Device, screen: Screen, name: string, amount: str
   await replaceText(screen.getByTestId('recurring-name'), name);
   await replaceText(screen.getByTestId('recurring-amount'), amount);
   await closeKeyboard(device, screen);
-  const category = screen.getByText('Expenses:Food');
+  const category = screen.getByTestId('account-choice-Expenses:Food');
   await tapUntil(screen.getByTestId('recurring-to'), () => category.isVisible(), 3_000);
   await tapUntil(category, async () => (await screen.getByTestId('recurring-name').count()) > 0, 3_000);
   await expect(screen.getByTestId('recurring-to')).toContainText('餐饮美食');

@@ -6,7 +6,7 @@ import { expect } from 'e2e';
 import type { Locator, Screen } from 'e2e';
 import { test } from '@e2e-dev/mobile';
 import { dismissOpenInAlert,
-  BUNDLE, backButton, launchArguments, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab, tapUntil,
+  BUNDLE, backButton, launchArguments, replaceText, scrollClearOfTabBar, swipeUntilVisible, tabLocator, tapTab, tapUntil, openPostings,
 } from './support.ts';
 
 // An alert an earlier test left up would block this file's launches.
@@ -102,15 +102,6 @@ async function revealAboveEditorBar(device: Device, screen: Screen, element: Loc
   }
   const box = (await element.boundingBox())!;
   expect(box.y + box.height).toBeLessThan(safeBottom);
-}
-
-/** Opens the full form of the transaction editor from its keypad form. */
-async function openAdvancedEditor(screen: Screen) {
-  const advanced = screen.getByText('编辑交易 (高级)').first();
-  if (await advanced.isVisible()) return;
-  await expect(screen.getByText('编辑交易').first()).toBeVisible({ timeout: 3_000 });
-  await screen.getByRole('button', '高级').tap();
-  await expect(advanced).toBeVisible({ timeout: 3_000 });
 }
 
 /** Opens 查询 from 更多. It is the last row, partly under the floating tab bar. */
@@ -412,13 +403,13 @@ test('a transaction draft keeps its changes until discarded', async ({ device, s
   await row88(screen).tap();
   const edit = screen.getByTestId('transaction-edit');
   await edit.tap();
-  await openAdvancedEditor(screen);
-  const advanced = screen.getByText('编辑交易 (高级)');
+  await openPostings(screen);
+  const advanced = screen.getByTestId('transaction-edit-payee');
   const cancel = screen.getByTestId('transaction-edit-cancel');
   await cancel.tap();
   await expect(advanced).toHaveCount(0, { timeout: 3_000 });
   await edit.tap();
-  await openAdvancedEditor(screen);
+  await openPostings(screen);
   const payee = screen.getByTestId('transaction-edit-payee');
   await replaceText(payee, '待保存的书店');
   await cancel.tap();
@@ -434,7 +425,7 @@ test('a transaction draft keeps its changes until discarded', async ({ device, s
   await discard.tap();
   await expect(advanced).toHaveCount(0, { timeout: 3_000 });
   await edit.tap();
-  await openAdvancedEditor(screen);
+  await openPostings(screen);
   await expect(payee).not.toHaveValue('待保存的书店');
 });
 
@@ -445,10 +436,14 @@ test('transaction editing and bulk tagging', async ({ device, screen }) => {
   await row88(screen).tap();
   await expect(screen.getByText('交易详情').first()).toBeVisible({ timeout: 3_000 });
   await screen.getByTestId('transaction-edit').tap();
-  await openAdvancedEditor(screen);
+  await openPostings(screen);
   await replaceText(screen.getByTestId('transaction-edit-payee'), '新城市书房');
   await replaceText(screen.getByTestId('transaction-edit-narration'), '九月阅读计划');
-  await replaceText(screen.getByTestId('transaction-edit-tags'), 'learning travel');
+  await screen.getByTestId('transaction-edit-tags').tap();
+  await screen.getByTestId('manual-entry-tag-field').fill('learning travel');
+  // The sheet still grows for the keyboard, moving its 完成.
+  await tapUntil(screen.getByTestId('manual-entry-tag-done'),
+    async () => (await screen.getByTestId('manual-entry-tag-field').count()) === 0);
   const editStarted = Date.now();
   const save = screen.getByTestId('transaction-edit-save');
   await save.tap();
@@ -458,7 +453,7 @@ test('transaction editing and bulk tagging', async ({ device, screen }) => {
   // The write is validated by the embedded Beancount runtime, which takes
   // several seconds on a busy CI Mac (the editor closed after 4 to 6 s there);
   // 10 s still catches a save that hangs.
-  await expect(screen.getByText('编辑交易 (高级)')).toHaveCount(0, { timeout: 10_000 });
+  await expect(screen.getByTestId('transaction-edit-payee')).toHaveCount(0, { timeout: 10_000 });
   await expect(screen.getByText('新城市书房').first()).toBeVisible({ timeout: 3_000 });
   expect(Date.now() - editStarted).toBeGreaterThanOrEqual(900);
   // Tags are buttons labelled "#travel" in the detail sheet.

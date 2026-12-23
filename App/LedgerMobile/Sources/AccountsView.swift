@@ -835,7 +835,7 @@ private struct AccountsNetWorthChart: View {
     }
 }
 
-private enum AccountGroupSymbol {
+enum AccountGroupSymbol {
     static func symbol(for group: String) -> String {
         switch group {
         case "cash": "wallet.bifold"

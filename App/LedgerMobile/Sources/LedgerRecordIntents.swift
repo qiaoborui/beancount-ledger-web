@@ -141,7 +141,7 @@ final class LedgerShortcutRecordingHost {
     func record(_ request: LedgerShortcutRecordRequest) async throws -> LedgerShortcutRecordResult {
         let (catalog, recorder) = try prepared()
         let result = try await recorder.record(request, target: LedgerSession.shortcutTarget(),
-            rememberedFunding: CookieFundingMemory.rawValue())
+            rememberedFunding: ManualEntryFundingMemory.rawValue())
         if !result.duplicate { await onCommitted?(result.ledgerID, catalog) }
         return result
     }
