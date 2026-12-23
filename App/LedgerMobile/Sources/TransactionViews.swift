@@ -2803,6 +2803,8 @@ struct TransactionDetailView: View {
     @State private var localAction: LedgerSession.LocalTransactionAction?
     @State private var detailError: String?
     @State private var localEditCompleted = false
+    /// nil until they are read, or when this ledger has no 附件.
+    @State private var documents: [LedgerDocument]?
     private let snapshotOnly: Bool
 
     init(transaction: LedgerTransaction, snapshotOnly: Bool = false) {
@@ -2932,6 +2934,13 @@ struct TransactionDetailView: View {
                 }
                 .balancedBand(lead: true)
                 .padding(.bottom, 18)
+
+                if let documents, !documents.isEmpty || documentDraft != nil {
+                    LedgerDocumentStrip(documents: documents, draft: documentDraft) {
+                        Task { await followAddedDocument() }
+                    }
+                    .padding(.bottom, 18)
+                }
 
                 // Double Entry Breakdown
                 BalancedSectionLabel(text: String(localized: "复式分录"), aside: nil)
@@ -3191,6 +3200,8 @@ struct TransactionDetailView: View {
             synchronizeTransaction(with: session.ledger)
         }
         .task { await hydrateDetail() }
+        .task(id: DocumentsKey(load: LedgerDocumentLoadKey(session), file: transaction.source.file,
+                               line: transaction.source.line)) { await loadDocuments() }
         .onDisappear {
             if !editorPresented && !deletionPresented { cancelDetail(); revokeAction() }
         }
@@ -3205,6 +3216,46 @@ struct TransactionDetailView: View {
         )) { Button("好", role: .cancel) { detailError = nil } }
         message: { Text(detailError ?? "") }
         .sensoryFeedback(.success, trigger: confirmationFeedback)
+    }
+
+    private struct DocumentsKey: Equatable {
+        let load: LedgerDocumentLoadKey
+        let file: String
+        let line: Int
+    }
+
+    /// What 添加 on this page starts from; nil where nothing can be written.
+    private var documentDraft: LedgerDocumentDraft? {
+        guard !session.isReadOnlyLedger, !sourceUnavailable, transaction.source.hash?.isEmpty == false,
+              !session.blocksWrites(to: transaction),
+              let account = LedgerDocumentPresentation.account(for: transaction) else { return nil }
+        return LedgerDocumentDraft(name: "", fileExtension: "", account: account, date: transaction.date,
+                                   tags: transaction.tags ?? [], transaction: transaction.source)
+    }
+
+    private func loadDocuments() async {
+        guard session.isLocal, !snapshotOnly, session.phase == .ready, !session.privacyShielded else { return }
+        do {
+            documents = try await session.documents().documents(for: transaction.source)
+        } catch is CancellationError {
+        } catch {
+            // The 附件 page explains what is wrong; this one stays about the transaction.
+            documents = nil
+        }
+    }
+
+    /// Adding a document gives the transaction a link, so its line and hash
+    /// change: take over the new version instead of keeping one that can no
+    /// longer be edited.
+    private func followAddedDocument() async {
+        let filters = LedgerGlobalSearchFilters(startDate: transaction.date, endDate: transaction.date)
+        if let window = try? await session.localGlobalSearchWindow(query: "", scope: .transactions, filters: filters,
+                                                                   limits: .init(rows: 1_000)),
+           let current = LedgerDocumentPresentation.current(transaction, in: window.result.transactions) {
+            transaction = current
+            await hydrateDetail()
+        }
+        await loadDocuments()
     }
 
     private func revokeAction() {
