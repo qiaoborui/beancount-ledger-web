@@ -629,12 +629,27 @@ final class LedgerModelsTests: XCTestCase {
             LedgerPrice(date: "2026-08-01", currency: "JPY", amount: 5, quoteCurrency: "CNY", amountValue: "0.0478"),
             LedgerPrice(date: "2026-08-01", currency: "USD", amount: 700, quoteCurrency: "CNY"),
         ])
-        XCTAssertEqual(valuation.value(10_000, currency: "JPY", in: "CNY"), 500) // latest cents, not the decimal
+        XCTAssertEqual(valuation.value(10_000, currency: "JPY", in: "CNY"), 478) // latest, by its exact decimal
         XCTAssertEqual(valuation.value(1_000, currency: "CNY", in: "USD"), 142) // inverse, truncated
-        XCTAssertEqual(valuation.value(10_000, currency: "JPY", in: "USD"), 71) // bridged through CNY
+        XCTAssertEqual(valuation.value(10_000, currency: "JPY", in: "USD"), 68) // bridged through CNY
         XCTAssertEqual(valuation.value(-1_000, currency: "usd ", in: "CNY"), -7_000)
         XCTAssertEqual(valuation.value(1_000, currency: nil, in: "CNY"), 1_000) // missing currency is CNY
         XCTAssertNil(valuation.value(1_000, currency: "GBP", in: "CNY"))
+        XCTAssertNil(valuation.value(.max, currency: "USD", in: "CNY")) // does not fit
+    }
+
+    /// The cases of Go's TestParsePriceRate and TestValuationUsesExactPriceDecimal.
+    func testPriceRateMatchesServerPriceRate() {
+        XCTAssertEqual(LedgerPriceRate(decimal: "7.0500"), LedgerPriceRate(units: 705, scale: 100))
+        XCTAssertEqual(LedgerPriceRate(decimal: "-0.0478"), LedgerPriceRate(units: -478, scale: 10_000))
+        XCTAssertEqual(LedgerPriceRate(decimal: ".5"), LedgerPriceRate(units: 5, scale: 10))
+        XCTAssertEqual(LedgerPriceRate(decimal: "0.1234567890123456789"),
+                       LedgerPriceRate(units: 123_456_789_012_345_678, scale: 1_000_000_000_000_000_000))
+        for refused in ["", ".", "1234567890123456789", "1e5"] { XCTAssertNil(LedgerPriceRate(decimal: refused)) }
+        let hkd = LedgerPriceRate(units: 9_049, scale: 10_000)
+        XCTAssertEqual(hkd.convert(9_000_000_000_000_000), 8_144_100_000_000_000)
+        XCTAssertEqual(hkd.invert(-904_900), -1_000_000)
+        XCTAssertNil(LedgerPriceRate(units: 0, scale: 1).invert(1))
     }
 
     func testOverviewCategoriesCarryTheirValuationCurrency() throws {

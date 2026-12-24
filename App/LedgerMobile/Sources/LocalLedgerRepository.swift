@@ -2106,7 +2106,8 @@ private struct BootstrapPresentationCache: Sendable {
     private static let maximumSlots = 3
     // Bump this when the bootstrap read model changes incompatibly. A signing
     // build number alone does not change the cached financial projection.
-    private static let formatVersion = 1
+    // 2: valuations use the exact price decimal instead of whole cents.
+    private static let formatVersion = 2
     private static let applicationVersion = ["CFBundleShortVersionString", "CFBundleVersion"]
         .map { Bundle.main.object(forInfoDictionaryKey: $0) as? String ?? "development" }
         .joined(separator: "/")
