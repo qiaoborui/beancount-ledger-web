@@ -96,7 +96,9 @@ Data collected, none **used for tracking**:
 "Linked": the relay keeps these under the install id or the subscription's
 original transaction id and links them; there is no account, name or email.
 
-Nothing else leaves the device: the ledger, backups and Git/iCloud sync stay
+Exchange rates (off until the user turns them on) are fetched from Frankfurter
+with currency codes only; it keeps no request logs, so nothing is added to the
+table. Nothing else leaves the device: the ledger, backups and Git/iCloud sync stay
 with the user's own storage.
 
 - [ ] Privacy policy URL: `docs/privacy-ios.md` on GitHub (Chinese and

@@ -902,12 +902,14 @@ func firstRawValuationCurrency(values []string) string {
 }
 
 type PriceIndex struct {
-	byPair   map[string][]Price
+	byPair map[string][]Price
+	// rates holds the exact rate of each byPair row, at the same position.
+	rates    map[string][]priceRate
 	pairKeys []string
 }
 
 func NewPriceIndex(prices []Price) PriceIndex {
-	index := PriceIndex{byPair: map[string][]Price{}}
+	index := PriceIndex{byPair: map[string][]Price{}, rates: map[string][]priceRate{}}
 	for _, price := range prices {
 		key := pricePairKey(price.Currency, price.QuoteCurrency)
 		if _, ok := index.byPair[key]; !ok {
@@ -918,8 +920,13 @@ func NewPriceIndex(prices []Price) PriceIndex {
 	sort.Strings(index.pairKeys)
 	for key := range index.byPair {
 		rows := index.byPair[key]
-		sort.Slice(rows, func(i, j int) bool { return rows[i].Date < rows[j].Date })
-		index.byPair[key] = rows
+		// Stable: of two prices on one day the later one in the ledger wins.
+		sort.SliceStable(rows, func(i, j int) bool { return rows[i].Date < rows[j].Date })
+		rates := make([]priceRate, len(rows))
+		for i := range rows {
+			rates[i] = newPriceRate(rows[i])
+		}
+		index.rates[key] = rates
 	}
 	return index
 }
@@ -934,11 +941,11 @@ func (index PriceIndex) valuation(amount int, currency, targetCurrency string, d
 	if currency == targetCurrency {
 		return amount, true
 	}
-	if price, ok := index.latestPrice(currency, targetCurrency, date); ok {
-		return amount * price.Amount / 100, true
+	if rate, ok := index.latestRate(currency, targetCurrency, date); ok {
+		return rate.convert(amount)
 	}
-	if price, ok := index.latestPrice(targetCurrency, currency, date); ok && price.Amount != 0 {
-		return amount * 100 / price.Amount, true
+	if rate, ok := index.latestRate(targetCurrency, currency, date); ok && rate.units != 0 {
+		return rate.invert(amount)
 	}
 	if seen[currency] {
 		return 0, false
@@ -947,18 +954,14 @@ func (index PriceIndex) valuation(amount int, currency, targetCurrency string, d
 	for _, key := range index.pairKeys {
 		base, quote := splitPricePairKey(key)
 		if base == currency {
-			price, ok := index.latestPrice(base, quote, date)
-			if ok {
-				value := amount * price.Amount / 100
+			if value, ok := index.convertVia(base, quote, date, amount); ok {
 				if converted, ok := index.valuation(value, quote, targetCurrency, date, cloneSeenCurrencies(seen)); ok {
 					return converted, true
 				}
 			}
 		}
 		if quote == currency {
-			price, ok := index.latestPrice(base, quote, date)
-			if ok && price.Amount != 0 {
-				value := amount * 100 / price.Amount
+			if value, ok := index.invertVia(base, quote, date, amount); ok {
 				if converted, ok := index.valuation(value, base, targetCurrency, date, cloneSeenCurrencies(seen)); ok {
 					return converted, true
 				}
@@ -968,19 +971,35 @@ func (index PriceIndex) valuation(amount int, currency, targetCurrency string, d
 	return 0, false
 }
 
-func (index PriceIndex) latestPrice(currency, quoteCurrency string, date string) (*Price, bool) {
-	prices := index.byPair[pricePairKey(currency, quoteCurrency)]
-	if len(prices) == 0 {
-		return nil, false
+// convertVia values amount, in base, at the latest base/quote rate.
+func (index PriceIndex) convertVia(base, quote, date string, amount int) (int, bool) {
+	rate, ok := index.latestRate(base, quote, date)
+	if !ok {
+		return 0, false
 	}
-	if date == "" {
-		return &prices[len(prices)-1], true
+	return rate.convert(amount)
+}
+
+// invertVia values amount, in quote, at the inverse of the latest base/quote rate.
+func (index PriceIndex) invertVia(base, quote, date string, amount int) (int, bool) {
+	rate, ok := index.latestRate(base, quote, date)
+	if !ok || rate.units == 0 {
+		return 0, false
 	}
-	i := sort.Search(len(prices), func(i int) bool { return prices[i].Date > date })
-	if i > 0 {
-		return &prices[i-1], true
+	return rate.invert(amount)
+}
+
+func (index PriceIndex) latestRate(currency, quoteCurrency string, date string) (priceRate, bool) {
+	key := pricePairKey(currency, quoteCurrency)
+	prices := index.byPair[key]
+	i := len(prices)
+	if date != "" {
+		i = sort.Search(len(prices), func(i int) bool { return prices[i].Date > date })
 	}
-	return nil, false
+	if i == 0 {
+		return priceRate{}, false
+	}
+	return index.rates[key][i-1], true
 }
 
 func pricePairKey(currency, quoteCurrency string) string {

@@ -165,6 +165,8 @@ struct SettingsView: View {
                     }
                     SettingsNavRow(icon: "folder", title: String(localized: "浏览、编辑与导出文件")) { LocalLedgerFilesView() }
                         .accessibilityIdentifier("settings-local-files")
+                    SettingsNavRow(icon: "arrow.left.arrow.right", title: String(localized: "汇率与价格")) { LedgerPricesView() }
+                        .accessibilityIdentifier("settings-prices")
                     if !session.isDemoMode {
                         SettingsNavRow(icon: "icloud", title: String(localized: "存储与同步")) { LocalLedgerStorageView() }
                             .accessibilityIdentifier("local-storage-settings")

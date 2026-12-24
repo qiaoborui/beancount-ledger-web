@@ -499,6 +499,7 @@ enum StorageTree {
             if equal(ours, theirs) { merged[path] = ours }
             else if equal(ours, ancestor) { merged[path] = theirs }
             else if equal(theirs, ancestor) { merged[path] = ours }
+            else if let prices = mergedPrices(path, base: ancestor, ours: ours, theirs: theirs) { merged[path] = prices }
             else if let keepingLocalConflicts { merged[path] = keepingLocalConflicts ? ours : theirs }
             else { conflicts.append(path) }
         }
@@ -537,6 +538,25 @@ enum StorageTree {
             conflicts = []
         }
         return Merge(files: merged, conflicts: Array(Set(conflicts)).sorted())
+    }
+    /// The app's price files merge price by price: two devices that both
+    /// updated the rates have no conflict to review. Nil leaves any other file,
+    /// or one edited by hand, to the usual rules.
+    private static func mergedPrices(_ path: String, base: File?, ours: File?, theirs: File?) -> File? {
+        guard LedgerPricesFile.owns(path), let ours, let theirs else { return nil }
+        func prices(_ file: File) -> LedgerPricesFile? {
+            (try? Data(contentsOf: file.url)).flatMap { String(data: $0, encoding: .utf8) }.flatMap(LedgerPricesFile.init(text:))
+        }
+        guard let local = prices(ours), let remote = prices(theirs) else { return nil }
+        let ancestor = base.map(prices) ?? LedgerPricesFile()
+        guard let ancestor else { return nil }
+        let data = Data(LedgerPricesFile.merged(base: ancestor, ours: local, theirs: remote).text.utf8)
+        let digest = Data(SHA256.hash(data: data))
+        // Named by content, so the merge repeated on every retry reuses one file.
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("prices-" + digest.map { String(format: "%02x", $0) }.joined() + ".bean")
+        guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
+        return File(url: url, digest: digest, size: data.count, executable: ours.executable)
     }
     /// Copies a tree that was already read. Copying needs only each file's source
     /// URL and executable bit, so a caller that already holds a `StorageTree`

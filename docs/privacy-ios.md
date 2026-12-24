@@ -1,6 +1,6 @@
 # 隐私政策 · Privacy Policy（iOS App）
 
-最后更新 / Last updated: 2026-12-08
+最后更新 / Last updated: 2026-12-24
 
 ## 中文
 
@@ -21,6 +21,10 @@ App 会说明发给谁、发什么，并请你同意；之后可以在“Pilot �
 
   App Attest 只用来确认请求来自真实设备上的正版 App，不含任何个人信息。
 - **你自己的 API Key**：请求直接从你的设备发给你选择的服务商（或你填写的地址），适用该服务的条款。我们收不到。
+
+**汇率。** 只有你在“设置 → 汇率与价格”里打开“每天更新汇率”或点“立即更新”时，App 才会向
+[Frankfurter](https://frankfurter.dev/) 查询各国央行的参考汇率。请求只包含货币代码（例如 USD 和 CNY），不含金额、
+账户、持仓或任何标识；和所有网络请求一样，对方能看到你的 IP 地址。请求直接从你的设备发出，不经过我们。
 
 **购买。** 购买通过 Apple 的 App Store 完成，我们收不到你的付款信息或 Apple ID。转发服务会校验 Apple 签名的订阅凭证，
 以确定额度。购买时 App 会把上面的随机安装标识交给 Apple，Apple 会把这笔购买的变化（购买、续订、取消自动续订、
@@ -62,6 +66,12 @@ device paths are never sent.
   personal information.
 - **Your own API key**: requests go directly from your device to the provider (or address) you chose,
   under that service's terms. We never receive them.
+
+**Exchange rates.** Only when you turn on "Update exchange rates daily" or tap "Update now" under
+Settings → Rates & Prices does the app ask [Frankfurter](https://frankfurter.dev/) for central banks'
+reference rates. A request carries currency codes only (such as USD and CNY): no amounts, accounts,
+holdings or identifiers. As with any network request, the service sees your IP address. Requests go
+directly from your device; they do not pass through us.
 
 **Purchases.** Purchases are handled by Apple through the App Store; we never receive payment details
 or your Apple ID. The relay checks Apple's signed subscription transaction to set your allowance. With
