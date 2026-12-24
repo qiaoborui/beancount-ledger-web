@@ -3,7 +3,7 @@ import Foundation
 /// An entry of the 更多 page. 设置 is not one: it stays at the top.
 enum LedgerMoreEntry: String, CaseIterable, Identifiable, Sendable {
     case overview, transactions, accounts
-    case incomeExpense, investments, events
+    case incomeExpense, investments, budget, events
     case documents, recurring, search, categories, imports, query
 
     var id: String { rawValue }
@@ -15,7 +15,7 @@ enum LedgerMoreEntry: String, CaseIterable, Identifiable, Sendable {
     var group: Group {
         switch self {
         case .overview, .transactions, .accounts: .ledger
-        case .incomeExpense, .investments, .events: .analysis
+        case .incomeExpense, .investments, .budget, .events: .analysis
         case .documents, .recurring, .search, .categories, .imports, .query: .tools
         }
     }

@@ -329,6 +329,18 @@ actor LocalLedgerRepository: LedgerRepository {
         return page
     }
 
+    /// `/api/ledger/budget` of the current generation, a read that never
+    /// advances the presentation revision.
+    func budgetResponse(_ query: [String: String]) async throws -> LocalLedgerResponse {
+        try await readSnapshot("/api/ledger/budget", query: query).1
+    }
+
+    /// The newest transactions under `account` in a range, for a preview.
+    func budgetTransactions(account: String, start: String, end: String, limit: Int) async throws -> [LedgerTransaction] {
+        try await readSnapshot("/api/ledger/transactions/page", query: ["start": start, "end": end, "q": "",
+            "limit": String(limit), "account": account]).1.decodeTransactionPage().transactions
+    }
+
     /// Raw date-range candidates; filtering belongs exclusively to the Swift reducer.
     /// This read never advances the presentation revision that authorizes writes.
     func candidatePage(start: String, end: String, cursor: String? = nil, limit: Int = 500,

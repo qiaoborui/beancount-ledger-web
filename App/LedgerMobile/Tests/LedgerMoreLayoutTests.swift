@@ -24,7 +24,7 @@ final class LedgerMoreLayoutTests: XCTestCase {
 
     func testPinnedEntriesLeaveTheirGroupAndFollowAvailability() {
         let layout = LedgerMoreLayout.standard
-        XCTAssertEqual(layout.listed(.analysis, available: everything, includingHidden: false), [.events])
+        XCTAssertEqual(layout.listed(.analysis, available: everything, includingHidden: false), [.budget, .events])
         let noSearch = everything.subtracting([.search])
         XCTAssertEqual(layout.pinnedEntries(available: noSearch), [.incomeExpense, .investments, .imports])
     }
