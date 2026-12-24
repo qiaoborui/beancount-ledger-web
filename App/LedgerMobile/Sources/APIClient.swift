@@ -131,7 +131,7 @@ protocol LedgerAPI: Sendable {
     func accountDetail(baseURL: URL, account: String, currency: String, start: String, end: String) async throws -> LedgerAccountDetail
     func dashboard(baseURL: URL, start: String, end: String, valuationCurrency: String) async throws -> LedgerDashboard
     func incomeStatement(baseURL: URL, start: String, end: String, valuationCurrency: String) async throws -> LedgerIncomeStatement
-    func investments(baseURL: URL) async throws -> LedgerInvestmentSummary
+    func portfolio(baseURL: URL, valuationCurrency: String, today: String) async throws -> LedgerPortfolio
     func runBQL(baseURL: URL, query: String, valuationCurrency: String) async throws -> BQLResult
     func bqlHistory(baseURL: URL) async throws -> [BQLHistoryRecord]
     func saveBQLHistory(baseURL: URL, query: String) async throws -> BQLHistoryRecord
@@ -284,7 +284,7 @@ extension LedgerAPI {
         throw LedgerAPIError.incompatibleServer(String(localized: "服务器暂不支持损益分析"))
     }
 
-    func investments(baseURL: URL) async throws -> LedgerInvestmentSummary {
+    func portfolio(baseURL: URL, valuationCurrency: String, today: String) async throws -> LedgerPortfolio {
         throw LedgerAPIError.incompatibleServer(String(localized: "服务器暂不支持投资分析"))
     }
 
@@ -401,7 +401,7 @@ protocol LedgerRepository: AnyObject, Sendable {
     ) async throws -> LedgerAccountDetail
     func dashboard(start: String, end: String, valuationCurrency: String) async throws -> LedgerDashboard
     func incomeStatement(start: String, end: String, valuationCurrency: String) async throws -> LedgerIncomeStatement
-    func investments() async throws -> LedgerInvestmentSummary
+    func portfolio(valuationCurrency: String, today: String) async throws -> LedgerPortfolio
     func runBQL(query: String, valuationCurrency: String) async throws -> BQLResult
     func bqlHistory() async throws -> [BQLHistoryRecord]
     func saveBQLHistory(query: String) async throws -> BQLHistoryRecord
@@ -618,7 +618,7 @@ final class RemoteLedgerRepository: LedgerRepository, RemoteLedgerCapabilities {
             valuationCurrency: valuationCurrency
         )
     }
-    func investments() async throws -> LedgerInvestmentSummary { try await api.investments(baseURL: baseURL) }
+    func portfolio(valuationCurrency: String, today: String) async throws -> LedgerPortfolio { try await api.portfolio(baseURL: baseURL, valuationCurrency: valuationCurrency, today: today) }
     func runBQL(query: String, valuationCurrency: String) async throws -> BQLResult {
         try await api.runBQL(baseURL: baseURL, query: query, valuationCurrency: valuationCurrency)
     }
@@ -1113,8 +1113,11 @@ struct LedgerAPIClient: LedgerAPI, @unchecked Sendable {
         )
     }
 
-    func investments(baseURL: URL) async throws -> LedgerInvestmentSummary {
-        try await get(baseURL: baseURL, path: "/api/ledger/investments")
+    func portfolio(baseURL: URL, valuationCurrency: String, today: String) async throws -> LedgerPortfolio {
+        try await get(baseURL: baseURL, path: "/api/ledger/portfolio", query: [
+            URLQueryItem(name: "valuationCurrency", value: valuationCurrency),
+            URLQueryItem(name: "today", value: today),
+        ])
     }
 
     func runBQL(baseURL: URL, query: String, valuationCurrency: String) async throws -> BQLResult {
@@ -1189,12 +1192,16 @@ struct LedgerAPIClient: LedgerAPI, @unchecked Sendable {
         end: String,
         valuationCurrency: String
     ) async throws -> Response {
-        var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)
-        components?.queryItems = [
+        try await get(baseURL: baseURL, path: path, query: [
             URLQueryItem(name: "start", value: start),
             URLQueryItem(name: "end", value: end),
             URLQueryItem(name: "valuationCurrency", value: valuationCurrency),
-        ]
+        ])
+    }
+
+    private func get<Response: Decodable>(baseURL: URL, path: String, query: [URLQueryItem]) async throws -> Response {
+        var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)
+        components?.queryItems = query
         guard let url = components?.url else { throw LedgerAPIError.invalidResponse }
         var request = URLRequest(url: url)
         request.httpMethod = "GET"

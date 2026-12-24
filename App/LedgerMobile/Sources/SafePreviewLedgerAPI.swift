@@ -448,8 +448,8 @@ private actor SafePreviewLedgerAPI: LedgerAPI {
         SafePreviewLedgerData.incomeStatement(start: start, end: end, valuationCurrency: valuationCurrency)
     }
 
-    func investments(baseURL: URL) async throws -> LedgerInvestmentSummary {
-        SafePreviewLedgerData.investments
+    func portfolio(baseURL: URL, valuationCurrency: String, today: String) async throws -> LedgerPortfolio {
+        SafePreviewLedgerData.portfolio(valuationCurrency: valuationCurrency, today: today)
     }
 
     func runBQL(baseURL: URL, query: String, valuationCurrency: String) async throws -> BQLResult {
@@ -1336,17 +1336,65 @@ private enum SafePreviewLedgerData {
         return commodities.contains(requested) ? requested : "CNY"
     }
 
-    static let investments = LedgerInvestmentSummary(
-        totalMarketValueCny: 123_456_789,
-        realizedPnlCny: 286_400,
-        holdings: [
-            LedgerInvestmentHolding(commodity: "VT", commodityName: "全球股票指数", totalQuantity: 823.47, averageCost: 108.34, totalCostValueCny: 58_270_000, totalMarketValueCny: 67_850_000, accountCount: 2, realizedPnlCny: 186_400),
-            LedgerInvestmentHolding(commodity: "BND", commodityName: "全球债券指数", totalQuantity: 695.18, averageCost: 71.42, totalCostValueCny: 35_480_000, totalMarketValueCny: 38_760_000, accountCount: 1, realizedPnlCny: 100_000),
-            LedgerInvestmentHolding(commodity: "GLD", commodityName: "黄金", totalQuantity: 12.36, averageCost: 181.20, totalCostValueCny: 15_920_000, totalMarketValueCny: 16_846_789, accountCount: 1, realizedPnlCny: nil),
-        ],
-        positions: [],
-        updatedAt: "2026-08-30T16:00:00Z"
-    )
+    /// Invented holdings in two currencies, with one that has no exchange rate.
+    static func portfolio(valuationCurrency: String, today: String) -> LedgerPortfolio {
+        let currency = normalizedValuationCurrency(valuationCurrency)
+        let end = LedgerDateRange.parse(today) ?? Date()
+        func day(_ daysAgo: Int) -> String {
+            LedgerDateRange.format(LedgerDateRange.calendar.date(byAdding: .day, value: -daysAgo, to: end) ?? end)
+        }
+        // Rates into CNY; anything else falls back to one to one.
+        let toCNY = ["CNY": 1.0, "USD": 7.02]
+        func rate(_ from: String) -> Double { (toCNY[from] ?? 1) / (toCNY[currency] ?? 1) }
+
+        func asset(_ commodity: String, _ name: String, in priced: String, quantity: Double, price: Double, bought: Double,
+                   boughtRate: Double, account: String, label: String, valued: Bool = true) -> LedgerPortfolioAsset {
+            let (now, then) = (rate(priced), rate(priced) * boughtRate)
+            let nativeValue = Int((quantity * price * 100).rounded()), nativeCost = Int((quantity * bought * 100).rounded())
+            let value = Int((Double(nativeValue) * now).rounded()), cost = Int((Double(nativeCost) * then).rounded())
+            let priceGain = Int((Double(nativeValue - nativeCost) * now).rounded())
+            let figures = LedgerPortfolioFigures(
+                quantity: quantity, nativeValue: nativeValue, nativeCost: nativeCost, value: valued ? value : nil,
+                cost: valued ? cost : nil, gain: valued ? value - cost : nil, priceGain: valued ? priceGain : nil,
+                fxGain: valued ? value - cost - priceGain : nil)
+            return LedgerPortfolioAsset(
+                figures: figures, commodity: commodity, name: name,
+                price: LedgerPortfolioQuote(date: today, amount: price, currency: priced), missing: valued ? nil : .rate,
+                realized: nil, closedAt: nil,
+                positions: [LedgerPortfolioPosition(figures: figures, account: account, label: label)],
+                lots: [LedgerPortfolioLot(figures: figures, date: day(300), account: account, label: label,
+                                          unitCost: bought, costCurrency: priced)],
+                priceHistory: (0...52).map { week in
+                    let part = Double(week) / 52
+                    let wave = week == 52 ? 0 : sin(part * 19) * 0.03
+                    return LedgerPortfolioPrice(date: day((52 - week) * 7), amount: bought + (price - bought) * part + price * wave)
+                })
+        }
+        let valued = [
+            asset("VT", "全球股票指数", in: "USD", quantity: 823.47, price: 117.37, bought: 98.34, boughtRate: 1.02,
+                  account: "Assets:Broker:Overseas", label: "海外券商"),
+            asset("BND", "全球债券指数", in: "USD", quantity: 695.18, price: 73.42, bought: 74.6, boughtRate: 1.02,
+                  account: "Assets:Broker:Overseas", label: "海外券商"),
+            asset("FUND300", "宽基指数基金", in: "CNY", quantity: 86_000, price: 1.62, bought: 1.48, boughtRate: 1,
+                  account: "Assets:Broker:Domestic", label: "国内基金"),
+        ].sorted { ($0.figures.value ?? 0) > ($1.figures.value ?? 0) }
+        let value = valued.reduce(0) { $0 + ($1.figures.value ?? 0) }, cost = valued.reduce(0) { $0 + ($1.figures.cost ?? 0) }
+        let priceGain = valued.reduce(0) { $0 + ($1.figures.priceGain ?? 0) }
+        return LedgerPortfolio(
+            currency: currency, currencies: [currency] + ["CNY", "USD"].filter { $0 != currency }, pricedAt: today,
+            rates: ["CNY", "USD"].filter { $0 != currency }.map { LedgerPortfolioRate(currency: $0, rate: rate($0), date: today) },
+            totals: LedgerPortfolioTotals(value: value, cost: cost, gain: value - cost, priceGain: priceGain,
+                                          fxGain: value - cost - priceGain, realized: Int(286_400 * rate("CNY")), unvalued: 1, costMissing: 0),
+            holdings: valued + [asset("JPFUND", "日本股票基金", in: "JPY", quantity: 320, price: 2_140, bought: 1_980, boughtRate: 1,
+                                      account: "Assets:Broker:Overseas", label: "海外券商", valued: false)],
+            closed: [],
+            history: (0...52).map { week in
+                let part = Double(week) / 52
+                let put = Double(cost) * (week < 13 ? 0.6 : week < 30 ? 0.8 : 1)
+                let gain = Double(value - cost) * part + (week == 52 ? 0 : sin(part * 23) * put * 0.035)
+                return LedgerPortfolioPoint(date: day((52 - week) * 7), value: Int(put + gain), gain: Int(gain))
+            })
+    }
 
     static func bqlResult(query: String, valuationCurrency: String) -> BQLResult {
         BQLResult(
