@@ -222,6 +222,7 @@ func (s *Server) registerAPI(api *gin.RouterGroup) {
 	ledgerRead60s.GET("/entries", s.ledgerEntries)
 	ledgerRead60s.GET("/balances", s.balances)
 	ledgerRead60s.GET("/investments", s.investments)
+	ledgerRead60s.GET("/portfolio", s.portfolio)
 	ledgerRead60s.GET("/account-status", s.accountStatus)
 	ledger.GET("/accounts/detail", noStore(), s.accountDetail)
 
