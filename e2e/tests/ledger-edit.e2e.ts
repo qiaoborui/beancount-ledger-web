@@ -22,8 +22,8 @@ const overviewTitle = (screen: Screen) => screen.getByText('财务概览').first
 const row88 = (screen: Screen) => screen.getByTestId('transaction-row-88').first();
 const moreList = (screen: Screen) => screen.getByTestId('more-list');
 const reviewTitle = (screen: Screen) => screen.getByText('核对交易').first();
-/** The review's own back button: a covered 返回上一页 of the page below also matches backButton. */
-const reviewBack = (screen: Screen) => screen.getByTestId('核对交易').getByRole('button', '返回');
+/** The list's own back button: a covered 返回上一页 of the page below also matches backButton. */
+const reviewBack = (screen: Screen) => screen.getByTestId('核对交易').getByTestId('BackButton');
 
 async function launch(device: Device, screen: Screen, extra: string[] = []) {
   await device.openApp(BUNDLE, { relaunch: true, launchArguments: [...launchArguments('UICTContentSizeCategoryL'), ...extra] });
@@ -48,10 +48,18 @@ async function openMoreRow(screen: Screen, id: string, direction: 'up' | 'down' 
   await entry.tap();
 }
 
-async function openImports(screen: Screen) {
+/** Opens the safe import, whose entries all have accounts: it starts on the page before writing. */
+async function openImportSummary(screen: Screen) {
   await tapTab(screen, '更多');
   await openMoreRow(screen, 'more-imports');
-  await expect(reviewTitle(screen)).toBeVisible({ timeout: 8_000 });
+  await expect(screen.getByText('可以写入了').first()).toBeVisible({ timeout: 8_000 });
+}
+
+/** The safe import's list of every entry. */
+async function openImports(screen: Screen) {
+  await openImportSummary(screen);
+  await screen.getByTestId('import-open-list').tap();
+  await expect(reviewTitle(screen)).toBeVisible({ timeout: 4_000 });
 }
 
 /**
@@ -205,7 +213,8 @@ test('import preview final row stays above the commit surface', async ({ device,
 
 test('import preview lists the payment methods and maps one to an account', async ({ device, screen }) => {
   await launch(device, screen, ['--safe-import-flow']);
-  await openImports(screen);
+  await openImportSummary(screen);
+  await screen.getByTestId('import-open-funding').tap();
   // Each payment method in the bill is a row; a wallet or card the ledger lacks
   // is created from here when the import is written.
   await expect(screen.getByTestId('import-funding-row-零钱')).toBeVisible({ timeout: 5_000 });
@@ -370,6 +379,9 @@ test('import commit keeps the edits after a failed write and confirms a lost res
   await expect(screen.getByText('保存响应中断，但已通过导入归档确认账本写入完成。').first()).toBeAttached();
   await screen.getByRole('button', '完成').first().tap();
   await expect(screen.getByTestId('import-history-content')).toBeVisible({ timeout: 4_000 });
+  const openArchive = screen.getByTestId('import-open-archive');
+  await swipeUntilVisible(screen, openArchive, 'up', 5);
+  await openArchive.tap();
   const archive = screen.getByTestId(
     'import-document-transactions/2026/documents/imports/2026-08-01_2026-08-30-wechat-safe-import-preview.xlsx').first();
   await swipeUntilVisible(screen, archive, 'up', 5);
@@ -384,12 +396,15 @@ test('import review draft requires an explicit discard', async ({ device, screen
   await toggle.tap();
   const commit = screen.getByTestId('import-commit');
   await expect(commit).toHaveAccessibleName('写入 1 条交易', { timeout: 3_000 });
+  // The page before writing counts what the list left checked.
   await reviewBack(screen).tap();
+  const close = screen.getByTestId('import-close');
+  await close.tap();
   await screen.getByRole('button', '继续编辑').tap();
   await expect(commit).toHaveAccessibleName('写入 1 条交易', { timeout: 3_000 });
   // Drafts are stored per local ledger, so this remote fixture offers no
   // draft to keep and leaving means discarding the review.
-  await reviewBack(screen).tap();
+  await close.tap();
   await expect(screen.getByRole('button', '放弃修改')).toBeVisible({ timeout: 3_000 });
   await expect(screen.getByTestId('import-exit-keep-draft')).toHaveCount(0);
   await screen.getByRole('button', '放弃修改').tap();

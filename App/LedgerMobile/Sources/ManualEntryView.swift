@@ -110,31 +110,9 @@ struct ManualEntryView: View {
                 .accessibilityLabel("取消")
                 .accessibilityIdentifier("transaction-edit-cancel")
             Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                ForEach(ManualEntryKind.allCases) { kind in
-                    let selected = draft.kind == kind
-                    Button { select(kind) } label: {
-                        Text(kind.title)
-                            .balancedFont(size: LedgerType.body, weight: selected ? .medium : .regular)
-                            .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .padding(.horizontal, 14)
-                            .frame(height: 36)
-                            .background { if selected { Capsule().fill(BalancedPalette.mark) } }
-                            .frame(height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                    .accessibilityIdentifier("manual-entry-kind-\(kind.rawValue)")
-                }
-            }
-            .padding(.horizontal, 4)
-            .background(BalancedPalette.sunken, in: Capsule())
-            .layoutPriority(1)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(isNew ? "记一笔" : "编辑交易")
+            LedgerEntryKindBar(selection: draft.kind, label: isNew ? String(localized: "记一笔") : String(localized: "编辑交易"),
+                               onSelect: select)
+                .layoutPriority(1)
             Spacer(minLength: 0)
             Menu {
                 Button("分录与元数据", systemImage: "list.bullet.rectangle") { endText(); onShowPostings() }
@@ -238,75 +216,21 @@ struct ManualEntryView: View {
     private var dividedIsFrom: Bool { draft.kind == .income }
 
     private var flowWell: some View {
-        HStack(spacing: 5) {
-            side(String(localized: "从"), divided: dividedIsFrom)
-            side(String(localized: "到"), divided: !dividedIsFrom)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(5)
-        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-        .overlay {
-            if draft.kind == .transfer {
-                Button(action: swapSides) { arrow("arrow.left.arrow.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("对调转出和转入账户")
-            } else {
-                arrow("arrow.right").allowsHitTesting(false).accessibilityHidden(true)
-            }
-        }
-        .padding(.horizontal, LedgerSpace.page)
-        .ledgerAnimation(LedgerMotion.toggle, value: choosesDivided)
+        LedgerFlowWell(from: side(divided: dividedIsFrom), to: side(divided: !dividedIsFrom),
+                       onSelectFrom: { choose(divided: dividedIsFrom) }, onSelectTo: { choose(divided: !dividedIsFrom) },
+                       onSwap: draft.kind == .transfer ? swapSides : nil)
     }
 
-    private func arrow(_ symbol: String) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(BalancedPalette.onMark)
-            .frame(width: 26, height: 26)
-            .background(BalancedPalette.mark, in: Circle())
-            .padding(3)
-            .background(BalancedPalette.sunken, in: Circle())
-    }
-
-    private func side(_ title: String, divided: Bool) -> some View {
+    private func side(divided: Bool) -> LedgerFlowWell.Side {
         let account = divided ? draft.dividedAccount : draft.wholeAccount
-        let selected = !editingText && choosesDivided == divided
-        let caption = caption(for: account, receiving: divided != dividedIsFrom)
-        let trailing = divided != dividedIsFrom
-        return Button {
-            LedgerFeedback.selection()
-            endText()
-            choosesDivided = divided
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                Text(account.isEmpty ? String(localized: "请选择") : Self.label(account, in: accounts))
-                    .balancedFont(size: LedgerType.body, weight: .semibold)
-                    .foregroundStyle(account.isEmpty ? BalancedPalette.expense : BalancedPalette.ink)
-                    .contentTransition(.opacity)
-                Text(caption ?? " ").balancedFont(size: LedgerType.note).monospacedDigit()
-                    .foregroundStyle(BalancedPalette.meta)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.vertical, 10)
-            .padding(.leading, trailing ? 20 : 12)
-            .padding(.trailing, trailing ? 10 : 18)
-            .background {
-                if selected {
-                    RoundedRectangle(cornerRadius: LedgerRound.card - 5, style: .continuous).fill(BalancedPalette.raised)
-                        .shadow(color: .black.opacity(0.07), radius: 2, y: 1)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([title, account.isEmpty ? String(localized: "请选择") : Self.label(account, in: accounts), caption]
-            .compactMap(\.self).joined(separator: "，"))
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier(trailing ? "manual-entry-to" : "manual-entry-from")
+        return .init(name: account.isEmpty ? nil : Self.label(account, in: accounts),
+                     caption: caption(for: account, receiving: divided != dividedIsFrom),
+                     selected: !editingText && choosesDivided == divided)
+    }
+
+    private func choose(divided: Bool) {
+        endText()
+        choosesDivided = divided
     }
 
     // MARK: Choices
@@ -321,94 +245,34 @@ struct ManualEntryView: View {
     }
 
     private func categoryGrid(_ kind: CategoryKind) -> some View {
-        let shown = shown(category: kind, limit: 9)
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 5), spacing: 14) {
-            ForEach(shown, id: \.account) { account in
-                categoryButton(account.label, symbol: LedgerCategoryList.icon(for: account, kind: kind),
-                               selected: account.account == draft.dividedAccount) {
+        LedgerCategoryChoiceGrid {
+            ForEach(shown(category: kind, limit: 9), id: \.account) { account in
+                LedgerCategoryChoice(title: account.label, symbol: LedgerCategoryList.icon(for: account, kind: kind),
+                                     selected: account.account == draft.dividedAccount) {
                     draft.dividedAccount = account.account
                 }
                 .accessibilityIdentifier("manual-entry-category-\(account.account)")
             }
-            categoryButton(String(localized: "全部"), symbol: "ellipsis", selected: false) { picker = .side(divided: true) }
+            LedgerCategoryChoice(title: String(localized: "全部"), symbol: "ellipsis", selected: false) { picker = .side(divided: true) }
                 .accessibilityLabel("全部分类")
                 .accessibilityIdentifier("manual-entry-all-categories")
         }
-        .padding(.horizontal, 14)
-        .padding(.top, LedgerSpace.page)
-    }
-
-    private func categoryButton(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            LedgerFeedback.selection()
-            action()
-        } label: {
-            VStack(spacing: 6) {
-                Image(systemName: outlineGlyph(symbol))
-                    .font(.system(size: 19))
-                    .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.ink)
-                    .frame(width: 50, height: 50)
-                    .background(selected ? BalancedPalette.mark : BalancedPalette.sunken, in: Circle())
-                Text(title)
-                    .balancedFont(size: LedgerType.note, weight: selected ? .semibold : .regular)
-                    .foregroundStyle(selected ? BalancedPalette.ink : BalancedPalette.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScaleButtonStyle(enablesHaptic: false))
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var accountGrid: some View {
         let selected = choosesDivided ? draft.dividedAccount : draft.wholeAccount
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+        return LedgerAccountChoiceGrid {
             ForEach(shown(selected: selected, limit: 5), id: \.account) { account in
-                accountButton(account.label, caption: balanceText(account.account), symbol: Self.symbol(account.account),
-                              selected: account.account == selected) {
+                LedgerAccountChoiceTile(title: account.label, caption: balanceText(account.account), symbol: Self.symbol(account.account),
+                                        selected: account.account == selected) {
                     draft.pick(account.account, dividedSide: choosesDivided)
                 }
                 .accessibilityIdentifier("manual-entry-account-\(account.account)")
             }
-            accountButton(String(localized: "全部账户"), caption: String(localized: "\(moneyAccounts.count) 个"), symbol: "ellipsis",
-                          selected: false) { picker = .side(divided: choosesDivided) }
+            LedgerAccountChoiceTile(title: String(localized: "全部账户"), caption: String(localized: "\(moneyAccounts.count) 个"),
+                                    symbol: "ellipsis", selected: false) { picker = .side(divided: choosesDivided) }
                 .accessibilityIdentifier("manual-entry-all-accounts")
         }
-        .padding(.horizontal, LedgerSpace.page)
-        .padding(.top, LedgerSpace.card)
-    }
-
-    private func accountButton(_ title: String, caption: String?, symbol: String, selected: Bool,
-                               action: @escaping () -> Void) -> some View {
-        Button {
-            LedgerFeedback.selection()
-            action()
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 16)).frame(width: 20)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).balancedFont(size: LedgerType.body, weight: .medium)
-                    if let caption {
-                        Text(caption).balancedFont(size: LedgerType.note).monospacedDigit()
-                            .foregroundStyle(selected ? BalancedPalette.onMark.opacity(0.75) : BalancedPalette.meta)
-                    }
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.ink)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background(selected ? BalancedPalette.mark : BalancedPalette.sunken,
-                        in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScaleButtonStyle(enablesHaptic: false))
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     // MARK: Split
@@ -800,16 +664,8 @@ struct ManualEntryView: View {
         shown(moneyAccounts, selected: selected, limit: limit)
     }
 
-    /// The most used accounts, with a choice made elsewhere (全部, a merchant)
-    /// in the last place.
     private func shown(_ all: [LedgerAccount], selected: String, limit: Int) -> [LedgerAccount] {
-        var shown = Array(ranking.ranked(all).prefix(limit))
-        if !selected.isEmpty, !shown.contains(where: { $0.account == selected }),
-           let account = accounts.first(where: { $0.account == selected }) {
-            if shown.count == limit { shown.removeLast() }
-            shown.append(account)
-        }
-        return shown
+        ranking.shown(all, selected: accounts.first { $0.account == selected }, limit: limit)
     }
 
     // MARK: Captions
