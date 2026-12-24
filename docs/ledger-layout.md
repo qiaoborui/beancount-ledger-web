@@ -80,6 +80,16 @@ The app's 事件 page shows every tag with transactions as an event. A tag needs
 
 A lasting tag has `kind: "tag"` instead of dates.
 
+## Budgets
+
+The app's 预算 page keeps monthly budgets in `budgets.bean`, as the directives Fava reads:
+
+```beancount
+2026-02-01 custom "budget" Expenses:Food "monthly" 2400.00 CNY
+```
+
+A budget holds from its month on, until a later one for the same account; an amount of 0 ends it. It covers the account's subcategories, except those with a budget of their own. Budgets written by hand in another file count too, and changing one in the app replaces it there. Only `"monthly"` budgets on `Expenses:` accounts are read.
+
 ## Attachments
 
 The app's 附件 page lists Beancount `document` directives. A file added there is stored under its account, and the directive goes to that month's transaction file:
