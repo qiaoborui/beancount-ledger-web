@@ -240,7 +240,7 @@ test('import action surface', async ({ device, screen }) => {
   await tapTab(screen, '更多');
   await openMoreRow(screen, 'more-imports');
   await expect(screen.getByText('可以写入了').first()).toBeVisible({ timeout: 8_000 });
-  const commit = screen.getByTestId('import-commit');
+  const commit = screen.getByTestId('import-write');
   await expect(commit).toBeVisible({ timeout: 3_000 });
   await expect(commit).toBeEnabled();
   const box = (await commit.boundingBox())!;

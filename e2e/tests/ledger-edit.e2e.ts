@@ -401,7 +401,7 @@ test('import review draft requires an explicit discard', async ({ device, screen
   const close = screen.getByTestId('import-close');
   await close.tap();
   await screen.getByRole('button', '继续编辑').tap();
-  await expect(commit).toHaveAccessibleName('写入 1 条交易', { timeout: 3_000 });
+  await expect(screen.getByTestId('import-write')).toHaveAccessibleName('写入 1 条交易', { timeout: 3_000 });
   // Drafts are stored per local ledger, so this remote fixture offers no
   // draft to keep and leaving means discarding the review.
   await close.tap();

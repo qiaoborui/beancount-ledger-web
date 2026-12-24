@@ -812,7 +812,7 @@ struct NativeImportFlowView: View {
         }
         .disabled(isCommitting)
         .accessibilityIdentifier("native-import-preview")
-        .safeAreaInset(edge: .bottom, spacing: 0) { commitBar(preview) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { commitBar(preview, identifier: "import-write") }
     }
 
     @ViewBuilder
@@ -928,7 +928,7 @@ struct NativeImportFlowView: View {
         .disabled(isCommitting)
         .accessibilityIdentifier("import-entries")
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) { commitBar(preview) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { commitBar(preview, identifier: "import-commit") }
     }
 
     /// `.settle` filter-result block (b15/b16): 已勾选 N/M, 勾选金额合计, 重复已
@@ -1255,7 +1255,8 @@ struct NativeImportFlowView: View {
     /// `.sheet-actions` on glass: status lines above 批量… and the write action.
     /// The write button stays enabled on an empty selection: 仅归档账单 is a
     /// real, supported action.
-    private func commitBar(_ preview: LedgerImportPreview) -> some View {
+    /// `identifier` tells the two bars apart while one page slides over the other.
+    private func commitBar(_ preview: LedgerImportPreview, identifier: String) -> some View {
         VStack(spacing: 10) {
             if let editedEntryStatus {
                 Text(editedEntryStatus).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
@@ -1279,7 +1280,7 @@ struct NativeImportFlowView: View {
                         .buttonStyle(.balanced(.outline, disabled: isCommitting))
                         .fixedSize(horizontal: true, vertical: false)
                         .disabled(isCommitting)
-                        .accessibilityIdentifier("import-batch")
+                        .accessibilityIdentifier(identifier == "import-commit" ? "import-batch" : "\(identifier)-batch")
                 }
 
                 Button {
@@ -1300,7 +1301,7 @@ struct NativeImportFlowView: View {
                 .accessibilityLabel(commitButtonTitle)
                 .accessibilityValue(commitButtonAccessibilityValue)
                 .accessibilityHint(commitButtonAccessibilityHint)
-                .accessibilityIdentifier("import-commit")
+                .accessibilityIdentifier(identifier)
             }
         }
         .padding(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
