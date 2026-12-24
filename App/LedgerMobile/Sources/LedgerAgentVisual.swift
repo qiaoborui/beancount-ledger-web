@@ -15,7 +15,8 @@ import os
 struct LedgerAgentVisual: Equatable, Sendable {
     var title: String?
     var subtitle: String?
-    /// The unit of amounts in blocks that do not name their own.
+    /// The unit of numbers in blocks that do not name their own. Here and on
+    /// a block, "" says the numbers have no unit; absent inherits.
     var unit: String?
     var blocks: [Block]
 
@@ -136,6 +137,7 @@ struct LedgerAgentVisual: Equatable, Sendable {
             var target: Double
             var note: String?
             var link: URL?
+            var unit: String? = nil
         }
 
         var title: String?
@@ -156,6 +158,7 @@ struct LedgerAgentVisual: Equatable, Sendable {
             var value: Double?
             var tone: Tone
             var link: URL?
+            var unit: String? = nil
         }
 
         var title: String?
@@ -606,6 +609,8 @@ struct LedgerAgentVisual: Equatable, Sendable {
             var left: Double
             var right: Double
             var link: URL?
+            /// Set when the item is not in the block's unit, as a count among amounts.
+            var unit: String? = nil
         }
 
         var title: String?
@@ -737,7 +742,7 @@ extension LedgerAgentVisual: Decodable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         title = try? container.decodeIfPresent(String.self, forKey: .title)
         subtitle = try? container.decodeIfPresent(String.self, forKey: .subtitle)
-        unit = try? container.decodeIfPresent(String.self, forKey: .unit)
+        unit = (try? container.decodeIfPresent(String.self, forKey: .unit))?.trimmingCharacters(in: .whitespacesAndNewlines)
         let blocks = try container.decode([Lossy<Block>].self, forKey: .blocks).compactMap(\.value)
         self.blocks = Block.pruned(Array(blocks.prefix(Self.maximumBlocks)), depth: 0)
     }
@@ -820,6 +825,11 @@ private extension KeyedDecodingContainer where Key == AnyKey {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    /// The unit, where "" is kept: it says there is none, not even the page's.
+    func unit() -> String? {
+        (try? decodeIfPresent(String.self, forKey: AnyKey("unit")))?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     func number(_ key: String) -> Double? { (try? decodeIfPresent(Flexible.self, forKey: AnyKey(key)))?.value }
     func numbers(_ key: String) -> [Double]? { (try? decodeIfPresent([Flexible].self, forKey: AnyKey(key)))?.map(\.value) }
     func link(_ key: String = "link") -> URL? { LedgerAgentVisual.ledgerLink(string(key)) }
@@ -860,13 +870,13 @@ extension LedgerAgentVisual.Block: Decodable {
         case "ranking", "rank", "bars":
             let items = Array(c.lossy("items", as: LedgerAgentVisual.Ranking.Item.self).prefix(LedgerAgentVisual.Ranking.maximumItems))
             guard !items.isEmpty else { throw DecodingFailure() }
-            block = .ranking(.init(title: c.string("title"), unit: c.string("unit"), items: items, total: c.number("total").flatMap { $0 > 0 ? $0 : nil }))
+            block = .ranking(.init(title: c.string("title"), unit: c.unit(), items: items, total: c.number("total").flatMap { $0 > 0 ? $0 : nil }))
         case "table":
             block = .table(try LedgerAgentVisual.Table(c))
         case "compare", "comparison":
             let items = Array(c.lossy("items", as: LedgerAgentVisual.Compare.Item.self).prefix(LedgerAgentVisual.Compare.maximumItems))
             guard !items.isEmpty, let left = c.string("left"), let right = c.string("right") else { throw DecodingFailure() }
-            block = .compare(.init(title: c.string("title"), unit: c.string("unit"), left: left, right: right, better: c.better(), items: items))
+            block = .compare(.init(title: c.string("title"), unit: c.unit(), left: left, right: right, better: c.better(), items: items))
         case "tabs":
             let tabs = Array(c.lossy("tabs", as: LedgerAgentVisual.Tab.self).prefix(LedgerAgentVisual.Tab.maximum))
             guard tabs.count >= 2, Set(tabs.map(\.label)).count == tabs.count else { throw DecodingFailure() }
@@ -891,11 +901,11 @@ extension LedgerAgentVisual.Block: Decodable {
         case "progress", "budget", "meters":
             let items = Array(c.lossy("items", as: LedgerAgentVisual.Progress.Item.self).prefix(LedgerAgentVisual.Progress.maximumItems))
             guard !items.isEmpty else { throw DecodingFailure() }
-            block = .progress(.init(title: c.string("title"), unit: c.string("unit"), better: c.better() ?? .lower, items: items))
+            block = .progress(.init(title: c.string("title"), unit: c.unit(), better: c.better() ?? .lower, items: items))
         case "timeline", "events":
             let items = Array(c.lossy("items", as: LedgerAgentVisual.Timeline.Item.self).prefix(LedgerAgentVisual.Timeline.maximumItems))
             guard !items.isEmpty else { throw DecodingFailure() }
-            block = .timeline(.init(title: c.string("title"), unit: c.string("unit"), items: items))
+            block = .timeline(.init(title: c.string("title"), unit: c.unit(), items: items))
         case "kv", "keyvalue", "details", "facts":
             let items = Array(c.lossy("items", as: LedgerAgentVisual.KeyValues.Item.self).prefix(LedgerAgentVisual.KeyValues.maximumItems))
             guard !items.isEmpty else { throw DecodingFailure() }
@@ -910,25 +920,25 @@ extension LedgerAgentVisual.Block: Decodable {
             let items = Array(c.lossy("items", as: LedgerAgentVisual.Treemap.Item.self).filter { $0.value > 0 }
                 .prefix(LedgerAgentVisual.Treemap.maximumItems))
             guard !items.isEmpty else { throw DecodingFailure() }
-            block = .treemap(.init(title: c.string("title"), unit: c.string("unit"), items: items))
+            block = .treemap(.init(title: c.string("title"), unit: c.unit(), items: items))
         case "gauge", "ring", "rings":
             let items = Array(c.lossy("items", as: LedgerAgentVisual.Gauge.Item.self).prefix(LedgerAgentVisual.Gauge.maximumItems))
             guard !items.isEmpty else { throw DecodingFailure() }
-            block = .gauge(.init(title: c.string("title"), unit: c.string("unit"), better: c.better(), items: items))
+            block = .gauge(.init(title: c.string("title"), unit: c.unit(), better: c.better(), items: items))
         case "matrix", "pivot", "heattable":
             block = .matrix(try LedgerAgentVisual.Matrix(c))
         case "transactions", "entries", "ledger":
             let items = Array(c.lossy("items", as: LedgerAgentVisual.Transactions.Item.self)
                 .prefix(LedgerAgentVisual.Transactions.maximumItems))
             guard !items.isEmpty else { throw DecodingFailure() }
-            block = .transactions(.init(title: c.string("title"), unit: c.string("unit"), items: items))
+            block = .transactions(.init(title: c.string("title"), unit: c.unit(), items: items))
         case "slider", "stepper", "toggle", "picker", "button":
             block = .control(try LedgerAgentVisual.Control(c))
         case "heatmap", "calendar":
             let days = Array(c.lossy("days", as: LedgerAgentVisual.Heatmap.Day.self).suffix(LedgerAgentVisual.Heatmap.maximumDays))
                 .sorted { $0.date < $1.date }
             guard !days.isEmpty else { throw DecodingFailure() }
-            block = .heatmap(.init(title: c.string("title"), unit: c.string("unit"), days: days))
+            block = .heatmap(.init(title: c.string("title"), unit: c.unit(), days: days))
         default:
             throw DecodingFailure()
         }
@@ -958,7 +968,7 @@ extension LedgerAgentVisual.Control {
             value = min(max(value, low), high)
             kind = type == "stepper" ? .stepper(low...high, step: step) : .slider(low...high, step: step)
         }
-        self.init(kind: kind, label: label, unit: c.string("unit"), value: value, handler: handler)
+        self.init(kind: kind, label: label, unit: c.unit(), value: value, handler: handler)
     }
 }
 
@@ -983,7 +993,7 @@ extension LedgerAgentVisual.Sankey {
     fileprivate init(_ c: KeyedDecodingContainer<AnyKey>) throws {
         var flows = c.lossy("flows", as: Flow.self)
         if flows.isEmpty { flows = c.lossy("links", as: Flow.self) }
-        self.init(title: c.string("title"), unit: c.string("unit"), flows: flows)
+        self.init(title: c.string("title"), unit: c.unit(), flows: flows)
         guard !self.flows.isEmpty else { throw DecodingFailure() }
     }
 }
@@ -1037,7 +1047,7 @@ extension LedgerAgentVisual.Matrix {
                 link: spec.link)
         }
         guard !rows.isEmpty else { throw DecodingFailure() }
-        self.init(title: c.string("title"), unit: c.string("unit"), columns: Array(columns.prefix(width)), rows: rows,
+        self.init(title: c.string("title"), unit: c.unit(), columns: Array(columns.prefix(width)), rows: rows,
                   totals: (try? c.decodeIfPresent(Bool.self, forKey: AnyKey("totals"))) ?? false, better: c.better())
     }
 
@@ -1080,7 +1090,7 @@ extension LedgerAgentVisual.Progress.Item: Decodable {
         let c = try decoder.container(keyedBy: AnyKey.self)
         guard let label = c.string("label"), let value = c.number("value"),
               let target = c.number("target") ?? c.number("budget"), target > 0 else { throw DecodingFailure() }
-        self.init(label: label, value: value, target: target, note: c.string("note"), link: c.link())
+        self.init(label: label, value: value, target: target, note: c.string("note"), link: c.link(), unit: c.unit())
     }
 }
 
@@ -1089,7 +1099,7 @@ extension LedgerAgentVisual.Timeline.Item: Decodable {
         let c = try decoder.container(keyedBy: AnyKey.self)
         guard let date = c.string("date"), let title = c.string("title") ?? c.string("label") else { throw DecodingFailure() }
         self.init(date: date, title: title, detail: c.string("detail") ?? c.string("note"), value: c.number("value"),
-                  tone: c.tone(), link: c.link())
+                  tone: c.tone(), link: c.link(), unit: c.unit())
     }
 }
 
@@ -1129,7 +1139,7 @@ extension LedgerAgentVisual.Stat: Decodable {
         let value = c.number("value")
         let text = value == nil ? c.string("value") ?? c.string("text") : c.string("text")
         guard value != nil || text != nil else { throw DecodingFailure() }
-        self.init(label: label, value: value, text: text, unit: c.string("unit"), delta: c.number("delta"),
+        self.init(label: label, value: value, text: text, unit: c.unit(), delta: c.number("delta"),
                   deltaLabel: c.string("deltaLabel"), better: c.better(), link: c.link(),
                   spark: c.numbers("spark").flatMap { (2...60).contains($0.count) ? $0 : nil })
     }
@@ -1147,7 +1157,7 @@ extension LedgerAgentVisual.Compare.Item: Decodable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyKey.self)
         guard let label = c.string("label"), let left = c.number("left"), let right = c.number("right") else { throw DecodingFailure() }
-        self.init(label: label, left: left, right: right, link: c.link())
+        self.init(label: label, left: left, right: right, link: c.link(), unit: c.unit())
     }
 }
 
@@ -1247,7 +1257,7 @@ extension LedgerAgentChart {
         let rules = c.lossy("rules", as: RuleSpec.self).map(\.rule)
         let percent = c.string("stacked")?.lowercased() == "percent"
             || (try? c.decodeIfPresent(Bool.self, forKey: AnyKey("percent"))) == true
-        var chart = LedgerAgentChart(type: kind, title: c.string("title"), unit: c.string("unit"),
+        var chart = LedgerAgentChart(type: kind, title: c.string("title"), unit: c.unit(),
                                      stacked: percent ? true : (try? c.decodeIfPresent(Bool.self, forKey: AnyKey("stacked"))),
                                      labels: labels, series: series, links: links,
                                      rules: rules.isEmpty ? nil : Array(rules.prefix(LedgerAgentChart.maximumRules)))
@@ -1269,7 +1279,8 @@ extension LedgerAgentChart {
                             kind: c.string("kind").flatMap { Kind(rawValue: $0.lowercased()) },
                             color: (c.string("color") ?? c.string("accent")).flatMap { LedgerAgentVisual.Style.Accent(name: $0)?.rawValue },
                             dashed: try? c.decodeIfPresent(Bool.self, forKey: AnyKey("dashed")),
-                            curve: c.string("curve")?.lowercased())
+                            curve: c.string("curve")?.lowercased(),
+                            unit: c.unit())
         }
     }
 
@@ -1302,12 +1313,53 @@ extension LedgerAgentVisual {
         return plain(value)
     }
 
+    /// The unit to read a number in: its own, else the one it inherits. A
+    /// page's currency does not reach what is plainly not money: a label that
+    /// names a count (交易笔数) or a rate (储蓄率) has no unit rather than 元.
+    /// A count drops a currency even when the block names it.
+    static func unit(_ own: String?, inherited: String?, label: String? = nil) -> String? {
+        let unit = own ?? inherited
+        guard let unit, currencyCode(unit: unit) != nil, var label else { return unit }
+        // 每月交易笔数（近半年）趋势 → 每月交易笔数
+        label = label.replacingOccurrences(of: "[（(][^）)]*[）)]", with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        for tail in ["趋势", "走势", "变化", "分布", "排行", "对比", "统计"] where label.hasSuffix(tail) {
+            label = String(label.dropLast(tail.count)).trimmingCharacters(in: .whitespaces)
+        }
+        if ["笔数", "次数", "频次", "天数", "月数", "人数", "件数", "个数", "条数", "数量"].contains(where: label.hasSuffix) { return "" }
+        if own == nil, ["率", "占比", "比例"].contains(where: label.hasSuffix) { return "" }
+        return unit
+    }
+
+    /// The currency a unit names, or nil for one that is not money: CNY for
+    /// 元 and ¥, USD for 美元 and $, a code for itself.
+    static func currencyCode(unit: String) -> String? {
+        switch unit {
+        case "元", "人民币", "¥", "￥", "RMB": "CNY"
+        case "美元", "美金", "$", "US$": "USD"
+        case "欧元", "€": "EUR"
+        case "英镑", "£": "GBP"
+        case "港元", "港币", "HK$": "HKD"
+        case "日元", "日圆": "JPY"
+        default: unit.range(of: "^[A-Z]{3,}$", options: .regularExpression) == nil ? nil : unit
+        }
+    }
+
+    /// How a currency is written after an amount: 元 for CNY, else its code.
+    static func unit(currency: String) -> String { currency == "CNY" ? "元" : currency }
+
+    /// The caption beside a block's title, for the units its numbers are in.
+    static func unitCaption(_ units: [String?]) -> String? {
+        let named = units.compactMap { $0 }.filter { !$0.isEmpty }
+        return named.isEmpty ? nil : String(localized: "单位：\(named.joined(separator: " / "))")
+    }
+
     /// An amount with its unit: 1,820.5 元, or ¥1,820.5 for a sign unit.
     static func amount(_ value: Double, unit: String?) -> String {
         let number = plain(value)
         guard let unit, !unit.isEmpty else { return number }
         if ["¥", "$", "€", "£"].contains(unit) { return value < 0 ? "-" + unit + plain(-value) : unit + number }
-        return number + " " + unit
+        return unit == "%" ? number + unit : number + " " + unit
     }
 
     private static var utcCalendar: Calendar {
