@@ -84,237 +84,25 @@ struct AddAccountView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if let errorMessage {
-                    Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let errorMessage {
                         StatusBanner(message: errorMessage) {
                             self.errorMessage = nil
                         }
+                        .padding(.bottom, 8)
                     }
+                    categorySection
+                    institutionSection
+                    balanceSection
+                    advancedSection
                 }
-
-                // ── 1. 账户类型 ──
-                Section("账户类型") {
-                    Picker("大类", selection: $selectedCategory) {
-                        ForEach(AccountTypeCategory.allCases) { cat in
-                            Label(cat.title, systemImage: cat.defaultIcon).tag(cat)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .onChange(of: selectedCategory) { _, newCat in
-                        // A template of another type no longer fits; the
-                        // person's own institution carries over.
-                        if let preset = selectedPreset, preset.category != newCat {
-                            selectedPreset = nil
-                            isCustom = true
-                        }
-                        isCustomPathEdited = false
-                    }
-                }
-
-                // ── 2. 选择机构或自定义 ──
-                Section("机构与银行") {
-                    if let preset = selectedPreset, !isCustom {
-                        HStack(spacing: LedgerSpacing.md) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                                    .fill(BalancedPalette.ink.opacity(0.12))
-                                    .frame(width: 44, height: 44)
-                                Image(systemName: preset.icon)
-                                    .font(.system(size: 20))
-                                    .foregroundStyle(BalancedPalette.ink)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(preset.name)
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(BalancedPalette.ink)
-                                Text(preset.defaultAccount)
-                                    .font(.system(size: LedgerType.note, design: .monospaced))
-                                    .foregroundStyle(BalancedPalette.secondary)
-                            }
-                            Spacer()
-                            Button("更换") {
-                                showingInstitutionPicker = true
-                            }
-                            .font(.body)
-                            .foregroundStyle(BalancedPalette.ink)
-                        }
-                        .padding(.vertical, 2)
-                    } else {
-                        HStack(spacing: LedgerSpacing.md) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                                    .fill(BalancedPalette.sunken)
-                                    .frame(width: 44, height: 44)
-                                Image(systemName: "pencil.and.outline")
-                                    .font(.system(size: 20))
-                                    .foregroundStyle(BalancedPalette.ink)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("自建机构")
-                                    .font(.body.weight(.medium))
-                                    .foregroundStyle(BalancedPalette.ink)
-                                Text("输入任意银行、钱包或券商，不限国家与币种")
-                                    .font(.caption2)
-                                    .foregroundStyle(BalancedPalette.secondary)
-                            }
-                            Spacer()
-                            Button("用模板") {
-                                showingInstitutionPicker = true
-                            }
-                            .font(.body)
-                            .foregroundStyle(BalancedPalette.ink)
-                        }
-                        .padding(.vertical, 2)
-                    }
-
-                    // 机构选择列表按钮入口
-                    Button {
-                        showingInstitutionPicker = true
-                    } label: {
-                        HStack {
-                            Image(systemName: "list.bullet.rectangle")
-                            Text("从常用机构模板中选择（可选）")
-                        }
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(BalancedPalette.ink)
-                    }
-
-                    if isCustom {
-                        TextField("机构名称（如：Demo Bank、房东押金）", text: $customName)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .onChange(of: customName) { _, _ in
-                                isCustomPathEdited = false
-                            }
-                            .accessibilityIdentifier("add-account-institution")
-                        TextField("账户备注（选填，如：尾号 8888、工资卡）", text: $accountDetail)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .onChange(of: accountDetail) { _, _ in
-                                isCustomPathEdited = false
-                            }
-                        TextField("账户代码（选填，如：DemoBank，留空按名称生成）", text: $customCode)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .font(.system(.body, design: .monospaced))
-                            .onChange(of: customCode) { _, _ in
-                                isCustomPathEdited = false
-                            }
-                            .accessibilityIdentifier("add-account-code")
-                    } else {
-                        TextField("尾号或备注（选填，如：8888、工资卡）", text: $accountDetail)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .onChange(of: accountDetail) { _, _ in
-                                isCustomPathEdited = false
-                            }
-                    }
-                }
-
-                // ── 3. 币种与期初余额 ──
-                Section {
-                    // 币种选择
-                    HStack {
-                        Text("主要币种")
-                        Spacer()
-                        Picker("币种", selection: $currency) {
-                            ForEach(availableCurrencies, id: \.self) { c in
-                                Text(c).tag(c)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                    }
-
-                    // 期初余额
-                    HStack {
-                        Text(selectedCategory.isLiability ? "当前待还欠款" : "当前账户余额")
-                        Spacer()
-                        TextField("0.00", text: $openingBalance)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .font(.system(.body, design: .monospaced).monospacedDigit())
-                    }
-
-                    // 开户日期模式
-                    Toggle("账本起始日生效 (推荐)", isOn: $useLedgerInceptionDate)
-
-                    if !useLedgerInceptionDate {
-                        DatePicker("生效日期", selection: $openDate, displayedComponents: .date)
-                    }
-                } header: {
-                    Text("余额与币种")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        if selectedCategory.isLiability {
-                            Text("⚠️ 仅需录入当前未还账单欠款，如已还清或无欠款请留空。切勿填写信用总额度。")
-                                .font(.caption2)
-                                .foregroundStyle(BalancedPalette.secondary)
-                        } else {
-                            Text("填写当前卡内金额将自动通过期初余额（Equity:Opening-Balances）配平。如不确定可留空。")
-                                .font(.caption2)
-                                .foregroundStyle(BalancedPalette.secondary)
-                        }
-                        Text("推荐使用账本起始生效 (1970-01-01)，避免后续补录历史账单时因交易先于开户日期而触发 Beancount 校验冲突。")
-                            .font(.caption2)
-                            .foregroundStyle(BalancedPalette.secondary)
-                    }
-                }
-
-                // ── 4. 高级设置：Beancount 路径 ──
-                Section {
-                    DisclosureGroup("高级：Beancount 规范设置", isExpanded: $showAdvanced) {
-                        VStack(alignment: .leading, spacing: LedgerSpacing.sm) {
-                            HStack {
-                                Text("底层路径:")
-                                    .font(.footnote.weight(.medium))
-                                    .foregroundStyle(BalancedPalette.secondary)
-                                Spacer()
-                                if isPathValid {
-                                    Label("合规", systemImage: "checkmark.circle.fill")
-                                        .font(.caption2)
-                                        .foregroundStyle(BalancedPalette.income)
-                                } else {
-                                    Label("路径无效", systemImage: "exclamationmark.triangle.fill")
-                                        .font(.caption2)
-                                        .foregroundStyle(BalancedPalette.expense)
-                                }
-                            }
-
-                            TextField("Beancount 路径", text: Binding(
-                                get: { calculatedAccountPath },
-                                set: { newValue in
-                                    manualAccountPath = newValue
-                                    isCustomPathEdited = true
-                                }
-                            ))
-                            .font(.system(.footnote, design: .monospaced))
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .padding(8)
-                            .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRadius.sm))
-
-                            HStack {
-                                Text("中文别名 (alias):")
-                                    .font(.footnote)
-                                    .foregroundStyle(BalancedPalette.secondary)
-                                Text(effectiveName.isEmpty ? String(localized: "（空）") : effectiveName)
-                                    .font(.footnote.weight(.semibold))
-                            }
-
-                            if isCustomPathEdited {
-                                Button("恢复自动生成路径") {
-                                    isCustomPathEdited = false
-                                    manualAccountPath = ""
-                                }
-                                .font(.footnote)
-                                .foregroundStyle(BalancedPalette.ink)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                }
+                .padding(.horizontal, LedgerSpace.page)
+                .padding(.bottom, 24)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .background(BalancedPalette.page)
+            .tint(BalancedPalette.fill)
             .navigationTitle("新建账户")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -355,6 +143,182 @@ struct AddAccountView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var categorySection: some View {
+        LedgerCardLabel(text: String(localized: "账户类型"))
+        LedgerCard {
+            Menu {
+                Picker("账户类型", selection: $selectedCategory) {
+                    ForEach(AccountTypeCategory.allCases) { category in
+                        Label(category.title, systemImage: category.defaultIcon).tag(category)
+                    }
+                }
+            } label: {
+                LedgerCardRow(systemImage: selectedCategory.defaultIcon, title: selectedCategory.title) { menuMark }
+            }
+            .buttonStyle(LedgerCardPressStyle())
+            .accessibilityIdentifier("add-account-category")
+        }
+        .onChange(of: selectedCategory) { _, newCategory in
+            // A template of another type no longer fits; the person's own
+            // institution carries over.
+            if let preset = selectedPreset, preset.category != newCategory {
+                selectedPreset = nil
+                isCustom = true
+            }
+            isCustomPathEdited = false
+        }
+    }
+
+    @ViewBuilder
+    private var institutionSection: some View {
+        let preset = isCustom ? nil : selectedPreset
+        LedgerCardLabel(text: String(localized: "机构与银行"))
+        LedgerCard {
+            Button { showingInstitutionPicker = true } label: {
+                LedgerCardRow(systemImage: preset?.icon ?? "square.and.pencil",
+                              title: preset?.name ?? String(localized: "自建机构"),
+                              detail: preset?.defaultAccount ?? String(localized: "输入任意银行、钱包或券商，不限国家与币种")) {
+                    HStack(spacing: 8) {
+                        Text(preset == nil ? "用模板" : "更换")
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                        LedgerCardChevron()
+                    }
+                }
+            }
+            .buttonStyle(LedgerCardPressStyle())
+            .accessibilityIdentifier("add-account-template")
+            if isCustom {
+                LedgerCardField(title: String(localized: "机构名称")) {
+                    nameField("如：Demo Bank、房东押金", text: $customName)
+                        .accessibilityIdentifier("add-account-institution")
+                }
+            }
+            LedgerCardField(title: String(localized: "账户备注")) {
+                nameField("选填，如：尾号 8888", text: $accountDetail)
+            }
+            if isCustom {
+                LedgerCardField(title: String(localized: "账户代码")) {
+                    nameField("选填，留空按名称生成", text: $customCode)
+                        .accessibilityIdentifier("add-account-code")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var balanceSection: some View {
+        LedgerCardLabel(text: String(localized: "余额与币种"))
+        LedgerCard {
+            Menu {
+                Picker("主要币种", selection: $currency) {
+                    ForEach(availableCurrencies, id: \.self) { Text($0).tag($0) }
+                }
+            } label: {
+                LedgerCardField(title: String(localized: "主要币种")) {
+                    HStack(spacing: 8) {
+                        Text(currency).foregroundStyle(BalancedPalette.ink)
+                        menuMark
+                    }
+                }
+            }
+            .buttonStyle(LedgerCardPressStyle())
+            LedgerCardField(title: selectedCategory.isLiability ? String(localized: "当前待还欠款") : String(localized: "当前账户余额")) {
+                TextField("0.00", text: $openingBalance)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .monospacedDigit()
+                    .accessibilityIdentifier("add-account-balance")
+            }
+            LedgerCardField(title: String(localized: "账本起始日生效 (推荐)")) {
+                Toggle("账本起始日生效 (推荐)", isOn: $useLedgerInceptionDate).labelsHidden()
+            }
+            if !useLedgerInceptionDate {
+                LedgerCardField(title: String(localized: "生效日期")) {
+                    DatePicker("生效日期", selection: $openDate, displayedComponents: .date).labelsHidden().recurringControlSize()
+                }
+            }
+        }
+        VStack(alignment: .leading, spacing: 4) {
+            if selectedCategory.isLiability {
+                Text("仅需录入当前未还账单欠款，如已还清或无欠款请留空。切勿填写信用总额度。")
+            } else {
+                Text("填写当前卡内金额将自动通过期初余额（Equity:Opening-Balances）配平。如不确定可留空。")
+            }
+            Text("推荐使用账本起始生效 (1970-01-01)，避免后续补录历史账单时因交易先于开户日期而触发 Beancount 校验冲突。")
+        }
+        .balancedFont(size: LedgerType.note)
+        .foregroundStyle(BalancedPalette.meta)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, LedgerSpace.card)
+        .padding(.top, 8)
+    }
+
+    @ViewBuilder
+    private var advancedSection: some View {
+        if !effectiveName.isEmpty, !isPathValid {
+            Text("路径无效").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
+                .padding(.horizontal, LedgerSpace.card).padding(.top, 8)
+        }
+        LedgerCard(padding: 14) {
+            DisclosureGroup("高级：Beancount 路径规范", isExpanded: $showAdvanced) {
+                VStack(alignment: .leading, spacing: 10) {
+                    TextField("Beancount 路径", text: Binding(
+                        get: { calculatedAccountPath },
+                        set: { newValue in
+                            manualAccountPath = newValue
+                            isCustomPathEdited = true
+                        }
+                    ))
+                    .balancedMono(size: LedgerType.note)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
+
+                    HStack {
+                        Text("中文别名 (alias):").foregroundStyle(BalancedPalette.meta)
+                        Text(effectiveName.isEmpty ? String(localized: "（空）") : effectiveName)
+                            .fontWeight(.medium).foregroundStyle(BalancedPalette.ink)
+                    }
+                    .balancedFont(size: LedgerType.note)
+
+                    if isCustomPathEdited {
+                        Button("恢复自动生成路径") {
+                            isCustomPathEdited = false
+                            manualAccountPath = ""
+                        }
+                        .balancedFont(size: LedgerType.note)
+                        .foregroundStyle(BalancedPalette.ink)
+                        .frame(minHeight: 44)
+                    }
+                }
+                .padding(.top, 10)
+            }
+            .balancedFont(size: LedgerType.note)
+            .foregroundStyle(BalancedPalette.secondary)
+        }
+        .padding(.top, 14)
+    }
+
+    /// The mark of a row that opens a menu in place.
+    private var menuMark: some View {
+        Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(BalancedPalette.edge)
+            .accessibilityHidden(true)
+    }
+
+    /// A name the generated path follows: editing one takes the path back
+    /// from a hand-written value.
+    private func nameField(_ prompt: LocalizedStringKey, text: Binding<String>) -> some View {
+        TextField(prompt, text: text)
+            .multilineTextAlignment(.trailing)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .onChange(of: text.wrappedValue) { _, _ in isCustomPathEdited = false }
     }
 
     private func submit() async {

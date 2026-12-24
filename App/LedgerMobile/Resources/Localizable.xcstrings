@@ -39002,6 +39002,86 @@
           }
         }
       }
+    },
+    "仅需录入当前未还账单欠款，如已还清或无欠款请留空。切勿填写信用总额度。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter only the outstanding statement balance. Leave blank if it's paid off. Don't enter your credit limit."
+          }
+        }
+      }
+    },
+    "如：Demo Bank、房东押金" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. Demo Bank, rent deposit"
+          }
+        }
+      }
+    },
+    "换个关键词，或直接输入机构名称。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try another keyword, or enter the institution yourself."
+          }
+        }
+      }
+    },
+    "机构名称" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Institution"
+          }
+        }
+      }
+    },
+    "账户代码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account code"
+          }
+        }
+      }
+    },
+    "账户备注" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
+    "选填，如：尾号 8888" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional, e.g. ending 8888"
+          }
+        }
+      }
+    },
+    "选填，留空按名称生成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional, made from the name"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

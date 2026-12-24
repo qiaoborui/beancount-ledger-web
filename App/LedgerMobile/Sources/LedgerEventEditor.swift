@@ -84,13 +84,13 @@ struct LedgerEventEditor: View {
 
     private var nameCard: some View {
         LedgerCard {
-            LedgerRecurringField(title: String(localized: "名称")) {
+            LedgerCardField(title: String(localized: "名称")) {
                 TextField("例如：东京", text: $name)
                     .multilineTextAlignment(.trailing)
                     .focused($focused)
                     .accessibilityIdentifier("event-name")
             }
-            LedgerRecurringField(title: String(localized: "标签")) {
+            LedgerCardField(title: String(localized: "标签")) {
                 if let event {
                     Text(verbatim: "#" + event.tag).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
                 } else {
@@ -113,15 +113,15 @@ struct LedgerEventEditor: View {
                                    identifier: { "event-kind-\($0.rawValue)" })
                     .padding(LedgerSpace.medium)
                 if kind == .event {
-                    LedgerRecurringField(title: String(localized: "开始")) {
+                    LedgerCardField(title: String(localized: "开始")) {
                         DatePicker("开始", selection: $start, displayedComponents: .date).labelsHidden().recurringControlSize()
                             .accessibilityIdentifier("event-start")
                     }
-                    LedgerRecurringField(title: String(localized: "已定结束日期")) {
+                    LedgerCardField(title: String(localized: "已定结束日期")) {
                         Toggle("已定结束日期", isOn: $ended).labelsHidden().accessibilityIdentifier("event-has-end")
                     }
                     if ended {
-                        LedgerRecurringField(title: String(localized: "结束")) {
+                        LedgerCardField(title: String(localized: "结束")) {
                             DatePicker("结束", selection: $end, in: start..., displayedComponents: .date).labelsHidden().recurringControlSize()
                                 .accessibilityIdentifier("event-end")
                         }

@@ -221,7 +221,7 @@ struct AccountsView: View {
                 }
             }
             if sections.isEmpty {
-                ContentUnavailableView("暂无账户", systemImage: "building.columns", description: Text("当前筛选分类下暂无账户。"))
+                BalancedEmptyState(glyph: "building.columns", title: String(localized: "暂无账户"), detail: String(localized: "当前筛选分类下暂无账户。"))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
@@ -267,16 +267,7 @@ struct AccountsView: View {
                         }
                     }
                 } label: {
-                    VStack(spacing: 7) {
-                        HStack(spacing: 4) {
-                            Text(filter.title).balancedFont(size: LedgerType.body, weight: selectedFilter == filter ? .semibold : .regular)
-                            Text("\(count)").balancedFont(size: LedgerType.body, weight: selectedFilter == filter ? .semibold : .regular).monospacedDigit()
-                        }
-                        .lineLimit(1).fixedSize()
-                        .foregroundStyle(selectedFilter == filter ? BalancedPalette.ink : BalancedPalette.meta)
-                        Rectangle().fill(selectedFilter == filter ? BalancedPalette.ink : .clear).frame(height: 2)
-                    }
-                    .frame(minHeight: 44)
+                    LedgerFilterTab(title: filter.title, count: count, selected: selectedFilter == filter)
                 }.buttonStyle(.plain)
                 .accessibilityAddTraits(selectedFilter == filter ? .isSelected : [])
             }
@@ -378,7 +369,7 @@ struct AccountsView: View {
     private func groupSummary(_ allSections: [AccountBalanceSection], assets: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text("账户分组").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Text("账户分组").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
                 Spacer(minLength: 8)
                 Text("占资产").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
@@ -403,7 +394,7 @@ struct AccountsView: View {
                             .balancedFont(size: LedgerType.body, weight: .medium).monospacedDigit().foregroundStyle(BalancedPalette.ink)
                             .lineLimit(1).minimumScaleFactor(0.6)
                             .frame(width: 160, alignment: .trailing)
-                        Text(groupShareText(total, assets: assets))
+                        Text(holdsAssets(section) ? groupShareText(total, assets: assets) : "—")
                             .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                             .frame(width: 64, alignment: .trailing)
                     }
@@ -503,13 +494,21 @@ struct AccountsView: View {
         (total < 0 ? "−" : "") + MoneyText.format(minorUnits: abs(total), currency: valuationCurrency, showsCurrency: false)
     }
 
+    /// Only a group of assets has a share of them; spending, income, debts and
+    /// equity do not.
+    private func holdsAssets(_ section: AccountBalanceSection) -> Bool {
+        section.rows.contains { $0.account.hasPrefix("Assets:") }
+    }
+
     private func assetShareText(_ total: Int, assets: Int) -> String? {
         guard session.amountsVisible, total > 0, assets > 0 else { return nil }
         return String(localized: "占资产") + " " + String(format: "%.1f%%", Double(total) / Double(assets) * 100)
     }
 
     /// A group card: the header row, then, once expanded, one List row per
-    /// account. Collapsed, the header is the whole card, so it rounds both ends.
+    /// account. The header always rounds both ends: a List swaps a row's
+    /// background without animating it, so corners that changed with the group
+    /// would snap. The first account row squares them off instead (`cardBackground`).
     /// Beside the detail (`sidebar`) the groups are plain headed runs of rows
     /// on the page, with the selected account on a `sunken` ground, as a
     /// source list reads.
@@ -528,7 +527,7 @@ struct AccountsView: View {
             groupHeader(section, assets: assets, expanded: expanded)
                 .listRowInsets(EdgeInsets(top: Self.cardGap, leading: Self.cardMargin + Self.cardPadding,
                                           bottom: 0, trailing: Self.cardMargin + Self.cardPadding))
-                .listRowBackground(cardBackground(top: true, bottom: !expanded, topGap: Self.cardGap))
+                .listRowBackground(cardBackground(top: true, bottom: true, topGap: Self.cardGap))
                 .listRowSeparator(.hidden)
             if expanded {
                 accountRows(section)
@@ -592,7 +591,7 @@ struct AccountsView: View {
             .navigationLinkIndicatorVisibility(.hidden)
             .listRowInsets(EdgeInsets(top: 0, leading: Self.cardMargin + Self.cardPadding,
                                       bottom: 0, trailing: Self.cardMargin + Self.cardPadding))
-            .listRowBackground(cardBackground(top: false, bottom: isLast))
+            .listRowBackground(cardBackground(top: false, bottom: isLast, joinsHeader: index == 0))
             .listRowSeparator(.hidden)
             .accessibilityIdentifier("account-link-" + row.account + "-" + row.nativeCurrency)
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -611,7 +610,7 @@ struct AccountsView: View {
     private func groupHeader(_ section: AccountBalanceSection, assets: Int, expanded: Bool,
                              compact: Bool = false) -> some View {
         let total = groupTotal(section)
-        let share = assetShareText(total, assets: assets)
+        let share = holdsAssets(section) ? assetShareText(total, assets: assets) : nil
         return Button {
             withLedgerAnimation(LedgerMotion.disclose) { groupExpansion.toggle(section.id) }
         } label: {
@@ -656,7 +655,9 @@ struct AccountsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func cardBackground(top: Bool, bottom: Bool, topGap: CGFloat = 0) -> some View {
+    /// `joinsHeader` fills the header's two rounded bottom corners from the row
+    /// below it, so they fill and clear as that row fades in and out.
+    private func cardBackground(top: Bool, bottom: Bool, topGap: CGFloat = 0, joinsHeader: Bool = false) -> some View {
         let radius = LedgerRound.card
         return UnevenRoundedRectangle(
             topLeadingRadius: top ? radius : 0,
@@ -666,6 +667,17 @@ struct AccountsView: View {
             style: .continuous
         )
         .fill(AccountCardPalette.background)
+        .overlay(alignment: .top) {
+            if joinsHeader {
+                HStack(spacing: 0) {
+                    AccountCardPalette.background.frame(width: radius)
+                    Spacer(minLength: 0)
+                    AccountCardPalette.background.frame(width: radius)
+                }
+                .frame(height: radius)
+                .offset(y: -radius)
+            }
+        }
         .padding(.horizontal, Self.cardMargin)
         .padding(.top, topGap)
     }
@@ -911,7 +923,6 @@ struct AccountDetailView: View {
     @State private var loadedRowIDs: Set<String> = []
     @State private var reachedRowCap = false
     static let historyRowCap = 1_000
-    @State private var trendLoading = false
     @State private var active = false
     @State private var completedRequest: AccountDetailRequestKey?
     @State private var completedTrendRequest: AccountDetailRequestKey?
@@ -926,6 +937,10 @@ struct AccountDetailView: View {
     private var readable: Bool {
         session.phase == .ready && !session.privacyShielded && !session.isRangeLoading
             && !session.isValuationCurrencyLoading && !session.transactionMutationStates.values.contains(.pending)
+    }
+    /// The account's name from the ledger, before its page is read.
+    private var knownLabel: String? {
+        session.ledger?.accounts.first { $0.account == account }?.label
     }
     private var trendKey: AccountDetailRequestKey {
         var key = requestKey
@@ -973,15 +988,14 @@ struct AccountDetailView: View {
                     .buttonStyle(PressScaleButtonStyle())
                     .padding(.bottom, LedgerSpacing.xxl)
                 }
-            } else if session.isLocal {
-                localAccountSummary
             } else {
+                // Blank at first: a local page is usually read before the push ends.
                 LedgerLoadingView(title: String(localized: "正在加载账户详情"), layout: .page)
             }
         }
         .environment(\.ledgerChartRevealMemory, chartReveals)
         .background(BalancedPalette.page)
-        .modifier(AccountDetailChrome(embedded: embedded, title: detail?.label ?? String(localized: "账户详情")))
+        .modifier(AccountDetailChrome(embedded: embedded, title: detail?.label ?? knownLabel ?? String(localized: "账户详情")))
         .sheet(isPresented: $showingReconcileSheet, onDismiss: {
             reloadToken += 1
         }) {
@@ -1012,24 +1026,6 @@ struct AccountDetailView: View {
         }
         .onChange(of: session.selectedRange) { _, _ in resetHistory() }
         .onChange(of: session.localTransactionPresentationRevision) { _, _ in resetHistory() }
-    }
-
-    // The bootstrap already contains the account catalog and current balances.
-    // Present those facts immediately while the bounded history page is read.
-    private var localAccountSummary: some View {
-        List {
-            Section("账户") {
-                Text(session.ledger?.accounts.first(where: { $0.account == account })?.label ?? account)
-                    .font(.headline)
-                Text(account).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
-            }
-            if let balance = session.ledger?.accountBalances.first(where: { $0.account == account && $0.currency == currency }) {
-                Section("当前余额") {
-                    AmountLabel(minorUnits: balance.amount, currency: balance.currency, font: BalancedWeight.medium.font(size: LedgerType.title, relativeTo: .title2))
-                }
-            }
-        }
-        .ledgerReadingList()
     }
 
     private func detailContent(_ detail: LedgerAccountDetail) -> some View {
@@ -1157,11 +1153,8 @@ struct AccountDetailView: View {
             } else if let trendError {
                 Text("余额趋势读取失败：\(trendError)").foregroundStyle(.secondary)
                 Button("重试余额趋势") { reloadToken += 1 }
-            } else if trendLoading {
-                LedgerLoadingView(title: String(localized: "正在读取完整余额趋势…"))
             } else {
-                Text("余额趋势需要重新读取。").foregroundStyle(.secondary)
-                Button("重新读取余额趋势") { reloadToken += 1 }
+                AccountBalanceTrendPlaceholder(assertions: detail.assertions)
             }
         } else {
             AccountBalanceTrendPanel(detail: detail, range: session.selectedRange, assertions: detail.assertions)
@@ -1260,9 +1253,7 @@ struct AccountDetailView: View {
     private func loadLocalTrend() async {
         guard active, readable else { return }
         let key = trendKey
-        trendLoading = true
         trendError = nil
-        defer { if key == trendKey { trendLoading = false } }
         do {
             let result = try await session.localAccountTrend(account: account, currency: currency,
                 forceRefresh: key.reloadToken != 0 && completedTrendRequest?.reloadToken != key.reloadToken)
@@ -1491,6 +1482,39 @@ private struct AccountDetailHero: View {
         .padding(.horizontal, 18)
         .padding(.top, 18)
         .padding(.bottom, 8)
+        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
+    }
+}
+
+/// Holds the trend panel's place while the complete trend is read, so the
+/// history below it does not move when the chart arrives.
+private struct AccountBalanceTrendPlaceholder: View {
+    @EnvironmentObject private var session: LedgerSession
+    let assertions: LedgerAccountAssertions?
+
+    /// Whether the panel will add its note on the unverified part; that
+    /// depends on the assertions alone once there is a line to draw.
+    private var showsNote: Bool {
+        LedgerAssertedTrend(points: [.init(date: "", balance: 0)], assertions: assertions).lastVerifiedIndex != nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("余额趋势")
+                .balancedFont(size: LedgerType.body, weight: .semibold)
+                .foregroundStyle(BalancedPalette.ink)
+                .frame(minHeight: 22)
+            LedgerLoadingView(title: String(localized: "正在读取完整余额趋势…"), layout: .page)
+                .frame(height: session.amountsVisible ? 170 : 160)
+            if session.amountsVisible, showsNote {
+                Text("虚线部分尚未核对")
+                    .balancedFont(size: LedgerType.note)
+                    .hidden()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
         .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
     }
 }
@@ -1899,7 +1923,8 @@ private struct AccountRowView: View {
                         minorUnits: balance,
                         currency: row.valuationCurrency,
                         font: BalancedWeight.text.font(size: LedgerType.body, relativeTo: .body),
-                        color: BalancedPalette.ink
+                        color: BalancedPalette.ink,
+                        showsCurrency: false
                     )
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -1918,7 +1943,8 @@ private struct AccountRowView: View {
                         currency: row.valuationCurrency,
                         prefix: row.periodValuationChange > 0 ? "+" : "",
                         font: BalancedWeight.text.font(size: LedgerType.note, relativeTo: .caption),
-                        color: row.periodValuationChange >= 0 ? BalancedPalette.income : BalancedPalette.ink
+                        color: row.periodValuationChange >= 0 ? BalancedPalette.income : BalancedPalette.ink,
+                        showsCurrency: false
                     )
                     .lineLimit(1)
                 }

@@ -321,7 +321,7 @@ struct ImportHistoryView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(value).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
+            LedgerCardChevron()
         }
         .frame(minHeight: 48)
         .contentShape(Rectangle())
@@ -417,9 +417,9 @@ struct ImportHistoryView: View {
     }
 
     private var gmailAutomationSection: some View {
-        VStack(alignment: .leading, spacing: LedgerSpacing.sm) {
+        VStack(alignment: .leading, spacing: LedgerSpace.small) {
             SectionHeading(title: String(localized: "Gmail 自动账单"), detail: gmailSectionDetail)
-            LedgerPanel {
+            LedgerCard {
                 VStack(spacing: 0) {
                     gmailStatusContent
 
@@ -442,34 +442,34 @@ struct ImportHistoryView: View {
     @ViewBuilder
     private var gmailStatusContent: some View {
         if isLoadingGmail, gmailStatus == nil {
-            HStack(spacing: LedgerSpacing.md) {
+            HStack(spacing: LedgerSpace.medium) {
                 ProgressView().tint(BalancedPalette.fill)
                 Text("正在检查 Gmail 自动导入")
-                    .font(.body.weight(.medium))
+                    .balancedFont(size: LedgerType.body, weight: .medium)
                     .foregroundStyle(BalancedPalette.secondary)
                 Spacer(minLength: 0)
             }
             .frame(minHeight: 44)
-            .padding(LedgerSpacing.lg)
+            .padding(LedgerSpace.card)
             .accessibilityElement(children: .combine)
             .accessibilityValue("处理中")
         } else if let status = gmailStatus {
-            VStack(alignment: .leading, spacing: LedgerSpacing.md) {
-                HStack(alignment: .center, spacing: LedgerSpacing.md) {
+            VStack(alignment: .leading, spacing: LedgerSpace.medium) {
+                HStack(alignment: .center, spacing: LedgerSpace.medium) {
                     Image(systemName: status.connected ? "envelope.badge.fill" : "envelope.badge")
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(status.connected ? BalancedPalette.income : BalancedPalette.ink)
                         .frame(width: 44, height: 44)
                         .background((status.connected ? BalancedPalette.income : BalancedPalette.ink).opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(gmailStatusTitle(status))
-                            .font(.body.weight(.semibold))
+                            .balancedFont(size: LedgerType.body, weight: .semibold)
                             .foregroundStyle(BalancedPalette.ink)
                             .lineLimit(2)
                         Text(gmailDeliveryDetail(status))
-                            .font(.footnote)
+                            .balancedFont(size: LedgerType.note)
                             .foregroundStyle(BalancedPalette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -485,20 +485,20 @@ struct ImportHistoryView: View {
 
                 if let lastError = status.lastError, !lastError.isEmpty {
                     Label(lastError, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.expense)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let gmailErrorMessage {
                     Label(gmailErrorMessage, systemImage: "wifi.exclamationmark")
-                        .font(.footnote)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.expense)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gmail-action-error")
                 }
                 if let gmailResultMessage {
                     Label(gmailResultMessage, systemImage: "checkmark.circle.fill")
-                        .font(.footnote)
+                        .balancedFont(size: LedgerType.note)
                         .foregroundStyle(BalancedPalette.income)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gmail-action-result")
@@ -506,26 +506,26 @@ struct ImportHistoryView: View {
 
                 gmailActions(status)
             }
-            .padding(LedgerSpacing.lg)
+            .padding(LedgerSpace.card)
         } else {
-            VStack(alignment: .leading, spacing: LedgerSpacing.md) {
+            VStack(alignment: .leading, spacing: LedgerSpace.medium) {
                 Label("Gmail 自动导入暂不可用", systemImage: "envelope.badge")
-                    .font(.body.weight(.semibold))
+                    .balancedFont(size: LedgerType.body, weight: .semibold)
                     .foregroundStyle(BalancedPalette.ink)
                 Text(gmailErrorMessage ?? String(localized: "请更新服务器后重试，文件导入和已有导入记录不受影响。"))
-                    .font(.footnote)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("重新检查") {
                     Task { await loadGmail(replacingContent: true) }
                 }
-                .font(.body.weight(.semibold))
+                .balancedFont(size: LedgerType.body, weight: .semibold)
                 .foregroundStyle(BalancedPalette.ink)
                 .frame(minHeight: 44)
                 .buttonStyle(PressScaleButtonStyle())
                 .accessibilityIdentifier("gmail-reload")
             }
-            .padding(LedgerSpacing.lg)
+            .padding(LedgerSpace.card)
         }
     }
 
@@ -533,7 +533,7 @@ struct ImportHistoryView: View {
     private func gmailActions(_ status: LedgerGmailStatus) -> some View {
         if !status.configured {
             Text("请先在服务器配置 Google OAuth；App 不会在设备上保存 Gmail 凭据。")
-                .font(.footnote)
+                .balancedFont(size: LedgerType.note)
                 .foregroundStyle(BalancedPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 44, alignment: .leading)
@@ -551,8 +551,8 @@ struct ImportHistoryView: View {
             .accessibilityIdentifier("gmail-connect")
         } else {
             let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: LedgerSpacing.sm))
-                : AnyLayout(HStackLayout(spacing: LedgerSpacing.sm))
+                ? AnyLayout(VStackLayout(spacing: LedgerSpace.small))
+                : AnyLayout(HStackLayout(spacing: LedgerSpace.small))
             layout {
                 gmailSyncButton
                 gmailDisconnectButton
@@ -564,7 +564,7 @@ struct ImportHistoryView: View {
         Button {
             Task { await syncGmail() }
         } label: {
-            HStack(spacing: LedgerSpacing.sm) {
+            HStack(spacing: LedgerSpace.small) {
                 if gmailAction == .sync {
                     ProgressView().controlSize(.small).tint(BalancedPalette.onFill)
                 } else {
@@ -572,11 +572,11 @@ struct ImportHistoryView: View {
                 }
                 Text(gmailAction == .sync ? "正在同步" : "立即同步")
             }
-            .font(.body.weight(.semibold))
+            .balancedFont(size: LedgerType.body, weight: .semibold)
             .foregroundStyle(BalancedPalette.onFill)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(BalancedPalette.fill)
-            .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(gmailAction != nil)
@@ -589,17 +589,17 @@ struct ImportHistoryView: View {
         Button(role: .destructive) {
             disconnectConfirmationPresented = true
         } label: {
-            HStack(spacing: LedgerSpacing.sm) {
+            HStack(spacing: LedgerSpace.small) {
                 if gmailAction == .disconnect {
                     ProgressView().controlSize(.small).tint(BalancedPalette.expense)
                 }
                 Text(gmailAction == .disconnect ? "正在断开" : "断开")
             }
-            .font(.body.weight(.semibold))
+            .balancedFont(size: LedgerType.body, weight: .semibold)
             .foregroundStyle(BalancedPalette.expense)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(BalancedPalette.expense.opacity(0.1))
-            .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(gmailAction != nil)
@@ -608,21 +608,21 @@ struct ImportHistoryView: View {
     }
 
     private func gmailPendingRow(_ item: LedgerGmailPendingImport) -> some View {
-        HStack(alignment: .center, spacing: LedgerSpacing.md) {
+        HStack(alignment: .center, spacing: LedgerSpace.medium) {
             Image(systemName: gmailPendingIcon(item))
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(gmailPendingColor(item))
                 .frame(width: 36, height: 36)
                 .background(gmailPendingColor(item).opacity(0.11))
-                .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.md, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(pendingTitle(item))
-                    .font(.body.weight(.semibold))
+                    .balancedFont(size: LedgerType.body, weight: .semibold)
                     .foregroundStyle(BalancedPalette.ink)
                     .lineLimit(2)
                 Text(gmailPendingDetail(item))
-                    .font(.footnote)
+                    .balancedFont(size: LedgerType.note)
                     .foregroundStyle(item.isRetryable ? BalancedPalette.expense : BalancedPalette.secondary)
                     .lineLimit(3)
             }
@@ -630,7 +630,7 @@ struct ImportHistoryView: View {
 
             gmailPendingActions(item)
         }
-        .padding(LedgerSpacing.lg)
+        .padding(LedgerSpace.card)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gmail-pending-\(item.id)")
     }
@@ -650,7 +650,7 @@ struct ImportHistoryView: View {
                         Text("核对")
                     }
                 }
-                .font(.body.weight(.semibold))
+                .balancedFont(size: LedgerType.body, weight: .semibold)
                 .foregroundStyle(BalancedPalette.ink)
                 .frame(minWidth: 52, minHeight: 44)
             }
@@ -664,7 +664,7 @@ struct ImportHistoryView: View {
                 Button("忽略", role: .destructive) { pendingToDismiss = item }
             } label: {
                 Image(systemName: gmailAction == .pending(item.id) ? "hourglass" : "ellipsis.circle")
-                    .font(.title2)
+                    .font(.system(size: 19))
                     .foregroundStyle(BalancedPalette.ink)
                     .frame(width: 44, height: 44)
             }
@@ -741,7 +741,7 @@ struct ImportHistoryView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 8)
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(BalancedPalette.meta)
+                        LedgerCardChevron()
                     }
                     .padding(.vertical, 6)
                     .contentShape(Rectangle())

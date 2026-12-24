@@ -427,6 +427,29 @@ struct BalancedMark: View {
     }
 }
 
+/// One of a page's list filters (流水, 账户, 对账, 待整理): its name and how many
+/// it holds over a 2pt ink line when selected. Text without a ground, so four
+/// or five with their counts fit a phone; choices elsewhere are `BalancedMark`.
+struct LedgerFilterTab: View {
+    let title: String
+    /// Nil while the counts are unknown: a dash, never a zero.
+    let count: Int?
+    let selected: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title)
+            Text(count.map { "\($0)" } ?? "–").monospacedDigit()
+        }
+        .balancedFont(size: LedgerType.body, weight: selected ? .semibold : .regular)
+        .lineLimit(1).fixedSize()
+        .foregroundStyle(selected ? BalancedPalette.ink : BalancedPalette.meta)
+        .frame(minHeight: 44)
+        .overlay(alignment: .bottom) { if selected { BalancedPalette.ink.frame(height: 2) } }
+        .contentShape(Rectangle())
+    }
+}
+
 /// `.tag` — a status word in a small tinted capsule.
 struct BalancedTag: View {
     enum Kind { case neutral, pending, ok }
