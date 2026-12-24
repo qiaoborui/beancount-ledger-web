@@ -38,6 +38,38 @@ final class LedgerAgentVisualBlocksTests: XCTestCase {
         return fences
     }
 
+    func testUnitsFollowTheDataNotThePage() throws {
+        // Its own unit wins, "" says none, and absent inherits.
+        XCTAssertEqual(LedgerAgentVisual.unit("USD", inherited: "元", label: "余额"), "USD")
+        XCTAssertEqual(LedgerAgentVisual.unit("", inherited: "元", label: "评分"), "")
+        XCTAssertEqual(LedgerAgentVisual.unit(nil, inherited: "元", label: "支出"), "元")
+        // A currency never lands on a count, nor an inherited one on a rate.
+        XCTAssertEqual(LedgerAgentVisual.unit("元", inherited: nil, label: "每月交易笔数（近半年）趋势"), "")
+        XCTAssertEqual(LedgerAgentVisual.unit(nil, inherited: "USD", label: "消费次数"), "")
+        XCTAssertEqual(LedgerAgentVisual.unit(nil, inherited: "元", label: "储蓄率"), "")
+        XCTAssertEqual(LedgerAgentVisual.unit("元", inherited: nil, label: "美元汇率"), "元")
+        XCTAssertEqual(LedgerAgentVisual.unit("次", inherited: "元", label: "消费次数"), "次")
+
+        XCTAssertEqual(LedgerAgentVisual.amount(86, unit: ""), "86")
+        XCTAssertEqual(LedgerAgentVisual.amount(412.6, unit: "USD"), "412.6 USD")
+        XCTAssertEqual(LedgerAgentVisual.amount(32, unit: "%"), "32%")
+        XCTAssertNil(LedgerAgentVisual.unitCaption(["", nil]))
+        XCTAssertNotNil(LedgerAgentVisual.unitCaption(["元"]))
+    }
+
+    func testItemsAndSeriesDecodeTheirOwnUnits() throws {
+        let json = #"{"unit":"元","blocks":[{"type":"chart","kind":"bar","title":"支出概况","labels":["9月"],"series":[{"name":"支出","values":[100]},{"name":"美股","values":[5],"unit":"USD"},{"name":"次数","values":[3],"kind":"line"}]},{"type":"stats","items":[{"label":"评分","value":4,"unit":""},{"label":"笔","value":8,"unit":"笔"}]},{"type":"compare","left":"9月","right":"10月","items":[{"label":"外卖","left":3,"right":4,"unit":"次"}]},{"type":"progress","items":[{"label":"健身","value":3,"target":12,"unit":"次"}]},{"type":"timeline","items":[{"date":"2026-10-05","title":"入金","value":100,"unit":"USD"}]}]}"#
+        let visual = try XCTUnwrap(LedgerAgentVisual(json: json))
+        guard visual.blocks.count == 5, case let .chart(chart) = visual.blocks[0], case let .stats(stats) = visual.blocks[1],
+              case let .compare(compare) = visual.blocks[2], case let .progress(progress) = visual.blocks[3],
+              case let .timeline(timeline) = visual.blocks[4] else { return XCTFail("\(visual.blocks)") }
+        XCTAssertEqual(chart.units(inherited: visual.unit), ["元", "USD", ""])
+        XCTAssertEqual(stats.map(\.unit), ["", "笔"])
+        XCTAssertEqual(compare.items.first?.unit, "次")
+        XCTAssertEqual(progress.items.first?.unit, "次")
+        XCTAssertEqual(timeline.items.first?.unit, "USD")
+    }
+
     func testSankeyDropsLoopsAndColumnsByLongestPath() throws {
         let json = #"{"blocks":[{"type":"sankey","flows":[{"from":"工资","to":"招行","value":100},{"from":"招行","to":"餐饮","value":40},{"from":"工资","to":"餐饮","value":10},{"from":"餐饮","to":"工资","value":5},{"from":"招行","to":"招行","value":1},{"from":"a","to":"b","value":0}]}]}"#
         let visual = try XCTUnwrap(LedgerAgentVisual(json: json))
