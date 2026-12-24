@@ -1511,7 +1511,9 @@ actor LocalLedgerRepository: LedgerRepository {
     func incomeStatement(start: String, end: String, valuationCurrency: String) async throws -> LedgerIncomeStatement {
         try await read("/api/ledger/income-statement", query: range(start, end, valuationCurrency))
     }
-    func investments() async throws -> LedgerInvestmentSummary { try await read("/api/ledger/investments") }
+    func portfolio(valuationCurrency: String, today: String) async throws -> LedgerPortfolio {
+        try await read("/api/ledger/portfolio", query: ["valuationCurrency": valuationCurrency, "today": today])
+    }
     func runBQL(query: String, valuationCurrency: String) async throws -> BQLResult {
         try await read("/api/ledger/bql", method: "POST",
             body: .object(["query": .string(query), "valuationCurrency": .string(valuationCurrency)]))

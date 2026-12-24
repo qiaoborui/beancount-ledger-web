@@ -29,6 +29,8 @@ func localResponseModel(path string) reflect.Type {
 		model = HomeReport{}
 	case "/api/ledger/investments":
 		model = InvestmentSummary{}
+	case "/api/ledger/portfolio":
+		model = Portfolio{}
 	case "/api/ledger/accounts/detail":
 		model = AccountDetailResult{}
 	case "/api/ledger/entries":

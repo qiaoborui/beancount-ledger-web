@@ -19,7 +19,7 @@ private final class CoreOnlyRepository: LedgerRepository {
     func accountDetail(account: String, currency: String, start: String, end: String) async throws -> LedgerAccountDetail { throw unused }
     func dashboard(start: String, end: String, valuationCurrency: String) async throws -> LedgerDashboard { throw unused }
     func incomeStatement(start: String, end: String, valuationCurrency: String) async throws -> LedgerIncomeStatement { throw unused }
-    func investments() async throws -> LedgerInvestmentSummary { throw unused }
+    func portfolio(valuationCurrency: String, today: String) async throws -> LedgerPortfolio { throw unused }
     func runBQL(query: String, valuationCurrency: String) async throws -> BQLResult { throw unused }
     func bqlHistory() async throws -> [BQLHistoryRecord] { throw unused }
     func saveBQLHistory(query: String) async throws -> BQLHistoryRecord { throw unused }
@@ -1681,6 +1681,27 @@ final class LedgerSessionTests: XCTestCase {
         await session.applyRange(.month(year: 2026, month: 8))
         XCTAssertNil(session.cachedAnalysisResource(.incomeExpense))
         _ = try await session.analysisResource(.incomeExpense)
+
+        // 投资 is about today: another period reuses it, another currency of
+        // its own reloads it without touching the ledger's.
+        guard case let .investments(portfolio) = try await session.analysisResource(.investments) else {
+            return XCTFail("Expected the portfolio")
+        }
+        XCTAssertEqual(portfolio.currency, "USD")
+        XCTAssertEqual(portfolio.pricedAt, LedgerDateRange.today(now: session.now))
+        let beforeRange = await api.callCounts().investments
+        await session.applyRange(july)
+        XCTAssertNotNil(session.cachedAnalysisResource(.investments))
+        session.setInvestmentCurrency("JPY")
+        XCTAssertNil(session.cachedAnalysisResource(.investments))
+        guard case let .investments(inYen) = try await session.analysisResource(.investments) else {
+            return XCTFail("Expected the portfolio")
+        }
+        XCTAssertEqual(inYen.currency, "JPY")
+        XCTAssertEqual(session.investmentCurrency, "JPY")
+        XCTAssertEqual(session.ledger?.valuationCurrency, "USD")
+        let afterCurrency = await api.callCounts().investments
+        XCTAssertEqual(afterCurrency, beforeRange + 1)
         session.logout()
         XCTAssertNil(session.cachedAnalysisResource(.incomeExpense))
     }
@@ -3652,16 +3673,14 @@ private actor SessionMockAPI: LedgerAPI {
         )
     }
 
-    func investments(baseURL: URL) async throws -> LedgerInvestmentSummary {
+    func portfolio(baseURL: URL, valuationCurrency: String, today: String) async throws -> LedgerPortfolio {
         investmentsCalls += 1
         try await waitForAnalysisResponse()
-        return LedgerInvestmentSummary(
-            totalMarketValueCny: 25_000,
-            realizedPnlCny: nil,
-            holdings: [],
-            positions: [],
-            updatedAt: nil
-        )
+        return LedgerPortfolio(
+            currency: valuationCurrency, currencies: [valuationCurrency], pricedAt: today, rates: [],
+            totals: LedgerPortfolioTotals(value: 25_000, cost: 20_000, gain: 5_000, priceGain: 5_000, fxGain: 0,
+                                          realized: nil, unvalued: 0, costMissing: 0),
+            holdings: [], closed: [], history: [])
     }
 
     func runBQL(baseURL: URL, query: String, valuationCurrency: String) async throws -> BQLResult {
