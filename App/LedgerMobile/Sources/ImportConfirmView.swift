@@ -55,11 +55,11 @@ struct ImportConfirmView: View {
                 progress
                 head
                 LedgerEntryKindBar(selection: draft.kind, label: String(localized: "交易类型"),
-                                   identifier: "import-confirm-kind", onSelect: select)
+                                   identifier: "import-confirm-kind", onSelect: { select($0) })
                     .padding(.bottom, LedgerSpace.medium)
                 LedgerFlowWell(from: flowSide(.from), to: flowSide(.to), identifier: "import-confirm",
                                onSelectFrom: { side = .from }, onSelectTo: { side = .to },
-                               onSwap: draft.kind == .transfer && draft.missingSide == nil ? swap : nil)
+                               swaps: draft.kind == .transfer && draft.missingSide == nil, onSwap: { swap() })
                 choices
                 if asksForFunding, sharedCount > 0 { shareToggle }
             }

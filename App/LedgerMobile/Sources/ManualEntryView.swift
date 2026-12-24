@@ -111,7 +111,7 @@ struct ManualEntryView: View {
                 .accessibilityIdentifier("transaction-edit-cancel")
             Spacer(minLength: 0)
             LedgerEntryKindBar(selection: draft.kind, label: isNew ? String(localized: "记一笔") : String(localized: "编辑交易"),
-                               onSelect: select)
+                               onSelect: { select($0) })
                 .layoutPriority(1)
             Spacer(minLength: 0)
             Menu {
@@ -218,7 +218,7 @@ struct ManualEntryView: View {
     private var flowWell: some View {
         LedgerFlowWell(from: side(divided: dividedIsFrom), to: side(divided: !dividedIsFrom),
                        onSelectFrom: { choose(divided: dividedIsFrom) }, onSelectTo: { choose(divided: !dividedIsFrom) },
-                       onSwap: draft.kind == .transfer ? swapSides : nil)
+                       swaps: draft.kind == .transfer, onSwap: { swapSides() })
     }
 
     private func side(divided: Bool) -> LedgerFlowWell.Side {

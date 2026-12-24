@@ -769,7 +769,7 @@ struct NativeImportFlowView: View {
                 label: fundingLabel,
                 onEdit: { editingEntry = entry },
                 onExclude: { exclude(entry) },
-                onSkip: advanceConfirming,
+                onSkip: { advanceConfirming() },
                 onConfirm: { confirm($0, sharesAccount: $1, provider: preview.provider) }
             )
             // The page keeps what is chosen; another entry, or this one edited
@@ -803,7 +803,7 @@ struct NativeImportFlowView: View {
                     duplicateCount: preview.skippedDuplicateCount,
                     uncheckedCount: reviewedEntries.count - selectedEntries.count,
                     label: friendlyAccountLabel,
-                    onContinue: startConfirming,
+                    onContinue: { startConfirming() },
                     onOpenFunding: { route = .funding },
                     onOpenList: { warningsExpanded = !preview.warnings.isEmpty; route = .entries }
                 )

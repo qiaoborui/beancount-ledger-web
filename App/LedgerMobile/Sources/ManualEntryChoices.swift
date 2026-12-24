@@ -53,8 +53,9 @@ struct LedgerFlowWell: View {
     var identifier = "manual-entry"
     let onSelectFrom: () -> Void
     let onSelectTo: () -> Void
-    /// Set for a transfer, whose two accounts can change places.
-    var onSwap: (() -> Void)?
+    /// True for a transfer, whose two accounts can change places.
+    let swaps: Bool
+    let onSwap: () -> Void
 
     var body: some View {
         HStack(spacing: 5) {
@@ -65,7 +66,7 @@ struct LedgerFlowWell: View {
         .padding(5)
         .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
         .overlay {
-            if let onSwap {
+            if swaps {
                 Button(action: onSwap) { arrow("arrow.left.arrow.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("对调转出和转入账户")
