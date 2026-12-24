@@ -104,7 +104,7 @@ enum MoneyText {
         return formatter.string(from: value)?.trimmingCharacters(in: .whitespaces) ?? "\(currency) \(value)"
     }
 
-    static func formatCompact(minorUnits: Int, currency: String, showSign: Bool = false) -> String {
+    static func formatCompact(minorUnits: Int, currency: String, showSign: Bool = false, showsCurrency: Bool = true) -> String {
         let currencyCode = currency.isEmpty ? "CNY" : currency
         let value = Double(minorUnits) / 100
         let absoluteValue = abs(value)
@@ -129,14 +129,14 @@ enum MoneyText {
         }
 
         guard let unit else {
-            return format(minorUnits: minorUnits, currency: currencyCode, showSign: showSign)
+            return format(minorUnits: minorUnits, currency: currencyCode, showSign: showSign, showsCurrency: showsCurrency)
         }
 
         let formatter = compactFormatter(maximumFractionDigits: 1)
         let compactValue = absoluteValue / unit.divisor
         let number = formatter.string(from: NSNumber(value: compactValue)) ?? String(format: "%.1f", compactValue)
         let sign = value < 0 ? "-" : showSign ? "+" : ""
-        return "\(sign)\(currencySymbol(for: currencyCode))\(number)\(unit.suffix)"
+        return "\(sign)\(showsCurrency ? currencySymbol(for: currencyCode) : "")\(number)\(unit.suffix)"
     }
 
     static func formatWidget(minorUnits: Int, currency: String) -> String {
@@ -161,12 +161,12 @@ enum MoneyText {
     }
 
     static func currencySymbol(for currency: String) -> String {
+        // USD and JPY read as the formatter writes them for the language
+        // (US$ and JP¥ in Chinese), so JPY is never taken for CNY.
         let commonSymbols = [
             "CNY": "¥",
-            "USD": "$",
             "EUR": "€",
             "GBP": "£",
-            "JPY": "¥",
             "HKD": "HK$",
         ]
         if let symbol = commonSymbols[currency] { return symbol }

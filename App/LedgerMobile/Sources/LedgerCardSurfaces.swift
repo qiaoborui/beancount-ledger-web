@@ -135,6 +135,33 @@ extension LedgerCardRow where Trailing == LedgerCardChevron {
     }
 }
 
+/// A form row: its name, and the control at the end.
+struct LedgerCardField<Control: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let title: String
+    @ViewBuilder var control: Control
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Text(title).fontWeight(.medium).foregroundStyle(BalancedPalette.ink).layoutPriority(1)
+            HStack(spacing: 6) {
+                Spacer(minLength: 0)
+                control
+            }
+        }
+        .balancedFont(size: LedgerType.body)
+        .padding(.horizontal, LedgerSpace.card)
+        .padding(.vertical, 6)
+        .frame(minHeight: 48)
+        .overlay(alignment: .top) {
+            BalancedPalette.rule.frame(height: 0.5).padding(.horizontal, LedgerSpace.card).offset(y: -0.5)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
 /// A button style for rows and tiles: a soft fill while pressed, no rule.
 struct LedgerCardPressStyle: ButtonStyle {
     var cornerRadius: CGFloat = LedgerRound.inset

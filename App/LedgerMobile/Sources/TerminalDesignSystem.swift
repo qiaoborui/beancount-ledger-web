@@ -594,8 +594,7 @@ struct TerminalSectionLabel: View {
     let text: String
     var body: some View {
         Text(text)
-            .balancedFont(size: LedgerType.note, weight: .medium)
-            .tracking(0.375)
+            .balancedFont(size: LedgerType.note)
             .foregroundStyle(BalancedPalette.meta)
     }
 }

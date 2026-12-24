@@ -188,6 +188,9 @@ struct ReconciliationView: View {
         return (total, asserted, pending, error)
     }
 
+    /// The counts are known; until then they show a dash, never a zero.
+    private var countsReady: Bool { !session.isLocal || localRowsCurrent }
+
     private func count(for filter: ReconciliationStatusFilter) -> Int {
         switch filter {
         case .all: allRows.count
@@ -298,55 +301,40 @@ struct ReconciliationView: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
             Spacer()
-            Text("\(count) 个账户").balancedFont(size: LedgerType.body, weight: .text).monospacedDigit().foregroundStyle(color)
+            Text(countsReady ? String(localized: "\(count) 个账户") : "–")
+                .balancedFont(size: LedgerType.body, weight: .text).monospacedDigit()
+                .foregroundStyle(countsReady ? color : BalancedPalette.meta)
         }
         .padding(.vertical, 3)
     }
 
-    /// `.mark` status filter strip.
+    /// The status filters.
     private var statusTabs: some View {
-        HStack(spacing: 20) {
-            ForEach(ReconciliationStatusFilter.allCases) { filter in
-                let title = filter == .all ? filter.title : "\(filter.title) \(count(for: filter))"
-                Button {
-                    LedgerFeedback.selection()
-                    withLedgerAnimation(LedgerMotion.segment) { selectedStatus = filter }
-                } label: {
-                    BalancedMark(title: title, selected: selectedStatus == filter, size: LedgerType.body)
+        // Scrolls when the counts or large text make it wider than the page.
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: LedgerSpace.page) {
+                ForEach(ReconciliationStatusFilter.allCases) { filter in
+                    Button {
+                        LedgerFeedback.selection()
+                        withLedgerAnimation(LedgerMotion.segment) { selectedStatus = filter }
+                    } label: {
+                        LedgerFilterTab(title: filter.title, count: countsReady ? count(for: filter) : nil, selected: selectedStatus == filter)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("reconciliation-filter-\(filter.rawValue)")
+                    .accessibilityAddTraits(selectedStatus == filter ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("reconciliation-filter-\(filter.rawValue)")
-                .accessibilityAddTraits(selectedStatus == filter ? .isSelected : [])
             }
-            Spacer(minLength: 0)
         }
         .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
-    /// `.row--stack`: label + (date/diff · status tag) meta line, amount
-    /// right-aligned. Liability amounts are always `--out`; asset amounts are
-    /// `--out` only when the account has an unresolved discrepancy.
+    /// The account over its standing, as 账户's list reads, and its balance at
+    /// the right: in ink, `expense` only for an unresolved discrepancy.
     private func reconciliationRow(_ row: LedgerReconciliationRow) -> some View {
         let st = status(for: row)
-        let isLiability = row.account.hasPrefix("Liabilities:")
         let state = row.reconciliationState(status: st)
-        let hasError = state == .error
-        let isAsserted = state == .asserted
-        let amountColor: Color = (hasError || isLiability) ? BalancedPalette.expense : BalancedPalette.ink
         let cur = row.currency.isEmpty ? "CNY" : row.currency
-
-        let leadText: String
-        let tagText: String
-        if hasError, let difference = row.assertionDifference(status: st) {
-            leadText = String(localized: "差异 ") + MoneyText.format(minorUnits: difference, currency: cur, showSign: true)
-            tagText = String(localized: "异常")
-        } else if let last = row.lastAssertion {
-            leadText = String(localized: "\(last.date) 断言")
-            tagText = isAsserted ? String(localized: "已核平") : String(localized: "待对账")
-        } else {
-            leadText = String(localized: "尚未断言")
-            tagText = String(localized: "待对账")
-        }
 
         return NavigationLink {
             ReconciliationAccountDetailPage(row: row, accountStatus: st, onReconcileSuccess: handleReconcileSuccess)
@@ -354,14 +342,11 @@ struct ReconciliationView: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(row.label).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                    HStack(spacing: 4) {
-                        Text(leadText).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                        Text("·").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        BalancedTag(text: tagText, kind: tagText == String(localized: "已核平") ? .ok : .pending)
-                    }
+                    AccountStandingLabel(standing: row.standing(status: st), currency: cur, amountsVisible: session.amountsVisible)
                 }
                 Spacer(minLength: 8)
-                BalancedAmount(minorUnits: row.ledgerBalance, currency: cur, size: LedgerType.body, color: amountColor, showsCurrency: true, currencyScale: 0.78)
+                BalancedAmount(minorUnits: row.ledgerBalance, currency: cur, size: LedgerType.body, color: state == .error ? BalancedPalette.expense : BalancedPalette.ink,
+                               showsCurrency: cur != session.ledger?.valuationCurrency)
             }
             .padding(.vertical, 11)
             .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }

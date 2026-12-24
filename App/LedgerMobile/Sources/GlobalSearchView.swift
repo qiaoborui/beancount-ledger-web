@@ -108,7 +108,8 @@ struct GlobalSearchView: View {
         VStack(spacing: 0) {
             searchHeader
             List {
-                if (loading || localSearching) && hasSearch {
+                // Only with nothing to show: above results it would push them down.
+                if (loading || localSearching) && hasSearch && results.isEmpty {
                     LedgerLoadingView(title: String(localized: "正在搜索…")).accessibilityIdentifier("global-search-loading")
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -719,7 +720,7 @@ private struct LocalSearchTagTransactionsView: View {
     }
     var body: some View {
         List {
-            if loading { LedgerLoadingView(title: String(localized: "正在读取标签流水…")) }
+            if loading, window == nil { LedgerLoadingView(title: String(localized: "正在读取标签流水…")) }
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.secondary)
                 Button("重试") { reload += 1 }

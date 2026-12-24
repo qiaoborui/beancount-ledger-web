@@ -864,7 +864,9 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertEqual(MoneyText.formatCompact(minorUnits: 999_999, currency: "CNY"), "¥9,999.99")
         XCTAssertEqual(MoneyText.formatCompact(minorUnits: 1_234_567, currency: "CNY"), "¥1.2w")
         XCTAssertEqual(MoneyText.formatCompact(minorUnits: 12_345_678_900, currency: "CNY"), "¥1.2亿")
-        XCTAssertEqual(MoneyText.formatCompact(minorUnits: 1_234_567, currency: "USD"), "$12.3k")
+        XCTAssertEqual(MoneyText.formatCompact(minorUnits: 1_234_567, currency: "USD"), "US$12.3k")
+        // The same symbol as the full amount.
+        XCTAssertEqual(MoneyText.format(minorUnits: 100, currency: "USD"), MoneyText.currencySymbol(for: "USD") + "1.00")
         XCTAssertEqual(MoneyText.formatCompact(minorUnits: -1_234_567, currency: "CNY"), "-¥1.2w")
         XCTAssertEqual(MoneyText.formatWidget(minorUnits: 555_180, currency: "CNY"), "¥5,552")
         XCTAssertEqual(MoneyText.formatWidget(minorUnits: 1_234_567, currency: "CNY"), "¥1.2w")
@@ -1253,6 +1255,19 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertEqual(row.assertionDifference(status: accountStatus("red", assertion: 90_000)), 5_000)
         XCTAssertNil(row.assertionDifference(status: accountStatus("green", assertion: 95_000, computed: 95_000)))
         XCTAssertNil(row.assertionDifference(status: nil))
+    }
+
+    func testReconciliationRowReadsInTheAccountListsWords() {
+        let row = reconciliationRow(status: "asserted")
+        XCTAssertEqual(row.standing(status: accountStatus("red", assertion: 90_000)), .failed(difference: 5_000, currency: "CNY"))
+        XCTAssertEqual(row.standing(status: accountStatus("yellow")), .unverified(count: nil))
+        XCTAssertEqual(row.standing(status: nil), .balanced(date: nil))
+        XCTAssertEqual(reconciliationRow(status: "pending").standing(status: nil), .neverAsserted)
+    }
+
+    func testCompactMoneyCanLeaveOutTheSymbol() {
+        XCTAssertEqual(MoneyText.formatCompact(minorUnits: 1_250_000, currency: "USD", showsCurrency: false), "12.5k")
+        XCTAssertEqual(MoneyText.formatCompact(minorUnits: 1_250, currency: "CNY", showsCurrency: false), "12.50")
     }
 
     func testAccountStandingReadsTheLatestAssertion() throws {

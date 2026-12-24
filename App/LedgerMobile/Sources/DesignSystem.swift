@@ -577,14 +577,13 @@ struct SectionHeading: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.system(.body, design: .default, weight: .semibold))
-                .tracking(-0.15)
+                .balancedFont(size: LedgerType.body, weight: .semibold)
                 .foregroundStyle(BalancedPalette.ink)
             Spacer()
             if let detail {
                 Text(detail)
-                    .font(.system(.caption2, design: .default, weight: .medium).monospacedDigit())
-                    .foregroundStyle(BalancedPalette.secondary)
+                    .balancedFont(size: LedgerType.note).monospacedDigit()
+                    .foregroundStyle(BalancedPalette.meta)
             }
         }
     }
@@ -602,6 +601,8 @@ struct AmountLabel: View {
     var color: Color = BalancedPalette.ink
     var displayMode: MoneyText.DisplayMode = .adaptive
     var showSign = false
+    /// Off for the ledger's own currency in a list; VoiceOver still names it.
+    var showsCurrency = true
 
     var body: some View {
         amountText
@@ -620,16 +621,16 @@ struct AmountLabel: View {
         if session.amountsVisible {
             switch displayMode {
             case .full:
-                Text(prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showSign: showSign).replacingOccurrences(of: "-", with: "−"))
+                Text(prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showSign: showSign, showsCurrency: showsCurrency).replacingOccurrences(of: "-", with: "−"))
                     .fixedSize(horizontal: true, vertical: false)
             case .compact:
-                Text(prefix + MoneyText.formatCompact(minorUnits: minorUnits, currency: currency, showSign: showSign).replacingOccurrences(of: "-", with: "−"))
+                Text(prefix + MoneyText.formatCompact(minorUnits: minorUnits, currency: currency, showSign: showSign, showsCurrency: showsCurrency).replacingOccurrences(of: "-", with: "−"))
                     .fixedSize(horizontal: true, vertical: false)
             case .adaptive:
                 ViewThatFits(in: .horizontal) {
-                    Text(prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showSign: showSign).replacingOccurrences(of: "-", with: "−"))
+                    Text(prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showSign: showSign, showsCurrency: showsCurrency).replacingOccurrences(of: "-", with: "−"))
                         .fixedSize(horizontal: true, vertical: false)
-                    Text(prefix + MoneyText.formatCompact(minorUnits: minorUnits, currency: currency, showSign: showSign).replacingOccurrences(of: "-", with: "−"))
+                    Text(prefix + MoneyText.formatCompact(minorUnits: minorUnits, currency: currency, showSign: showSign, showsCurrency: showsCurrency).replacingOccurrences(of: "-", with: "−"))
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
                 }
@@ -769,7 +770,7 @@ struct PrimaryButtonLabel: View {
 
     var body: some View {
         Text(title)
-            .font(.body.weight(.semibold))
+            .balancedFont(size: LedgerType.body, weight: .semibold)
             .lineLimit(1)
             .minimumScaleFactor(0.82)
             .padding(.horizontal, 16)
@@ -803,7 +804,7 @@ struct EmptyLedgerState: View {
     let detail: String
 
     var body: some View {
-        ContentUnavailableView(title, systemImage: icon, description: Text(detail))
+        BalancedEmptyState(glyph: icon, title: title, detail: detail)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(BalancedPalette.page)
     }

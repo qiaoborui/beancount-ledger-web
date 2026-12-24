@@ -304,33 +304,18 @@ struct LedgerQuickEntryButton: View {
     }
 }
 
-/// `.seg` — natural-width tabs with a 22px gap, left aligned (not stretched),
-/// horizontally scrollable when they overflow. Selected = ink, 600 weight, a
-/// 2px ink underline on that tab only; unselected tabs stay ink-3.
+/// The kinds as `LedgerFilterTab`s, left aligned, scrolling when they overflow.
 private struct BalancedTransactionFilterBar: View {
     @Binding var kindFilter: TransactionKindFilter
     /// nil while the full-range counts are still being computed.
     let counts: [TransactionKindFilter: Int]?
-
-    private func countText(_ filter: TransactionKindFilter) -> String {
-        counts.map { "\($0[filter, default: 0])" } ?? "…"
-    }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 24) {
                 ForEach(TransactionKindFilter.allCases) { filter in
                     Button { kindFilter = filter } label: {
-                        HStack(spacing: 4) {
-                            Text(filter.title).balancedFont(size: LedgerType.body, weight: kindFilter == filter ? .semibold : .regular)
-                            Text(countText(filter))
-                                .balancedFont(size: LedgerType.body, weight: kindFilter == filter ? .semibold : .regular).monospacedDigit()
-                        }
-                        .foregroundStyle(kindFilter == filter ? BalancedPalette.ink : BalancedPalette.meta)
-                        .frame(minHeight: 44)
-                        .overlay(alignment: .bottom) {
-                            if kindFilter == filter { BalancedPalette.ink.frame(height: 2) }
-                        }
+                        LedgerFilterTab(title: filter.title, count: counts.map { $0[filter, default: 0] }, selected: kindFilter == filter)
                     }.buttonStyle(.plain).accessibilityAddTraits(kindFilter == filter ? .isSelected : [])
                 }
             }
@@ -1074,10 +1059,10 @@ struct TransactionsView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             } else if displayed.isEmpty && (!session.isLocal || !session.localTransactionHasMore) {
-                ContentUnavailableView(
-                    filters.query.isEmpty && activeStructuredFilterCount == 0 ? "所选范围暂无流水" : "没有匹配的交易",
-                    systemImage: "list.bullet.rectangle",
-                    description: Text("调整时间范围或搜索条件。")
+                BalancedEmptyState(
+                    glyph: "list.bullet.rectangle",
+                    title: filters.query.isEmpty && activeStructuredFilterCount == 0 ? String(localized: "所选范围暂无流水") : String(localized: "没有匹配的交易"),
+                    detail: String(localized: "调整时间范围或搜索条件。")
                 )
                 // Sit on the page paper like the loading row above, without the
                 // plain list's white row fill and inset separator.
@@ -1340,10 +1325,10 @@ struct TransactionsView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("transaction-list-loading")
         } else {
-            ContentUnavailableView(
-                filters.query.isEmpty && activeStructuredFilterCount == 0 ? "所选范围暂无流水" : "没有匹配的交易",
-                systemImage: "list.bullet.rectangle",
-                description: Text("调整时间范围或搜索条件。")
+            BalancedEmptyState(
+                glyph: "list.bullet.rectangle",
+                title: filters.query.isEmpty && activeStructuredFilterCount == 0 ? String(localized: "所选范围暂无流水") : String(localized: "没有匹配的交易"),
+                detail: String(localized: "调整时间范围或搜索条件。")
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -2137,12 +2122,10 @@ private struct TransactionFilterSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if !facetsReady {
+                if !facetsReady, let facetsError {
                     Section {
-                        if let facetsError {
-                            StatusBanner(message: facetsError, onDismiss: {})
-                            Button("重新读取筛选项") { onRetryFacets?() }
-                        } else { LedgerLoadingView(title: String(localized: "正在读取完整范围筛选项")) }
+                        StatusBanner(message: facetsError, onDismiss: {})
+                        Button("重新读取筛选项") { onRetryFacets?() }
                     }
                 }
                 Section {
@@ -2173,7 +2156,10 @@ private struct TransactionFilterSheet: View {
                             .autocorrectionDisabled()
                     }
 
-                    if !facetsReady && availableTags.isEmpty && tags.isEmpty {
+                    if !facetsReady, facetsError == nil, availableTags.isEmpty, tags.isEmpty {
+                        // Where the tags appear, so the pickers above stay put.
+                        LedgerLoadingView(title: String(localized: "正在读取完整范围筛选项"))
+                    } else if !facetsReady && availableTags.isEmpty && tags.isEmpty {
                         Text("完整标签列表尚未读取").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                     } else if availableTags.isEmpty, tags.isEmpty {
                         Text("当前范围没有标签")

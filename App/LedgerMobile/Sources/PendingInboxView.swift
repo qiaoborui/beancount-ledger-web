@@ -370,21 +370,23 @@ struct PendingInboxView: View {
         .balancedBand()
     }
 
-    /// `.mark` filter strip with counts, per d09.
+    /// The filters with their counts.
     private var statusTabs: some View {
-        HStack(spacing: 18) {
-            ForEach(FilterTab.allCases) { tab in
-                let count = session.isLocal ? (localWindow?.result.counts[tab.filter] ?? 0) : countFor(tab)
-                Button {
-                    LedgerFeedback.selection()
-                    withLedgerAnimation(LedgerMotion.segment) { selectedTab = tab }
-                } label: {
-                    BalancedMark(title: "\(tab.title) \(count)", selected: selectedTab == tab, size: LedgerType.body)
+        // Scrolls when the counts or large text make it wider than the page.
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: LedgerSpace.page) {
+                ForEach(FilterTab.allCases) { tab in
+                    let count = session.isLocal ? (localWindow?.result.counts[tab.filter] ?? 0) : countFor(tab)
+                    Button {
+                        LedgerFeedback.selection()
+                        withLedgerAnimation(LedgerMotion.segment) { selectedTab = tab }
+                    } label: {
+                        LedgerFilterTab(title: tab.title, count: count, selected: selectedTab == tab)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
             }
-            Spacer(minLength: 0)
         }
         .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
     }

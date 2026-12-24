@@ -67,7 +67,7 @@ struct TerminalReportGrid<Content: View>: View {
 @MainActor
 private func balancedSechead(_ title: String, aside: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 14) {
-        Text(title).balancedFont(size: LedgerType.body, weight: .medium).tracking(-0.12).foregroundStyle(BalancedPalette.ink)
+        Text(title).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
         Spacer(minLength: 0)
         Text(aside).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
     }.padding(EdgeInsets(top: 26, leading: 20, bottom: 10, trailing: 20))

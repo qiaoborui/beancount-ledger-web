@@ -803,6 +803,15 @@ struct LedgerReconciliationRow: Codable, Equatable, Identifiable, Sendable {
         return isAsserted ? .asserted : .pending
     }
 
+    /// How far the row's balance can be trusted, in 账户's words.
+    func standing(status: LedgerAccountStatus?) -> LedgerAssertionStanding {
+        switch reconciliationState(status: status) {
+        case .error: .failed(difference: assertionDifference(status: status), currency: status?.assertionCurrency ?? currency)
+        case .asserted: .balanced(date: status?.assertionDate ?? lastAssertion?.date)
+        case .pending: status?.standing ?? (lastAssertion == nil ? .neverAsserted : .unverified(count: nil))
+        }
+    }
+
     /// Book minus asserted amount for a failed assertion, against the balance
     /// the assertion was checked with (before its day), not the all-time one.
     func assertionDifference(status: LedgerAccountStatus?) -> Int? {

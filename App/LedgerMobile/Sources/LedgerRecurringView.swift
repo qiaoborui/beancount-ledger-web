@@ -301,7 +301,7 @@ private struct LedgerRecurringRecordSheet: View {
                     }
                     LedgerCardLabel(text: String(localized: "\(LedgerRecurringText.day(period)) 这一期"))
                     LedgerCard {
-                        LedgerRecurringField(title: String(localized: "金额")) {
+                        LedgerCardField(title: String(localized: "金额")) {
                             TextField("0.00", text: $amount)
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
@@ -310,7 +310,7 @@ private struct LedgerRecurringRecordSheet: View {
                                 .accessibilityIdentifier("recurring-record-amount")
                             Text(rule.currency).foregroundStyle(BalancedPalette.meta)
                         }
-                        LedgerRecurringField(title: String(localized: "入账日期")) {
+                        LedgerCardField(title: String(localized: "入账日期")) {
                             DatePicker("入账日期", selection: $date, displayedComponents: .date).labelsHidden().recurringControlSize()
                                 .accessibilityIdentifier("recurring-record-date")
                         }
@@ -520,13 +520,13 @@ private struct LedgerRecurringEditor: View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerCardLabel(text: String(localized: "账单"))
             LedgerCard {
-                LedgerRecurringField(title: String(localized: "名称")) {
+                LedgerCardField(title: String(localized: "名称")) {
                     TextField("例如：房租", text: $name)
                         .multilineTextAlignment(.trailing)
                         .focused($editing)
                         .accessibilityIdentifier("recurring-name")
                 }
-                LedgerRecurringField(title: String(localized: "金额")) {
+                LedgerCardField(title: String(localized: "金额")) {
                     TextField("0.00", text: $amount)
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
@@ -534,7 +534,7 @@ private struct LedgerRecurringEditor: View {
                         .focused($editing)
                         .accessibilityIdentifier("recurring-amount")
                 }
-                LedgerRecurringField(title: String(localized: "币种")) {
+                LedgerCardField(title: String(localized: "币种")) {
                     TextField("CNY", text: $currency)
                         .multilineTextAlignment(.trailing)
                         .textInputAutocapitalization(.characters)
@@ -544,7 +544,7 @@ private struct LedgerRecurringEditor: View {
                 }
                 accountRow(kind.fromTitle, selection: $from, allows: kind.allowsFrom, identifier: "recurring-from")
                 accountRow(kind.toTitle, selection: $to, allows: kind.allowsTo, identifier: "recurring-to")
-                LedgerRecurringField(title: String(localized: "交易对方")) {
+                LedgerCardField(title: String(localized: "交易对方")) {
                     TextField("可不填", text: $payee)
                         .multilineTextAlignment(.trailing)
                         .focused($editing)
@@ -561,25 +561,25 @@ private struct LedgerRecurringEditor: View {
                 LedgerCardSegments(options: LedgerRecurringUnit.allCases, selection: $unit, title: \.title,
                                    identifier: { "recurring-unit-\($0.rawValue)" })
                     .padding(12)
-                LedgerRecurringField(title: LedgerRecurringText.frequency(unit, interval: interval)) {
+                LedgerCardField(title: LedgerRecurringText.frequency(unit, interval: interval)) {
                     Stepper("间隔", value: $interval, in: 1...999).labelsHidden()
                         .accessibilityIdentifier("recurring-interval")
                 }
-                LedgerRecurringField(title: rule == nil ? String(localized: "首次日期") : String(localized: "下次日期")) {
+                LedgerCardField(title: rule == nil ? String(localized: "首次日期") : String(localized: "下次日期")) {
                     DatePicker("日期", selection: $date, displayedComponents: .date).labelsHidden().recurringControlSize()
                         .accessibilityIdentifier("recurring-date")
                 }
-                LedgerRecurringField(title: String(localized: "设置结束日期")) {
+                LedgerCardField(title: String(localized: "设置结束日期")) {
                     Toggle("设置结束日期", isOn: $ends).labelsHidden().accessibilityIdentifier("recurring-ends")
                 }
                 if ends {
-                    LedgerRecurringField(title: String(localized: "结束日期")) {
+                    LedgerCardField(title: String(localized: "结束日期")) {
                         DatePicker("结束日期", selection: $until, displayedComponents: .date).labelsHidden().recurringControlSize()
                             .accessibilityIdentifier("recurring-until")
                     }
                 }
                 if rule != nil {
-                    LedgerRecurringField(title: String(localized: "暂停")) {
+                    LedgerCardField(title: String(localized: "暂停")) {
                         Toggle("暂停", isOn: $paused).labelsHidden().accessibilityIdentifier("recurring-paused")
                     }
                 }
@@ -605,7 +605,7 @@ private struct LedgerRecurringEditor: View {
                 .map { LedgerAccountChoice(account: $0.account, label: $0.displayLabel, group: $0.group, active: $0.active) },
                 selection: selection)
         } label: {
-            LedgerRecurringField(title: title) {
+            LedgerCardField(title: title) {
                 Text(accounts.first { $0.account == selection.wrappedValue }?.displayLabel
                      ?? (selection.wrappedValue.isEmpty ? String(localized: "请选择") : selection.wrappedValue))
                     .foregroundStyle(selection.wrappedValue.isEmpty ? BalancedPalette.meta : BalancedPalette.ink)
@@ -662,33 +662,6 @@ private struct LedgerRecurringEditor: View {
         } catch {
             errorMessage = error.localizedDescription
         }
-    }
-}
-
-/// A form row: its name, and the control at the end.
-struct LedgerRecurringField<Control: View>: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let title: String
-    @ViewBuilder var control: Control
-
-    var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
-        layout {
-            Text(title).fontWeight(.medium).foregroundStyle(BalancedPalette.ink).layoutPriority(1)
-            HStack(spacing: 6) {
-                Spacer(minLength: 0)
-                control
-            }
-        }
-        .balancedFont(size: LedgerType.body)
-        .padding(.horizontal, LedgerSpace.card)
-        .padding(.vertical, 6)
-        .frame(minHeight: 48)
-        .overlay(alignment: .top) {
-            BalancedPalette.rule.frame(height: 0.5).padding(.horizontal, LedgerSpace.card).offset(y: -0.5)
-        }
-        .contentShape(Rectangle())
     }
 }
 
