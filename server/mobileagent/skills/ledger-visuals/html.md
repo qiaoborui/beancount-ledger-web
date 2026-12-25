@@ -25,7 +25,7 @@
 
 ## window.ledger
 
-- `await ledger.query(bql)`：只读运行一条 SELECT、BALANCES 或 JOURNAL 查询，返回 {columns:[{name,type}], rows:[[...]], truncated}。money 类型的列已经是元单位。一次打开最多 60 条查询，每条最多 5000 行。查询失败会抛出错误，要 try/catch 并在页面上显示一句说明。
+- `await ledger.query(bql)`：只读运行一条 SELECT、BALANCES 或 JOURNAL 查询，返回 {columns:[{name,type}], rows:[[...]], truncated}。money 类型的列已经是主单位（不是分）：value 列的币种是 `ledger.currency`，amount 列是原币，显示时写对应的单位。一次打开最多 60 条查询，每条最多 5000 行。查询失败会抛出错误，要 try/catch 并在页面上显示一句说明。
 - `await ledger.rows(bql)`：同上，但每行是 {列名: 值} 的对象，更好用。
 - `ledger.open("ledger://...")`：打开账本页面，只能在用户点按的处理函数里调用；页面里的 <a href="ledger://..."> 链接点了会自动打开。
 - `ledger.ask("问题")`：把一个追问发给助手，同样只能在点按时调用，适合「问助手怎么调整」这类按钮。
