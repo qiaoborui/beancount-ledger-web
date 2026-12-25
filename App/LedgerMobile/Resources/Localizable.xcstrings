@@ -2653,32 +2653,6 @@
         }
       }
     },
-    "%@ · 已勾选 %lld / %lld 笔" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld / %lld selected"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · 已勾选 %2$lld / %3$lld 笔"
-          }
-        }
-      }
-    },
-    "%@ · 归档记录保留" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · archive kept"
-          }
-        }
-      }
-    },
     "%@ · 无支出" : {
       "localizations" : {
         "en" : {
@@ -2745,16 +2719,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · comparison basis"
-          }
-        }
-      }
-    },
-    "%@ · 距今 %lld 天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld days ago"
           }
         }
       }
@@ -3746,16 +3710,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "%lld 个渠道建议更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld channels should be updated"
           }
         }
       }
@@ -7517,16 +7471,6 @@
         }
       }
     },
-    "从其他 App 分享" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share from another app"
-          }
-        }
-      }
-    },
     "从其他 App 分享的账单，核对后导入。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8718,16 +8662,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keep Draft"
-          }
-        }
-      }
-    },
-    "保留草稿后，可以从导入页的「待处理」继续核对。原始账单文件保留。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After keeping the draft, continue reviewing from Pending on the Import page. The original statement file is kept."
           }
         }
       }
@@ -15279,16 +15213,6 @@
         }
       }
     },
-    "完成首次导入后会显示覆盖日期" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coverage dates appear after your first import"
-          }
-        }
-      }
-    },
     "完整事件 Markdown" : {
       "localizations" : {
         "en" : {
@@ -16102,16 +16026,6 @@
         }
       }
     },
-    "尚未生成预览" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No preview yet"
-          }
-        }
-      }
-    },
     "尾号" : {
       "localizations" : {
         "en" : {
@@ -16858,16 +16772,6 @@
         }
       }
     },
-    "已归档渠道都在建议周期内" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All archived channels are up to date"
-          }
-        }
-      }
-    },
     "已归档至账本" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -16985,16 +16889,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings changed: %@"
-          }
-        }
-      }
-    },
-    "已更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to date"
           }
         }
       }
@@ -17998,16 +17892,6 @@
         }
       }
     },
-    "建议更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update suggested"
-          }
-        }
-      }
-    },
     "建设银行信用卡" : {
       "localizations" : {
         "en" : {
@@ -18184,26 +18068,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Archive location"
-          }
-        }
-      }
-    },
-    "归档记录 · %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archive · %lld"
-          }
-        }
-      }
-    },
-    "归档记录保留" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archive kept"
           }
         }
       }
@@ -19801,16 +19665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scanned %1$lld statements and %2$lld bank rows; %3$lld card entries still lack a post date."
-          }
-        }
-      }
-    },
-    "批量…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Batch…"
           }
         }
       }
@@ -21614,16 +21468,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Collapse"
-          }
-        }
-      }
-    },
-    "收起归档记录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hide archive"
           }
         }
       }
@@ -23550,16 +23394,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No change in period"
-          }
-        }
-      }
-    },
-    "暂无记录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No records"
           }
         }
       }
@@ -25640,16 +25474,6 @@
         }
       }
     },
-    "查看全部 %lld 条归档" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show all %lld archived"
-          }
-        }
-      }
-    },
     "查看全部事件与项目" : {
       "localizations" : {
         "en" : {
@@ -26332,16 +26156,6 @@
         }
       }
     },
-    "检查于 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checked %@"
-          }
-        }
-      }
-    },
     "检查文件或手动指定渠道后重试。" : {
       "localizations" : {
         "en" : {
@@ -26779,16 +26593,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refreshing Gmail status"
-          }
-        }
-      }
-    },
-    "正在刷新导入记录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refreshing import history"
           }
         }
       }
@@ -28997,16 +28801,6 @@
         }
       }
     },
-    "渠道 · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Channel · %@"
-          }
-        }
-      }
-    },
     "渠道已移除" : {
       "localizations" : {
         "en" : {
@@ -31143,32 +30937,12 @@
         }
       }
     },
-    "继续导入 · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue import · %@"
-          }
-        }
-      }
-    },
     "继续核对" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keep Reviewing"
-          }
-        }
-      }
-    },
-    "继续核对 · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue review · %@"
           }
         }
       }
@@ -36337,16 +36111,6 @@
         }
       }
     },
-    "还没有导入记录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No import history yet"
-          }
-        }
-      }
-    },
     "还没有导入过账单" : {
       "localizations" : {
         "en" : {
@@ -38666,16 +38430,6 @@
         }
       }
     },
-    "需要更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Needs update"
-          }
-        }
-      }
-    },
     "需要服务器配置" : {
       "localizations" : {
         "en" : {
@@ -39385,6 +39139,366 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Optional, made from the name"
+          }
+        }
+      }
+    },
+    "%@至%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "%@，付款方式「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, paid with “%2$@”"
+          }
+        }
+      }
+    },
+    "%@，支出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, spending"
+          }
+        }
+      }
+    },
+    "%lld 个写入时新建" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld created on import"
+          }
+        }
+      }
+    },
+    "%lld 份账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld bills"
+          }
+        }
+      }
+    },
+    "%lld 笔已就绪" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ready"
+          }
+        }
+      }
+    },
+    "%lld 笔已有交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld existing transactions"
+          }
+        }
+      }
+    },
+    "%lld 笔待确认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld to confirm"
+          }
+        }
+      }
+    },
+    "%lld 笔没有勾选，不会写入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld unchecked will not be written."
+          }
+        }
+      }
+    },
+    "%lld 笔，不算支出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld, not spending"
+          }
+        }
+      }
+    },
+    "下一笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        }
+      }
+    },
+    "不写入交易时，只归档原始账单。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With nothing to write, only the original bill is archived."
+          }
+        }
+      }
+    },
+    "不导入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave out"
+          }
+        }
+      }
+    },
+    "从其他 App 分享，还没核对" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared from another app, not reviewed"
+          }
+        }
+      }
+    },
+    "保留草稿后，可以从导入页继续核对。原始账单文件保留。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the draft to continue the review from the import page. The original bill file is kept."
+          }
+        }
+      }
+    },
+    "全部交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All transactions"
+          }
+        }
+      }
+    },
+    "写入 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write %lld"
+          }
+        }
+      }
+    },
+    "写入时新建" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created on import"
+          }
+        }
+      }
+    },
+    "另外 %lld 笔同样付款的也用这个账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also use this account for %lld more paid the same way"
+          }
+        }
+      }
+    },
+    "另有 %lld 笔账本里已有，不会重复导入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld already in the ledger will not be imported again."
+          }
+        }
+      }
+    },
+    "只归档账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive only"
+          }
+        }
+      }
+    },
+    "可以写入了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready to write"
+          }
+        }
+      }
+    },
+    "归档" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
+          }
+        }
+      }
+    },
+    "批量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch"
+          }
+        }
+      }
+    },
+    "日期未知" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown date"
+          }
+        }
+      }
+    },
+    "查看怎么导出账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows how to export a bill"
+          }
+        }
+      }
+    },
+    "查看这个渠道的归档账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows this channel’s archived bills"
+          }
+        }
+      }
+    },
+    "核对保存结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the save"
+          }
+        }
+      }
+    },
+    "核对提示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes to check"
+          }
+        }
+      }
+    },
+    "现在写入会留在「待整理」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Written now, they stay under To sort"
+          }
+        }
+      }
+    },
+    "编辑日期、标题和标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edits the date, title and tags"
+          }
+        }
+      }
+    },
+    "账单写明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the bill"
+          }
+        }
+      }
+    },
+    "超过 %lld 天标红" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Red after %lld days"
+          }
+        }
+      }
+    },
+    "距上次账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since the last bill"
+          }
+        }
+      }
+    },
+    "还有 %lld 笔待确认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld still to confirm"
+          }
+        }
+      }
+    },
+    "还没解析" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not read yet"
           }
         }
       }

@@ -338,15 +338,15 @@ test('import history shows provider freshness and archived files', async ({ app,
   await expect(screen.getByTestId('gmail-sync')).toHaveCount(0);
   await expect(screen.getByTestId('gmail-connect')).toHaveCount(0);
   await expect(screen.getByTestId('import-channel-coverage').first()).toBeAttached({ timeout: 3_000 });
-  // Channels are listed outright; nothing to expand.
+  // One tile per channel with a bill.
   for (const provider of ['alipay', 'wechat', 'cmb']) {
     const row = screen.getByTestId(`import-provider-${provider}`).first();
     await swipeUntilVisible(screen, row, 'up', 5);
     await expect(row).toBeAttached();
   }
-  const showAll = screen.getByTestId('import-documents-toggle');
-  await swipeUntilVisible(screen, showAll, 'up', 5);
-  if (await showAll.isVisible()) await showAll.tap();
+  const openArchive = screen.getByTestId('import-open-archive');
+  await swipeUntilVisible(screen, openArchive, 'up', 5);
+  await openArchive.tap();
   for (const name of [/ccb-credit-2026-08\.eml/, /alipay-2026-08\.csv/]) {
     const file = screen.getByText(name).first();
     await swipeUntilVisible(screen, file, 'up', 5);

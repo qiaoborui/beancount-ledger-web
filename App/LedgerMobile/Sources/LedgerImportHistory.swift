@@ -7,16 +7,6 @@ enum LedgerImportFreshness: Int, Equatable, Sendable {
     case missing
     /// Archived bills of a channel the registry no longer offers.
     case removed
-
-    var title: String {
-        switch self {
-        case .overdue: String(localized: "需要更新")
-        case .attention: String(localized: "建议更新")
-        case .current: String(localized: "已更新")
-        case .missing: String(localized: "暂无记录")
-        case .removed: String(localized: "渠道已移除")
-        }
-    }
 }
 
 struct LedgerImportChannelStatus: Identifiable, Equatable, Sendable {

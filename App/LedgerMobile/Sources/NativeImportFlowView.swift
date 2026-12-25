@@ -29,6 +29,13 @@ struct NativeImportFlowView: View {
     @State private var rememberFundingMappings = true
     @State private var fundingPickerMethod: String?
     @State private var fundingPick = ""
+    /// The pass of 逐笔确认 on screen; nil shows the page before writing.
+    @State private var confirmQueue: ImportConfirmQueue?
+    /// The last pass, which 返回 on the page before writing goes back to.
+    @State private var finishedQueue: ImportConfirmQueue?
+    /// The page opened over the review: every entry, or the payment accounts.
+    @State private var route: ImportReviewRoute?
+    @State private var ranking = ManualEntryHistory()
     @State private var batchSheetPresented = false
     @State private var parseOptionsPresented = false
     @State private var parseOptionsApplied = false
@@ -58,11 +65,16 @@ struct NativeImportFlowView: View {
 
     /// Which page of the flow is on screen. Derived from the existing state so
     /// it cannot drift from it; only used to animate between pages.
-    private enum ImportStage: Hashable { case preparation, parsing, review, completion }
+    private enum ImportStage: Hashable { case preparation, parsing, confirm(Int), review, completion }
+
+    private enum ImportReviewRoute: String, Identifiable, Hashable {
+        case entries, funding
+        var id: String { rawValue }
+    }
 
     private var stage: ImportStage {
         if commitResult != nil { return .completion }
-        if preview != nil { return .review }
+        if preview != nil { return confirmQueue.map { .confirm($0.index) } ?? .review }
         return showsParsing ? .parsing : .preparation
     }
 
@@ -89,6 +101,8 @@ struct NativeImportFlowView: View {
         _preview = State(initialValue: preview)
         _reviewedEntries = State(initialValue: preview.entries)
         _includedEntryIDs = State(initialValue: preview.defaultIncludedEntryIDs)
+        _confirmQueue = State(initialValue: ImportConfirmQueue(pending: ImportReviewQueue(
+            entries: preview.entries, included: preview.defaultIncludedEntryIDs).pendingIDs))
     }
 
     private var selectedEntries: [LedgerImportEntry] {
@@ -97,7 +111,11 @@ struct NativeImportFlowView: View {
 
     private var currentTitle: String {
         if commitResult != nil { return String(localized: "导入完成") }
-        if preview != nil { return String(localized: "核对交易") }
+        if preview != nil {
+            if let confirmQueue { return "\(confirmQueue.index + 1) / \(confirmQueue.ids.count)" }
+            if commitOutcomeNeedsReconciliation { return String(localized: "核对保存结果") }
+            return reviewQueue.pendingIDs.isEmpty ? String(localized: "可以写入了") : String(localized: "写入账本")
+        }
         return String(localized: "导入账单")
     }
 
@@ -128,7 +146,7 @@ struct NativeImportFlowView: View {
             return String(localized: "按新的解析选项重新生成预览，本次核对修改会清除。")
         }
         return canKeepDraft
-            ? String(localized: "保留草稿后，可以从导入页的「待处理」继续核对。原始账单文件保留。")
+            ? String(localized: "保留草稿后，可以从导入页继续核对。原始账单文件保留。")
             : String(localized: "本次尚未提交的设置和核对修改将被清除，原始账单文件保留。")
     }
 
@@ -160,7 +178,7 @@ struct NativeImportFlowView: View {
                     completionView(commitResult)
                         .transition(LedgerMotion.stageTransition)
                 } else if let preview {
-                    previewView(preview)
+                    reviewView(preview)
                         .transition(LedgerMotion.stageTransition)
                 } else if showsParsing {
                     parsingView
@@ -200,30 +218,35 @@ struct NativeImportFlowView: View {
             .navigationTitle(currentTitle)
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
-
+            .navigationDestination(item: $route) { route in
+                if let preview { reviewPage(route, preview: preview) }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if preview != nil, commitResult == nil {
-                        Button(startsWithPreview ? "关闭" : "返回") { requestExit(.close) }
+                        if confirmQueue == nil, let finishedQueue, !commitOutcomeNeedsReconciliation {
+                            Button("返回", systemImage: "chevron.left") {
+                                withLedgerAnimation(LedgerMotion.stage) { confirmQueue = finishedQueue }
+                            }
+                            .labelStyle(.iconOnly)
                             .disabled(isCommitting)
+                            .accessibilityIdentifier("import-confirm-back")
+                        } else {
+                            Button("关闭", systemImage: "xmark") { requestExit(.close) }
+                                .labelStyle(.iconOnly)
+                                .disabled(isCommitting)
+                                .accessibilityIdentifier("import-close")
+                        }
                     } else if commitResult == nil {
                         Button("取消") { requestExit(.close) }
                     }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if preview != nil, commitResult == nil {
-                        if !startsWithPreview, !file.data.isEmpty {
-                            Button {
-                                optionsBeforeSheet = (providerOverride, alipayFundRounding)
-                                parseOptionsApplied = false
-                                parseOptionsPresented = true
-                            } label: {
-                                Image(systemName: "slider.horizontal.3")
-                            }
+                        Button("全部交易", systemImage: "list.bullet") { route = .entries }
+                            .labelStyle(.iconOnly)
                             .disabled(isCommitting)
-                            .accessibilityLabel("解析选项")
-                            .accessibilityIdentifier("import-parse-options")
-                        }
+                            .accessibilityIdentifier("import-open-list")
                     }
                 }
             }
@@ -291,6 +314,17 @@ struct NativeImportFlowView: View {
             restoreDraftIfAvailable()
             await startPreviewIfNeeded()
         }
+        .task {
+            ranking = ManualEntryHistoryCache.current(session)
+            if !ManualEntryHistoryCache.holds(session), let loaded = await ManualEntryHistoryCache.reload(session) { ranking = loaded }
+        }
+        .onChange(of: commitResult) { _, result in if result != nil { route = nil } }
+        .onChange(of: route) { _, route in
+            // The entry on screen may have been settled or left out in the list.
+            if route == nil, let queue = confirmQueue, finishedQueue == nil, !reviewQueue.pendingIDs.contains(queue.current) {
+                advanceConfirming()
+            }
+        }
         .onChange(of: providerOverride) { _, _ in persistDraft() }
         .onChange(of: alipayFundRounding) { _, _ in persistDraft() }
         .onChange(of: reviewFilter) { _, _ in persistDraft() }
@@ -309,6 +343,7 @@ struct NativeImportFlowView: View {
         reviewedEntries = draft.reviewedEntries
         includedEntryIDs = draft.includedEntryIDs
         excludedPostDateFillIDs = draft.excludedPostDateFillIDs
+        startConfirming()
     }
 
     private func persistDraft() {
@@ -351,6 +386,9 @@ struct NativeImportFlowView: View {
         if action == .close {
             dismiss()
         } else {
+            route = nil
+            confirmQueue = nil
+            finishedQueue = nil
             preview = nil
             reviewedEntries = []
             includedEntryIDs = []
@@ -579,15 +617,20 @@ struct NativeImportFlowView: View {
         Set((session.ledger?.accounts ?? []).filter(\.active).map(\.account))
     }
 
+    private var fundingGroups: [ImportFundingGroup] {
+        ImportFundingMapping.groups(reviewedEntries).filter { $0.entryIDs.contains(where: includedEntryIDs.contains) }
+    }
+
     /// Where each payment method in the bill books to. Wallets and cards the
     /// ledger does not have are created here, with the import, instead of
     /// being opened before any bill needs them.
-    @ViewBuilder
-    private func fundingSection(_ preview: LedgerImportPreview) -> some View {
+    private func fundingPage(_ preview: LedgerImportPreview) -> some View {
         let open = openAccountSet
-        let groups = ImportFundingMapping.groups(reviewedEntries)
-            .filter { $0.entryIDs.contains(where: includedEntryIDs.contains) }
-        if groups.contains(where: { ImportFundingMapping.needsAttention($0, open: open) }) || groups.count > 1 {
+        let groups = fundingGroups
+        return List {
+            if let errorMessage {
+                Section { StatusBanner(message: errorMessage) { self.errorMessage = nil } }
+            }
             Section {
                 ForEach(groups) { group in fundingRow(group, provider: preview.provider, open: open) }
                 if canRememberFunding(preview), groups.contains(where: { !$0.method.isEmpty }) {
@@ -595,11 +638,33 @@ struct NativeImportFlowView: View {
                         .balancedFont(size: LedgerType.body)
                         .accessibilityIdentifier("import-funding-remember")
                 }
-            } header: {
-                TerminalSectionLabel(text: String(localized: "付款账户")).listRowBackground(BalancedPalette.page)
             } footer: {
                 Text("新建的账户在你写入账单时才会开立，放弃导入不会留下空账户。")
                     .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+            }
+        }
+        .ledgerReadingList()
+        .tint(BalancedPalette.fill)
+        .disabled(isCommitting)
+        .accessibilityIdentifier("import-funding")
+        .sheet(isPresented: Binding(get: { fundingPickerMethod != nil }, set: { if !$0 { fundingPickerMethod = nil } })) {
+            fundingPicker
+        }
+    }
+
+    private var fundingPicker: some View {
+        NavigationStack {
+            LedgerAccountPicker(title: String(localized: "选择付款账户"), accounts: bulkFundingChoices, selection: $fundingPick)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("取消") { fundingPickerMethod = nil } }
+                }
+        }
+        .onChange(of: fundingPick) { _, account in
+            guard !account.isEmpty, let method = fundingPickerMethod else { return }
+            fundingPick = ""
+            fundingPickerMethod = nil
+            if let group = ImportFundingMapping.groups(reviewedEntries).first(where: { $0.method == method }) {
+                chooseFunding(account, alias: nil, for: group)
             }
         }
     }
@@ -690,8 +755,161 @@ struct NativeImportFlowView: View {
         return additions
     }
 
-    private func previewView(_ preview: LedgerImportPreview) -> some View {
-        let queue = ImportReviewQueue(entries: reviewedEntries, included: includedEntryIDs)
+    // MARK: 核对
+
+    /// The entries that wait for the person one by one, then what will be
+    /// written. Every entry is one tap away in the list (`entriesPage`).
+    @ViewBuilder
+    private func reviewView(_ preview: LedgerImportPreview) -> some View {
+        if let queue = confirmQueue, let entry = reviewedEntries.first(where: { $0.id == queue.current }) {
+            ImportConfirmView(
+                entry: entry, queue: queue, ranking: ranking,
+                suggestion: newAccountSuggestion(for: entry, provider: preview.provider),
+                sharedCount: ImportFundingMapping.sharingMissingMethod(with: entry, in: selectedEntries).count,
+                label: fundingLabel,
+                onEdit: { editingEntry = entry },
+                onExclude: { exclude(entry) },
+                onSkip: { advanceConfirming() },
+                onConfirm: { confirm($0, sharesAccount: $1, provider: preview.provider) }
+            )
+            // The page keeps what is chosen; another entry, or this one edited
+            // in its form, starts it over.
+            .id([entry.id, entry.categoryAccount, entry.fundingAccount])
+        } else {
+            writeView(preview)
+        }
+    }
+
+    private func writeView(_ preview: LedgerImportPreview) -> some View {
+        let open = openAccountSet
+        let accounts = fundingGroups.map(\.account).filter { !ImportReviewQueue.isMissingAccount($0) }
+            .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        return ScrollView {
+            VStack(spacing: 0) {
+                if let errorMessage {
+                    StatusBanner(message: errorMessage) { self.errorMessage = nil }
+                        .padding(.horizontal, LedgerSpace.page)
+                }
+                ImportWriteSummaryView(
+                    title: [providerLabel(preview.provider), ImportDateText.range(preview.dateStart, preview.dateEnd)]
+                        .compactMap(\.self).joined(separator: "，"),
+                    summary: ImportWriteSummary(selectedEntries),
+                    pendingCount: reviewQueue.pendingIDs.count,
+                    fundingNames: accounts.map(fundingLabel)
+                        + (fundingGroups.contains { ImportReviewQueue.isMissingAccount($0.account) } ? [fundingLabel("")] : []),
+                    newAccountCount: accounts.filter { !open.contains($0) }.count,
+                    postDateFillCount: (preview.postDateFills ?? []).filter { !excludedPostDateFillIDs.contains($0.id) }.count,
+                    warningCount: preview.warnings.count,
+                    duplicateCount: preview.skippedDuplicateCount,
+                    uncheckedCount: reviewedEntries.count - selectedEntries.count,
+                    label: friendlyAccountLabel,
+                    onContinue: { startConfirming() },
+                    onOpenFunding: { route = .funding },
+                    onOpenList: { warningsExpanded = !preview.warnings.isEmpty; route = .entries }
+                )
+            }
+            .ledgerAdaptivePageWidth()
+        }
+        .disabled(isCommitting)
+        .accessibilityIdentifier("native-import-preview")
+        .safeAreaInset(edge: .bottom, spacing: 0) { commitBar(preview, identifier: "import-write") }
+    }
+
+    @ViewBuilder
+    private func reviewPage(_ route: ImportReviewRoute, preview: LedgerImportPreview) -> some View {
+        switch route {
+        case .entries:
+            entriesPage(preview)
+                .navigationTitle("核对交易")
+                .navigationBarTitleDisplayMode(.inline)
+                .terminalNativeChrome()
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { parseOptionsButton }
+                }
+        case .funding:
+            fundingPage(preview)
+                .navigationTitle("付款账户")
+                .navigationBarTitleDisplayMode(.inline)
+                .terminalNativeChrome()
+        }
+    }
+
+    @ViewBuilder
+    private var parseOptionsButton: some View {
+        if !startsWithPreview, !file.data.isEmpty {
+            Button {
+                optionsBeforeSheet = (providerOverride, alipayFundRounding)
+                parseOptionsApplied = false
+                parseOptionsPresented = true
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+            }
+            .disabled(isCommitting)
+            .accessibilityLabel("解析选项")
+            .accessibilityIdentifier("import-parse-options")
+        }
+    }
+
+    private func startConfirming() {
+        finishedQueue = nil
+        withLedgerAnimation(LedgerMotion.stage) { confirmQueue = ImportConfirmQueue(pending: reviewQueue.pendingIDs) }
+    }
+
+    /// The next entry that waits, or the page before writing when none does.
+    private func advanceConfirming() {
+        guard var queue = confirmQueue else { return }
+        let found = queue.advance(pending: reviewQueue.pendingIDs)
+        if !found { finishedQueue = queue }
+        withLedgerAnimation(LedgerMotion.stage) { confirmQueue = found ? queue : nil }
+    }
+
+    private func exclude(_ entry: LedgerImportEntry) {
+        includedEntryIDs.remove(entry.id)
+        persistDraft()
+        advanceConfirming()
+    }
+
+    private func confirm(_ updated: LedgerImportEntry, sharesAccount: Bool, provider: String) {
+        guard let index = reviewedEntries.firstIndex(where: { $0.id == updated.id }) else { return }
+        let entry = reviewedEntries[index]
+        let account = updated.fundingAccount
+        let shared = sharesAccount ? ImportFundingMapping.sharingMissingMethod(with: entry, in: selectedEntries) : []
+        let method = (entry.method ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if ImportReviewQueue.isMissingAccount(entry.fundingAccount) {
+            if let suggestion = newAccountSuggestion(for: entry, provider: provider), suggestion.account == account {
+                fundingAliases[account] = suggestion.alias
+            }
+            // An account chosen for this one entry only says nothing of the method.
+            let others = ImportFundingMapping.sharingMissingMethod(with: entry, in: selectedEntries)
+            if !method.isEmpty, sharesAccount || others.isEmpty { fundingMappings[method] = account }
+        }
+        reviewedEntries[index] = updated
+        // It was left out when 返回 came back to it.
+        includedEntryIDs.insert(updated.id)
+        for index in reviewedEntries.indices where shared.contains(reviewedEntries[index].id) {
+            let other = reviewedEntries[index]
+            if let booked = ImportEntryAccounts.applying(category: other.categoryAccount, funding: account, to: other,
+                                                         allowed: [account]) { reviewedEntries[index] = booked }
+        }
+        persistDraft()
+        LedgerFeedback.light()
+        advanceConfirming()
+    }
+
+    /// The wallet or card a payment method names, when the entry has no
+    /// account and the ledger has none for it.
+    private func newAccountSuggestion(for entry: LedgerImportEntry, provider: String) -> ImportFundingMapping.Suggestion? {
+        guard ImportReviewQueue.isMissingAccount(entry.fundingAccount),
+              let suggestion = ImportFundingMapping.suggestion(forMethod: entry.method ?? "", provider: provider),
+              ImportFundingMapping.existingAccount(for: suggestion, open: openAccountSet) == nil else { return nil }
+        return suggestion
+    }
+
+    /// An account's name, also before the import has created it.
+    private func fundingLabel(_ account: String) -> String { fundingAliases[account] ?? friendlyAccountLabel(account) }
+
+    private func entriesPage(_ preview: LedgerImportPreview) -> some View {
+        let queue = reviewQueue
         let filter = reviewFilter ?? queue.defaultFilter
         return List {
             if let errorMessage {
@@ -701,7 +919,6 @@ struct NativeImportFlowView: View {
             }
             previewSummary(preview)
             postDateFillSection(preview)
-            fundingSection(preview)
             reviewFilterBar(queue, selected: filter)
             entrySection(filter, ids: queue.ids(for: filter))
         }
@@ -709,27 +926,9 @@ struct NativeImportFlowView: View {
         .contentMargins(.top, LedgerLayout.pageTopInset, for: .scrollContent)
         .tint(BalancedPalette.fill)
         .disabled(isCommitting)
-        .accessibilityIdentifier("native-import-preview")
+        .accessibilityIdentifier("import-entries")
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            commitBar(preview)
-        }
-        .sheet(isPresented: Binding(get: { fundingPickerMethod != nil }, set: { if !$0 { fundingPickerMethod = nil } })) {
-            NavigationStack {
-                LedgerAccountPicker(title: String(localized: "选择付款账户"), accounts: bulkFundingChoices, selection: $fundingPick)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("取消") { fundingPickerMethod = nil } }
-                    }
-            }
-            .onChange(of: fundingPick) { _, account in
-                guard !account.isEmpty, let method = fundingPickerMethod else { return }
-                fundingPick = ""
-                fundingPickerMethod = nil
-                if let group = ImportFundingMapping.groups(reviewedEntries).first(where: { $0.method == method }) {
-                    chooseFunding(account, alias: nil, for: group)
-                }
-            }
-        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { commitBar(preview, identifier: "import-commit") }
     }
 
     /// `.settle` filter-result block (b15/b16): 已勾选 N/M, 勾选金额合计, 重复已
@@ -1056,7 +1255,8 @@ struct NativeImportFlowView: View {
     /// `.sheet-actions` on glass: status lines above 批量… and the write action.
     /// The write button stays enabled on an empty selection: 仅归档账单 is a
     /// real, supported action.
-    private func commitBar(_ preview: LedgerImportPreview) -> some View {
+    /// `identifier` tells the two bars apart while one page slides over the other.
+    private func commitBar(_ preview: LedgerImportPreview, identifier: String) -> some View {
         VStack(spacing: 10) {
             if let editedEntryStatus {
                 Text(editedEntryStatus).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
@@ -1076,10 +1276,11 @@ struct NativeImportFlowView: View {
             }
             HStack(spacing: 10) {
                 if !commitOutcomeNeedsReconciliation {
-                    Button("批量…") { batchSheetPresented = true }
+                    Button("批量") { batchSheetPresented = true }
                         .buttonStyle(.balanced(.outline, disabled: isCommitting))
+                        .fixedSize(horizontal: true, vertical: false)
                         .disabled(isCommitting)
-                        .accessibilityIdentifier("import-batch")
+                        .accessibilityIdentifier(identifier == "import-commit" ? "import-batch" : "\(identifier)-batch")
                 }
 
                 Button {
@@ -1091,7 +1292,7 @@ struct NativeImportFlowView: View {
                     }
                 } label: {
                     ZStack {
-                        Text(commitButtonTitle).opacity(isCommitting ? 0 : 1).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(commitButtonLabel).opacity(isCommitting ? 0 : 1).lineLimit(1).minimumScaleFactor(0.8)
                         if isCommitting { ProgressView().tint(BalancedPalette.onFill) }
                     }
                 }
@@ -1100,7 +1301,7 @@ struct NativeImportFlowView: View {
                 .accessibilityLabel(commitButtonTitle)
                 .accessibilityValue(commitButtonAccessibilityValue)
                 .accessibilityHint(commitButtonAccessibilityHint)
-                .accessibilityIdentifier("import-commit")
+                .accessibilityIdentifier(identifier)
             }
         }
         .padding(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
@@ -1356,6 +1557,12 @@ struct NativeImportFlowView: View {
         selectedEntries.isEmpty ? String(localized: "仅归档账单") : String(localized: "写入 \(selectedEntries.count) 条交易")
     }
 
+    /// `commitButtonTitle` as the button prints it, shorter for the usual write.
+    private var commitButtonLabel: String {
+        guard commitButtonTitle == commitActionTitle, !selectedEntries.isEmpty else { return commitButtonTitle }
+        return String(localized: "写入 \(selectedEntries.count) 笔")
+    }
+
     private var commitButtonTitle: String {
         if isCommitting {
             return commitOutcomeNeedsReconciliation ? String(localized: "正在核对保存结果") : String(localized: "正在验证并写入账本")
@@ -1513,7 +1720,8 @@ struct NativeImportFlowView: View {
     /// Previous / next within the filter the editor was opened from, so the
     /// person can work through 待确认 without returning to the list.
     private func editorPosition(for id: String) -> ImportEditorPosition? {
-        guard let position = reviewQueue.position(of: id, in: activeFilter) else { return nil }
+        // Opened from 逐笔确认, the page itself goes from entry to entry.
+        guard route == .entries, let position = reviewQueue.position(of: id, in: activeFilter) else { return nil }
         return ImportEditorPosition(title: activeFilter.title, index: position.index, count: position.count)
     }
 
@@ -1545,6 +1753,7 @@ struct NativeImportFlowView: View {
             preview = updated
             reviewedEntries = updated.entries
             includedEntryIDs = updated.defaultIncludedEntryIDs
+            startConfirming()
             excludedPostDateFillIDs = []
             reviewFilter = nil
             bulkTagInput = ""

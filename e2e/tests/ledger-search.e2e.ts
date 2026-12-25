@@ -188,8 +188,8 @@ test('shared import inbox review cancellation keeps the file', async ({ device, 
   await expect(item).toBeVisible({ timeout: 5_000 });
   await item.tap();
   // The shared file parses straight into review; leaving without edits keeps it.
-  await expect(screen.getByText('核对交易').first()).toBeVisible({ timeout: 8_000 });
-  await backButton(screen).tap();
+  await expect(screen.getByText('可以写入了').first()).toBeVisible({ timeout: 8_000 });
+  await screen.getByTestId('import-close').tap();
   await expect(item).toBeVisible({ timeout: 5_000 });
 });
 
@@ -239,8 +239,8 @@ test('import action surface', async ({ device, screen }) => {
   await expect(overviewTitle(screen)).toBeVisible({ timeout: 15_000 });
   await tapTab(screen, '更多');
   await openMoreRow(screen, 'more-imports');
-  await expect(screen.getByText('核对交易').first()).toBeVisible({ timeout: 8_000 });
-  const commit = screen.getByTestId('import-commit');
+  await expect(screen.getByText('可以写入了').first()).toBeVisible({ timeout: 8_000 });
+  const commit = screen.getByTestId('import-write');
   await expect(commit).toBeVisible({ timeout: 3_000 });
   await expect(commit).toBeEnabled();
   const box = (await commit.boundingBox())!;
