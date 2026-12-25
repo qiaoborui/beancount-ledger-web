@@ -192,7 +192,6 @@ struct LedgerRecurringView: View {
 /// 到期提醒, on the page it is about; the setting is kept with 设置 › 提醒.
 private struct LedgerRecurringReminderCard: View {
     @ObservedObject private var reminders = LedgerLocalReminders.shared
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -211,17 +210,7 @@ private struct LedgerRecurringReminderCard: View {
                         }
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("recurring-reminder-time")
-                        if reminders.permission == .denied {
-                            Button {
-                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                            } label: {
-                                Text("通知已关闭，去系统设置打开").balancedFont(size: LedgerType.note)
-                                    .foregroundStyle(BalancedPalette.expense)
-                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        if reminders.permission == .denied { LedgerReminderDeniedButton() }
                     }
                 }
                 .padding(.horizontal, LedgerSpace.card)

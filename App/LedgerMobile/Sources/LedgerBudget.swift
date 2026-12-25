@@ -127,6 +127,13 @@ enum LedgerBudgetMonth {
     }
 
     static func last(_ month: String) -> String { month + String(format: "-%02d", days(month)) }
+
+    /// The month the overview's card is about: the one the page shows, or
+    /// this one inside a longer range; nil when there is no budget to speak of.
+    static func shown(in range: LedgerDateRange, today: String) -> String? {
+        if range.preset == .month { return of(range.start) <= of(today) ? of(range.start) : nil }
+        return range.start <= today && today <= range.end ? of(today) : nil
+    }
 }
 
 /// A budget that recurring entries fill: rent, subscriptions. It is spent on
@@ -205,13 +212,72 @@ struct LedgerBudgetOverview: Equatable, Sendable {
     /// What can be spent a day until the month ends. What is set aside for
     /// fixed entries is not up for spending.
     var perDay: Int? {
-        guard let daysLeft else { return nil }
-        let reserved = fixed.filter(\.line.valued).reduce(0) { $0 + max(0, $1.line.remaining) }
-        return max(0, remaining - reserved) / daysLeft
+        daysLeft.map { max(0, remaining - reserved) / $0 }
+    }
+
+    /// What fixed entries still need this month.
+    var reserved: Int { fixed.filter(\.line.valued).reduce(0) { $0 + max(0, $1.line.remaining) } }
+
+    /// The budgets that are over, by how much, then the everyday ones by how
+    /// much of each is spent.
+    var ranked: [LedgerBudgetLine] {
+        report.budgets.filter(\.isOver).sorted { ($0.remaining, $0.account) < ($1.remaining, $1.account) }
+            + everyday.filter { $0.valued && !$0.isOver }
+    }
+
+    /// What is over, or spent faster than the days go by.
+    var attention: [LedgerBudgetLine] {
+        ranked.filter { line in line.isOver || progress.map { line.ratio > $0 } ?? false }
     }
 
     static func sum(_ lines: [LedgerBudgetLine]) -> (used: Int, amount: Int) {
         lines.filter(\.valued).reduce((0, 0)) { ($0.0 + $1.used, $0.1 + $1.amount) }
+    }
+}
+
+/// 超支提醒: says so once when spending takes a budget over.
+enum LedgerBudgetAlerts {
+    static let url = URL(string: "ledger://budget")!
+
+    /// What was known at the last look, kept on the device for one ledger.
+    struct State: Codable, Equatable, Sendable {
+        let month: String
+        let used: [String: Int]
+        let over: Set<String>
+    }
+
+    /// The new state, and how many budgets went over since the last look. A
+    /// budget set below what is already spent is the user's own doing and not
+    /// news; one that comes back under and goes over again is.
+    static func look(at overview: LedgerBudgetOverview, last: State?) -> (state: State, fresh: Int) {
+        let budgets = overview.report.budgets.filter(\.valued), month = overview.report.month
+        let state = State(month: month, used: Dictionary(uniqueKeysWithValues: budgets.map { ($0.account, $0.used) }),
+                          over: Set(budgets.filter(\.isOver).map(\.account)))
+        guard let last, last.month == month else { return (state, state.over.count) }
+        let fresh = state.over.subtracting(last.over).filter { account in
+            last.used[account].map { state.used[account, default: 0] > $0 } ?? false
+        }
+        return (state, fresh.count)
+    }
+
+    /// No names or amounts, since a notification shows on a locked phone.
+    static func occurrence(count: Int, now: Date) -> LedgerReminderOccurrence {
+        LedgerReminderOccurrence(kind: .budget, fireDate: now, title: String(localized: "预算超支了"),
+            body: String(localized: "有 \(count) 类支出超出了本月预算。"),
+            categoryIdentifier: LedgerReminderNotification.plainCategory, url: url)
+    }
+}
+
+/// A category by the name it has elsewhere. A first-level category often has
+/// no account of its own.
+enum LedgerBudgetName {
+    static func title(_ path: String, accounts: [LedgerAccount]) -> String {
+        if let account = accounts.first(where: { $0.account == path }) {
+            return LedgerAccountChoice(account: path, label: account.displayLabel, group: account.group, active: account.active).title
+        }
+        let parts = path.split(separator: ":")
+        return parts.count == 2 ? LedgerCategoryList.title(forSection: String(parts[1]), kind: .expense)
+            : parts.last.map(String.init) ?? path
     }
 }
 

@@ -3647,6 +3647,7 @@ extension LedgerPeriodComparison {
 /// nothing to say for the period hides itself rather than draw an empty frame.
 enum OverviewSection: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
     case retention
+    case budget
     case periodStats
     case spendingTrend
     case spendingCategories
@@ -3663,6 +3664,7 @@ enum OverviewSection: String, CaseIterable, Codable, Hashable, Identifiable, Sen
     var title: String {
         switch self {
         case .retention: String(localized: "本期结余")
+        case .budget: String(localized: "预算")
         case .periodStats: String(localized: "本期指标")
         case .spendingTrend: String(localized: "支出趋势")
         case .spendingCategories: String(localized: "支出分类")
@@ -3677,6 +3679,7 @@ enum OverviewSection: String, CaseIterable, Codable, Hashable, Identifiable, Sen
     var detail: String {
         switch self {
         case .retention: String(localized: "净结余、留存率与收支")
+        case .budget: String(localized: "还能花多少，哪几类花得快")
         case .periodStats: String(localized: "日均、笔数、环比与同比")
         case .spendingTrend: String(localized: "近 6 或 12 个月支出")
         case .spendingCategories: String(localized: "本期各分类支出占比")
@@ -3691,6 +3694,7 @@ enum OverviewSection: String, CaseIterable, Codable, Hashable, Identifiable, Sen
     var systemImage: String {
         switch self {
         case .retention: "equal.circle"
+        case .budget: "gauge.with.dots.needle.33percent"
         case .periodStats: "square.grid.2x2"
         case .spendingTrend: "chart.bar"
         case .spendingCategories: "list.bullet.indent"

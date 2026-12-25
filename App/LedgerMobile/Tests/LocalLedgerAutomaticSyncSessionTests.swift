@@ -232,7 +232,7 @@ final class LocalLedgerAutomaticSyncSessionTests: XCTestCase {
         let validated = await fixture.validator.contents
         XCTAssertEqual(validated.last, draft.text)
         let requests = await fixture.engine.requests.filter { $0.path != "/api/ledger/version" }
-        XCTAssertEqual(requests.count, 6)
+        XCTAssertEqual(requests.count, 7)
         let root = try await repository.workspace.withCurrentSnapshot { _, root in root.path }
         XCTAssertEqual(Set(requests.map(\.workspaceRoot)), [root])
         XCTAssertTrue(requests.allSatisfy { $0.method == "GET" && !$0.staging })

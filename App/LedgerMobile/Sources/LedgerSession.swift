@@ -3986,6 +3986,8 @@ final class LedgerSession: ObservableObject {
     @Published var quickEntry: LedgerQuickEntryRequest?
     /// 周期记账 as a sheet over the current tab, from a reminder or the overview.
     @Published var recurringPresented = false
+    /// 预算 as a sheet over the current tab, from its widget, a reminder or the overview.
+    @Published var budgetRequest: LedgerBudgetRequest?
     func takePendingAgentQuestion() -> String? {
         defer { pendingAgentQuestion = nil }
         return pendingAgentQuestion?.text
@@ -4050,7 +4052,7 @@ final class LedgerSession: ObservableObject {
         // close, then this runs again.
         if request.route.opensAgent, !agentPresented {
             guard !agentSheetOnScreen,
-                  !recurringPresented, quickEntry == nil,
+                  !recurringPresented, budgetRequest == nil, quickEntry == nil,
                   pendingWidgetExpenseDay == nil else {
                 noteDeferredRoute(request)
                 return
@@ -4097,9 +4099,16 @@ final class LedgerSession: ObservableObject {
         case .recurring:
             // The rules live in the on-device ledger only.
             if isLocal {
+                budgetRequest = nil
                 recurringPresented = true
             } else {
                 errorMessage = String(localized: "周期记账仅支持本机账本")
+            }
+        case .budget:
+            if isLocal {
+                budgetRequest = LedgerBudgetRequest()
+            } else {
+                errorMessage = String(localized: "预算仅支持本机账本")
             }
         case .record:
             // The entry form writes through the local repository only.
@@ -4168,7 +4177,7 @@ final class LedgerSession: ObservableObject {
         }
         revealsBackgroundAgent = false
         agentPresented = false
-        // 周期记账 is a sheet over the current tab, so the tab stays.
+        // 周期记账 and 预算 are sheets over the current tab, so the tab stays.
         if let route, route.opensOverCurrentTab {
             pendingWidgetExpenseDay = nil
             pendingExternalRoute = LedgerExternalRouteRequest(route: route)
@@ -4240,6 +4249,7 @@ final class LedgerSession: ObservableObject {
         case .search: return "search"
         case .agent: return "agent"
         case .recurring: return "recurring"
+        case .budget: return "budget"
         case .record: return "record"
         }
     }
@@ -4247,7 +4257,7 @@ final class LedgerSession: ObservableObject {
     private func noteDeferredRoute(_ request: LedgerExternalRouteRequest) {
         guard deferredRouteNote != request.id else { return }
         deferredRouteNote = request.id
-        LedgerCrashLog.shared.record("route deferred \(crashRouteLabel(request.route)) active=\(applicationActive) agent=\(agentPresented) sheet=\(agentSheetOnScreen) other=\(recurringPresented || quickEntry != nil || pendingWidgetExpenseDay != nil)")
+        LedgerCrashLog.shared.record("route deferred \(crashRouteLabel(request.route)) active=\(applicationActive) agent=\(agentPresented) sheet=\(agentSheetOnScreen) other=\(recurringPresented || budgetRequest != nil || quickEntry != nil || pendingWidgetExpenseDay != nil)")
     }
 
     func navigateToTransactions(
@@ -4930,7 +4940,12 @@ final class LedgerSession: ObservableObject {
             valuationCurrency: valuationCurrency
         )
         async let importDocumentsRequest: [LedgerImportDocument]? = try? await repository.importDocuments()
+        let localRepository = repository as? LocalLedgerRepository
+        async let budgetRequest: LedgerBudgetOverview? = try? await localRepository?.budgetOverview(
+            month: LedgerBudgetMonth.of(today), today: today, currency: valuationCurrency
+        )
         let (report, importDocuments, week, year, history) = await (reportRequest, importDocumentsRequest, weekRequest, yearRequest, historyRequest)
+        let budget = await budgetRequest
         // A flushed publish outlives a lock that lands while it runs, but never
         // a logout or a switch to another ledger.
         func stillCurrent() -> Bool {
@@ -4980,6 +4995,7 @@ final class LedgerSession: ObservableObject {
         } else if let previous = widgetSnapshotStore.load()?.insights, previous.history.currency == report.currency {
             snapshot.insights = previous
         }
+        snapshot.budget = budget.map { LedgerWidgetSnapshotBuilder.budget($0, accounts: ledger.accounts) }
         guard (try? widgetSnapshotStore.saveIfNewer(
             snapshot,
             attemptedAt: widgetRefreshAttemptAt

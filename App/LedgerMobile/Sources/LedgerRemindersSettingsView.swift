@@ -257,6 +257,23 @@ struct LedgerRemindersSettingsView: View {
     }
 }
 
+/// Under a reminder's switch on another page while notifications are off.
+struct LedgerReminderDeniedButton: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button {
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+        } label: {
+            Text("通知已关闭，去系统设置打开").balancedFont(size: LedgerType.note)
+                .foregroundStyle(BalancedPalette.expense)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 extension LedgerReminderSettings {
     /// The 设置 row's value: the time when on, else 未开启.
     var bookkeepingSummary: String {

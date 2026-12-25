@@ -337,6 +337,7 @@ targets:
       - path: Sources/LedgerMascotShapes.swift
       - path: WidgetExtension/AccountBalanceWidget.swift
       - path: WidgetExtension/ExpenseOverviewWidget.swift
+      - path: WidgetExtension/BudgetWidget.swift
       - path: WidgetExtension/ExpenseCalendarWidget.swift
       - path: WidgetExtension/ExpenseHistoryWidgets.swift
       - path: WidgetExtension/ExpenseLockScreenWidget.swift
