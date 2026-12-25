@@ -43,6 +43,7 @@ var scriptableTools = map[string]bool{
 	"list_files": true, "grep_files": true, "read_file": true, "draft_changes": true, "bean_check": true,
 	"edit_file": true, "write_file": true, "copy_file": true, "move_file": true,
 	"list_attachments": true, "read_attachment": true,
+	"get_budget": true, "get_recurring": true, "get_prices": true, "set_price": true,
 	"list_saved_conversations": true, "read_saved_conversation": true,
 }
 

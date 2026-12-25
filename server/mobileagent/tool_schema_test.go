@@ -54,6 +54,7 @@ func everyToolSchema(t *testing.T) map[string]ai.ToolSchema {
 
 	add([]agent.AgentTool{&askTool{}})
 	add((&appSettingsSession{}).tools())
+	add(planning{files: scratch, now: time.Now}.tools())
 
 	for _, spec := range app.LocalAgentToolSpecs() {
 		add([]agent.AgentTool{ledgerTool{spec: spec}})

@@ -18,7 +18,8 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
       "reminders": {
         "bookkeeping": {"enabled": true, "time": "21:30", "repeat": "daily", "days": [1, 2, 3, 4, 5, 6, 7],
           "skipsRecordedDays": true},
-        "imports": {"enabled": false, "cadence": "weekly", "weekday": 1, "day": 1, "time": "20:00"}
+        "imports": {"enabled": false, "cadence": "weekly", "weekday": 1, "day": 1, "time": "20:00"},
+        "recurring": {"enabled": false, "time": "09:00"}
       }
     }
     """
@@ -145,6 +146,7 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
         target.reminders.imports.enabled = true
         target.reminders.imports.cadence = "monthly"
         target.reminders.imports.day = 15
+        target.reminders.recurring = .init(enabled: true, time: "08:30")
         let sections = LedgerAgentAppSettingsSection.allCases
         let result = await store.host.apply(target, sections)
         XCTAssertEqual(result.failures, [])
@@ -163,6 +165,7 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
         XCTAssertTrue(now.reminders.imports.enabled)
         XCTAssertEqual(now.reminders.imports.cadence, "monthly")
         XCTAssertEqual(now.reminders.imports.day, 15)
+        XCTAssertEqual(now.reminders.recurring, .init(enabled: true, time: "08:30"))
     }
 
     func testBadValuesAreRefusedSectionBySectionAndChangeNothing() async throws {
@@ -326,6 +329,7 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
             (.reminders, { $0.reminders.bookkeeping.repeatRule = "weekly" }),
             (.reminders, { $0.reminders.bookkeeping.repeatRule = "custom"; $0.reminders.bookkeeping.days = [] }),
             (.reminders, { $0.reminders.bookkeeping.repeatRule = "custom"; $0.reminders.bookkeeping.days = [0, 2] }),
+            (.reminders, { $0.reminders.recurring = .init(enabled: true, time: "9:00") }),
             (.reminders, { $0.reminders.imports.cadence = "yearly" }),
             (.reminders, { $0.reminders.imports.cadence = "monthly"; $0.reminders.imports.day = 31 }),
             (.reminders, { $0.reminders.imports.cadence = "weekly"; $0.reminders.imports.weekday = 8 }),

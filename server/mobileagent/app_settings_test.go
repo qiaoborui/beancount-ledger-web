@@ -21,7 +21,8 @@ const appSettingsJSON = `{
   "reminders": {
     "bookkeeping": {"enabled": true, "time": "21:30", "repeat": "daily", "days": [1, 2, 3, 4, 5, 6, 7],
       "skipsRecordedDays": true},
-    "imports": {"enabled": false, "cadence": "weekly", "weekday": 1, "day": 1, "time": "20:00"}
+    "imports": {"enabled": false, "cadence": "weekly", "weekday": 1, "day": 1, "time": "20:00"},
+    "recurring": {"enabled": false, "time": "09:00"}
   }
 }`
 
@@ -119,6 +120,12 @@ func TestAppSettingsUpdateAcceptsEverySection(t *testing.T) {
 					t.Fatalf("imports = %+v", imports)
 				}
 			}},
+		{"recurring reminder", `{"reminders": {"recurring": {"enabled": true, "time": "08:30"}}}`,
+			func(t *testing.T, settings appSettingsV1) {
+				if recurring := settings.Reminders.Recurring; recurring == nil || !recurring.Enabled || recurring.Time != "08:30" {
+					t.Fatalf("recurring = %+v", recurring)
+				}
+			}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -149,6 +156,7 @@ func TestAppSettingsUpdateRejectsUnknownFieldsAndBadValues(t *testing.T) {
 		"unknown nested field":       `{"reminders": {"imports": {"weekday": 2, "repeat": "weekly"}}}`,
 		"number as time":             `{"reminders": {"bookkeeping": {"time": 2200}}}`,
 		"bad clock hour":             `{"reminders": {"bookkeeping": {"time": "24:00"}}}`,
+		"bad recurring clock":        `{"reminders": {"recurring": {"time": "9:00"}}}`,
 		"bad clock form":             `{"reminders": {"bookkeeping": {"time": "9:00"}}}`,
 		"bad repeat":                 `{"reminders": {"bookkeeping": {"repeat": "weekly"}}}`,
 		"custom without days":        `{"reminders": {"bookkeeping": {"repeat": "custom", "days": []}}}`,

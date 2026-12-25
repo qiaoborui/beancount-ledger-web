@@ -73,7 +73,7 @@ private struct LedgerTransactionActions: ViewModifier {
     @State private var preparationError: String?
     @State private var localAuthority: LedgerSession.LocalTransactionAction?
 
-    private enum Kind { case edit, tags, delete, share }
+    private enum Kind { case edit, tags, delete, share, ask }
     private struct Action: Identifiable {
         let id = UUID()
         let kind: Kind
@@ -138,6 +138,11 @@ private struct LedgerTransactionActions: ViewModifier {
         Button("添加标签", systemImage: "tag") { present(.tags) }
             .disabled(!writable)
             .accessibilityIdentifier("transaction-context-tags")
+        if session.agentIsTab {
+            Button("问 Pilot", systemImage: "sparkles") { present(.ask) }
+                .disabled(current == nil)
+                .accessibilityIdentifier("transaction-context-pilot")
+        }
         LedgerDiskFolderSourceMenuItems(source: transaction.source)
         Divider()
         Button("删除", systemImage: "trash", role: .destructive) { present(.delete) }
@@ -181,6 +186,8 @@ private struct LedgerTransactionActions: ViewModifier {
             }
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+        case .ask:
+            LedgerPilotSubjectSheet(subject: .transaction(action.transaction)) { self.action = nil }
         case .delete:
             TransactionDeleteSheet(transaction: action.transaction, localAction: action.authority,
                 onFailed: { error in
@@ -207,6 +214,10 @@ private struct LedgerTransactionActions: ViewModifier {
 
     private func present(_ kind: Kind) {
         guard preparationID == nil, let current = resolved else { return }
+        if kind == .ask {
+            action = Action(kind: kind, transaction: current)
+            return
+        }
         if kind != .share && !canWrite(current) { return }
         guard session.isLocal else {
             if case .edit = kind, current.editableEntry == nil { return }
@@ -229,7 +240,7 @@ private struct LedgerTransactionActions: ViewModifier {
                     case .edit: actionKind = .edit
                     case .tags: actionKind = .addTags
                     case .delete: actionKind = .delete
-                    case .share: return
+                    case .share, .ask: return
                     }
                     let prepared = try await session.prepareLocalTransactionAction(
                         sources: [current.source], kind: actionKind)
@@ -2762,6 +2773,7 @@ struct TransactionDetailView: View {
     @State private var localEditCompleted = false
     /// nil until they are read, or when this ledger has no 附件.
     @State private var documents: [LedgerDocument]?
+    @State private var asksPilot = false
     private let snapshotOnly: Bool
 
     init(transaction: LedgerTransaction, snapshotOnly: Bool = false) {
@@ -2976,6 +2988,11 @@ struct TransactionDetailView: View {
                 .balancedBand()
                 .padding(.bottom, 18)
 
+                if !snapshotOnly, session.agentIsTab {
+                    LedgerAskPilotRow(title: String(localized: "问 Pilot 这笔交易")) { asksPilot = true }
+                        .padding(.bottom, 18)
+                }
+
                 // Bottom Action Buttons
                 if !snapshotOnly {
                     HStack(spacing: 10) {
@@ -3082,6 +3099,7 @@ struct TransactionDetailView: View {
             .environmentObject(session)
             .ledgerPrivacyProtectedSheet()
         }
+        .ledgerAskPilot(isPresented: $asksPilot, about: .transaction(transaction))
         .sheet(isPresented: $deletionPresented, onDismiss: revokeAction) {
             TransactionDeleteSheet(transaction: transaction, localAction: localAction,
                 onFailed: { error in if localAction != nil { finishFailedAction(error) } },

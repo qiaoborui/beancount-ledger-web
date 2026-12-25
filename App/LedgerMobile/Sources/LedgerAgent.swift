@@ -62,6 +62,14 @@ struct LedgerAgentToolCall: Codable, Equatable, Sendable {
         case "write_memory": String(localized: "整理记忆")
         case "list_artifacts": String(localized: "查看产物")
         case "read_artifact": String(localized: "读取产物")
+        case "get_budget": String(localized: "查看预算")
+        case "set_budget": String(localized: "修改预算")
+        case "get_recurring": String(localized: "查看周期账单")
+        case "set_recurring": String(localized: "修改周期账单")
+        case "delete_recurring": String(localized: "删除周期账单")
+        case "record_recurring": String(localized: "记周期账单")
+        case "get_prices": String(localized: "查看汇率和价格")
+        case "set_price": String(localized: "写入价格")
         default: name
         }
     }
@@ -81,6 +89,10 @@ struct LedgerAgentToolCall: Codable, Equatable, Sendable {
         }
         if name == "grep_files", let pattern = argument("pattern") { return pattern }
         if name == "read_artifact", let id = argument("id") { return id }
+        if name == "get_budget" { return argument("month") }
+        if name == "set_budget" { return argument("account") }
+        if name == "set_recurring" { return argument("name") }
+        if name == "get_prices" || name == "set_price" { return argument("commodity") }
         if name == "list_files", let pattern = argument("pattern") { return pattern }
         if name == "move_file" || name == "copy_file", let from = argument("from"), let to = argument("to") { return from + " → " + to }
         if name == "reconcile_attachment", let accounts = arrayArgument("accounts") { return accounts.joined(separator: "、") }
@@ -104,6 +116,9 @@ struct LedgerAgentToolCall: Codable, Equatable, Sendable {
         case "read_memory", "edit_memory", "write_memory", "list_saved_conversations", "read_saved_conversation",
              "list_artifacts", "read_artifact": "bookmark"
         case "ask_user": "questionmark.bubble"
+        case "get_budget", "set_budget": "gauge.with.dots.needle.33percent"
+        case "get_recurring", "set_recurring", "delete_recurring", "record_recurring": "repeat"
+        case "get_prices", "set_price": "dollarsign.arrow.circlepath"
         default: "wrench.and.screwdriver"
         }
     }
@@ -125,7 +140,8 @@ struct LedgerAgentToolCall: Codable, Equatable, Sendable {
 
     /// The tool counts as an edit of the draft in the timeline's summary.
     var editsDraft: Bool {
-        ["edit_file", "write_file", "move_file", "copy_file", "delete_file", "save_attachment"].contains(name) && !isError
+        ["edit_file", "write_file", "move_file", "copy_file", "delete_file", "save_attachment",
+         "set_budget", "set_recurring", "delete_recurring", "record_recurring", "set_price"].contains(name) && !isError
             && interrupted != true
     }
 
