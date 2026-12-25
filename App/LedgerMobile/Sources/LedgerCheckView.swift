@@ -16,7 +16,7 @@ struct LedgerCheckView: View {
     }
 
     private var dismissals: LedgerCheckDismissals? {
-        session.currentLocalLedgerDescriptor.map { LedgerCheckDismissals(defaults: .standard, ledgerID: $0.id) }
+        session.currentLocalLedgerDescriptor.map { LedgerCheckDismissals(defaults: .standard, ledgerID: $0.id.uuidString) }
     }
 
     private var labels: [String: String] {
