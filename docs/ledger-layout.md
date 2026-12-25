@@ -92,13 +92,34 @@ Exchange rates come from [Frankfurter](https://frankfurter.dev/) with the date t
 
 ## Budgets
 
-The app's 预算 page keeps monthly budgets in `budgets.bean`, as the directives Fava reads:
+The app's 预算 page keeps budgets in `budgets.bean`. One for a single category is the directive Fava reads, with `"weekly"`, `"monthly"`, `"quarterly"` or `"yearly"`:
 
 ```beancount
 2026-02-01 custom "budget" Expenses:Food "monthly" 2400.00 CNY
+  name: "吃饭"
+  rollover: TRUE
 ```
 
-A budget holds from its month on, until a later one for the same account; an amount of 0 ends it. It covers the account's subcategories, except those with a budget of their own. Budgets written by hand in another file count too, and changing one in the app replaces it there. Only `"monthly"` budgets on `Expenses:` accounts are read.
+It covers the account's subcategories and holds from the period its date is in, until a later one for the same account; an amount of 0 ends it. The metadata is optional, and Fava ignores it: `name` is what the app calls it, `rollover` takes both what is left and what is overspent to the next period (`"left"` or `"over"` takes only one), and `alert: FALSE` keeps 超支提醒 quiet about it. A week begins on Monday.
+
+A budget for several categories, a tag, a paying account or a range of days is a `budget-plan`, known by its name. A posting counts when it is under one of `accounts` (any expense without them), in a transaction with one of `tags` and a posting under one of `paid-from`. `"once"` runs from its date until `until`:
+
+```beancount
+2026-02-10 custom "budget-plan" "北海道" "once" 60000.00 JPY
+  until: 2026-02-16
+  accounts: "Expenses:Food Expenses:Transport"
+  tags: "trip-2026-hokkaido"
+  paid-from: "Liabilities:CreditCard"
+```
+
+A `budget-adjust` gives the one period its date is in more or less. `with` names the other budget of a move, which has a line of its own with the opposite amount:
+
+```beancount
+2026-02-20 custom "budget-adjust" "Expenses:Food" 200.00 CNY
+  with: "Expenses:Shopping"
+```
+
+Every budget counts by itself, so a posting can count toward several, and is valued in the budget's own currency. Budgets written by hand in another file count too, and changing one in the app replaces it there. Fava shows only the first kind and skips the other two.
 
 ## Attachments
 
