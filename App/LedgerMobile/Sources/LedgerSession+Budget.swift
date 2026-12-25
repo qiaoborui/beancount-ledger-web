@@ -8,12 +8,10 @@ extension LedgerSession {
         guard phase == .ready, let localRepository else {
             throw LedgerRepositoryError.capabilityUnavailable("budgets")
         }
-        let today = LedgerDateRange.today(now: now)
-        let report = try await localRepository.budget(month: month, today: today, currency: ledger?.valuationCurrency ?? "CNY")
-        // Without the recurring entries every budget is an everyday one.
-        let rules = (try? await localRepository.recurringRules().rules) ?? []
+        let overview = try await localRepository.budgetOverview(month: month, today: LedgerDateRange.today(now: now),
+                                                                currency: ledger?.valuationCurrency ?? "CNY")
         guard phase == .ready, !privacyShielded, self.localRepository === localRepository else { throw CancellationError() }
-        return LedgerBudgetOverview(report: report, rules: rules, today: today)
+        return overview
     }
 
     /// One validated change, then the new revision on every page.

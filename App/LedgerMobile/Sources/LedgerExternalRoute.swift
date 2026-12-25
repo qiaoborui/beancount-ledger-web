@@ -11,6 +11,8 @@ enum LedgerExternalRoute: Equatable, Sendable {
     case record
     /// 周期记账, over the current tab, from a due reminder.
     case recurring
+    /// 预算, over the current tab, from its widget or a 超支提醒.
+    case budget
 
     var destination: LedgerDestination {
         switch self {
@@ -20,14 +22,14 @@ enum LedgerExternalRoute: Equatable, Sendable {
         case .search: .search
         case .agent: .agent
         case .record: .transactions
-        case .recurring: .overview
+        case .recurring, .budget: .overview
         }
     }
 
     /// The page opens as a sheet over whichever tab is showing.
     var opensOverCurrentTab: Bool {
         switch self {
-        case .recurring: true
+        case .recurring, .budget: true
         default: false
         }
     }
@@ -96,6 +98,8 @@ enum LedgerExternalRoute: Equatable, Sendable {
             return .search(query["q"] ?? "")
         case "recurring":
             return query.isEmpty ? .recurring : nil
+        case "budget":
+            return query.isEmpty ? .budget : nil
         case "report":
             // 周报 / 月报 was removed; links to it in a delivered notification or
             // an old Pilot reply open 收支分析 instead.
@@ -127,6 +131,12 @@ struct LedgerQuickEntryRequest: Identifiable, Equatable, Sendable {
     let kind: Kind
     /// The day the new entry is dated, "YYYY-MM-DD"; today when nil.
     var date: String?
+}
+
+/// 预算 as a sheet, on this month unless another is named.
+struct LedgerBudgetRequest: Identifiable, Equatable, Sendable {
+    let id = UUID()
+    var month: String?
 }
 
 struct LedgerExternalRouteRequest: Identifiable, Equatable, Sendable {

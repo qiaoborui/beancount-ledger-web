@@ -47,6 +47,10 @@ enum LocalLedgerWidgetPublisher {
         try Task.checkCancellation()
         let imports = try await repository.importDocuments()
         try Task.checkCancellation()
+        // Budgets that cannot be read leave their own widget without data, not the others.
+        let budget = try? await repository.budgetOverview(month: LedgerBudgetMonth.of(today), today: today,
+            currency: valuationCurrency)
+        try Task.checkCancellation()
         // Every repository read pins an immutable generation. Unique revision IDs
         // let this final check reject any collection spanning a concurrent commit.
         guard try await repository.workspace.currentRevision()?.id == revision.id else {
@@ -60,6 +64,7 @@ enum LocalLedgerWidgetPublisher {
             year: LedgerWidgetSnapshotBuilder.make(report: annual, ledger: ledger, fallbackDate: now).expense,
             history: LedgerWidgetSnapshotBuilder.make(report: history, ledger: ledger, fallbackDate: now).expense
         )
+        snapshot.budget = budget.map { LedgerWidgetSnapshotBuilder.budget($0, accounts: ledger.accounts) }
         return PreparedSnapshot(ledgerID: repository.descriptor.id, revisionID: revision.id,
             snapshot: snapshot, attemptedAt: now)
     }

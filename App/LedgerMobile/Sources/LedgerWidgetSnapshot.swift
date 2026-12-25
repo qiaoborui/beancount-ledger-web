@@ -42,6 +42,8 @@ struct LedgerWidgetSnapshot: Codable, Equatable, Sendable {
     let imports: [LedgerWidgetImportSnapshot]
     let importsUpdatedAt: Date?
     var insights: LedgerWidgetExpenseInsights? = nil
+    /// This month's budgets; nil when they could not be read.
+    var budget: LedgerWidgetBudgetSnapshot? = nil
 
     init(
         schemaVersion: Int = currentSchemaVersion,
@@ -68,6 +70,7 @@ struct LedgerWidgetSnapshot: Codable, Equatable, Sendable {
         imports = try container.decodeIfPresent([LedgerWidgetImportSnapshot].self, forKey: .imports) ?? []
         importsUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .importsUpdatedAt)
         insights = try container.decodeIfPresent(LedgerWidgetExpenseInsights.self, forKey: .insights)
+        budget = try container.decodeIfPresent(LedgerWidgetBudgetSnapshot.self, forKey: .budget)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -78,6 +81,47 @@ struct LedgerWidgetSnapshot: Codable, Equatable, Sendable {
         case imports
         case importsUpdatedAt
         case insights
+        case budget
+    }
+}
+
+/// One month's budgets. What depends on the day is worked out when the widget
+/// draws, so it stays right on a day the app is not opened.
+struct LedgerWidgetBudgetSnapshot: Codable, Equatable, Sendable {
+    struct Category: Codable, Equatable, Identifiable, Sendable {
+        let account: String
+        let label: String
+        let amount: Int
+        let used: Int
+
+        var id: String { account }
+        var isOver: Bool { used > amount }
+    }
+
+    /// yyyy-MM
+    let month: String
+    let currency: String
+    /// 0 without budgets.
+    let total: Int
+    let used: Int
+    /// What fixed entries (rent, subscriptions) still need.
+    let reserved: Int
+    /// The ones to look at first, at most three.
+    let categories: [Category]
+
+    var remaining: Int { total - used }
+
+    /// The day of the month and how many it has; nil outside the month.
+    func day(now: Date, calendar: Calendar = .current) -> (day: Int, days: Int)? {
+        let today = LedgerWidgetDates.localDay(now, calendar: calendar)
+        guard today.hasPrefix(month + "-"), let day = Int(today.suffix(2)), let first = LedgerWidgetDates.date(month + "-01"),
+              let days = LedgerWidgetDates.calendar.range(of: .day, in: .month, for: first)?.count else { return nil }
+        return (day, days)
+    }
+
+    /// What can be spent a day until the month ends, today included.
+    func perDay(now: Date, calendar: Calendar = .current) -> Int? {
+        day(now: now, calendar: calendar).map { max(0, remaining - reserved) / ($0.days - $0.day + 1) }
     }
 }
 

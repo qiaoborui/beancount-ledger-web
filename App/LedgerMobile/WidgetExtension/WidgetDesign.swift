@@ -247,6 +247,12 @@ extension LedgerWidgetSnapshot {
         var result = LedgerWidgetSnapshot(updatedAt: snapshot.updatedAt, expense: expense(start: month, end: monthEnd),
             accounts: snapshot.accounts, imports: snapshot.imports, importsUpdatedAt: snapshot.importsUpdatedAt)
         result.insights = snapshot.insights
+        result.budget = LedgerWidgetBudgetSnapshot(month: String(today.prefix(7)), currency: "CNY", total: 800_000, used: 512_000,
+            reserved: 20_000, categories: [
+                .init(account: "Expenses:Travel", label: String(localized: "出行"), amount: 60_000, used: 68_000),
+                .init(account: "Expenses:Food", label: String(localized: "餐饮"), amount: 240_000, used: 168_000),
+                .init(account: "Expenses:Shopping", label: String(localized: "购物"), amount: 80_000, used: 32_000),
+            ])
         return result
     }()
 }

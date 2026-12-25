@@ -150,6 +150,7 @@ final class LedgerLocalReminderScheduleTests: XCTestCase {
         XCTAssertEqual(LedgerReminderSettings.load(from: defaults), LedgerReminderSettings())
         var settings = bookkeeping(.custom([2, 4]))
         settings.imports = .init(isEnabled: true, cadence: .monthly(.last), time: .init(hour: 8, minute: 5))
+        settings.budget.isEnabled = true
         settings.save(to: defaults)
         XCTAssertEqual(LedgerReminderSettings.load(from: defaults), settings)
 
@@ -161,5 +162,6 @@ final class LedgerLocalReminderScheduleTests: XCTestCase {
         XCTAssertEqual(old.bookkeeping.time, LedgerReminderTime(hour: 7, minute: 15))
         XCTAssertTrue(old.bookkeeping.skipsRecordedDays)
         XCTAssertEqual(old.imports, LedgerImportReminderSettings())
+        XCTAssertFalse(old.budget.isEnabled)
     }
 }

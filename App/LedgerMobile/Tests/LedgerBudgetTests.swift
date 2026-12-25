@@ -78,6 +78,71 @@ final class LedgerBudgetTests: XCTestCase {
         XCTAssertFalse(overview.everyday[2].isOver)
     }
 
+    func testAttentionIsWhatIsOverThenWhatIsAheadOfTheDays() {
+        let budgets = [line("Expenses:Food", 100000, [90000]), line("Expenses:Fun", 50000, [60000]), line("Expenses:Gift", 20000, [2000]),
+                       line("Expenses:Home", 450000, [470000]), line("Expenses:Trip", 0, [5000], valued: false, currency: "XYZ")]
+        let rules = [rule("Rent", "4500", to: "Expenses:Home", start: "2025-01-01", next: "2027-01-01")]
+        let overview = LedgerBudgetOverview(report: report(budgets), rules: rules, today: "2026-12-16")
+        XCTAssertEqual(overview.ranked.map(\.account), ["Expenses:Home", "Expenses:Fun", "Expenses:Food", "Expenses:Gift"])
+        XCTAssertEqual(overview.attention.map(\.account), ["Expenses:Home", "Expenses:Fun", "Expenses:Food"])
+    }
+
+    func testTheOverviewCardFollowsTheShownRange() {
+        func shown(_ range: LedgerDateRange) -> String? { LedgerBudgetMonth.shown(in: range, today: "2026-12-24") }
+        XCTAssertEqual(shown(.month(year: 2026, month: 12)), "2026-12")
+        XCTAssertEqual(shown(.month(year: 2026, month: 10)), "2026-10")
+        XCTAssertNil(shown(.month(year: 2027, month: 1)))
+        XCTAssertEqual(shown(.year(year: 2026)), "2026-12")
+        XCTAssertNil(shown(.quarter(year: 2026, quarter: 3)))
+    }
+
+    // MARK: 超支提醒
+
+    func testAnAlertComesOnceWhenSpendingTakesABudgetOver() {
+        func look(_ budgets: [LedgerBudgetLine], after last: LedgerBudgetAlerts.State?) -> (state: LedgerBudgetAlerts.State, fresh: Int) {
+            LedgerBudgetAlerts.look(at: LedgerBudgetOverview(report: report(budgets), rules: [], today: "2026-12-24"), last: last)
+        }
+        let under = look([line("Expenses:Food", 100000, [90000]), line("Expenses:Fun", 50000, [50000])], after: nil)
+        XCTAssertEqual(under.fresh, 0)
+        let over = look([line("Expenses:Food", 100000, [100001]), line("Expenses:Fun", 50000, [50000])], after: under.state)
+        XCTAssertEqual(over.fresh, 1)
+        // More spending on the same one is not said again.
+        let more = look([line("Expenses:Food", 100000, [120000]), line("Expenses:Fun", 50000, [50000])], after: over.state)
+        XCTAssertEqual(more.fresh, 0)
+        // A refund brings it back under; the next time over is news.
+        let back = look([line("Expenses:Food", 100000, [99000])], after: more.state)
+        XCTAssertEqual(look([line("Expenses:Food", 100000, [101000])], after: back.state).fresh, 1)
+        // A budget cut below what is spent, or a new one already over, is the user's own doing.
+        XCTAssertEqual(look([line("Expenses:Food", 80000, [90000]), line("Expenses:New", 100, [200])], after: under.state).fresh, 0)
+        // A new month, or the first look, says what is over.
+        let old = LedgerBudgetAlerts.State(month: "2026-11", used: [:], over: ["Expenses:Food"])
+        XCTAssertEqual(look([line("Expenses:Food", 100000, [120000])], after: old).fresh, 1)
+    }
+
+    func testTheAlertNamesNoCategoryAndOpensTheBudget() {
+        let occurrence = LedgerBudgetAlerts.occurrence(count: 2, now: Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertTrue(occurrence.body.contains("2"))
+        XCTAssertTrue(occurrence.id.hasPrefix(LedgerReminderNotification.identifierPrefix))
+        XCTAssertEqual(LedgerExternalRoute.parse(occurrence.url), .budget)
+    }
+
+    // MARK: Widget
+
+    func testTheWidgetWorksOutTheDayItself() throws {
+        let budgets = [line("Expenses:Food", 100000, [20000]), line("Expenses:Home", 450000, [0]), line("Expenses:Fun", 50000, [60000])]
+        let rules = [rule("Rent", "4500", to: "Expenses:Home", start: "2025-01-28", next: "2026-12-28")]
+        let overview = LedgerBudgetOverview(report: report(budgets), rules: rules, today: "2026-12-24")
+        let widget = LedgerWidgetSnapshotBuilder.budget(overview, accounts: [])
+        XCTAssertEqual(widget.categories.map(\.account), ["Expenses:Fun", "Expenses:Food"])
+        XCTAssertEqual(widget.reserved, 450000)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        func day(_ text: String) throws -> Date { try XCTUnwrap(ISO8601DateFormatter().date(from: text + "T12:00:00Z")) }
+        XCTAssertEqual(widget.perDay(now: try day("2026-12-24"), calendar: calendar), overview.perDay)
+        XCTAssertEqual(widget.perDay(now: try day("2026-12-31"), calendar: calendar), 70000)
+        XCTAssertNil(widget.perDay(now: try day("2027-01-01"), calendar: calendar))
+    }
+
     func testSuggestionsAreRoundedAveragesOfFirstLevelCategories() {
         let accounts = [LedgerBudgetSpending(account: "Expenses:Food", spending: [0, 0, 240000, 230100, 250000, 99]),
                         LedgerBudgetSpending(account: "Expenses:Food:Lunch", spending: [0, 0, 100, 100, 100, 99]),
