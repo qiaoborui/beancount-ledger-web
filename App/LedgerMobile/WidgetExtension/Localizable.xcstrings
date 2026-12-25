@@ -1400,26 +1400,6 @@
         }
       }
     },
-    "本月还能花" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Left this month"
-          }
-        }
-      }
-    },
-    "本月超出" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Over this month"
-          }
-        }
-      }
-    },
     "每天可花 %@" : {
       "localizations" : {
         "en" : {
@@ -1482,12 +1462,32 @@
         }
       }
     },
-    "本月还能花多少，每天可花多少，哪几类花得快。" : {
+    "置顶的预算还剩多少，每天可花多少，其他几条花得快不快。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What is left this month, what that is a day, and which categories are going fast."
+            "value" : "What is left of your first budget, what a day can have, and how the others are going."
+          }
+        }
+      }
+    },
+    "%@超出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: over by"
+          }
+        }
+      }
+    },
+    "%@还能花" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: left to spend"
           }
         }
       }

@@ -1,50 +1,73 @@
 import SwiftUI
 
-/// One category's budget: what is left, how the last months went, and what
-/// the money went to.
+/// One budget: what is left, what the amount is made of, how the last periods
+/// went, and what the money went to. A tap on an earlier period shows it.
 struct LedgerBudgetDetailView: View {
     @EnvironmentObject private var session: LedgerSession
-    let account: String
+    @Environment(\.dismiss) private var dismiss
     /// As the page before it read it; this one reads its own after a change,
     /// since a covered page does not.
-    private let opened: LedgerBudgetOverview
-    @State private var latest: LedgerBudgetOverview?
+    private let opened: LedgerBudgetEntry
 
     private static let preview = 5
     /// The engine's largest page.
     private static let everything = 500
 
+    @State private var key: String
+    @State private var current: LedgerBudgetEntry?
+    @State private var report: LedgerBudgetReport
+    /// An earlier period, by its first day.
+    @State private var past: LedgerBudgetEntry?
+    @State private var day: String?
+    @State private var gone = false
     @State private var transactions: [LedgerTransaction] = []
     @State private var showsAll = false
     @State private var loaded = false
     @State private var editing: LedgerBudgetEditRequest?
+    @State private var adjusting: LedgerBudgetAdjustRequest?
+    @State private var deleting = false
+    @State private var busy = false
+    @State private var errorMessage: String?
 
-    init(account: String, overview: LedgerBudgetOverview) {
-        self.account = account
-        opened = overview
+    init(entry: LedgerBudgetEntry, report: LedgerBudgetReport) {
+        opened = entry
+        _key = State(initialValue: entry.id)
+        _report = State(initialValue: report)
     }
 
-    private var overview: LedgerBudgetOverview { latest ?? opened }
-    private var report: LedgerBudgetReport { overview.report }
-    private var line: LedgerBudgetLine? { report.budgets.first { $0.account == account } }
+    private var now: LedgerBudgetEntry { current ?? opened }
+    private var entry: LedgerBudgetEntry { past ?? now }
+    private var line: LedgerBudgetLine { entry.line }
     private var readable: Bool { session.phase == .ready && !session.privacyShielded }
+    private var editable: Bool { session.canEditBudgets && past == nil && !gone }
     private var readKey: String {
-        "\(session.localGlobalSearchInvalidation)/\(session.phase)/\(session.privacyShielded)/\(report.month)/\(showsAll)"
+        "\(session.localGlobalSearchInvalidation)/\(session.phase)/\(session.privacyShielded)/\(key)/\(day ?? "")/\(showsAll)"
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if readable {
-                    if let line {
-                        header(line)
-                        if line.valued { bar(line).padding(.top, LedgerSpace.card) }
-                        history(line)
-                        breakdown(line)
-                    } else {
-                        BalancedEmptyState(glyph: "gauge.with.dots.needle.33percent", title: String(localized: "这一类没有预算了"),
-                                           detail: String(localized: "可以在预算页重新加上。"))
+                if let errorMessage { StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.top, 6) }
+                if readable, gone {
+                    BalancedEmptyState(glyph: "gauge.with.dots.needle.33percent", title: String(localized: "这条预算已经没有了"),
+                                       detail: String(localized: "可以在预算页重新加上。"))
+                } else if readable {
+                    header
+                    LedgerBudgetBar(entry: entry, height: 8, visible: session.amountsVisible).padding(.top, LedgerSpace.card)
+                    HStack {
+                        Text("已用 \(figure(line.used))")
+                        Spacer(minLength: LedgerSpace.small)
+                        Text("共 \(figure(line.limit))")
                     }
+                    .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+                    .padding(.top, 6)
+                    if line.unpriced > 0 {
+                        StatusBanner(message: String(localized: "有 \(line.unpriced) 笔没有到 \(line.currency) 的汇率，没有算在内。"), style: .pending)
+                            .padding(.top, LedgerSpace.medium)
+                    }
+                    composition
+                    history
+                    breakdown
                     recent
                 }
             }
@@ -57,107 +80,160 @@ struct LedgerBudgetDetailView: View {
         .background(BalancedPalette.page)
         .tint(BalancedPalette.fill)
         .accessibilityIdentifier("budget-detail")
-        .ledgerSubpageChrome(LedgerBudgetNames(session).title(account), actions: AnyView(actions))
+        .ledgerSubpageChrome(LedgerBudgetNames(session).title(now.line), actions: AnyView(actions))
         .environment(\.ledgerBarlessPush, true)
         .task(id: readKey) { await load() }
         .sheet(item: $editing) { request in
-            LedgerBudgetEditor(overview: request.overview, seeds: request.seeds, focus: account).ledgerPrivacyProtectedSheet()
+            LedgerBudgetEditor(request: request) { key = $0 }.ledgerPrivacyProtectedSheet()
+        }
+        .sheet(item: $adjusting) { request in
+            LedgerBudgetAdjustView(request: request).ledgerPrivacyProtectedSheet()
+        }
+        .confirmationDialog("删除这条预算？", isPresented: $deleting, titleVisibility: .visible) {
+            Button("删除", role: .destructive) { Task { await delete() } }
+        } message: {
+            Text("从这一期起不再有这条预算，以前的记录不变。")
         }
     }
 
     @ViewBuilder private var actions: some View {
-        if overview.day != nil, line != nil {
-            Button { editing = LedgerBudgetEditRequest(overview: overview) } label: {
-                Image(systemName: "slider.horizontal.3").font(.system(size: 16)).frame(width: 44, height: 44)
-                    .foregroundStyle(BalancedPalette.ink)
+        if editable {
+            Menu {
+                Button("编辑", systemImage: "slider.horizontal.3") {
+                    editing = LedgerBudgetEditRequest(report: report, line: now.line)
+                }
+                if now.line.state == .current {
+                    if session.pinnedBudget == key {
+                        Button("不再置顶", systemImage: "pin.slash") { session.pinnedBudget = nil }
+                    } else {
+                        Button("放在最前面", systemImage: "pin") { session.pinnedBudget = key }
+                    }
+                }
+                Button("删除", systemImage: "trash", role: .destructive) { deleting = true }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 17)).frame(width: 44, height: 44).foregroundStyle(BalancedPalette.ink)
+                    .contentShape(Rectangle())
             }
-            .disabled(!session.canEditBudgets)
-            .accessibilityLabel("编辑预算")
-            .accessibilityIdentifier("budget-detail-edit")
+            .disabled(busy)
+            .accessibilityLabel("编辑或删除")
+            .accessibilityIdentifier("budget-detail-more")
         }
     }
 
     private func figure(_ minorUnits: Int) -> String {
-        LedgerBudgetText.figure(minorUnits, currency: report.currency, visible: session.amountsVisible)
+        LedgerBudgetText.figure(minorUnits, currency: line.currency, home: report.currency, visible: session.amountsVisible)
     }
 
-    // MARK: This month
+    private func signed(_ minorUnits: Int) -> String {
+        (minorUnits < 0 ? "−" : "+") + figure(MoneyText.magnitude(minorUnits))
+    }
 
-    private func header(_ line: LedgerBudgetLine) -> some View {
-        let current = overview.day != nil
-        let label = !line.valued ? String(localized: "已用")
-            : line.isOver ? (current ? String(localized: "本月超出") : String(localized: "这个月超出"))
-            : current ? String(localized: "本月还能花") : String(localized: "这个月省下")
-        return VStack(alignment: .leading, spacing: 2) {
+    // MARK: The period
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
             Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            BalancedAmount(minorUnits: MoneyText.magnitude(line.valued ? line.remaining : line.used), currency: report.currency,
-                           size: LedgerType.hero, color: line.isOver ? BalancedPalette.expense : BalancedPalette.ink,
-                           showsCurrency: true, currencyScale: 0.62)
-            Text(note(line)).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+            BalancedAmount(minorUnits: MoneyText.magnitude(line.remaining), currency: line.currency, size: LedgerType.hero,
+                           color: line.isOver ? BalancedPalette.expense : BalancedPalette.ink, showsCurrency: true, currencyScale: 0.62)
+            Text(note).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
         }
         .padding(.top, LedgerSpace.medium)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("budget-remaining")
     }
 
-    private func note(_ line: LedgerBudgetLine) -> String {
-        guard line.valued else {
-            return String(localized: "预算 \(LedgerBudgetText.amount(line, visible: session.amountsVisible))，账本里没有它的汇率")
-        }
-        guard let left = overview.daysLeft else {
-            return String(localized: "平均每天 \(figure(line.used / overview.days))")
-        }
-        return line.isOver ? String(localized: "还有 \(left) 天")
-            : String(localized: "还有 \(left) 天，平均每天 \(figure(max(0, line.remaining) / left))")
+    private var label: String {
+        let period = past == nil ? LedgerBudgetText.this(line.period) : LedgerBudgetText.name(of: line)
+        if line.isOver { return String(localized: "\(period)超出") }
+        return past == nil && line.state != .ended ? String(localized: "\(period)还剩") : String(localized: "\(period)省下")
     }
 
-    private func bar(_ line: LedgerBudgetLine) -> some View {
-        VStack(spacing: 6) {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(BalancedPalette.ruleStrong)
-                    Capsule().fill(line.isOver ? BalancedPalette.expense : BalancedPalette.ink)
-                        .frame(width: proxy.size.width * min(1, line.ratio))
+    private var note: String {
+        if line.state == .upcoming { return LedgerEventText.range(line.start, line.end) }
+        guard let left = entry.daysLeft else { return String(localized: "\(line.count) 笔支出") }
+        let days = String(localized: "还有 \(left) 天")
+        return LedgerBudgetText.pace(entry, figure: { figure($0) }).map { days + String(localized: "，") + $0 } ?? days
+    }
+
+    /// Shown only when the amount is more than the period's own.
+    @ViewBuilder private var composition: some View {
+        if line.carried != 0 || !line.adjustments.isEmpty {
+            LedgerEventHeading(title: String(localized: "这 \(figure(line.limit)) 是这样来的")).padding(.top, 28).padding(.bottom, LedgerSpace.medium)
+            LedgerCard {
+                amountRow(LedgerBudgetText.every(line.period), figure(line.amount))
+                if line.carried != 0 {
+                    amountRow(line.carried > 0 ? String(localized: "上期剩的") : String(localized: "上期超出的"), signed(line.carried))
                 }
+                ForEach(Array(line.adjustments.enumerated()), id: \.offset) { _, item in amountRow(title(item), signed(item.amount)) }
             }
-            .frame(height: 6)
-            HStack {
-                Text("已用 \(figure(line.used))")
-                Spacer(minLength: LedgerSpace.small)
-                Text("预算 \(figure(line.amount))")
+        }
+        if editable, line.state != .ended {
+            HStack(spacing: LedgerSpace.small) {
+                adjustButton(String(localized: "这一期加减"), move: false)
+                if !givers.isEmpty { adjustButton(String(localized: "从别的预算挪"), move: true) }
             }
-            .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
+            .padding(.top, line.carried != 0 || !line.adjustments.isEmpty ? LedgerSpace.small : LedgerSpace.page)
+        }
+    }
+
+    private func title(_ item: LedgerBudgetAdjustment) -> String {
+        guard let other = item.with else { return String(localized: "\(LedgerEventText.monthDay(item.date))加减") }
+        let names = LedgerBudgetNames(session)
+        let name = report.budgets.first { $0.key == other }.map { names.title($0) } ?? names.title(other)
+        return item.amount < 0 ? String(localized: "挪给\(name)") : String(localized: "从\(name)挪来")
+    }
+
+    private func amountRow(_ title: String, _ value: String) -> some View {
+        LedgerCardRow(systemImage: nil, title: title) {
+            Text(value).balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(BalancedPalette.ink)
         }
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: Months
+    /// Budgets with something to give in the same currency.
+    private var givers: [LedgerBudgetLine] {
+        report.budgets.filter { $0.key != key && $0.currency == line.currency && $0.state == .current && $0.remaining > 0 }
+    }
 
-    @ViewBuilder private func history(_ line: LedgerBudgetLine) -> some View {
-        let past = zip(report.months, line.spending).dropLast().filter { !report.firstMonth.isEmpty && $0.0 >= report.firstMonth }
-        let over = past.filter { line.valued && $0.1 > line.amount }.count
-        LedgerEventHeading(title: String(localized: "近 6 个月"),
-                           trailing: past.isEmpty || !line.valued ? nil
-                               : over == 0 ? String(localized: "前 \(past.count) 个月都没超") : String(localized: "前 \(past.count) 个月超了 \(over) 次"))
-            .padding(.top, 28)
-        LedgerBudgetMonthsChart(months: report.months, spending: line.spending, budget: line.valued ? line.amount : nil,
-                                currency: report.currency)
+    private func adjustButton(_ title: String, move: Bool) -> some View {
+        Button {
+            adjusting = LedgerBudgetAdjustRequest(line: now.line, givers: move ? givers : [], sources: report.sources)
+        } label: {
+            Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(LedgerCardPalette.surface, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(move ? "budget-move" : "budget-adjust")
+    }
+
+    // MARK: Periods
+
+    @ViewBuilder private var history: some View {
+        let spans = now.line.periods.filter { !report.firstMonth.isEmpty && $0.end.prefix(7) >= report.firstMonth[...] }
+        if now.line.period != .once, spans.count > 1 {
+            let before = spans.dropLast().filter { $0.limit != nil }, over = before.filter(\.isOver).count
+            LedgerEventHeading(title: String(localized: "前几期"),
+                               trailing: before.isEmpty ? nil : over == 0 ? String(localized: "前 \(before.count) 期都没超")
+                                   : String(localized: "前 \(before.count) 期超了 \(over) 次"))
+                .padding(.top, 28)
+            LedgerBudgetPeriodsChart(line: now.line, spans: spans, home: report.currency, selection: day ?? now.line.start) { start in
+                day = start == now.line.start ? nil : start
+            }
             .padding(.top, LedgerSpace.small)
-        if line.valued {
-            Text("虚线是现在的预算。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.top, 6)
         }
     }
 
-    @ViewBuilder private func breakdown(_ line: LedgerBudgetLine) -> some View {
-        let parts = report.breakdown(of: line)
-        if !parts.isEmpty {
+    @ViewBuilder private var breakdown: some View {
+        if line.parts.count > 1 || line.parts.first.map({ $0.account != line.key }) ?? false {
             let names = LedgerBudgetNames(session)
-            LedgerEventHeading(title: String(localized: "花在哪")).padding(.top, 28).padding(.bottom, LedgerSpace.medium)
+            LedgerEventHeading(title: String(localized: "花在哪"), trailing: String(localized: "\(line.count) 笔"))
+                .padding(.top, 28).padding(.bottom, LedgerSpace.medium)
             LedgerCard {
-                ForEach(parts) { part in
-                    LedgerCardRow(systemImage: nil, title: part.account == account ? String(localized: "没细分的") : names.title(part.account)) {
-                        Text(figure(part.current)).balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-                    }
-                    .accessibilityElement(children: .combine)
+                ForEach(line.parts) { part in
+                    amountRow(part.account == line.key ? String(localized: "没细分的") : names.title(part.account), figure(part.amount))
                 }
             }
         }
@@ -183,7 +259,7 @@ struct LedgerBudgetDetailView: View {
         .frame(minHeight: 44)
         .padding(.top, LedgerSpace.card)
         if loaded, transactions.isEmpty {
-            Text("这个月还没有流水。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+            Text("这一期还没有流水。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
         }
         LazyVStack(spacing: 0) {
             ForEach(showsAll ? transactions : Array(transactions.prefix(Self.preview))) { transaction in
@@ -196,10 +272,10 @@ struct LedgerBudgetDetailView: View {
 
     private func row(_ transaction: LedgerTransaction) -> some View {
         let presentation = TransactionPresentation(transaction: transaction)
-        // Only this category's part of a split transaction.
-        let inside = transaction.postings.filter { $0.account == account || $0.account.hasPrefix(account + ":") }
-        let currency = inside.first?.currency ?? report.currency
-        let spent = inside.filter { ($0.currency ?? report.currency) == currency }.reduce(0) { $0 + $1.amount }
+        // Only this budget's part of a split transaction.
+        let inside = transaction.postings.filter { line.covers(account: $0.account) }
+        let currency = inside.first?.currency ?? line.currency
+        let spent = inside.filter { ($0.currency ?? line.currency) == currency }.reduce(0) { $0 + $1.amount }
         let funding = transaction.postings.first { $0.account.hasPrefix("Assets:") || $0.account.hasPrefix("Liabilities:") }
         return HStack(spacing: LedgerSpace.medium) {
             VStack(alignment: .leading, spacing: 2) {
@@ -222,86 +298,114 @@ struct LedgerBudgetDetailView: View {
         .accessibilityElement(children: .combine)
     }
 
+    // MARK: Changes
+
     private func load() async {
-        guard readable else { return }
-        if let next = try? await session.budget(month: report.month), !Task.isCancelled { latest = next }
+        guard readable, !busy else { return }
+        if let next = try? await session.budget(), !Task.isCancelled {
+            report = next.report
+            current = next.entry(key)
+            gone = current == nil
+        }
+        if let day {
+            // An earlier period reads as it was then.
+            guard let then = try? await session.budget(on: day), !Task.isCancelled else { return }
+            past = then.entry(key)
+            if past == nil { self.day = nil }
+        } else {
+            past = nil
+        }
+        guard !gone else { return }
         // One more than shown tells whether there is more.
-        let limit = showsAll ? Self.everything : Self.preview + 1
-        guard let found = try? await session.budgetTransactions(account: account, month: report.month, limit: limit),
+        guard let found = try? await session.budgetTransactions(line, limit: showsAll ? Self.everything : Self.preview + 1),
               !Task.isCancelled else { return }
         transactions = found
         loaded = true
     }
-}
 
-/// Six months of one category against its budget. Only months over it, and
-/// the shown one, say their figure.
-private struct LedgerBudgetMonthsChart: View {
-    @EnvironmentObject private var session: LedgerSession
-    let months: [String]
-    let spending: [Int]
-    let budget: Int?
-    let currency: String
-
-    private static let height: CGFloat = 110
-    /// Room above the tallest bar for its figure.
-    private static let headroom: CGFloat = 18
-
-    private var top: Double { Double(max(spending.max() ?? 0, budget ?? 0, 1)) }
-
-    private func height(_ value: Int) -> CGFloat { Self.height * CGFloat(Double(max(0, value)) / top) }
-
-    var body: some View {
-        VStack(spacing: 6) {
-            HStack(alignment: .bottom, spacing: 10) {
-                ForEach(Array(zip(months, spending).enumerated()), id: \.offset) { index, item in
-                    let last = index == months.count - 1, over = budget.map { item.1 > $0 } ?? false
-                    VStack(spacing: 4) {
-                        if last || over {
-                            Text(LedgerBudgetText.figure(item.1, currency: currency, visible: session.amountsVisible))
-                                .balancedFont(size: LedgerType.tiny).monospacedDigit()
-                                .foregroundStyle(over ? BalancedPalette.expense : BalancedPalette.meta)
-                                .lineLimit(1).minimumScaleFactor(0.6)
-                                .padding(.horizontal, 2)
-                                .background(BalancedPalette.page)
-                        }
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(last ? BalancedPalette.ink : BalancedPalette.ruleStrong)
-                            .frame(height: max(2, height(item.1)))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(height: Self.height + Self.headroom, alignment: .bottom)
-            .background(alignment: .bottom) {
-                if let budget {
-                    LedgerBudgetRule().stroke(BalancedPalette.edge, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                        .frame(height: 1)
-                        .offset(y: -height(budget))
-                }
-            }
-            HStack(spacing: 10) {
-                ForEach(Array(months.enumerated()), id: \.offset) { index, month in
-                    Text(LedgerBudgetText.monthNumber(month))
-                        .balancedFont(size: LedgerType.tiny, weight: index == months.count - 1 ? .semibold : .regular)
-                        .foregroundStyle(index == months.count - 1 ? BalancedPalette.ink : BalancedPalette.meta)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity)
-                }
-            }
+    private func delete() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await session.saveBudgets([.end(key)], sources: report.sources)
+            LedgerFeedback.selection()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(zip(months, spending).map {
-            LedgerBudgetText.monthNumber($0.0) + " " + LedgerBudgetText.figure($0.1, currency: currency, visible: session.amountsVisible)
-        }.joined(separator: ", "))
     }
 }
 
-private struct LedgerBudgetRule: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+/// The last periods against the limit each had. Only periods over it, and the
+/// selected one, say their figure.
+private struct LedgerBudgetPeriodsChart: View {
+    @EnvironmentObject private var session: LedgerSession
+    let line: LedgerBudgetLine
+    let spans: [LedgerBudgetSpan]
+    let home: String
+    /// The first day of the period shown above.
+    let selection: String
+    let select: (String) -> Void
+
+    private static let height: CGFloat = 100
+    /// Room above the tallest bar for its figure.
+    private static let headroom: CGFloat = 20
+
+    private var top: Double { Double(max(spans.map { max($0.used, $0.limit ?? 0) }.max() ?? 0, 1)) }
+
+    private func height(_ value: Int) -> CGFloat { Self.height * CGFloat(Double(max(0, value)) / top) }
+
+    private func figure(_ minorUnits: Int) -> String {
+        LedgerBudgetText.figure(minorUnits, currency: line.currency, home: home, visible: session.amountsVisible)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .bottom, spacing: 10) {
+                ForEach(spans) { span in
+                    Button { select(span.start) } label: { bar(span).contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        // It had no such budget then, so there is nothing to show.
+                        .disabled(span.limit == nil)
+                        .accessibilityLabel(label(span))
+                        .accessibilityAddTraits(span.start == selection ? .isSelected : [])
+                }
+            }
+            Text("短横是那一期的额度。点一条看那一期。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
         }
+    }
+
+    private func bar(_ span: LedgerBudgetSpan) -> some View {
+        let selected = span.start == selection
+        return VStack(spacing: 6) {
+            ZStack(alignment: .bottom) {
+                Color.clear
+                VStack(spacing: 4) {
+                    if selected || span.isOver {
+                        Text(figure(span.used)).balancedFont(size: LedgerType.tiny).monospacedDigit()
+                            .foregroundStyle(span.isOver ? BalancedPalette.expense : BalancedPalette.meta)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(span.isOver ? BalancedPalette.expense : selected ? BalancedPalette.chartAccent : BalancedPalette.ruleStrong)
+                        .frame(height: max(2, height(span.used)))
+                }
+                if let limit = span.limit {
+                    Rectangle().fill(BalancedPalette.ink).frame(height: 1.5).offset(y: -height(limit))
+                }
+            }
+            .frame(height: Self.height + Self.headroom)
+            Text(LedgerBudgetText.short(span, line.period))
+                .balancedFont(size: LedgerType.tiny, weight: selected ? .semibold : .regular)
+                .foregroundStyle(selected ? BalancedPalette.ink : BalancedPalette.meta)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func label(_ span: LedgerBudgetSpan) -> String {
+        let period = LedgerBudgetText.short(span, line.period), used = figure(span.used)
+        return span.limit.map { String(localized: "\(period)，已用 \(used)，共 \(figure($0))") } ?? String(localized: "\(period)，已用 \(used)")
     }
 }

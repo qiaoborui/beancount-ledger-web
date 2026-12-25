@@ -133,10 +133,9 @@ struct LedgerQuickEntryRequest: Identifiable, Equatable, Sendable {
     var date: String?
 }
 
-/// 预算 as a sheet, on this month unless another is named.
+/// 预算 as a sheet.
 struct LedgerBudgetRequest: Identifiable, Equatable, Sendable {
     let id = UUID()
-    var month: String?
 }
 
 struct LedgerExternalRouteRequest: Identifiable, Equatable, Sendable {

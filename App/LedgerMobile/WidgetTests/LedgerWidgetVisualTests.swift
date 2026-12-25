@@ -389,8 +389,7 @@ final class LedgerWidgetVisualTests: XCTestCase {
     func testRenderBudgetWidget() throws {
         let snapshot = LedgerWidgetSnapshot.placeholder
         var none = snapshot, unread = snapshot
-        none.budget = LedgerWidgetBudgetSnapshot(month: String(LedgerWidgetDates.localDay(snapshot.updatedAt).prefix(7)), currency: "CNY",
-                                                 total: 0, used: 0, reserved: 0, categories: [])
+        none.budget = LedgerWidgetBudgetSnapshot(items: [])
         unread.budget = nil
         for (name, snapshot) in [("budget", snapshot), ("budget-none", none), ("budget-unread", unread)] {
             let entry = ImportStatusEntry(date: snapshot.updatedAt, snapshot: snapshot)

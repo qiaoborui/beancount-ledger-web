@@ -2,13 +2,36 @@ import Foundation
 
 // 预算, as plain values and pure functions.
 //
-// A budget is Fava's directive, kept in the ledger itself:
-//
-//     2026-12-01 custom "budget" Expenses:Food "monthly" 2400.00 CNY
-//
-// It holds from its month on, until a later one for the same account; an
-// amount of 0 ends it. The engine reads the budgets from any file and counts
-// the spending (`/api/ledger/budget`); the app writes them to `budgets.bean`.
+// Budgets are directives in the ledger itself; server/internal/app/local_budget.go
+// describes them and counts the spending (`/api/ledger/budget`), and
+// LedgerBudgetFile.swift writes them. Every budget has its own scope, period
+// and currency, and counts by itself: one entry may count toward several.
+
+/// The period a budget starts over with; `once` is a range of days.
+enum LedgerBudgetPeriod: String, Codable, CaseIterable, Sendable {
+    case weekly, monthly, quarterly, yearly, once
+
+    /// The first and last day of the period `day` is in; `once` has none of
+    /// its own. A week begins on Monday, as the engine counts.
+    func range(containing day: String) -> (start: String, end: String) {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return (day, day) }
+        func months(from first: Int, count: Int) -> (String, String) {
+            let start = String(format: "%04d-%02d-01", parts[0], first)
+            let next = first + count > 12 ? String(format: "%04d-01-01", parts[0] + 1) : String(format: "%04d-%02d-01", parts[0], first + count)
+            return (start, LedgerWidgetDates.adding(-1, to: next))
+        }
+        switch self {
+        case .weekly:
+            let start = LedgerWidgetDates.weekStart(day)
+            return (start, LedgerWidgetDates.adding(6, to: start))
+        case .monthly: return months(from: parts[1], count: 1)
+        case .quarterly: return months(from: (parts[1] - 1) / 3 * 3 + 1, count: 3)
+        case .yearly: return months(from: 1, count: 12)
+        case .once: return (day, day)
+        }
+    }
+}
 
 /// What was spent under an account in each month of the reply, oldest first.
 struct LedgerBudgetSpending: Codable, Equatable, Identifiable, Sendable {
@@ -16,25 +39,88 @@ struct LedgerBudgetSpending: Codable, Equatable, Identifiable, Sendable {
     let spending: [Int]
 
     var id: String { account }
-    var current: Int { spending.last ?? 0 }
 }
 
-struct LedgerBudgetLine: Codable, Equatable, Identifiable, Sendable {
+struct LedgerBudgetPart: Codable, Equatable, Identifiable, Sendable {
     let account: String
-    /// In the reply's currency; `number` and `nativeCurrency` are as written.
-    /// `valued` is false when no price leads from one to the other.
     let amount: Int
-    let valued: Bool
-    let number: String
-    let nativeCurrency: String
-    let spending: [Int]
 
     var id: String { account }
-    var used: Int { spending.last ?? 0 }
-    var remaining: Int { amount - used }
-    var isOver: Bool { valued && used > amount }
+}
+
+struct LedgerBudgetAdjustment: Codable, Equatable, Sendable {
+    let date: String
+    let amount: Int
+    /// The budget it was moved from or to.
+    var with: String?
+}
+
+struct LedgerBudgetSpan: Codable, Equatable, Identifiable, Sendable {
+    let start: String
+    let end: String
+    /// nil when the budget was not there, or was another.
+    let limit: Int?
+    let used: Int
+
+    var id: String { start }
+    var isOver: Bool { limit.map { used > $0 } ?? false }
+}
+
+/// One budget in the period shown, in its own currency.
+struct LedgerBudgetLine: Codable, Equatable, Identifiable, Sendable {
+    enum State: String, Codable, Sendable { case current, upcoming, ended }
+
+    /// The account of a plain budget, the name of a plan.
+    let key: String
+    var plan = false
+    /// Empty for a category that has no name of its own here.
+    var name = ""
+    /// None is all spending.
+    var accounts: [String] = []
+    var tags: [String] = []
+    var paidFrom: [String] = []
+    let period: LedgerBudgetPeriod
+    let start: String
+    let end: String
+    var state = State.current
+    /// The amount of a period as written, and in minor units.
+    let number: String
+    let currency: String
+    let amount: Int
+    var carryLeft = false
+    var carryOver = false
+    var alert = true
+    /// The amount with what the last period left and the adjustments.
+    let limit: Int
+    var carried = 0
+    var adjustments: [LedgerBudgetAdjustment] = []
+    let used: Int
+    var count = 0
+    /// Entries left out for want of a price.
+    var unpriced = 0
+    /// Up to this one, oldest first.
+    var periods: [LedgerBudgetSpan] = []
+    var parts: [LedgerBudgetPart] = []
+
+    var id: String { key }
+    var remaining: Int { limit - used }
+    var isOver: Bool { used > limit }
     /// Spent of the budget, 0 and up; more than 1 when it is over.
-    var ratio: Double { valued && amount > 0 ? max(0, Double(used) / Double(amount)) : 0 }
+    var ratio: Double { limit > 0 ? max(0, Double(used) / Double(limit)) : isOver ? 2 : 0 }
+    var adjusted: Int { adjustments.reduce(0) { $0 + $1.amount } }
+
+    func covers(account: String) -> Bool { account.hasPrefix("Expenses:") && (accounts.isEmpty || Self.contains(accounts, account)) }
+
+    /// Whether an entry of the period counts, as the engine tells.
+    func takes(_ transaction: LedgerTransaction) -> Bool {
+        (tags.isEmpty || LedgerTagRules.normalized(transaction.tags ?? []).contains { tags.contains($0) })
+            && (paidFrom.isEmpty || transaction.postings.contains { Self.contains(paidFrom, $0.account) })
+            && transaction.postings.contains { covers(account: $0.account) }
+    }
+
+    static func contains(_ parents: [String], _ account: String) -> Bool {
+        parents.contains { account == $0 || account.hasPrefix($0 + ":") }
+    }
 }
 
 struct LedgerBudgetSuggestion: Equatable, Identifiable, Sendable {
@@ -44,18 +130,18 @@ struct LedgerBudgetSuggestion: Equatable, Identifiable, Sendable {
     var id: String { account }
 }
 
-/// The engine's reply for one month.
+/// The engine's reply for one day.
 struct LedgerBudgetReport: Codable, Equatable, Sendable {
-    let month: String
+    let date: String
+    /// Of `unbudgeted` and `accounts`; every budget has its own.
     let currency: String
     let months: [String]
     let firstMonth: String
     let budgets: [LedgerBudgetLine]
-    /// What no budget covers, by first-level category.
-    let unbudgeted: [LedgerBudgetSpending]
+    /// What no budget covers this month, by first-level category.
+    let unbudgeted: [LedgerBudgetPart]
     /// Every category with spending, its subcategories included.
     let accounts: [LedgerBudgetSpending]
-    let projected: Int?
     let sources: [String]
     let ignored: Int
 
@@ -68,8 +154,13 @@ struct LedgerBudgetReport: Codable, Equatable, Sendable {
         return max(0, known.reduce(0, +) / known.count)
     }
 
-    func average(account: String) -> Int? {
-        average(accounts.first { $0.account == account }?.spending ?? months.map { _ in 0 })
+    /// Of several categories; one inside another counts once.
+    func average(accounts picked: [String]) -> Int? {
+        let outer = picked.filter { account in !picked.contains { account.hasPrefix($0 + ":") } }
+        let averages = Set(outer).compactMap { account in
+            average(accounts.first { $0.account == account }?.spending ?? months.map { _ in 0 })
+        }
+        return averages.isEmpty ? nil : averages.reduce(0, +)
     }
 
     /// A first set of budgets: what each first-level category usually costs,
@@ -87,151 +178,153 @@ struct LedgerBudgetReport: Codable, Equatable, Sendable {
         let step = minorUnits < 100_00 ? 10_00 : minorUnits < 1000_00 ? 50_00 : 100_00
         return (minorUnits + step - 1) / step * step
     }
-
-    /// Where a budgeted account's money went this month, by the level below
-    /// it, largest first. What has a budget of its own is not in it, and what
-    /// was booked on the account itself comes under its own name.
-    func breakdown(of line: LedgerBudgetLine) -> [LedgerBudgetSpending] {
-        let prefix = line.account + ":", depth = line.account.split(separator: ":").count + 1
-        let nested = budgets.filter { $0.account.hasPrefix(prefix) }
-        let children = accounts.filter { $0.account.hasPrefix(prefix) && $0.account.split(separator: ":").count == depth }
-            .map { child in
-                let own = nested.filter { $0.account == child.account || $0.account.hasPrefix(child.account + ":") }
-                    .reduce(0) { $0 + $1.used }
-                return LedgerBudgetSpending(account: child.account, spending: [child.current - own])
-            }
-            .filter { $0.current != 0 }
-        let direct = line.used - children.reduce(0) { $0 + $1.current }
-        let all = children + (direct != 0 && !children.isEmpty ? [LedgerBudgetSpending(account: line.account, spending: [direct])] : [])
-        return all.sorted { ($1.current, $0.account) < ($0.current, $1.account) }
-    }
-}
-
-/// `yyyy-MM` arithmetic.
-enum LedgerBudgetMonth {
-    static func of(_ day: String) -> String { String(day.prefix(7)) }
-
-    static func shifted(_ month: String, by offset: Int) -> String {
-        let parts = month.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 2 else { return month }
-        let index = parts[0] * 12 + parts[1] - 1 + offset
-        return String(format: "%04d-%02d", index / 12, index % 12 + 1)
-    }
-
-    static func first(_ month: String) -> String { month + "-01" }
-
-    static func days(_ month: String) -> Int {
-        let parts = month.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 2 else { return 30 }
-        return LedgerDateRange.month(year: parts[0], month: parts[1]).dayCount
-    }
-
-    static func last(_ month: String) -> String { month + String(format: "-%02d", days(month)) }
-
-    /// The month the overview's card is about: the one the page shows, or
-    /// this one inside a longer range; nil when there is no budget to speak of.
-    static func shown(in range: LedgerDateRange, today: String) -> String? {
-        if range.preset == .month { return of(range.start) <= of(today) ? of(range.start) : nil }
-        return range.start <= today && today <= range.end ? of(today) : nil
-    }
 }
 
 /// A budget that recurring entries fill: rent, subscriptions. It is spent on
-/// its day rather than along the month, so it has no pace to keep.
+/// its day rather than along the period, so it has no pace to keep.
 struct LedgerBudgetFixed: Equatable, Sendable {
-    let line: LedgerBudgetLine
     let ruleNames: [String]
-    /// Periods of the month not recorded yet.
+    /// Entries of the period not recorded yet.
     let pending: Int
-    /// The last recorded day of the month.
+    /// The last recorded day of the period.
     let paid: String?
 
     /// Recurring entries that come to this share of a budget make it fixed.
     static let share = 0.8
 
-    static func of(_ line: LedgerBudgetLine, budgets: [LedgerBudgetLine], rules: [LedgerRecurringRule], month: String) -> LedgerBudgetFixed? {
-        let first = LedgerBudgetMonth.first(month), last = LedgerBudgetMonth.last(month)
+    static func of(_ line: LedgerBudgetLine, rules: [LedgerRecurringRule]) -> LedgerBudgetFixed? {
+        guard line.tags.isEmpty, !line.accounts.isEmpty, line.amount > 0 else { return nil }
         var total: Decimal = 0, names: [String] = [], pending = 0, paid: String?
-        for rule in rules where rule.kind == .expense && !rule.paused && rule.currency == line.nativeCurrency {
-            // The nearest budget above the account, as the engine counts.
-            let owner = budgets.filter { rule.toAccount == $0.account || rule.toAccount.hasPrefix($0.account + ":") }
-                .max { $0.account.count < $1.account.count }
-            guard owner?.account == line.account else { continue }
-            var periods: [String] = []
-            var day = rule.start >= first ? rule.start : LedgerRecurringSchedule.date(first)
-                .flatMap { LedgerRecurringSchedule.period(after: LedgerRecurringSchedule.text($0.addingTimeInterval(-86_400)), of: rule) }
-            while let current = day, current <= min(last, rule.until ?? last), periods.count < 31 {
-                periods.append(current)
+        for rule in rules where rule.kind == .expense && !rule.paused && rule.currency == line.currency && line.covers(account: rule.toAccount) {
+            guard line.paidFrom.isEmpty || LedgerBudgetLine.contains(line.paidFrom, rule.fromAccount) else { continue }
+            var days: [String] = []
+            var day = rule.start >= line.start ? rule.start
+                : LedgerRecurringSchedule.period(after: LedgerWidgetDates.adding(-1, to: line.start), of: rule)
+            while let current = day, current <= min(line.end, rule.until ?? line.end), days.count < 366 {
+                days.append(current)
                 day = LedgerRecurringSchedule.period(after: current, of: rule)
             }
-            guard !periods.isEmpty else { continue }
-            total += (ExactBookkeepingAmount.parse(rule.amount) ?? 0) * Decimal(periods.count)
+            guard !days.isEmpty else { continue }
+            total += (ExactBookkeepingAmount.parse(rule.amount) ?? 0) * Decimal(days.count)
             names.append(rule.name)
-            pending += periods.filter { $0 >= rule.next }.count
-            if let recorded = periods.last(where: { $0 < rule.next }) { paid = max(paid ?? "", recorded) }
+            pending += days.filter { $0 >= rule.next }.count
+            if let recorded = days.last(where: { $0 < rule.next }) { paid = max(paid ?? "", recorded) }
         }
-        guard let budget = ExactBookkeepingAmount.parse(line.number), budget > 0,
-              NSDecimalNumber(decimal: total / budget).doubleValue >= share else { return nil }
-        return LedgerBudgetFixed(line: line, ruleNames: names, pending: pending, paid: paid)
+        guard NSDecimalNumber(decimal: total * 100 / Decimal(line.amount)).doubleValue >= share else { return nil }
+        return LedgerBudgetFixed(ruleNames: names, pending: pending, paid: paid)
     }
 }
 
-/// One month as the page shows it.
+/// A budget with where today falls in it.
+struct LedgerBudgetEntry: Equatable, Identifiable, Sendable {
+    let line: LedgerBudgetLine
+    let fixed: LedgerBudgetFixed?
+    let today: String
+
+    var id: String { line.key }
+
+    /// The day of the period, from 1, and how many it has.
+    private var position: (day: Int, days: Int)? {
+        guard line.start <= today, today <= line.end, let first = LedgerWidgetDates.date(line.start),
+              let last = LedgerWidgetDates.date(line.end), let now = LedgerWidgetDates.date(today) else { return nil }
+        func days(_ date: Date) -> Int { Int((date.timeIntervalSince(first) / 86_400).rounded()) + 1 }
+        return (days(now), days(last))
+    }
+
+    /// Today counts: it can still be spent on.
+    var daysLeft: Int? { position.map { $0.days - $0.day + 1 } }
+    /// How far the period has come, today included; nil out of the period.
+    var progress: Double? { position.map { Double($0.day) / Double($0.days) } }
+    /// The day's mark on a bar, which a fixed budget has no use for.
+    var mark: Double? { fixed == nil ? progress : nil }
+    var perDay: Int? { fixed == nil ? daysLeft.map { max(0, line.remaining) / $0 } : nil }
+    /// Spent faster than the days go by, or over.
+    var needsAttention: Bool { line.state == .current && (line.isOver || mark.map { line.ratio > $0 } ?? false) }
+}
+
+/// The budgets of a day as the page shows them.
 struct LedgerBudgetOverview: Equatable, Sendable {
     let report: LedgerBudgetReport
-    /// By how much of each is spent, the most first.
-    let everyday: [LedgerBudgetLine]
-    let fixed: [LedgerBudgetFixed]
-    let total: Int
-    let used: Int
-    /// The day of the month in progress, else nil.
-    let day: Int?
-    let days: Int
+    let today: String
+    /// The one at the top of the page, on the overview and in the widget.
+    let lead: LedgerBudgetEntry?
+    /// The others in progress: over first, then by how much of each is spent.
+    let others: [LedgerBudgetEntry]
+    let upcoming: [LedgerBudgetEntry]
+    let ended: [LedgerBudgetEntry]
 
-    init(report: LedgerBudgetReport, rules: [LedgerRecurringRule], today: String) {
+    /// `pinned` is the key the user chose to lead; else it is the largest
+    /// monthly one, which most spending goes through.
+    init(report: LedgerBudgetReport, rules: [LedgerRecurringRule], today: String, pinned: String? = nil) {
         self.report = report
-        fixed = report.budgets.compactMap { .of($0, budgets: report.budgets, rules: rules, month: report.month) }
-            .sorted { ($1.line.amount, $0.line.account) < ($0.line.amount, $1.line.account) }
-        let fixedAccounts = Set(fixed.map(\.line.account))
-        everyday = report.budgets.filter { !fixedAccounts.contains($0.account) }
-            .sorted { ($1.ratio, $0.account) < ($0.ratio, $1.account) }
-        // A budget without a price is listed, but can't be added up.
-        let valued = report.budgets.filter(\.valued)
-        total = valued.reduce(0) { $0 + $1.amount }
-        used = valued.reduce(0) { $0 + $1.used }
-        day = LedgerBudgetMonth.of(today) == report.month ? Int(today.suffix(2)) : nil
-        days = LedgerBudgetMonth.days(report.month)
+        self.today = today
+        let entries = report.budgets.map { LedgerBudgetEntry(line: $0, fixed: .of($0, rules: rules), today: today) }
+        let current = entries.filter { $0.line.state == .current }
+        func weight(_ entry: LedgerBudgetEntry) -> (Int, Int, Int) {
+            (entry.fixed == nil ? 1 : 0, entry.line.period == .monthly && entry.line.currency == report.currency ? 1 : 0, entry.line.limit)
+        }
+        let lead = current.first { $0.id == pinned } ?? current.max { weight($0) < weight($1) }
+        self.lead = lead
+        others = current.filter { $0.id != lead?.id }.sorted {
+            if $0.line.isOver != $1.line.isOver { return $0.line.isOver }
+            if ($0.fixed == nil) != ($1.fixed == nil) { return $0.fixed == nil }
+            return ($1.line.ratio, $0.id) < ($0.line.ratio, $1.id)
+        }
+        upcoming = entries.filter { $0.line.state == .upcoming }.sorted { ($0.line.start, $0.id) < ($1.line.start, $1.id) }
+        ended = entries.filter { $0.line.state == .ended }.sorted { ($1.line.end, $0.id) < ($0.line.end, $1.id) }
     }
 
-    var remaining: Int { total - used }
-    /// Today counts: it can still be spent on.
-    var daysLeft: Int? { day.map { max(1, days - $0 + 1) } }
-    /// How far the month has come, today included.
-    var progress: Double? { day.map { Double($0) / Double(days) } }
-
-    /// What can be spent a day until the month ends. What is set aside for
-    /// fixed entries is not up for spending.
-    var perDay: Int? {
-        daysLeft.map { max(0, remaining - reserved) / $0 }
+    func entry(_ key: String) -> LedgerBudgetEntry? {
+        ([lead].compactMap { $0 } + others + upcoming + ended).first { $0.id == key }
     }
 
-    /// What fixed entries still need this month.
-    var reserved: Int { fixed.filter(\.line.valued).reduce(0) { $0 + max(0, $1.line.remaining) } }
+    /// What is over, or spent faster than the days go by, besides the lead.
+    var attention: [LedgerBudgetEntry] { others.filter(\.needsAttention) }
+}
 
-    /// The budgets that are over, by how much, then the everyday ones by how
-    /// much of each is spent.
-    var ranked: [LedgerBudgetLine] {
-        report.budgets.filter(\.isOver).sorted { ($0.remaining, $0.account) < ($1.remaining, $1.account) }
-            + everyday.filter { $0.valued && !$0.isOver }
+/// The budget put first, kept on the device for one ledger, and whether the
+/// offer to merge budgets was turned down.
+enum LedgerBudgetPreference {
+    static func pinned(_ ledger: UUID, defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: "ledger.budget.pinned." + ledger.uuidString)
     }
 
-    /// What is over, or spent faster than the days go by.
-    var attention: [LedgerBudgetLine] {
-        ranked.filter { line in line.isOver || progress.map { line.ratio > $0 } ?? false }
+    static func pin(_ key: String?, _ ledger: UUID, defaults: UserDefaults = .standard) {
+        defaults.set(key, forKey: "ledger.budget.pinned." + ledger.uuidString)
     }
 
-    static func sum(_ lines: [LedgerBudgetLine]) -> (used: Int, amount: Int) {
-        lines.filter(\.valued).reduce((0, 0)) { ($0.0 + $1.used, $0.1 + $1.amount) }
+    static func declinedTidy(_ ledger: UUID, defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: "ledger.budget.tidy-declined." + ledger.uuidString)
+    }
+
+    static func declineTidy(_ ledger: UUID, defaults: UserDefaults = .standard) {
+        defaults.set(true, forKey: "ledger.budget.tidy-declined." + ledger.uuidString)
+    }
+}
+
+/// Monthly budgets of subcategories that could be one of the category over
+/// them, from when a budget could only cover one category each.
+struct LedgerBudgetMerge: Equatable, Identifiable, Sendable {
+    let account: String
+    let currency: String
+    let lines: [LedgerBudgetLine]
+
+    var id: String { account + " " + currency }
+    var amount: Int { lines.reduce(0) { $0 + $1.amount } }
+
+    static func groups(_ report: LedgerBudgetReport) -> [LedgerBudgetMerge] {
+        let taken = Set(report.budgets.map(\.key))
+        let plain = report.budgets.filter {
+            !$0.plan && $0.period == .monthly && $0.name.isEmpty && !$0.carryLeft && !$0.carryOver && $0.adjustments.isEmpty
+                && $0.key.split(separator: ":").count >= 3
+        }
+        let groups = Dictionary(grouping: plain) { $0.key.split(separator: ":").prefix(2).joined(separator: ":") }
+        // One nested in another would be counted twice, and one key holds one currency.
+        return groups.compactMap { account, lines in
+            guard !taken.contains(account), lines.count > 1, Set(lines.map(\.currency)).count == 1,
+                  !lines.contains(where: { line in lines.contains { line.key.hasPrefix($0.key + ":") } }) else { return nil }
+            return LedgerBudgetMerge(account: account, currency: lines[0].currency, lines: lines)
+        }.sorted { ($1.amount, $0.account) < ($0.amount, $1.account) }
     }
 }
 
@@ -241,21 +334,27 @@ enum LedgerBudgetAlerts {
 
     /// What was known at the last look, kept on the device for one ledger.
     struct State: Codable, Equatable, Sendable {
-        let month: String
-        let used: [String: Int]
-        let over: Set<String>
+        struct Budget: Codable, Equatable, Sendable {
+            let start: String
+            let used: Int
+            let over: Bool
+        }
+
+        let budgets: [String: Budget]
     }
 
     /// The new state, and how many budgets went over since the last look. A
     /// budget set below what is already spent is the user's own doing and not
     /// news; one that comes back under and goes over again is.
     static func look(at overview: LedgerBudgetOverview, last: State?) -> (state: State, fresh: Int) {
-        let budgets = overview.report.budgets.filter(\.valued), month = overview.report.month
-        let state = State(month: month, used: Dictionary(uniqueKeysWithValues: budgets.map { ($0.account, $0.used) }),
-                          over: Set(budgets.filter(\.isOver).map(\.account)))
-        guard let last, last.month == month else { return (state, state.over.count) }
-        let fresh = state.over.subtracting(last.over).filter { account in
-            last.used[account].map { state.used[account, default: 0] > $0 } ?? false
+        let lines = overview.report.budgets.filter { $0.alert && $0.state == .current }
+        let state = State(budgets: Dictionary(lines.map { ($0.key, .init(start: $0.start, used: $0.used, over: $0.isOver && $0.used > 0)) },
+                                              uniquingKeysWith: { first, _ in first }))
+        let fresh = state.budgets.filter { key, budget in
+            guard budget.over else { return false }
+            guard let last else { return true }
+            guard let before = last.budgets[key] else { return false }
+            return before.start != budget.start || !before.over && budget.used > before.used
         }
         return (state, fresh.count)
     }
@@ -263,14 +362,18 @@ enum LedgerBudgetAlerts {
     /// No names or amounts, since a notification shows on a locked phone.
     static func occurrence(count: Int, now: Date) -> LedgerReminderOccurrence {
         LedgerReminderOccurrence(kind: .budget, fireDate: now, title: String(localized: "预算超支了"),
-            body: String(localized: "有 \(count) 类支出超出了本月预算。"),
+            body: String(localized: "有 \(count) 条预算超支了。"),
             categoryIdentifier: LedgerReminderNotification.plainCategory, url: url)
     }
 }
 
-/// A category by the name it has elsewhere. A first-level category often has
-/// no account of its own.
+/// A budget by its own name, or its category by the name it has elsewhere. A
+/// first-level category often has no account of its own.
 enum LedgerBudgetName {
+    static func title(_ line: LedgerBudgetLine, accounts: [LedgerAccount]) -> String {
+        line.name.isEmpty ? title(line.key, accounts: accounts) : line.name
+    }
+
     static func title(_ path: String, accounts: [LedgerAccount]) -> String {
         if let account = accounts.first(where: { $0.account == path }) {
             return LedgerAccountChoice(account: path, label: account.displayLabel, group: account.group, active: account.active).title
@@ -281,38 +384,8 @@ enum LedgerBudgetName {
     }
 }
 
-// MARK: - Writing
-
-/// A new amount for one account; "0" ends its budget.
-struct LedgerBudgetChange: Equatable, Sendable {
-    let account: String
-    let number: String
-    let currency: String
-    /// What is in force before the change, put back after 只改这个月.
-    var previous: Amount?
-
-    struct Amount: Equatable, Sendable {
-        let number: String
-        let currency: String
-    }
-}
-
-enum LedgerBudgetScope: String, CaseIterable, Sendable {
-    /// From this month on.
-    case onward
-    /// This month alone.
-    case month
-}
-
 /// A typed budget amount. A decimal pad types a comma in some regions.
 enum LedgerBudgetInput {
-    /// As Beancount reads it, two decimals; empty is "0.00". nil when it is
-    /// not an amount.
-    static func number(_ text: String, decimalSeparator: String? = Locale.current.decimalSeparator) -> String? {
-        guard let units = minorUnits(text, decimalSeparator: decimalSeparator) else { return nil }
-        return number(minorUnits: units)
-    }
-
     static func minorUnits(_ text: String, decimalSeparator: String? = Locale.current.decimalSeparator) -> Int? {
         var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if value.isEmpty { return 0 }
@@ -324,82 +397,14 @@ enum LedgerBudgetInput {
         return NSDecimalNumber(decimal: amount * 100).rounding(accordingToBehavior: nil).intValue
     }
 
+    /// As Beancount reads it, two decimals.
     static func number(minorUnits: Int) -> String {
-        String(format: "%d.%02d", minorUnits / 100, minorUnits % 100)
+        let magnitude = abs(minorUnits)
+        return (minorUnits < 0 ? "-" : "") + String(format: "%d.%02d", magnitude / 100, magnitude % 100)
     }
 
     /// For a text field: no thousands separator, no ".00".
-    static func field(_ number: String) -> String {
-        guard let units = minorUnits(number, decimalSeparator: ".") else { return number }
-        return units % 100 == 0 ? String(units / 100) : self.number(minorUnits: units)
-    }
-}
-
-/// A ledger file as text and the budgets in it. Edits touch only the
-/// directives they are about; comments and anything else stay.
-struct LedgerBudgetFile: Equatable, Sendable {
-    static let path = "budgets.bean"
-
-    private(set) var lines: [String]
-    /// The file's own line ending, kept when it is written back.
-    private let newline: String
-
-    init(text: String = "") {
-        newline = text.contains("\r\n") ? "\r\n" : "\n"
-        lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
-        if lines.last?.isEmpty == true { lines.removeLast() }
-    }
-
-    var text: String { lines.isEmpty ? "" : lines.joined(separator: newline) + newline }
-
-    struct Directive: Equatable, Sendable {
-        let range: Range<Int>
-        let month: String
-        let account: String
-    }
-
-    /// The monthly budgets of the file, the metadata under them included.
-    var directives: [Directive] {
-        let header = #/^(\d{4})[-\/](\d{1,2})[-\/]\d{1,2}\s+custom\s+"budget"\s+(Expenses:[^\s"]+)\s+"monthly"\s.*$/#
-        var found: [Directive] = [], index = 0
-        while index < lines.count {
-            guard let match = lines[index].wholeMatch(of: header), let month = Int(match.2) else { index += 1; continue }
-            var end = index + 1
-            while end < lines.count, lines[end].first?.isWhitespace == true,
-                  !lines[end].allSatisfy(\.isWhitespace) { end += 1 }
-            found.append(Directive(range: index..<end, month: "\(match.1)-" + String(format: "%02d", month), account: String(match.3)))
-            index = end
-        }
-        return found
-    }
-
-    mutating func remove(where matches: (Directive) -> Bool) {
-        for directive in directives.reversed() where matches(directive) { lines.removeSubrange(directive.range) }
-    }
-
-    mutating func append(month: String, account: String, number: String, currency: String) {
-        lines.append("\(LedgerBudgetMonth.first(month)) custom \"budget\" \(account) \"monthly\" \(number) \(currency)")
-    }
-
-    /// Writes `changes` from `month` on, or for it alone. `files` holds every
-    /// file with budgets, and the new lines go to `target`, one of them.
-    static func apply(_ changes: [LedgerBudgetChange], month: String, scope: LedgerBudgetScope,
-                      files: inout [String: LedgerBudgetFile], target: String) {
-        let next = LedgerBudgetMonth.shifted(month, by: 1)
-        for change in changes {
-            let resumes = files.values.contains { $0.directives.contains { $0.account == change.account && $0.month == next } }
-            for path in files.keys {
-                files[path]?.remove {
-                    $0.account == change.account && ($0.month == month || scope == .onward && $0.month > month)
-                }
-            }
-            files[target, default: LedgerBudgetFile()]
-                .append(month: month, account: change.account, number: change.number, currency: change.currency)
-            // The month after goes back to what it was, unless it has its own.
-            if scope == .month, !resumes {
-                files[target]?.append(month: next, account: change.account, number: change.previous?.number ?? "0.00",
-                                      currency: change.previous?.currency ?? change.currency)
-            }
-        }
+    static func field(minorUnits: Int) -> String {
+        minorUnits % 100 == 0 ? String(minorUnits / 100) : number(minorUnits: minorUnits)
     }
 }

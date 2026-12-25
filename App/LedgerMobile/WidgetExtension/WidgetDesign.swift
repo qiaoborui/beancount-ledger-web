@@ -247,12 +247,14 @@ extension LedgerWidgetSnapshot {
         var result = LedgerWidgetSnapshot(updatedAt: snapshot.updatedAt, expense: expense(start: month, end: monthEnd),
             accounts: snapshot.accounts, imports: snapshot.imports, importsUpdatedAt: snapshot.importsUpdatedAt)
         result.insights = snapshot.insights
-        result.budget = LedgerWidgetBudgetSnapshot(month: String(today.prefix(7)), currency: "CNY", total: 800_000, used: 512_000,
-            reserved: 20_000, categories: [
-                .init(account: "Expenses:Travel", label: String(localized: "出行"), amount: 60_000, used: 68_000),
-                .init(account: "Expenses:Food", label: String(localized: "餐饮"), amount: 240_000, used: 168_000),
-                .init(account: "Expenses:Shopping", label: String(localized: "购物"), amount: 80_000, used: 32_000),
-            ])
+        let lastDay = LedgerWidgetDates.adding(-1, to: monthEnd)
+        func budget(_ label: String, limit: Int, used: Int) -> LedgerWidgetBudgetSnapshot.Item {
+            .init(key: label, label: label, start: month, end: lastDay, currency: "CNY", limit: limit, used: used, fixed: false)
+        }
+        result.budget = LedgerWidgetBudgetSnapshot(items: [
+            budget(String(localized: "餐饮"), limit: 240_000, used: 168_000), budget(String(localized: "出行"), limit: 60_000, used: 68_000),
+            budget(String(localized: "购物"), limit: 80_000, used: 32_000),
+        ])
         return result
     }()
 }

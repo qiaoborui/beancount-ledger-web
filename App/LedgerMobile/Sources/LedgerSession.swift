@@ -4942,7 +4942,7 @@ final class LedgerSession: ObservableObject {
         async let importDocumentsRequest: [LedgerImportDocument]? = try? await repository.importDocuments()
         let localRepository = repository as? LocalLedgerRepository
         async let budgetRequest: LedgerBudgetOverview? = try? await localRepository?.budgetOverview(
-            month: LedgerBudgetMonth.of(today), today: today, currency: valuationCurrency
+            day: today, today: today, currency: valuationCurrency
         )
         let (report, importDocuments, week, year, history) = await (reportRequest, importDocumentsRequest, weekRequest, yearRequest, historyRequest)
         let budget = await budgetRequest
