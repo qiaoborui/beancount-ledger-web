@@ -329,7 +329,7 @@ private struct LedgerBudgetTile: View {
                 Text(names.title(line)).balancedFont(size: LedgerType.body, weight: .medium).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 4)
                 Text(line.period == .once ? LedgerEventText.short(line.start) : LedgerBudgetText.every(line.period))
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1).fixedSize()
             }
             .foregroundStyle(BalancedPalette.ink)
             Spacer(minLength: LedgerSpace.small)

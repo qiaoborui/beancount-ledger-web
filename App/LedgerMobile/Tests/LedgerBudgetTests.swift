@@ -280,6 +280,18 @@ final class LedgerBudgetTests: XCTestCase {
         """)
     }
 
+    func testASecondBudgetOfACategoryGoesByItsName() throws {
+        let before = "2026-01-01 custom \"budget\" Expenses:Food \"monthly\" 2000.00 CNY\n"
+        var weekly = draft(["Expenses:Food"], 50000, name: "每周吃饭", period: .weekly)
+        XCTAssertThrowsError(try apply([.save(weekly, replacing: nil)], to: [target: before]))
+        weekly.separate = true
+        XCTAssertEqual(try apply([.save(weekly, replacing: nil)], to: [target: before])[target], before + """
+        2026-12-21 custom "budget-plan" "每周吃饭" "weekly" 500.00 CNY
+          accounts: "Expenses:Food"
+
+        """)
+    }
+
     func testMovingAndMerging() throws {
         let before = """
         2026-01-01 custom "budget" Expenses:Food:Lunch "monthly" 100.00 CNY

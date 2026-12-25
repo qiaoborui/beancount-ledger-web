@@ -358,8 +358,13 @@ func (p planning) setBudget(raw json.RawMessage) (any, error) {
 	} else {
 		next.date, next.until = budgetStart(next.period, today), ""
 	}
-	// Fava knows "budget"; what it cannot say goes in a "budget-plan".
-	if len(next.accounts) == 1 && len(next.tags) == 0 && len(next.paidFrom) == 0 && !next.once() {
+	// Fava knows "budget"; what it cannot say goes in a "budget-plan", and so
+	// does a second budget of a category, which goes by its name.
+	single := len(next.accounts) == 1 && len(next.tags) == 0 && len(next.paidFrom) == 0 && !next.once()
+	if single && next.name != "" && (old == nil || old.key != next.accounts[0]) && files.budget(next.accounts[0], today) != nil {
+		single = false
+	}
+	if single {
 		next.kind, next.key = "budget", next.accounts[0]
 	} else {
 		next.kind, next.key = "budget-plan", next.name

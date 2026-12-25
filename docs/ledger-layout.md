@@ -102,7 +102,7 @@ The app's 预算 page keeps budgets in `budgets.bean`. One for a single category
 
 It covers the account's subcategories and holds from the period its date is in, until a later one for the same account; an amount of 0 ends it. The metadata is optional, and Fava ignores it: `name` is what the app calls it, `rollover` takes both what is left and what is overspent to the next period (`"left"` or `"over"` takes only one), and `alert: FALSE` keeps 超支提醒 quiet about it. A week begins on Monday.
 
-A budget for several categories, a tag, a paying account or a range of days is a `budget-plan`, known by its name. A posting counts when it is under one of `accounts` (any expense without them), in a transaction with one of `tags` and a posting under one of `paid-from`. `"once"` runs from its date until `until`:
+A budget for several categories, a tag, a paying account or a range of days, or a second one for a category, is a `budget-plan`, known by its name. A posting counts when it is under one of `accounts` (any expense without them), in a transaction with one of `tags` and a posting under one of `paid-from`. `"once"` runs from its date until `until`:
 
 ```beancount
 2026-02-10 custom "budget-plan" "北海道" "once" 60000.00 JPY

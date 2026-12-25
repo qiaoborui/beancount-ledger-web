@@ -172,6 +172,10 @@ func TestSetBudgetChangesOnlyWhatIsGiven(t *testing.T) {
 func TestBudgetPlansAreRenamedAndAdjusted(t *testing.T) {
 	p := planningFor(t, planningLedgerFiles())
 	p.must(t, "set_budget", `{"name":"旅行","period":"once","start":"2026-07-01","until":"2026-07-05","tags":["#trip"],"amount":"4000","currency":"CNY"}`)
+	if output := p.must(t, "set_budget", `{"name":"每周吃饭","period":"weekly","accounts":["Expenses:Food"],"amount":"400","currency":"CNY"}`); output["budget"] != "每周吃饭" {
+		t.Fatalf("output = %v", output)
+	}
+	p.must(t, "set_budget", `{"budget":"每周吃饭","amount":"0"}`)
 	p.must(t, "adjust_budget", `{"budget":"旅行","amount":"200","from":"Expenses:Food"}`)
 	p.must(t, "set_budget", `{"budget":"旅行","name":"出差","amount":"5000"}`)
 	if got := p.file(t, "budgets.bean"); got != planningBudgets+`2026-06-30 custom "budget-adjust" "Expenses:Food" -200.00 CNY

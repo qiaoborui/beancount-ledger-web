@@ -20,6 +20,8 @@ struct LedgerBudgetDraft: Equatable, Sendable {
     var carryLeft = false
     var carryOver = false
     var alert = true
+    /// Its one category has another budget, so it goes by its name.
+    var separate = false
 
     init(currency: String) { self.currency = currency }
 
@@ -34,7 +36,7 @@ struct LedgerBudgetDraft: Equatable, Sendable {
     }
 
     /// Fava knows a budget of one category; what it cannot say is a plan.
-    var isPlan: Bool { accounts.count != 1 || !tags.isEmpty || !paidFrom.isEmpty || period == .once }
+    var isPlan: Bool { separate || accounts.count != 1 || !tags.isEmpty || !paidFrom.isEmpty || period == .once }
     var key: String { isPlan ? name : accounts[0] }
 
     enum Problem: Equatable { case amount, name, days }

@@ -50,14 +50,26 @@ struct LedgerBudgetEditor: View {
         var filled = draft
         filled.amount = LedgerBudgetInput.minorUnits(amount) ?? 0
         filled.name = LedgerBudgetDraft.cleaned(name: draft.name)
-        if filled.isPlan, filled.name.isEmpty { filled.name = LedgerBudgetNames(session).suggestion(filled) }
+        filled.separate = separate
+        if filled.isPlan, filled.name.isEmpty { filled.name = suggestion }
         if filled.period == .once { (filled.start, filled.until) = (LedgerDateRange.format(start), LedgerDateRange.format(until)) }
         if alertChanged { filled.alert = alert }
         return filled
     }
 
+    /// The one category picked has a budget already, such as a monthly one
+    /// beside this weekly one.
+    private var separate: Bool {
+        draft.accounts.count == 1 && report.budgets.contains { $0.key == draft.accounts[0] && $0.key != request.line?.key }
+    }
+
+    private var suggestion: String {
+        let name = LedgerBudgetNames(session).suggestion(draft)
+        return separate && draft.period != .once ? LedgerBudgetText.every(draft.period) + name : name
+    }
+
     private var canSave: Bool {
-        !busy && filled.problem == nil && (request.line.map { LedgerBudgetDraft($0) != filled } ?? true || alertChanged)
+        !busy && filled.problem == nil && (changed(filled) || alertChanged)
     }
 
     var body: some View {
@@ -111,11 +123,18 @@ struct LedgerBudgetEditor: View {
         .onAppear(perform: prepare)
     }
 
+    private func changed(_ filled: LedgerBudgetDraft) -> Bool {
+        guard let line = request.line else { return true }
+        var before = LedgerBudgetDraft(line)
+        before.separate = filled.separate
+        return before != filled
+    }
+
     // MARK: Name and amount
 
     private var header: some View {
         VStack(spacing: 2) {
-            TextField(LedgerBudgetNames(session).suggestion(draft), text: $draft.name)
+            TextField(suggestion, text: $draft.name)
                 .balancedFont(size: LedgerType.title, weight: .semibold)
                 .multilineTextAlignment(.center)
                 .focused($focused, equals: .name)
@@ -357,7 +376,7 @@ struct LedgerBudgetEditor: View {
         busy = true
         defer { busy = false }
         do {
-            if request.line.map({ LedgerBudgetDraft($0) != draft }) ?? true {
+            if changed(draft) {
                 try await session.saveBudgets([.save(draft, replacing: request.line?.key)], sources: report.sources)
             }
             if alertChanged, alert, !reminders.settings.budget.isEnabled { reminders.update { $0.budget.isEnabled = true } }

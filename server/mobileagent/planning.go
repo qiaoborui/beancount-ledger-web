@@ -73,7 +73,7 @@ func (p planning) tools() []agent.AgentTool {
 	}
 	return append(tools,
 		fileTool{name: "set_budget", title: "修改预算",
-			description: "新建或修改一条预算，写进草稿，从这一期起生效，以前的期不变。只管一个分类时给 accounts 一个分类；管几个分类、标签、付款账户或一段日期时必须给 name。改已有的预算时 budget 填 get_budget 里的 budget，没给的字段保持原样。",
+			description: "新建或修改一条预算，写进草稿，从这一期起生效，以前的期不变。只管一个分类时给 accounts 一个分类；这个分类已经有预算、想再加一条（例如按周）时也要给 name；管几个分类、标签、付款账户或一段日期时必须给 name。改已有的预算时 budget 填 get_budget 里的 budget，没给的字段保持原样。",
 			parameters: objectParameters(map[string]any{"budget": str("要改的预算，来自 get_budget 的 budget；新建时不填"),
 				"name":      str("名称，例如 打车；只管一个分类时可不填"),
 				"amount":    str("每期金额，例如 2000；0 表示取消这条预算"),
