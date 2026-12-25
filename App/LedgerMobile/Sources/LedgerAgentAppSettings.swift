@@ -65,8 +65,17 @@ struct LedgerAgentAppSettings: Codable, Equatable, Sendable {
             var time: String
         }
 
+        /// 周期账单的到期提醒.
+        struct Recurring: Codable, Equatable, Sendable {
+            var enabled: Bool
+            /// HH:MM, 24-hour.
+            var time: String
+        }
+
         var bookkeeping: Bookkeeping
         var imports: Imports
+        /// Optional, so a snapshot from before the setting still decodes.
+        var recurring: Recurring? = nil
     }
 
     var overview: Overview
@@ -197,7 +206,9 @@ extension LedgerAgentAppSettings {
                                              cadence: Self.rawValue(of: reminders.imports.cadence),
                                              weekday: Self.weekday(of: reminders.imports.cadence),
                                              day: Self.day(of: reminders.imports.cadence),
-                                             time: reminders.imports.time.text)))
+                                             time: reminders.imports.time.text),
+                              recurring: .init(enabled: reminders.recurring.isEnabled,
+                                               time: reminders.recurring.time.text)))
     }
 
     static func overviewEntries(defaults: UserDefaults = .standard) -> [OverviewEntry] {
@@ -340,10 +351,16 @@ extension LedgerAgentAppSettings {
             default:
                 throw LedgerAgentAppSettingsError(String(localized: "导入提醒只能是 weekly（每周）或 monthly（每月）"))
             }
+            var recurring = LedgerRecurringReminderSettings()
+            if let wire = reminders.recurring {
+                recurring.isEnabled = wire.enabled
+                recurring.time = try Self.time(wire.time, at: String(localized: "到期提醒的时间"))
+            }
             return .reminders(LedgerReminderSettings(
                 bookkeeping: .init(isEnabled: bookkeeping.enabled, time: time, repeats: repeats,
                                    skipsRecordedDays: bookkeeping.skipsRecordedDays),
-                imports: .init(isEnabled: imports.enabled, cadence: cadence, time: importTime)))
+                imports: .init(isEnabled: imports.enabled, cadence: cadence, time: importTime),
+                recurring: recurring))
         }
     }
 
@@ -413,10 +430,11 @@ extension LedgerAgentAppSettingsHost {
                         }
                     case let .reminders(values):
                         LedgerLocalReminders.shared.update {
-                            // 到期提醒 is not among the settings the assistant changes.
-                            let recurring = $0.recurring
-                            $0 = values
-                            $0.recurring = recurring
+                            // Only what the snapshot carries: the rest is not
+                            // the assistant's to reset.
+                            $0.bookkeeping = values.bookkeeping
+                            $0.imports = values.imports
+                            if settings.reminders.recurring != nil { $0.recurring = values.recurring }
                         }
                     }
                     result.applied.append(section)
