@@ -285,6 +285,7 @@ struct LedgerShellPage: View {
             rootPage
                 .modifier(LedgerSidebarToggle(state: state, requested: sidebarToggle))
         }
+        .modifier(LedgerToastFootReader(selected: state.selection == tab, hasIconBar: state.iconBar != nil))
         .environment(\.ledgerIconTabBar, state.iconBar)
         .environment(\.ledgerTabSelected, state.selection == tab)
         .ledgerSoftTopEdge()

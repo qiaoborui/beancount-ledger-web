@@ -29,16 +29,25 @@ enum LedgerToastLayout {
     static let margin: CGFloat = 16
     static let maxWidth: CGFloat = 560
     static let radius: CGFloat = 25
-    /// The tab bar under the shell's own toast.
-    static let tabBarHeight: CGFloat = 49
-    /// How much of the screen's foot Pilot's composer takes, the tab bar and
-    /// the keyboard included. Kept by its page, read when a toast is drawn.
-    @MainActor static var composerFoot: CGFloat = 0
 
     /// Longer while VoiceOver reads it out.
     @MainActor static var transientDuration: Duration {
         .seconds(UIAccessibility.isVoiceOverRunning ? 8 : 3)
     }
+}
+
+/// How much of the screen's foot is taken where the shell's own toast stands:
+/// the shell lies over the pages, so its own insets leave out their bars.
+@MainActor @Observable
+final class LedgerToastFoot {
+    static let shared = LedgerToastFoot()
+
+    /// The page on screen: its tab bar, the home indicator, the keyboard.
+    var page: CGFloat = 0
+    /// The same on Pilot's page, its composer included.
+    var composer: CGFloat = 0
+
+    private init() {}
 }
 
 struct LedgerToastView: View {
@@ -52,6 +61,8 @@ struct LedgerToastView: View {
     @State private var textHeight: CGFloat = 0
     @State private var shownHeight: CGFloat = 0
     @State private var drag: CGFloat = 0
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 19
+    @ScaledMetric(relativeTo: .body) private var closeSize: CGFloat = 13
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var closable: Bool { toast.canDismiss && !toast.isTransient }
@@ -59,7 +70,7 @@ struct LedgerToastView: View {
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             Image(systemName: toast.style.toastImage)
-                .font(.system(size: 19))
+                .font(.system(size: min(iconSize, 34)))
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(BalancedPalette.page, toast.style.color)
                 .accessibilityHidden(true)
@@ -71,7 +82,7 @@ struct LedgerToastView: View {
             }
             if closable {
                 Button(action: close) {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .semibold))
+                    Image(systemName: "xmark").font(.system(size: min(closeSize, 24), weight: .semibold))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -85,6 +96,7 @@ struct LedgerToastView: View {
         .padding(.vertical, 3)
         .frame(minHeight: 50)
         .ledgerToastSurface()
+        .contentShape(RoundedRectangle(cornerRadius: LedgerToastLayout.radius, style: .continuous))
         .frame(maxWidth: LedgerToastLayout.maxWidth)
         .offset(y: max(0, drag))
         .gesture(swipe, including: closable ? .all : .subviews)
@@ -258,9 +270,15 @@ extension View {
 struct LedgerShellToastFoot<Content: View>: View {
     @ViewBuilder var content: Content
     @EnvironmentObject private var session: LedgerSession
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var foot: CGFloat {
+        guard session.phase == .ready else { return 0 }
+        return session.primaryDestinationID == LedgerDestination.agent.rawValue
+            ? LedgerToastFoot.shared.composer : LedgerToastFoot.shared.page
+    }
 
     var body: some View {
+        let foot = foot
         GeometryReader { proxy in
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -268,17 +286,29 @@ struct LedgerShellToastFoot<Content: View>: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, LedgerToastLayout.margin)
-            .padding(.bottom, LedgerToastLayout.gap + clearance(inset: proxy.safeAreaInsets.bottom))
+            .padding(.bottom, LedgerToastLayout.gap + max(0, foot - proxy.safeAreaInsets.bottom))
         }
     }
+}
 
-    private func clearance(inset: CGFloat) -> CGFloat {
-        guard session.phase == .ready else { return 0 }
-        if session.primaryDestinationID == LedgerDestination.agent.rawValue {
-            return max(0, LedgerToastLayout.composerFoot - inset)
-        }
-        // A keyboard covers the tab bar and is part of the inset already.
-        return horizontalSizeClass == .compact && inset < 100 ? LedgerToastLayout.tabBarHeight : 0
+/// Reports the foot of a shell tab's page while that tab is on screen.
+struct LedgerToastFootReader: ViewModifier {
+    let selected: Bool
+    /// The icon bar is not always part of a page's inset (`LedgerToastHost`).
+    let hasIconBar: Bool
+    @State private var inset: CGFloat = 0
+
+    private var foot: CGFloat? {
+        guard selected else { return nil }
+        return inset + (hasIconBar && inset < LedgerIconTabBar.height ? LedgerIconTabBar.height : 0)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { inset = $0 }
+            .onChange(of: foot, initial: true) { _, foot in
+                if let foot { LedgerToastFoot.shared.page = foot }
+            }
     }
 }
 

@@ -173,6 +173,7 @@ private struct LedgerTransactionActions: ViewModifier {
                     try await session.updateTransaction(source: action.transaction.source, entry: entry)
                 }
                 confirmationFeedback &+= 1
+                LedgerSaveNotices.post(String(localized: "交易修改已保存"))
             }
         case .tags:
             TransactionTagEditorSheet(selectedCount: 1) { tags in
@@ -183,6 +184,7 @@ private struct LedgerTransactionActions: ViewModifier {
                     try await session.addTransactionTags(sources: [action.transaction.source], tags: tags)
                 }
                 confirmationFeedback &+= 1
+                LedgerSaveNotices.post(String(localized: "已添加标签"))
             }
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
@@ -192,7 +194,10 @@ private struct LedgerTransactionActions: ViewModifier {
             TransactionDeleteSheet(transaction: action.transaction, localAction: action.authority,
                 onFailed: { error in
                     if action.authority != nil { endFailedAction(error) }
-                }, onDeleted: { confirmationFeedback &+= 1 })
+                }, onDeleted: {
+                    confirmationFeedback &+= 1
+                    LedgerSaveNotices.post(String(localized: "交易已从账本删除"))
+                })
         }
     }
 
@@ -2226,7 +2231,9 @@ private struct TransactionFilterSheet: View {
                 }
             }
             .ledgerToast(facetsReady ? nil : facetsError.map { error in
-                LedgerToast(message: error, action: onRetryFacets.map { .init(title: String(localized: "重试"), perform: $0) })
+                LedgerToast(message: error, action: onRetryFacets.map { retry in
+                    .init(title: String(localized: "重试")) { retry() }
+                })
             })
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
@@ -2366,23 +2373,27 @@ struct TransactionRow: View {
     }
 }
 
+/// A write that is still running or came back. One that went through says so
+/// in a toast, not in its row.
 private struct TransactionMutationBadge: View {
     let phase: LedgerTransactionMutationPhase
 
-    private var presentation: (title: String, image: String, color: Color) {
+    private var presentation: (title: String, image: String, color: Color)? {
         switch phase {
         case .pending: (String(localized: "正在验证并保存"), "clock.arrow.circlepath", BalancedPalette.ink)
-        case .confirmed: (String(localized: "已保存 · 正在更新"), "checkmark.circle", BalancedPalette.income)
+        case .confirmed: nil
         case .failed: (String(localized: "未保存 · 已恢复"), "arrow.uturn.backward.circle", BalancedPalette.expense)
         }
     }
 
     var body: some View {
-        Label(presentation.title, systemImage: presentation.image)
-            .font(.system(.caption2, design: .default, weight: .semibold))
-            .foregroundStyle(presentation.color)
-            .contentTransition(.opacity)
-            .accessibilityIdentifier("transaction-mutation-state")
+        if let presentation {
+            Label(presentation.title, systemImage: presentation.image)
+                .font(.system(.caption2, design: .default, weight: .semibold))
+                .foregroundStyle(presentation.color)
+                .contentTransition(.opacity)
+                .accessibilityIdentifier("transaction-mutation-state")
+        }
     }
 }
 
@@ -3082,7 +3093,10 @@ struct TransactionDetailView: View {
         .sheet(isPresented: $deletionPresented, onDismiss: revokeAction) {
             TransactionDeleteSheet(transaction: transaction, localAction: localAction,
                 onFailed: { error in if localAction != nil { finishFailedAction(error) } },
-                onDeleted: { dismiss() })
+                onDeleted: {
+                    dismiss()
+                    LedgerSaveNotices.post(String(localized: "交易已从账本删除"))
+                })
                 .ledgerPrivacyProtectedSheet()
         }
         .sheet(isPresented: $duplicatePresented) {
@@ -3095,6 +3109,7 @@ struct TransactionDetailView: View {
                 prefillPostings: ManualEntryPostings.duplicate(of: transaction),
                 onSave: { entry in
                     try await session.addLocalTransaction(entry)
+                    LedgerSaveNotices.post(String(localized: "已复制并记录新流水"))
                 }
             )
             .ledgerPrivacyProtectedSheet()
@@ -3116,6 +3131,7 @@ struct TransactionDetailView: View {
                         localEditCompleted = true
                         editorPresented = false
                         dismiss()
+                        LedgerSaveNotices.post(String(localized: "交易修改已保存"))
                         return
                     } else {
                         try await session.updateTransaction(source: transaction.source, entry: entry)

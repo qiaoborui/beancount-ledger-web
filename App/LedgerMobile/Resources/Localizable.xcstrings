@@ -16487,16 +16487,6 @@
         }
       }
     },
-    "已保存 · 正在更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved · updating"
-          }
-        }
-      }
-    },
     "已保存到本机" : {
       "localizations" : {
         "en" : {
@@ -16797,6 +16787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copied %lld transactions. Paste them into Numbers or Excel."
+          }
+        }
+      }
+    },
+    "已添加标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags added"
           }
         }
       }
