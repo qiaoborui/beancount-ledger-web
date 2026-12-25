@@ -62,12 +62,8 @@ struct BeanTransactionImportView: View {
                         .font(.caption2)
                 }
 
-                if let error {
-                    Section {
-                        StatusBanner(message: error) { self.error = nil }
-                    }
-                }
             }
+            .ledgerToast($error)
             .navigationTitle("导入 Beancount 交易")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)

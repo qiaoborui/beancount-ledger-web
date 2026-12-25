@@ -22,15 +22,6 @@ struct PostDateBackfillView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let errorMessage {
-                    Section { StatusBanner(message: errorMessage) { self.errorMessage = nil } }
-                }
-                if let notice {
-                    Section {
-                        Text(notice).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
-                            .accessibilityIdentifier("post-date-backfill-notice")
-                    }
-                }
                 if let result {
                     summarySection(result)
                     fillSection(result)
@@ -46,6 +37,8 @@ struct PostDateBackfillView: View {
                     }
                 }
             }
+            .ledgerToast(errorMessage.map { text in LedgerToast(message: text) { errorMessage = nil } }
+                ?? notice.map { text in LedgerToast(message: text, style: .confirmed) { notice = nil } })
             .ledgerReadingList()
             .tint(BalancedPalette.fill)
             .privacySensitive()

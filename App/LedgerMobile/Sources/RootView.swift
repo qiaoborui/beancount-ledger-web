@@ -128,7 +128,7 @@ struct RootView: View {
             }
 
             // Saved-change confirmation over the whole shell. No `zIndex`:
-            // the banner must stay below the privacy cover and the launch
+            // the toast must stay below the privacy cover and the launch
             // view, which sit on the animation scope above.
             LedgerSaveToastOverlay()
             // Problems with a ledger's linked Beancount folder (Mac).

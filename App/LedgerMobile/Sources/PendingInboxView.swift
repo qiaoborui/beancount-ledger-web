@@ -252,12 +252,13 @@ struct PendingInboxView: View {
         }
     }
 
+    private var pageToast: LedgerToast? {
+        guard !session.isLocal || request.readable else { return nil }
+        return actionMessage.map { text in LedgerToast(message: text, style: actionStyle) { actionMessage = nil } }
+    }
+
     private var inboxContent: some View {
         VStack(spacing: 0) {
-            if let actionMessage, !session.isLocal || request.readable {
-                StatusBanner(message: actionMessage, style: actionStyle) { self.actionMessage = nil }
-                    .padding(.horizontal, 20).padding(.top, 8)
-            }
             if session.isLocal, let loadError {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(loadError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
@@ -282,6 +283,7 @@ struct PendingInboxView: View {
                     Spacer()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ledgerToast(pageToast)
                 footerBar
             } else {
                 List {
@@ -309,6 +311,7 @@ struct PendingInboxView: View {
                         .listRowSeparator(.hidden)
                     }
                 }
+                .ledgerToast(pageToast)
                 .listStyle(.plain)
                 .listSectionSpacing(0)
                 .scrollContentBackground(.hidden)

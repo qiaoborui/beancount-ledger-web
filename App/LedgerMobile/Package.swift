@@ -96,7 +96,7 @@ let package = Package(
                 "InstitutionPickerSheet.swift",
                 "BeanTransactionImport.swift",
                 "BookkeepingPreviewView.swift",
-                "LedgerSaveToastOverlay.swift",
+                "LedgerToast.swift",
                 "LedgerAgentView.swift",
                 "LedgerAgentVoiceRecorder.swift",
                 "LedgerAgentVoiceViews.swift",

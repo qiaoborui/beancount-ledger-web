@@ -57,9 +57,6 @@ struct LedgerLinuxFilesView: View {
 
     private var files: some View {
         List {
-            if let error {
-                Section { StatusBanner(message: error) { self.error = nil } }
-            }
             if !loading && entries.isEmpty && error == nil {
                 Section { Text("空文件夹").foregroundStyle(BalancedPalette.meta) }
             }
@@ -82,6 +79,7 @@ struct LedgerLinuxFilesView: View {
                 }
             }
         }
+        .ledgerToast($error)
         .font(.body)
         .ledgerSubpageChrome(path == "/" ? "/" : (path as NSString).lastPathComponent, actions: AnyView(
             Menu {

@@ -33,7 +33,6 @@ struct LedgerEventEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: LedgerSpace.card) {
-                    if let errorMessage { StatusBanner(message: errorMessage) { self.errorMessage = nil } }
                     nameCard
                     dateCard
                     preview
@@ -42,6 +41,7 @@ struct LedgerEventEditor: View {
                 .padding(.top, 6)
                 .padding(.bottom, LedgerSpace.section)
             }
+            .ledgerToast($errorMessage)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)

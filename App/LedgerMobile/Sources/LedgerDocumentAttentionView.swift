@@ -20,9 +20,6 @@ struct LedgerDocumentAttentionView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if let errorMessage, snapshot != nil {
-                    StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.top, 6)
-                }
                 if let snapshot, !session.privacyShielded {
                     if snapshot.attentionCount == 0 { done } else { content(snapshot) }
                 } else if let errorMessage {
@@ -36,6 +33,7 @@ struct LedgerDocumentAttentionView: View {
             .padding(.bottom, 24)
             .disabled(busy)
         }
+        .ledgerToast(snapshot == nil ? nil : errorMessage) { errorMessage = nil }
         .background(BalancedPalette.page)
         .overlay { if busy { ProgressView().controlSize(.large) } }
         .accessibilityIdentifier("documents-attention-list")

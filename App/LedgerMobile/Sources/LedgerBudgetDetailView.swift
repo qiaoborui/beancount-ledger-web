@@ -47,7 +47,6 @@ struct LedgerBudgetDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let errorMessage { StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.top, 6) }
                 if readable, gone {
                     BalancedEmptyState(glyph: "gauge.with.dots.needle.33percent", title: String(localized: "这条预算已经没有了"),
                                        detail: String(localized: "可以在预算页重新加上。"))
@@ -76,6 +75,7 @@ struct LedgerBudgetDetailView: View {
             .frame(maxWidth: LedgerLayout.readableContentWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .ledgerToast($errorMessage)
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
         .tint(BalancedPalette.fill)

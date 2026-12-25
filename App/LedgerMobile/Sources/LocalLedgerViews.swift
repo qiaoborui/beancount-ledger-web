@@ -179,9 +179,6 @@ struct LedgerLibraryView: View {
                         }
                     } header: { TerminalSectionLabel(text: String(localized: "本地账本")).listRowBackground(BalancedPalette.page) }
                 }
-                if let error = session.errorMessage {
-                    Section { StatusBanner(message: error, onDismiss: session.dismissError) }
-                }
                 if session.isLocalOperationBusy { Section { ProgressView("正在打开账本") } }
 
                 Section {
@@ -193,6 +190,7 @@ struct LedgerLibraryView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
+            .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
             .listStyle(.plain)
@@ -289,10 +287,8 @@ struct LocalLedgerSetupView: View {
                         .foregroundStyle(BalancedPalette.meta)
                         .listRowBackground(BalancedPalette.page)
                 }
-                if let error = session.errorMessage {
-                    Section { StatusBanner(message: error, onDismiss: session.dismissError) }
-                }
             }
+            .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
             .navigationTitle(importing ? "导入本地账本" : "新建本地账本")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -416,14 +412,12 @@ private struct LocalLedgerFileEditor: View {
     @State private var confirming = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let error { StatusBanner(message: error) { self.error = nil }.padding() }
-            TextEditor(text: $text)
-                .font(.system(.body, design: .monospaced))
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .accessibilityIdentifier("local-ledger-file-editor")
-                .disabled(draft == nil || saving || session.isReadOnlyLedger)
-        }
+        TextEditor(text: $text)
+            .font(.system(.body, design: .monospaced))
+            .textInputAutocapitalization(.never).autocorrectionDisabled()
+            .accessibilityIdentifier("local-ledger-file-editor")
+            .disabled(draft == nil || saving || session.isReadOnlyLedger)
+            .ledgerToast($error)
         .navigationTitle(path)
         .terminalNativeChrome()
         .navigationBarTitleDisplayMode(.inline)
@@ -490,12 +484,6 @@ struct EditLedgerSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let error {
-                    Section {
-                        StatusBanner(message: error) { self.error = nil }
-                    }
-                }
-
                 Section {
                     TextField("账本名称", text: $name)
                         .balancedFont(size: LedgerType.body)
@@ -538,6 +526,7 @@ struct EditLedgerSheet: View {
                         .listRowBackground(BalancedPalette.page)
                 }
             }
+            .ledgerToast($error)
             .navigationTitle("编辑账本")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)

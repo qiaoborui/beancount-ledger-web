@@ -970,6 +970,26 @@ struct TransactionsView: View {
         TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
     }
 
+    /// One at a time: a save that failed first, then a list that did not load.
+    private var pageToast: LedgerToast? {
+        if let error = session.errorMessage {
+            return LedgerToast(message: error, onDismiss: session.dismissError)
+        }
+        if let actionMessage {
+            return LedgerToast(message: actionMessage, style: actionMessageStyle) { self.actionMessage = nil }
+        }
+        guard session.isLocal else { return nil }
+        if let error = session.localTransactionWindowError {
+            return LedgerToast(message: error, action: .init(title: String(localized: "重试")) { Task { await loadWindow() } },
+                               canDismiss: !displayedTransactions.isEmpty)
+        }
+        return session.localTransactionSummaryError.map { error in
+            LedgerToast(message: error, action: .init(title: String(localized: "重试")) {
+                Task { await session.loadLocalTransactionSummary() }
+            })
+        }
+    }
+
     private var transactionList: some View {
         let labels = accountLabels
         let hiddenDeletions = hiddenConfirmedDeletionIDs
@@ -1036,27 +1056,7 @@ struct TransactionsView: View {
                     TransactionFilterChips(filters: $filters)
                 }
             }
-            if let error = session.errorMessage {
-                Section { StatusBanner(message: error, onDismiss: session.dismissError) }
-            }
-            if let actionMessage {
-                Section {
-                    StatusBanner(message: actionMessage, style: actionMessageStyle) { self.actionMessage = nil }
-                }
-            }
             if session.isLocal {
-                if let error = session.localTransactionWindowError {
-                    Section {
-                        StatusBanner(message: error, onDismiss: {})
-                        Button("重新读取流水") { Task { await loadWindow() } }
-                    }
-                }
-                if let error = session.localTransactionSummaryError {
-                    Section {
-                        StatusBanner(message: error, onDismiss: {})
-                        Button("重新统计完整范围") { Task { await session.loadLocalTransactionSummary() } }
-                    }
-                }
             }
             if showsPlaceholder {
                 Section {
@@ -1138,6 +1138,7 @@ struct TransactionsView: View {
                 .listRowBackground(Color.clear)
             }
         }
+        .ledgerToast(pageToast)
         // Rows landing cross-fade over the loading placeholder. Clearing the list
         // (a range or filter reset) stays instant, so a 1,000-row window is never
         // animated out, and appending a page to rows already shown is not animated.
@@ -1232,20 +1233,23 @@ struct TransactionsView: View {
         let currency = session.ledger?.valuationCurrency ?? "CNY"
         return VStack(spacing: 0) {
             tableHeader(labels: labels, selectedRows: selectedRows, currency: currency)
-            if rows.isEmpty {
-                tableEmptyState
-            } else {
-                TransactionLedgerTable(
-                    rows: rows,
-                    selection: $tableSelection,
-                    sortOrder: $tableSortOrder,
-                    editMode: $tableEditMode,
-                    accountCurrency: currency,
-                    canWrite: tableCanWrite,
-                    onAction: { action, ids in performTableAction(action, ids: ids) },
-                    onReachEnd: loadMoreRows
-                )
+            Group {
+                if rows.isEmpty {
+                    tableEmptyState
+                } else {
+                    TransactionLedgerTable(
+                        rows: rows,
+                        selection: $tableSelection,
+                        sortOrder: $tableSortOrder,
+                        editMode: $tableEditMode,
+                        accountCurrency: currency,
+                        canWrite: tableCanWrite,
+                        onAction: { action, ids in performTableAction(action, ids: ids) },
+                        onReachEnd: loadMoreRows
+                    )
+                }
             }
+            .ledgerToast(pageToast)
             tableFooter(loadedCount: rows.count)
         }
         .background(BalancedPalette.page)
@@ -1292,24 +1296,6 @@ struct TransactionsView: View {
             }
             if activeStructuredFilterCount > (filters.kind == .all ? 0 : 1) {
                 TransactionFilterChips(filters: $filters)
-            }
-            if let error = session.errorMessage {
-                StatusBanner(message: error, onDismiss: session.dismissError)
-            }
-            if let actionMessage {
-                StatusBanner(message: actionMessage, style: actionMessageStyle) { self.actionMessage = nil }
-            }
-            if session.isLocal, let error = session.localTransactionWindowError {
-                HStack {
-                    StatusBanner(message: error, onDismiss: {})
-                    Button("重新读取流水") { Task { await loadWindow() } }
-                }
-            }
-            if session.isLocal, let error = session.localTransactionSummaryError {
-                HStack {
-                    StatusBanner(message: error, onDismiss: {})
-                    Button("重新统计完整范围") { Task { await session.loadLocalTransactionSummary() } }
-                }
             }
             if !selectedRows.isEmpty {
                 TransactionTableSelectionBar(
@@ -2133,12 +2119,6 @@ private struct TransactionFilterSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if !facetsReady, let facetsError {
-                    Section {
-                        StatusBanner(message: facetsError, onDismiss: {})
-                        Button("重新读取筛选项") { onRetryFacets?() }
-                    }
-                }
                 Section {
                     Picker("交易类型", selection: $kind) {
                         ForEach(TransactionKindFilter.allCases) { filter in
@@ -2245,6 +2225,9 @@ private struct TransactionFilterSheet: View {
                     }
                 }
             }
+            .ledgerToast(facetsReady ? nil : facetsError.map { error in
+                LedgerToast(message: error, action: onRetryFacets.map { .init(title: String(localized: "重试"), perform: $0) })
+            })
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
             .navigationTitle("筛选交易")
@@ -2796,11 +2779,6 @@ struct TransactionDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let savedMessage {
-                    StatusBanner(message: savedMessage, style: .confirmed) { self.savedMessage = nil }
-                        .padding(.bottom, 12)
-                }
-
                 if transaction.isPendingReview {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.circle")
@@ -3037,6 +3015,7 @@ struct TransactionDetailView: View {
             .padding(.vertical, 16)
             .ledgerAdaptivePageWidth()
         }
+        .ledgerToast($savedMessage, style: .confirmed)
         .background(BalancedPalette.page)
         .accessibilityHidden(sourceUnavailable)
         .overlay {
@@ -3378,9 +3357,6 @@ private struct TransactionDeleteSheet: View {
                         .balancedFont(size: LedgerType.body)
                         .lineLimit(2...4)
                 } header: { TerminalSectionLabel(text: String(localized: "删除原因（可选）")).listRowBackground(BalancedPalette.page) }
-                if let errorMessage {
-                    Section { StatusBanner(message: errorMessage) { self.errorMessage = nil } }
-                }
                 Section {
                     Button {
                         isDeleting = true
@@ -3414,6 +3390,7 @@ private struct TransactionDeleteSheet: View {
                     .accessibilityIdentifier("transaction-delete-confirm")
                 }
             }
+            .ledgerToast($errorMessage)
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
             .disabled(isDeleting)

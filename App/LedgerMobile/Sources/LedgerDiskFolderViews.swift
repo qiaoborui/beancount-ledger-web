@@ -61,7 +61,7 @@ struct LedgerDiskFolderSourceMenuItems: View {
 }
 
 /// The linked folder's lasting problems (an external edit that fails
-/// validation, a conflict, a folder that went away) as a banner with the
+/// validation, a conflict, a folder that went away) as a toast with the
 /// first `file:line` one click from the editor. A successful reload is only
 /// a passing save-style toast.
 struct LedgerDiskFolderNoticeOverlay: View {
@@ -69,33 +69,30 @@ struct LedgerDiskFolderNoticeOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
+        LedgerShellToastFoot {
             if let notice = session.diskFolderNotice, notice.needsAttention, session.phase == .ready {
-                VStack(alignment: .leading, spacing: 6) {
-                    StatusBanner(message: notice.message, style: .failure, onDismiss: session.dismissDiskFolderNotice)
-                    #if targetEnvironment(macCatalyst)
-                    if let first = notice.locations.first,
-                       let url = session.localDiskFileURL(for: first.file) {
-                        Button(String(localized: "用编辑器打开 \(first.file):\(first.line)")) {
-                            Task { await LedgerDiskFolderActions.openInEditor(url, line: first.line) }
-                        }
-                        .buttonStyle(.balanced(.quiet))
-                    }
-                    #endif
-                }
-                .frame(maxWidth: 560)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 20)
+                LedgerToastView(toast: LedgerToast(message: notice.message, action: editorAction(notice)),
+                                close: session.dismissDiskFolderNotice)
                 .accessibilityIdentifier("disk-folder-notice")
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: session.diskFolderNotice)
+        .animation(reduceMotion ? nil : LedgerMotion.toggle, value: session.diskFolderNotice)
         .onChange(of: session.diskFolderNotice) { _, notice in
             if let notice, notice.kind == .reloaded { LedgerSaveNotices.post(notice.message) }
         }
+    }
+
+    private func editorAction(_ notice: LedgerDiskFolderNotice) -> LedgerToast.Action? {
+        #if targetEnvironment(macCatalyst)
+        guard let first = notice.locations.first, let url = session.localDiskFileURL(for: first.file) else { return nil }
+        return LedgerToast.Action(title: String(localized: "用编辑器打开 \(first.file):\(first.line)")) {
+            Task { await LedgerDiskFolderActions.openInEditor(url, line: first.line) }
+        }
+        #else
+        return nil
+        #endif
     }
 }
 

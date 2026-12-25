@@ -35,15 +35,13 @@ struct LedgerRecurringView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let errorMessage {
-                    StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.top, 6)
-                }
                 if let snapshot { content(snapshot) }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .ledgerToast($errorMessage)
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
         .tint(BalancedPalette.fill)
@@ -285,9 +283,6 @@ private struct LedgerRecurringRecordSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let errorMessage {
-                        StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.bottom, 8)
-                    }
                     LedgerCardLabel(text: String(localized: "\(LedgerRecurringText.day(period)) 这一期"))
                     LedgerCard {
                         LedgerCardField(title: String(localized: "金额")) {
@@ -328,6 +323,7 @@ private struct LedgerRecurringRecordSheet: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .ledgerToast($errorMessage)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)
@@ -441,9 +437,6 @@ private struct LedgerRecurringEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let errorMessage {
-                        StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.bottom, 8)
-                    }
                     LedgerCard(padding: 12) {
                         LedgerCardSegments(options: LedgerRecurringKind.allCases, selection: $kind, title: \.title,
                                            identifier: { "recurring-kind-\($0.rawValue)" })
@@ -467,6 +460,7 @@ private struct LedgerRecurringEditor: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .ledgerToast($errorMessage)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)

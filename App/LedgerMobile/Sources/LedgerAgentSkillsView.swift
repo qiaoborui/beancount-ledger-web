@@ -39,9 +39,6 @@ struct LedgerAgentSkillsView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if let error {
-                    StatusBanner(message: error) { self.error = nil }.padding(.bottom, 12)
-                }
                 if loading, catalog == nil {
                     HStack(spacing: 10) {
                         ProgressView().controlSize(.small)
@@ -75,6 +72,7 @@ struct LedgerAgentSkillsView: View {
             .padding(.top, 8)
             .padding(.bottom, 32)
         }
+        .ledgerToast($error)
         .scrollDismissesKeyboard(.interactively)
         .terminalNativeChrome()
         .ledgerSubpageChrome(String(localized: "技能"))

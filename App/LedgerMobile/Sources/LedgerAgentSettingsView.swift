@@ -526,7 +526,7 @@ private final class LedgerAgentConsentCard: LedgerAgentCardSurface {
 private final class LedgerAgentModelSettingsController: LedgerUIColumnController, UITextFieldDelegate {
     private let settings = LedgerAgentSettings.shared
     private let open: (LedgerAgentSettingsRoute) -> Void
-    private let banner = LedgerUIStatusBanner()
+    private let banner = LedgerUIToast()
     private let current = LedgerAgentModelHeader(chevron: false, trailing: [LedgerUIStatusPill()])
     private let chips = LedgerAgentProviderChips()
     /// What follows the chips, made again when its shape changes.
@@ -548,9 +548,7 @@ private final class LedgerAgentModelSettingsController: LedgerUIColumnController
 
     override func build() {
         banner.onClose = { [weak self] in self?.banner.show(nil) }
-        banner.show(nil)
-        add(banner)
-        column.setCustomSpacing(6, after: banner)
+        banner.float(in: view, above: footAnchor)
         current.accessibilityIdentifier = "ledger-agent-current-model"
         let card = LedgerAgentCardSurface(radius: 24)
         current.translatesAutoresizingMaskIntoConstraints = false

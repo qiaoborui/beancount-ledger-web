@@ -536,6 +536,8 @@ private struct LedgerPrivacyProtectedSheet: ViewModifier {
                     .zIndex(1)
             }
         }
+        // A sheet covers the shell's tab bar.
+        .environment(\.ledgerIconTabBar, nil)
         // Esc closes the sheet from a Mac's or an iPad's keyboard.
         .ledgerEscapeClosesSheet()
     }
@@ -664,12 +666,13 @@ enum LedgerStatusStyle {
     }
 }
 
+/// A lasting state of the page, set in the page itself: rules that cannot be
+/// read, an error on a screen with no page behind it (unlocking, setting up).
+/// The result of something just done floats instead: `ledgerToast`.
 struct StatusBanner: View {
     let message: String
     var style: LedgerStatusStyle = .failure
-    /// `nil` for a transient notice that goes away on its own and must not
-    /// take touches from the page under it: without a button it can be
-    /// `allowsHitTesting(false)` and still look like a banner.
+    /// `nil` for a state that ends only when its cause does.
     var onDismiss: (() -> Void)? = nil
 
     var body: some View {
@@ -692,12 +695,8 @@ struct StatusBanner: View {
             }
         }
         .padding(LedgerSpacing.md)
-        .background(BalancedPalette.sunken)
-        .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                .stroke(style.color.opacity(0.42), lineWidth: 1)
-        }
+        .padding(.horizontal, 4)
+        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
         .onChange(of: message, initial: true) { _, newMessage in
             UIAccessibility.post(notification: .announcement, argument: newMessage)
         }

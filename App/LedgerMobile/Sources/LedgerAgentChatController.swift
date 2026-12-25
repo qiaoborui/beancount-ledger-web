@@ -351,6 +351,7 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
         let top = bar.frame.maxY
         let bottom = max(0, view.bounds.height - composer.frame.minY)
         guard top > 0, composer.frame.height > 0 else { return }
+        LedgerToastLayout.composerFoot = bottom
         listView.setInsets(UIEdgeInsets(top: top, left: 0, bottom: bottom, right: 0),
                            animated: UIView.inheritedAnimationDuration > 0)
     }

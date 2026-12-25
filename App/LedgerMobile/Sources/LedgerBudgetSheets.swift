@@ -36,7 +36,6 @@ struct LedgerBudgetAdjustView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-                    if let errorMessage { StatusBanner(message: errorMessage) { self.errorMessage = nil } }
                     LedgerCard {
                         if !moving {
                             LedgerCardSegments(options: [false, true], selection: $less,
@@ -62,6 +61,7 @@ struct LedgerBudgetAdjustView: View {
                 .padding(.horizontal, LedgerSpace.page)
                 .padding(.vertical, LedgerSpace.small)
             }
+            .ledgerToast($errorMessage)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)
@@ -164,7 +164,6 @@ struct LedgerBudgetTidyView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-                    if let errorMessage { StatusBanner(message: errorMessage) { self.errorMessage = nil } }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(total) 条合成 \(after) 条").balancedFont(size: LedgerType.title, weight: .semibold).foregroundStyle(BalancedPalette.ink)
                         Text("按大类合起来，大类下面的支出都算进去，以后新开的小类也算。")
@@ -180,6 +179,7 @@ struct LedgerBudgetTidyView: View {
                 .padding(.horizontal, LedgerSpace.page)
                 .padding(.bottom, LedgerSpace.section)
             }
+            .ledgerToast($errorMessage)
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
             .tint(BalancedPalette.fill)

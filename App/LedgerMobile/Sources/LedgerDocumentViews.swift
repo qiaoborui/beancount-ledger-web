@@ -27,9 +27,6 @@ struct LedgerDocumentsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let errorMessage, snapshot != nil {
-                    StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.top, 6)
-                }
                 if let snapshot, !session.privacyShielded {
                     if snapshot.documents.isEmpty, snapshot.unregistered.isEmpty { emptyState } else { content(snapshot) }
                 } else if let errorMessage {
@@ -45,6 +42,7 @@ struct LedgerDocumentsView: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .ledgerToast(snapshot == nil ? nil : errorMessage) { errorMessage = nil }
         .scrollDismissesKeyboard(.interactively)
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)

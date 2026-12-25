@@ -213,15 +213,6 @@ struct ReconciliationView: View {
                     .listRowSeparator(.hidden)
             }
 
-            if let successMessage, !session.isLocal || localReadable {
-                Section {
-                    Text(successMessage)
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.income)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-            }
-
             if localReadable, let localError {
                 Section {
                     Text("对账读取失败：\(localError)").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
@@ -256,6 +247,7 @@ struct ReconciliationView: View {
                 }
             }
         }
+        .ledgerToast($successMessage, style: .confirmed)
         .listStyle(.plain)
         .listSectionSpacing(0)
         .scrollContentBackground(.hidden)
@@ -362,10 +354,7 @@ struct ReconciliationView: View {
     private func handleReconcileSuccess(_ message: String) {
         guard !session.isLocal || localReadable else { return }
         successFeedback += 1
-        withLedgerAnimation(LedgerMotion.value) { successMessage = message }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            withLedgerAnimation(LedgerMotion.value) { successMessage = nil }
-        }
+        successMessage = message
     }
 
     private func loadLocalRows() async {

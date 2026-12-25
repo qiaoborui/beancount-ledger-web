@@ -454,6 +454,8 @@ struct TransactionShareSheet: View {
     @State private var tempImageURL: URL?
     @State private var imageDirectory = ShareImageDirectory()
     @State private var actionNotice: String?
+    /// The notice says the picture is still being made.
+    @State private var rendering = false
     @EnvironmentObject private var session: LedgerSession
 
     #if canImport(os)
@@ -496,18 +498,6 @@ struct TransactionShareSheet: View {
                 .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
                 .padding(.horizontal, 20)
 
-                // Notice Toast
-                if let actionNotice {
-                    Text(actionNotice)
-                        .balancedFont(size: LedgerType.note, weight: .medium)
-                        .foregroundStyle(BalancedPalette.onFill)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: 3))
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                        .padding(.bottom, 6)
-                }
-
                 // Main Content
                 switch selectedTab {
                 case .card:
@@ -516,6 +506,7 @@ struct TransactionShareSheet: View {
                     textPreviewSection
                 }
             }
+            .ledgerToast($actionNotice, style: rendering ? .pending : .confirmed)
             .background(BalancedPalette.page)
             .navigationTitle(sheetTitle)
             .terminalNativeChrome()
@@ -686,15 +677,18 @@ struct TransactionShareSheet: View {
         #if canImport(UIKit)
         if let image = renderedUIImage {
             UIPasteboard.general.image = image
-            showNotice(String(localized: "已拷贝长图到剪贴板"))
+            rendering = false
+            actionNotice = String(localized: "已拷贝长图到剪贴板")
             LedgerFeedback.success()
         } else if let url = tempImageURL, let data = try? Data(contentsOf: url), let img = UIImage(data: data) {
             UIPasteboard.general.image = img
-            showNotice(String(localized: "已拷贝长图到剪贴板"))
+            rendering = false
+            actionNotice = String(localized: "已拷贝长图到剪贴板")
             LedgerFeedback.success()
         } else {
             renderCard()
-            showNotice(String(localized: "正在生成图片，请稍候"))
+            rendering = true
+            actionNotice = String(localized: "正在生成图片，请稍候")
         }
         #endif
     }
@@ -702,21 +696,10 @@ struct TransactionShareSheet: View {
     private func copyText() {
         #if canImport(UIKit)
         UIPasteboard.general.string = shareText
-        showNotice(String(localized: "已复制文字清单到剪贴板"))
+        rendering = false
+        actionNotice = String(localized: "已复制文字清单到剪贴板")
         LedgerFeedback.success()
         #endif
-    }
-
-    private func showNotice(_ msg: String) {
-        withLedgerAnimation(LedgerMotion.toggle) {
-            actionNotice = msg
-        }
-        Task {
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            withLedgerAnimation(LedgerMotion.toggle) {
-                actionNotice = nil
-            }
-        }
     }
 }
 

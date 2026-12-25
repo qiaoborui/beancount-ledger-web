@@ -15,9 +15,6 @@ struct LedgerAgentSyncView: View {
 
     var body: some View {
         List {
-            if let error = sync.error {
-                Section { StatusBanner(message: error) { } }
-            }
             if sync.isOn {
                 Section {
                     LabeledContent(sync.usesICloud ? "位置" : "文件夹") { AgentSyncValue(text: sync.folderName ?? String(localized: "无法访问")) }
@@ -82,6 +79,7 @@ struct LedgerAgentSyncView: View {
                 Label("API key 只在本机钥匙串，不会上传", systemImage: "lock")
             } header: { Text("同步的内容") }
         }
+        .ledgerToast(sync.error) {}
         .font(.body)
         .navigationTitle("iCloud 同步")
         .terminalNativeChrome()

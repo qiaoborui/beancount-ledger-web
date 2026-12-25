@@ -99,13 +99,6 @@ struct AddCategoryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let errorMessage {
-                        StatusBanner(message: errorMessage) {
-                            self.errorMessage = nil
-                        }
-                        .padding(.bottom, 8)
-                    }
-
                     // ── 1. 支出 / 收入 ──
                     LedgerCardSegments(options: CategoryKind.allCases, selection: $selectedKind, title: \.title,
                                        identifier: { "category-add-kind-\($0.rawValue)" })
@@ -230,6 +223,7 @@ struct AddCategoryView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
+            .ledgerToast($errorMessage)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)
