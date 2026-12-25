@@ -207,9 +207,7 @@ final class LedgerLocalReminders: ObservableObject {
         let (state, fresh) = LedgerBudgetAlerts.look(at: overview, last: last)
         if state != last { defaults.set(try? JSONEncoder().encode(state), forKey: key) }
         guard fresh > 0 else { return }
-        let occurrence = LedgerBudgetAlerts.occurrence(count: fresh, now: now)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: occurrence.id,
-            content: Self.content(occurrence), trigger: nil), withCompletionHandler: nil)
+        add(LedgerBudgetAlerts.occurrence(count: fresh, now: now), trigger: nil)
     }
 
     private static let budgetStateKey = "ledger.reminders.budget-state."
@@ -229,7 +227,6 @@ final class LedgerLocalReminders: ObservableObject {
     }
 
     private func submit(_ plan: [LedgerReminderOccurrence], replacing pending: [String], calendar: Calendar) {
-        let center = UNUserNotificationCenter.current()
         let planned = Set(plan.map(\.id))
         remove(pending.filter { !planned.contains($0) })
         for occurrence in plan {
@@ -237,9 +234,15 @@ final class LedgerLocalReminders: ObservableObject {
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             // The same identifier replaces the pending request, so a reschedule
             // also refreshes wording that changed.
-            center.add(UNNotificationRequest(identifier: occurrence.id, content: Self.content(occurrence), trigger: trigger),
-                       withCompletionHandler: nil)
+            add(occurrence, trigger: trigger)
         }
+    }
+
+    /// Without a trigger the notification is delivered at once.
+    private func add(_ occurrence: LedgerReminderOccurrence, trigger: UNNotificationTrigger?) {
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: occurrence.id, content: Self.content(occurrence), trigger: trigger),
+            withCompletionHandler: nil)
     }
 
     private static func content(_ occurrence: LedgerReminderOccurrence) -> UNNotificationContent {
