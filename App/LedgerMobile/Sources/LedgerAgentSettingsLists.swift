@@ -439,6 +439,7 @@ struct LedgerAgentModelPickerPage: View {
 private final class LedgerAgentModelPickerController: LedgerUIListController {
     private let settings = LedgerAgentSettings.shared
     private let done: () -> Void
+    private let toast = LedgerUIToast()
     var query = "" {
         didSet { if query != oldValue { reload() } }
     }
@@ -458,6 +459,8 @@ private final class LedgerAgentModelPickerController: LedgerUIListController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        toast.onClose = { [weak self] in self?.settings.clearListError() }
+        toast.float(in: view, above: view.keyboardLayoutGuide.topAnchor)
         watch(settings.objectWillChange)
     }
 
@@ -474,14 +477,7 @@ private final class LedgerAgentModelPickerController: LedgerUIListController {
     override func sections() -> [LedgerUIListSection] {
         let settings = self.settings
         var sections: [LedgerUIListSection] = []
-        if let error = settings.listError {
-            sections.append(LedgerUIListSection(header: nil, footer: nil, rows: [LedgerUIListRow(configure: { cell in
-                cell.contentConfiguration = UIHostingConfiguration {
-                    StatusBanner(message: error) { settings.clearListError() }
-                }.margins(.all, 0)
-                cell.backgroundConfiguration = .clear()
-            }, action: nil)]))
-        }
+        toast.show(settings.listError)
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
         let models = needle.isEmpty ? all : all.filter { $0.id.lowercased().contains(needle) || $0.title.lowercased().contains(needle) }
         var rows: [LedgerUIListRow] = []

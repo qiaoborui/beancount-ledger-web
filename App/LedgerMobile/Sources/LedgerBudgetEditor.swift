@@ -76,7 +76,6 @@ struct LedgerBudgetEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let errorMessage { StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.bottom, LedgerSpace.medium) }
                     header
                     periodCard
                     scopeCard
@@ -87,6 +86,7 @@ struct LedgerBudgetEditor: View {
                 .padding(.top, 6)
                 .padding(.bottom, LedgerSpace.section)
             }
+            .ledgerToast($errorMessage)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)

@@ -33,9 +33,6 @@ struct LedgerDocumentDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let errorMessage {
-                    StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.bottom, LedgerSpace.medium)
-                }
                 previewPanel
                 if !document.transactions.isEmpty { related }
                 LedgerDocumentFieldsCard(
@@ -48,6 +45,7 @@ struct LedgerDocumentDetailView: View {
             .padding(.top, 6)
             .padding(.bottom, 24)
         }
+        .ledgerToast($errorMessage)
         .background(BalancedPalette.page)
         .overlay { if busy { ProgressView().controlSize(.large) } }
         .accessibilityIdentifier("documents-detail")

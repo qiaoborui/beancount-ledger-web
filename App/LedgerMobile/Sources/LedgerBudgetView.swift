@@ -21,9 +21,6 @@ struct LedgerBudgetView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LedgerSpace.small) {
-                if let errorMessage {
-                    StatusBanner(message: errorMessage) { self.errorMessage = nil; retry += 1 }.padding(.top, 6)
-                }
                 if !readable {
                     EmptyView()
                 } else if let overview {
@@ -41,6 +38,10 @@ struct LedgerBudgetView: View {
             .frame(maxWidth: LedgerLayout.readableContentWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .ledgerToast(errorMessage.map { text in
+            LedgerToast(message: text, action: .init(title: String(localized: "重试")) { errorMessage = nil; retry += 1 },
+                        canDismiss: overview != nil) { errorMessage = nil }
+        })
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
         .tint(BalancedPalette.fill)

@@ -31,9 +31,6 @@ struct ManualEntryPostingsView: View {
             topBar
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let errorMessage {
-                        StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.bottom, LedgerSpace.medium)
-                    }
                     detailWell
                     heading(String(localized: "分录")) { balanceLabel }
                     VStack(spacing: 6) {
@@ -53,6 +50,7 @@ struct ManualEntryPostingsView: View {
                 .padding(.horizontal, LedgerSpace.page)
                 .padding(.vertical, LedgerSpace.medium)
             }
+            .ledgerToast($errorMessage)
             .scrollDismissesKeyboard(.interactively)
             if focus == nil { saveButton } else { doneButton }
         }
@@ -428,7 +426,6 @@ private struct ManualEntryCostSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let errorMessage { Section { StatusBanner(message: errorMessage) } }
                 if posting.costSpec?.isEmpty == false {
                     Section {
                         TextField(String("{100.00 CNY, 2026-01-02}"), text: text(\.costSpec)).balancedMono(size: LedgerType.body)
@@ -440,6 +437,7 @@ private struct ManualEntryCostSheet: View {
                 Section { fields(\.priceKind, \.priceAmount, \.priceCurrency) } header: { Text("价格") }
                     footer: { Text("成交或兑换时的价格，例如外币的汇率。") }
             }
+            .ledgerToast($errorMessage)
             .autocorrectionDisabled()
             .navigationTitle("成本与价格")
             .navigationBarTitleDisplayMode(.inline)

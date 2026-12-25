@@ -16487,16 +16487,6 @@
         }
       }
     },
-    "已保存 · 正在更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved · updating"
-          }
-        }
-      }
-    },
     "已保存到本机" : {
       "localizations" : {
         "en" : {
@@ -16797,6 +16787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copied %lld transactions. Paste them into Numbers or Excel."
+          }
+        }
+      }
+    },
+    "已添加标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags added"
           }
         }
       }
@@ -38003,16 +38003,6 @@
         }
       }
     },
-    "重新统计完整范围" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recount Full Range"
-          }
-        }
-      }
-    },
     "重新观看介绍" : {
       "localizations" : {
         "en" : {
@@ -38049,26 +38039,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reload Transactions to Tidy Up"
-          }
-        }
-      }
-    },
-    "重新读取流水" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reload Transactions"
-          }
-        }
-      }
-    },
-    "重新读取筛选项" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reload Filters"
           }
         }
       }
@@ -38179,16 +38149,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retry Transactions"
-          }
-        }
-      }
-    },
-    "重试账户流水" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retry account transactions"
           }
         }
       }

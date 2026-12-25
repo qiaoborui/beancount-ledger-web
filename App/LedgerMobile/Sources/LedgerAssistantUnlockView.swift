@@ -22,9 +22,6 @@ struct LedgerAssistantUnlockView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let error = store.error {
-                    StatusBanner(message: error) { store.error = nil }.padding(.top, 8)
-                }
                 statusCard.padding(.top, 6)
                 LedgerCardLabel(text: String(localized: "包含什么"))
                 plansCard
@@ -39,6 +36,7 @@ struct LedgerAssistantUnlockView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
+        .ledgerToast(store.error) { store.error = nil }
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
         .font(.body)

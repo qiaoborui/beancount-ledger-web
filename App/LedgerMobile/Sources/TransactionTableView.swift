@@ -375,10 +375,8 @@ struct TransactionTableBatchSheet: View {
             List {
                 inputSection
                 previewSection
-                if let errorMessage {
-                    Section { StatusBanner(message: errorMessage) { self.errorMessage = nil } }
-                }
             }
+            .ledgerToast($errorMessage)
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
             .disabled(working)

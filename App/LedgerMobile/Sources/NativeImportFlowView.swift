@@ -628,9 +628,6 @@ struct NativeImportFlowView: View {
         let open = openAccountSet
         let groups = fundingGroups
         return List {
-            if let errorMessage {
-                Section { StatusBanner(message: errorMessage) { self.errorMessage = nil } }
-            }
             Section {
                 ForEach(groups) { group in fundingRow(group, provider: preview.provider, open: open) }
                 if canRememberFunding(preview), groups.contains(where: { !$0.method.isEmpty }) {
@@ -643,6 +640,7 @@ struct NativeImportFlowView: View {
                     .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
         }
+        .ledgerToast($errorMessage)
         .ledgerReadingList()
         .tint(BalancedPalette.fill)
         .disabled(isCommitting)
@@ -790,10 +788,6 @@ struct NativeImportFlowView: View {
             .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         return ScrollView {
             VStack(spacing: 0) {
-                if let errorMessage {
-                    StatusBanner(message: errorMessage) { self.errorMessage = nil }
-                        .padding(.horizontal, LedgerSpace.page)
-                }
                 ImportWriteSummaryView(
                     title: [providerLabel(preview.provider), ImportDateText.range(preview.dateStart, preview.dateEnd)]
                         .compactMap(\.self).joined(separator: "，"),
@@ -814,6 +808,7 @@ struct NativeImportFlowView: View {
             }
             .ledgerAdaptivePageWidth()
         }
+        .ledgerToast($errorMessage)
         .disabled(isCommitting)
         .accessibilityIdentifier("native-import-preview")
         .safeAreaInset(edge: .bottom, spacing: 0) { commitBar(preview, identifier: "import-write") }
@@ -916,16 +911,12 @@ struct NativeImportFlowView: View {
         let queue = reviewQueue
         let filter = reviewFilter ?? queue.defaultFilter
         return List {
-            if let errorMessage {
-                Section {
-                    StatusBanner(message: errorMessage) { self.errorMessage = nil }
-                }
-            }
             previewSummary(preview)
             postDateFillSection(preview)
             reviewFilterBar(queue, selected: filter)
             entrySection(filter, ids: queue.ids(for: filter))
         }
+        .ledgerToast($errorMessage)
         .ledgerReadingList()
         .contentMargins(.top, LedgerLayout.pageTopInset, for: .scrollContent)
         .tint(BalancedPalette.fill)

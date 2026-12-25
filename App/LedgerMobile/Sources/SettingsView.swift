@@ -20,9 +20,6 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            if let error = session.errorMessage {
-                Section { StatusBanner(message: error, onDismiss: session.dismissError) }
-            }
             if session.isDemoMode { demoSection }
             Section {
                 if session.agentIsTab {
@@ -246,6 +243,7 @@ struct SettingsView: View {
                 .listRowBackground(BalancedPalette.sunken)
             }
         }
+        .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
         .fullScreenCover(isPresented: $replayingIntro) {
             LedgerIntroView { replayingIntro = false }
         }

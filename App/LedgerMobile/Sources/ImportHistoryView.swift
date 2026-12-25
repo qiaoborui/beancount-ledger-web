@@ -200,10 +200,6 @@ struct ImportHistoryView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let errorMessage {
-                    StatusBanner(message: errorMessage) { self.errorMessage = nil }
-                        .padding(.bottom, LedgerSpace.card)
-                }
                 pendingCard
                 if sortedDocuments.isEmpty {
                     if !hasPendingWork { firstImportGuide }
@@ -216,6 +212,7 @@ struct ImportHistoryView: View {
             .padding(.vertical, LedgerLayout.pageTopInset)
             .ledgerAdaptivePageWidth()
         }
+        .ledgerToast($errorMessage)
         .background(BalancedPalette.page)
         .tint(BalancedPalette.fill)
         .refreshable { await refreshAll(replacingContent: false) }

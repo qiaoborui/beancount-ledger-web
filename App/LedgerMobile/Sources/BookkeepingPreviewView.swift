@@ -63,11 +63,6 @@ struct BookkeepingPreviewView: View {
                     }
                 }
 
-                if let error {
-                    Section {
-                        StatusBanner(message: error) { self.error = nil }
-                    }
-                }
 
                 ForEach(visibleFiles) { file in
                     let diffString = file.path.hasSuffix(".bean") ? Self.diff(before: file.before, after: file.after) : ""
@@ -96,6 +91,7 @@ struct BookkeepingPreviewView: View {
                     }
                 }
             }
+            .ledgerToast($error)
             .scrollContentBackground(.hidden)
             .background(BalancedPalette.page)
             .navigationTitle("确认账本改动")

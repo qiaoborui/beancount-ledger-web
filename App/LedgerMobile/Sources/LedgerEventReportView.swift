@@ -98,13 +98,16 @@ struct EventTagReportView: View {
         LedgerEvent(tag: tag, summary: summary, record: aggregateCurrent ? record : record ?? session.localEvents?.records.first { $0.tag == tag }, preferredCurrency: session.ledger?.valuationCurrency)
     }
 
+    private var pageToast: LedgerToast? {
+        if let editError { return LedgerToast(message: editError) { self.editError = nil } }
+        guard session.isLocal, aggregateCurrent, let aggregateError else { return nil }
+        return LedgerToast(message: String(localized: "事件汇总刷新失败：") + aggregateError,
+                           action: .init(title: String(localized: "重试")) { reload += 1 })
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if let editError { StatusBanner(message: editError) { self.editError = nil }.padding(.bottom, LedgerSpace.small) }
-                if session.isLocal, let aggregateError, aggregateCurrent {
-                    EventReportInlineNotice(text: String(localized: "事件汇总刷新失败：") + aggregateError, action: String(localized: "重试")) { reload += 1 }
-                }
                 if let message = exportError {
                     EventReportErrorPanel(title: String(localized: "完整事件文件生成失败"), detail: message, action: String(localized: "关闭")) { exportError = nil }
                 }
@@ -123,6 +126,7 @@ struct EventTagReportView: View {
             .frame(maxWidth: LedgerLayout.readableContentWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .ledgerToast(pageToast)
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
         .tint(BalancedPalette.fill)

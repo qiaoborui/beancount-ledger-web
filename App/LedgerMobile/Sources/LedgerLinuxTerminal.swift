@@ -207,13 +207,14 @@ struct LedgerLinuxTerminalScreen: View {
     }
 
     private var terminal: some View {
-        LedgerLinuxTerminalWebView(error: $error, exitCode: $exitCode, restartToken: restartToken)
-            .ignoresSafeArea(.container, edges: .bottom)
+        ZStack {
+            LedgerLinuxTerminalWebView(error: $error, exitCode: $exitCode, restartToken: restartToken)
+                .ignoresSafeArea(.container, edges: .bottom)
+        }
+            .ledgerToast($error)
             .background(Color(red: 0.067, green: 0.071, blue: 0.078))
             .overlay(alignment: .top) {
-                if let error {
-                    StatusBanner(message: error) { self.error = nil }.padding()
-                } else if let exitCode {
+                if error == nil, let exitCode {
                     HStack {
                         Text("Shell 已退出（\(exitCode)）")
                         Spacer()

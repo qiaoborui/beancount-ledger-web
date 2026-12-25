@@ -65,7 +65,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         didSet { if changes != oldValue { reload() } }
     }
 
-    private let banner = LedgerUIStatusBanner()
+    private let banner = LedgerUIToast()
     // 使用记忆
     private let switchTile = LedgerUIRowTile("brain", onWell: true)
     private let switchDetail = LedgerUI.label(font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
@@ -129,9 +129,6 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
 
     override func build() {
         banner.onClose = { [weak self] in self?.banner.show(nil) }
-        banner.show(nil)
-        add(banner)
-        column.setCustomSpacing(12, after: banner)
         add(switchCard())
         add(indexSection())
         add(topicsSection())
@@ -150,6 +147,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         }, for: .touchUpInside)
         add(LedgerUI.padded(clear, UIEdgeInsets(top: 20, left: 0, bottom: 0, right: 0)))
         buildBar()
+        banner.float(in: view, above: bar.topAnchor)
 
         watch(settings.objectWillChange)
         watch(memorySync.objectWillChange)
@@ -686,7 +684,7 @@ final class LedgerAgentMemoryEditor: ObservableObject {
 @MainActor
 private final class LedgerAgentMemoryFileController: LedgerUIColumnController, UITextViewDelegate {
     private let editor: LedgerAgentMemoryEditor
-    private let banner = LedgerUIStatusBanner()
+    private let banner = LedgerUIToast()
     private let bytes = UILabel()
     private let gauge = LedgerUIGauge()
     private let textView = UITextView()
@@ -704,8 +702,7 @@ private final class LedgerAgentMemoryFileController: LedgerUIColumnController, U
 
     override func build() {
         banner.onClose = { [weak self] in self?.editor.error = nil }
-        add(banner)
-        column.setCustomSpacing(12, after: banner)
+        banner.float(in: view, above: footAnchor)
         let path = LedgerUI.label(editor.path, font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(.meta), lines: 1)
         bytes.setContentHuggingPriority(.required, for: .horizontal)
         add(LedgerUI.stack([path, LedgerUI.spacer(), bytes], axis: .horizontal, spacing: 8, alignment: .firstBaseline))
@@ -856,7 +853,7 @@ private final class LedgerAgentMemoryNewFileController: LedgerUIListController {
     private let form: LedgerAgentMemoryNewFileForm
     private let path = UITextField()
     private let when = UITextField()
-    private let banner = LedgerUIStatusBanner()
+    private let banner = LedgerUIToast()
 
     init(form: LedgerAgentMemoryNewFileForm) {
         self.form = form
@@ -878,6 +875,7 @@ private final class LedgerAgentMemoryNewFileController: LedgerUIListController {
         when.addAction(UIAction { [weak self] _ in self?.form.description = self?.when.text ?? "" }, for: .editingChanged)
         banner.onClose = { [weak self] in self?.form.error = nil }
         super.viewDidLoad()
+        banner.float(in: view, above: view.keyboardLayoutGuide.topAnchor)
         watch(form.$error.removeDuplicates().dropFirst())
     }
 
@@ -897,14 +895,7 @@ private final class LedgerAgentMemoryNewFileController: LedgerUIListController {
 
     override func sections() -> [LedgerUIListSection] {
         var sections: [LedgerUIListSection] = []
-        if let error = form.error {
-            let banner = self.banner
-            banner.show(error)
-            sections.append(LedgerUIListSection(header: nil, footer: nil, rows: [LedgerUIListRow(configure: { cell in
-                Self.holding(banner, in: cell, inset: UIEdgeInsets(top: 0, left: -20, bottom: 0, right: -20))
-                cell.backgroundConfiguration = .clear()
-            }, action: nil)]))
-        }
+        banner.show(form.error)
         let path = self.path, when = self.when
         sections.append(LedgerUIListSection(header: String(localized: "文件名"), footer: String(localized: "小写英文、数字和 -，最多两层目录，.md 可以不写。"),
                                             rows: [LedgerUIListRow(configure: { Self.holding(path, in: $0, inset: UIEdgeInsets(top: 12, left: 0, bottom: 11, right: 0)) }, action: nil)]))

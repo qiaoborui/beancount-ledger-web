@@ -44,10 +44,6 @@ struct CategoryEditorView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let errorMessage {
-                        StatusBanner(message: errorMessage) { self.errorMessage = nil }
-                            .padding(.bottom, 8)
-                    }
                     header
                     if isEditable {
                         LedgerCardLabel(text: String(localized: "图标"))
@@ -58,6 +54,7 @@ struct CategoryEditorView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
             }
+            .ledgerToast($errorMessage)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)

@@ -13,13 +13,11 @@ struct LedgerPricesView: View {
 
     var body: some View {
         List {
-            if let errorMessage {
-                Section { StatusBanner(message: errorMessage) { self.errorMessage = nil } }
-            }
             ratesSection
             if !currencies.isEmpty { currenciesSection }
             manualSection
         }
+        .ledgerToast($errorMessage)
         .terminalNativeChrome()
         .navigationTitle("汇率与价格")
         .navigationBarTitleDisplayMode(.inline)
@@ -172,9 +170,6 @@ struct LedgerPriceEntrySheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let errorMessage {
-                    Section { StatusBanner(message: errorMessage) { self.errorMessage = nil } }
-                }
                 Section {
                     field("代码", prompt: "VOO", text: $commodity, identifier: "price-commodity")
                     field("单价", prompt: "0.00", text: $amount, identifier: "price-amount")
@@ -190,6 +185,7 @@ struct LedgerPriceEntrySheet: View {
                         .listRowBackground(BalancedPalette.page)
                 }
             }
+            .ledgerToast($errorMessage)
             .terminalNativeChrome()
             .disabled(saving)
             .navigationTitle("录入价格")

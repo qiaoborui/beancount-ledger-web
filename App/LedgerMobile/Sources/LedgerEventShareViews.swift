@@ -20,20 +20,15 @@ private struct EventReportLink: View {
     }
 }
 
-/// Inline retry affordance for a stale-but-usable aggregate.
+/// What the exported picture leaves out, in the page.
 struct EventReportInlineNotice: View {
     let text: String
-    var action: String? = nil
-    var perform: (() -> Void)? = nil
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(text).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            if let action, let perform { EventReportLink(title: action, perform: perform) }
-        }
-        .padding(.vertical, 6)
+        Text(text).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 6)
     }
 }
 

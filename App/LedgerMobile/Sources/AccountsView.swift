@@ -177,9 +177,6 @@ struct AccountsView: View {
                              sections: [AccountBalanceSection], totals: BalanceSheetTotals,
                              sidebar: Bool) -> some View {
         List {
-            if let error = session.errorMessage {
-                Section { StatusBanner(message: error, onDismiss: session.dismissError) }
-            }
             if sidebar {
                 Section {
                     overviewRow(totals, accountCount: allSections.reduce(0) { $0 + $1.rows.count })
@@ -226,6 +223,7 @@ struct AccountsView: View {
                     .listRowSeparator(.hidden)
             }
         }
+        .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
         .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
         .listStyle(.plain)
@@ -1051,14 +1049,12 @@ struct AccountDetailView: View {
                         VStack(spacing: LedgerSpacing.md) { trendBlock(detail) }
                             .frame(maxWidth: .infinity)
                     }
-                    errorBlock
                 } else {
                     AccountDetailHero(
                         detail: detail,
                         range: displayedRange,
                         onReconcile: session.isReadOnlyLedger ? nil : { showingReconcileSheet = true }
                     )
-                    errorBlock
                     trendBlock(detail)
                 }
 
@@ -1129,25 +1125,17 @@ struct AccountDetailView: View {
             .padding(.bottom, LedgerSpacing.xxl)
             .ledgerAdaptivePageWidth()
         }
+        .ledgerToast(errorMessage.map { text in
+            LedgerToast(message: text, action: session.isLocal ? .init(title: String(localized: "重试")) { reloadToken += 1 } : nil) {
+                errorMessage = nil
+            }
+        })
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             if embedded { paneWidth = width }
         }
         .refreshable {
             if session.isLocal { resetHistory(); reloadToken += 1 }
             else { await load(replacingContent: false) }
-        }
-    }
-
-    @ViewBuilder
-    private var errorBlock: some View {
-        if let errorMessage {
-            StatusBanner(message: errorMessage) {
-                self.errorMessage = nil
-            }
-            if session.isLocal {
-                Button("重试账户流水") { reloadToken += 1 }
-                    .accessibilityIdentifier("account-history-retry")
-            }
         }
     }
 

@@ -614,59 +614,6 @@ final class LedgerUICardTile: LedgerUIPressable {
     }
 }
 
-/// `StatusBanner`: an error over the page, with a close button.
-@MainActor
-final class LedgerUIStatusBanner: UIView {
-    private let message = UILabel()
-    var onClose: (() -> Void)?
-
-    init() {
-        super.init(frame: .zero)
-        backgroundColor = .ledgerThemed(.sunken)
-        layer.borderWidth = 1
-        let icon = UIImageView(image: UIImage(systemName: "exclamationmark.triangle.fill",
-                                              withConfiguration: UIImage.SymbolConfiguration(textStyle: .subheadline)))
-        icon.tintColor = .ledgerThemed(.expense)
-        icon.setContentHuggingPriority(.required, for: .horizontal)
-        message.numberOfLines = 0
-        message.font = .preferredFont(forTextStyle: .caption1)
-        message.textColor = .ledgerThemed(.ink)
-        let close = UIButton(type: .system)
-        close.setImage(UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(textStyle: .caption2, scale: .default)
-            .applying(UIImage.SymbolConfiguration(weight: .semibold))), for: .normal)
-        close.tintColor = .ledgerThemed(.secondary)
-        close.accessibilityLabel = String(localized: "关闭提示")
-        close.addAction(UIAction { [weak self] _ in self?.onClose?() }, for: .touchUpInside)
-        let row = LedgerUI.stack([icon, message, close], axis: .horizontal, spacing: 8, alignment: .top)
-        row.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(row)
-        NSLayoutConstraint.activate([
-            close.widthAnchor.constraint(equalToConstant: 44),
-            close.heightAnchor.constraint(equalToConstant: 44),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            row.topAnchor.constraint(equalTo: topAnchor, constant: 12),
-            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -12),
-        ])
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LedgerUIStatusBanner, _) in view.paintBorder() }
-        paintBorder()
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    private func paintBorder() {
-        layer.borderColor = UIColor.ledgerThemed(.expense).withAlphaComponent(0.42).resolvedColor(with: traitCollection).cgColor
-    }
-
-    /// Shown with `text`, hidden with nil.
-    func show(_ text: String?) {
-        isHidden = text == nil
-        guard let text, message.text != text else { return }
-        message.text = text
-        UIAccessibility.post(notification: .announcement, argument: text)
-    }
-}
-
 // MARK: - Pages
 
 /// A page under SwiftUI's bar: a scrolling column on the page colour, its

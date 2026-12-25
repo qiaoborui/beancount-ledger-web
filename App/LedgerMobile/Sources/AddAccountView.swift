@@ -86,12 +86,6 @@ struct AddAccountView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let errorMessage {
-                        StatusBanner(message: errorMessage) {
-                            self.errorMessage = nil
-                        }
-                        .padding(.bottom, 8)
-                    }
                     categorySection
                     institutionSection
                     balanceSection
@@ -100,6 +94,7 @@ struct AddAccountView: View {
                 .padding(.horizontal, LedgerSpace.page)
                 .padding(.bottom, 24)
             }
+            .ledgerToast($errorMessage)
             .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)
             .tint(BalancedPalette.fill)

@@ -89,9 +89,6 @@ struct LedgerDocumentAddSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let errorMessage {
-                        StatusBanner(message: errorMessage) { self.errorMessage = nil }.padding(.bottom, LedgerSpace.medium)
-                    }
                     fileRow
                     if hasFile {
                         relationSection
@@ -104,6 +101,7 @@ struct LedgerDocumentAddSheet: View {
                 .padding(.vertical, LedgerSpace.medium)
                 .ledgerAdaptivePageWidth()
             }
+            .ledgerToast($errorMessage)
             .scrollDismissesKeyboard(.interactively)
             .disabled(saving)
             .background(BalancedPalette.page)

@@ -91,7 +91,6 @@ private struct OverviewPage: View, Equatable {
         let labels = TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let error = session.errorMessage { StatusBanner(message: error, onDismiss: session.dismissError).padding(.horizontal, 20).padding(.bottom, 16) }
                 if inputs.isLocal {
                     LedgerRecurringDueRow(session: session, refreshKey: "\(inputs.generation)|\(inputs.today)")
                 }
@@ -108,6 +107,7 @@ private struct OverviewPage: View, Equatable {
                 } else { EmptyLedgerState(icon: "chart.line.uptrend.xyaxis", title: String(localized: "暂无财务数据"), detail: String(localized: "下拉刷新重新读取账本。")).padding(.horizontal, 20) }
             }.padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
         }
+        .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
         .scrollContentBackground(.hidden).background(BalancedPalette.page)
         .terminalPageChrome(String(localized: "财务概览"), compactTitle: String(localized: "概览"), isRoot: isRoot, showsTimeRange: true,
                             actions: AnyView(HStack(spacing: 0) {

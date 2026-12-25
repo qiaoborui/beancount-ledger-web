@@ -51,11 +51,6 @@ struct ManualEntryView: View {
             topBar
             ScrollView {
                 VStack(spacing: 0) {
-                    if let errorMessage {
-                        StatusBanner(message: errorMessage) { self.errorMessage = nil }
-                            .padding(.horizontal, LedgerSpace.page)
-                            .padding(.top, LedgerSpace.small)
-                    }
                     amountRow
                     if draft.isSplit { splitWell } else { flowWell }
                     if editingText {
@@ -67,6 +62,7 @@ struct ManualEntryView: View {
                 }
                 .padding(.bottom, LedgerSpace.card)
             }
+            .ledgerToast($errorMessage)
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             if editingText {

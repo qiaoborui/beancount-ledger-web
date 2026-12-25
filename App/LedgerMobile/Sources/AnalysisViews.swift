@@ -125,10 +125,6 @@ struct LedgerAnalysisView: View {
     private func content(_ resource: LedgerAnalysisResource) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: LedgerSpacing.lg) {
-                if let errorMessage {
-                    StatusBanner(message: errorMessage) { self.errorMessage = nil }
-                }
-
                 switch resource {
                 case let .incomeExpense(data):
                     TerminalIncomeExpenseReport(data: data)
@@ -141,6 +137,7 @@ struct LedgerAnalysisView: View {
             .padding(.bottom, 24)
             .ledgerAdaptivePageWidth()
         }
+        .ledgerToast($errorMessage)
         .id(kind)
         .accessibilityIdentifier("analysis-content-\(kind.rawValue)")
         .refreshable { await refresh() }
