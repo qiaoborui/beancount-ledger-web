@@ -82,6 +82,17 @@ extension View {
         }
     }
 
+    /// A sheet no taller than its content: from iOS 26 the system draws it as
+    /// glass as long as nothing opaque is put behind its content.
+    @ViewBuilder
+    func ledgerGlassSheet() -> some View {
+        if #available(iOS 26.0, *) {
+            self
+        } else {
+            presentationBackground(BalancedPalette.page)
+        }
+    }
+
     /// System navigation bars: iOS 26 draws them as glass with a scroll edge
     /// effect, which an opaque `toolbarBackground` would cover.
     @ViewBuilder

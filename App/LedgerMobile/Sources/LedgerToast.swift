@@ -20,6 +20,9 @@ struct LedgerToast {
 
     /// A failure stays until it is closed; the rest leaves on its own.
     var isTransient: Bool { style != .failure }
+    var isClosable: Bool { canDismiss && !isTransient }
+    /// A confirmation never takes a tap meant for the page under it.
+    var takesTouches: Bool { !isTransient || action != nil }
 }
 
 enum LedgerToastLayout {
@@ -50,22 +53,22 @@ final class LedgerToastFoot {
     private init() {}
 }
 
-struct LedgerToastView: View {
+/// What a toast says, without its glass: `LedgerToastStageView` draws and
+/// moves that.
+private struct LedgerToastContent: View {
     let toast: LedgerToast
+    let identifier: String
     let close: @MainActor () -> Void
-    /// Off for the shell's tab pages that are not on screen, which hold the
-    /// same session error as the one that is.
-    var announces = true
+    let act: @MainActor () -> Void
+    /// The text opened up, so the toast has another height.
+    let resized: @MainActor () -> Void
 
     @State private var expanded = false
     @State private var textHeight: CGFloat = 0
     @State private var shownHeight: CGFloat = 0
-    @State private var drag: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 19
     @ScaledMetric(relativeTo: .body) private var closeSize: CGFloat = 13
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    private var closable: Bool { toast.canDismiss && !toast.isTransient }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -80,7 +83,7 @@ struct LedgerToastView: View {
                 text
                 actionButton
             }
-            if closable {
+            if toast.isClosable {
                 Button(action: close) {
                     Image(systemName: "xmark").font(.system(size: min(closeSize, 24), weight: .semibold))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -92,22 +95,13 @@ struct LedgerToastView: View {
             }
         }
         .padding(.leading, 15)
-        .padding(.trailing, closable ? 4 : toast.action == nil ? 20 : 8)
+        .padding(.trailing, toast.isClosable ? 4 : toast.action == nil ? 20 : 8)
         .padding(.vertical, 3)
         .frame(minHeight: 50)
-        .ledgerToastSurface()
-        .contentShape(RoundedRectangle(cornerRadius: LedgerToastLayout.radius, style: .continuous))
-        .frame(maxWidth: LedgerToastLayout.maxWidth)
-        .offset(y: max(0, drag))
-        .gesture(swipe, including: closable ? .all : .subviews)
-        // A confirmation never takes a tap meant for the page under it.
-        .allowsHitTesting(!toast.isTransient || toast.action != nil)
         .accessibilityElement(children: .contain)
-        .accessibilityAction(.escape) { if closable { close() } }
-        .onChange(of: toast.message, initial: true) { _, message in
-            expanded = false
-            if announces { UIAccessibility.post(notification: .announcement, argument: message) }
-        }
+        .accessibilityAction(.escape) { if toast.isClosable { close() } }
+        .accessibilityIdentifier(identifier)
+        .onChange(of: expanded) { resized() }
     }
 
     /// Four lines, then a tap opens the rest: a ledger check can answer with
@@ -143,7 +137,7 @@ struct LedgerToastView: View {
 
     @ViewBuilder private var actionButton: some View {
         if let action = toast.action {
-            Button { action.perform() } label: {
+            Button(action: act) {
                 Text(action.title)
                     .balancedFont(size: LedgerType.note, weight: .semibold)
                     .foregroundStyle(BalancedPalette.ink)
@@ -157,18 +151,6 @@ struct LedgerToastView: View {
             .fixedSize()
         }
     }
-
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { drag = $0.translation.height }
-            .onEnded { value in
-                if value.translation.height > 24 || value.predictedEndTranslation.height > 80 {
-                    close()
-                } else {
-                    withLedgerAnimation(LedgerMotion.toggle) { drag = 0 }
-                }
-            }
-    }
 }
 
 private extension LedgerStatusStyle {
@@ -181,18 +163,239 @@ private extension LedgerStatusStyle {
     }
 }
 
-private extension View {
-    /// Liquid Glass on iOS 26; before it the same shape in the page's own
-    /// sunken tone.
-    @ViewBuilder func ledgerToastSurface() -> some View {
-        let shape = RoundedRectangle(cornerRadius: LedgerToastLayout.radius, style: .continuous)
-        if #available(iOS 26.0, *) {
-            glassEffect(.regular, in: shape)
-        } else {
-            background(BalancedPalette.sunken, in: shape)
-                .clipShape(shape)
-                .shadow(color: .black.opacity(0.14), radius: 12, y: 5)
+/// Where a toast stands: a clear view over the page, with the toast at its
+/// foot. It is UIKit, and only Core Animation moves it. A toast comes up just
+/// as a sheet closes and the ledger is read again, which keeps the main
+/// thread busy; an animation SwiftUI steps on that thread stutters then.
+@MainActor
+class LedgerToastStageView: UIView, UIGestureRecognizerDelegate {
+    private struct Shown: Equatable {
+        let message: String
+        let style: LedgerStatusStyle
+        let action: String?
+        let closable: Bool
+    }
+
+    var identifier = "ledger-toast"
+    private var toast: LedgerToast?
+    private var close: @MainActor () -> Void = {}
+    private var shown: Shown?
+    /// Waits for the stage to have its size.
+    private var entering = false
+    private var card: UIView?
+    private var glass: UIVisualEffectView?
+    private var content: UIHostingController<AnyView>?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (stage: LedgerToastStageView, _: UITraitCollection) in
+            stage.setNeedsLayout()
         }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// Everything but the toast lets touches through to the page.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard toast?.takesTouches == true, let hit = super.hitTest(point, with: event), hit !== self else { return nil }
+        return hit
+    }
+
+    /// `announces` is off for the shell's tab pages that are not on screen,
+    /// which hold the same session error as the one that is.
+    func show(_ toast: LedgerToast?, announces: Bool = true, close: @escaping @MainActor () -> Void) {
+        // The closures are always the latest; what is drawn changes less often.
+        self.toast = toast
+        self.close = close
+        let next = toast.map {
+            Shown(message: $0.message, style: $0.style, action: $0.action?.title, closable: $0.isClosable)
+        }
+        guard next != shown else { return }
+        let wasShown = shown != nil
+        shown = next
+        guard let toast, let next else {
+            entering = false
+            animate { $0.leave() }
+            return
+        }
+        fill(toast, identity: next.message)
+        if !wasShown { entering = true }
+        setNeedsLayout()
+        if announces { UIAccessibility.post(notification: .announcement, argument: toast.message) }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard shown != nil, let card, let content, window != nil, bounds.width > 0, bounds.height > 0 else { return }
+        let width = min(LedgerToastLayout.maxWidth, bounds.width - LedgerToastLayout.margin * 2)
+        let fitting = content.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+        let size = CGSize(width: min(width, fitting.width.rounded(.up)), height: fitting.height.rounded(.up))
+        // Not `frame`: a toast on its way in or out has a transform.
+        card.bounds = CGRect(origin: .zero, size: size)
+        glass?.frame = card.bounds
+        content.view.frame = card.bounds
+        card.center = CGPoint(x: bounds.midX, y: bounds.maxY - LedgerToastLayout.gap - size.height / 2)
+        if glass == nil {
+            card.layer.shadowPath = UIBezierPath(roundedRect: card.bounds, cornerRadius: LedgerToastLayout.radius).cgPath
+        }
+        guard entering else { return }
+        entering = false
+        UIView.performWithoutAnimation {
+            card.isHidden = false
+            card.transform = UIAccessibility.isReduceMotionEnabled ? .identity : CGAffineTransform(translationX: 0, y: 28)
+            setSurface(visible: false)
+        }
+        animate { $0.enter() }
+    }
+
+    // MARK: Drawing
+
+    private func fill(_ toast: LedgerToast, identity: String) {
+        let root = AnyView(LedgerToastContent(
+            toast: toast, identifier: identifier,
+            close: { [weak self] in self?.close() },
+            act: { [weak self] in self?.toast?.action?.perform() },
+            resized: { [weak self] in
+                // After SwiftUI has laid the new text out.
+                DispatchQueue.main.async { self?.settleSize() }
+            }
+        ).id(identity))
+        if let content {
+            content.rootView = root
+            return
+        }
+        let content = UIHostingController(rootView: root)
+        content.safeAreaRegions = []
+        content.view.backgroundColor = .clear
+        self.content = content
+
+        let card = UIView()
+        card.isHidden = true
+        if #available(iOS 26.0, *) {
+            let glass = UIVisualEffectView(effect: nil)
+            glass.cornerConfiguration = .corners(radius: .fixed(LedgerToastLayout.radius))
+            glass.contentView.addSubview(content.view)
+            card.addSubview(glass)
+            self.glass = glass
+        } else {
+            // The same shape in the page's own sunken tone.
+            content.view.backgroundColor = .ledgerThemed(.sunken)
+            content.view.layer.cornerRadius = LedgerToastLayout.radius
+            content.view.layer.cornerCurve = .continuous
+            content.view.clipsToBounds = true
+            card.layer.shadowOpacity = 0.14
+            card.layer.shadowRadius = 12
+            card.layer.shadowOffset = CGSize(width: 0, height: 5)
+            card.addSubview(content.view)
+        }
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(drag(_:)))
+        pan.delegate = self
+        card.addGestureRecognizer(pan)
+        addSubview(card)
+        self.card = card
+    }
+
+    private func settleSize() {
+        setNeedsLayout()
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.25) { self.layoutIfNeeded() }
+    }
+
+    /// The glass forms and dissolves through its effect: at a partial alpha
+    /// it has to be drawn off screen and stops being glass.
+    private func setSurface(visible: Bool) {
+        guard #available(iOS 26.0, *), let glass else {
+            card?.alpha = visible ? 1 : 0
+            return
+        }
+        glass.effect = visible ? UIGlassEffect(style: .regular) : nil
+        content?.view.alpha = visible ? 1 : 0
+    }
+
+    // MARK: Motion
+
+    /// SwiftUI can update and lay out its UIKit views with animations off.
+    private func animate(_ body: @escaping @MainActor (LedgerToastStageView) -> Void) {
+        if UIView.areAnimationsEnabled {
+            body(self)
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                if let self { body(self) }
+            }
+        }
+    }
+
+    private func enter() {
+        guard shown != nil, let card else { return }
+        LedgerMotionProbe.shared.mark("toast-in", for: 0.5)
+        UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0,
+                       options: [.allowUserInteraction, .beginFromCurrentState]) {
+            card.transform = .identity
+            self.setSurface(visible: true)
+        }
+    }
+
+    private func leave() {
+        guard shown == nil, let card, !card.isHidden else { return }
+        LedgerMotionProbe.shared.mark("toast-out", for: 0.4)
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseIn, .beginFromCurrentState]) {
+            if !UIAccessibility.isReduceMotionEnabled {
+                card.transform = CGAffineTransform(translationX: 0, y: max(20, card.transform.ty + 20))
+            }
+            self.setSurface(visible: false)
+        } completion: { _ in
+            if self.shown == nil { card.isHidden = true }
+        }
+    }
+
+    @objc private func drag(_ pan: UIPanGestureRecognizer) {
+        guard let card, shown != nil else { return }
+        let offset = max(0, pan.translation(in: self).y)
+        switch pan.state {
+        case .changed:
+            card.transform = CGAffineTransform(translationX: 0, y: offset)
+        case .ended where offset > 24 || offset + pan.velocity(in: self).y * 0.2 > 80:
+            close()
+        case .ended, .cancelled, .failed:
+            enter()
+        default:
+            break
+        }
+    }
+
+    override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        guard let pan = recognizer as? UIPanGestureRecognizer else { return super.gestureRecognizerShouldBegin(recognizer) }
+        let velocity = pan.velocity(in: self)
+        return toast?.isClosable == true && velocity.y > abs(velocity.x)
+    }
+
+    /// An opened long text scrolls instead.
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var view = touch.view
+        while let current = view, current !== self {
+            if current is UIScrollView { return false }
+            view = current.superview
+        }
+        return true
+    }
+}
+
+/// `LedgerToastStageView` over a SwiftUI view, filling what it is given.
+struct LedgerToastStage: UIViewRepresentable {
+    let toast: LedgerToast?
+    var identifier = "ledger-toast"
+    var announces = true
+    let close: @MainActor () -> Void
+
+    func makeUIView(context: Context) -> LedgerToastStageView {
+        let view = LedgerToastStageView()
+        view.identifier = identifier
+        return view
+    }
+
+    func updateUIView(_ view: LedgerToastStageView, context: Context) {
+        view.show(toast, announces: announces, close: close)
     }
 }
 
@@ -209,7 +412,6 @@ private struct LedgerToastHost: ViewModifier {
     @State private var missesTabBar = false
     @Environment(\.ledgerIconTabBar) private var iconTabBar
     @Environment(\.ledgerTabSelected) private var tabSelected
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Shown: Equatable {
         let message: String
@@ -222,17 +424,10 @@ private struct LedgerToastHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom < LedgerIconTabBar.height } action: { missesTabBar = $0 }
-            .overlay(alignment: .bottom) {
-                ZStack(alignment: .bottom) {
-                    if let current {
-                        LedgerToastView(toast: current, close: close, announces: tabSelected)
-                            .padding(.horizontal, LedgerToastLayout.margin)
-                            .padding(.bottom, LedgerToastLayout.gap + (iconTabBar != nil && missesTabBar ? LedgerIconTabBar.height : 0))
-                            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-                            .accessibilityIdentifier("ledger-toast")
-                    }
-                }
-                .animation(reduceMotion ? nil : LedgerMotion.toggle, value: shown)
+            .overlay {
+                LedgerToastStage(toast: current, announces: tabSelected, close: close)
+                    .padding(.bottom, iconTabBar != nil && missesTabBar ? LedgerIconTabBar.height : 0)
+                    .allowsHitTesting(current?.takesTouches == true)
             }
             .onChange(of: toast?.message) { closed = nil }
             .task(id: shown) {
@@ -280,13 +475,7 @@ struct LedgerShellToastFoot<Content: View>: View {
     var body: some View {
         let foot = foot
         GeometryReader { proxy in
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                content
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, LedgerToastLayout.margin)
-            .padding(.bottom, LedgerToastLayout.gap + max(0, foot - proxy.safeAreaInsets.bottom))
+            content.padding(.bottom, max(0, foot - proxy.safeAreaInsets.bottom))
         }
     }
 }
@@ -316,18 +505,13 @@ struct LedgerToastFootReader: ViewModifier {
 struct LedgerSaveToastOverlay: View {
     @State private var message: String?
     @State private var dismissTask: Task<Void, Never>?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         LedgerShellToastFoot {
-            if let message {
-                LedgerToastView(toast: LedgerToast(message: message, style: .confirmed), close: clear)
-                    .accessibilityIdentifier("ledger-save-toast")
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-            }
+            LedgerToastStage(toast: message.map { LedgerToast(message: $0, style: .confirmed) },
+                             identifier: "ledger-save-toast", close: clear)
         }
         .allowsHitTesting(false)
-        .animation(reduceMotion ? nil : LedgerMotion.toggle, value: message)
         .onAppear { LedgerSaveNotices.handler = { show($0) } }
         .onDisappear { LedgerSaveNotices.handler = nil }
     }
@@ -349,57 +533,29 @@ struct LedgerSaveToastOverlay: View {
     }
 }
 
-/// `LedgerToastView` for a UIKit page, over `foot` (the keyboard, a bar).
+/// The toast of a UIKit page, over `foot` (the keyboard, a bar).
 @MainActor
-final class LedgerUIToast: UIView {
+final class LedgerUIToast: LedgerToastStageView {
     var onClose: (() -> Void)?
-    private var shown: String?
-    private var content: (UIView & UIContentView)?
 
     func float(in host: UIView, above foot: NSLayoutYAxisAnchor) {
-        isHidden = true
         translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(self)
-        let rest = bottomAnchor.constraint(equalTo: foot, constant: -LedgerToastLayout.gap)
+        let rest = bottomAnchor.constraint(equalTo: foot)
         rest.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            leadingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.leadingAnchor, constant: LedgerToastLayout.margin),
-            trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -LedgerToastLayout.margin),
-            bottomAnchor.constraint(lessThanOrEqualTo: foot, constant: -LedgerToastLayout.gap),
-            bottomAnchor.constraint(lessThanOrEqualTo: host.safeAreaLayoutGuide.bottomAnchor, constant: -LedgerToastLayout.gap),
+            topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor),
+            leadingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.leadingAnchor),
+            trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor),
+            bottomAnchor.constraint(lessThanOrEqualTo: foot),
+            bottomAnchor.constraint(lessThanOrEqualTo: host.safeAreaLayoutGuide.bottomAnchor),
             rest,
         ])
     }
 
     /// Shown with `text`, hidden with nil.
     func show(_ text: String?) {
-        guard text != shown else { return }
-        shown = text
-        superview?.bringSubviewToFront(self)
-        guard let text else {
-            UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.18) { self.alpha = 0 } completion: { _ in
-                if self.shown == nil { self.isHidden = true }
-            }
-            return
-        }
-        let configuration = UIHostingConfiguration {
-            LedgerToastView(toast: LedgerToast(message: text)) { [weak self] in self?.onClose?() }
-        }
-        .margins(.all, 0)
-        if let content {
-            content.configuration = configuration
-        } else {
-            let view = configuration.makeContentView()
-            view.backgroundColor = .clear
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-            NSLayoutConstraint.activate([
-                view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
-                view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
-            ])
-            content = view
-        }
-        isHidden = false
-        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.22) { self.alpha = 1 }
+        if text != nil { superview?.bringSubviewToFront(self) }
+        show(text.map { LedgerToast(message: $0) }) { [weak self] in self?.onClose?() }
     }
 }
