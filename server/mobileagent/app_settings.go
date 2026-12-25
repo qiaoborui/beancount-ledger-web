@@ -55,6 +55,14 @@ type appValuationV1 struct {
 type appRemindersV1 struct {
 	Bookkeeping appBookkeepingReminderV1 `json:"bookkeeping"`
 	Imports     appImportReminderV1      `json:"imports"`
+	// Recurring is nil from a shell that predates the setting.
+	Recurring *appRecurringReminderV1 `json:"recurring,omitempty"`
+}
+
+// appRecurringReminderV1 is the 到期提醒 of the 周期记账 entries.
+type appRecurringReminderV1 struct {
+	Enabled bool   `json:"enabled"`
+	Time    string `json:"time"`
 }
 
 // appBookkeepingReminderV1 is the 记账提醒.
@@ -109,6 +117,12 @@ type appValuationUpdateV1 struct {
 type appRemindersUpdateV1 struct {
 	Bookkeeping *appBookkeepingReminderUpdateV1 `json:"bookkeeping,omitempty"`
 	Imports     *appImportReminderUpdateV1      `json:"imports,omitempty"`
+	Recurring   *appRecurringReminderUpdateV1   `json:"recurring,omitempty"`
+}
+
+type appRecurringReminderUpdateV1 struct {
+	Enabled *bool   `json:"enabled,omitempty"`
+	Time    *string `json:"time,omitempty"`
 }
 
 type appBookkeepingReminderUpdateV1 struct {
@@ -158,7 +172,7 @@ const appSettingsPrompt = `
 
 App 设置：
 - 除了账本文件，App 自身的设置也能改：get_app_settings 读取当前值，update_app_settings 修改。它们存在本机，不在账本里，不要用文件工具去找。
-- 用户提出这类要求时直接改，不必先问：说「每天晚上提醒我记账」「提醒改到 22 点、只在工作日」就改 reminders；「首页别显示预算」「首页先看支出分类」「把这个产物放到首页」改 overview（overview.sections 里写 artifact:<产物 id> 就能把已保存的产物放到首页，排在哪里由顺序决定）；「底部标签换成…」改 tabs.tabs；「打开 App 直接进账本／先进 Pilot」改 tabs.launch；「用美元看资产」改 valuation。
+- 用户提出这类要求时直接改，不必先问：说「每天晚上提醒我记账」「提醒改到 22 点、只在工作日」就改 reminders；周期账单到期要提醒改 reminders.recurring；「首页别显示预算」「首页先看支出分类」「把这个产物放到首页」改 overview（overview.sections 里写 artifact:<产物 id> 就能把已保存的产物放到首页，排在哪里由顺序决定）；「底部标签换成…」改 tabs.tabs；「打开 App 直接进账本／先进 Pilot」改 tabs.launch；「用美元看资产」改 valuation。
 - 只改用户说的那一项，用局部更新；拿不准当前值就先 get_app_settings。时间用 24 小时制 HH:MM。星期用 1=周日 … 7=周六。
 - 改完在回答末尾用一句话说改了什么，例如「已把记账提醒改到每天 22:00，只在周一到周五」。App 会在回答下显示一行改动记录，用户可以撤销。
 - 这些设置以外的东西（模型、API Key、隐私锁、通知权限）不能改；用户要改就说明在设置页里改。`
@@ -280,6 +294,11 @@ func validateReminders(reminders appRemindersV1) error {
 	} else if len(bookkeeping.Days) != 0 && len(bookkeeping.Days) != len(repeatDays(bookkeeping.Repeat)) {
 		return fmt.Errorf("reminders.bookkeeping.repeat 是 %s 时 days 由它决定，不需要自己填", bookkeeping.Repeat)
 	}
+	if recurring := reminders.Recurring; recurring != nil {
+		if err := validateClock("reminders.recurring.time", recurring.Time); err != nil {
+			return err
+		}
+	}
 	imports := reminders.Imports
 	if err := validateClock("reminders.imports.time", imports.Time); err != nil {
 		return err
@@ -378,6 +397,16 @@ func (s appSettingsV1) merge(update appSettingsUpdateV1) appSettingsV1 {
 			if imports.Time != nil {
 				s.Reminders.Imports.Time = strings.TrimSpace(*imports.Time)
 			}
+		}
+		if recurring := section.Recurring; recurring != nil && s.Reminders.Recurring != nil {
+			merged := *s.Reminders.Recurring
+			if recurring.Enabled != nil {
+				merged.Enabled = *recurring.Enabled
+			}
+			if recurring.Time != nil {
+				merged.Time = strings.TrimSpace(*recurring.Time)
+			}
+			s.Reminders.Recurring = &merged
 		}
 	}
 	return s
@@ -523,6 +552,9 @@ func sameReminders(before, after appRemindersV1) bool {
 	if before.Imports != after.Imports {
 		return false
 	}
+	if x, y := before.Recurring, after.Recurring; (x == nil) != (y == nil) || x != nil && *x != *y {
+		return false
+	}
 	a, b := before.Bookkeeping, after.Bookkeeping
 	return a.Enabled == b.Enabled && a.Time == b.Time && a.Repeat == b.Repeat &&
 		a.SkipsRecordedDays == b.SkipsRecordedDays && sameInts(a.Days, b.Days)
@@ -654,6 +686,7 @@ func appSettingsGuide() map[string]any {
 				"skipsRecordedDays": "当天已经记过账就跳过提醒"},
 			"imports": map[string]any{"cadence": appCadences, "time": "HH:MM", "weekday": "1 到 7，1 是周日（cadence 为 weekly 时用）",
 				"day": "1 到 28，或 -1 表示当月最后一天（cadence 为 monthly 时用）"},
+			"recurring": map[string]any{"time": "HH:MM", "hint": "周期账单到期当天提醒"},
 		},
 	}
 }
@@ -700,6 +733,7 @@ func appSettingsUpdateSchema() map[string]any {
 				"day":     monthDay,
 				"time":    clock,
 			}),
+			"recurring": objectParameters(map[string]any{"enabled": enabled, "time": clock}),
 		}),
 	})
 	return objectParameters(map[string]any{"updates": sections}, "updates")
@@ -717,13 +751,13 @@ func appSettingsReadSchema() map[string]any {
 func appSettingsToolSchema(update bool) ai.ToolSchema {
 	if !update {
 		return ai.ToolSchema{Name: "get_app_settings",
-			Description: "读取 App 自身的设置（不是账本文件）：首页显示哪些分区、底部标签、估值币种、记账与导入提醒。每轮请求里已经带了当前值，需要确认或用户问「现在是什么设置」时再调用。返回设置和每个字段允许的取值。",
+			Description: "读取 App 自身的设置（不是账本文件）：首页显示哪些分区、底部标签、估值币种、记账、导入与周期账单提醒。每轮请求里已经带了当前值，需要确认或用户问「现在是什么设置」时再调用。返回设置和每个字段允许的取值。",
 			Parameters:  appSettingsReadSchema()}
 	}
 	return ai.ToolSchema{Name: "update_app_settings",
 		Description: "修改 App 自身的设置（不是账本文件）。只传要改的分区与字段，没传的保持不变；每个分区都校验，错了会说明怎么改。可以改：" +
 			"overview 首页分区与顺序；tabs 底部标签（≤3 个）与启动时打开；valuation 估值币种；" +
-			"reminders 记账提醒（开关、时间、每天/工作日/自定义星期、记过账就跳过）与导入账单提醒（开关、每周星期几或每月几号、时间）。" +
+			"reminders 记账提醒（开关、时间、每天/工作日/自定义星期、记过账就跳过）与导入账单提醒（开关、每周星期几或每月几号、时间）与周期账单到期提醒（开关、时间）。" +
 			"改完用一句话告诉用户改了什么；用户可以在回答下撤销。凭据、隐私锁和模型设置不在其中。",
 		Parameters: appSettingsUpdateSchema()}
 }

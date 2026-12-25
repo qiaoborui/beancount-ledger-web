@@ -29,8 +29,8 @@ struct MoreView: View {
     }
 
     /// The entries this session offers: 概览/交易/账户 only when they are not a
-    /// tab, 搜索 only when it is not beside the tab bar, 周期记账, 附件 and 预算
-    /// only on a local ledger.
+    /// tab, 搜索 only when it is not beside the tab bar, 周期记账, 附件, 预算 and
+    /// 账本体检 only on a local ledger.
     private var available: Set<LedgerMoreEntry> {
         var entries = Set(LedgerMoreEntry.allCases)
         let tabs = session.compactTabDestinations
@@ -38,7 +38,7 @@ struct MoreView: View {
         if tabs.contains(.transactions) { entries.remove(.transactions) }
         if tabs.contains(.accounts) { entries.remove(.accounts) }
         if directDestinations.contains(.search) { entries.remove(.search) }
-        if !session.isLocal { entries.subtract([.recurring, .documents, .budget]) }
+        if !session.isLocal { entries.subtract([.recurring, .documents, .budget, .check]) }
         return entries
     }
 
@@ -249,6 +249,8 @@ struct MoreView: View {
                 .navigationLinkIndicatorVisibility(.hidden)
         case .recurring:
             NavigationLink { LedgerRecurringView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
+        case .check:
+            NavigationLink { LedgerCheckView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
         case .budget:
             NavigationLink { LedgerBudgetView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
         case .events:
@@ -364,7 +366,7 @@ private extension LedgerMoreEntry {
         case .search: .search
         case .imports: .imports
         case .query: .query
-        case .recurring, .categories, .events, .documents, .budget: .settings
+        case .recurring, .categories, .events, .documents, .budget, .check: .settings
         }
     }
 
@@ -379,6 +381,7 @@ private extension LedgerMoreEntry {
         case .events: String(localized: "事件")
         case .documents: String(localized: "附件")
         case .recurring: String(localized: "周期记账")
+        case .check: String(localized: "账本体检")
         case .search: String(localized: "搜索")
         case .categories: String(localized: "分类管理")
         case .imports: String(localized: "导入")
@@ -397,6 +400,7 @@ private extension LedgerMoreEntry {
         case .events: String(localized: "旅行、搬家等单独核算")
         case .documents: String(localized: "发票、合同与账单原件")
         case .recurring: String(localized: "房租、订阅、工资等定期收支")
+        case .check: String(localized: "找出记重、没分类和对不上的账")
         case .search: String(localized: "交易、账户、标签与文件")
         case .categories: String(localized: "整理收支分类的名称和图标")
         case .imports: String(localized: "账单导入与归档")
@@ -410,6 +414,7 @@ private extension LedgerMoreEntry {
         case .events: "flag"
         case .documents: "paperclip"
         case .recurring: "repeat"
+        case .check: "checklist"
         case .categories: "tag"
         default: overflowDestination.systemImage
         }

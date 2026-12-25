@@ -770,6 +770,10 @@ struct NativeImportFlowView: View {
                 onEdit: { editingEntry = entry },
                 onExclude: { exclude(entry) },
                 onSkip: { advanceConfirming() },
+                onLeave: canKeepDraft ? {
+                    persistDraft()
+                    dismiss()
+                } : nil,
                 onConfirm: { confirm($0, sharesAccount: $1, provider: preview.provider) }
             )
             // The page keeps what is chosen; another entry, or this one edited

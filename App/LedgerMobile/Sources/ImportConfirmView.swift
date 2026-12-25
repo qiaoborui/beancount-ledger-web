@@ -18,6 +18,8 @@ struct ImportConfirmView: View {
     let onEdit: () -> Void
     let onExclude: () -> Void
     let onSkip: () -> Void
+    /// Saves the review and closes it, for 问 Pilot; nil when it can't be kept.
+    let onLeave: (() -> Void)?
     /// The confirmed entry, and whether its payment account also goes to the
     /// others paid the same way.
     let onConfirm: (LedgerImportEntry, Bool) -> Void
@@ -26,10 +28,11 @@ struct ImportConfirmView: View {
     @State private var side: ImportConfirmDraft.Side
     @State private var pickerPresented = false
     @State private var sharesAccount = true
+    @State private var asksPilot = false
 
     init(entry: LedgerImportEntry, queue: ImportConfirmQueue, ranking: ManualEntryHistory,
          suggestion: ImportFundingMapping.Suggestion?, sharedCount: Int, label: @escaping (String) -> String,
-         onEdit: @escaping () -> Void, onExclude: @escaping () -> Void, onSkip: @escaping () -> Void,
+         onEdit: @escaping () -> Void, onExclude: @escaping () -> Void, onSkip: @escaping () -> Void, onLeave: (() -> Void)?,
          onConfirm: @escaping (LedgerImportEntry, Bool) -> Void) {
         self.entry = entry
         self.queue = queue
@@ -40,6 +43,7 @@ struct ImportConfirmView: View {
         self.onEdit = onEdit
         self.onExclude = onExclude
         self.onSkip = onSkip
+        self.onLeave = onLeave
         self.onConfirm = onConfirm
         let draft = ImportConfirmDraft(entry: entry)
         _draft = State(initialValue: draft)
@@ -62,6 +66,11 @@ struct ImportConfirmView: View {
                                swaps: draft.kind == .transfer && draft.missingSide == nil, onSwap: { swap() })
                 choices
                 if asksForFunding, sharedCount > 0 { shareToggle }
+                if onLeave != nil, session.agentIsTab {
+                    LedgerAskPilotRow(title: String(localized: "问 Pilot 这笔账单")) { asksPilot = true }
+                        .padding(.horizontal, LedgerSpace.page)
+                        .padding(.top, LedgerSpace.section)
+                }
             }
             .padding(.bottom, LedgerSpace.card)
             .ledgerAdaptivePageWidth()
@@ -70,6 +79,7 @@ struct ImportConfirmView: View {
         .accessibilityIdentifier("import-confirm")
         .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         .sheet(isPresented: $pickerPresented) { accountPicker }
+        .ledgerAskPilot(isPresented: $asksPilot, about: .importEntry(entry), onLeave: { onLeave?() })
     }
 
     // MARK: Head

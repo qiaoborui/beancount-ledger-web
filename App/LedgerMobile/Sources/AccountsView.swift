@@ -996,6 +996,8 @@ struct AccountDetailView: View {
         .environment(\.ledgerChartRevealMemory, chartReveals)
         .background(BalancedPalette.page)
         .modifier(AccountDetailChrome(embedded: embedded, title: detail?.label ?? knownLabel ?? String(localized: "账户详情")))
+        .ledgerAskPilot(isPresented: $asksPilot, about: .account(
+            account: account, label: detail?.label ?? knownLabel ?? account, currency: currency))
         .sheet(isPresented: $showingReconcileSheet, onDismiss: {
             reloadToken += 1
         }) {
@@ -1057,6 +1059,10 @@ struct AccountDetailView: View {
                     )
                     errorBlock
                     trendBlock(detail)
+                }
+
+                if session.agentIsTab {
+                    LedgerAskPilotRow(title: String(localized: "问 Pilot 这个账户")) { asksPilot = true }
                 }
 
                 HStack(alignment: .firstTextBaseline) {
