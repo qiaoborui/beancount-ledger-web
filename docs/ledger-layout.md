@@ -80,6 +80,16 @@ The app's 事件 page shows every tag with transactions as an event. A tag needs
 
 A lasting tag has `kind: "tag"` instead of dates.
 
+## Rates and prices
+
+The app's 汇率与价格 page (Settings) writes `price` directives to a file per year, `prices/YYYY.bean` (under `beanpilot/` in a ledger with its own layout), and includes it:
+
+```beancount
+2026-12-24 price USD 7.0449 CNY
+```
+
+Exchange rates come from [Frankfurter](https://frankfurter.dev/) with the date the source gives them; stock and fund prices are typed in. A fetched rate that any ledger file already has for that day is not written again, so a script can keep maintaining `prices.bean`. When two devices both updated a year file, sync merges it price by price. Keep notes and hand-written lines out of these files: the app does not change one that holds anything else.
+
 ## Budgets
 
 The app's 预算 page keeps monthly budgets in `budgets.bean`, as the directives Fava reads:

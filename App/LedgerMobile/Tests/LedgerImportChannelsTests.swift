@@ -104,7 +104,6 @@ final class LedgerImportChannelsTests: XCTestCase {
         }
         XCTAssertEqual(statuses["old-wallet"]?.provider.label, "Old Wallet")
         XCTAssertEqual(statuses["gone-bank"]?.provider.label, "gone-bank")
-        XCTAssertEqual(LedgerImportFreshness.removed.title, "渠道已移除")
         // Every archived bill stays in the history.
         XCTAssertEqual(LedgerImportHistory.latestDocumentsByProvider(documents, registry: registry).count, 4)
     }

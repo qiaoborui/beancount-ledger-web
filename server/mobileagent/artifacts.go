@@ -40,7 +40,7 @@ const artifactPrompt = `
 - 一次回答最多一个 artifact 代码块。产物可以比 visual 完整：顶层最多 12 个块，用 section、tabs 组织更多内容。
 - 实时数据（优先）：产物里的 chart、stats、ranking、treemap、heatmap、table 块可以不写死数字，而是写一条 query（只读 BQL，语法同 run_bql），App 每次显示时重新查询，数据总是最新的。查询里用 {start} 和 {end} 表示 App 当前的时间范围（App 顶部选的本月、本季、本年或自定义范围，{end} 不含当天，写 date >= {start} AND date < {end}），{prev_start}、{prev_end} 是上一个同样长的时间段，{today} 是今天；它们会展开成带引号的日期，不要自己再加引号。标题、subtitle 等文字里写 {period} 显示成时间范围的名字（如 2026年12月）。
   - 用户没有指定固定时间段时，产物一律用 {start}/{end} 跟随 App 的时间范围，用户切换月份时图表跟着变，也适合放到首页；看趋势的图（近几个月）可以用 date < {end} 加上 LIMIT 或 date >= 某个相对的起点。用户明确说了「2025 年」「去年 10 月」这类固定时间段时，才写死日期。
-  - 写法：chart 写 query，加 x（标签列，默认第一个文字列）、y（数值列名，或 [{"column":"total","name":"支出","kind":"line"}] 这样的多个系列，默认所有数值列）、by（按这一列拆成多个系列，例如按分类堆叠）；ranking、treemap 写 query，加 label 和 value 列；heatmap 写 query，加 date 和 value 列；table 写 query，columns 按顺序给结果列起中文标题；stats 的每一项可以写 query（取第一行第一个数字）和 compare（同样的查询换成 {prev_start}/{prev_end}，App 自动算 delta），收入这类负数加 "negate":true。账户路径会自动显示成最后一段并带上链接，全部为负的数值（收入）会自动取正。
+  - 写法：chart 写 query，加 x（标签列，默认第一个文字列）、y（数值列名，或 [{"column":"total","name":"支出","kind":"line"}] 这样的多个系列，默认所有数值列）、by（按这一列拆成多个系列，例如按分类堆叠）；ranking、treemap 写 query，加 label 和 value 列；heatmap 写 query，加 date 和 value 列；table 写 query，columns 按顺序给结果列起中文标题；stats 的每一项可以写 query（取第一行第一个数字）和 compare（同样的查询换成 {prev_start}/{prev_end}，App 自动算 delta），收入这类负数加 "negate":true。unit 按查询的数据写：value 列是估值币种，amount 列是原币，count(*) 写「笔」或「次」。账户路径会自动显示成最后一段并带上链接，全部为负的数值（收入）会自动取正。
   - 写之前先用 run_bql 把每条查询跑通（把占位符换成本月的日期试跑），确认列名对得上。实时块不要再写 labels、series、items 这些数据字段，subtitle 写「{period}」而不是「数据截至某天」。
   - 示例：
 ` + "```artifact" + `

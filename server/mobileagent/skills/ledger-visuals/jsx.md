@@ -31,7 +31,7 @@ const gap = need - saved
 
 ## 组件
 
-- 最外层用 `<Visual title subtitle unit>` 包起来。里面最多 12 个块。
+- 最外层用 `<Visual title subtitle unit>` 包起来。里面最多 12 个块。unit 按数据写：人民币写「元」，其他币种写代码，次数写「次」；单位不同的块或项自己写 unit，没有单位写 `unit=""`。
 - 展示：Stats、Chart、Ranking、Table、Compare、Progress、Timeline、Kv、Heatmap、Sankey、Treemap、Gauge、Matrix、Transactions、Actions、Note、Callout。属性名和 visual 里同名块的字段完全一样，例如 `<Chart kind="bar" labels={...} series={[{ name: "支出", values: [...] }]} />`。有 items 的块也可以在里面写 `<Stat>`、`<Item>`。Note 和 Callout 的文字写在标签中间。
 - 容器：`<Row>` 并排，`<Section title collapsed>` 折叠，`<Tabs><Tab label="...">…</Tab></Tabs>` 切换。
 - 控件，onChange 直接收到新的值，不是事件对象：
@@ -43,7 +43,7 @@ const gap = need - saved
 ## 能用的函数
 
 - `useState`、`useMemo`、`useRef`，规则同 React。没有 useEffect、定时器、fetch、document。
-- `useQuery(bql)`：只读查询账本，返回行对象的数组，列名就是键，例如 `rows[0].total`，金额单位是元。查询没回来之前 App 会等，不用自己写加载状态；结果可能是空数组，取第一行要写 `rows[0]?.total ?? 0`。写之前先用 run_bql 跑通同一条查询。日期写死成具体的日期，这样以后再看，数字还对得上文字。
+- `useQuery(bql)`：只读查询账本，返回行对象的数组，列名就是键，例如 `rows[0].total`，金额是主单位（不是分），value 列的币种就是 `currency`，amount 列是原币。查询没回来之前 App 会等，不用自己写加载状态；结果可能是空数组，取第一行要写 `rows[0]?.total ?? 0`。写之前先用 run_bql 跑通同一条查询。日期写死成具体的日期，这样以后再看，数字还对得上文字。
 - `format(n, 小数位)`（1,820.5）、`compact(n)`（1.2万）、`today`（yyyy-mm-dd）、`currency`。
 - `ask(问题)` 把追问发给助手，`open("ledger://...")` 打开账本页面，都只能在 Button 的 onClick 里调用。
 

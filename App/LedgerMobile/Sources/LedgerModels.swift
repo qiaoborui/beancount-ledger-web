@@ -1627,7 +1627,7 @@ enum LedgerAnalysisResourceKind: Equatable, Sendable {
 
 enum LedgerAnalysisResource: Equatable, Sendable {
     case incomeExpense(LedgerIncomeExpenseAnalysis)
-    case investments(LedgerInvestmentSummary)
+    case investments(LedgerPortfolio)
 }
 
 struct LedgerChartAxisPoint: Equatable, Sendable {
@@ -2338,69 +2338,6 @@ struct LedgerPeriodIncomeStatement: Decodable, Equatable, Sendable {
         totalIncome = try container.decodeIfPresent(Int.self, forKey: .totalIncome) ?? 0
         topPayees = try container.decodeIfPresent([LedgerPayeeAnalytics].self, forKey: .topPayees) ?? []
     }
-}
-
-struct LedgerInvestmentSummary: Decodable, Equatable, Sendable {
-    let totalMarketValueCny: Int
-    let realizedPnlCny: Int?
-    let holdings: [LedgerInvestmentHolding]
-    let positions: [LedgerInvestmentPosition]
-    let updatedAt: String?
-
-    private enum CodingKeys: String, CodingKey {
-        case totalMarketValueCny
-        case realizedPnlCny
-        case holdings
-        case positions
-        case updatedAt
-    }
-
-    init(
-        totalMarketValueCny: Int,
-        realizedPnlCny: Int?,
-        holdings: [LedgerInvestmentHolding],
-        positions: [LedgerInvestmentPosition],
-        updatedAt: String?
-    ) {
-        self.totalMarketValueCny = totalMarketValueCny
-        self.realizedPnlCny = realizedPnlCny
-        self.holdings = holdings
-        self.positions = positions
-        self.updatedAt = updatedAt
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        totalMarketValueCny = try container.decode(Int.self, forKey: .totalMarketValueCny)
-        realizedPnlCny = try container.decodeIfPresent(Int.self, forKey: .realizedPnlCny)
-        holdings = try container.decodeIfPresent([LedgerInvestmentHolding].self, forKey: .holdings) ?? []
-        positions = try container.decodeIfPresent([LedgerInvestmentPosition].self, forKey: .positions) ?? []
-        updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt)
-    }
-}
-
-struct LedgerInvestmentHolding: Decodable, Equatable, Identifiable, Sendable {
-    let commodity: String
-    let commodityName: String
-    let totalQuantity: Double
-    let averageCost: Double?
-    let totalCostValueCny: Int?
-    let totalMarketValueCny: Int?
-    let accountCount: Int
-    let realizedPnlCny: Int?
-    var id: String { commodity }
-}
-
-struct LedgerInvestmentPosition: Decodable, Equatable, Identifiable, Sendable {
-    let account: String
-    let accountLabel: String
-    let commodity: String
-    let commodityName: String
-    let quantity: Double
-    let costValueCny: Int?
-    let marketValueCny: Int?
-    let realizedPnlCny: Int?
-    var id: String { "\(account):\(commodity)" }
 }
 
 enum TransactionKind: Equatable {

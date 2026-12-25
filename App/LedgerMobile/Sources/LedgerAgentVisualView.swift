@@ -96,23 +96,23 @@ private struct LedgerAgentVisualBlockContent: View {
         switch block {
         case let .stats(stats): LedgerAgentStatsView(stats: stats, unit: unit)
         case let .chart(chart): LedgerAgentChartView(chart: chart, fallbackUnit: unit)
-        case let .ranking(ranking): LedgerAgentRankingView(ranking: ranking, unit: ranking.unit ?? unit)
+        case let .ranking(ranking): LedgerAgentRankingView(ranking: ranking, unit: LedgerAgentVisual.unit(ranking.unit, inherited: unit, label: ranking.title))
         case let .table(table): LedgerAgentTableView(table: table, onAsk: onAsk)
-        case let .compare(compare): LedgerAgentCompareView(compare: compare, unit: compare.unit ?? unit)
+        case let .compare(compare): LedgerAgentCompareView(compare: compare, unit: LedgerAgentVisual.unit(compare.unit, inherited: unit, label: compare.title))
         case let .tabs(tabs): LedgerAgentTabsView(tabs: tabs, unit: unit, onAsk: onAsk)
         case let .actions(actions): LedgerAgentActionsView(actions: actions, onAsk: onAsk)
         case let .note(text): LedgerAgentNoteView(text: text)
         case let .row(children): LedgerAgentRowView(blocks: children, unit: unit, onAsk: onAsk)
         case let .section(section): LedgerAgentSectionView(section: section, unit: unit, onAsk: onAsk)
-        case let .progress(progress): LedgerAgentProgressView(progress: progress, unit: progress.unit ?? unit)
-        case let .timeline(timeline): LedgerAgentTimelineView(timeline: timeline, unit: timeline.unit ?? unit)
+        case let .progress(progress): LedgerAgentProgressView(progress: progress, unit: LedgerAgentVisual.unit(progress.unit, inherited: unit, label: progress.title))
+        case let .timeline(timeline): LedgerAgentTimelineView(timeline: timeline, unit: LedgerAgentVisual.unit(timeline.unit, inherited: unit, label: timeline.title))
         case let .keyValues(values): LedgerAgentKeyValuesView(values: values)
         case let .callout(callout): LedgerAgentCalloutView(callout: callout)
-        case let .heatmap(heatmap): LedgerAgentHeatmapView(heatmap: heatmap, unit: heatmap.unit ?? unit)
-        case let .sankey(sankey): LedgerAgentSankeyView(sankey: sankey, unit: sankey.unit ?? unit)
-        case let .treemap(treemap): LedgerAgentTreemapView(treemap: treemap, unit: treemap.unit ?? unit)
+        case let .heatmap(heatmap): LedgerAgentHeatmapView(heatmap: heatmap, unit: LedgerAgentVisual.unit(heatmap.unit, inherited: unit, label: heatmap.title))
+        case let .sankey(sankey): LedgerAgentSankeyView(sankey: sankey, unit: LedgerAgentVisual.unit(sankey.unit, inherited: unit, label: sankey.title))
+        case let .treemap(treemap): LedgerAgentTreemapView(treemap: treemap, unit: LedgerAgentVisual.unit(treemap.unit, inherited: unit, label: treemap.title))
         case let .gauge(gauge): LedgerAgentGaugeView(gauge: gauge, unit: gauge.unit ?? unit)
-        case let .matrix(matrix): LedgerAgentMatrixView(matrix: matrix, unit: matrix.unit ?? unit)
+        case let .matrix(matrix): LedgerAgentMatrixView(matrix: matrix, unit: LedgerAgentVisual.unit(matrix.unit, inherited: unit, label: matrix.title))
         case let .transactions(list): LedgerAgentTransactionsView(list: list, unit: list.unit ?? unit)
         case let .control(control): LedgerAgentControlView(control: control)
         case let .styled(inner, style): LedgerAgentStyledBlock(block: inner, style: style, unit: unit, onAsk: onAsk)
@@ -317,7 +317,7 @@ private struct LedgerAgentStatsView: View {
                 Text(verbatim: LedgerAgentVisual.percent(delta)).balancedFont(size: LedgerType.note).monospacedDigit()
                     .foregroundStyle(LedgerAgentVisualText.color(LedgerAgentVisual.tone(of: delta, better: stat.better)))
             }
-            Text(verbatim: stat.value.map { LedgerAgentVisual.amount($0, unit: stat.unit ?? unit) } ?? stat.text ?? "")
+            Text(verbatim: stat.value.map { LedgerAgentVisual.amount($0, unit: LedgerAgentVisual.unit(stat.unit, inherited: unit, label: stat.label)) } ?? stat.text ?? "")
                 .balancedFont(size: LedgerType.body, weight: .semibold).monospacedDigit().foregroundStyle(accent ?? LedgerAgentPalette.ink)
             if stat.link != nil {
                 Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(LedgerAgentPalette.edge)
@@ -336,7 +336,7 @@ private struct LedgerAgentStatsView: View {
                     Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(LedgerAgentPalette.edge)
                 }
             }
-            Text(verbatim: stat.value.map { LedgerAgentVisual.amount($0, unit: stat.unit ?? unit) } ?? stat.text ?? "")
+            Text(verbatim: stat.value.map { LedgerAgentVisual.amount($0, unit: LedgerAgentVisual.unit(stat.unit, inherited: unit, label: stat.label)) } ?? stat.text ?? "")
                 .balancedFont(size: size, weight: .semibold).monospacedDigit().foregroundStyle(LedgerAgentPalette.ink)
                 .lineLimit(1).minimumScaleFactor(0.6)
             if let spark = stat.spark {
@@ -388,7 +388,13 @@ struct LedgerAgentChartView: View {
 
     private var isPie: Bool { chart.type == .pie }
     private var isWaterfall: Bool { chart.type == .waterfall }
-    private var unit: String? { chart.unit ?? fallbackUnit }
+    /// Values that are fractions, read as percentages wherever they show.
+    private var isRatio: Bool { chart.axis == "percent" }
+    private var units: [String] { isRatio ? [] : chart.units(inherited: fallbackUnit) }
+    private func amount(_ value: Double, series: String) -> String {
+        if isRatio { return LedgerAgentVisual.percent(value).replacingOccurrences(of: "+", with: "") }
+        return LedgerAgentVisual.amount(value, unit: chart.unit(of: series, inherited: fallbackUnit))
+    }
     private var names: [String] {
         isWaterfall ? Self.waterfallNames : isPie ? chart.labels : chart.series.map(\.name)
     }
@@ -425,7 +431,10 @@ struct LedgerAgentChartView: View {
         }
         return LedgerAgentVisual.compact(number)
     }
-    private func valueLabel(_ value: Double) -> String { labelsBars ? LedgerAgentVisual.compact(value) : "" }
+    private func valueLabel(_ value: Double) -> String {
+        guard labelsBars else { return "" }
+        return isRatio ? amount(value, series: "") : LedgerAgentVisual.compact(value)
+    }
     private var visiblePoints: [LedgerAgentChart.Point] {
         chart.points.filter { !hidden.contains(isPie ? $0.label : $0.series) }
     }
@@ -439,7 +448,7 @@ struct LedgerAgentChartView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LedgerAgentVisualCaption(text: chart.title, aside: isPie ? nil : unit.map { String(localized: "单位：\($0)") })
+            LedgerAgentVisualCaption(text: chart.title, aside: isPie ? nil : LedgerAgentVisual.unitCaption(units))
             plot
                 .chartForegroundStyleScale(domain: names, range: colors)
                 .chartLegend(.hidden)
@@ -529,7 +538,7 @@ struct LedgerAgentChartView: View {
                 .foregroundStyle(LedgerAgentPalette.chartExpense)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 .annotation(position: .top, alignment: .leading, spacing: 2) {
-                    Text(verbatim: rule.label ?? LedgerAgentVisual.amount(rule.value, unit: unit))
+                    Text(verbatim: rule.label ?? amount(rule.value, series: chart.series.first?.name ?? ""))
                         .font(.system(size: LedgerType.tiny)).foregroundStyle(LedgerAgentPalette.chartExpense)
                 }
         }
@@ -635,17 +644,19 @@ struct LedgerAgentChartView: View {
             }
             if isWaterfall, let step = chart.steps.first(where: { $0.label == label }) {
                 if step.category != LedgerAgentChart.waterfallTotal {
-                    row(name: String(localized: "变化"), value: step.end - step.start, trailing: nil)
+                    row(name: String(localized: "变化"), value: step.end - step.start, series: "", trailing: nil)
                 }
-                row(name: String(localized: "累计"), value: step.end, trailing: nil)
+                row(name: String(localized: "累计"), value: step.end, series: "", trailing: nil)
             } else if isPie, let point = values.first {
-                row(name: nil, value: point.value,
+                row(name: nil, value: point.value, series: "",
                     trailing: total > 0 ? LedgerAgentVisual.percent(point.value / total).replacingOccurrences(of: "+", with: "") : nil)
             } else {
-                ForEach(values) { point in row(name: chart.series.count > 1 ? point.series : nil, value: point.value, trailing: nil) }
+                ForEach(values) { point in row(name: chart.series.count > 1 ? point.series : nil, value: point.value, series: point.series, trailing: nil) }
                 let barValues = values.filter { chart.kind(of: $0.series) == .bar }
-                if barValues.count > 1, chart.stacked != false {
-                    row(name: String(localized: "合计"), value: barValues.reduce(0) { $0 + $1.value }, trailing: nil)
+                // Amounts and counts, or two currencies, do not add up.
+                let barUnits = Set(barValues.map { chart.unit(of: $0.series, inherited: fallbackUnit) ?? "" })
+                if barValues.count > 1, chart.stacked != false, barUnits.count == 1 {
+                    row(name: String(localized: "合计"), value: barValues.reduce(0) { $0 + $1.value }, series: barValues[0].series, trailing: nil)
                 }
             }
             if let link = chart.link(for: label) {
@@ -662,11 +673,11 @@ struct LedgerAgentChartView: View {
         .transition(.opacity)
     }
 
-    private func row(name: String?, value: Double, trailing: String?) -> some View {
+    private func row(name: String?, value: Double, series: String, trailing: String?) -> some View {
         HStack {
             if let name { Text(verbatim: name).balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.secondary) }
             Spacer()
-            Text(verbatim: LedgerAgentVisual.amount(value, unit: unit)).balancedFont(size: LedgerType.note).monospacedDigit()
+            Text(verbatim: amount(value, series: series)).balancedFont(size: LedgerType.note).monospacedDigit()
                 .foregroundStyle(LedgerAgentPalette.ink)
             if let trailing { Text(verbatim: trailing).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(LedgerAgentPalette.meta) }
         }
@@ -988,7 +999,13 @@ private struct LedgerAgentCompareView: View {
     let unit: String?
     @Environment(\.ledgerAgentAccent) private var accent
 
+    private func unit(of entry: LedgerAgentVisual.Compare.Item) -> String? {
+        LedgerAgentVisual.unit(entry.unit, inherited: unit, label: entry.label)
+    }
+
     var body: some View {
+        // Items in different units neither add up nor share a scale.
+        let units = Set(compare.items.map { unit(of: $0) ?? "" })
         let top = compare.items.flatMap { [abs($0.left), abs($0.right)] }.max() ?? 0
         let leftTotal = compare.items.reduce(0) { $0 + $1.left }
         let rightTotal = compare.items.reduce(0) { $0 + $1.right }
@@ -1000,12 +1017,12 @@ private struct LedgerAgentCompareView: View {
                 Spacer()
                 Text("变化").balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
             }
-            if compare.items.count > 1 {
-                item(.init(label: String(localized: "合计"), left: leftTotal, right: rightTotal), top: nil, bold: true)
+            if compare.items.count > 1, units.count == 1 {
+                item(.init(label: String(localized: "合计"), left: leftTotal, right: rightTotal, unit: units.first), top: nil, bold: true)
                 LedgerAgentPalette.rule.frame(height: 1)
             }
             ForEach(Array(compare.items.enumerated()), id: \.offset) { _, entry in
-                LedgerAgentLinked(link: entry.link) { item(entry, top: top, bold: false) }
+                LedgerAgentLinked(link: entry.link) { item(entry, top: units.count == 1 ? top : max(abs(entry.left), abs(entry.right)), bold: false) }
             }
         }
     }
@@ -1019,6 +1036,7 @@ private struct LedgerAgentCompareView: View {
 
     private func item(_ entry: LedgerAgentVisual.Compare.Item, top: Double?, bold: Bool) -> some View {
         let change = entry.right - entry.left
+        let unit = self.unit(of: entry)
         let tone = LedgerAgentVisual.tone(of: change, better: compare.better)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -1185,6 +1203,7 @@ private struct LedgerAgentProgressView: View {
         let tone = LedgerAgentVisual.tone(of: item.value - item.target, better: progress.better)
         let fill: Color = over ? LedgerAgentVisualText.color(tone) : (ratio >= 0.85 && progress.better == .lower ? LedgerAgentPalette.expense.opacity(0.7) : accent ?? LedgerAgentPalette.ink)
         let rest = item.target - item.value
+        let unit = LedgerAgentVisual.unit(item.unit, inherited: self.unit, label: item.label)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(verbatim: item.label).balancedFont(size: LedgerType.body).foregroundStyle(LedgerAgentPalette.ink).lineLimit(1)
@@ -1250,7 +1269,7 @@ private struct LedgerAgentTimelineView: View {
                                 }
                                 Spacer(minLength: 8)
                                 if let value = item.value {
-                                    Text(verbatim: LedgerAgentVisual.amount(value, unit: unit)).balancedFont(size: LedgerType.body).monospacedDigit()
+                                    Text(verbatim: LedgerAgentVisual.amount(value, unit: item.unit ?? unit)).balancedFont(size: LedgerType.body).monospacedDigit()
                                         .foregroundStyle(item.tone == .neutral ? LedgerAgentPalette.ink : LedgerAgentVisualText.color(item.tone))
                                 }
                             }
@@ -1401,7 +1420,7 @@ private struct LedgerAgentHeatmapView: View {
     var body: some View {
         let top = heatmap.days.map { abs($0.value) }.max() ?? 0
         VStack(alignment: .leading, spacing: 8) {
-            LedgerAgentVisualCaption(text: heatmap.title, aside: unit.map { String(localized: "单位：\($0)") })
+            LedgerAgentVisualCaption(text: heatmap.title, aside: LedgerAgentVisual.unitCaption([unit]))
             if style.variant == "month" || style.variant == "calendar" {
                 monthView(top: top)
             } else {
@@ -1603,7 +1622,7 @@ private struct LedgerAgentSankeyView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LedgerAgentVisualCaption(text: sankey.title, aside: unit.map { String(localized: "单位：\($0)") })
+            LedgerAgentVisualCaption(text: sankey.title, aside: LedgerAgentVisual.unitCaption([unit]))
             GeometryReader { geometry in
                 let inset = sankey.columnCount > 1 ? Self.labelRoom : 0
                 let plotWidth = max(geometry.size.width - inset * 2, 40)
@@ -1739,7 +1758,7 @@ private struct LedgerAgentTreemapView: View {
                     LedgerAgentVisualCaption(text: treemap.title)
                 }
                 Spacer()
-                if let unit { Text(verbatim: String(localized: "单位：\(unit)")).balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta) }
+                if let caption = LedgerAgentVisual.unitCaption([unit]) { Text(verbatim: caption).balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta) }
             }
             GeometryReader { geometry in
                 let frames = LedgerAgentVisual.Treemap.squarify(items.map(\.value),
@@ -1917,7 +1936,7 @@ private struct LedgerAgentMatrixView: View {
     var body: some View {
         let peak = matrix.peak
         VStack(alignment: .leading, spacing: 8) {
-            LedgerAgentVisualCaption(text: matrix.title, aside: unit.map { String(localized: "单位：\($0)") })
+            LedgerAgentVisualCaption(text: matrix.title, aside: LedgerAgentVisual.unitCaption([unit]))
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
                     Color.clear.frame(height: 22)

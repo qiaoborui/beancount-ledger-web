@@ -598,6 +598,7 @@ final class LedgerSession: ObservableObject {
     private static let localAuthenticationDisabledKey = "ledger.mobile.local-authentication-disabled"
     nonisolated private static let shortcutRecordingLedgerKey = "ledger.mobile.shortcut-recording-ledger"
     nonisolated private static let valuationCurrenciesKey = "ledger.mobile.valuation-currencies"
+    nonisolated private static let investmentCurrenciesKey = "ledger.mobile.investment-currencies"
     private static let backgroundDatesKey = "ledger.mobile.background-dates"
     private static let gmailOAuthStatesKey = "ledger.mobile.gmail-oauth-states"
     private static let compactTabsKey = LedgerAgentAppSettings.Keys.compactTabs
@@ -2603,14 +2604,46 @@ final class LedgerSession: ObservableObject {
 
     var analysisPresentationID: Int { requestGeneration }
 
+    /// What a report covers: the selected period in the ledger's currency, or
+    /// for 投资 today's holdings in the page's own.
+    private func analysisScope(_ kind: LedgerAnalysisResourceKind, contextURL: URL) -> (start: String, end: String, currency: String) {
+        switch kind {
+        case .incomeExpense:
+            (selectedRange.start, selectedRange.queryEndExclusive,
+             ledger?.valuationCurrency ?? storedValuationCurrency(for: contextURL))
+        case .investments:
+            ("", LedgerDateRange.today(now: ledgerNow()), investmentCurrency)
+        }
+    }
+
+    /// The currency 投资 adds its holdings up in, kept per ledger. Until one is
+    /// picked it follows the ledger's own.
+    var investmentCurrency: String {
+        let ledgerCurrency = ledger?.valuationCurrency ?? contextURL.map { storedValuationCurrency(for: $0) } ?? "CNY"
+        guard let origin = contextURL?.absoluteString,
+              let picked = (defaults.dictionary(forKey: Self.investmentCurrenciesKey) as? [String: String])?[origin] else {
+            return ledgerCurrency
+        }
+        return picked
+    }
+
+    func setInvestmentCurrency(_ currency: String) {
+        guard let origin = contextURL?.absoluteString, currency != investmentCurrency else { return }
+        objectWillChange.send()
+        var picked = defaults.dictionary(forKey: Self.investmentCurrenciesKey) as? [String: String] ?? [:]
+        picked[origin] = currency
+        defaults.set(picked, forKey: Self.investmentCurrenciesKey)
+    }
+
     func analysisResource(_ kind: LedgerAnalysisResourceKind, forceRefresh: Bool = false) async throws -> LedgerAnalysisResource {
         guard phase == .ready, !privacyShielded, let contextURL else {
             throw LedgerAPIError.incompatibleServer(String(localized: "当前账本会话不可用"))
         }
         let generation = requestGeneration
         let range = selectedRange
-        let valuationCurrency = ledger?.valuationCurrency ?? storedValuationCurrency(for: contextURL)
-        let cacheKey = AnalysisCacheKey(kind: kind, start: range.start, end: range.queryEndExclusive,
+        let scope = analysisScope(kind, contextURL: contextURL)
+        let valuationCurrency = scope.currency
+        let cacheKey = AnalysisCacheKey(kind: kind, start: scope.start, end: scope.end,
             currency: valuationCurrency, generation: generation, localRevision: localTransactionPresentationRevision)
         if !forceRefresh, let cached = analysisCache[cacheKey] { return cached }
         // The background prefetch and the page can ask for the same resource
@@ -2653,7 +2686,8 @@ final class LedgerSession: ObservableObject {
                     )
                 )
             case .investments:
-                resource = .investments(try await repository.investments())
+                resource = .investments(try await repository.portfolio(
+                    valuationCurrency: valuationCurrency, today: cacheKey.end))
             }
             guard generation == requestGeneration,
                   self.contextURL == contextURL,
@@ -2663,8 +2697,8 @@ final class LedgerSession: ObservableObject {
             // Only the current presentation's resource kinds are retained.
             analysisCache = analysisCache.filter { $0.key.generation == generation && $0.key.localRevision == cacheKey.localRevision }
             analysisCache[cacheKey] = resource
-            let displayKey = AnalysisDisplayKey(kind: kind, context: contextURL, start: range.start,
-                end: range.queryEndExclusive, currency: valuationCurrency)
+            let displayKey = AnalysisDisplayKey(kind: kind, context: contextURL, start: cacheKey.start,
+                end: cacheKey.end, currency: valuationCurrency)
             // Bounded: both kinds for the current range plus a few recent ranges.
             if analysisDisplayCache.count >= 9 { analysisDisplayCache.removeAll() }
             analysisDisplayCache[displayKey] = resource
@@ -2686,15 +2720,14 @@ final class LedgerSession: ObservableObject {
 
     func cachedAnalysisResource(_ kind: LedgerAnalysisResourceKind) -> LedgerAnalysisResource? {
         guard phase == .ready, !privacyShielded, let contextURL else { return nil }
-        let range = selectedRange
-        let currency = ledger?.valuationCurrency ?? storedValuationCurrency(for: contextURL)
-        let key = AnalysisCacheKey(kind: kind, start: range.start, end: range.queryEndExclusive,
-            currency: currency, generation: requestGeneration, localRevision: localTransactionPresentationRevision)
+        let scope = analysisScope(kind, contextURL: contextURL)
+        let key = AnalysisCacheKey(kind: kind, start: scope.start, end: scope.end,
+            currency: scope.currency, generation: requestGeneration, localRevision: localTransactionPresentationRevision)
         if let current = analysisCache[key] { return current }
         // Possibly one refresh old; the page replaces it as soon as the
         // current generation's resource arrives.
-        return analysisDisplayCache[AnalysisDisplayKey(kind: kind, context: contextURL, start: range.start,
-            end: range.queryEndExclusive, currency: currency)]
+        return analysisDisplayCache[AnalysisDisplayKey(kind: kind, context: contextURL, start: scope.start,
+            end: scope.end, currency: scope.currency)]
     }
 
     /// Warms income/expense for the selected range at low priority after the

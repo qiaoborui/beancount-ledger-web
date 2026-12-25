@@ -44,15 +44,18 @@ type InvestmentPosition struct {
 
 type InvestmentLot struct {
 	canonicalCostKey string
-	Date             string   `json:"date"`
-	Account          string   `json:"account"`
-	AccountLabel     string   `json:"accountLabel"`
-	Commodity        string   `json:"commodity"`
-	CommodityName    string   `json:"commodityName"`
-	Quantity         float64  `json:"quantity"`
-	UnitCost         *float64 `json:"unitCost,omitempty"`
-	CostValue        *float64 `json:"costValue,omitempty"`
-	CostCurrency     string   `json:"costCurrency,omitempty"`
+	// acquired is the booked cost date, which a transfer between accounts keeps;
+	// empty means the posting's own date.
+	acquired      string
+	Date          string   `json:"date"`
+	Account       string   `json:"account"`
+	AccountLabel  string   `json:"accountLabel"`
+	Commodity     string   `json:"commodity"`
+	CommodityName string   `json:"commodityName"`
+	Quantity      float64  `json:"quantity"`
+	UnitCost      *float64 `json:"unitCost,omitempty"`
+	CostValue     *float64 `json:"costValue,omitempty"`
+	CostCurrency  string   `json:"costCurrency,omitempty"`
 }
 
 type InvestmentRealizedTrade struct {
@@ -114,13 +117,17 @@ type InvestmentSummary struct {
 	UpdatedAt           string               `json:"updatedAt,omitempty"`
 }
 
+// fiatCommodities are money, never holdings. It covers the currencies a ledger
+// is likely to keep cash in; a symbol outside it is treated as a security.
 var fiatCommodities = map[string]bool{
-	"CNY": true,
-	"USD": true,
-	"HKD": true,
-	"GBP": true,
-	"EUR": true,
-	"JPY": true,
+	"AED": true, "ARS": true, "AUD": true, "BRL": true, "CAD": true, "CHF": true,
+	"CLP": true, "CNH": true, "CNY": true, "COP": true, "CZK": true, "DKK": true,
+	"EGP": true, "EUR": true, "GBP": true, "HKD": true, "HUF": true, "IDR": true,
+	"ILS": true, "INR": true, "JPY": true, "KRW": true, "KZT": true, "MOP": true,
+	"MXN": true, "MYR": true, "NOK": true, "NZD": true, "PEN": true, "PHP": true,
+	"PKR": true, "PLN": true, "QAR": true, "RON": true, "RUB": true, "SAR": true,
+	"SEK": true, "SGD": true, "THB": true, "TRY": true, "TWD": true, "UAH": true,
+	"USD": true, "VND": true, "ZAR": true,
 }
 
 func BuildInvestmentSummary(lines []BeanLine, accounts []Account, prices []Price) InvestmentSummary {
@@ -724,40 +731,7 @@ func investmentCostsFromLots(lots map[string][]InvestmentLot) map[string]investm
 func investmentActivityFromEntries(entries []BeanEntry, securities map[string]bool, accountMap map[string]Account, commodityMap map[string]Commodity, priceIndex investmentPriceIndex) investmentActivity {
 	activity := investmentActivity{Lots: map[string][]InvestmentLot{}, Realized: map[string][]InvestmentRealizedTrade{}}
 	for _, entry := range entries {
-		if entry.Kind != "transaction" {
-			continue
-		}
-		for _, posting := range entry.Postings {
-			if !strings.HasPrefix(posting.Account, "Assets:") || !securities[posting.Currency] {
-				continue
-			}
-			quantity := investmentPostingQuantity(posting)
-			if roundedZero(quantity) {
-				continue
-			}
-			accountName, commodity := posting.Account, posting.Currency
-			key := accountName + "\x00" + commodity
-			if quantity > 0 {
-				lot := investmentLotFromPosting(entry.Date, posting, accountMap, commodityMap)
-				if posting.Canonical {
-					activity.Lots[key] = applyCanonicalInvestmentLot(activity.Lots[key], lot)
-				} else {
-					activity.Lots[key] = append(activity.Lots[key], lot)
-				}
-				continue
-			}
-			selected := activity.Lots[key]
-			if posting.Canonical {
-				selected, _ = canonicalInvestmentLots(selected, posting)
-			}
-			trade := investmentRealizedTradeFromPosting(entry.Date, posting, accountMap, commodityMap, priceIndex, selected)
-			if posting.Canonical {
-				activity.Lots[key] = applyCanonicalInvestmentLot(activity.Lots[key], investmentLotFromPosting(entry.Date, posting, accountMap, commodityMap))
-			} else {
-				activity.Lots[key] = consumeInvestmentLots(selected, -quantity)
-			}
-			activity.Realized[key] = append(activity.Realized[key], trade)
-		}
+		activity.apply(entry, securities, accountMap, commodityMap, priceIndex)
 	}
 	for key := range activity.Lots {
 		sortInvestmentLots(activity.Lots[key])
@@ -766,6 +740,44 @@ func investmentActivityFromEntries(entries []BeanEntry, securities map[string]bo
 		sortInvestmentRealizedTrades(activity.Realized[key])
 	}
 	return activity
+}
+
+// apply books one entry's security postings into the open lots and the
+// realized trades.
+func (activity investmentActivity) apply(entry BeanEntry, securities map[string]bool, accountMap map[string]Account, commodityMap map[string]Commodity, priceIndex investmentPriceIndex) {
+	if entry.Kind != "transaction" {
+		return
+	}
+	for _, posting := range entry.Postings {
+		if !strings.HasPrefix(posting.Account, "Assets:") || !securities[posting.Currency] {
+			continue
+		}
+		quantity := investmentPostingQuantity(posting)
+		if roundedZero(quantity) {
+			continue
+		}
+		key := posting.Account + "\x00" + posting.Currency
+		if quantity > 0 {
+			lot := investmentLotFromPosting(entry.Date, posting, accountMap, commodityMap)
+			if posting.Canonical {
+				activity.Lots[key] = applyCanonicalInvestmentLot(activity.Lots[key], lot)
+			} else {
+				activity.Lots[key] = append(activity.Lots[key], lot)
+			}
+			continue
+		}
+		selected := activity.Lots[key]
+		if posting.Canonical {
+			selected, _ = canonicalInvestmentLots(selected, posting)
+		}
+		trade := investmentRealizedTradeFromPosting(entry.Date, posting, accountMap, commodityMap, priceIndex, selected)
+		if posting.Canonical {
+			activity.Lots[key] = applyCanonicalInvestmentLot(activity.Lots[key], investmentLotFromPosting(entry.Date, posting, accountMap, commodityMap))
+		} else {
+			activity.Lots[key] = consumeInvestmentLots(selected, -quantity)
+		}
+		activity.Realized[key] = append(activity.Realized[key], trade)
+	}
 }
 
 func investmentLotFromPosting(date string, posting parsedPosting, accountMap map[string]Account, commodityMap map[string]Commodity) InvestmentLot {
@@ -782,6 +794,7 @@ func investmentLotFromPosting(date string, posting parsedPosting, accountMap map
 		Commodity:     commodity,
 		CommodityName: commodityName(commodityMap, commodity),
 		Quantity:      quantity,
+		acquired:      posting.CostDate,
 	}
 	if posting.Canonical {
 		lot.canonicalCostKey = canonicalInvestmentCostKey(posting)
@@ -1044,7 +1057,7 @@ func newInvestmentPriceIndex(prices []Price) investmentPriceIndex {
 	sort.Strings(index.pairKeys)
 	for key := range index.byPair {
 		rows := index.byPair[key]
-		sort.Slice(rows, func(i, j int) bool { return rows[i].Date < rows[j].Date })
+		sort.SliceStable(rows, func(i, j int) bool { return rows[i].Date < rows[j].Date })
 		index.byPair[key] = rows
 	}
 	return index

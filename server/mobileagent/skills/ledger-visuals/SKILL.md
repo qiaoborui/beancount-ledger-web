@@ -14,6 +14,22 @@ description: 画图和做产物时的组件手册：桑基图、矩形树图、�
 - 两个维度交叉（分类 × 月份、账户 × 季度）→ matrix。
 - 要让用户看到具体是哪几笔 → transactions，比 table 更像 App 里的流水。
 
+## 单位 unit
+
+示例里的「元」只是因为示例数据是人民币，实际按数据写：
+
+- 人民币写「元」，其他币种写币种代码，如 USD、HKD。run_bql 的 value 列是 valuationCurrency 那个币种，amount 列是分录的原币。
+- 笔数、次数、天数等写「笔」「次」「天」；没有单位的数写 `"unit":""`，否则会沿用最外层的 unit。
+- 最外层的 unit 是整页默认；每个块可以写自己的 unit；stats、compare、progress、timeline 的每一项、chart 的每个系列也可以写。
+- 金额和次数、不同币种的原币金额不能相加，也不要画在同一根数值轴上：拆成两张图，或先折算成同一币种。
+
+```visual
+{"title":"美元账户","unit":"USD","blocks":[
+ {"type":"stats","items":[{"label":"支出","value":412.6},{"label":"交易","value":18,"unit":"笔"}]},
+ {"type":"chart","kind":"bar","title":"每月支出","labels":["9月","10月"],"series":[{"name":"支出","values":[380.2,412.6]}]},
+ {"type":"chart","kind":"line","title":"每月交易","unit":"笔","labels":["9月","10月"],"series":[{"name":"交易","values":[15,18]}]}]}
+```
+
 ## sankey 资金流向
 
 `flows` 里每一条是一段流动：from、to、value（正数），可选 link。节点按流向自动分列：没有来源的在最左边，每个节点排在它最远来源的右边一列。形成环的那一条会被丢掉，所以不要把转账写成来回两条。节点最多 30 个，flows 最多 60 条。点一个节点会列出它的流入和流出。
@@ -138,6 +154,7 @@ table 的列可写 {"title":"变化","signed":true}：正数显示 + 并标绿�
 - heatmap：date、value（"scale":"diverging" 时保留正负）。
 - table：columns 按顺序给结果列起标题，不写就用列名。
 - stats：每项写 query 取一个数，compare 写同一条查询的上期版本，App 算出 delta；收入加 "negate":true。
+- 单位跟着查询结果走：count(*) 这类不是金额的列不会带上货币单位，要显示「笔」「次」就在块、系列或 stats 的项上写 unit；value 列按 App 的估值币种显示。
 - 全部为负的数值（收入）自动取正。查询失败的块会显示成一条提示，其余照常显示。
 
 ```artifact

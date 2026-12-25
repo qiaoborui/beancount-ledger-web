@@ -97,28 +97,6 @@
         }
       }
     },
-    " · %lld 个账户" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : " · %lld account"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : " · %lld accounts"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     " · %lld天" : {
       "localizations" : {
         "en" : {
@@ -240,6 +218,16 @@
         }
       }
     },
+    "%@ 清仓" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closed %@"
+          }
+        }
+      }
+    },
     "%@ 的预览" : {
       "localizations" : {
         "en" : {
@@ -250,42 +238,12 @@
         }
       }
     },
-    "%@已付" : {
+    "%lld 个品种没有记成本，未计入收益" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Paid %@"
-          }
-        }
-      }
-    },
-    "%@每月预算" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monthly budget for %@"
-          }
-        }
-      }
-    },
-    "%@没设预算，花了 %@，不算在内" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ has no budget: %2$@ spent, not counted here"
-          }
-        }
-      }
-    },
-    "%@等 %lld 类没设预算，花了 %@，不算在内" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ and others (%2$lld in all) have no budget: %3$@ spent, not counted here"
+            "value" : "Holdings without a recorded cost, left out of the gain: %lld"
           }
         }
       }
@@ -350,16 +308,6 @@
         }
       }
     },
-    "%lld 类" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld"
-          }
-        }
-      }
-    },
     "-" : {
       "shouldTranslate" : false
     },
@@ -379,6 +327,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "- One per line"
+          }
+        }
+      }
+    },
+    "3个月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3M"
+          }
+        }
+      }
+    },
+    "6个月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6M"
           }
         }
       }
@@ -436,16 +404,6 @@
         }
       }
     },
-    "下面是近 3 个月每类的月均，凑成了整数。用它开始，之后随时能改。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your monthly average per category over the last 3 months, rounded. Start with these and change them any time."
-          }
-        }
-      }
-    },
     "不关联任何交易" : {
       "localizations" : {
         "en" : {
@@ -466,22 +424,42 @@
         }
       }
     },
-    "不设" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "None"
-          }
-        }
-      }
-    },
     "也出现在同名标签的事件里" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Also appears in the events with these tags"
+          }
+        }
+      }
+    },
+    "买入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bought"
+          }
+        }
+      }
+    },
+    "买入批次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchases"
+          }
+        }
+      }
+    },
+    "买入时平均 1 %@ = %@ %@，现在 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bought at an average of 1 %@ = %@ %@, now %@"
           }
         }
       }
@@ -506,16 +484,6 @@
         }
       }
     },
-    "今天 %lld日" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Today, %lld"
-          }
-        }
-      }
-    },
     "从文件选择" : {
       "localizations" : {
         "en" : {
@@ -536,22 +504,22 @@
         }
       }
     },
-    "从这个月起都按新的数。清空金额就不再设预算。" : {
+    "价格涨跌" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The new amounts apply from this month on. Clear an amount to end its budget."
+            "value" : "Price change"
           }
         }
       }
     },
-    "以后每月" : {
+    "价格走势" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From now on"
+            "value" : "Price trend"
           }
         }
       }
@@ -612,16 +580,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A kept file stays in the documents folder. You can register it again later under Needs Attention."
-          }
-        }
-      }
-    },
-    "先按平时的花法来一份" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start from what you usually spend"
           }
         }
       }
@@ -726,32 +684,22 @@
         }
       }
     },
-    "前 %lld 个月超了 %lld 次" : {
+    "区间" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over in %2$lld of the last %1$lld months"
+            "value" : "Range"
           }
         }
       }
     },
-    "前 %lld 个月都没超" : {
+    "占 %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Within budget for the last %lld months"
-          }
-        }
-      }
-    },
-    "加预算" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add Budget"
+            "value" : "%@ of total"
           }
         }
       }
@@ -806,16 +754,6 @@
         }
       }
     },
-    "只改 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ only"
-          }
-        }
-      }
-    },
     "只显示最近 100 笔，可以搜索更早的交易。" : {
       "localizations" : {
         "en" : {
@@ -836,32 +774,42 @@
         }
       }
     },
-    "只这个月按新的数，下个月回到原来的。" : {
+    "合计折算成" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The new amounts apply this month only; next month goes back to the old ones."
+            "value" : "Show totals in"
           }
         }
       }
     },
-    "可以在预算页重新加上。" : {
+    "合计折算成 %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can add one again on the Budget page."
+            "value" : "Totals in %@"
           }
         }
       }
     },
-    "回到本月可以设一份。" : {
+    "含 %lld 个已清仓品种" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Go back to this month to set one."
+            "value" : "Closed holdings: %lld"
+          }
+        }
+      }
+    },
+    "品种" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holding"
           }
         }
       }
@@ -872,16 +820,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afterwards"
-          }
-        }
-      }
-    },
-    "固定" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fixed"
           }
         }
       }
@@ -926,16 +864,6 @@
         }
       }
     },
-    "就用这份" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use These"
-          }
-        }
-      }
-    },
     "已减去收入" : {
       "localizations" : {
         "en" : {
@@ -956,52 +884,22 @@
         }
       }
     },
-    "已用" : {
+    "市值走势" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spent"
+            "value" : "Market value trend"
           }
         }
       }
     },
-    "已用 %@" : {
+    "平均成本" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ spent"
-          }
-        }
-      }
-    },
-    "已用 %@，预算 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ spent of %2$@"
-          }
-        }
-      }
-    },
-    "平均每天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Daily average"
-          }
-        }
-      }
-    },
-    "平均每天 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ a day on average"
+            "value" : "Average cost"
           }
         }
       }
@@ -1076,12 +974,62 @@
         }
       }
     },
+    "投入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invested"
+          }
+        }
+      }
+    },
+    "投入成本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invested"
+          }
+        }
+      }
+    },
+    "折合 %@ 的收益" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gain in %@"
+          }
+        }
+      }
+    },
     "拍照或选文件" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Photo or file"
+          }
+        }
+      }
+    },
+    "持仓" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holdings"
+          }
+        }
+      }
+    },
+    "持仓显示原币" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holdings in their own currency"
           }
         }
       }
@@ -1236,16 +1184,6 @@
         }
       }
     },
-    "日常" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everyday"
-          }
-        }
-      }
-    },
     "日期按最密集的几天猜出，可以改。" : {
       "localizations" : {
         "en" : {
@@ -1266,22 +1204,12 @@
         }
       }
     },
-    "最近流水" : {
+    "最新价格" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recent Transactions"
-          }
-        }
-      }
-    },
-    "月底预计" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Month-end forecast"
+            "value" : "Latest price"
           }
         }
       }
@@ -1292,16 +1220,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld events could not be read. Check them in the ledger file events.bean."
-          }
-        }
-      }
-    },
-    "有 %lld 条预算不是按月的支出预算，没有算在内。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not counted: %lld budget entries that are not monthly expense budgets."
           }
         }
       }
@@ -1346,32 +1264,12 @@
         }
       }
     },
-    "本月超出" : {
+    "未计入合计" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over this month by"
-          }
-        }
-      }
-    },
-    "本月还能花" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Left to spend this month"
-          }
-        }
-      }
-    },
-    "来自周期记账" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From recurring entries"
+            "value" : "Not in the total"
           }
         }
       }
@@ -1416,16 +1314,6 @@
         }
       }
     },
-    "正在计算预算…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calculating budgets…"
-          }
-        }
-      }
-    },
     "正在识别金额和日期" : {
       "localizations" : {
         "en" : {
@@ -1456,26 +1344,6 @@
         }
       }
     },
-    "每天可花" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A day to spend"
-          }
-        }
-      }
-    },
-    "每月合计" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monthly total"
-          }
-        }
-      }
-    },
     "每月支出" : {
       "localizations" : {
         "en" : {
@@ -1486,12 +1354,22 @@
         }
       }
     },
-    "每月花多少合适，花得快不快" : {
+    "汇率影响" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What to spend each month, and how fast it goes"
+            "value" : "Exchange rate"
+          }
+        }
+      }
+    },
+    "没有价格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No price"
           }
         }
       }
@@ -1516,16 +1394,6 @@
         }
       }
     },
-    "没有汇率" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No rate"
-          }
-        }
-      }
-    },
     "没有登记" : {
       "localizations" : {
         "en" : {
@@ -1542,36 +1410,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No matching attachments"
-          }
-        }
-      }
-    },
-    "没细分的" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not broken down"
-          }
-        }
-      }
-    },
-    "没设预算的" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not budgeted"
-          }
-        }
-      }
-    },
-    "添加分类" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add Category"
           }
         }
       }
@@ -1726,16 +1564,6 @@
         }
       }
     },
-    "给常花钱的分类各定一个每月上限，这里会告诉你花得快不快。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Give the categories you spend on a monthly limit, and see here whether you are ahead of the month."
-          }
-        }
-      }
-    },
     "编辑事件" : {
       "localizations" : {
         "en" : {
@@ -1746,32 +1574,22 @@
         }
       }
     },
-    "编辑预算" : {
+    "缺少买入当天的汇率，无法拆分价格和汇率" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit Budgets"
+            "value" : "No exchange rate for the purchase day, so price and currency effects can’t be separated"
           }
         }
       }
     },
-    "自己填" : {
+    "缺少成本" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fill In Myself"
-          }
-        }
-      }
-    },
-    "色块越过竖线，就是花得比日子快。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A band past the line is spent faster than the month goes by."
+            "value" : "Cost missing"
           }
         }
       }
@@ -1786,22 +1604,12 @@
         }
       }
     },
-    "虚线是现在的预算。" : {
+    "行情截至 %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The dashed line is the current budget."
-          }
-        }
-      }
-    },
-    "设置预算" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set Budgets"
+            "value" : "Prices as of %@"
           }
         }
       }
@@ -1866,6 +1674,36 @@
         }
       }
     },
+    "账本里没有 %@ 兑 %@ 的汇率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No %@ to %@ rate in the ledger"
+          }
+        }
+      }
+    },
+    "账本里没有 %@ 的价格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No price for %@ in the ledger"
+          }
+        }
+      }
+    },
+    "账本里记了基金、股票这类持仓后，会显示在这里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holdings such as funds and stocks appear here once the ledger has them."
+          }
+        }
+      }
+    },
     "资产与信用" : {
       "localizations" : {
         "en" : {
@@ -1876,62 +1714,12 @@
         }
       }
     },
-    "超 %@" : {
+    "近一年" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ over"
-          }
-        }
-      }
-    },
-    "超出预算" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Over budget"
-          }
-        }
-      }
-    },
-    "近 3 个月平均 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3-month average %@"
-          }
-        }
-      }
-    },
-    "还有" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remaining"
-          }
-        }
-      }
-    },
-    "还有 %lld 天，平均每天 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld days left, %2$@ a day"
-          }
-        }
-      }
-    },
-    "还有 %lld 笔没记" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld not recorded yet"
+            "value" : "Past year"
           }
         }
       }
@@ -1966,32 +1754,12 @@
         }
       }
     },
-    "还没有预算" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Budgets Yet"
-          }
-        }
-      }
-    },
     "这一年没有事件。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No events this year."
-          }
-        }
-      }
-    },
-    "这一类没有预算了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Longer Budgeted"
           }
         }
       }
@@ -2016,72 +1784,12 @@
         }
       }
     },
-    "这个月没有预算" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Budgets This Month"
-          }
-        }
-      }
-    },
-    "这个月省下" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unspent this month"
-          }
-        }
-      }
-    },
-    "这个月超出" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Over budget by"
-          }
-        }
-      }
-    },
-    "这个月过了 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ of the month has passed"
-          }
-        }
-      }
-    },
-    "这个月还没有流水。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No transactions this month yet."
-          }
-        }
-      }
-    },
     "这个账户没有附件了" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This account has no attachments"
-          }
-        }
-      }
-    },
-    "这些分类近 3 个月平均每月花 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "These categories average %@ a month over the last 3 months"
           }
         }
       }
@@ -2192,16 +1900,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose File"
-          }
-        }
-      }
-    },
-    "选择月份，当前为%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a month, now %@"
           }
         }
       }
@@ -2332,36 +2030,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t load attachments"
-          }
-        }
-      }
-    },
-    "预算" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Budget"
-          }
-        }
-      }
-    },
-    "预算 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Budget %@"
-          }
-        }
-      }
-    },
-    "预算 %@，账本里没有它的汇率" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Budget %@; the ledger has no rate for it"
           }
         }
       }
@@ -2985,32 +2653,6 @@
         }
       }
     },
-    "%@ · 已勾选 %lld / %lld 笔" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld / %lld selected"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · 已勾选 %2$lld / %3$lld 笔"
-          }
-        }
-      }
-    },
-    "%@ · 归档记录保留" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · archive kept"
-          }
-        }
-      }
-    },
     "%@ · 无支出" : {
       "localizations" : {
         "en" : {
@@ -3077,16 +2719,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · comparison basis"
-          }
-        }
-      }
-    },
-    "%@ · 距今 %lld 天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld days ago"
           }
         }
       }
@@ -3599,6 +3231,16 @@
         }
       }
     },
+    "%@ 里有手写的内容，App 不会改动它。请把这些内容移到别的文件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contains lines written by hand, so the app won't change it. Move them to another file."
+          }
+        }
+      }
+    },
     "%@ 重置" : {
       "localizations" : {
         "en" : {
@@ -4068,16 +3710,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "%lld 个渠道建议更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld channels should be updated"
           }
         }
       }
@@ -4631,28 +4263,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld pages"
-          }
-        }
-      }
-    },
-    "%lld 项" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld item"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld items"
-                }
-              }
-            }
           }
         }
       }
@@ -7861,16 +7471,6 @@
         }
       }
     },
-    "从其他 App 分享" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share from another app"
-          }
-        }
-      }
-    },
     "从其他 App 分享的账单，核对后导入。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -9062,16 +8662,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keep Draft"
-          }
-        }
-      }
-    },
-    "保留草稿后，可以从导入页的「待处理」继续核对。原始账单文件保留。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After keeping the draft, continue reviewing from Pending on the Import page. The original statement file is kept."
           }
         }
       }
@@ -15623,16 +15213,6 @@
         }
       }
     },
-    "完成首次导入后会显示覆盖日期" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coverage dates appear after your first import"
-          }
-        }
-      }
-    },
     "完整事件 Markdown" : {
       "localizations" : {
         "en" : {
@@ -16446,16 +16026,6 @@
         }
       }
     },
-    "尚未生成预览" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No preview yet"
-          }
-        }
-      }
-    },
     "尾号" : {
       "localizations" : {
         "en" : {
@@ -17202,16 +16772,6 @@
         }
       }
     },
-    "已归档渠道都在建议周期内" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All archived channels are up to date"
-          }
-        }
-      }
-    },
     "已归档至账本" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -17329,16 +16889,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings changed: %@"
-          }
-        }
-      }
-    },
-    "已更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to date"
           }
         }
       }
@@ -17915,16 +17465,6 @@
         }
       }
     },
-    "市值减持仓成本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Market value minus cost"
-          }
-        }
-      }
-    },
     "带入：%@ · %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18352,16 +17892,6 @@
         }
       }
     },
-    "建议更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update suggested"
-          }
-        }
-      }
-    },
     "建设银行信用卡" : {
       "localizations" : {
         "en" : {
@@ -18542,26 +18072,6 @@
         }
       }
     },
-    "归档记录 · %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archive · %lld"
-          }
-        }
-      }
-    },
-    "归档记录保留" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archive kept"
-          }
-        }
-      }
-    },
     "当前" : {
       "localizations" : {
         "en" : {
@@ -18590,16 +18100,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Current value"
-          }
-        }
-      }
-    },
-    "当前估值 / CNY" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Current value / CNY"
           }
         }
       }
@@ -18660,16 +18160,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Current amount owed"
-          }
-        }
-      }
-    },
-    "当前持仓" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Current holdings"
           }
         }
       }
@@ -19586,16 +19076,6 @@
         }
       }
     },
-    "成本缺失" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cost missing"
-          }
-        }
-      }
-    },
     "我 → 服务 → 钱包 → 账单 → 下载账单" : {
       "localizations" : {
         "en" : {
@@ -19812,32 +19292,12 @@
         }
       }
     },
-    "所选期间" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selected period"
-          }
-        }
-      }
-    },
     "所选期间 · 原币余额" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selected period · original currency"
-          }
-        }
-      }
-    },
-    "所选期间 / CNY" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selected period / CNY"
           }
         }
       }
@@ -20205,16 +19665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scanned %1$lld statements and %2$lld bank rows; %3$lld card entries still lack a post date."
-          }
-        }
-      }
-    },
-    "批量…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Batch…"
           }
         }
       }
@@ -20821,16 +20271,6 @@
         }
       }
     },
-    "持仓分布" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allocation"
-          }
-        }
-      }
-    },
     "持仓市值" : {
       "localizations" : {
         "en" : {
@@ -20847,16 +20287,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Holdings value, cost, and returns"
-          }
-        }
-      }
-    },
-    "持仓成本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Holdings cost"
           }
         }
       }
@@ -20927,16 +20357,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quarterly totals · transfers excluded"
-          }
-        }
-      }
-    },
-    "按市值" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "By market value"
           }
         }
       }
@@ -22048,16 +21468,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Collapse"
-          }
-        }
-      }
-    },
-    "收起归档记录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hide archive"
           }
         }
       }
@@ -23866,16 +23276,6 @@
         }
       }
     },
-    "暂无估值" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No valuation"
-          }
-        }
-      }
-    },
     "暂无分类" : {
       "localizations" : {
         "en" : {
@@ -23998,16 +23398,6 @@
         }
       }
     },
-    "暂无记录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No records"
-          }
-        }
-      }
-    },
     "暂无财务数据" : {
       "localizations" : {
         "en" : {
@@ -24024,16 +23414,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No accounts"
-          }
-        }
-      }
-    },
-    "暂无账户持仓明细" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No holdings by account"
           }
         }
       }
@@ -26094,16 +25474,6 @@
         }
       }
     },
-    "查看全部 %lld 条归档" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show all %lld archived"
-          }
-        }
-      }
-    },
     "查看全部事件与项目" : {
       "localizations" : {
         "en" : {
@@ -26786,16 +26156,6 @@
         }
       }
     },
-    "检查于 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checked %@"
-          }
-        }
-      }
-    },
     "检查文件或手动指定渠道后重试。" : {
       "localizations" : {
         "en" : {
@@ -27233,16 +26593,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refreshing Gmail status"
-          }
-        }
-      }
-    },
-    "正在刷新导入记录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refreshing import history"
           }
         }
       }
@@ -29131,16 +28481,6 @@
         }
       }
     },
-    "浮动" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unrealized"
-          }
-        }
-      }
-    },
     "浮动收益" : {
       "localizations" : {
         "en" : {
@@ -29457,16 +28797,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Channel"
-          }
-        }
-      }
-    },
-    "渠道 · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Channel · %@"
           }
         }
       }
@@ -30163,16 +29493,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign In to Ledger"
-          }
-        }
-      }
-    },
-    "盈亏" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gain/loss"
           }
         }
       }
@@ -31617,32 +30937,12 @@
         }
       }
     },
-    "继续导入 · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue import · %@"
-          }
-        }
-      }
-    },
     "继续核对" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keep Reviewing"
-          }
-        }
-      }
-    },
-    "继续核对 · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue review · %@"
           }
         }
       }
@@ -31818,16 +31118,6 @@
         }
       }
     },
-    "缺失成本时不估算" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not estimated when cost is missing"
-          }
-        }
-      }
-    },
     "缺少付款账户" : {
       "localizations" : {
         "en" : {
@@ -31845,16 +31135,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Missing prices"
-          }
-        }
-      }
-    },
-    "缺少估值" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Missing valuation"
           }
         }
       }
@@ -34753,16 +34033,6 @@
         }
       }
     },
-    "账户持仓" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Holdings by account"
-          }
-        }
-      }
-    },
     "账户操作" : {
       "localizations" : {
         "en" : {
@@ -36837,16 +36107,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No conversations yet"
-          }
-        }
-      }
-    },
-    "还没有导入记录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No import history yet"
           }
         }
       }
@@ -39170,16 +38430,6 @@
         }
       }
     },
-    "需要更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Needs update"
-          }
-        }
-      }
-    },
     "需要服务器配置" : {
       "localizations" : {
         "en" : {
@@ -39653,12 +38903,72 @@
         }
       }
     },
+    "代码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbol"
+          }
+        }
+      }
+    },
+    "代码要和账本里的一致。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the symbol exactly as it is in the ledger."
+          }
+        }
+      }
+    },
     "如：Demo Bank、房东押金" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "e.g. Demo Bank, rent deposit"
+          }
+        }
+      }
+    },
+    "已写入 %lld 条" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld written"
+          }
+        }
+      }
+    },
+    "已是最新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to date"
+          }
+        }
+      }
+    },
+    "录入价格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add price"
+          }
+        }
+      }
+    },
+    "打开 App 时从 Frankfurter 取各国央行的参考汇率，写进账本。只发送货币代码，不发送金额和账户。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you open the app, it gets central banks' reference rates from Frankfurter and writes them to the ledger. Only currency codes are sent, never amounts or accounts."
           }
         }
       }
@@ -39683,6 +38993,96 @@
         }
       }
     },
+    "每天更新汇率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update exchange rates daily"
+          }
+        }
+      }
+    },
+    "汇率与价格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rates & Prices"
+          }
+        }
+      }
+    },
+    "没有取到 %@ 的汇率，请稍后再试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't get rates for %@. Try again later."
+          }
+        }
+      }
+    },
+    "立即更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update now"
+          }
+        }
+      }
+    },
+    "股票、基金等价格需要自己录入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter prices of stocks, funds and other holdings yourself."
+          }
+        }
+      }
+    },
+    "股票和基金" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stocks and funds"
+          }
+        }
+      }
+    },
+    "要更新的货币" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Currencies to update"
+          }
+        }
+      }
+    },
+    "计价货币" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priced in"
+          }
+        }
+      }
+    },
+    "请检查代码、价格和日期。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the symbol, price and date."
+          }
+        }
+      }
+    },
     "账户代码" : {
       "localizations" : {
         "en" : {
@@ -39703,6 +39103,26 @@
         }
       }
     },
+    "账本里还没有外币。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ledger has no foreign currencies yet."
+          }
+        }
+      }
+    },
+    "还没有汇率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No rate yet"
+          }
+        }
+      }
+    },
     "选填，如：尾号 8888" : {
       "localizations" : {
         "en" : {
@@ -39719,6 +39139,1006 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Optional, made from the name"
+          }
+        }
+      }
+    },
+    "%@至%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "%@，付款方式「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, paid with “%2$@”"
+          }
+        }
+      }
+    },
+    "%@，支出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, spending"
+          }
+        }
+      }
+    },
+    "%lld 个写入时新建" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld created on import"
+          }
+        }
+      }
+    },
+    "%lld 份账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld bills"
+          }
+        }
+      }
+    },
+    "%lld 笔已就绪" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ready"
+          }
+        }
+      }
+    },
+    "%lld 笔已有交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld existing transactions"
+          }
+        }
+      }
+    },
+    "%lld 笔待确认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld to confirm"
+          }
+        }
+      }
+    },
+    "%lld 笔没有勾选，不会写入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld unchecked will not be written."
+          }
+        }
+      }
+    },
+    "%lld 笔，不算支出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld, not spending"
+          }
+        }
+      }
+    },
+    "下一笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        }
+      }
+    },
+    "不写入交易时，只归档原始账单。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With nothing to write, only the original bill is archived."
+          }
+        }
+      }
+    },
+    "不导入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave out"
+          }
+        }
+      }
+    },
+    "从其他 App 分享，还没核对" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared from another app, not reviewed"
+          }
+        }
+      }
+    },
+    "保留草稿后，可以从导入页继续核对。原始账单文件保留。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the draft to continue the review from the import page. The original bill file is kept."
+          }
+        }
+      }
+    },
+    "全部交易" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All transactions"
+          }
+        }
+      }
+    },
+    "写入 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write %lld"
+          }
+        }
+      }
+    },
+    "写入时新建" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created on import"
+          }
+        }
+      }
+    },
+    "另外 %lld 笔同样付款的也用这个账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also use this account for %lld more paid the same way"
+          }
+        }
+      }
+    },
+    "另有 %lld 笔账本里已有，不会重复导入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld already in the ledger will not be imported again."
+          }
+        }
+      }
+    },
+    "只归档账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive only"
+          }
+        }
+      }
+    },
+    "可以写入了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready to write"
+          }
+        }
+      }
+    },
+    "归档" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
+          }
+        }
+      }
+    },
+    "批量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch"
+          }
+        }
+      }
+    },
+    "日期未知" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown date"
+          }
+        }
+      }
+    },
+    "查看怎么导出账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows how to export a bill"
+          }
+        }
+      }
+    },
+    "查看这个渠道的归档账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows this channel’s archived bills"
+          }
+        }
+      }
+    },
+    "核对保存结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the save"
+          }
+        }
+      }
+    },
+    "核对提示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes to check"
+          }
+        }
+      }
+    },
+    "现在写入会留在「待整理」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Written now, they stay under To sort"
+          }
+        }
+      }
+    },
+    "编辑日期、标题和标签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edits the date, title and tags"
+          }
+        }
+      }
+    },
+    "账单写明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the bill"
+          }
+        }
+      }
+    },
+    "超过 %lld 天标红" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Red after %lld days"
+          }
+        }
+      }
+    },
+    "距上次账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since the last bill"
+          }
+        }
+      }
+    },
+    "还有 %lld 笔待确认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld still to confirm"
+          }
+        }
+      }
+    },
+    "还没解析" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not read yet"
+          }
+        }
+      }
+    },
+    "%@已付" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid %@"
+          }
+        }
+      }
+    },
+    "%@每月预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly budget for %@"
+          }
+        }
+      }
+    },
+    "%@没设预算，花了 %@，不算在内" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ has no budget: %2$@ spent, not counted here"
+          }
+        }
+      }
+    },
+    "%@等 %lld 类没设预算，花了 %@，不算在内" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and others (%2$lld in all) have no budget: %3$@ spent, not counted here"
+          }
+        }
+      }
+    },
+    "%lld 类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld"
+          }
+        }
+      }
+    },
+    "下面是近 3 个月每类的月均，凑成了整数。用它开始，之后随时能改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your monthly average per category over the last 3 months, rounded. Start with these and change them any time."
+          }
+        }
+      }
+    },
+    "不设" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "今天 %lld日" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today, %lld"
+          }
+        }
+      }
+    },
+    "从这个月起都按新的数。清空金额就不再设预算。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new amounts apply from this month on. Clear an amount to end its budget."
+          }
+        }
+      }
+    },
+    "以后每月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From now on"
+          }
+        }
+      }
+    },
+    "先按平时的花法来一份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start from what you usually spend"
+          }
+        }
+      }
+    },
+    "前 %lld 个月超了 %lld 次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over in %2$lld of the last %1$lld months"
+          }
+        }
+      }
+    },
+    "前 %lld 个月都没超" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Within budget for the last %lld months"
+          }
+        }
+      }
+    },
+    "加预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Budget"
+          }
+        }
+      }
+    },
+    "只改 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ only"
+          }
+        }
+      }
+    },
+    "只这个月按新的数，下个月回到原来的。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new amounts apply this month only; next month goes back to the old ones."
+          }
+        }
+      }
+    },
+    "可以在预算页重新加上。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can add one again on the Budget page."
+          }
+        }
+      }
+    },
+    "回到本月可以设一份。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go back to this month to set one."
+          }
+        }
+      }
+    },
+    "固定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed"
+          }
+        }
+      }
+    },
+    "就用这份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use These"
+          }
+        }
+      }
+    },
+    "已用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent"
+          }
+        }
+      }
+    },
+    "已用 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ spent"
+          }
+        }
+      }
+    },
+    "已用 %@，预算 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ spent of %2$@"
+          }
+        }
+      }
+    },
+    "平均每天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily average"
+          }
+        }
+      }
+    },
+    "平均每天 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a day on average"
+          }
+        }
+      }
+    },
+    "日常" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyday"
+          }
+        }
+      }
+    },
+    "最近流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent Transactions"
+          }
+        }
+      }
+    },
+    "月底预计" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month-end forecast"
+          }
+        }
+      }
+    },
+    "有 %lld 条预算不是按月的支出预算，没有算在内。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not counted: %lld budget entries that are not monthly expense budgets."
+          }
+        }
+      }
+    },
+    "本月超出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over this month by"
+          }
+        }
+      }
+    },
+    "本月还能花" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left to spend this month"
+          }
+        }
+      }
+    },
+    "来自周期记账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From recurring entries"
+          }
+        }
+      }
+    },
+    "正在计算预算…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculating budgets…"
+          }
+        }
+      }
+    },
+    "每天可花" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A day to spend"
+          }
+        }
+      }
+    },
+    "每月合计" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly total"
+          }
+        }
+      }
+    },
+    "每月花多少合适，花得快不快" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What to spend each month, and how fast it goes"
+          }
+        }
+      }
+    },
+    "没有汇率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No rate"
+          }
+        }
+      }
+    },
+    "没细分的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not broken down"
+          }
+        }
+      }
+    },
+    "没设预算的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not budgeted"
+          }
+        }
+      }
+    },
+    "添加分类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Category"
+          }
+        }
+      }
+    },
+    "给常花钱的分类各定一个每月上限，这里会告诉你花得快不快。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the categories you spend on a monthly limit, and see here whether you are ahead of the month."
+          }
+        }
+      }
+    },
+    "编辑预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Budgets"
+          }
+        }
+      }
+    },
+    "自己填" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill In Myself"
+          }
+        }
+      }
+    },
+    "色块越过竖线，就是花得比日子快。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A band past the line is spent faster than the month goes by."
+          }
+        }
+      }
+    },
+    "虚线是现在的预算。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dashed line is the current budget."
+          }
+        }
+      }
+    },
+    "设置预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Budgets"
+          }
+        }
+      }
+    },
+    "超 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ over"
+          }
+        }
+      }
+    },
+    "超出预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over budget"
+          }
+        }
+      }
+    },
+    "近 3 个月平均 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3-month average %@"
+          }
+        }
+      }
+    },
+    "还有" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remaining"
+          }
+        }
+      }
+    },
+    "还有 %lld 天，平均每天 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld days left, %2$@ a day"
+          }
+        }
+      }
+    },
+    "还有 %lld 笔没记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld not recorded yet"
+          }
+        }
+      }
+    },
+    "还没有预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Budgets Yet"
+          }
+        }
+      }
+    },
+    "这一类没有预算了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Longer Budgeted"
+          }
+        }
+      }
+    },
+    "这个月没有预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Budgets This Month"
+          }
+        }
+      }
+    },
+    "这个月省下" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unspent this month"
+          }
+        }
+      }
+    },
+    "这个月超出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over budget by"
+          }
+        }
+      }
+    },
+    "这个月过了 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of the month has passed"
+          }
+        }
+      }
+    },
+    "这个月还没有流水。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No transactions this month yet."
+          }
+        }
+      }
+    },
+    "这些分类近 3 个月平均每月花 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These categories average %@ a month over the last 3 months"
+          }
+        }
+      }
+    },
+    "选择月份，当前为%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a month, now %@"
+          }
+        }
+      }
+    },
+    "预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget"
+          }
+        }
+      }
+    },
+    "预算 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget %@"
+          }
+        }
+      }
+    },
+    "预算 %@，账本里没有它的汇率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget %@; the ledger has no rate for it"
           }
         }
       }

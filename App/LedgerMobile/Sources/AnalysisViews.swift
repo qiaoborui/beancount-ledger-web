@@ -45,19 +45,42 @@ struct LedgerAnalysisView: View {
     @State private var errorMessage: String?
     @State private var reloadToken = 0
     @State private var loadedKey: AnalysisRequestKey?
+    /// 投资's holdings print in the currency they are priced in.
+    @AppStorage("ledger.investments.native-currency") private var investmentsInNativeCurrency = false
     // Above the cached/loaded branches, which rebuild the report on every reload.
     @State private var chartReveals = LedgerChartRevealMemory()
 
     private var requestKey: AnalysisRequestKey {
-        AnalysisRequestKey(
+        // 投资 is about today, in a currency of its own; the period is not its.
+        let investments = kind == .investments
+        return AnalysisRequestKey(
             kind: kind,
-            start: session.selectedRange.start,
-            end: session.selectedRange.end,
-            valuationCurrency: session.ledger?.valuationCurrency ?? "CNY",
+            start: investments ? "" : session.selectedRange.start,
+            end: investments ? LedgerDateRange.today(now: session.now) : session.selectedRange.end,
+            valuationCurrency: investments ? session.investmentCurrency : session.ledger?.valuationCurrency ?? "CNY",
             presentationID: session.analysisPresentationID,
             revision: session.localTransactionPresentationRevision,
             reloadToken: reloadToken
         )
+    }
+
+    /// 投资 stays on screen while it is added up in another currency.
+    private var staleInvestments: LedgerAnalysisResource? {
+        guard kind == .investments, let resource, let loadedKey,
+              loadedKey.presentationID == requestKey.presentationID, errorMessage == nil,
+              session.phase == .ready, !session.privacyShielded else { return nil }
+        return resource
+    }
+
+    private var portfolio: LedgerPortfolio? {
+        guard session.phase == .ready, !session.privacyShielded,
+              case let .investments(data)? = session.cachedAnalysisResource(.investments) ?? staleInvestments else { return nil }
+        return data
+    }
+
+    private var investmentActions: AnyView? {
+        guard kind == .investments else { return nil }
+        return AnyView(InvestmentCurrencyMenu(portfolio: portfolio, showsNative: $investmentsInNativeCurrency))
     }
 
     var body: some View {
@@ -67,6 +90,8 @@ struct LedgerAnalysisView: View {
                     content(resource)
                 } else if let cached = session.cachedAnalysisResource(kind.resourceKind) {
                     content(cached)
+                } else if let staleInvestments {
+                    content(staleInvestments).opacity(0.45).allowsHitTesting(false)
                 } else if let errorMessage {
                     VStack(spacing: LedgerSpacing.lg) {
                         EmptyLedgerState(icon: "exclamationmark.triangle", title: String(localized: "分析数据加载失败"), detail: errorMessage)
@@ -88,7 +113,8 @@ struct LedgerAnalysisView: View {
         .background(BalancedPalette.page)
         // Reports set their sections in two columns and holdings as a table
         // (TerminalAnalysisViews.swift), so they take the wide column.
-        .terminalPageChrome(kind.title, isRoot: isRoot, showsTimeRange: true,
+        .terminalPageChrome(kind.title, isRoot: isRoot, showsTimeRange: kind != .investments,
+                            actions: investmentActions,
                             readableWidth: LedgerWideLayout.analysisContentWidth)
         .task(id: requestKey) {
             await load(replacingContent: resource == nil)
@@ -107,7 +133,7 @@ struct LedgerAnalysisView: View {
                 case let .incomeExpense(data):
                     TerminalIncomeExpenseReport(data: data)
                 case let .investments(data):
-                    TerminalInvestmentsReport(data: data)
+                    InvestmentsReport(data: data, showsNative: investmentsInNativeCurrency)
                 }
             }
             .padding(.horizontal, horizontalSizeClass == .regular ? 0 : 20)

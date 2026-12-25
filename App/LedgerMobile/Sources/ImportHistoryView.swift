@@ -18,13 +18,11 @@ struct ImportHistoryView: View {
     @State private var documents: [LedgerImportDocument] = []
     @State private var errorMessage: String?
     @State private var isLoading = true
-    @State private var isRefreshing = false
-    @State private var loadedAt: Date?
     @State private var providers: [LedgerImportProviderInfo] = []
     @State private var fileImporterPresented = false
     @State private var activeImportFile: LedgerImportSelectedFile?
     @State private var importDraft: LedgerImportDraft?
-    @State private var showsAllDocuments = false
+    @State private var route: ImportHubRoute?
     @State private var isReadingFile = false
     @State private var debugImportFlowPresented = false
     @State private var postDateBackfillPresented = false
@@ -67,7 +65,13 @@ struct ImportHistoryView: View {
             }
         }
         .background(BalancedPalette.page)
-        .ledgerNavigation(String(localized: "导入"), isRoot: isRoot)
+        .terminalPageChrome(String(localized: "导入"), isRoot: isRoot, actions: AnyView(moreMenu))
+        .navigationDestination(item: $route) { route in
+            switch route {
+            case let .archive(provider): ImportArchivePage(provider: provider, documents: sortedDocuments)
+            case .guide: ImportGuidePage()
+            }
+        }
         .fileImporter(
             isPresented: $fileImporterPresented,
             allowedContentTypes: Self.supportedFileTypes + [UTType(filenameExtension: "bean", conformingTo: .plainText)!],
@@ -191,38 +195,28 @@ struct ImportHistoryView: View {
         importDraft != nil || !sharedItems.isEmpty || sharedInboxError != nil
     }
 
-    /// Every block of the page is its own card on the `sunken` grey of the
-    /// 素白 wells (`DESIGN.md`), with its heading and notes set outside it on
-    /// the page.
+    /// What waits, then how long ago each channel's last bill was, then the
+    /// archive.
     private var content: some View {
-        List {
-            Group {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
                 if let errorMessage {
-                    Section {
-                        StatusBanner(message: errorMessage) { self.errorMessage = nil }
-                    }
+                    StatusBanner(message: errorMessage) { self.errorMessage = nil }
+                        .padding(.bottom, LedgerSpace.card)
                 }
-                pendingSection
-                if sortedDocuments.isEmpty && !hasPendingWork {
-                    firstImportGuide
+                pendingCard
+                if sortedDocuments.isEmpty {
+                    if !hasPendingWork { firstImportGuide }
                 } else {
-                    channelSection
-                    historySection
-                    postDateBackfillSection
-                }
-                Section {} footer: {
-                    Text("支持 CSV、Excel、PDF、邮件和 ZIP，最大 10MB。账单先生成预览，确认后才写入账本。")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    channelTiles
+                    archiveRow
                 }
             }
-            .listRowBackground(BalancedPalette.sunken)
-            .listRowSeparatorTint(BalancedPalette.rule)
+            .padding(.horizontal, LedgerSpace.page)
+            .padding(.vertical, LedgerLayout.pageTopInset)
+            .ledgerAdaptivePageWidth()
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(ImportCardLayout.sectionSpacing)
-        .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
-        .contentMargins(.top, LedgerLayout.pageTopInset, for: .scrollContent)
         .tint(BalancedPalette.fill)
         .refreshable { await refreshAll(replacingContent: false) }
         .privacySensitive()
@@ -231,6 +225,22 @@ struct ImportHistoryView: View {
         // Read outside the dock's own inset, so the dock's height never
         // feeds back into it.
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { pageBottomInset = $0 }
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            if !postDateBackfillChannels.isEmpty {
+                Button("补写记账日", systemImage: "calendar.badge.clock") { postDateBackfillPresented = true }
+                    .accessibilityIdentifier("import-post-date-backfill")
+            }
+            Button("从哪里导出", systemImage: "questionmark.circle") { route = .guide }
+                .accessibilityIdentifier("import-open-guide")
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 18)).foregroundStyle(BalancedPalette.ink)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("更多操作")
+        .accessibilityIdentifier("import-more")
     }
 
     /// Room under the dock for the icon bar. The bar is a safe-area inset on
@@ -269,99 +279,68 @@ struct ImportHistoryView: View {
         .ledgerGlassDock()
     }
 
-    /// 待处理: an unfinished review and files shared from other apps, in one list.
+    /// An unfinished review and the files shared from other apps, in one card.
     @ViewBuilder
-    private var pendingSection: some View {
+    private var pendingCard: some View {
         if hasPendingWork {
-            Section {
+            let disabled = isReadingFile || session.isReadOnlyLedger
+            VStack(alignment: .leading, spacing: 0) {
                 if let importDraft {
-                    Button {
-                        activeImportFile = importDraft.selectedFile
-                    } label: {
-                        pendingRow(title: importDraft.preview == nil
-                                       ? String(localized: "继续导入 · \(importDraft.fileName)")
-                                       : String(localized: "继续核对 · \(importDraft.fileName)"),
-                                   detail: draftDetail(importDraft),
-                                   value: importDraft.savedAt.formatted(date: .omitted, time: .shortened))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isReadingFile || session.isReadOnlyLedger)
-                    .accessibilityIdentifier("import-continue-draft")
+                    ImportDraftCard(draft: importDraft, disabled: disabled) { activeImportFile = importDraft.selectedFile }
                 }
                 if let sharedInboxError {
-                    Text(sharedInboxError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    Text(sharedInboxError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
+                        .padding(.vertical, LedgerSpace.small)
                 }
-                ForEach(sharedItems) { item in
-                    HStack(spacing: 8) {
-                        Button { Task { await reviewSharedItem(item) } } label: {
-                            pendingRow(title: item.name, detail: String(localized: "从其他 App 分享"), value: String(localized: "核对"))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("shared-import-review-\(item.name)")
-                        .disabled(isReadingFile || session.isReadOnlyLedger)
-                        Button { sharedItemToRemove = item } label: {
-                            Image(systemName: "trash").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
-                        }
-                        .frame(width: 44, height: 44)
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("移除待导入文件")
+                ForEach(Array(sharedItems.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 || importDraft != nil {
+                        BalancedPalette.rule.frame(height: 0.5).padding(.vertical, LedgerSpace.medium)
                     }
+                    sharedRow(item, disabled: disabled)
                 }
-            } header: {
-                TerminalSectionLabel(text: String(localized: "待处理")).importCardHeader()
             }
+            .ledgerCard(padding: LedgerSpace.card)
+            .padding(.bottom, LedgerSpace.section)
         }
     }
 
-    private func pendingRow(title: String, detail: String, value: String) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                Text(detail).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta).lineLimit(2)
+    private func sharedRow(_ item: LedgerSharedImportInbox.Item, disabled: Bool) -> some View {
+        HStack(spacing: 0) {
+            Button { Task { await reviewSharedItem(item) } } label: {
+                HStack(spacing: LedgerSpace.medium) {
+                    ImportHubGlyph(systemImage: LedgerImportChannel.genericImage)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name).balancedFont(size: LedgerType.body, weight: .medium)
+                            .foregroundStyle(BalancedPalette.ink).lineLimit(1).truncationMode(.middle)
+                        Text("从其他 App 分享，还没核对").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(value).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            LedgerCardChevron()
+            .buttonStyle(.plain)
+            .disabled(disabled)
+            .accessibilityIdentifier("shared-import-review-\(item.name)")
+            Button { sharedItemToRemove = item } label: {
+                Image(systemName: "trash").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("移除待导入文件")
         }
-        .frame(minHeight: 48)
-        .contentShape(Rectangle())
-    }
-
-    private func draftDetail(_ draft: LedgerImportDraft) -> String {
-        guard let preview = draft.preview else { return String(localized: "尚未生成预览") }
-        let included = draft.includedEntryIDs.count
-        return String(localized: "\(LedgerImportChannelRegistry.current.display(preview.provider).label) · 已勾选 \(included) / \(draft.reviewedEntries.count) 笔")
     }
 
     /// First run: what can be imported and where each app exports it.
     private var firstImportGuide: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("还没有导入过账单").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                Text("从支付宝或微信导出账单，用系统分享发到 BeanPilot，或在下面选择文件。账单会先生成预览，核对后才写入。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.vertical, 10)
-            .listRowSeparator(.hidden)
-            guideRow(String(localized: "支付宝 · CSV"), String(localized: "我的 → 账单 → 开具交易流水证明"))
-            guideRow(String(localized: "微信支付 · XLSX"), String(localized: "我 → 服务 → 钱包 → 账单 → 下载账单"))
-            guideRow(String(localized: "银行流水 · PDF / 压缩包 · ZIP"), String(localized: "网银导出的对账单；加密压缩包在解析时输入密码"))
-            guideRow(String(localized: "Beancount · .bean"), String(localized: "保留原始分录、注释和元数据，直接追加交易"))
-        } header: {
-            TerminalSectionLabel(text: String(localized: "从哪里导出")).importCardHeader()
-        }
-        .accessibilityIdentifier("import-first-guide")
-    }
-
-    private func guideRow(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            Text(detail).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+        VStack(alignment: .leading, spacing: LedgerSpace.small) {
+            Text("还没有导入过账单").balancedFont(size: LedgerType.title, weight: .semibold, relativeTo: .title2)
+                .foregroundStyle(BalancedPalette.ink)
+            Text("从支付宝或微信导出账单，用系统分享发到 BeanPilot，或在下面选择文件。账单会先生成预览，核对后才写入。")
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .fixedSize(horizontal: false, vertical: true)
+            ImportExportGuide().padding(.top, LedgerSpace.medium)
         }
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
     }
 
     /// An unfinished review is offered as a 待处理 row instead of reopening by
@@ -681,40 +660,29 @@ struct ImportHistoryView: View {
         }
     }
 
-    private func summaryTitle(recorded: Int, needsUpdate: Int) -> String {
-        if recorded == 0 { return String(localized: "还没有导入记录") }
-        if needsUpdate > 0 { return String(localized: "\(needsUpdate) 个渠道建议更新") }
-        return String(localized: "已归档渠道都在建议周期内")
-    }
-
-    /// Every channel with its freshness dot, listed outright instead of folded.
-    private var channelSection: some View {
-        let recorded = statuses.filter { $0.document != nil }
-        let needsUpdate = recorded.filter { $0.freshness == .attention || $0.freshness == .overdue }.count
-        return Section {
-            ForEach(statuses) { status in
-                ImportChannelRow(status: status)
+    /// A tile per channel, the longest ago first.
+    private var channelTiles: some View {
+        let tiles = ImportChannelTiles(statuses)
+        return VStack(alignment: .leading, spacing: LedgerSpace.medium) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("距上次账单").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: LedgerSpace.small)
+                Text("超过 \(ImportChannelTiles.dueDays) 天标红").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
             }
-        } header: {
-            HStack {
-                TerminalSectionLabel(text: String(localized: "渠道 · \(summaryTitle(recorded: recorded.count, needsUpdate: needsUpdate))"))
-                Spacer(minLength: 0)
-                if isRefreshing {
-                    ProgressView().controlSize(.small).accessibilityLabel("正在刷新导入记录")
-                }
-            }
-            .importCardHeader()
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("import-channel-coverage")
-        } footer: {
-            if let loadedAt {
-                Text("检查于 \(loadedAt.formatted(date: .omitted, time: .shortened))")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: LedgerSpace.small),
+                                     count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: LedgerSpace.small) {
+                ForEach(tiles.recorded) { status in
+                    ImportChannelTile(status: status) { route = .archive(provider: status.provider.id) }
+                }
+                if !tiles.others.isEmpty {
+                    ImportOtherChannelsTile(channels: tiles.others.map(\.provider)) { route = .guide }
+                }
             }
         }
     }
-
-    private static let collapsedDocumentCount = 2
 
     /// The open channels that declare post-date backfill and have an archived
     /// statement: older card entries from other channels can take their bank
@@ -725,58 +693,24 @@ struct ImportHistoryView: View {
         return registry.enabledChannels.filter { $0.has(.postDateBackfill) && archived.contains($0.id) }
     }
 
-    @ViewBuilder
-    private var postDateBackfillSection: some View {
-        let channels = postDateBackfillChannels
-        if !channels.isEmpty {
-            Section {
-                Button {
-                    postDateBackfillPresented = true
-                } label: {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("补写记账日").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                            Text("从已归档的\(channels.map(\.compactLabel).joined(separator: String(localized: "、")))账单为其他渠道的分录补上记账日，并检查重复记账。")
-                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 8)
-                        LedgerCardChevron()
-                    }
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("import-post-date-backfill")
+    private var archiveRow: some View {
+        Button { route = .archive(provider: nil) } label: {
+            HStack(spacing: LedgerSpace.small) {
+                Text("归档").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                Spacer(minLength: LedgerSpace.small)
+                Text("\(sortedDocuments.count) 份账单").balancedFont(size: LedgerType.note).monospacedDigit()
+                    .foregroundStyle(BalancedPalette.meta)
+                LedgerCardChevron()
             }
+            .padding(.horizontal, LedgerSpace.card)
+            .frame(minHeight: 52)
+            .ledgerCard()
+            .contentShape(Rectangle())
         }
-    }
-
-    @ViewBuilder
-    private var historySection: some View {
-        Section {
-            if sortedDocuments.isEmpty {
-                Text("导入账单后，归档文件会显示在这里。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .padding(.vertical, 8)
-            } else {
-                let shown = showsAllDocuments ? sortedDocuments : Array(sortedDocuments.prefix(Self.collapsedDocumentCount))
-                ForEach(shown) { document in
-                    ImportDocumentRow(document: document)
-                }
-                if sortedDocuments.count > Self.collapsedDocumentCount {
-                    Button(showsAllDocuments ? "收起归档记录" : "查看全部 \(sortedDocuments.count) 条归档") {
-                        showsAllDocuments.toggle()
-                    }
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.secondary)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("import-documents-toggle")
-                }
-            }
-        } header: {
-            TerminalSectionLabel(text: String(localized: "归档记录 · \(sortedDocuments.count)")).importCardHeader()
-        }
+        .buttonStyle(PressScaleButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("import-open-archive")
+        .padding(.top, LedgerSpace.small)
     }
 
     /// The channels come from the app's own registry, never the server: a
@@ -1105,18 +1039,13 @@ struct ImportHistoryView: View {
 
     private func load(replacingContent: Bool) async {
         if replacingContent { isLoading = true }
-        isRefreshing = !replacingContent
         errorMessage = nil
-        defer {
-            isLoading = false
-            isRefreshing = false
-        }
+        defer { isLoading = false }
 
         do {
             let updated = try await session.importDocuments()
             guard !Task.isCancelled else { return }
             documents = updated
-            loadedAt = Date()
         } catch is CancellationError {
             return
         } catch {
@@ -1139,102 +1068,8 @@ private struct GmailImportReview: Identifiable {
     var id: String { itemID }
 }
 
-private struct ImportChannelRow: View {
-    let status: LedgerImportChannelStatus
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: status.provider.systemImage)
-                .font(.system(size: 13)).foregroundStyle(BalancedPalette.meta).frame(width: 18)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(status.provider.label).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                Text(channelDetail).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // The freshness dot is the one documented exception to "no
-            // status colours" (it mirrors the sync indicator's dot): it
-            // carries channel state, not decoration — but it stays a plain
-            // dot + ink-toned label, never a filled pill.
-            HStack(spacing: 6) {
-                Circle().fill(statusColor).frame(width: 6, height: 6)
-                Text(status.freshness.title).balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.secondary)
-            }
-        }
-        .padding(.vertical, 8)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("import-provider-\(status.provider.id)")
-    }
-
-    private var channelDetail: String {
-        if status.freshness == .removed {
-            let coverage = status.document.map(LedgerImportHistory.coverageText) ?? ""
-            return coverage.isEmpty ? String(localized: "归档记录保留") : String(localized: "\(coverage) · 归档记录保留")
-        }
-        guard let document = status.document else { return String(localized: "完成首次导入后会显示覆盖日期") }
-        let coverage = LedgerImportHistory.coverageText(document)
-        if let days = status.daysSinceCoverage {
-            return String(localized: "\(coverage) · 距今 \(days) 天")
-        }
-        return coverage
-    }
-
-    private var statusColor: Color {
-        switch status.freshness {
-        case .overdue: BalancedPalette.expense
-        case .attention: BalancedPalette.expense
-        case .current: BalancedPalette.income
-        case .missing, .removed: BalancedPalette.edge
-        }
-    }
-}
-
-private struct ImportDocumentRow: View {
-    let document: LedgerImportDocument
-
-    /// The bill's channel; a channel no longer offered keeps its row, marked.
-    private var provider: LedgerImportChannel? {
-        LedgerImportChannelRegistry.current.providerID(of: document).map(LedgerImportChannelRegistry.current.display)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(provider?.label ?? String(localized: "其他渠道")).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                if provider?.enabled == false {
-                    Text("渠道已移除").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-                Text(LedgerImportHistory.coverageText(document)).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            }
-            Text(document.name ?? String(localized: "账单归档文件")).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(2)
-            HStack(spacing: 8) {
-                Text(LedgerImportHistory.fullArchivedText(document))
-                if let size = LedgerImportHistory.fileSizeText(document) {
-                    Text("·")
-                    Text(size)
-                }
-            }
-            .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-        }
-        .padding(.vertical, 8)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("import-document-\(document.id)")
-    }
-}
-
-/// The import page's cards.
+/// The import page's dock.
 private enum ImportCardLayout {
-    /// Between two cards.
-    static let sectionSpacing: CGFloat = 20
     /// Between the dock and the icon bar under it.
     static let dockGap: CGFloat = 12
-}
-
-private extension View {
-    /// A card's heading on the page above it, in the page's own case.
-    func importCardHeader() -> some View {
-        textCase(nil)
-    }
 }
