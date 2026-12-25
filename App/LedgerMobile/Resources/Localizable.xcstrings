@@ -38723,16 +38723,6 @@
         }
       }
     },
-    "首页至少要显示一个分区；要恢复默认就把九个分区都列出来" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Home needs at least one section; to restore the default, list all nine"
-          }
-        }
-      }
-    },
     "首饰配饰" : {
       "localizations" : {
         "en" : {
@@ -40139,6 +40129,130 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Budget %@; the ledger has no rate for it"
+          }
+        }
+      }
+    },
+    "首页至少要显示一个分区；要恢复默认就把十个分区都列出来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home needs at least one section; to restore the default, list all ten"
+          }
+        }
+      }
+    },
+    "预算超支了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over Budget"
+          }
+        }
+      }
+    },
+    "有 %lld 类支出超出了本月预算。" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld category went over this month's budget."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld categories went over this month's budget."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "超支提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overspending alert"
+          }
+        }
+      }
+    },
+    "记账或导入后，有分类超出预算就通知一次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One notification when an entry or import takes a category over"
+          }
+        }
+      }
+    },
+    "打开预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the budget"
+          }
+        }
+      }
+    },
+    "还能花多少，哪几类花得快" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is left, and what is going fast"
+          }
+        }
+      }
+    },
+    "预算仅支持本机账本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budgets are only available for on-device ledgers"
+          }
+        }
+      }
+    },
+    "还有 %lld 天，每天可花 %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld day left, %2$@ a day to spend"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld days left, %2$@ a day to spend"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "已用 %@，剩 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ used, %2$@ left"
           }
         }
       }

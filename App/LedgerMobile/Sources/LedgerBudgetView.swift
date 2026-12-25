@@ -12,6 +12,8 @@ struct LedgerBudgetView: View {
     @State private var saving = false
     @State private var retry = 0
 
+    init(month: String? = nil) { _month = State(initialValue: month) }
+
     private var today: String { LedgerDateRange.today(now: session.now) }
     private var thisMonth: String { LedgerBudgetMonth.of(today) }
     private var shown: String { month ?? thisMonth }
@@ -121,6 +123,7 @@ struct LedgerBudgetView: View {
             }
         }
         unbudgeted(overview)
+        if overview.day != nil { LedgerBudgetReminderCard().padding(.top, LedgerSpace.medium) }
     }
 
     private func header(_ overview: LedgerBudgetOverview) -> some View {
@@ -488,22 +491,43 @@ private struct LedgerBudgetBandText: View {
     }
 }
 
-/// Categories by the name and symbol they have elsewhere. A first-level
-/// category often has no account of its own.
+/// 超支提醒, on the page it is about; the setting is kept with 设置 › 提醒.
+private struct LedgerBudgetReminderCard: View {
+    @ObservedObject private var reminders = LedgerLocalReminders.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerCardLabel(text: String(localized: "提醒"))
+            LedgerCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    Toggle(isOn: Binding(get: { reminders.settings.budget.isEnabled },
+                                         set: { value in reminders.update { $0.budget.isEnabled = value } })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("超支提醒").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
+                            Text("记账或导入后，有分类超出预算就通知一次").balancedFont(size: LedgerType.note)
+                                .foregroundStyle(BalancedPalette.meta)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("budget-reminder-toggle")
+                    if reminders.settings.budget.isEnabled, reminders.permission == .denied { LedgerReminderDeniedButton() }
+                }
+                .padding(.horizontal, LedgerSpace.card)
+                .padding(.vertical, 8)
+            }
+        }
+        .task { await reminders.refreshPermission() }
+    }
+}
+
+/// Categories by the name and symbol they have elsewhere.
 @MainActor
 struct LedgerBudgetNames {
     private let accounts: [LedgerAccount]
 
     init(_ session: LedgerSession) { accounts = session.ledger?.accounts ?? [] }
 
-    func title(_ path: String) -> String {
-        if let account = accounts.first(where: { $0.account == path }) {
-            return LedgerAccountChoice(account: path, label: account.displayLabel, group: account.group, active: account.active).title
-        }
-        let parts = path.split(separator: ":")
-        return parts.count == 2 ? LedgerCategoryList.title(forSection: String(parts[1]), kind: .expense)
-            : parts.last.map(String.init) ?? path
-    }
+    func title(_ path: String) -> String { LedgerBudgetName.title(path, accounts: accounts) }
 
     func icon(_ path: String) -> String {
         accounts.first { $0.account == path }.map { LedgerCategoryList.icon(for: $0, kind: .expense) }

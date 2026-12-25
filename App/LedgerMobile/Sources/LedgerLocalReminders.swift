@@ -103,6 +103,7 @@ final class LedgerLocalReminders: ObservableObject {
         let switchedOn = (next.bookkeeping.isEnabled && !before.bookkeeping.isEnabled)
             || (next.imports.isEnabled && !before.imports.isEnabled)
             || (next.recurring.isEnabled && !before.recurring.isEnabled)
+            || (next.budget.isEnabled && !before.budget.isEnabled)
         Task {
             if switchedOn { await requestPermissionIfNeeded() }
             reschedule()
@@ -191,7 +192,27 @@ final class LedgerLocalReminders: ObservableObject {
             recordedToday: recordedToday, contributions: contributions)
         submit(plan, replacing: ours, calendar: calendar)
         if recordedToday { clearDeliveredBookkeeping() }
+        if current.budget.isEnabled { await alertBudgets(session, now: now) }
     }
+
+    /// 超支提醒: the ledger has moved or the app came to the front, so see
+    /// whether a budget went over since the last look, and say so right away.
+    private func alertBudgets(_ session: LedgerSession, now: Date) async {
+        guard case let .local(id) = session.location, !session.isDemoMode,
+              // A locked ledger cannot be read; unlocking it comes back here.
+              let overview = try? await session.budget(month: LedgerBudgetMonth.of(LedgerDateRange.today(now: now))),
+              session.location == .local(id) else { return }
+        let key = Self.budgetStateKey + id.uuidString
+        let last = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(LedgerBudgetAlerts.State.self, from: $0) }
+        let (state, fresh) = LedgerBudgetAlerts.look(at: overview, last: last)
+        if state != last { defaults.set(try? JSONEncoder().encode(state), forKey: key) }
+        guard fresh > 0 else { return }
+        let occurrence = LedgerBudgetAlerts.occurrence(count: fresh, now: now)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: occurrence.id,
+            content: Self.content(occurrence), trigger: nil), withCompletionHandler: nil)
+    }
+
+    private static let budgetStateKey = "ledger.reminders.budget-state."
 
     private func pendingIdentifiers() async -> [String] {
         await withCheckedContinuation { (continuation: CheckedContinuation<[String], Never>) in
@@ -212,20 +233,24 @@ final class LedgerLocalReminders: ObservableObject {
         let planned = Set(plan.map(\.id))
         remove(pending.filter { !planned.contains($0) })
         for occurrence in plan {
-            let content = UNMutableNotificationContent()
-            content.title = occurrence.title
-            content.body = occurrence.body
-            content.sound = .default
-            content.threadIdentifier = LedgerReminderNotification.thread
-            content.categoryIdentifier = occurrence.categoryIdentifier
-            content.userInfo = [LedgerReminderNotification.urlKey: occurrence.url.absoluteString]
             let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: occurrence.fireDate)
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             // The same identifier replaces the pending request, so a reschedule
             // also refreshes wording that changed.
-            center.add(UNNotificationRequest(identifier: occurrence.id, content: content, trigger: trigger),
+            center.add(UNNotificationRequest(identifier: occurrence.id, content: Self.content(occurrence), trigger: trigger),
                        withCompletionHandler: nil)
         }
+    }
+
+    private static func content(_ occurrence: LedgerReminderOccurrence) -> UNNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = occurrence.title
+        content.body = occurrence.body
+        content.sound = .default
+        content.threadIdentifier = LedgerReminderNotification.thread
+        content.categoryIdentifier = occurrence.categoryIdentifier
+        content.userInfo = [LedgerReminderNotification.urlKey: occurrence.url.absoluteString]
+        return content
     }
 
     /// Once today has a transaction, a 记账提醒 still in the list is old news.

@@ -6,6 +6,14 @@ extension LocalLedgerRepository {
         try await budgetResponse(["month": month, "today": today, "valuationCurrency": currency]).decode(LedgerBudgetReport.self)
     }
 
+    /// The month with its fixed budgets told from the everyday ones.
+    func budgetOverview(month: String, today: String, currency: String) async throws -> LedgerBudgetOverview {
+        let report = try await budget(month: month, today: today, currency: currency)
+        // Without the recurring entries every budget is an everyday one.
+        let rules = (try? await recurringRules().rules) ?? []
+        return LedgerBudgetOverview(report: report, rules: rules, today: today)
+    }
+
     /// `sources` are the files the engine found budgets in: one written by
     /// hand elsewhere is changed where it stands, never overruled in silence.
     func saveBudgets(_ changes: [LedgerBudgetChange], month: String, scope: LedgerBudgetScope, sources: [String]) async throws {
