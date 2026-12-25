@@ -3109,7 +3109,6 @@ struct TransactionDetailView: View {
                 prefillPostings: ManualEntryPostings.duplicate(of: transaction),
                 onSave: { entry in
                     try await session.addLocalTransaction(entry)
-                    LedgerSaveNotices.post(String(localized: "已复制并记录新流水"))
                 }
             )
             .ledgerPrivacyProtectedSheet()
