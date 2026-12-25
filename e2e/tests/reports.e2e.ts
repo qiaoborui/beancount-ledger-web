@@ -22,7 +22,7 @@ async function assertReportHeader(screen: Screen) {
   await screen.getByRole('button', '取消').tap();
 }
 
-test('reports share date header and keep drill-downs', async ({ app, screen }) => {
+test('reports keep their header and drill-downs', async ({ app, screen }) => {
   await app.open();
   await expect(tabLocator(screen, '更多')).toBeVisible({ timeout: 15_000 });
   await openReport(screen, 'more-analysis-incomeExpense');
@@ -38,8 +38,10 @@ test('reports share date header and keep drill-downs', async ({ app, screen }) =
   const back = screen.getByRole('button', '返回上一页');
   if (await back.isVisible()) await back.tap();
   await openReport(screen, 'more-analysis-investments');
-  await expect(screen.getByText('投资').first()).toBeVisible({ timeout: 15_000 });
-  await assertReportHeader(screen);
+  // 投资 is about today, so its header has a currency and no date.
+  await expect(screen.getByTestId('investments-total')).toBeVisible({ timeout: 15_000 });
+  await expect(screen.getByTestId('investments-currency')).toBeVisible();
+  await expect(screen.getByTestId('navigation-time-range')).toHaveCount(0);
 });
 
 test('transaction search, selection and detail', async ({ app, screen }) => {
