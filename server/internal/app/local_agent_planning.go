@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// What Pilot reads of 预算, 周期记账, 汇率与价格 and 账本体检: the same numbers
+// What Pilot reads of 预算, 周期记账 and 汇率与价格: the same numbers
 // the App's pages show, in major units.
 
 // LocalAgentBudget is one month's budgets.
@@ -138,39 +138,6 @@ func (s *LocalAgentSession) Prices(commodity string) ([]LocalAgentPrice, error) 
 		prices = append(prices, LocalAgentPrice{Commodity: key[0], Price: number, Currency: key[1], Date: price.Date})
 	}
 	return prices, nil
-}
-
-// Check runs 账本体检 and words the findings for the model.
-func (s *LocalAgentSession) Check(now time.Time) (map[string]any, error) {
-	snapshot, err := s.snapshot()
-	if err != nil {
-		return nil, err
-	}
-	report, err := buildLocalCheck(s.server.cfg, snapshot, now.Format(time.DateOnly))
-	if err != nil {
-		return nil, err
-	}
-	findings := make([]map[string]any, 0, len(report.Findings))
-	for _, finding := range report.Findings {
-		item := map[string]any{"kind": finding.Kind, "date": finding.Date, "account": finding.Account, "currency": finding.Currency}
-		amount, compared := fromCents(finding.Amount), fromCents(finding.Compared)
-		switch finding.Kind {
-		case checkAssertion:
-			item["asserted"], item["book"], item["difference"] = amount, compared, fromCents(finding.Amount-finding.Compared)
-		case checkUnusual:
-			item["amount"], item["typical"] = amount, compared
-		case checkRecurring:
-			item["rule"], item["periods"] = finding.Rule, finding.Periods
-		default:
-			item["amount"] = amount
-		}
-		if len(finding.Transactions) > 0 {
-			item["transactions"] = agentTransactionsForModel(finding.Transactions)
-		}
-		findings = append(findings, item)
-	}
-	return map[string]any{"today": report.Today, "since": report.Since, "checked": report.Checked, "counts": report.Counts,
-		"amountUnit": "major", "findings": findings}, nil
 }
 
 // Recurring is the committed ledger's recurring entries.

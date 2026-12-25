@@ -20,7 +20,7 @@ import (
 	"github.com/borui/beancount-ledger-web/server/internal/app"
 )
 
-// Pilot's tools for the App's 预算, 周期记账, 汇率与价格 and 账本体检 pages. The
+// Pilot's tools for the App's 预算, 周期记账 and 汇率与价格 pages. The
 // read tools take the numbers the pages show; the write tools edit the draft
 // the way the pages edit the ledger, so a change shows up there whoever made
 // it. LedgerBudget.swift, LedgerRecurring.swift and LedgerPrices.swift are the
@@ -28,12 +28,11 @@ import (
 
 const planningPrompt = `
 
-预算、周期记账、价格和账本体检：
-- App 有「预算」「周期记账」「汇率与价格」「账本体检」页面，数据都在账本里。用下面的专门工具读写，不要自己翻文件或手写这些指令；写完和其他改动一样要 bean_check。
+预算、周期记账和价格：
+- App 有「预算」「周期记账」「汇率与价格」页面，数据都在账本里。用下面的专门工具读写，不要自己翻文件或手写这些指令；写完和其他改动一样要 bean_check。
 - 预算：「这个月还能花多少」「餐饮超了吗」用 get_budget，不要用汇总自己推。「餐饮预算改成 2000」用 set_budget，默认从本月起以后每月都用新数字；用户说「只有这个月」才用 scope=month；金额 0 是取消预算。预算只能设在支出分类上，按月算，上级分类的预算包含它下面没有单独预算的分类。
 - 周期记账：「房租每月 1 号提醒我记」用 set_recurring 建账单（缺金额、付款账户或分类而账本里查不到时 ask_user）。到期不会自动入账，用户在周期记账页确认；用户让你记某一期时用 record_recurring，它会同时写交易并把下次日期往后移，不要另外手写交易。用户要提醒时再用 update_app_settings 打开 reminders.recurring。
-- 价格：get_prices 看账本里最新的汇率和价格。App 会自动更新汇率；用户告诉你股票、基金价格或汇率时用 set_price 写入，不要编造价格。
-- 账本体检：用户说「检查一下账本」「有没有记重」时用 check_ledger。它只列疑点：assertion 断言和账面对不上，recurring 周期账单到期没记，duplicate 疑似重复，uncategorized 还没分类，unusual 金额远高于这个商户平时。逐条查证后再改：重复的先比对商户、来源和单号，确认是同一笔才删一条，并说明删的是哪条；断言对不上先找漏记、重复或记错账户的交易，不要用改断言或加调整分录来凑平；recurring 里的 transactions 是可能已经手动记过的交易，记过的用 record_recurring 的 skip 跳过。拿不准的用 ask_user。`
+- 价格：get_prices 看账本里最新的汇率和价格。App 会自动更新汇率；用户告诉你股票、基金价格或汇率时用 set_price 写入，不要编造价格。`
 
 // planning is the ledger a turn's planning tools read and, when it may edit,
 // the draft they change.
@@ -66,9 +65,6 @@ func (p planning) tools() []agent.AgentTool {
 		fileTool{name: "get_prices", title: "读取汇率和价格",
 			description: "列出账本里每个币种、股票或基金最新的价格和日期。",
 			parameters:  objectParameters(map[string]any{"commodity": str("只看这个代码，例如 USD；默认全部")}), run: p.getPrices},
-		fileTool{name: "check_ledger", title: "账本体检",
-			description: "按固定规则检查账本，列出疑点：断言对不上、周期账单到期没记、最近半年的疑似重复、未分类和异常金额。counts 是每类的总数，每类最多列 50 条。读的是改动前的账本。",
-			parameters:  objectParameters(nil), run: p.checkLedger},
 	}
 	if p.files == nil {
 		return tools
@@ -137,8 +133,6 @@ func (p planning) getPrices(raw json.RawMessage) (any, error) {
 	}
 	return map[string]any{"prices": prices}, nil
 }
-
-func (p planning) checkLedger(json.RawMessage) (any, error) { return p.session.Check(p.now()) }
 
 type listedRecurring struct {
 	app.RecurringRule

@@ -335,11 +335,6 @@ actor LocalLedgerRepository: LedgerRepository {
         try await readSnapshot("/api/ledger/budget", query: query).1
     }
 
-    /// `/api/ledger/check` of the current generation, read the same way.
-    func checkResponse(_ query: [String: String]) async throws -> LocalLedgerResponse {
-        try await readSnapshot("/api/ledger/check", query: query).1
-    }
-
     /// The newest transactions under `account` in a range, for a preview.
     func budgetTransactions(account: String, start: String, end: String, limit: Int) async throws -> [LedgerTransaction] {
         try await readSnapshot("/api/ledger/transactions/page", query: ["start": start, "end": end, "q": "",

@@ -222,7 +222,6 @@ private final class LedgerAgentToolsController: LedgerUIListController {
             (String(localized: "汇总与搜索流水"), "get_ledger_summary · search_transactions"),
             (String(localized: "BQL 查询"), "run_bql · validate_bql · get_bql_capabilities"),
             (String(localized: "账户"), "get_accounts"),
-            (String(localized: "账本体检"), "check_ledger"),
             (String(localized: "预算、周期记账和价格"),
              "get_budget · set_budget · get_recurring · set_recurring · delete_recurring · record_recurring · get_prices · set_price"),
             (String(localized: "向你提问（选项卡）"), "ask_user"),

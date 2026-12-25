@@ -359,16 +359,6 @@ func AppFilePath(root fs.FS, entrypoint, name string) string {
 	return placed
 }
 
-// localRecurringRules reads the rules of the committed ledger.
-func localRecurringRules(cfg Config) ([]RecurringRule, error) {
-	file, err := localRecurringFile(cfg)
-	if err != nil {
-		return nil, err
-	}
-	rules, _ := file.Rules()
-	return rules, nil
-}
-
 func localRecurringFile(cfg Config) (*RecurringFile, error) {
 	root := os.DirFS(cfg.LedgerRoot)
 	text, err := fs.ReadFile(root, AppFilePath(root, firstNonEmpty(cfg.localEntrypoint, "main.bean"), RecurringFileName))

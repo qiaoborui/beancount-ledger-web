@@ -128,10 +128,6 @@ func TestPlanningReadsWhatThePagesShow(t *testing.T) {
 	if due := rules[0].(map[string]any)["due"].([]any); len(due) != 2 || due[1] != "2026-06-30" {
 		t.Fatalf("due = %v", due)
 	}
-	check := p.must(t, "check_ledger", `{}`)
-	if findings := check["findings"].([]any); len(findings) != 1 || findings[0].(map[string]any)["kind"] != "recurring" {
-		t.Fatalf("check = %v", check)
-	}
 }
 
 func TestSetBudgetOnwardAndForOneMonth(t *testing.T) {

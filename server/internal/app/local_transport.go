@@ -72,9 +72,6 @@ func DispatchLocalRequest(input LocalRequest) (int, json.RawMessage, error) {
 	if input.Path == "/api/ledger/budget" && (input.Staging || input.ImportFile != nil) {
 		return http.StatusBadRequest, nil, errors.New("budgets require a committed generation without an import file")
 	}
-	if input.Path == "/api/ledger/check" && (input.Staging || input.ImportFile != nil) {
-		return http.StatusBadRequest, nil, errors.New("a ledger check requires a committed generation without an import file")
-	}
 	if input.Path == "/api/ledger/transactions/history-page" {
 		if _, exists := input.Query["dialect"]; exists {
 			return http.StatusBadRequest, nil, errors.New("dialect is not valid on history-page")
@@ -173,13 +170,6 @@ func DispatchLocalRequest(input LocalRequest) (int, json.RawMessage, error) {
 			return http.StatusBadRequest, nil, err
 		}
 		return localBudgetResponse(cfg, snapshot, input.Query)
-	}
-	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && input.Path == "/api/ledger/check" {
-		snapshot, err := cache.Snapshot()
-		if err != nil {
-			return http.StatusBadRequest, nil, err
-		}
-		return localCheckResponse(cfg, snapshot, input.Query)
 	}
 	if strings.EqualFold(input.Method, http.MethodPost) && input.Path == "/api/ledger/bql" {
 		if input.ImportFile != nil {

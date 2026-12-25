@@ -70,7 +70,6 @@ struct LedgerAgentToolCall: Codable, Equatable, Sendable {
         case "record_recurring": String(localized: "记周期账单")
         case "get_prices": String(localized: "查看汇率和价格")
         case "set_price": String(localized: "写入价格")
-        case "check_ledger": String(localized: "账本体检")
         default: name
         }
     }
@@ -120,7 +119,6 @@ struct LedgerAgentToolCall: Codable, Equatable, Sendable {
         case "get_budget", "set_budget": "gauge.with.dots.needle.33percent"
         case "get_recurring", "set_recurring", "delete_recurring", "record_recurring": "repeat"
         case "get_prices", "set_price": "dollarsign.arrow.circlepath"
-        case "check_ledger": "checklist"
         default: "wrench.and.screwdriver"
         }
     }

@@ -446,7 +446,7 @@ func ModelCatalogJSON() string {
 // ToolCatalogJSON lists the tools the on-device Agent can call.
 func ToolCatalogJSON() string {
 	specs := app.LocalAgentToolSpecs()
-	tools := make([]map[string]string, 0, len(specs)+11)
+	tools := make([]map[string]string, 0, len(specs)+10)
 	for _, spec := range specs {
 		tools = append(tools, map[string]string{"name": spec.Name, "title": spec.Title})
 	}
@@ -462,8 +462,7 @@ func ToolCatalogJSON() string {
 		map[string]string{"name": "delete_skill", "title": "删除技能"},
 		map[string]string{"name": "get_budget", "title": "读取预算"},
 		map[string]string{"name": "get_recurring", "title": "读取周期账单"},
-		map[string]string{"name": "get_prices", "title": "读取汇率和价格"},
-		map[string]string{"name": "check_ledger", "title": "账本体检"})
+		map[string]string{"name": "get_prices", "title": "读取汇率和价格"})
 	return encode(map[string]any{"version": 1, "tools": tools})
 }
 
@@ -644,7 +643,7 @@ func runTurnIn(ctx context.Context, cancel context.CancelFunc, network *turnHTTP
 			}
 			systemPrompt += artifactPrompt
 		}
-		// So did the budget, recurring, price and check tools.
+		// So did the budget, recurring and price tools.
 		for _, tool := range (planning{session: session, files: files, now: time.Now}).tools() {
 			tools = append(tools, tool)
 			allowed[tool.Name()] = true
