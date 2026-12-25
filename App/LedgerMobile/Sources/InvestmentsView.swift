@@ -47,6 +47,8 @@ struct InvestmentsReport: View {
     @AppStorage("ledger.investments.grouping") private var grouping = LedgerPortfolioGrouping.asset
     @State private var selection: Double?
     @State private var showsClosed = false
+    /// The holding whose price is being typed in.
+    @State private var pricing: LedgerPortfolioAsset?
 
     private var visible: Bool { session.amountsVisible }
     /// An iPad or a Mac column wide enough for the holdings as a table. At
@@ -243,36 +245,67 @@ struct InvestmentsReport: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// Holdings the total leaves out, and what the ledger is missing for them.
+    /// Holdings the total leaves out, what the ledger is missing for them and
+    /// where to add it. Rates update themselves there; prices are typed in.
     private var unvalued: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("未计入合计").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.secondary)
                 .padding(.bottom, LedgerSpace.tight)
                 .accessibilityAddTraits(.isHeader)
             ForEach(data.unvalued) { asset in
-                NavigationLink { InvestmentDetailView(asset: asset, portfolio: data) } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: LedgerSpace.medium) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(asset.title).balancedFont(size: LedgerType.body).lineLimit(1)
-                            Text(missing(asset)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 8)
-                        if let price = asset.price {
-                            Text(InvestmentFigure.money(asset.figures.nativeValue, currency: price.currency, page: data.currency, visible: visible))
-                                .balancedFont(size: LedgerType.body).monospacedDigit()
-                        }
+                HStack(spacing: LedgerSpace.medium) {
+                    NavigationLink { InvestmentDetailView(asset: asset, portfolio: data) } label: { unvaluedLabel(asset) }
+                        .buttonStyle(.plain)
+                    if asset.missing == .price, session.canEditPrices {
+                        Button { pricing = asset } label: { action(String(localized: "录入价格")) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("investments-add-price-\(asset.commodity)")
                     }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                }
+            }
+            if session.canEditPrices, data.unvalued.contains(where: { $0.missing == .rate }) {
+                NavigationLink { LedgerPricesView().toolbar(.visible, for: .navigationBar) } label: {
+                    action(String(localized: "补汇率"))
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("investments-add-rate")
             }
         }
         .padding(LedgerSpace.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
         .accessibilityIdentifier("investments-unvalued")
+        .sheet(item: $pricing) { asset in
+            LedgerPriceEntrySheet(commodity: asset.commodity, currency: asset.lots.first?.costCurrency ?? data.currency)
+                .ledgerPrivacyProtectedSheet()
+        }
+    }
+
+    private func unvaluedLabel(_ asset: LedgerPortfolioAsset) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: LedgerSpace.medium) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(asset.title).balancedFont(size: LedgerType.body).lineLimit(1)
+                Text(missing(asset)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            if let price = asset.price {
+                Text(InvestmentFigure.money(asset.figures.nativeValue, currency: price.currency, page: data.currency, visible: visible))
+                    .balancedFont(size: LedgerType.body).monospacedDigit()
+            }
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
+    private func action(_ title: String) -> some View {
+        Text(title).balancedFont(size: LedgerType.note, weight: .medium)
+            .foregroundStyle(BalancedPalette.ink)
+            .padding(.horizontal, LedgerSpace.medium)
+            .frame(minHeight: 32)
+            .background(LedgerCardPalette.well, in: Capsule(style: .continuous))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
     }
 
     private func missing(_ asset: LedgerPortfolioAsset) -> String {
