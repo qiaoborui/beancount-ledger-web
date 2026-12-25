@@ -4,7 +4,8 @@ import Foundation
 extension LedgerSession {
     var canEditBudgets: Bool { isLocal && phase == .ready && !isReadOnlyLedger }
 
-    private var localLedgerID: UUID? {
+    /// The open ledger when it is one on this device.
+    var localLedgerID: UUID? {
         guard case let .local(id) = location else { return nil }
         return id
     }

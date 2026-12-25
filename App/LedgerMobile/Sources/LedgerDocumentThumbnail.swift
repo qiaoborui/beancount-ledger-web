@@ -167,14 +167,6 @@ struct LedgerDocumentThumbnail: View {
     }
 }
 
-extension LedgerSession {
-    /// The open ledger when it is one on this device.
-    var localLedgerID: UUID? {
-        if case let .local(id) = location { return id }
-        return nil
-    }
-}
-
 /// A drawing of a page, a photo or a sheet, scaled to its frame.
 struct LedgerDocumentPlaceholder: View {
     let kind: LedgerDocumentKind
