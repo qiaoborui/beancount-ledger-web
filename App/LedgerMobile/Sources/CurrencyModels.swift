@@ -3,7 +3,7 @@ import Foundation
 struct LedgerPrice: Codable, Equatable, Sendable {
     let date: String
     let currency: String
-    /// Whole quote-currency cents, which the server's own valuation still uses.
+    /// Whole quote-currency cents. Valuation uses `amountValue` when it is known.
     let amount: Int
     let quoteCurrency: String
     /// Exact decimal from the price directive. `amount` rounds a sub-cent rate
@@ -112,29 +112,29 @@ enum CurrencyAnalysis {
 }
 
 /// Port of the server's `PriceIndex.Valuation` (server/internal/app/ledger.go):
-/// the latest price per pair in whole cents, direct, then inverse, then a walk
-/// through the other pairs, with Go's truncating integer arithmetic. Client-side
-/// totals valued here add up to the server's converted summary instead of
-/// mixing currencies. Deliberately keeps the cent `amount`, not `rate`, so the
-/// two agree to the minor unit.
+/// the latest exact price per pair, direct, then inverse, then a walk through
+/// the other pairs, with the truncating integer arithmetic of Go's `priceRate`
+/// (server/internal/app/price_rate.go). Client-side totals valued here add up
+/// to the server's converted summary instead of mixing currencies. Keep the two
+/// in step, so they agree to the minor unit.
 struct LedgerPriceValuation: Sendable {
     private struct Pair: Hashable, Sendable {
         let base: String
         let quote: String
     }
 
-    private let latest: [Pair: Int]
+    private let latest: [Pair: LedgerPriceRate]
     private let pairs: [Pair]
 
     init(prices: [LedgerPrice]) {
-        var latest: [Pair: (date: String, amount: Int)] = [:]
+        var latest: [Pair: LedgerPrice] = [:]
         for price in prices {
             let pair = Pair(base: Self.normalized(price.currency), quote: Self.normalized(price.quoteCurrency))
             // Go keeps the last row of a date-sorted series; equal dates keep the later row.
             if let existing = latest[pair], existing.date > price.date { continue }
-            latest[pair] = (price.date, price.amount)
+            latest[pair] = price
         }
-        self.latest = latest.mapValues { $0.amount }
+        self.latest = latest.mapValues { LedgerPriceRate($0) }
         // Go sorts "base\0quote" keys bytewise, which orders by base, then quote.
         pairs = latest.keys.sorted { lhs, rhs in
             lhs.base == rhs.base
@@ -150,39 +150,83 @@ struct LedgerPriceValuation: Sendable {
 
     private func value(_ amount: Int, _ currency: String, _ target: String, seen: Set<String>) -> Int? {
         if currency == target { return amount }
-        if let price = latest[Pair(base: currency, quote: target)] {
-            return Self.scale(amount, by: price, over: 100)
+        if let rate = latest[Pair(base: currency, quote: target)] {
+            return rate.convert(amount)
         }
-        if let price = latest[Pair(base: target, quote: currency)], price != 0 {
-            return Self.scale(amount, by: 100, over: price)
+        if let rate = latest[Pair(base: target, quote: currency)], rate.units != 0 {
+            return rate.invert(amount)
         }
         guard !seen.contains(currency) else { return nil }
         var seen = seen
         seen.insert(currency)
         for pair in pairs {
-            guard let price = latest[pair] else { continue }
-            if pair.base == currency,
-               let converted = value(Self.scale(amount, by: price, over: 100), pair.quote, target, seen: seen) {
+            guard let rate = latest[pair] else { continue }
+            if pair.base == currency, let through = rate.convert(amount),
+               let converted = value(through, pair.quote, target, seen: seen) {
                 return converted
             }
-            if pair.quote == currency, price != 0,
-               let converted = value(Self.scale(amount, by: 100, over: price), pair.base, target, seen: seen) {
+            if pair.quote == currency, let through = rate.invert(amount),
+               let converted = value(through, pair.base, target, seen: seen) {
                 return converted
             }
         }
         return nil
     }
 
-    /// Go's `amount * a / b`: wrapping multiply, truncating divide, never a trap.
-    private static func scale(_ amount: Int, by multiplier: Int, over divisor: Int) -> Int {
-        let product = amount &* multiplier
-        let quotient = product.dividedReportingOverflow(by: divisor)
-        return quotient.overflow ? product : quotient.partialValue
-    }
-
     /// Mirrors Go `normalizeValuationCurrency`: trimmed, uppercased, CNY when empty.
     private static func normalized(_ currency: String?) -> String {
         let value = (currency ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         return value.isEmpty ? "CNY" : value
+    }
+}
+
+/// Port of Go's `priceRate`: a price as the exact fraction units/scale of the
+/// quote currency for one unit of the base.
+struct LedgerPriceRate: Equatable, Sendable {
+    let units: Int
+    let scale: Int
+
+    init(units: Int, scale: Int) {
+        self.units = units
+        self.scale = scale
+    }
+
+    /// The directive's decimal, or the whole-cent amount when it is unknown.
+    init(_ price: LedgerPrice) {
+        self = price.amountValue.flatMap(Self.init(decimal:)) ?? Self(units: price.amount, scale: 100)
+    }
+
+    /// Nil unless `text` is a plain decimal whose digits fit in 18 places;
+    /// fraction digits past that are cut.
+    init?(decimal text: String) {
+        let negative = text.hasPrefix("-")
+        let digits = text.hasPrefix("-") || text.hasPrefix("+") ? text.dropFirst() : text[...]
+        let parts = digits.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+        let whole = parts[0].drop { $0 == "0" }
+        var fraction = parts.count > 1 ? parts[1] : ""
+        guard !(parts[0].isEmpty && fraction.isEmpty), whole.count <= 18,
+              (whole + fraction).utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        fraction = fraction.prefix(18 - whole.count)
+        while fraction.last == "0" { fraction.removeLast() }
+        guard let value = Int("0" + whole + fraction) else { return nil }
+        units = negative ? -value : value
+        scale = fraction.reduce(1) { scale, _ in scale * 10 }
+    }
+
+    /// `amount` of the base in the quote currency; nil when it does not fit.
+    func convert(_ amount: Int) -> Int? { Self.scaled(amount, by: units, over: scale) }
+
+    /// `amount` of the quote in the base currency; nil for a zero rate.
+    func invert(_ amount: Int) -> Int? { Self.scaled(amount, by: scale, over: units) }
+
+    /// amount * multiplier / divisor through 128 bits, truncated toward zero.
+    private static func scaled(_ amount: Int, by multiplier: Int, over divisor: Int) -> Int? {
+        guard divisor != 0 else { return nil }
+        let product = amount.magnitude.multipliedFullWidth(by: multiplier.magnitude)
+        guard product.high < divisor.magnitude else { return nil }
+        let quotient = divisor.magnitude.dividingFullWidth(product).quotient
+        guard quotient <= UInt(Int.max) else { return nil }
+        let negative = ((amount < 0) != (multiplier < 0)) != (divisor < 0)
+        return negative ? -Int(quotient) : Int(quotient)
     }
 }

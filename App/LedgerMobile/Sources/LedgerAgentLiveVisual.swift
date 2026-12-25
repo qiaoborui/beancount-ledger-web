@@ -23,6 +23,10 @@ import Foundation
 ///   first row) and `compare` (the same for the period before, giving the
 ///   delta). `negate` flips the sign.
 ///
+/// The result says what its numbers are, so units follow it rather than what
+/// the model wrote: a count drops the page's 元, `value` columns are in the
+/// app's valuation currency, and rows split by `currency` take their own.
+///
 /// A query that fails becomes a callout saying so; the rest of the page draws.
 enum LedgerAgentLiveVisual {
     /// The app's time range, as the queries see it.
@@ -133,8 +137,8 @@ enum LedgerAgentLiveVisual {
     static func resolve(json: String, period: Period,
                         run: @escaping @MainActor (String) async throws -> BQLResult) async -> String {
         guard var object = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return json }
-        var runner = Runner(period: period, run: run)
         object = expandingText(object, period: period) as? [String: Any] ?? object
+        var runner = Runner(period: period, unit: object["unit"] as? String, run: run)
         object["blocks"] = await runner.resolve(blocks(of: object))
         guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]),
               let text = String(data: data, encoding: .utf8) else { return json }
@@ -160,11 +164,14 @@ enum LedgerAgentLiveVisual {
     @MainActor
     private struct Runner {
         let period: Period
+        /// The page's unit, which blocks without their own inherit.
+        let unit: String?
         let run: @MainActor (String) async throws -> BQLResult
         var count = 0
 
-        init(period: Period, run: @escaping @MainActor (String) async throws -> BQLResult) {
+        init(period: Period, unit: String?, run: @escaping @MainActor (String) async throws -> BQLResult) {
             self.period = period
+            self.unit = unit
             self.run = run
         }
 
@@ -177,7 +184,7 @@ enum LedgerAgentLiveVisual {
             guard LedgerAgentArtifactHTML.allows(query: expanded) else {
                 throw LiveError(String(localized: "只能用 SELECT、BALANCES 或 JOURNAL 查询"))
             }
-            return Table(try await run(expanded))
+            return Table(try await run(expanded), query: expanded, pageUnit: unit)
         }
 
         mutating func resolve(_ blocks: [[String: Any]]) async -> [[String: Any]] {
@@ -223,7 +230,11 @@ enum LedgerAgentLiveVisual {
             for var item in block["items"] as? [[String: Any]] ?? [] {
                 let sign: Double = (item["negate"] as? Bool) == true ? -1 : 1
                 if let query = LedgerAgentLiveVisual.query(item) {
-                    let value = (try await table(query).firstNumber ?? 0) * sign
+                    let result = try await table(query)
+                    let value = (result.firstNumber ?? 0) * sign
+                    if let column = result.firstNumericColumn {
+                        item["unit"] = result.unit(of: column, own: item["unit"] as? String)
+                    }
                     item["value"] = value
                     if let compare = item["compare"] as? String, !compare.isEmpty,
                        let base = try await table(compare).firstNumber.map({ $0 * sign }), base != 0 {
@@ -251,11 +262,21 @@ enum LedgerAgentLiveVisual {
         var columns: [String]
         var numeric: [Bool]
         var rows: [[BQLCell]]
+        private let money: [Bool]
+        /// The currency the money columns are in, when the query tells.
+        private let currency: String?
+        private let pageUnit: String?
+        /// Whether money is converted to one currency rather than as booked.
+        let isValued: Bool
 
-        init(_ result: BQLResult) {
+        init(_ result: BQLResult, query: String = "", pageUnit: String? = nil) {
+            self.pageUnit = pageUnit
+            isValued = Self.selects("value", in: query)
+            currency = Self.currency(query: query, valuation: result.valuationCurrency)
             columns = result.columns.map(\.name)
             numeric = result.columns.map(\.isNumeric)
             let money = result.columns.map { $0.type == "money" }
+            self.money = money
             rows = result.rows.map { row in
                 row.enumerated().map { index, cell in
                     if index < money.count, money[index], case let .number(cents) = cell { return .number(cents / 100) }
@@ -263,6 +284,45 @@ enum LedgerAgentLiveVisual {
                 }
             }
         }
+
+        /// `value` is converted to the valuation currency; `amount` is in the
+        /// posting's own, known when the query keeps to one.
+        private static func currency(query: String, valuation: String) -> String? {
+            switch (selects("value", in: query), selects("amount", in: query)) {
+            case (true, false): return valuation.isEmpty ? nil : valuation
+            case (false, true):
+                let filters = query.matches(of: /(?i)\bcurrency\s*=\s*['"]([A-Z][A-Z0-9._-]*)['"]/)
+                return filters.count == 1 ? String(filters[0].output.1).uppercased() : nil
+            default: return nil
+            }
+        }
+
+        /// Whether a query's select list reads a field.
+        private static func selects(_ field: String, in query: String) -> Bool {
+            let options: String.CompareOptions = [.regularExpression, .caseInsensitive]
+            let end = query.range(of: #"\bfrom\b"#, options: options)?.lowerBound ?? query.endIndex
+            // An alias, as in sum(amount) AS value, is a name and not a field.
+            let list = String(query[..<end]).replacingOccurrences(of: #"\bas\s+\w+"#, with: "", options: options)
+            return list.range(of: #"\b"# + field + #"\b"#, options: options) != nil
+        }
+
+        /// The unit to write on a block or series drawn from a column, or nil
+        /// to leave it to what the page says. `own` is what the model wrote.
+        func unit(of column: Int, own: String?) -> String? {
+            let written = own ?? pageUnit
+            let code = written.flatMap(LedgerAgentVisual.currencyCode(unit:))
+            guard money.indices.contains(column), money[column] else { return code == nil ? own : "" }
+            // A unit that is not a currency, such as 元/天, is the model's to say.
+            guard let currency, written == nil || (code != nil && code != currency) else { return own }
+            return LedgerAgentVisual.unit(currency: currency)
+        }
+
+        /// Whether a column holds each row's currency.
+        func isCurrency(_ column: Int) -> Bool {
+            columns.indices.contains(column) && columns[column].caseInsensitiveCompare("currency") == .orderedSame
+        }
+
+        func isMoney(_ column: Int) -> Bool { money.indices.contains(column) && money[column] }
 
         func index(of name: Any?, numeric wanted: Bool) throws -> Int {
             if let name = name as? String {
@@ -285,6 +345,8 @@ enum LedgerAgentLiveVisual {
         func text(_ row: [BQLCell], _ index: Int) -> String {
             row.indices.contains(index) ? row[index].plainText : ""
         }
+
+        var firstNumericColumn: Int? { numeric.firstIndex(of: true) }
 
         var firstNumber: Double? {
             guard let row = rows.first else { return nil }
@@ -359,8 +421,14 @@ enum LedgerAgentLiveVisual {
             }
             let ranked = order.sorted { abs(groups[$0]!.values.reduce(0, +)) > abs(groups[$1]!.values.reduce(0, +)) }
             for name in ranked.prefix(maximumSeries) {
-                series.append(["name": name, "values": positive(labels.map { groups[name]?[$0] ?? 0 })])
+                var entry: [String: Any] = ["name": name, "values": positive(labels.map { groups[name]?[$0] ?? 0 })]
+                // Amounts split by currency are each in their own.
+                if table.isCurrency(split), table.isMoney(y), !table.isValued {
+                    entry["unit"] = LedgerAgentVisual.unit(currency: name)
+                }
+                series.append(entry)
             }
+            block["unit"] = table.unit(of: y, own: block["unit"] as? String)
         } else {
             var specs: [[String: Any]]
             switch block["y"] {
@@ -375,6 +443,7 @@ enum LedgerAgentLiveVisual {
                 for row in table.rows { sums[table.text(row, x), default: 0] += table.number(row, index) ?? 0 }
                 spec["values"] = positive(labels.map { sums[$0] ?? 0 })
                 if spec["name"] == nil { spec["name"] = table.columns[index] }
+                spec["unit"] = table.unit(of: index, own: spec["unit"] as? String ?? block["unit"] as? String)
                 spec.removeValue(forKey: "column")
                 series.append(spec)
             }
@@ -397,6 +466,7 @@ enum LedgerAgentLiveVisual {
             if let link = link(raw) { item["link"] = link }
             return item
         }
+        block["unit"] = table.unit(of: valueIndex, own: block["unit"] as? String)
         for key in ["label", "value"] { block.removeValue(forKey: key) }
         return block
     }
@@ -412,6 +482,7 @@ enum LedgerAgentLiveVisual {
         block["days"] = zip(table.rows, values).map { row, value in
             ["date": String(table.text(row, dateIndex).prefix(10)), "value": value] as [String: Any]
         }
+        block["unit"] = table.unit(of: valueIndex, own: block["unit"] as? String)
         for key in ["date", "value"] { block.removeValue(forKey: key) }
         return block
     }
@@ -423,7 +494,7 @@ enum LedgerAgentLiveVisual {
         block["rows"] = table.rows.map { row in
             row.indices.map { index -> String in
                 if table.numeric.indices.contains(index), table.numeric[index], let number = table.number(row, index) {
-                    return String(format: "%.2f", number)
+                    return table.isMoney(index) ? String(format: "%.2f", number) : LedgerAgentVisual.plain(number)
                 }
                 return label(table.text(row, index))
             }

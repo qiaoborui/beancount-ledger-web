@@ -121,6 +121,7 @@ struct LedgerMobileApp: App {
                             LedgerLocalReminders.shared.reschedule()
                             #endif
                             await session.runAutomaticLedgerBackupIfDue()
+                            await session.updateExchangeRatesIfDue()
                         }
                         #if os(iOS)
                         if phase == .background {
@@ -132,7 +133,10 @@ struct LedgerMobileApp: App {
                 .onChange(of: session.phase) { _, phase in
                     // Unlocking finishes after the scene became active.
                     if phase == .ready, scenePhase == .active {
-                        Task { await session.runAutomaticLedgerBackupIfDue() }
+                        Task {
+                            await session.runAutomaticLedgerBackupIfDue()
+                            await session.updateExchangeRatesIfDue()
+                        }
                     }
                     #if os(iOS)
                     // 智能跳过 can only read the ledger once it is unlocked.
