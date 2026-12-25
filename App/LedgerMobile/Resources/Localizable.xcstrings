@@ -2959,6 +2959,16 @@
         }
       }
     },
+    "%@ 里有手写的内容，App 不会改动它。请把这些内容移到别的文件。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contains lines written by hand, so the app won't change it. Move them to another file."
+          }
+        }
+      }
+    },
     "%@ 重置" : {
       "localizations" : {
         "en" : {
@@ -39013,12 +39023,72 @@
         }
       }
     },
+    "代码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbol"
+          }
+        }
+      }
+    },
+    "代码要和账本里的一致。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the symbol exactly as it is in the ledger."
+          }
+        }
+      }
+    },
     "如：Demo Bank、房东押金" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "e.g. Demo Bank, rent deposit"
+          }
+        }
+      }
+    },
+    "已写入 %lld 条" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld written"
+          }
+        }
+      }
+    },
+    "已是最新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to date"
+          }
+        }
+      }
+    },
+    "录入价格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add price"
+          }
+        }
+      }
+    },
+    "打开 App 时从 Frankfurter 取各国央行的参考汇率，写进账本。只发送货币代码，不发送金额和账户。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you open the app, it gets central banks' reference rates from Frankfurter and writes them to the ledger. Only currency codes are sent, never amounts or accounts."
           }
         }
       }
@@ -39043,6 +39113,96 @@
         }
       }
     },
+    "每天更新汇率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update exchange rates daily"
+          }
+        }
+      }
+    },
+    "汇率与价格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rates & Prices"
+          }
+        }
+      }
+    },
+    "没有取到 %@ 的汇率，请稍后再试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't get rates for %@. Try again later."
+          }
+        }
+      }
+    },
+    "立即更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update now"
+          }
+        }
+      }
+    },
+    "股票、基金等价格需要自己录入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter prices of stocks, funds and other holdings yourself."
+          }
+        }
+      }
+    },
+    "股票和基金" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stocks and funds"
+          }
+        }
+      }
+    },
+    "要更新的货币" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Currencies to update"
+          }
+        }
+      }
+    },
+    "计价货币" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priced in"
+          }
+        }
+      }
+    },
+    "请检查代码、价格和日期。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the symbol, price and date."
+          }
+        }
+      }
+    },
     "账户代码" : {
       "localizations" : {
         "en" : {
@@ -39059,6 +39219,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Note"
+          }
+        }
+      }
+    },
+    "账本里还没有外币。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ledger has no foreign currencies yet."
+          }
+        }
+      }
+    },
+    "还没有汇率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No rate yet"
           }
         }
       }
