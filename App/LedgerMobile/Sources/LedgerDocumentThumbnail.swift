@@ -3,50 +3,92 @@ import SwiftUI
 
 /// A page's place for a document file: the ledger's own, or one just picked.
 enum LedgerDocumentFileSource: Hashable, Sendable {
-    /// A path from the ledger root, and its size so a replaced file is drawn again.
-    case ledger(path: String, bytes: Int?)
+    case ledger(LedgerDocumentFileVersion)
     case picked(URL)
     /// The directive's file is gone.
     case missing(path: String)
 
     init(_ document: LedgerDocument) {
-        self = document.exists ? .ledger(path: document.path, bytes: document.bytes) : .missing(path: document.path)
+        self = document.exists ? .ledger(document.file) : .missing(path: document.path)
     }
 
     var kind: LedgerDocumentKind {
         switch self {
-        case let .ledger(path, _), let .missing(path): LedgerDocumentKind(path: path)
+        case let .ledger(file): LedgerDocumentKind(path: file.path)
+        case let .missing(path): LedgerDocumentKind(path: path)
         case let .picked(url): LedgerDocumentKind(path: url.path)
         }
     }
 
     @MainActor func url(in session: LedgerSession) async throws -> URL {
         switch self {
-        case let .ledger(path, _), let .missing(path): try await session.documentFile(path: path)
+        case let .ledger(file): try await session.documentFile(path: file.path)
+        case let .missing(path): try await session.documentFile(path: path)
         case let .picked(url): url
         }
     }
 }
 
-/// Quick Look thumbnails drawn from the actual files, kept for the run.
+/// Quick Look thumbnails drawn from the actual files: in memory for the run,
+/// and on disk for a ledger's own files. iOS may empty the memory one whenever
+/// the app leaves the screen.
 @MainActor
 private enum LedgerDocumentThumbnails {
+    struct Key: Hashable {
+        let source: LedgerDocumentFileSource
+        /// Two ledgers may hold the same path.
+        let ledgerID: UUID?
+        let size: CGSize
+        let scale: CGFloat
+
+        /// Nil for a file that is not a ledger's own.
+        var stored: LedgerDocumentThumbnailKey? {
+            guard case let .ledger(file) = source, let ledgerID else { return nil }
+            return .init(ledgerID: ledgerID, file: file, width: Int(size.width * scale), height: Int(size.height * scale))
+        }
+    }
+
     private static let cache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         cache.countLimit = 200
         return cache
     }()
 
-    static func key(_ source: LedgerDocumentFileSource, ledger: String, size: CGSize) -> NSString {
-        "\(ledger)|\(source)|\(Int(size.width))x\(Int(size.height))" as NSString
+    private static func name(_ key: Key) -> NSString {
+        let file = switch key.source {
+        // A date on its own prints whole seconds only.
+        case let .ledger(file): "\(file.path)|\(file.bytes ?? -1)|\(file.modified?.timeIntervalSinceReferenceDate ?? 0)"
+        case let .picked(url): url.absoluteString
+        case let .missing(path): path
+        }
+        return "\(key.ledgerID?.uuidString ?? "")|\(file)|\(key.size)|\(key.scale)" as NSString
     }
 
-    static func cached(_ key: NSString) -> UIImage? { cache.object(forKey: key) }
+    static func cached(_ key: Key) -> UIImage? { cache.object(forKey: name(key)) }
 
-    static func image(for url: URL, key: NSString, size: CGSize, scale: CGFloat) async -> UIImage? {
-        guard let image = await generate(url, size: size, scale: scale) else { return nil }
-        cache.setObject(image, forKey: key)
+    static func image(_ key: Key, in session: LedgerSession) async -> UIImage? {
+        if let image = cached(key) { return image }
+        let image: UIImage
+        if let stored = key.stored, let data = await LedgerDocumentThumbnailStore.shared.data(for: stored),
+           let read = UIImage(data: data, scale: key.scale) {
+            image = await read.byPreparingForDisplay() ?? read
+        } else {
+            guard !Task.isCancelled, let url = try? await key.source.url(in: session) else { return nil }
+            // A ledger's file comes as a copy in a folder of its own.
+            defer { if case .ledger = key.source { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) } }
+            guard !Task.isCancelled, let drawn = await generate(url, size: key.size, scale: key.scale) else { return nil }
+            image = drawn
+            if let stored = key.stored { save(drawn, for: stored) }
+        }
+        cache.setObject(image, forKey: name(key))
         return image
+    }
+
+    private static func save(_ image: UIImage, for key: LedgerDocumentThumbnailKey) {
+        Task.detached(priority: .utility) {
+            guard let data = image.pngData() else { return }
+            await LedgerDocumentThumbnailStore.shared.save(data, for: key)
+        }
     }
 
     private nonisolated static func generate(_ url: URL, size: CGSize, scale: CGFloat) async -> UIImage? {
@@ -75,10 +117,13 @@ struct LedgerDocumentThumbnail: View {
 
     /// Thumbnails are made a little larger than drawn, so a filled frame stays sharp.
     private var requested: CGSize { CGSize(width: (width ?? height) * 1.5, height: height * 1.5) }
+    private var key: LedgerDocumentThumbnails.Key {
+        .init(source: source, ledgerID: session.localLedgerID, size: requested, scale: displayScale)
+    }
     private var revealed: Bool { session.amountsVisible && !session.privacyShielded }
 
     private struct LoadKey: Equatable {
-        let source: LedgerDocumentFileSource
+        let key: LedgerDocumentThumbnails.Key
         let revealed: Bool
     }
 
@@ -88,7 +133,7 @@ struct LedgerDocumentThumbnail: View {
             if case .missing = source {
                 BalancedPalette.page
                 Image(systemName: "exclamationmark.circle").font(.system(size: 15)).foregroundStyle(BalancedPalette.expense)
-            } else if revealed, let image {
+            } else if revealed, let image = LedgerDocumentThumbnails.cached(key) ?? image {
                 BalancedPalette.card
                 Color.clear.overlay(alignment: .top) { Image(uiImage: image).resizable().scaledToFill() }
             } else {
@@ -106,27 +151,27 @@ struct LedgerDocumentThumbnail: View {
             }
         }
         .accessibilityHidden(true)
-        .task(id: LoadKey(source: source, revealed: revealed)) { await load() }
+        .task(id: LoadKey(key: key, revealed: revealed)) { await load() }
     }
 
     private func load() async {
         guard revealed else { image = nil; return }
         if case .missing = source { return }
-        let key = LedgerDocumentThumbnails.key(source, ledger: session.localLedgerKey, size: requested)
+        let key = self.key
+        // The page draws one that is in memory at once, without the placeholder.
         if let cached = LedgerDocumentThumbnails.cached(key) { image = cached; return }
         image = nil
-        guard let url = try? await source.url(in: session), !Task.isCancelled else { return }
-        let loaded = await LedgerDocumentThumbnails.image(for: url, key: key, size: requested, scale: displayScale)
+        let loaded = await LedgerDocumentThumbnails.image(key, in: session)
         guard !Task.isCancelled else { return }
         image = loaded
     }
 }
 
-private extension LedgerSession {
-    /// Two ledgers may hold the same path.
-    var localLedgerKey: String {
-        if case let .local(id) = location { return id.uuidString }
-        return ""
+extension LedgerSession {
+    /// The open ledger when it is one on this device.
+    var localLedgerID: UUID? {
+        if case let .local(id) = location { return id }
+        return nil
     }
 }
 

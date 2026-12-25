@@ -30,20 +30,25 @@ struct LedgerDocument: Codable, Equatable, Identifiable, Sendable {
     let sourceLine: Int?
     let exists: Bool
     let bytes: Int?
+    /// When the file was last written.
+    var modified: Date?
     let transactions: [LedgerDocumentTransaction]
 
     var id: String { "\(sourceFile ?? ""):\(sourceLine ?? 0):\(path)" }
+    var file: LedgerDocumentFileVersion { .init(path: path, bytes: bytes, modified: modified) }
 }
 
 /// A file in the documents folder that the ledger has no record of.
 struct LedgerUnregisteredDocument: Codable, Equatable, Identifiable, Sendable {
     let path: String
     let bytes: Int
+    var modified: Date?
     /// From the `YYYY-MM-DD.` prefix of the name and the folder, when they say.
     let suggestedDate: String?
     let suggestedAccount: String?
 
     var id: String { path }
+    var file: LedgerDocumentFileVersion { .init(path: path, bytes: bytes, modified: modified) }
 }
 
 struct LedgerDocumentsSnapshot: Equatable, Sendable {
@@ -52,6 +57,8 @@ struct LedgerDocumentsSnapshot: Equatable, Sendable {
     var documents: [LedgerDocument]
     var unregistered: [LedgerUnregisteredDocument]
 
+    /// Every attachment file that is there, recorded or not.
+    var files: [LedgerDocumentFileVersion] { documents.filter(\.exists).map(\.file) + unregistered.map(\.file) }
     var missing: [LedgerDocument] { documents.filter { !$0.exists } }
     var attentionCount: Int { missing.count + unregistered.count }
 

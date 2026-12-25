@@ -153,6 +153,8 @@ final class LedgerDocumentsTests: XCTestCase {
         XCTAssertEqual(snapshot.documents.count, 1)
         XCTAssertTrue(document.exists)
         XCTAssertEqual(document.bytes, Self.pdf.count)
+        XCTAssertNotNil(document.modified)
+        XCTAssertEqual(snapshot.files, [document.file])
         XCTAssertEqual(snapshot.documents(for: source), [document])
         XCTAssertEqual(snapshot.documents(tag: "moving"), [document])
         XCTAssertEqual(snapshot.attentionCount, 0)
@@ -189,7 +191,10 @@ final class LedgerDocumentsTests: XCTestCase {
             path: Self.pdf, "documents/.hidden": Self.pdf, "documents/note.bean": Data(), "documents/misc/scan.jpg": Self.pdf])
         let before = try await repository.documents()
         XCTAssertEqual(before.documents.map(\.path), [bill])
-        XCTAssertEqual(before.unregistered, [
+        XCTAssertTrue(before.unregistered.allSatisfy { $0.modified != nil })
+        var undated = before.unregistered
+        for index in undated.indices { undated[index].modified = nil }
+        XCTAssertEqual(undated, [
             .init(path: path, bytes: Self.pdf.count, suggestedDate: "2026-09-02", suggestedAccount: "Assets:Cash"),
             .init(path: "documents/misc/scan.jpg", bytes: Self.pdf.count, suggestedDate: nil, suggestedAccount: nil),
         ])
