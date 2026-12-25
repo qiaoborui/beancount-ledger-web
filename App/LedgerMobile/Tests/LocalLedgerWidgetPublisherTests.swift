@@ -42,7 +42,7 @@ final class LocalLedgerWidgetPublisherTests: XCTestCase {
                     "dailyExpenseSeries": [], "generatedAt": "2026-08-31T05:30:00Z"
                 ])
             case "/api/ledger/budget":
-                return Data(#"{"month":"2026-08","currency":"CNY","months":["2026-08"],"firstMonth":"2026-01","budgets":[{"account":"Expenses:Food","amount":2000,"valued":true,"number":"20.00","nativeCurrency":"CNY","spending":[1250]}],"unbudgeted":[],"accounts":[],"projected":null,"sources":[],"ignored":0}"#.utf8)
+                return Data(#"{"date":"2026-08-10","currency":"CNY","months":["2026-08"],"firstMonth":"2026-01","budgets":[{"key":"Expenses:Food","plan":false,"name":"","accounts":["Expenses:Food"],"tags":[],"paidFrom":[],"period":"monthly","start":"2026-08-01","end":"2026-08-31","state":"current","number":"20.00","currency":"CNY","amount":2000,"carryLeft":false,"carryOver":false,"alert":true,"limit":2000,"carried":0,"adjustments":[],"used":1250,"count":1,"unpriced":0,"periods":[{"start":"2026-08-01","end":"2026-08-31","limit":2000,"used":1250}],"parts":[]}],"unbudgeted":[],"accounts":[],"sources":[],"ignored":0}"#.utf8)
             default: throw LocalLedgerError.operationFailed("unexpected fixture request")
             }
         }
@@ -108,9 +108,8 @@ final class LocalLedgerWidgetPublisherTests: XCTestCase {
         XCTAssertEqual(snapshot.insights?.year.start, "2026-01-01")
         XCTAssertEqual(snapshot.insights?.history.end, "2026-09-01")
         let requests = await fixture.engine.requests.filter { $0.path != "/api/ledger/version" }
-        XCTAssertEqual(snapshot.budget?.month, "2026-08")
-        XCTAssertEqual(snapshot.budget?.remaining, 750)
-        XCTAssertEqual(snapshot.budget?.categories.map(\.account), ["Expenses:Food"])
+        XCTAssertEqual(snapshot.budget?.items.map(\.key), ["Expenses:Food"])
+        XCTAssertEqual(snapshot.budget?.items.first?.remaining, 750)
         XCTAssertEqual(requests.count, 7)
         XCTAssertEqual(requests.first?.path, "/api/ledger/bootstrap/page")
         XCTAssertEqual(requests.first?.query["limit"], "1")

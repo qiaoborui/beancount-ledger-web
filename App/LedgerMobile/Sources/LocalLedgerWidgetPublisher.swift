@@ -48,7 +48,7 @@ enum LocalLedgerWidgetPublisher {
         let imports = try await repository.importDocuments()
         try Task.checkCancellation()
         // Budgets that cannot be read leave their own widget without data, not the others.
-        let budget = try? await repository.budgetOverview(month: LedgerBudgetMonth.of(today), today: today,
+        let budget = try? await repository.budgetOverview(day: today, today: today,
             currency: valuationCurrency)
         try Task.checkCancellation()
         // Every repository read pins an immutable generation. Unique revision IDs
