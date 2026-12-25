@@ -551,6 +551,21 @@ private struct MainTabView: View {
         )
     }
 
+    private var budgetBinding: Binding<LedgerBudgetRequest?> {
+        Binding(
+            get: {
+                session.agentSheetOnScreen || session.recurringPresented || session.quickEntry != nil ? nil : session.budgetRequest
+            },
+            set: {
+                if $0 == nil {
+                    session.budgetRequest = nil
+                    // A route waiting for this sheet can present now.
+                    Task { await session.applyPendingExternalRoute() }
+                }
+            }
+        )
+    }
+
     private var recurringBinding: Binding<Bool> {
         Binding(
             get: { session.recurringPresented && !session.agentSheetOnScreen && session.quickEntry == nil },
@@ -622,6 +637,14 @@ private struct MainTabView: View {
             NavigationStack {
                 LedgerRecurringView()
             }
+            .ledgerPrivacyProtectedSheet()
+        }
+        // 预算 from its widget, a 超支提醒 or the overview's card.
+        .sheet(item: budgetBinding) { request in
+            NavigationStack {
+                LedgerBudgetView(month: request.month)
+            }
+            .environment(\.ledgerBarlessPush, true)
             .ledgerPrivacyProtectedSheet()
         }
         .onChange(of: session.primaryDestinationID, initial: true) { _, _ in

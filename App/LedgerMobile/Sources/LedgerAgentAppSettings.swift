@@ -265,7 +265,7 @@ extension LedgerAgentAppSettings {
         switch section {
         case .overview:
             guard !overview.sections.isEmpty else {
-                throw LedgerAgentAppSettingsError(String(localized: "首页至少要显示一个分区；要恢复默认就把九个分区都列出来"))
+                throw LedgerAgentAppSettingsError(String(localized: "首页至少要显示一个分区；要恢复默认就把十个分区都列出来"))
             }
             var seen = Set<OverviewEntry>()
             var values: [OverviewEntry] = []

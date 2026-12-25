@@ -14,7 +14,7 @@ import (
 // shape: the request decoder refuses unknown fields, and the shell applies the
 // sections this side names.
 const appSettingsJSON = `{
-  "overview": {"sections": ["retention", "periodStats", "spendingTrend", "spendingCategories",
+  "overview": {"sections": ["retention", "budget", "periodStats", "spendingTrend", "spendingCategories",
     "creditCards", "topPayees", "incomeBreakdown", "balanceSheet", "currencyExposure"]},
   "tabs": {"tabs": ["overview", "transactions", "accounts"], "launch": "assistant"},
   "valuation": {"currency": "CNY"},
@@ -168,7 +168,7 @@ func TestAppSettingsUpdateRejectsUnknownFieldsAndBadValues(t *testing.T) {
 		"removed reports section":    `{"reports": {"weekly": {"enabled": true}}}`,
 		"bad currency":               `{"valuation": {"currency": "元"}}`,
 		"empty overview":             `{"overview": {"sections": []}}`,
-		"unknown overview section":   `{"overview": {"sections": ["budget"]}}`,
+		"unknown overview section":   `{"overview": {"sections": ["goals"]}}`,
 		"duplicate overview section": `{"overview": {"sections": ["retention", "retention"]}}`,
 		"too many tabs":              `{"tabs": {"tabs": ["overview", "transactions", "accounts", "search"]}}`,
 		"settings tab":               `{"tabs": {"tabs": ["settings"]}}`,

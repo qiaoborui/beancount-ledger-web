@@ -64,6 +64,7 @@ let package = Package(
                 "TransactionShareView.swift",
                 "PendingInboxView.swift",
                 "LedgerBudgetDetailView.swift",
+                "OverviewBudgetSection.swift",
                 "LedgerBudgetEditor.swift",
                 "LedgerBudgetView.swift",
                 "LedgerEventsView.swift",

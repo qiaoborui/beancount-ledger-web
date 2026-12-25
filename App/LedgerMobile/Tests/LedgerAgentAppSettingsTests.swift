@@ -11,7 +11,7 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
     /// field renamed on one side fails a test on the other.
     private static let wireJSON = """
     {
-      "overview": {"sections": ["retention", "periodStats", "spendingTrend", "spendingCategories",
+      "overview": {"sections": ["retention", "budget", "periodStats", "spendingTrend", "spendingCategories",
         "creditCards", "topPayees", "incomeBreakdown", "balanceSheet", "currencyExposure"]},
       "tabs": {"tabs": ["overview", "transactions", "accounts"], "launch": "assistant"},
       "valuation": {"currency": "CNY"},
@@ -317,7 +317,7 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
     private func badChanges() -> [(LedgerAgentAppSettingsSection, (inout LedgerAgentAppSettings) -> Void)] {
         [
             (.overview, { $0.overview.sections = [] }),
-            (.overview, { $0.overview.sections = ["budget"] }),
+            (.overview, { $0.overview.sections = ["goals"] }),
             (.overview, { $0.overview.sections = ["retention", "retention"] }),
             (.tabs, { $0.tabs.tabs = [] }),
             (.tabs, { $0.tabs.tabs = ["settings"] }),

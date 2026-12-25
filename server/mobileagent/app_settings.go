@@ -143,7 +143,7 @@ type appImportReminderUpdateV1 struct {
 
 // The ids the shell's settings use, in the order it lists them.
 var (
-	appOverviewSections = []string{"retention", "periodStats", "spendingTrend", "spendingCategories",
+	appOverviewSections = []string{"retention", "budget", "periodStats", "spendingTrend", "spendingCategories",
 		"creditCards", "topPayees", "incomeBreakdown", "balanceSheet", "currencyExposure"}
 	// 更多 and 账本助手 are not tab choices: 更多 holds the pages that are not
 	// tabs and the assistant is always the first tab.

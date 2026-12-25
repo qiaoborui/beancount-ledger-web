@@ -386,6 +386,24 @@ final class LedgerWidgetVisualTests: XCTestCase {
         }
     }
 
+    func testRenderBudgetWidget() throws {
+        let snapshot = LedgerWidgetSnapshot.placeholder
+        var none = snapshot, unread = snapshot
+        none.budget = LedgerWidgetBudgetSnapshot(month: String(LedgerWidgetDates.localDay(snapshot.updatedAt).prefix(7)), currency: "CNY",
+                                                 total: 0, used: 0, reserved: 0, categories: [])
+        unread.budget = nil
+        for (name, snapshot) in [("budget", snapshot), ("budget-none", none), ("budget-unread", unread)] {
+            let entry = ImportStatusEntry(date: snapshot.updatedAt, snapshot: snapshot)
+            for scheme in [ColorScheme.light, .dark] {
+                let suffix = scheme == .light ? "light" : "dark"
+                try render(BudgetWidgetView(entry: entry, familyOverride: .systemSmall).environment(\.colorScheme, scheme),
+                    size: CGSize(width: 158, height: 158), name: "\(name)-\(suffix)", colorScheme: scheme)
+                try render(BudgetWidgetView(entry: entry, familyOverride: .systemMedium).environment(\.colorScheme, scheme),
+                    size: CGSize(width: 338, height: 158), name: "\(name)-medium-\(suffix)", colorScheme: scheme)
+            }
+        }
+    }
+
     func testAccountWidgetDeepLinkRoundTripsReservedCharactersAndHidesRedactedAccount() throws {
         let account = LedgerWidgetAccountSnapshot(
             account: "Assets:银行:日常 & 储蓄?#",
