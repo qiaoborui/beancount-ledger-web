@@ -35,51 +35,44 @@ func assertAscendingDates(t *testing.T, rows []NetWorthPoint) {
 	}
 }
 
-func TestNetWorthTrendPointsKeepsEveryPointInTheRecentWindow(t *testing.T) {
-	// 2024-06-01 is the last point, so the daily window opens 92 days earlier.
-	rows := dailyNetWorthPoints(t, "2023-06-01", "2024-06-01")
+// The accounts chart's 1年 window used to mix month ends with daily points: flat
+// until three months ago, then detailed.
+func TestNetWorthTrendPointsKeepsEveryDayOfTheOneYearWindow(t *testing.T) {
+	rows := dailyNetWorthPoints(t, "2021-01-01", "2024-06-01")
 	trend := NetWorthTrendPoints(rows)
 	assertAscendingDates(t, trend)
 
-	if trend[0].Date != "2023-06-30" {
-		t.Fatalf("trend starts at %s, want the June 2023 month end", trend[0].Date)
+	if trend[0] != rows[0] || trend[len(trend)-1] != rows[len(rows)-1] {
+		t.Fatalf("trend spans %s to %s, want the whole ledger", trend[0].Date, trend[len(trend)-1].Date)
 	}
-	if trend[len(trend)-1].Date != "2024-06-01" {
-		t.Fatalf("trend ends at %s, want the last net-worth point", trend[len(trend)-1].Date)
+	recent := rows[len(rows)-netWorthTrendDailyDays-1:]
+	if got := trend[len(trend)-len(recent):]; !slices.Equal(got, recent) {
+		t.Fatalf("the last %d days are not all kept", netWorthTrendDailyDays)
 	}
-	// 9 month ends (2023-06…2024-02) plus 93 daily points (2024-03-01…2024-06-01).
-	if len(trend) != 102 {
-		t.Fatalf("trend length = %d, want 102", len(trend))
-	}
-	dates := map[string]bool{}
-	for _, row := range trend {
-		dates[row.Date] = true
-	}
-	for _, want := range []string{"2024-02-29", "2024-03-01", "2024-04-15", "2024-05-31", "2024-06-01"} {
-		if !dates[want] {
-			t.Fatalf("trend is missing %s", want)
-		}
-	}
-	for _, dropped := range []string{"2023-06-29", "2024-01-15", "2024-02-28"} {
-		if dates[dropped] {
-			t.Fatalf("trend kept %s, want only month ends before the recent window", dropped)
+	// Daily input, so NetWorth is the day offset.
+	for i := 1; i < len(trend); i++ {
+		if gap := trend[i].NetWorth - trend[i-1].NetWorth; gap > netWorthTrendOlderStepDays {
+			t.Fatalf("%d days between %s and %s, want at most a week", gap, trend[i-1].Date, trend[i].Date)
 		}
 	}
 }
 
-func TestNetWorthTrendPointsStaysBoundedAcrossDecades(t *testing.T) {
-	rows := dailyNetWorthPoints(t, "2000-01-01", "2024-12-31")
+func TestNetWorthTrendPointsStaysBoundedAndEvenAcrossDecades(t *testing.T) {
+	rows := dailyNetWorthPoints(t, "1990-01-01", "2024-12-31")
 	trend := NetWorthTrendPoints(rows)
 	assertAscendingDates(t, trend)
 
-	if len(trend) != netWorthTrendMaxPoints {
-		t.Fatalf("trend length = %d, want %d", len(trend), netWorthTrendMaxPoints)
+	// The opening point, the older steps, and the daily days with both ends.
+	if limit := 1 + netWorthTrendMaxOlderPoints + netWorthTrendDailyDays + 1; len(trend) > limit {
+		t.Fatalf("trend length = %d, want at most %d", len(trend), limit)
 	}
-	if trend[0].Date != "2000-01-31" {
-		t.Fatalf("trend starts at %s, want the opening month end", trend[0].Date)
+	if trend[0] != rows[0] || trend[len(trend)-1] != rows[len(rows)-1] {
+		t.Fatalf("trend spans %s to %s, want the whole ledger", trend[0].Date, trend[len(trend)-1].Date)
 	}
-	if trend[len(trend)-1].Date != "2024-12-31" {
-		t.Fatalf("trend ends at %s, want the last net-worth point", trend[len(trend)-1].Date)
+	for i := 1; i < len(trend); i++ {
+		if gap := trend[i].NetWorth - trend[i-1].NetWorth; gap > 21 {
+			t.Fatalf("%d days between %s and %s: a stretch of the ledger was dropped", gap, trend[i-1].Date, trend[i].Date)
+		}
 	}
 }
 

@@ -442,7 +442,7 @@ final class LedgerModelsTests: XCTestCase {
         for window in NetWorthTrendRange.allCases {
             let drawn = window.series(series)
             XCTAssertGreaterThan(drawn.count, 2, "\(window.title) must draw a line")
-            XCTAssertLessThanOrEqual(drawn.count, window.pointBudget, "\(window.title) exceeded its budget")
+            XCTAssertLessThanOrEqual(drawn.count, NetWorthTrendRange.pointBudget, "\(window.title) exceeded its budget")
             XCTAssertEqual(drawn.last, series.last, "\(window.title) must end on the same closing point")
             XCTAssertEqual(drawn.map(\.date), drawn.map(\.date).sorted(), "\(window.title) must stay in date order")
             XCTAssertEqual(Set(drawn.map(\.date)).count, drawn.count, "\(window.title) repeated a date")
@@ -456,10 +456,7 @@ final class LedgerModelsTests: XCTestCase {
     }
 
     func testSampledNetWorthKeepsBothEndsAndNeverAverages() throws {
-        let series = (0..<100).map { index in
-            LedgerNetWorthPoint(date: String(format: "2026-01-%02d", index % 28 + 1),
-                assets: index, liabilities: 0, netWorth: index)
-        }
+        let series = try Self.dailyNetWorth(from: "2026-01-01", days: 100)
         let sampled = LedgerNetWorthPoint.sampled(series, maxPoints: 10)
         XCTAssertEqual(sampled.count, 10)
         XCTAssertEqual(sampled.first, series.first)
@@ -467,6 +464,28 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertTrue(sampled.allSatisfy { series.contains($0) })
         XCTAssertEqual(LedgerNetWorthPoint.sampled(series, maxPoints: 200), series)
         XCTAssertEqual(LedgerNetWorthPoint.sampled(series, maxPoints: 2), [series[0], series[99]])
+    }
+
+    /// Nine months recorded weekly, then three recorded daily: the daily part
+    /// must not take the whole budget and leave the rest a few long strokes.
+    func testSampledNetWorthSpreadsPointsEvenlyOverTime() throws {
+        let days = try Self.dailyNetWorth(from: "2025-09-01", days: 365)
+        let series = days.filter { $0.netWorth >= 273 || $0.netWorth.isMultiple(of: 7) }
+        let sampled = NetWorthTrendRange.oneYear.series(series)
+
+        XCTAssertEqual(sampled.last, series.last)
+        let older = sampled.filter { $0.netWorth < 273 }.count
+        XCTAssertGreaterThanOrEqual(older, 35, "every recorded week should stay visible")
+        XCTAssertLessThanOrEqual(sampled.count - older, 17, "three of twelve months get about a quarter of the points")
+    }
+
+    /// Daily closings whose net worth is the day's offset from `start`.
+    private static func dailyNetWorth(from start: String, days: Int) throws -> [LedgerNetWorthPoint] {
+        let first = try XCTUnwrap(LedgerDateRange.parse(start))
+        return try (0..<days).map { offset in
+            let day = try XCTUnwrap(LedgerDateRange.calendar.date(byAdding: .day, value: offset, to: first))
+            return LedgerNetWorthPoint(date: LedgerDateRange.format(day), assets: offset, liabilities: 0, netWorth: offset)
+        }
     }
 
     func testAccountBalanceTrendSortsDatesAndKeepsDailyClosingBalance() throws {

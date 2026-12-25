@@ -1302,62 +1302,59 @@ func netWorthHistoryInCurrencySequence(sorted iter.Seq[Transaction], prices []Pr
 }
 
 // Net-worth trend budgets for the accounts chart, which offers 1月…全部 windows
-// over the complete history: day resolution is kept for the three-month window
-// and every point older than that collapses to its month end. Together with the
-// point budget this keeps the bootstrap payload small on a multi-year ledger.
+// over the complete history. Day resolution covers the longest bounded window
+// (1年) with room for a period that closed a month earlier; older history keeps
+// at least one point a week, so no window changes resolution visibly halfway.
 const (
-	netWorthTrendRecentDays = 92
-	netWorthTrendMaxPoints  = 240
+	netWorthTrendDailyDays      = 400
+	netWorthTrendOlderStepDays  = 7
+	netWorthTrendMaxOlderPoints = 600
 )
 
 // NetWorthTrendPoints bounds a complete net-worth history for chart display:
-// every point inside the final netWorthTrendRecentDays, then the last point of
-// each earlier month, then a hard point budget. The bound keeps the bootstrap
-// payload small while every window the accounts chart offers stays populated.
-// `rows` must be date-ascending; dates compare as strings, which is exact for
-// "YYYY-MM-DD".
+// the opening point, the last point of each step before the final
+// netWorthTrendDailyDays, then every point inside them. A step is a week, or
+// longer once the older history would exceed netWorthTrendMaxOlderPoints, which
+// keeps the bootstrap payload small without dropping any stretch of the ledger.
+// `rows` must be date-ascending; every point returned is one of them.
 func NetWorthTrendPoints(rows []NetWorthPoint) []NetWorthPoint {
 	if len(rows) < 2 {
 		return rows
 	}
-	cutoff := ""
-	if last, err := time.Parse("2006-01-02", rows[len(rows)-1].Date); err == nil {
-		cutoff = last.AddDate(0, 0, -netWorthTrendRecentDays).Format("2006-01-02")
+	first, firstErr := time.Parse(time.DateOnly, rows[0].Date)
+	last, lastErr := time.Parse(time.DateOnly, rows[len(rows)-1].Date)
+	if firstErr != nil || lastErr != nil {
+		return rows
 	}
-	trend := make([]NetWorthPoint, 0, netWorthTrendMaxPoints)
-	var pending *NetWorthPoint
-	pendingMonth := ""
-	for _, row := range rows {
-		if cutoff != "" && row.Date >= cutoff {
-			if pending != nil {
-				trend = append(trend, *pending)
-				pending = nil
-			}
+	daysBetween := func(from, to time.Time) int { return int(to.Sub(from).Hours() / 24) }
+	cutoff := last.AddDate(0, 0, -netWorthTrendDailyDays)
+	olderDays := daysBetween(first, cutoff)
+	if olderDays <= 0 {
+		return rows
+	}
+	step := max(netWorthTrendOlderStepDays, (olderDays+netWorthTrendMaxOlderPoints-1)/netWorthTrendMaxOlderPoints)
+
+	trend := []NetWorthPoint{rows[0]}
+	previousStep := -1
+	for _, row := range rows[1:] {
+		date, err := time.Parse(time.DateOnly, row.Date)
+		if err != nil {
+			continue
+		}
+		if !date.Before(cutoff) {
 			trend = append(trend, row)
 			continue
 		}
-		month := row.Date
-		if len(month) > 7 {
-			month = month[:7]
+		// Steps count from the opening day, which stands on its own.
+		current := (daysBetween(first, date) - 1) / step
+		if current == previousStep {
+			trend[len(trend)-1] = row
+		} else {
+			trend = append(trend, row)
 		}
-		if pending != nil && month != pendingMonth {
-			trend = append(trend, *pending)
-		}
-		copied := row
-		pending = &copied
-		pendingMonth = month
+		previousStep = current
 	}
-	if pending != nil {
-		trend = append(trend, *pending)
-	}
-	if len(trend) <= netWorthTrendMaxPoints {
-		return trend
-	}
-	// A ledger longer than the budget keeps its opening point and the most
-	// recent points; 全部 stays a long-run shape rather than a dense series.
-	bounded := make([]NetWorthPoint, 0, netWorthTrendMaxPoints)
-	bounded = append(bounded, trend[0])
-	return append(bounded, trend[len(trend)-(netWorthTrendMaxPoints-1):]...)
+	return trend
 }
 
 // MonthlyExpensePoint is one calendar month of the overview's spending trend.
