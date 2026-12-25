@@ -7,9 +7,9 @@ final class LedgerAgentLiveVisualTests: XCTestCase {
         start: "2026-11-01", end: "2026-12-01", previousStart: "2026-10-01", previousEnd: "2026-11-01",
         today: "2026-11-20", label: "2026年11月")
 
-    private func result(_ columns: [(String, String)], _ rows: [[BQLCell]]) -> BQLResult {
+    private func result(_ columns: [(String, String)], _ rows: [[BQLCell]], currency: String = "CNY") -> BQLResult {
         BQLResult(columns: columns.map { BQLColumn(name: $0.0, type: $0.1) }, rows: rows, query: "",
-                  valuationCurrency: "CNY", limit: 1000, rowCount: rows.count)
+                  valuationCurrency: currency, limit: 1000, rowCount: rows.count)
     }
 
     private func resolve(_ json: String, _ answer: @escaping (String) throws -> BQLResult) async -> LedgerAgentVisual? {
@@ -99,6 +99,32 @@ final class LedgerAgentLiveVisualTests: XCTestCase {
         XCTAssertEqual(stats.map(\.value), [1500, 5000, 3])
         XCTAssertEqual(stats.first?.delta ?? 0, 0.5, accuracy: 0.0001)
         XCTAssertEqual(stats.first?.better, .lower)
+    }
+
+    func testUnitsComeFromTheResult() async throws {
+        let json = #"{"unit":"元","blocks":[{"type":"chart","kind":"bar","query":"SELECT month, count(*) AS n FROM transactions GROUP BY month"},{"type":"chart","kind":"bar","unit":"笔","query":"SELECT month, count(*) AS n FROM transactions GROUP BY month"},{"type":"ranking","query":"SELECT payee, sum(value) AS total FROM postings GROUP BY payee"},{"type":"ranking","query":"SELECT payee, sum(amount) AS value FROM postings WHERE currency = 'HKD' GROUP BY payee"},{"type":"chart","kind":"line","query":"SELECT month, currency, sum(amount) AS total FROM postings GROUP BY month, currency","by":"currency"},{"type":"stats","items":[{"label":"交易","query":"SELECT count(*) AS n FROM transactions"},{"label":"支出","query":"SELECT sum(value) AS total FROM postings"}]}]}"#
+        let resolved = await resolve(json) { query in
+            let month = query.contains("SELECT month"), payee = query.contains("SELECT payee")
+            if query.contains("month, currency") {
+                return self.result([("month", "month"), ("currency", "string"), ("total", "money")],
+                                   [[.string("2026-11"), .string("CNY"), .number(900)], [.string("2026-11"), .string("USD"), .number(500)]], currency: "USD")
+            }
+            let label: [(String, String)] = month ? [("month", "month")] : payee ? [("payee", "string")] : []
+            let value = query.contains("count(") ? ("n", "number") : (query.contains("AS value") ? "value" : "total", "money")
+            return self.result(label + [value], [label.map { _ in BQLCell.string("2026-11") } + [.number(800)]], currency: "USD")
+        }
+        let visual = try XCTUnwrap(resolved)
+        guard visual.blocks.count == 6, case let .chart(count) = visual.blocks[0], case let .chart(named) = visual.blocks[1],
+              case let .ranking(valued) = visual.blocks[2], case let .ranking(booked) = visual.blocks[3],
+              case let .chart(split) = visual.blocks[4], case let .stats(stats) = visual.blocks[5] else {
+            return XCTFail("\(visual.blocks)")
+        }
+        XCTAssertEqual(count.units(inherited: visual.unit), [""])
+        XCTAssertEqual(named.units(inherited: visual.unit), ["笔"])
+        XCTAssertEqual(valued.unit, "USD")
+        XCTAssertEqual(booked.unit, "HKD")
+        XCTAssertEqual(split.units(inherited: visual.unit), ["元", "USD"])
+        XCTAssertEqual(stats.map(\.unit), ["", "USD"])
     }
 
     func testTableAndHeatmapFillTheirRows() async throws {

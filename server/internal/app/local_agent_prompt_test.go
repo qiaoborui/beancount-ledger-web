@@ -66,3 +66,14 @@ func TestLocalAgentSystemPromptVisualExampleIsValidJSON(t *testing.T) {
 		t.Fatal("prompt lost the visual example fence")
 	}
 }
+
+// The examples are in yuan, and the model copied that onto counts and dollar
+// amounts: the prompt says units follow the data.
+func TestLocalAgentSystemPromptAsksForTheDataUnit(t *testing.T) {
+	prompt := LocalAgentSystemPrompt(false)
+	for _, want := range []string{"不要照抄示例里的「元」", "其他币种写币种代码", `"label":"笔数","value":86,"unit":"笔"`} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt lost %q", want)
+		}
+	}
+}

@@ -1,27 +1,5 @@
 import SwiftUI
 
-/// Proportional Plex Sans with tabular figures — Balanced reserves mono for
-/// account paths and beancount source only, never amounts.
-struct TerminalAmount: View {
-    @EnvironmentObject private var session: LedgerSession
-    let minorUnits: Int
-    let currency: String
-    var color: Color = BalancedPalette.ink
-    var size: CGFloat = LedgerType.body
-    var prefix: String = ""
-    var showsCurrency = false
-
-    var body: some View {
-        Text(session.amountsVisible ? prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency).replacingOccurrences(of: "-", with: "−") : "••••••")
-            .font(BalancedWeight.medium.font(size: size, relativeTo: .body))
-            .monospacedDigit()
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .minimumScaleFactor(0.35)
-            .accessibilityLabel(session.amountsVisible ? prefix + MoneyText.format(minorUnits: minorUnits, currency: currency) : String(localized: "金额已隐藏"))
-    }
-}
-
 struct TerminalRule: View {
     var body: some View { Rectangle().fill(BalancedPalette.rule).frame(height: 1) }
 }

@@ -222,6 +222,18 @@ func (s *Server) investments(c *gin.Context) {
 	c.JSON(http.StatusOK, BuildInvestmentSummaryFromSnapshot(snapshot))
 }
 
+func (s *Server) portfolio(c *gin.Context) {
+	snapshot, ok := s.snapshot(c, true)
+	if !ok {
+		return
+	}
+	today := c.Query("today")
+	if _, err := time.Parse("2006-01-02", today); err != nil {
+		today = time.Now().Format("2006-01-02")
+	}
+	c.JSON(http.StatusOK, BuildPortfolio(snapshot, c.Query("valuationCurrency"), today))
+}
+
 func parseDashboardFilters(c *gin.Context) (DashboardFilters, error) {
 	filters := DashboardFilters{
 		Categories: splitDashboardFilterValues(c.Query("category")),

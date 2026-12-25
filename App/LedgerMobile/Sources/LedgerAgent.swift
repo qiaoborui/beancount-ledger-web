@@ -2878,6 +2878,8 @@ struct LedgerAgentChart: Codable, Equatable, Sendable {
         var dashed: Bool? = nil
         /// `smooth` (the default), `linear` or `step`.
         var curve: String? = nil
+        /// What this series counts, when it is not the chart's unit.
+        var unit: String? = nil
     }
 
     /// A horizontal reference line, such as a budget or an average.
@@ -2962,6 +2964,22 @@ struct LedgerAgentChart: Codable, Equatable, Sendable {
 
     var points: [Point] {
         series.flatMap { entry in zip(labels, entry.values).map { Point(label: $0, series: entry.name, value: $1) } }
+    }
+
+    /// The unit a series is read in: its own, else the chart's, else the page's.
+    func unit(of seriesName: String, inherited: String? = nil) -> String? {
+        let whole = LedgerAgentVisual.unit(unit, inherited: inherited, label: title)
+        // A pie's or waterfall's marks are its labels, all of one series.
+        let entry = type == .pie || type == .waterfall ? series.first : series.first { $0.name == seriesName }
+        return LedgerAgentVisual.unit(entry?.unit, inherited: whole, label: entry?.name)
+    }
+
+    /// The different units on the chart, in series order; "" for none.
+    func units(inherited: String? = nil) -> [String] {
+        series.reduce(into: []) { units, entry in
+            let unit = self.unit(of: entry.name, inherited: inherited) ?? ""
+            if !units.contains(unit) { units.append(unit) }
+        }
     }
 
     /// How a series is drawn: its own kind when mixed, else the chart's.

@@ -331,6 +331,7 @@ func localHandler(s *Server, method, path string) (gin.HandlerFunc, bool) {
 			"/api/ledger/entries":           s.ledgerEntries,
 			"/api/ledger/balances":          s.balances,
 			"/api/ledger/investments":       s.investments,
+			"/api/ledger/portfolio":         s.portfolio,
 			"/api/ledger/account-status":    s.accountStatus,
 			"/api/ledger/accounts/detail":   s.accountDetail,
 			"/api/ledger/accounts":          s.accounts,
