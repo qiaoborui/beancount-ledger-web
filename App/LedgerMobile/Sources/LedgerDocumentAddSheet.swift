@@ -145,7 +145,7 @@ struct LedgerDocumentAddSheet: View {
     @ViewBuilder private var fileRow: some View {
         if hasFile {
             HStack(spacing: 14) {
-                LedgerDocumentThumbnail(source: existing.map { .ledger(path: $0.path, bytes: $0.bytes) }
+                LedgerDocumentThumbnail(source: existing.map { .ledger($0.file) }
                                             ?? .picked(file?.url ?? URL(fileURLWithPath: "/")),
                                         width: 56, height: 70, cornerRadius: 9)
                 VStack(alignment: .leading, spacing: 2) {

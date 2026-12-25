@@ -230,6 +230,9 @@ struct LedgerDocumentsView: View {
             let loaded = try await session.documents()
             snapshot = loaded
             errorMessage = nil
+            if let ledgerID = session.localLedgerID {
+                await LedgerDocumentThumbnailStore.shared.prune(ledgerID: ledgerID, keeping: loaded.files)
+            }
             if let kind, !loaded.documents.contains(where: { $0.kind == kind }) { self.kind = nil }
         } catch is CancellationError {
         } catch {

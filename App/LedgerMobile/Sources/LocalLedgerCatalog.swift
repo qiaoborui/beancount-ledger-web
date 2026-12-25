@@ -406,6 +406,7 @@ actor LocalLedgerCatalog {
         if FileManager.default.fileExists(atPath: directory.path) {
             try FileManager.default.removeItem(at: directory)
         }
+        Task { await LedgerDocumentThumbnailStore.shared.remove(ledgerID: ledgerID) }
     }
 
     /// Updates an existing ledger's name and/or entrypoint.

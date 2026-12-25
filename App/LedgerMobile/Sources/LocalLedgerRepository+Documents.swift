@@ -62,13 +62,13 @@ extension LocalLedgerRepository {
                                           response: LocalLedgerResponse) throws -> LedgerDocumentsSnapshot {
         let list = try response.decode(DocumentList.self)
         var documents = list.documents.compactMap { entry -> LedgerDocument? in
-            let bytes = fileSize(entry.path, in: root)
+            let file = fileVersion(entry.path, in: root)
             // The read model is cached by the .bean files alone, so a file
             // Beancount found by itself may be gone; nothing records it then.
-            if entry.sourceFile == nil, bytes == nil { return nil }
+            if entry.sourceFile == nil, file == nil { return nil }
             return LedgerDocument(date: entry.date, account: entry.account, path: entry.path, tags: entry.tags,
                 links: entry.links, sourceFile: entry.sourceFile, sourceLine: entry.sourceLine,
-                exists: bytes != nil, bytes: bytes, transactions: entry.transactions)
+                exists: file != nil, bytes: file?.bytes, modified: file?.modified, transactions: entry.transactions)
         }
         let named = Set(documents.map { LedgerDocumentText.key($0.path) })
         let accounts = Set(list.accounts)
@@ -76,7 +76,8 @@ extension LocalLedgerRepository {
         var unregistered: [String: LedgerUnregisteredDocument] = [:]
         for folder in Set(folders + list.roots) {
             let isRoot = list.roots.contains(folder)
-            for (path, bytes) in files(under: folder, in: root) where !named.contains(LedgerDocumentText.key(path)) {
+            for file in files(under: folder, in: root) where !named.contains(LedgerDocumentText.key(file.path)) {
+                let path = file.path, bytes = file.bytes ?? 0
                 let inner = folder == "." ? path : String(path.dropFirst(folder.count + 1))
                 let name = (path as NSString).lastPathComponent
                 let account = inner.split(separator: "/").dropLast().joined(separator: ":")
@@ -87,13 +88,14 @@ extension LocalLedgerRepository {
                     unregistered[path] = nil
                     if !documents.contains(where: { $0.path == path }) {
                         documents.append(LedgerDocument(date: date, account: known, path: path, tags: [], links: [],
-                            sourceFile: nil, sourceLine: nil, exists: true, bytes: bytes, transactions: []))
+                            sourceFile: nil, sourceLine: nil, exists: true, bytes: bytes, modified: file.modified, transactions: []))
                     }
                 } else if folders.contains(folder) || date != nil, !documents.contains(where: { $0.path == path }) {
                     // A root may be the ledger itself, so elsewhere only a
                     // dated file counts as an attachment.
                     if unregistered[path]?.suggestedAccount == nil {
-                        unregistered[path] = .init(path: path, bytes: bytes, suggestedDate: date, suggestedAccount: known)
+                        unregistered[path] = .init(path: path, bytes: bytes, modified: file.modified,
+                                                    suggestedDate: date, suggestedAccount: known)
                     }
                 }
             }
@@ -105,10 +107,10 @@ extension LocalLedgerRepository {
 
     /// Regular files under `folder`, without hidden ones, ledger sources and
     /// the archived bills of the import flow.
-    private static func files(under folder: String, in root: URL) -> [(path: String, bytes: Int)] {
+    private static func files(under folder: String, in root: URL) -> [LedgerDocumentFileVersion] {
         let base = folder == "." ? root : root.appendingPathComponent(folder)
         guard let enumerator = FileManager.default.enumerator(atPath: base.path) else { return [] }
-        var result: [(String, Int)] = []
+        var result: [LedgerDocumentFileVersion] = []
         while let inner = enumerator.nextObject() as? String {
             if (inner as NSString).lastPathComponent.hasPrefix(".") {
                 enumerator.skipDescendants()
@@ -121,16 +123,18 @@ extension LocalLedgerRepository {
             }
             guard enumerator.fileAttributes?[.type] as? FileAttributeType == .typeRegular,
                   !["bean", "beancount"].contains((path as NSString).pathExtension.lowercased()) else { continue }
-            result.append((path, (enumerator.fileAttributes?[.size] as? NSNumber)?.intValue ?? 0))
+            result.append(.init(path: path, bytes: (enumerator.fileAttributes?[.size] as? NSNumber)?.intValue ?? 0,
+                                modified: enumerator.fileAttributes?[.modificationDate] as? Date))
         }
         return result
     }
 
-    private static func fileSize(_ path: String, in root: URL) -> Int? {
+    private static func fileVersion(_ path: String, in root: URL) -> LedgerDocumentFileVersion? {
         guard let url = try? documentURL(path, in: root),
               let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
               attributes[.type] as? FileAttributeType == .typeRegular else { return nil }
-        return (attributes[.size] as? NSNumber)?.intValue
+        return .init(path: path, bytes: (attributes[.size] as? NSNumber)?.intValue ?? 0,
+                     modified: attributes[.modificationDate] as? Date)
     }
 
     private static func documentURL(_ path: String, in root: URL) throws -> URL {
@@ -241,7 +245,7 @@ extension LocalLedgerRepository {
             let entryText = (try? String(contentsOf: root.appendingPathComponent(entrypoint), encoding: .utf8)) ?? ""
             let path: String
             if let existing {
-                guard Self.fileSize(existing, in: root) != nil,
+                guard Self.fileVersion(existing, in: root) != nil,
                       !existing.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
                       !documents.contains(where: { $0.sourceFile != nil && $0.path == existing }) else {
                     throw LocalLedgerWorkspace.WorkspaceError.staleRevision

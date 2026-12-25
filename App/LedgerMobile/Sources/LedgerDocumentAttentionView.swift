@@ -85,7 +85,7 @@ struct LedgerDocumentAttentionView: View {
     private func looseRow(_ file: LedgerUnregisteredDocument) -> some View {
         let name = (file.path as NSString).lastPathComponent
         return HStack(spacing: 14) {
-            LedgerDocumentThumbnail(source: .ledger(path: file.path, bytes: file.bytes))
+            LedgerDocumentThumbnail(source: .ledger(file.file))
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.amountsVisible ? name : LedgerDocumentPresentation.hidingAmounts(name))
                     .balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
