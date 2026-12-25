@@ -501,7 +501,7 @@ final class LocalLedgerIntegrationTests: XCTestCase {
         _ = try await repository.dashboard(start: "2026-09-01", end: "2026-10-01", valuationCurrency: "CNY")
         _ = try await repository.incomeStatement(start: "2026-09-01", end: "2026-10-01", valuationCurrency: "CNY")
         _ = try await repository.accountDetail(account: "Assets:Cash", currency: "CNY", start: "2026-09-01", end: "2026-10-01")
-        _ = try await repository.investments()
+        _ = try await repository.portfolio(valuationCurrency: "CNY", today: "2026-10-01")
         _ = try await repository.runBQL(query: "SELECT account, sum(value) AS total FROM postings GROUP BY account", valuationCurrency: "CNY")
 
         let reopened = LocalLedgerCatalog(rootDirectory: root)

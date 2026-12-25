@@ -727,40 +727,44 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(statement.topPaymentAccounts.first?.account, "Assets:Bank:Daily")
     }
 
-    func testInvestmentsUsesExpectedEndpointAndPreservesMissingValuation() async throws {
+    func testPortfolioSendsCurrencyAndDayAndKeepsMissingFigures() async throws {
         MockURLProtocol.requestHandler = { request in
-            XCTAssertEqual(request.url?.path, "/api/ledger/investments")
-            XCTAssertNil(request.url?.query)
+            XCTAssertEqual(request.url?.path, "/api/ledger/portfolio")
+            XCTAssertEqual(request.url?.query, "valuationCurrency=CNY&today=2026-08-30")
             XCTAssertEqual(request.httpMethod, "GET")
-            return Self.response(for: request, body: Self.investmentsJSON)
+            return Self.response(for: request, body: Self.portfolioJSON)
         }
 
-        let investments = try await makeClient().investments(
-            baseURL: URL(string: "https://ledger.example.com")!
+        let portfolio = try await makeClient().portfolio(
+            baseURL: URL(string: "https://ledger.example.com")!, valuationCurrency: "CNY", today: "2026-08-30"
         )
 
-        XCTAssertEqual(investments.totalMarketValueCny, 67_850_000)
-        XCTAssertEqual(investments.holdings.first?.commodity, "VT")
-        XCTAssertNil(investments.holdings.last?.totalMarketValueCny)
-        XCTAssertNil(investments.realizedPnlCny)
+        XCTAssertEqual(portfolio.totals.value, 720_000)
+        XCTAssertNil(portfolio.totals.realized)
+        let fund = try XCTUnwrap(portfolio.holdings.first)
+        XCTAssertEqual(fund.figures.fxGain, 20_000)
+        XCTAssertEqual(fund.price?.currency, "USD")
+        XCTAssertEqual(fund.lots.first?.figures.quantity, 10)
+        XCTAssertEqual(fund.lots.first?.unitCost, 90)
+        let unpriced = try XCTUnwrap(portfolio.unvalued.first)
+        XCTAssertEqual(unpriced.missing, .price)
+        XCTAssertNil(unpriced.figures.value)
+        XCTAssertEqual(unpriced.lots, [])
     }
 
-    func testInvestmentsDecodesEmptyLedgerNullCollections() async throws {
+    func testPortfolioDecodesEmptyLedgerNullCollections() async throws {
         MockURLProtocol.requestHandler = { request in
-            XCTAssertEqual(request.url?.path, "/api/ledger/investments")
-            return Self.response(
-                for: request,
-                body: #"{"totalMarketValueCny":0,"holdings":null,"positions":null}"#
-            )
+            Self.response(for: request, body: #"""
+            {"currency":"CNY","currencies":null,"rates":null,"totals":{"value":0,"cost":0,"unvalued":0,"costMissing":0},"holdings":null,"closed":null,"history":null}
+            """#)
         }
 
-        let investments = try await makeClient().investments(
-            baseURL: URL(string: "https://ledger.example.com")!
+        let portfolio = try await makeClient().portfolio(
+            baseURL: URL(string: "https://ledger.example.com")!, valuationCurrency: "CNY", today: "2026-08-30"
         )
 
-        XCTAssertEqual(investments.totalMarketValueCny, 0)
-        XCTAssertEqual(investments.holdings, [])
-        XCTAssertEqual(investments.positions, [])
+        XCTAssertTrue(portfolio.isEmpty)
+        XCTAssertEqual(portfolio.history, [])
     }
 
     func testBQLRunSendsCurrencyAndDecodesDynamicRows() async throws {
@@ -941,15 +945,21 @@ final class APIClientTests: XCTestCase {
     }
     """#
 
-    private static let investmentsJSON = #"""
+    private static let portfolioJSON = #"""
     {
-      "totalMarketValueCny":67850000,
+      "currency":"CNY","currencies":["CNY","USD"],"pricedAt":"2026-08-28",
+      "rates":[{"currency":"USD","rate":7.2,"date":"2026-08-28"}],
+      "totals":{"value":720000,"cost":630000,"gain":90000,"priceGain":70000,"fxGain":20000,"unvalued":1,"costMissing":0},
       "holdings":[
-        {"commodity":"VT","commodityName":"全球股票指数","totalQuantity":823.47,"averageCost":108.34,"totalCostValueCny":58270000,"totalMarketValueCny":67850000,"accountCount":2},
-        {"commodity":"PRIVATE","commodityName":"未上市权益","totalQuantity":10,"accountCount":1}
+        {"quantity":10,"nativeValue":100000,"nativeCost":90000,"value":720000,"cost":630000,"gain":90000,"priceGain":70000,"fxGain":20000,
+         "commodity":"WORLD","name":"全球股票指数","price":{"date":"2026-08-28","commodity":"WORLD","amount":100,"currency":"USD"},
+         "positions":[{"quantity":10,"value":720000,"account":"Assets:Broker","label":"券商"}],
+         "lots":[{"quantity":10,"value":720000,"date":"2026-01-05","account":"Assets:Broker","label":"券商","unitCost":90,"costCurrency":"USD"}],
+         "priceHistory":[{"date":"2026-01-05","amount":90},{"date":"2026-08-28","amount":100}]},
+        {"quantity":10,"commodity":"PRIVATE","name":"未上市权益","missing":"price","positions":[],"lots":null,"priceHistory":[]}
       ],
-      "positions":[],
-      "updatedAt":"2026-08-30T16:00:00Z"
+      "closed":[],
+      "history":[{"date":"2026-01-05","value":630000,"gain":0},{"date":"2026-08-30","value":720000,"gain":90000}]
     }
     """#
 
