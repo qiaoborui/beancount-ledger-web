@@ -99,10 +99,7 @@ struct CategoriesManagementView: View {
     /// Pilot's page comes forward once the sheet is gone.
     private func askPilot(_ question: String) {
         panel = nil
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(450))
-            session.askAgent(question)
-        }
+        session.askAgentAfterDismissal(question)
     }
 
     // MARK: Pieces
