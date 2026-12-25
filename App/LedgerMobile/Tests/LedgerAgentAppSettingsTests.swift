@@ -18,7 +18,8 @@ final class LedgerAgentAppSettingsTests: XCTestCase {
       "reminders": {
         "bookkeeping": {"enabled": true, "time": "21:30", "repeat": "daily", "days": [1, 2, 3, 4, 5, 6, 7],
           "skipsRecordedDays": true},
-        "imports": {"enabled": false, "cadence": "weekly", "weekday": 1, "day": 1, "time": "20:00"}
+        "imports": {"enabled": false, "cadence": "weekly", "weekday": 1, "day": 1, "time": "20:00"},
+        "recurring": {"enabled": false, "time": "09:00"}
       }
     }
     """
