@@ -58,12 +58,6 @@ struct LedgerBudgetAdjustView: View {
                     Text(result).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, LedgerSpace.card)
-                    Button { Task { await save() } } label: { PrimaryButtonLabel(title: String(localized: "保存"), loading: busy) }
-                        .buttonStyle(.plain)
-                        .disabled(!canSave)
-                        .opacity(canSave || busy ? 1 : 0.4)
-                        .padding(.top, LedgerSpace.small)
-                        .accessibilityIdentifier("budget-adjust-save")
                 }
                 .padding(.horizontal, LedgerSpace.page)
                 .padding(.vertical, LedgerSpace.small)
@@ -72,16 +66,22 @@ struct LedgerBudgetAdjustView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)
             .tint(BalancedPalette.fill)
+            .safeAreaInset(edge: .bottom) {
+                Button { Task { await save() } } label: { PrimaryButtonLabel(title: String(localized: "保存"), loading: busy) }
+                    .buttonStyle(.plain)
+                    .disabled(!canSave)
+                    .opacity(canSave || busy ? 1 : 0.4)
+                    .padding(.horizontal, LedgerSpace.page)
+                    .padding(.vertical, LedgerSpace.small)
+                    .background(BalancedPalette.page)
+                    .accessibilityIdentifier("budget-adjust-save")
+            }
             .navigationTitle(moving ? "从别的预算挪" : "这一期加减")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.disabled(busy).accessibilityLabel("取消")
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("完成") { focused = false }
                 }
             }
         }

@@ -92,17 +92,15 @@ struct LedgerBudgetEditor: View {
             .background(BalancedPalette.page)
             .tint(BalancedPalette.fill)
             .safeAreaInset(edge: .bottom) {
-                // The keyboard's 完成 floats over this place.
-                if focused == nil {
-                    Button { Task { await save() } } label: { PrimaryButtonLabel(title: String(localized: "保存"), loading: busy) }
-                        .buttonStyle(.plain)
-                        .disabled(!canSave)
-                        .opacity(canSave || busy ? 1 : 0.4)
-                        .padding(.horizontal, LedgerSpace.page)
-                        .padding(.vertical, LedgerSpace.small)
-                        .background(BalancedPalette.page)
-                        .accessibilityIdentifier("budget-save")
-                }
+                // Over the keyboard too, which comes up by itself.
+                Button { Task { await save() } } label: { PrimaryButtonLabel(title: String(localized: "保存"), loading: busy) }
+                    .buttonStyle(.plain)
+                    .disabled(!canSave)
+                    .opacity(canSave || busy ? 1 : 0.4)
+                    .padding(.horizontal, LedgerSpace.page)
+                    .padding(.vertical, LedgerSpace.small)
+                    .background(BalancedPalette.page)
+                    .accessibilityIdentifier("budget-save")
             }
             .navigationTitle(request.line == nil ? "新预算" : "编辑预算")
             .terminalNativeChrome()
@@ -111,10 +109,6 @@ struct LedgerBudgetEditor: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.disabled(busy)
                         .accessibilityLabel("取消").accessibilityIdentifier("budget-cancel")
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("完成") { focused = nil }
                 }
             }
             .sheet(item: $picking) { picker($0).ledgerPrivacyProtectedSheet() }
