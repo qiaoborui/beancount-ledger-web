@@ -116,8 +116,8 @@ func (p planning) file(t *testing.T, name string) string {
 
 func TestPlanningReadsWhatThePagesShow(t *testing.T) {
 	p := planningFor(t, planningLedgerFiles())
-	budget := p.must(t, "get_budget", `{}`)
-	if budget["month"] != "2026-06" || budget["total"] != "1500.00" || budget["remaining"] != "1475.00" || budget["daysLeft"] != 1.0 {
+	budget := p.must(t, "get_budget", `{}`)["budgets"].([]any)[0].(map[string]any)
+	if budget["budget"] != "Expenses:Food" || budget["limit"] != "1500.00" || budget["remaining"] != "1475.00" || budget["daysLeft"] != 1.0 {
 		t.Fatalf("budget = %v", budget)
 	}
 	prices := p.must(t, "get_prices", `{"commodity":"usd"}`)["prices"].([]any)
@@ -130,30 +130,38 @@ func TestPlanningReadsWhatThePagesShow(t *testing.T) {
 	}
 }
 
-func TestSetBudgetOnwardAndForOneMonth(t *testing.T) {
+func TestSetBudgetChangesOnlyWhatIsGiven(t *testing.T) {
 	p := planningFor(t, planningLedgerFiles())
-	if output := p.must(t, "set_budget", `{"account":"Expenses:Food","amount":"2,000","currency":"CNY"}`); output["before"] != "1500.00 CNY" {
+	if output := p.must(t, "set_budget", `{"budget":"Expenses:Food","amount":"2,000","rollover":"left"}`); output["before"] != "1500.00 CNY" {
 		t.Fatalf("output = %v", output)
 	}
-	// Onward: the later month's own budget goes too.
-	if got := p.file(t, "budgets.bean"); got != `2026-01-01 custom "budget" Expenses:Food "monthly" 1500.00 CNY
+	// The later month's own budget goes too.
+	want := `2026-01-01 custom "budget" Expenses:Food "monthly" 1500.00 CNY
 2026-06-01 custom "budget" Expenses:Food "monthly" 2000.00 CNY
-` {
+  rollover: "left"
+`
+	if got := p.file(t, "budgets.bean"); got != want {
 		t.Fatalf("budgets:\n%s", got)
 	}
-
-	p = planningFor(t, planningLedgerFiles())
-	p.must(t, "set_budget", `{"account":"Expenses:Food","amount":"2000","currency":"CNY","scope":"month"}`)
-	if got := p.file(t, "budgets.bean"); !strings.HasSuffix(got, `2026-06-01 custom "budget" Expenses:Food "monthly" 2000.00 CNY
-2026-07-01 custom "budget" Expenses:Food "monthly" 1500.00 CNY
-`) || !strings.Contains(got, "2026-08-01") {
+	p.must(t, "set_budget", `{"budget":"Expenses:Food","amount":"2100"}`)
+	if got := p.file(t, "budgets.bean"); got != strings.Replace(want, "2000.00", "2100.00", 1) {
+		t.Fatalf("budgets:\n%s", got)
+	}
+	p.must(t, "set_budget", `{"budget":"Expenses:Food","amount":"0"}`)
+	if got := p.file(t, "budgets.bean"); !strings.HasSuffix(got, `1500.00 CNY
+2026-06-01 custom "budget" Expenses:Food "monthly" 0.00 CNY
+`) {
 		t.Fatalf("budgets:\n%s", got)
 	}
 	for _, params := range []string{
-		`{"account":"Expenses:Fod","amount":"1","currency":"CNY"}`,
-		`{"account":"Assets:Cash","amount":"1","currency":"CNY"}`,
-		`{"account":"Expenses:Food","amount":"-1","currency":"CNY"}`,
-		`{"account":"Expenses:Food","amount":"1","currency":"CNY","month":"6"}`,
+		`{"accounts":["Expenses:Fod"],"amount":"1","currency":"CNY"}`,
+		`{"accounts":["Assets:Cash"],"amount":"1","currency":"CNY"}`,
+		`{"accounts":["Expenses:Rent"],"amount":"-1","currency":"CNY"}`,
+		`{"accounts":["Expenses:Rent"],"amount":"0","currency":"CNY"}`,
+		`{"accounts":["Expenses:Rent"],"amount":"1"}`,
+		`{"tags":["trip"],"amount":"1","currency":"CNY"}`,
+		`{"name":"旅行","period":"once","amount":"1","currency":"CNY"}`,
+		`{"budget":"没有","amount":"1"}`,
 	} {
 		if _, err := p.call(t, "set_budget", params); err == nil {
 			t.Fatalf("%s was accepted", params)
@@ -161,12 +169,49 @@ func TestSetBudgetOnwardAndForOneMonth(t *testing.T) {
 	}
 }
 
+func TestBudgetPlansAreRenamedAndAdjusted(t *testing.T) {
+	p := planningFor(t, planningLedgerFiles())
+	p.must(t, "set_budget", `{"name":"旅行","period":"once","start":"2026-07-01","until":"2026-07-05","tags":["#trip"],"amount":"4000","currency":"CNY"}`)
+	p.must(t, "adjust_budget", `{"budget":"旅行","amount":"200","from":"Expenses:Food"}`)
+	p.must(t, "set_budget", `{"budget":"旅行","name":"出差","amount":"5000"}`)
+	if got := p.file(t, "budgets.bean"); got != planningBudgets+`2026-06-30 custom "budget-adjust" "Expenses:Food" -200.00 CNY
+  with: "出差"
+2026-07-01 custom "budget-adjust" "出差" 200.00 CNY
+  with: "Expenses:Food"
+2026-07-01 custom "budget-plan" "出差" "once" 5000.00 CNY
+  until: 2026-07-05
+  tags: "trip"
+` {
+		t.Fatalf("budgets:\n%s", got)
+	}
+	for _, params := range []string{
+		`{"budget":"出差","amount":"0"}`, `{"budget":"出差","amount":"-1","from":"Expenses:Food"}`, `{"budget":"没有","amount":"1"}`,
+	} {
+		if _, err := p.call(t, "adjust_budget", params); err == nil {
+			t.Fatalf("%s was accepted", params)
+		}
+	}
+	// What the tools write is what the engine reads.
+	read := planningFor(t, map[string]string{"main.bean": planningLedger, "budgets.bean": p.file(t, "budgets.bean"), "recurring.bean": ""})
+	limits := map[string]any{}
+	for _, item := range read.must(t, "get_budget", `{}`)["budgets"].([]any) {
+		budget := item.(map[string]any)
+		limits[budget["budget"].(string)+" "+budget["state"].(string)] = budget["limit"]
+	}
+	if limits["Expenses:Food current"] != "1300.00" || limits["出差 upcoming"] != "5200.00" {
+		t.Fatalf("limits = %v", limits)
+	}
+	p.must(t, "set_budget", `{"budget":"出差","amount":"0"}`)
+	if got := p.file(t, "budgets.bean"); strings.Contains(got, "budget-plan") {
+		t.Fatalf("budgets:\n%s", got)
+	}
+}
+
 func TestPlanningFilesAreIncludedOnce(t *testing.T) {
 	entry := strings.NewReplacer("include \"budgets.bean\"\n", "", "include \"recurring.bean\"\n", "").Replace(planningLedger)
 	root := planningFor(t, map[string]string{"main.bean": entry})
-	for range 2 {
-		root.must(t, "set_budget", `{"account":"Expenses:Food","amount":"2000","currency":"CNY"}`)
-	}
+	root.must(t, "set_budget", `{"accounts":["Expenses:Food"],"amount":"2000","currency":"CNY"}`)
+	root.must(t, "set_budget", `{"budget":"Expenses:Food","amount":"2100"}`)
 	target := app.AppLayoutPath([]byte(entry), "budgets.bean")
 	if strings.HasPrefix(target, app.ManagedSubtreeDir) {
 		if got := root.file(t, "beanpilot/index.bean"); strings.Count(got, `include "budgets.bean"`) != 1 {
