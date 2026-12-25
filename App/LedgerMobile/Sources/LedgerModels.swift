@@ -1919,19 +1919,9 @@ enum NetWorthTrendRange: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Points a window may draw. A one-month window is read day by day; wider
-    /// windows are read as a shape, so they thin the series instead of folding
-    /// it into a dense ribbon.
-    var pointBudget: Int {
-        switch self {
-        case .oneMonth: 64
-        case .threeMonths: 64
-        case .sixMonths: 56
-        case .yearToDate: 48
-        case .oneYear: 48
-        case .all: 40
-        }
-    }
+    /// Points a window may draw: a one-month window is read day by day, wider
+    /// ones as a shape, one point every few days instead of a dense ribbon.
+    static let pointBudget = 64
 
     /// Filters a date-sorted series relative to the *last* point's date, not
     /// today, so a ledger that stops last month still draws a full window.
@@ -1952,28 +1942,32 @@ enum NetWorthTrendRange: String, CaseIterable, Identifiable {
 
     /// The window's points, thinned to `pointBudget` for the chart.
     func series(_ points: [LedgerNetWorthPoint]) -> [LedgerNetWorthPoint] {
-        LedgerNetWorthPoint.sampled(filter(points), maxPoints: pointBudget)
+        LedgerNetWorthPoint.sampled(filter(points), maxPoints: Self.pointBudget)
     }
 }
 
 extension LedgerNetWorthPoint {
-    /// Evenly thins a date-ascending series, always keeping the first and last
-    /// point and never averaging: every point returned is a real ledger closing
-    /// value, so the curve cannot invent a high or a low.
+    /// Thins a date-ascending series to the closing point of equal stretches of
+    /// time, always keeping the first and last point and never averaging: every
+    /// point returned is a real ledger closing value, so the curve cannot invent
+    /// a high or a low. Stretches are cut by date, not by position: months with
+    /// more recorded days would otherwise take the detail from quieter ones.
     static func sampled(_ points: [LedgerNetWorthPoint], maxPoints: Int) -> [LedgerNetWorthPoint] {
-        guard maxPoints >= 2, points.count > maxPoints else { return points }
-        let interiorCount = points.count - 2
-        let slots = maxPoints - 2
-        var sampled: [LedgerNetWorthPoint] = [points[0]]
-        var previous = 0
-        for slot in stride(from: 1, through: slots, by: 1) {
-            let position = Int((Double(slot) * Double(interiorCount) / Double(slots + 1)).rounded())
-            let index = min(max(1 + position, previous + 1), points.count - 2)
-            guard index > previous else { continue }
-            sampled.append(points[index])
-            previous = index
+        guard maxPoints >= 2, points.count > maxPoints,
+              let first = points.first.flatMap({ LedgerDayNumber.of($0.date) }),
+              let last = points.last.flatMap({ LedgerDayNumber.of($0.date) }), last > first else { return points }
+        var sampled = [points[0]]
+        var previous = -1
+        for point in points.dropFirst() {
+            guard let day = LedgerDayNumber.of(point.date), day > first else { continue }
+            let stretch = ((day - first) * (maxPoints - 1) - 1) / (last - first)
+            if stretch == previous {
+                sampled[sampled.count - 1] = point
+            } else {
+                sampled.append(point)
+            }
+            previous = stretch
         }
-        sampled.append(points[points.count - 1])
         return sampled
     }
 }
