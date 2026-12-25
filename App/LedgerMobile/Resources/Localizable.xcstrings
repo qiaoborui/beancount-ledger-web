@@ -39502,6 +39502,646 @@
           }
         }
       }
+    },
+    "%@已付" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid %@"
+          }
+        }
+      }
+    },
+    "%@每月预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly budget for %@"
+          }
+        }
+      }
+    },
+    "%@没设预算，花了 %@，不算在内" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ has no budget: %2$@ spent, not counted here"
+          }
+        }
+      }
+    },
+    "%@等 %lld 类没设预算，花了 %@，不算在内" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and others (%2$lld in all) have no budget: %3$@ spent, not counted here"
+          }
+        }
+      }
+    },
+    "%lld 类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld"
+          }
+        }
+      }
+    },
+    "下面是近 3 个月每类的月均，凑成了整数。用它开始，之后随时能改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your monthly average per category over the last 3 months, rounded. Start with these and change them any time."
+          }
+        }
+      }
+    },
+    "不设" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "今天 %lld日" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today, %lld"
+          }
+        }
+      }
+    },
+    "从这个月起都按新的数。清空金额就不再设预算。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new amounts apply from this month on. Clear an amount to end its budget."
+          }
+        }
+      }
+    },
+    "以后每月" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From now on"
+          }
+        }
+      }
+    },
+    "先按平时的花法来一份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start from what you usually spend"
+          }
+        }
+      }
+    },
+    "前 %lld 个月超了 %lld 次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over in %2$lld of the last %1$lld months"
+          }
+        }
+      }
+    },
+    "前 %lld 个月都没超" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Within budget for the last %lld months"
+          }
+        }
+      }
+    },
+    "加预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Budget"
+          }
+        }
+      }
+    },
+    "只改 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ only"
+          }
+        }
+      }
+    },
+    "只这个月按新的数，下个月回到原来的。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new amounts apply this month only; next month goes back to the old ones."
+          }
+        }
+      }
+    },
+    "可以在预算页重新加上。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can add one again on the Budget page."
+          }
+        }
+      }
+    },
+    "回到本月可以设一份。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go back to this month to set one."
+          }
+        }
+      }
+    },
+    "固定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed"
+          }
+        }
+      }
+    },
+    "就用这份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use These"
+          }
+        }
+      }
+    },
+    "已用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent"
+          }
+        }
+      }
+    },
+    "已用 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ spent"
+          }
+        }
+      }
+    },
+    "已用 %@，预算 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ spent of %2$@"
+          }
+        }
+      }
+    },
+    "平均每天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily average"
+          }
+        }
+      }
+    },
+    "平均每天 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a day on average"
+          }
+        }
+      }
+    },
+    "日常" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyday"
+          }
+        }
+      }
+    },
+    "最近流水" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent Transactions"
+          }
+        }
+      }
+    },
+    "月底预计" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month-end forecast"
+          }
+        }
+      }
+    },
+    "有 %lld 条预算不是按月的支出预算，没有算在内。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not counted: %lld budget entries that are not monthly expense budgets."
+          }
+        }
+      }
+    },
+    "本月超出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over this month by"
+          }
+        }
+      }
+    },
+    "本月还能花" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left to spend this month"
+          }
+        }
+      }
+    },
+    "来自周期记账" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From recurring entries"
+          }
+        }
+      }
+    },
+    "正在计算预算…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculating budgets…"
+          }
+        }
+      }
+    },
+    "每天可花" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A day to spend"
+          }
+        }
+      }
+    },
+    "每月合计" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly total"
+          }
+        }
+      }
+    },
+    "每月花多少合适，花得快不快" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What to spend each month, and how fast it goes"
+          }
+        }
+      }
+    },
+    "没有汇率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No rate"
+          }
+        }
+      }
+    },
+    "没细分的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not broken down"
+          }
+        }
+      }
+    },
+    "没设预算的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not budgeted"
+          }
+        }
+      }
+    },
+    "添加分类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Category"
+          }
+        }
+      }
+    },
+    "给常花钱的分类各定一个每月上限，这里会告诉你花得快不快。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the categories you spend on a monthly limit, and see here whether you are ahead of the month."
+          }
+        }
+      }
+    },
+    "编辑预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Budgets"
+          }
+        }
+      }
+    },
+    "自己填" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill In Myself"
+          }
+        }
+      }
+    },
+    "色块越过竖线，就是花得比日子快。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A band past the line is spent faster than the month goes by."
+          }
+        }
+      }
+    },
+    "虚线是现在的预算。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dashed line is the current budget."
+          }
+        }
+      }
+    },
+    "设置预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Budgets"
+          }
+        }
+      }
+    },
+    "超 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ over"
+          }
+        }
+      }
+    },
+    "超出预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over budget"
+          }
+        }
+      }
+    },
+    "近 3 个月平均 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3-month average %@"
+          }
+        }
+      }
+    },
+    "还有" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remaining"
+          }
+        }
+      }
+    },
+    "还有 %lld 天，平均每天 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld days left, %2$@ a day"
+          }
+        }
+      }
+    },
+    "还有 %lld 笔没记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld not recorded yet"
+          }
+        }
+      }
+    },
+    "还没有预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Budgets Yet"
+          }
+        }
+      }
+    },
+    "这一类没有预算了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Longer Budgeted"
+          }
+        }
+      }
+    },
+    "这个月没有预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Budgets This Month"
+          }
+        }
+      }
+    },
+    "这个月省下" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unspent this month"
+          }
+        }
+      }
+    },
+    "这个月超出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over budget by"
+          }
+        }
+      }
+    },
+    "这个月过了 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of the month has passed"
+          }
+        }
+      }
+    },
+    "这个月还没有流水。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No transactions this month yet."
+          }
+        }
+      }
+    },
+    "这些分类近 3 个月平均每月花 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These categories average %@ a month over the last 3 months"
+          }
+        }
+      }
+    },
+    "选择月份，当前为%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a month, now %@"
+          }
+        }
+      }
+    },
+    "预算" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget"
+          }
+        }
+      }
+    },
+    "预算 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget %@"
+          }
+        }
+      }
+    },
+    "预算 %@，账本里没有它的汇率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget %@; the ledger has no rate for it"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

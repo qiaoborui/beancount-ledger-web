@@ -90,6 +90,16 @@ The app's 汇率与价格 page (Settings) writes `price` directives to a file pe
 
 Exchange rates come from [Frankfurter](https://frankfurter.dev/) with the date the source gives them; stock and fund prices are typed in. A fetched rate that any ledger file already has for that day is not written again, so a script can keep maintaining `prices.bean`. When two devices both updated a year file, sync merges it price by price. Keep notes and hand-written lines out of these files: the app does not change one that holds anything else.
 
+## Budgets
+
+The app's 预算 page keeps monthly budgets in `budgets.bean`, as the directives Fava reads:
+
+```beancount
+2026-02-01 custom "budget" Expenses:Food "monthly" 2400.00 CNY
+```
+
+A budget holds from its month on, until a later one for the same account; an amount of 0 ends it. It covers the account's subcategories, except those with a budget of their own. Budgets written by hand in another file count too, and changing one in the app replaces it there. Only `"monthly"` budgets on `Expenses:` accounts are read.
+
 ## Attachments
 
 The app's 附件 page lists Beancount `document` directives. A file added there is stored under its account, and the directive goes to that month's transaction file:
