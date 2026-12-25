@@ -284,9 +284,15 @@ test('read-only navigation and responsive surfaces', async ({ app, device, scree
   for (const [id, kind, title] of [['more-analysis-incomeExpense', 'incomeExpense', '收支分析'], ['more-analysis-investments', 'investments', '投资']]) {
     await openMoreRow(screen, id!);
     await expect(screen.getByTestId(`analysis-content-${kind}`)).toBeVisible({ timeout: 3_000 });
-    await expect(rangeButton(screen).first()).toBeAttached();
     // Compact pages hide the navigation bar and draw title, period and sync
-    // status in their own top bar.
+    // status in their own top bar. 投资 is about today: it has a currency
+    // there instead of a period.
+    if (kind === 'investments') {
+      await expect(screen.getByTestId('investments-currency')).toBeVisible();
+      await expect(rangeButton(screen)).toHaveCount(0);
+    } else {
+      await expect(rangeButton(screen).first()).toBeAttached();
+    }
     await expect(exactText(screen, title!).first()).toBeVisible();
     await expect(screen.getByTestId('ledger-sync-status')).toBeVisible();
     await backToMore(screen);
