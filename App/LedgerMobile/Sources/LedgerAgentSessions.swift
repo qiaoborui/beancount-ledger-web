@@ -283,6 +283,8 @@ final class LedgerAgentSessions: ObservableObject {
     var boundLedger: UUID? { ledgerID }
     private var storage: Storage?
     private var loading: Task<Void, Never>?
+    /// The latest storage write; see `enqueueWrite`.
+    private var lastWrite: Task<Void, Never>?
     /// What the composer held when the user left each conversation; kept
     /// only while the app runs.
     private var unsent: [UUID: String] = [:]
@@ -466,7 +468,7 @@ final class LedgerAgentSessions: ObservableObject {
         saved.removeAll { $0.id == id }
         unsent[id] = nil
         if let storage {
-            Task {
+            enqueueWrite {
                 await storage.remove(id)
                 LedgerAgentCloudSync.shared.localChanged()
             }
@@ -489,7 +491,7 @@ final class LedgerAgentSessions: ObservableObject {
         saved.removeAll { !keep.contains($0.id) }
         unsent = unsent.filter { keep.contains($0.key) }
         guard let storage else { return }
-        Task {
+        enqueueWrite {
             if keep.isEmpty { await storage.removeAll() } else { for id in removed { await storage.remove(id) } }
             LedgerAgentCloudSync.shared.localChanged()
         }
@@ -520,6 +522,17 @@ final class LedgerAgentSessions: ObservableObject {
         }
     }
 
+    /// Runs storage writes one at a time, in the order they were asked for. A
+    /// save takes several steps, so a delete that ran in between would have
+    /// the rest of the save bring the deleted conversation's files back.
+    private func enqueueWrite(_ write: @escaping @MainActor () async -> Void) {
+        let previous = lastWrite
+        lastWrite = Task {
+            await previous?.value
+            await write()
+        }
+    }
+
     private func save(_ conversation: LedgerAgentConversation) {
         guard var record = conversation.saved() else { return }
         // The name and pin are the user's, kept on the saved record rather
@@ -542,7 +555,7 @@ final class LedgerAgentSessions: ObservableObject {
         let answer = conversation.messages.last.flatMap { $0.role == .assistant && !$0.stopped ? $0 : nil }
         let artifacts = answer.map { LedgerAgentArtifactRecord.specs(in: $0.text) } ?? []
         let conversationID = record.id
-        Task {
+        enqueueWrite {
             try? await storage.save(record.id, data)
             if let answer {
                 for spec in artifacts {
@@ -747,7 +760,7 @@ final class LedgerAgentSessions: ObservableObject {
         guard record != before else { return }
         if let index = saved.firstIndex(where: { $0.id == id }) { saved[index] = record } else { merge([record]) }
         guard let storage, let data = try? Self.encoder.encode(record) else { return }
-        Task {
+        enqueueWrite {
             try? await storage.save(id, data)
             LedgerAgentCloudSync.shared.localChanged()
         }
