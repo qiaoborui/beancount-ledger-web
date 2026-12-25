@@ -1614,6 +1614,16 @@
         }
       }
     },
+    "补汇率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add rates"
+          }
+        }
+      }
+    },
     "请选择附件所属的账户" : {
       "localizations" : {
         "en" : {
