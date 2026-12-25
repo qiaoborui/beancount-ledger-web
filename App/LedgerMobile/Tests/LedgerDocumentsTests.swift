@@ -192,11 +192,9 @@ final class LedgerDocumentsTests: XCTestCase {
         let before = try await repository.documents()
         XCTAssertEqual(before.documents.map(\.path), [bill])
         XCTAssertTrue(before.unregistered.allSatisfy { $0.modified != nil })
-        XCTAssertEqual(before.unregistered.map {
-            var file = $0
-            file.modified = nil
-            return file
-        }, [
+        var undated = before.unregistered
+        for index in undated.indices { undated[index].modified = nil }
+        XCTAssertEqual(undated, [
             .init(path: path, bytes: Self.pdf.count, suggestedDate: "2026-09-02", suggestedAccount: "Assets:Cash"),
             .init(path: "documents/misc/scan.jpg", bytes: Self.pdf.count, suggestedDate: nil, suggestedAccount: nil),
         ])
