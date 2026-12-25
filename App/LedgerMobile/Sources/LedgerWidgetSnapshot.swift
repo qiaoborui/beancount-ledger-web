@@ -42,7 +42,7 @@ struct LedgerWidgetSnapshot: Codable, Equatable, Sendable {
     let imports: [LedgerWidgetImportSnapshot]
     let importsUpdatedAt: Date?
     var insights: LedgerWidgetExpenseInsights? = nil
-    /// This month's budgets; nil when they could not be read.
+    /// The budgets in progress; nil when they could not be read.
     var budget: LedgerWidgetBudgetSnapshot? = nil
 
     init(
@@ -70,7 +70,8 @@ struct LedgerWidgetSnapshot: Codable, Equatable, Sendable {
         imports = try container.decodeIfPresent([LedgerWidgetImportSnapshot].self, forKey: .imports) ?? []
         importsUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .importsUpdatedAt)
         insights = try container.decodeIfPresent(LedgerWidgetExpenseInsights.self, forKey: .insights)
-        budget = try container.decodeIfPresent(LedgerWidgetBudgetSnapshot.self, forKey: .budget)
+        // One an earlier version kept has another shape; the other widgets don't need it.
+        budget = try? container.decodeIfPresent(LedgerWidgetBudgetSnapshot.self, forKey: .budget)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -85,43 +86,47 @@ struct LedgerWidgetSnapshot: Codable, Equatable, Sendable {
     }
 }
 
-/// One month's budgets. What depends on the day is worked out when the widget
-/// draws, so it stays right on a day the app is not opened.
+/// The budgets to look at first. What depends on the day is worked out when
+/// the widget draws, so it stays right on a day the app is not opened.
 struct LedgerWidgetBudgetSnapshot: Codable, Equatable, Sendable {
-    struct Category: Codable, Equatable, Identifiable, Sendable {
-        let account: String
+    struct Item: Codable, Equatable, Identifiable, Sendable {
+        let key: String
         let label: String
-        let amount: Int
+        /// The first and last day of its period.
+        let start: String
+        let end: String
+        let currency: String
+        let limit: Int
         let used: Int
+        /// Filled by recurring entries, so it keeps no pace.
+        let fixed: Bool
 
-        var id: String { account }
-        var isOver: Bool { used > amount }
+        var id: String { key }
+        var remaining: Int { limit - used }
+        var isOver: Bool { used > limit }
+        var ratio: Double { limit > 0 ? Double(used) / Double(limit) : isOver ? 1 : 0 }
+
+        /// The day of the period, from 1, and how many it has; nil outside it.
+        func day(now: Date, calendar: Calendar = .current) -> (day: Int, days: Int)? {
+            let today = LedgerWidgetDates.localDay(now, calendar: calendar)
+            guard start <= today, today <= end, let first = LedgerWidgetDates.date(start), let last = LedgerWidgetDates.date(end),
+                  let date = LedgerWidgetDates.date(today) else { return nil }
+            func days(_ date: Date) -> Int { Int((date.timeIntervalSince(first) / 86_400).rounded()) + 1 }
+            return (days(date), days(last))
+        }
+
+        /// What can be spent a day until the period ends, today included.
+        func perDay(now: Date, calendar: Calendar = .current) -> Int? {
+            fixed ? nil : day(now: now, calendar: calendar).map { max(0, remaining) / ($0.days - $0.day + 1) }
+        }
     }
 
-    /// yyyy-MM
-    let month: String
-    let currency: String
-    /// 0 without budgets.
-    let total: Int
-    let used: Int
-    /// What fixed entries (rent, subscriptions) still need.
-    let reserved: Int
-    /// The ones to look at first, at most three.
-    let categories: [Category]
+    /// The one put first, then up to three others; empty without budgets.
+    let items: [Item]
 
-    var remaining: Int { total - used }
-
-    /// The day of the month and how many it has; nil outside the month.
-    func day(now: Date, calendar: Calendar = .current) -> (day: Int, days: Int)? {
-        let today = LedgerWidgetDates.localDay(now, calendar: calendar)
-        guard today.hasPrefix(month + "-"), let day = Int(today.suffix(2)), let first = LedgerWidgetDates.date(month + "-01"),
-              let days = LedgerWidgetDates.calendar.range(of: .day, in: .month, for: first)?.count else { return nil }
-        return (day, days)
-    }
-
-    /// What can be spent a day until the month ends, today included.
-    func perDay(now: Date, calendar: Calendar = .current) -> Int? {
-        day(now: now, calendar: calendar).map { max(0, remaining - reserved) / ($0.days - $0.day + 1) }
+    /// The ones whose period has not ended since the app last wrote them.
+    func current(now: Date, calendar: Calendar = .current) -> [Item] {
+        items.filter { $0.day(now: now, calendar: calendar) != nil }
     }
 }
 

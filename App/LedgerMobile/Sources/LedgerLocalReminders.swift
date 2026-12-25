@@ -200,13 +200,15 @@ final class LedgerLocalReminders: ObservableObject {
     private func alertBudgets(_ session: LedgerSession, now: Date) async {
         guard case let .local(id) = session.location, !session.isDemoMode,
               // A locked ledger cannot be read; unlocking it comes back here.
-              let overview = try? await session.budget(month: LedgerBudgetMonth.of(LedgerDateRange.today(now: now))),
+              let overview = try? await session.budget(),
               session.location == .local(id) else { return }
         let key = Self.budgetStateKey + id.uuidString
-        let last = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(LedgerBudgetAlerts.State.self, from: $0) }
+        let kept = defaults.data(forKey: key)
+        let last = kept.flatMap { try? JSONDecoder().decode(LedgerBudgetAlerts.State.self, from: $0) }
         let (state, fresh) = LedgerBudgetAlerts.look(at: overview, last: last)
         if state != last { defaults.set(try? JSONEncoder().encode(state), forKey: key) }
-        guard fresh > 0 else { return }
+        // What an earlier version kept cannot be read, and is no first look.
+        guard fresh > 0, kept == nil || last != nil else { return }
         add(LedgerBudgetAlerts.occurrence(count: fresh, now: now), trigger: nil)
     }
 

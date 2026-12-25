@@ -335,10 +335,12 @@ actor LocalLedgerRepository: LedgerRepository {
         try await readSnapshot("/api/ledger/budget", query: query).1
     }
 
-    /// The newest transactions under `account` in a range, for a preview.
-    func budgetTransactions(account: String, start: String, end: String, limit: Int) async throws -> [LedgerTransaction] {
-        try await readSnapshot("/api/ledger/transactions/page", query: ["start": start, "end": end, "q": "",
-            "limit": String(limit), "account": account]).1.decodeTransactionPage().transactions
+    /// The newest transactions of a range, of one account when it is given,
+    /// for a preview.
+    func previewTransactions(account: String?, start: String, end: String, limit: Int) async throws -> [LedgerTransaction] {
+        var query = ["start": start, "end": end, "q": "", "limit": String(limit)]
+        query["account"] = account
+        return try await readSnapshot("/api/ledger/transactions/page", query: query).1.decodeTransactionPage().transactions
     }
 
     /// Raw date-range candidates; filtering belongs exclusively to the Swift reducer.

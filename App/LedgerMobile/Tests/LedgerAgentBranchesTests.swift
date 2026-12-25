@@ -544,6 +544,44 @@ final class LedgerAgentBranchesTests: XCTestCase {
         try await waitFor { await store.branchCount(id) == 0 }
     }
 
+    /// A save still under way when its conversation is deleted must not bring
+    /// the files back.
+    @MainActor
+    func testDeletingDuringASaveLeavesNothingBehind() async throws {
+        let store = MemoryStore()
+        var storage = store.storage
+        let save = storage.save
+        storage.save = { id, data in
+            try await Task.sleep(nanoseconds: 50_000_000)
+            try await save(id, data)
+        }
+        let removed = Recorder<UUID>()
+        let remove = storage.remove
+        storage.remove = { id in
+            await remove(id)
+            removed.append(id)
+        }
+        let sessions = LedgerAgentSessions()
+        sessions.bind(ledger: UUID(), storage: storage)
+        let conversation = sessions.current
+        conversation.truncate = { transcript, _ in transcript + "-cut" }
+        try await ask(conversation, "十月餐饮", reply: "812 元", transcript: "t1")
+        let answer = try XCTUnwrap(conversation.messages.last)
+        conversation.regenerate(answer.id, reporting: Self.reply("813 元", transcript: "t2"))
+        try await waitUntilSettled(conversation)
+        let id = conversation.id
+        sessions.delete(id)
+        try await waitFor { removed.values == [id] }
+        // Long enough for a save that had not finished to write the rest.
+        try await Task.sleep(nanoseconds: 200_000_000)
+        let files = await store.load().count
+        let transcript = await store.transcript(id)
+        let branches = await store.branchCount(id)
+        XCTAssertEqual(files, 0)
+        XCTAssertNil(transcript)
+        XCTAssertEqual(branches, 0)
+    }
+
     // MARK: Copy
 
     func testPlainTextDropsTheMarkdown() {

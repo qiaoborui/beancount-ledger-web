@@ -3679,7 +3679,7 @@ enum OverviewSection: String, CaseIterable, Codable, Hashable, Identifiable, Sen
     var detail: String {
         switch self {
         case .retention: String(localized: "净结余、留存率与收支")
-        case .budget: String(localized: "还能花多少，哪几类花得快")
+        case .budget: String(localized: "置顶的预算还剩多少，哪几条花得快")
         case .periodStats: String(localized: "日均、笔数、环比与同比")
         case .spendingTrend: String(localized: "近 6 或 12 个月支出")
         case .spendingCategories: String(localized: "本期各分类支出占比")

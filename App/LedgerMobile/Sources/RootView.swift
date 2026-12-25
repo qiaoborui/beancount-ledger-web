@@ -640,9 +640,9 @@ private struct MainTabView: View {
             .ledgerPrivacyProtectedSheet()
         }
         // 预算 from its widget, a 超支提醒 or the overview's card.
-        .sheet(item: budgetBinding) { request in
+        .sheet(item: budgetBinding) { _ in
             NavigationStack {
-                LedgerBudgetView(month: request.month)
+                LedgerBudgetView()
             }
             .environment(\.ledgerBarlessPush, true)
             .ledgerPrivacyProtectedSheet()

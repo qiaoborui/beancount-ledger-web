@@ -43,11 +43,10 @@ enum LedgerWidgetSnapshotBuilder {
     }
 
     static func budget(_ overview: LedgerBudgetOverview, accounts: [LedgerAccount]) -> LedgerWidgetBudgetSnapshot {
-        LedgerWidgetBudgetSnapshot(month: overview.report.month, currency: overview.report.currency,
-            total: overview.total, used: overview.used, reserved: overview.reserved,
-            categories: overview.ranked.prefix(3).map {
-                .init(account: $0.account, label: LedgerBudgetName.title($0.account, accounts: accounts), amount: $0.amount, used: $0.used)
-            })
+        LedgerWidgetBudgetSnapshot(items: ([overview.lead].compactMap { $0 } + overview.others.prefix(3)).map { entry in
+            .init(key: entry.id, label: LedgerBudgetName.title(entry.line, accounts: accounts), start: entry.line.start, end: entry.line.end,
+                  currency: entry.line.currency, limit: entry.line.limit, used: entry.line.used, fixed: entry.fixed != nil)
+        })
     }
 
     private static func importSnapshots(

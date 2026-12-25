@@ -173,8 +173,8 @@ private struct OverviewPage: View, Equatable {
         case .retention:
             VStack(spacing: 0) { retentionHero(ledger); cashflow(ledger) }
         case .budget:
-            if inputs.isLocal, let month = LedgerBudgetMonth.shown(in: inputs.range, today: inputs.today) {
-                OverviewBudgetSection(session: session, month: month, refreshKey: "\(inputs.generation)|\(inputs.today)|\(month)",
+            if inputs.isLocal, inputs.range.start <= inputs.today, inputs.today <= inputs.range.end {
+                OverviewBudgetSection(session: session, refreshKey: "\(inputs.generation)|\(inputs.today)|\(session.pinnedBudget ?? "")",
                                       amountsVisible: inputs.amountsVisible)
             }
         case .periodStats:
