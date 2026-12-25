@@ -321,23 +321,26 @@ struct LedgerBudgetEditor: View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerEventHeading(title: String(localized: "到期以后")).padding(.top, 28).padding(.bottom, LedgerSpace.medium)
             LedgerCard {
-                LedgerCardField(title: String(localized: "没花完的留到下一期")) {
-                    Toggle("没花完的留到下一期", isOn: $draft.carryLeft).labelsHidden().accessibilityIdentifier("budget-carry-left")
-                }
-                LedgerCardField(title: String(localized: "超出的从下一期扣")) {
-                    Toggle("超出的从下一期扣", isOn: $draft.carryOver).labelsHidden().accessibilityIdentifier("budget-carry-over")
-                }
+                toggle(String(localized: "没花完的留到下一期"), isOn: $draft.carryLeft, identifier: "budget-carry-left")
+                toggle(String(localized: "超出的从下一期扣"), isOn: $draft.carryOver, identifier: "budget-carry-over")
             }
+        }
+    }
+
+    /// The app's own switch: the system's white knob is lost on the light fill
+    /// of dark mode.
+    private func toggle(_ title: String, isOn: Binding<Bool>, identifier: String) -> some View {
+        LedgerCardField(title: title) {
+            Toggle(isOn: isOn) { EmptyView() }.toggleStyle(BalancedToggleStyle())
+                .accessibilityLabel(title).accessibilityIdentifier(identifier)
         }
     }
 
     private var alertCard: some View {
         VStack(alignment: .leading, spacing: LedgerSpace.small) {
             LedgerCard {
-                LedgerCardField(title: String(localized: "超支时提醒")) {
-                    Toggle("超支时提醒", isOn: Binding(get: { alert }, set: { alert = $0; alertChanged = true })).labelsHidden()
-                        .accessibilityIdentifier("budget-alert")
-                }
+                toggle(String(localized: "超支时提醒"), isOn: Binding(get: { alert }, set: { alert = $0; alertChanged = true }),
+                       identifier: "budget-alert")
             }
             if alert, !reminders.settings.budget.isEnabled {
                 Text("超支提醒现在是关的。保存后会打开，别的预算超支也会提醒。").balancedFont(size: LedgerType.note)

@@ -206,7 +206,7 @@ func TestBudgetPlansAreRenamedAndAdjusted(t *testing.T) {
 		t.Fatalf("limits = %v", limits)
 	}
 	p.must(t, "set_budget", `{"budget":"出差","amount":"0"}`)
-	if got := p.file(t, "budgets.bean"); strings.Contains(got, "budget-plan") {
+	if got := p.file(t, "budgets.bean"); strings.Contains(got, "budget-plan") || strings.Contains(got, "budget-adjust") {
 		t.Fatalf("budgets:\n%s", got)
 	}
 }

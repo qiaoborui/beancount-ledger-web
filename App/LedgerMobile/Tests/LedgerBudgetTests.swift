@@ -316,6 +316,43 @@ final class LedgerBudgetTests: XCTestCase {
         """)
     }
 
+    func testDeletingTakesItsAdjustmentsAndGivesBackWhatItGot() throws {
+        let kept = """
+        2026-01-01 custom "budget" Expenses:Food "monthly" 500.00 CNY
+        2026-11-02 custom "budget-adjust" "Expenses:Food" -5.00 CNY
+          with: "Expenses:Home"
+
+        """
+        let changed = try apply([.adjust("Expenses:Home", amount: 10000, day: "2026-12-24", from: nil),
+                                 .adjust("Expenses:Home", amount: 5000, day: "2026-12-24", from: "Expenses:Food"),
+                                 .adjust("Expenses:Food", amount: 700, day: "2026-12-24", from: "Expenses:Home"),
+                                 .end("Expenses:Home")],
+                                to: [target: kept + "2026-12-01 custom \"budget\" Expenses:Home \"monthly\" 650.00 CNY\n"])
+        // What it gave to another stays there.
+        XCTAssertEqual(changed[target], kept + """
+        2026-12-24 custom "budget-adjust" "Expenses:Food" 7.00 CNY
+          with: "Expenses:Home"
+
+        """)
+    }
+
+    func testMergingKeepsAdjustments() throws {
+        let before = """
+        2026-12-01 custom "budget" Expenses:Food:Lunch "monthly" 100.00 CNY
+        2026-12-01 custom "budget" Expenses:Food:Coffee "monthly" 50.00 CNY
+
+        """
+        let merge = LedgerBudgetMerge(account: "Expenses:Food", currency: "CNY",
+                                      lines: [line("Expenses:Food:Lunch", 10000, 0), line("Expenses:Food:Coffee", 5000, 0)])
+        let merged = try apply([.adjust("Expenses:Food:Lunch", amount: 1000, day: "2026-12-24", from: "Expenses:Food:Coffee"),
+                                .adjust("Expenses:Food:Lunch", amount: 2000, day: "2026-12-24", from: nil), .merge(merge)], to: [target: before])
+        XCTAssertEqual(merged[target], """
+        2026-12-24 custom "budget-adjust" "Expenses:Food" 20.00 CNY
+        2026-12-01 custom "budget" Expenses:Food "monthly" 150.00 CNY
+
+        """)
+    }
+
     func testDraftsSayWhatIsMissing() {
         XCTAssertNil(draft(["Expenses:Food"], 1).problem)
         XCTAssertEqual(draft(["Expenses:Food"], 0).problem, .amount)

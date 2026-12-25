@@ -69,6 +69,7 @@ struct LedgerBudgetAdjustView: View {
                 .padding(.vertical, LedgerSpace.small)
             }
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(BalancedPalette.page)
             .tint(BalancedPalette.fill)
             .navigationTitle(moving ? "从别的预算挪" : "这一期加减")
@@ -77,6 +78,10 @@ struct LedgerBudgetAdjustView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.disabled(busy).accessibilityLabel("取消")
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("完成") { focused = false }
                 }
             }
         }
@@ -92,7 +97,7 @@ struct LedgerBudgetAdjustView: View {
         let names = LedgerBudgetNames(session)
         return LedgerCard {
             ForEach(request.givers) { line in
-                Button { from = line.key } label: {
+                Button { (from, focused) = (line.key, false) } label: {
                     LedgerCardRow(systemImage: names.icon(line), title: names.title(line), detail: String(localized: "剩 \(figure(line.remaining))")) {
                         if from == line.key {
                             Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(BalancedPalette.ink)

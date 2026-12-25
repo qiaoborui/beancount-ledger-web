@@ -22,7 +22,7 @@ type budgetDirective struct {
 	start, end                       int
 	date, kind, key                  string
 	period, number, currency         string
-	name, until, rollover            string
+	name, until, rollover, with      string
 	accounts, tags, paidFrom, others []string
 }
 
@@ -97,6 +97,8 @@ func (d *budgetDirective) meta(line string) {
 		d.name = value
 	case match[1] == "until":
 		d.until = value
+	case match[1] == "with":
+		d.with = value
 	case match[1] == "rollover":
 		d.rollover = strings.ToLower(value)
 		if d.rollover == "true" {
@@ -177,11 +179,11 @@ func (f *budgetFiles) directives() []budgetDirective {
 	return all
 }
 
-// remove deletes the budget directives (not the adjustments) that match.
+// remove deletes the directives that match.
 func (f *budgetFiles) remove(matches func(budgetDirective) bool) {
 	for _, name := range f.names {
 		for _, directive := range slices.Backward(budgetDirectives(name, f.lines[name])) {
-			if directive.kind != "budget-adjust" && matches(directive) {
+			if matches(directive) {
 				f.lines[name] = slices.Delete(f.lines[name], directive.start, directive.end)
 				f.changed[name] = true
 			}
@@ -201,9 +203,9 @@ func (f *budgetFiles) rekey(old, key, from string, plans bool) {
 		lines := f.lines[directive.file]
 		for at := directive.start; at < directive.end; at++ {
 			match := budgetMeta.FindStringSubmatch(lines[at])
-			header := at == directive.start && directive.key == old &&
-				(directive.kind == "budget-adjust" && directive.date >= from || directive.kind == "budget-plan" && plans)
-			if header || at > directive.start && directive.kind == "budget-adjust" && match != nil && match[1] == "with" {
+			adjustment := directive.kind == "budget-adjust" && directive.date >= from
+			header := at == directive.start && directive.key == old && (adjustment || directive.kind == "budget-plan" && plans)
+			if header || at > directive.start && adjustment && match != nil && match[1] == "with" {
 				lines[at] = strings.Replace(lines[at], `"`+old+`"`, `"`+key+`"`, 1)
 				f.changed[directive.file] = true
 			}
@@ -308,6 +310,7 @@ func (p planning) setBudget(raw json.RawMessage) (any, error) {
 	before := strings.TrimSpace(next.number + " " + next.currency)
 	if old != nil && strings.Trim(amount, "0.") == "" {
 		files.end(*old, today)
+		files.dropAdjustments(*old, today)
 		return map[string]any{"path": files.target, "budget": old.key, "ended": true, "before": before}, p.saveBudgets(files)
 	}
 	next.number = amount
@@ -386,7 +389,9 @@ func (p planning) setBudget(raw json.RawMessage) (any, error) {
 		files.end(*old, today)
 		files.rekey(old.key, next.key, budgetStart(old.period, today), false)
 	}
-	files.remove(func(d budgetDirective) bool { return d.key == next.key && (d.once() || d.date >= next.date) })
+	files.remove(func(d budgetDirective) bool {
+		return d.kind != "budget-adjust" && d.key == next.key && (d.once() || d.date >= next.date)
+	})
 	files.add(next.lines()...)
 	if err := p.saveBudgets(files); err != nil {
 		return nil, err
@@ -399,12 +404,42 @@ func (p planning) setBudget(raw json.RawMessage) (any, error) {
 func (f *budgetFiles) end(budget budgetDirective, day time.Time) {
 	start := budgetStart(budget.period, day)
 	f.remove(func(d budgetDirective) bool {
-		return d.key == budget.key && (d.once() || budget.once() || d.date >= start)
+		return d.kind != "budget-adjust" && d.key == budget.key && (d.once() || budget.once() || d.date >= start)
 	})
 	if !slices.ContainsFunc(f.directives(), func(d budgetDirective) bool { return d.kind != "budget-adjust" && d.key == budget.key }) {
 		return
 	}
 	f.add(budgetDirective{date: start, kind: budget.kind, key: budget.key, period: budget.period, number: "0.00", currency: budget.currency}.lines()...)
+}
+
+// dropAdjustments removes the adjustments of a budget that ended, so that a new
+// one does not get them; what it was given goes back where that period still
+// runs.
+func (f *budgetFiles) dropAdjustments(budget budgetDirective, day time.Time) {
+	from := func(d budgetDirective) string {
+		if d.once() {
+			return ""
+		}
+		return budgetStart(d.period, day)
+	}
+	own, starts := from(budget), map[string]string{}
+	for _, item := range f.directives() {
+		if item.kind == "budget-adjust" && item.with == budget.key {
+			if giver := f.budget(item.key, day); giver != nil {
+				starts[item.key] = from(*giver)
+			}
+		}
+	}
+	f.remove(func(d budgetDirective) bool {
+		if d.kind != "budget-adjust" {
+			return false
+		}
+		if d.key == budget.key {
+			return d.date >= own
+		}
+		start, runs := starts[d.key]
+		return d.with == budget.key && strings.HasPrefix(d.number, "-") && runs && d.date >= start
+	})
 }
 
 func validDate(day string) bool {

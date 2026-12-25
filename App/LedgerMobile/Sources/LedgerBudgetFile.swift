@@ -94,6 +94,8 @@ struct LedgerBudgetFile: Equatable, Sendable {
         let period: LedgerBudgetPeriod?
         let number: String
         let currency: String
+        /// The other budget of a move.
+        let with: String?
         /// Metadata this app does not write, as it stands.
         let extra: [String]
 
@@ -116,6 +118,9 @@ struct LedgerBudgetFile: Equatable, Sendable {
             let period = kind == .adjust ? nil : LedgerBudgetPeriod(rawValue: values.remove(at: 1))
             found.append(Directive(range: range, kind: kind, date: "\(match.1)-" + String(format: "%02d-%02d", month, day), key: values[0],
                                    period: period, number: values[1], currency: values[2],
+                                   with: lines[range.dropFirst()].first { Self.metadataKey($0) == "with" }.flatMap {
+                                       $0.firstMatch(of: #/:\s*"([^"]*)"/#).map { String($0.1) }
+                                   },
                                    extra: lines[range.dropFirst()].filter { !known.contains(Self.metadataKey($0)) }))
         }
         return found
@@ -132,9 +137,7 @@ struct LedgerBudgetFile: Equatable, Sendable {
     }
 
     mutating func remove(where matches: (Directive) -> Bool) {
-        for directive in directives.reversed() where directive.kind != .adjust && matches(directive) {
-            lines.removeSubrange(directive.range)
-        }
+        for directive in directives.reversed() where matches(directive) { lines.removeSubrange(directive.range) }
     }
 
     /// Gives adjustments from a day on, and every directive of a renamed plan,
@@ -144,7 +147,7 @@ struct LedgerBudgetFile: Equatable, Sendable {
             let renamed = directive.kind == .adjust ? directive.date >= day : directive.kind == .plan && plans
             for index in directive.range {
                 let isHeader = index == directive.range.lowerBound
-                guard isHeader ? renamed && directive.key == old : directive.kind == .adjust && Self.metadataKey(lines[index]) == "with",
+                guard isHeader ? renamed && directive.key == old : directive.kind == .adjust && renamed && Self.metadataKey(lines[index]) == "with",
                       let range = lines[index].range(of: "\"\(old)\"") else { continue }
                 lines[index].replaceSubrange(range, with: "\"\(new)\"")
             }
@@ -178,10 +181,19 @@ struct LedgerBudgetFiles: Equatable, Sendable {
         for change in changes {
             switch change {
             case let .save(draft, replacing): try save(draft, replacing: replacing, today: today)
-            case let .end(key): end(try current(key, on: today), today: today)
+            case let .end(key):
+                let budget = try current(key, on: today)
+                end(budget, today: today)
+                dropAdjustments(of: budget, today: today)
             case let .adjust(key, amount, day, from): try adjust(key, amount: amount, day: day, from: from)
             case let .merge(merge):
-                for line in merge.lines { end(try current(line.key, on: today), today: today) }
+                for line in merge.lines {
+                    let budget = try current(line.key, on: today)
+                    end(budget, today: today)
+                    for path in files.keys { files[path]?.rekey(budget.key, to: merge.account, from: Self.start(budget, today: today), plans: false) }
+                }
+                // What moved between them stays within the one they became.
+                for path in files.keys { files[path]?.remove { $0.kind == .adjust && $0.key == merge.account && $0.with == merge.account } }
                 var draft = LedgerBudgetDraft(currency: merge.currency)
                 draft.accounts = [merge.account]
                 draft.amount = merge.amount
@@ -208,7 +220,29 @@ struct LedgerBudgetFiles: Equatable, Sendable {
     }
 
     private mutating func remove(where matches: (LedgerBudgetFile.Directive) -> Bool) {
-        for path in files.keys { files[path]?.remove(where: matches) }
+        for path in files.keys { files[path]?.remove { $0.kind != .adjust && matches($0) } }
+    }
+
+    /// The first day of the period a budget is in; all of its days for `once`.
+    private static func start(_ budget: LedgerBudgetFile.Directive, today: String) -> String {
+        budget.period.map { $0 == .once ? "" : $0.range(containing: today).start } ?? today
+    }
+
+    /// Without the adjustments of a budget that ended, so that a new one does
+    /// not get them; what it was given goes back where that period still runs.
+    private mutating func dropAdjustments(of budget: LedgerBudgetFile.Directive, today: String) {
+        let own = Self.start(budget, today: today)
+        let givers = Set(files.values.flatMap(\.directives).filter { $0.kind == .adjust && $0.with == budget.key }.map(\.key))
+        let starts = givers.reduce(into: [String: String]()) { starts, key in
+            starts[key] = find(key, on: today).map { Self.start($0, today: today) }
+        }
+        for path in files.keys {
+            files[path]?.remove { item in
+                guard item.kind == .adjust else { return false }
+                if item.key == budget.key { return item.date >= own }
+                return item.with == budget.key && item.number.hasPrefix("-") && starts[item.key].map { item.date >= $0 } ?? false
+            }
+        }
     }
 
     private mutating func append(_ lines: [String]) { files[target]?.lines.append(contentsOf: lines) }
