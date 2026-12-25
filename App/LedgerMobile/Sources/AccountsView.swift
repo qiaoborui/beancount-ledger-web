@@ -913,6 +913,7 @@ struct AccountDetailView: View {
     @State private var errorMessage: String?
     @State private var reloadToken = 0
     @State private var showingReconcileSheet = false
+    @State private var asksPilot = false
     @State private var localWindow: LedgerSession.LocalAccountWindow?
     @State private var completeTrend: LocalAccountTrendScan.Result?
     @State private var trendError: String?
