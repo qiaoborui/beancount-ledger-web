@@ -243,7 +243,8 @@ final class LedgerImportTableLocalLedgerTests: XCTestCase {
         XCTAssertEqual(transactions.count, 3)
         XCTAssertTrue(transactions.allSatisfy { $0.postings.contains { $0.account == spec.accountPath } })
         let documents = try await relaunched.importDocuments()
-        let archived = try XCTUnwrap(documents.first { $0.path == documentPath })
+        // The commit names the file where it was staged; the list, inside the ledger.
+        let archived = try XCTUnwrap(documents.first { documentPath.hasSuffix("/" + $0.path) })
         XCTAssertEqual(LedgerImportChannelRegistry.builtIn.providerID(of: archived), LedgerImportChannel.tableID)
 
         // The next bill of the same shape imports on its own.
