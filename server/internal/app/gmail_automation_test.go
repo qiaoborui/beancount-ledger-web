@@ -990,15 +990,7 @@ func TestGmailSyncCreatesReadyPendingFromCmbPDFAttachment(t *testing.T) {
 		uiOrder:         30,
 		config:          importProviderConfig{Config: "imports/cmb-credit-card-config.yaml", Output: "cmb-credit-output.bean", Extensions: []string{".pdf"}, Label: "招商银行信用卡"},
 		documentAccount: "Assets:Cash",
-		engine: nativeImportEngine("test-cmb-pdf", func(_ *Server, _ context.Context, _, outputFile string) error {
-			return os.WriteFile(outputFile, []byte(strings.Join([]string{
-				`2026-07-01 * "测试商户" "招商银行信用卡 PDF"`,
-				`  source: "cmb"`,
-				"  Expenses:Food 12.34 CNY",
-				"  Assets:Cash -12.34 CNY",
-				"",
-			}, "\n")), 0o600)
-		}),
+		engine:          stubImportEngine("test-cmb-pdf", "2026-07-01"),
 		prepare: func(_ *Server, input importFileInput) (preparedImportInput, error) {
 			return preparedImportInput{InputFile: input.InputFile, RawRowCount: 1, FilteredRowCount: 1}, nil
 		},
@@ -1109,15 +1101,7 @@ func TestRetryFailedGmailPendingImportRebuildsPreview(t *testing.T) {
 		uiOrder:         30,
 		config:          importProviderConfig{Config: "imports/cmb-credit-card-config.yaml", Output: "cmb-credit-output.bean", Extensions: []string{".pdf"}, Label: "招商银行信用卡"},
 		documentAccount: "Assets:Cash",
-		engine: nativeImportEngine("test-cmb-retry", func(_ *Server, _ context.Context, _, outputFile string) error {
-			return os.WriteFile(outputFile, []byte(strings.Join([]string{
-				`2026-07-05 * "测试商户" "招商银行信用卡 PDF"`,
-				`  source: "cmb"`,
-				"  Expenses:Food 12.34 CNY",
-				"  Assets:Cash -12.34 CNY",
-				"",
-			}, "\n")), 0o600)
-		}),
+		engine:          stubImportEngine("test-cmb-retry", "2026-07-05"),
 		prepare: func(_ *Server, input importFileInput) (preparedImportInput, error) {
 			return preparedImportInput{InputFile: input.InputFile, RawRowCount: 1, FilteredRowCount: 1}, nil
 		},

@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -142,7 +143,7 @@ func (s *Server) prepareCcbCreditInput(inputFile, originalFilename, importID str
 		rawRowCount = prefilter.RawRowCount
 	}
 	warnings = append(warnings, prefilter.Warnings...)
-	return preparedImportInput{InputFile: prefilteredFile, Warnings: warnings, RawRowCount: rawRowCount, FilteredRowCount: prefilter.FilteredRowCount, PrefilterSkipped: prefilter.Skipped, DateStart: dateStart, DateEnd: dateEnd}, nil
+	return preparedImportInput{InputFile: prefilteredFile, Warnings: warnings, RawRowCount: rawRowCount, FilteredRowCount: prefilter.FilteredRowCount, StatementRowCount: prefilter.FilteredRowCount, PrefilterSkipped: prefilter.Skipped, DateStart: dateStart, DateEnd: dateEnd}, nil
 }
 
 type ccbCreditCSVPrefilter struct {
@@ -181,52 +182,48 @@ func (s *Server) prefilterCcbCreditCSV(inputFile, outputFile string) (ccbCreditC
 	return ccbCreditCSVPrefilter{RawRowCount: len(rows), FilteredRowCount: len(kept), Skipped: skipped, Warnings: warnings}, nil
 }
 
-func (s *Server) generateCcbCreditBean(ctx context.Context, inputFile, outputFile string) error {
-	config, err := s.loadCcbCreditConfig()
-	if err != nil {
-		return err
-	}
-	rows, err := readCcbCreditCSVRows(inputFile)
-	if err != nil {
-		return err
-	}
-	statement := normalizedCcbCreditStatement(rows, ccbCreditParsedStatement{})
-	blocks := make([]string, 0, len(statement.Transactions))
-	for _, transaction := range statement.Transactions {
-		amount := transaction.Amount
-		if amount == 0 {
-			continue
-		}
-		row := ccbCreditRowFromNormalized(transaction)
-		block, ignore := renderCcbCreditEntry(row, amount, config)
-		if ignore {
-			continue
-		}
-		blocks = append(blocks, block)
-	}
-	if err := os.MkdirAll(filepath.Dir(outputFile), 0o700); err != nil {
-		return err
-	}
-	if len(blocks) == 0 {
-		return os.WriteFile(outputFile, []byte(""), 0o600)
-	}
-	return os.WriteFile(outputFile, []byte(strings.Join(blocks, "\n\n")+"\n"), 0o600)
+func ccbCreditImportEngine() importEngine {
+	return statementImportEngine{id: "native-ccb-credit", parse: parseCcbCreditStatement, book: bookCcbCreditStatement}
 }
 
-func normalizedCcbCreditStatement(rows []ccbCreditRow, parsed ccbCreditParsedStatement) normalizedStatement {
-	statement := normalizedStatement{
-		Provider:        "ccb-credit",
-		Title:           "建设银行信用卡账单",
-		StatementDate:   parsed.Statement,
-		Cycle:           parsed.Cycle,
-		DueDate:         parsed.DueDate,
-		DefaultCurrency: "CNY",
-		Transactions:    make([]normalizedTransaction, 0, len(rows)),
+func parseCcbCreditStatement(input importEngineInput) (importStatement, error) {
+	rows, err := readCcbCreditCSVRows(input.InputFile)
+	if err != nil {
+		return importStatement{}, err
 	}
-	for _, row := range rows {
-		statement.Transactions = append(statement.Transactions, normalizedCcbCreditTransaction(row))
+	statement := importStatement{Rows: make([]statementRow, 0, len(rows))}
+	for index, row := range rows {
+		// A card bill lists a purchase as a positive amount.
+		amount := -cents(row.SettlementAmount)
+		row.SettlementCurrency = valueOr(row.SettlementCurrency, "CNY")
+		statement.Rows = append(statement.Rows, statementRow{
+			Line: index + 1, Date: row.TransactionDate, Amount: amount, Currency: row.SettlementCurrency,
+			Counterparty: ccbCreditPayee(row.Description), Description: row.Description, Instrument: row.CardLast4,
+			Kind: statementKindForAmount(amount), OrderID: ccbCreditOrderID(row), source: row,
+		})
 	}
-	return statement
+	return statement, nil
+}
+
+func bookCcbCreditStatement(_ context.Context, s *Server, _ importEngineInput, statement importStatement) (importBooking, error) {
+	config, err := s.loadCcbCreditConfig()
+	if err != nil {
+		return importBooking{}, err
+	}
+	var booking importBooking
+	for _, row := range statement.Rows {
+		if row.Amount == 0 {
+			booking.skip(row, fmt.Sprintf("金额为 0：%s %s", row.Date, row.Description))
+			continue
+		}
+		entry, ignore := bookCcbCreditRow(row, config)
+		if ignore {
+			booking.skip(row, fmt.Sprintf("配置忽略：%s %s %s %s", row.Date, row.Description, fromCents(-row.Amount), row.Currency))
+			continue
+		}
+		booking.Entries = append(booking.Entries, entry)
+	}
+	return booking, nil
 }
 
 func ccbCreditStatementDateRange(statement ccbCreditParsedStatement) (string, string) {
@@ -260,36 +257,6 @@ func normalizeCcbCreditDate(value string) string {
 		return value
 	}
 	return ""
-}
-
-func normalizedCcbCreditTransaction(row ccbCreditRow) normalizedTransaction {
-	return normalizedTransaction{
-		Date:                row.TransactionDate,
-		PostingDate:         row.PostingDate,
-		AccountLast4:        row.CardLast4,
-		Description:         row.Description,
-		TransactionCurrency: row.TransactionCurrency,
-		TransactionAmount:   row.TransactionAmount,
-		SettlementCurrency:  valueOr(row.SettlementCurrency, "CNY"),
-		SettlementAmount:    row.SettlementAmount,
-		Amount:              cents(row.SettlementAmount),
-		RowNumber:           row.RowNumber,
-		Source:              "ccb-credit",
-	}
-}
-
-func ccbCreditRowFromNormalized(transaction normalizedTransaction) ccbCreditRow {
-	return ccbCreditRow{
-		TransactionDate:     transaction.Date,
-		PostingDate:         transaction.PostingDate,
-		CardLast4:           transaction.AccountLast4,
-		Description:         transaction.Description,
-		TransactionCurrency: transaction.TransactionCurrency,
-		TransactionAmount:   transaction.TransactionAmount,
-		SettlementCurrency:  valueOr(transaction.SettlementCurrency, "CNY"),
-		SettlementAmount:    transaction.SettlementAmount,
-		RowNumber:           transaction.RowNumber,
-	}
 }
 
 func (s *Server) loadCcbCreditConfig() (ccbCreditConfig, error) {
@@ -329,52 +296,32 @@ func (config ccbCreditConfig) CreditSection() ccbCreditConfigSection {
 	return config.CCB
 }
 
-func renderCcbCreditEntry(row ccbCreditRow, amount int, config ccbCreditConfig) (string, bool) {
-	currency := valueOr(row.SettlementCurrency, config.DefaultCurrency)
+func bookCcbCreditRow(statementRow statementRow, config ccbCreditConfig) (bookedEntry, bool) {
+	row := statementRow.source.(ccbCreditRow)
+	amount := -statementRow.Amount
 	txType := "charge"
-	target := ccbCreditTargetAccount(row, amount, txType, config)
 	if amount < 0 {
 		txType = "refund"
-		target = ccbCreditTargetAccount(row, amount, txType, config)
 	}
+	target := ccbCreditTargetAccount(row, amount, txType, config)
 	ignore, target, tags := ccbCreditApplyRules(row, amount, txType, target, config)
 	if ignore {
-		return "", true
+		return bookedEntry{}, true
 	}
-	payee := ccbCreditPayee(row.Description)
-	lines := []string{fmt.Sprintf(`%s * "%s" "%s"`, row.TransactionDate, escapeBean(payee), escapeBean(row.Description))}
-	lines = append(lines,
-		fmt.Sprintf(`  cardLast4: "%s"`, escapeBean(row.CardLast4)),
-		fmt.Sprintf(`  method: "%s"`, escapeBean("建设银行信用卡")),
-		fmt.Sprintf(`  orderId: "%s"`, ccbCreditOrderID(row)),
-		fmt.Sprintf(`  postingDate: "%s"`, escapeBean(row.PostingDate)),
-		fmt.Sprintf(`  row: "%d"`, row.RowNumber),
-		`  source: "ccb-credit"`,
-		fmt.Sprintf(`  txType: "%s"`, txType),
-	)
-	if row.TransactionCurrency != "" {
-		lines = append(lines, fmt.Sprintf(`  transactionCurrency: "%s"`, escapeBean(row.TransactionCurrency)))
-	}
-	if row.TransactionAmount != "" {
-		lines = append(lines, fmt.Sprintf(`  transactionAmount: "%s"`, escapeBean(row.TransactionAmount)))
-	}
-	for _, tag := range tags {
-		if tag != "" {
-			lines[0] += " #" + sanitizeBeanTag(tag)
-		}
-	}
-	if amount < 0 {
-		lines = append(lines,
-			fmt.Sprintf("  %-34s %12s %s", target, fromCents(amount), currency),
-			fmt.Sprintf("  %-34s %12s %s", config.DefaultCashAccount, fromCents(-amount), currency),
-		)
-		return strings.Join(lines, "\n"), false
-	}
-	lines = append(lines,
-		fmt.Sprintf("  %-34s %12s %s", target, fromCents(amount), currency),
-		fmt.Sprintf("  %-34s %12s %s", config.DefaultCashAccount, fromCents(-amount), currency),
-	)
-	return strings.Join(lines, "\n"), false
+	entry := bookedEntry{Lines: []int{statementRow.Line}, Date: statementRow.Date, Payee: statementRow.Counterparty, Narration: statementRow.Description, Tags: sanitizeBeanTags(tags)}
+	entry.meta("cardLast4", row.CardLast4)
+	entry.meta("method", "建设银行信用卡")
+	entry.meta("orderId", statementRow.OrderID)
+	entry.meta("postingDate", row.PostingDate)
+	entry.meta("row", strconv.Itoa(row.RowNumber))
+	entry.meta("source", "ccb-credit")
+	entry.meta("txType", txType)
+	entry.meta("transactionCurrency", row.TransactionCurrency)
+	entry.meta("transactionAmount", row.TransactionAmount)
+	currency := valueOr(statementRow.Currency, config.DefaultCurrency)
+	entry.post(target, amount, currency)
+	entry.post(config.DefaultCashAccount, -amount, currency)
+	return entry, false
 }
 
 func ccbCreditTargetAccount(row ccbCreditRow, amount int, txType string, config ccbCreditConfig) string {
@@ -472,6 +419,16 @@ func ccbCreditOrderID(row ccbCreditRow) string {
 	canonical := strings.Join([]string{row.TransactionDate, row.PostingDate, row.CardLast4, row.Description, row.SettlementCurrency, row.SettlementAmount}, "\x00")
 	sum := sha256.Sum256([]byte(canonical))
 	return "ccb-credit-" + hex.EncodeToString(sum[:8])
+}
+
+func sanitizeBeanTags(tags []string) []string {
+	var out []string
+	for _, tag := range tags {
+		if tag != "" {
+			out = append(out, sanitizeBeanTag(tag))
+		}
+	}
+	return out
 }
 
 func sanitizeBeanTag(value string) string {
