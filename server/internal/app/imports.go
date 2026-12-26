@@ -209,9 +209,13 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	if err != nil {
 		return nil, err
 	}
+	if prepared.Generation == nil {
+		prepared.Generation = &importGenerationSummary{}
+	}
 	if err := importer.Generate(ctx, s, prepared, generatedFile); err != nil {
 		return nil, err
 	}
+	prepared.Warnings = append(prepared.Warnings, prepared.Generation.Warnings...)
 	rawGeneratedBean, err := os.ReadFile(generatedFile)
 	if err != nil {
 		return nil, err
@@ -225,6 +229,9 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	prepared.Warnings = append(prepared.Warnings, sourceWarnings...)
 	generatedBean := transactionOnlyBeanText(string(rawGeneratedBean))
 	generatedSummary := parseBeanSummary(generatedBean)
+	if generatedSummary.CandidateCount == 0 && prepared.RawRowCount == 0 && sourceAnalysis.RawRowCount == 0 && prepared.Generation.ParsedCount == 0 {
+		return nil, fmt.Errorf("没有从这份文件里读到任何交易（按%s解析）。请确认文件是该渠道导出的原始账单，或手动指定渠道再试", importer.ProviderLabel())
+	}
 	dedupInputBean, dedupInputFile := generatedBean, generatedFile
 	postDateMatch := postDateMatchResult{}
 	if upload.Provider == "hsbchk-credit" && generatedSummary.CandidateCount > 0 {
