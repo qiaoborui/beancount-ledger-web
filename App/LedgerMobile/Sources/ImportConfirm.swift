@@ -94,6 +94,9 @@ struct ImportConfirmDraft: Equatable, Sendable {
     /// the entry's postings cannot be told apart.
     var result: LedgerImportEntry? {
         guard isComplete, entry.categoryAccount != entry.fundingAccount else { return nil }
+        // Seeing the entry and confirming it is the check `!` asks for.
+        var entry = entry
+        entry.flag = "*"
         if category == entry.categoryAccount, funding == entry.fundingAccount { return entry }
         if let simple = ImportEntryAccounts.applying(category: category, funding: funding, to: entry,
                                                      allowed: [category, funding]) { return simple }

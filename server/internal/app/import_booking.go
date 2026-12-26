@@ -27,6 +27,8 @@ type bookedEntry struct {
 	Metadata  []bookedMetadata
 	Postings  []bookedPosting
 	Hints     importHints
+	// Unverified entries are flagged ! until the user has checked them.
+	Unverified bool
 }
 
 type bookedMetadata struct {
@@ -102,7 +104,11 @@ func renderBookedEntries(entries []bookedEntry) string {
 }
 
 func (entry bookedEntry) render(out *strings.Builder) {
-	fmt.Fprintf(out, `%s * "%s"`, entry.Date, escapeBean(entry.Payee))
+	flag := "*"
+	if entry.Unverified {
+		flag = "!"
+	}
+	fmt.Fprintf(out, `%s %s "%s"`, entry.Date, flag, escapeBean(entry.Payee))
 	if entry.Narration != "" {
 		fmt.Fprintf(out, ` "%s"`, escapeBean(entry.Narration))
 	}

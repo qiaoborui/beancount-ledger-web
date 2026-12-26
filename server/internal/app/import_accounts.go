@@ -91,7 +91,7 @@ func bookWithoutConfig(ctx context.Context, s *Server, input importEngineInput, 
 		case statementRowTransfer:
 			other = unknownTransferOther
 		}
-		entry := bookedEntry{Lines: []int{row.Line}, Date: row.Date, Payee: row.Counterparty, Narration: row.Description, Metadata: row.Metadata}
+		entry := bookedEntry{Lines: []int{row.Line}, Date: row.Date, Payee: row.Counterparty, Narration: row.Description, Metadata: row.Metadata, Unverified: row.Unverified}
 		entry.post(other, -row.Amount, currency)
 		entry.post(unknownFunding, row.Amount, currency)
 		booking.Entries = append(booking.Entries, entry)

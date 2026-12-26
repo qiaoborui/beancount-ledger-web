@@ -78,6 +78,18 @@ final class ImportConfirmTests: XCTestCase {
         XCTAssertEqual(draft.result, draft.entry)
     }
 
+    /// An amount read out of a PDF waits for the person even with both accounts
+    /// known, and confirming it is the check.
+    func testConfirmingAnEntryReadFromAPDFClearsItsMark() throws {
+        var read = entry(category: "Expenses:Food")
+        XCTAssertFalse(ImportReviewQueue.needsPerson(read))
+        read.flag = "!"
+        XCTAssertEqual(ImportReviewQueue(entries: [read], included: [read.id]).pendingIDs, [read.id])
+        let confirmed = try XCTUnwrap(ImportConfirmDraft(entry: read).result)
+        XCTAssertEqual(confirmed.flag, "*")
+        XCTAssertFalse(ImportReviewQueue.needsPerson(confirmed))
+    }
+
     func testTheQueueKeepsItsCountAndLeavesSkippedEntriesBehind() throws {
         XCTAssertNil(ImportConfirmQueue(pending: []))
         var queue = try XCTUnwrap(ImportConfirmQueue(pending: ["a", "b", "c"]))
