@@ -187,6 +187,11 @@ final class LedgerImportModelsTests: XCTestCase {
             XCTAssertEqual(error as? LedgerImportFileValidationError, .tooLarge)
         }
 
+        // A screenshot is let in so the page can say what to do with it.
+        XCTAssertNoThrow(try LedgerImportFileValidator.validate(name: "IMG_1.HEIC", byteCount: 1, providers: []))
+        XCTAssertTrue(LedgerImportSelectedFile(name: "IMG_1.HEIC", data: Data([1])).isImage)
+        XCTAssertFalse(LedgerImportSelectedFile(name: "may.pdf", data: Data([1])).isImage)
+
         XCTAssertThrowsError(try LedgerImportFileValidator.validate(
             name: "statement.txt",
             byteCount: 1,

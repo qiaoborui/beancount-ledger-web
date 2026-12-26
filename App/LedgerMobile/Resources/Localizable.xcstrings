@@ -351,6 +351,16 @@
         }
       }
     },
+    "PDF 账单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF Statement"
+          }
+        }
+      }
+    },
     "PDF、图片、表格等，最大 25 MB" : {
       "localizations" : {
         "en" : {
@@ -500,6 +510,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t load transactions"
+          }
+        }
+      }
+    },
+    "交给 Pilot 读" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let Pilot Read It"
           }
         }
       }
@@ -700,6 +720,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CSV or Excel statement from any other bank or card"
+          }
+        }
+      }
+    },
+    "其他银行的文字版 PDF，读出后逐笔核对" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text PDF from any other bank, checked entry by entry"
           }
         }
       }
@@ -1074,6 +1104,16 @@
         }
       }
     },
+    "截图和照片没法直接导入。请改用银行导出的 CSV、Excel 或文字版 PDF；设置好模型后，也可以交给 Pilot 读。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshots and photos can't be imported directly. Use a CSV, Excel or text PDF from the bank, or let Pilot read it once a model is set up."
+          }
+        }
+      }
+    },
     "扫描件" : {
       "localizations" : {
         "en" : {
@@ -1300,6 +1340,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Direction"
+          }
+        }
+      }
+    },
+    "文件会发给你设置的模型。读出的交易先给你核对，确认后才写入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file goes to the model you set up. You review what it reads before anything is written."
           }
         }
       }
@@ -1930,6 +1980,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "First rows of the spreadsheet"
+          }
+        }
+      }
+    },
+    "请对照原文核对金额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the amount against the original"
+          }
+        }
+      }
+    },
+    "请把这份账单里的每一笔交易读出来，日期、金额、商户都以原文为准，看不清的标出来问我。先核对账本里有没有记过，再整理成草稿让我确认。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read every transaction in this statement. Keep dates, amounts and merchants exactly as printed, and ask me about anything unclear. Check what the ledger already has, then prepare a draft for me to confirm."
           }
         }
       }

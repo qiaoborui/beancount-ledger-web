@@ -32,7 +32,7 @@ final class LedgerImportChannelsTests: XCTestCase {
         let registry = LedgerImportChannelRegistry.builtIn
         XCTAssertEqual(Set(registry.channels.map(\.id)),
                        ["alipay", "alipay-small-purse", "wechat", "meituan", "cmb", "ccb-credit", "hsbchk-credit", "cmb-checking",
-                        "jd", "table"])
+                        "jd", "table", "pdf"])
         XCTAssertTrue(registry.channels.allSatisfy(\.enabled))
         // The new ledger's imports card keeps its order and its `manual` choice.
         XCTAssertEqual(registry.setupChannelIDs,

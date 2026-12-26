@@ -433,7 +433,7 @@ func TestImportProvidersEndpoint(t *testing.T) {
 		ids = append(ids, provider.ID)
 		providers[provider.ID] = provider
 	}
-	if want := []string{"alipay", "alipay-small-purse", "wechat", "meituan", "jd", "cmb", "ccb-credit", "hsbchk-credit", "cmb-checking", "table"}; !slices.Equal(ids, want) {
+	if want := []string{"alipay", "alipay-small-purse", "wechat", "meituan", "jd", "cmb", "ccb-credit", "hsbchk-credit", "cmb-checking", "table", "pdf"}; !slices.Equal(ids, want) {
 		t.Fatalf("provider order = %v, want %v", ids, want)
 	}
 	if providers["ccb-credit"].Label != "建设银行信用卡" || providers["ccb-credit"].Accept != ".eml / .html / .htm / .pdf / .csv" {
