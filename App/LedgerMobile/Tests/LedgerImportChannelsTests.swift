@@ -6,14 +6,11 @@ import XCTest
 /// added by data alone, and channels that go away degrade instead of
 /// vanishing.
 final class LedgerImportChannelsTests: XCTestCase {
-    /// A channel that exists only as registry data: no LedgerCore parser,
-    /// no view knows its id.
+    /// A channel that exists only as registry data: no view knows its id.
     static let demoRegistryJSON = Data("""
     {"channels": [
       {"id": "demo-bank", "label": "Demo Bank", "compactLabel": "Demo",
-       "systemImage": "building.columns", "detail": "Demo statement CSV", "extensions": [".csv"],
-       "csv": {"header": ["Posted", "Description", "Amount"], "date": "Posted", "dateFormats": ["MM/dd/yyyy"],
-               "amount": "Amount", "payee": "Description", "accountRoot": "Assets:Bank", "accountMarks": ["DemoBank"]}},
+       "systemImage": "building.columns", "detail": "Demo statement CSV", "extensions": [".csv"]},
       {"id": "alipay", "label": "Alipay", "capabilities": ["fundRounding"]},
       {"id": "old-wallet", "label": "Old Wallet", "enabled": false}
     ]}
@@ -34,8 +31,9 @@ final class LedgerImportChannelsTests: XCTestCase {
     func testBuiltInRegistryKeepsTheShippedChannelsAndTheirOrder() {
         let registry = LedgerImportChannelRegistry.builtIn
         XCTAssertEqual(Set(registry.channels.map(\.id)),
-                       ["alipay", "alipay-small-purse", "wechat", "meituan", "cmb", "ccb-credit", "hsbchk-credit", "cmb-checking"])
-        XCTAssertTrue(registry.channels.allSatisfy { $0.enabled && !$0.parsesOnDevice })
+                       ["alipay", "alipay-small-purse", "wechat", "meituan", "cmb", "ccb-credit", "hsbchk-credit", "cmb-checking",
+                        "jd", "table"])
+        XCTAssertTrue(registry.channels.allSatisfy(\.enabled))
         // The new ledger's imports card keeps its order and its `manual` choice.
         XCTAssertEqual(registry.setupChannelIDs,
                        ["alipay", "wechat", "cmb-checking", "cmb", "ccb-credit", "hsbchk-credit", "meituan", "manual"])
@@ -49,19 +47,12 @@ final class LedgerImportChannelsTests: XCTestCase {
     func testACustomChannelIsAddedByDataAloneAndOfferedForImport() throws {
         let registry = try LedgerImportChannelRegistry.decode(Self.demoRegistryJSON)
         let demo = try XCTUnwrap(registry.enabledChannel("demo-bank"))
-        XCTAssertTrue(demo.parsesOnDevice)
         XCTAssertEqual(demo.compactLabel, "Demo")
         XCTAssertEqual(demo.info.extensions, [".csv"])
-        // Offered on a ledger on this device, not to a server ledger.
-        XCTAssertEqual(registry.importableChannels(onDevice: true).map(\.id), ["demo-bank", "alipay"])
-        XCTAssertEqual(registry.importableChannels(onDevice: false).map(\.id), ["alipay"])
+        XCTAssertEqual(registry.enabledChannels.map(\.id), ["demo-bank", "alipay"])
         // The closed channel is listed but not offered.
         XCTAssertNotNil(registry.channel("old-wallet"))
         XCTAssertNil(registry.enabledChannel("old-wallet"))
-        // A file is recognised by its header.
-        XCTAssertEqual(registry.detectOnDevice(fileName: "november.CSV", data: Self.demoCSV)?.id, "demo-bank")
-        XCTAssertNil(registry.detectOnDevice(fileName: "november.csv", data: Data("a,b,c\n1,2,3\n".utf8)))
-        XCTAssertNil(registry.detectOnDevice(fileName: "november.xlsx", data: Self.demoCSV))
     }
 
     func testRepeatedChannelIDsKeepTheFirstEntry() throws {
@@ -85,7 +76,7 @@ final class LedgerImportChannelsTests: XCTestCase {
             // A closed channel, named only by the archived file.
             LedgerImportDocument(name: "2026-08-01_2026-08-31-old-wallet-abc.csv", provider: nil,
                                  dateStart: "2026-08-01", dateEnd: "2026-08-31", modTime: "2026-09-01T08:00:00Z"),
-            // A device import of a channel removed since.
+            // Parsed on the device by an older version, the channel removed since.
             LedgerImportDocument(name: "2026-07-01_2026-07-31-side-bank-localcsv-0123abcd.csv", provider: nil,
                                  dateStart: "2026-07-01", dateEnd: "2026-07-31", modTime: "2026-08-01T08:00:00Z"),
         ]
@@ -120,100 +111,33 @@ final class LedgerImportChannelsTests: XCTestCase {
         XCTAssertNil(id("statement.csv"))
     }
 
-    // MARK: - Device CSV parsing
+    // MARK: - Tables with no channel
 
-    func testDeviceCSVPreviewMapsRowsOntoTheLedgersOwnAccount() throws {
-        let registry = try LedgerImportChannelRegistry.decode(Self.demoRegistryJSON)
-        let demo = try XCTUnwrap(registry.channel("demo-bank"))
-        let ledger = LedgerCSVImportParser.LedgerContext(
-            accounts: [("Assets:Bank:Other", "USD"), ("Assets:Bank:DemoBank:Checking", "USD"),
-                       ("Expenses:Other", "USD"), ("Income:Other", "USD")],
-            operatingCurrency: "EUR")
-        let preview = try LedgerCSVImportParser.preview(channel: demo, fileName: "november.csv", data: Self.demoCSV,
-                                                        ledger: ledger, detected: true)
-        XCTAssertTrue(LedgerCSVImportParser.isDeviceImportID(preview.importID))
-        XCTAssertEqual(preview.provider, "demo-bank")
-        XCTAssertEqual(preview.providerDetection.confidence, "high")
-        XCTAssertEqual(preview.entries.count, 3)
-        XCTAssertEqual(preview.rawRowCount, 3)
-        XCTAssertEqual(preview.dateStart, "2026-11-03")
-        XCTAssertEqual(preview.dateEnd, "2026-11-06")
+    func testTableChoiceDecodesAndTellsColumnsApart() throws {
+        let choice = try JSONDecoder().decode(LedgerImportTableChoice.self, from: Data("""
+        {"header": ["Posted", "Text", "Amount", "Balance"],
+         "rows": [["11/03/2026", "", "-4.50", "95.50"], ["11/05/2026", "Salary", "2000.00", "2095.50"]],
+         "columns": {"name": "november", "date": 0, "amount": 2, "description": 1, "balance": 3,
+                     "sign": "negativeOut", "dateOrder": "mdy"},
+         "sample": [{"date": "2026-11-03", "amount": "-4.50", "currency": "USD", "payee": "", "description": "Coffee"}],
+         "rowCount": 2, "unreadCount": 0, "balance": {"checked": 1, "matched": 1}, "recognized": false}
+        """.utf8))
+        XCTAssertEqual(choice.example(1), "Salary")
+        XCTAssertEqual(choice.example(9), "")
+        XCTAssertTrue(choice.balance.holds)
+        XCTAssertTrue(choice.sample[0].isOutflow)
+        XCTAssertEqual(choice.sample[0].title, "Coffee")
+        XCTAssertEqual(choice.sample[0].detail, "2026-11-03")
 
-        let coffee = preview.entries[0]
-        XCTAssertEqual(coffee.payee, "Coffee, Corner")
-        XCTAssertEqual(coffee.fundingAccount, "Assets:Bank:DemoBank:Checking")
-        XCTAssertEqual(coffee.categoryAccount, "Expenses:Other")
-        XCTAssertEqual(coffee.currency, "USD")
-        XCTAssertEqual(coffee.postings.map(\.amount), ["-4.50", "4.50"])
-        let salary = preview.entries[1]
-        XCTAssertEqual(salary.categoryAccount, "Income:Other")
-        XCTAssertEqual(salary.postings.map(\.amount), ["2000.00", "-2000.00"])
-        XCTAssertEqual(preview.entries[2].postings.map(\.amount), ["-1.25", "1.25"])
-        // Entries are importable as they stand.
-        XCTAssertNoThrow(try BookkeepingDraft.imported(preview.entries).validate())
-        XCTAssertEqual(LedgerCSVImportParser.documentPath(preview: preview),
-                       "transactions/2026/documents/imports/2026-11-03_2026-11-06-demo-bank-\(preview.importID).csv")
-    }
-
-    func testDeviceCSVWithoutAMatchingAccountLeavesTheMappingToTheReview() throws {
-        let registry = try LedgerImportChannelRegistry.decode(Self.demoRegistryJSON)
-        let demo = try XCTUnwrap(registry.channel("demo-bank"))
-        // An empty ledger: nothing to fall back on, nothing invented.
-        let preview = try LedgerCSVImportParser.preview(
-            channel: demo, fileName: "november.csv", data: Self.demoCSV,
-            ledger: .init(accounts: [], operatingCurrency: "EUR"), detected: false)
-        XCTAssertEqual(preview.providerDetection.confidence, "medium")
-        XCTAssertTrue(preview.entries.allSatisfy { $0.fundingAccount.isEmpty })
-        XCTAssertTrue(preview.warnings.contains { $0.contains("统一设置资金账户") })
-        XCTAssertThrowsError(try BookkeepingDraft.imported(preview.entries).validate())
-        // The review maps every entry onto an account the person created.
-        let mapped = try preview.entries.map { entry in
-            try XCTUnwrap(ImportEntryAccounts.applying(category: entry.categoryAccount, funding: "Assets:Bank:Mine",
-                                                       to: entry, allowed: ["Assets:Bank:Mine"]))
-        }
-        XCTAssertTrue(mapped.allSatisfy { $0.postings.contains { $0.account == "Assets:Bank:Mine" } })
-        XCTAssertNoThrow(try BookkeepingDraft.imported(mapped).validate())
-    }
-
-    func testDeviceCSVReadsOutflowAndInflowColumnsAndReportsBadRows() throws {
-        let channel = LedgerImportChannel(id: "split-bank", label: "Split Bank", csv: LedgerCSVImportFormat(
-            header: ["Date", "Paid out", "Paid in"], date: "Date", outflow: "Paid out", inflow: "Paid in",
-            narration: "Memo", currency: nil))
-        let csv = Data("\u{FEFF}Date,Memo,Paid out,Paid in\r\n2026-02-01,Rent,950.00,\r\n2026-02-02,Interest,,0.12\r\nsoon,Typo,1,\r\n".utf8)
-        let preview = try LedgerCSVImportParser.preview(
-            channel: channel, fileName: "feb.csv", data: csv,
-            ledger: .init(accounts: [("Expenses:Home", "GBP")], operatingCurrency: "GBP"), detected: true)
-        XCTAssertEqual(preview.entries.map(\.narration), ["Rent", "Interest"])
-        XCTAssertEqual(preview.entries.map(\.currency), ["GBP", "GBP"])
-        // No Expenses:Other: the ledger's own expense account is used.
-        XCTAssertEqual(preview.entries[0].categoryAccount, "Expenses:Home")
-        XCTAssertEqual(preview.entries[0].postings.last?.amount, "950.00")
-        XCTAssertEqual(preview.entries[1].postings.first?.amount, "0.12")
-        XCTAssertEqual(preview.excludedRowCount, 1)
-        XCTAssertTrue(preview.warnings.contains { $0.contains("第 4 行") })
-    }
-
-    func testDeviceCSVErrorsNameWhatIsMissing() throws {
-        let registry = try LedgerImportChannelRegistry.decode(Self.demoRegistryJSON)
-        let demo = try XCTUnwrap(registry.channel("demo-bank"))
-        let ledger = LedgerCSVImportParser.LedgerContext(accounts: [], operatingCurrency: "USD")
-        XCTAssertThrowsError(try LedgerCSVImportParser.preview(channel: demo, fileName: "x.csv",
-            data: Data("a,b\n1,2\n".utf8), ledger: ledger, detected: false)) { error in
-            XCTAssertEqual(error as? LedgerCSVImportParser.ParseError, .headerNotFound(["Posted", "Description", "Amount"]))
-        }
-        XCTAssertThrowsError(try LedgerCSVImportParser.preview(channel: demo, fileName: "x.csv",
-            data: Data("Posted,Description,Amount\n".utf8), ledger: ledger, detected: false)) { error in
-            XCTAssertEqual(error as? LedgerCSVImportParser.ParseError, .noRows)
-        }
-    }
-
-    func testDecimalParsingStaysExact() {
-        XCTAssertEqual(LedgerCSVImportParser.parseDecimal("-1,234.50"), Decimal(string: "-1234.50"))
-        XCTAssertEqual(LedgerCSVImportParser.parseDecimal("(12.00)"), Decimal(string: "-12"))
-        XCTAssertEqual(LedgerCSVImportParser.parseDecimal("¥ 8.10"), Decimal(string: "8.10"))
-        XCTAssertEqual(LedgerCSVImportParser.parseDecimal("+3"), Decimal(3))
-        XCTAssertNil(LedgerCSVImportParser.parseDecimal("1.2.3"))
-        XCTAssertNil(LedgerCSVImportParser.parseDecimal("n/a"))
+        var columns = choice.columns
+        XCTAssertFalse(columns.usesTwoAmounts)
+        columns.useTwoAmounts(true)
+        XCTAssertEqual([columns.amount, columns.outflow, columns.inflow], [nil, 2, nil])
+        XCTAssertTrue(columns.usesTwoAmounts)
+        columns.useTwoAmounts(false)
+        XCTAssertEqual(columns, choice.columns)
+        // What the person confirms goes back in the shape it came.
+        XCTAssertEqual(try JSONDecoder().decode(LedgerImportTableColumns.self, from: JSONEncoder().encode(columns)), columns)
     }
 
     // MARK: - Setup templates
@@ -255,15 +179,16 @@ final class LedgerImportChannelsTests: XCTestCase {
 }
 
 #if os(iOS)
-/// The whole path on a real local ledger, offline: a channel that exists only
-/// as data imports into an account the person created, and both survive a
-/// relaunch. Needs the app-linked LedgerCore and Beancount runtime.
-final class LedgerImportChannelsLocalLedgerTests: XCTestCase {
-    func testCustomChannelImportsIntoACustomAccountAndSurvivesRelaunch() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("CustomChannel-" + UUID().uuidString)
+/// The whole path on a real local ledger, offline: a table no channel knows is
+/// imported with the columns the person confirms into an account they created,
+/// and the next one needs neither. Needs the app-linked LedgerCore and
+/// Beancount runtime.
+final class LedgerImportTableLocalLedgerTests: XCTestCase {
+    func testAnUnknownTableIsConfirmedOnceAndSurvivesRelaunch() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("UnknownTable-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let catalog = LocalLedgerCatalog(rootDirectory: root)
-        let descriptor = try await catalog.create(name: "Custom channel", currency: "USD")
+        let descriptor = try await catalog.create(name: "Unknown table", currency: "USD")
         let repository = catalog.repository(for: descriptor)
 
         // The app reads the ledger before it writes; a write is authorized
@@ -273,34 +198,44 @@ final class LedgerImportChannelsLocalLedgerTests: XCTestCase {
         let spec = CustomAccountSpec(category: .bank, institution: "Demo Bank", detail: "Checking", code: "DemoBank")
         try await repository.addAccount(input: LedgerAccountInput(date: "1970-01-01", account: spec.accountPath,
                                                                   alias: spec.alias, currency: "USD"))
-        XCTAssertEqual(spec.accountPath, "Assets:Bank:DemoBank:Checking")
 
-        let registry = try LedgerImportChannelRegistry.decode(LedgerImportChannelsTests.demoRegistryJSON)
-        let demo = try XCTUnwrap(registry.detectOnDevice(fileName: "november.csv", data: LedgerImportChannelsTests.demoCSV))
         let file = LedgerImportSelectedFile(name: "november.csv", data: LedgerImportChannelsTests.demoCSV)
         let before = try await repository.workspace.currentRevision()
-        let preview = try await repository.previewDeviceImport(
-            channel: demo, file: file,
-            ledger: .init(accounts: [(spec.accountPath, "USD"), ("Expenses:Other", "USD"), ("Income:Other", "USD")],
-                          operatingCurrency: "USD"),
-            detected: true)
+        do {
+            _ = try await repository.previewImport(file: file, provider: nil, alipayFundRounding: false, archivePassword: "")
+            XCTFail("A table seen for the first time must ask for its columns")
+        } catch {}
+        let choice = try await repository.importTableChoice(file: file, columns: nil)
+        XCTAssertFalse(choice.recognized)
+        XCTAssertNil(choice.problem)
+        XCTAssertEqual(choice.sample.map(\.amount), ["-4.50", "2000.00", "-1.25"])
+        var columns = choice.columns
+        columns.name = "Demo Bank"
+        let preview = try await repository.previewImport(file: file, provider: nil, alipayFundRounding: false,
+                                                         archivePassword: "", columns: columns)
+        XCTAssertEqual(preview.provider, LedgerImportChannel.tableID)
+        XCTAssertEqual(preview.entries.count, 3)
         // A preview writes nothing.
         let afterPreview = try await repository.workspace.currentRevision()
         XCTAssertEqual(before?.id, afterPreview?.id)
-        XCTAssertTrue(preview.entries.allSatisfy { $0.fundingAccount == spec.accountPath })
 
-        let prepared = try await repository.prepareImport(.init(importID: preview.importID, provider: preview.provider,
-                                                                entries: preview.entries))
+        let allowed = [spec.accountPath, "Expenses:Unknown", "Income:Unknown"]
+        let entries = try preview.entries.map { entry in
+            try XCTUnwrap(ImportEntryAccounts.applying(category: entry.categoryAccount, funding: spec.accountPath,
+                                                       to: entry, allowed: allowed))
+        }
+        let prepared = try await repository.prepareImport(
+            .init(importID: preview.importID, provider: preview.provider, entries: entries),
+            additions: .init(rules: [.init(method: "Demo Bank", account: spec.accountPath)]))
         let result = try await repository.commitPrepared(prepared)
-        XCTAssertEqual(result?.ok, true)
         XCTAssertEqual(result?.count, 3)
         let documentPath = try XCTUnwrap(result?.documentFile)
 
         // A second commit of the same preview is refused.
         do {
             _ = try await repository.prepareImport(.init(importID: preview.importID, provider: preview.provider,
-                                                         entries: preview.entries))
-            XCTFail("A committed device preview must not be reused")
+                                                         entries: entries))
+            XCTFail("A committed preview must not be reused")
         } catch {}
 
         let relaunched = LocalLedgerCatalog(rootDirectory: root).repository(for: descriptor)
@@ -309,17 +244,13 @@ final class LedgerImportChannelsLocalLedgerTests: XCTestCase {
         XCTAssertTrue(transactions.allSatisfy { $0.postings.contains { $0.account == spec.accountPath } })
         let documents = try await relaunched.importDocuments()
         let archived = try XCTUnwrap(documents.first { $0.path == documentPath })
-        XCTAssertEqual(registry.providerID(of: archived), "demo-bank")
-        let opened = try await relaunched.workspace.withCurrentSnapshot { _, snapshot in
-            try String(contentsOf: snapshot.appendingPathComponent(documentPath), encoding: .utf8)
-        }
-        XCTAssertEqual(opened, String(decoding: LedgerImportChannelsTests.demoCSV, as: UTF8.self))
-        let ledgerText = try await relaunched.workspace.withCurrentSnapshot { _, snapshot in
-            let files = FileManager.default.enumerator(at: snapshot.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)?
-                .compactMap { $0 as? URL }.filter { $0.pathExtension == "bean" } ?? []
-            return try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
-        }
-        XCTAssertTrue(ledgerText.contains("open \(spec.accountPath) USD"))
+        XCTAssertEqual(LedgerImportChannelRegistry.builtIn.providerID(of: archived), LedgerImportChannel.tableID)
+
+        // The next bill of the same shape imports on its own.
+        let next = Data("Posted,Description,Amount,Currency\n12/01/2026,Tea,-3.00,USD\n".utf8)
+        let again = try await relaunched.previewImport(file: .init(name: "december.csv", data: next), provider: nil,
+                                                       alipayFundRounding: false, archivePassword: "")
+        XCTAssertEqual(again.entries.map(\.fundingAccount), [spec.accountPath])
     }
 }
 #endif

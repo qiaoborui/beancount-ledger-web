@@ -580,6 +580,7 @@ func TestRegisteredAPIRoutesHaveIntegrationCoverage(t *testing.T) {
 		"GET /api/ledger/imports/providers":                 true,
 		"GET /api/ledger/imports/documents":                 true,
 		"GET /api/ledger/imports/documents/file":            true,
+		"POST /api/ledger/imports/columns":                  true,
 		"POST /api/ledger/imports/preview":                  true,
 		"POST /api/ledger/imports/commit":                   true,
 		"POST /api/ledger/imports/post-date-backfill":       true,

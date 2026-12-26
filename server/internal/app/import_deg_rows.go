@@ -18,6 +18,8 @@ func classifyDEGRow(provider string, order *ir.Order, row *statementRow) {
 		if row.Kind == statementRowIncome {
 			row.Kind = statementRowRefund
 		}
+	case "jd":
+		classifyJDRow(order, row)
 	case "cmb":
 		row.Instrument = cardInstrument("招商银行信用卡", order.Method)
 		row.Kind = creditCardRowKind(row.Amount, row.Description)
@@ -119,5 +121,17 @@ func classifyAlipayRow(order *ir.Order, row *statementRow) {
 		row.asTransfer(row.Instrument, "花呗")
 	case strings.Contains(item, "信用卡还款") || order.Category == "信用借还":
 		row.asTransfer(row.Instrument, "")
+	}
+}
+
+func classifyJDRow(order *ir.Order, row *statementRow) {
+	switch {
+	case order.Metadata["status"] == "退款成功" || strings.HasPrefix(order.Item, "退款"):
+		row.Kind, row.Amount = statementRowRefund, abs(row.Amount)
+	case order.Type == ir.TypeUnknown && strings.Contains(order.Item, "白条") && strings.Contains(order.Item, "还款"):
+		row.asTransfer(row.Instrument, "京东白条")
+	case order.Type == ir.TypeUnknown:
+		// An order that was refunded in full is 不计收支, and so is its refund.
+		row.Kind = statementRowExpense
 	}
 }

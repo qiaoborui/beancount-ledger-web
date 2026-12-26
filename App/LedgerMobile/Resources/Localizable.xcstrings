@@ -384,6 +384,16 @@
         }
       }
     },
+    "一列金额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One column"
+          }
+        }
+      }
+    },
     "上一年" : {
       "localizations" : {
         "en" : {
@@ -410,6 +420,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not linked to any transaction"
+          }
+        }
+      }
+    },
+    "不分正负，看说明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsigned, go by description"
           }
         }
       }
@@ -480,6 +500,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t load transactions"
+          }
+        }
+      }
+    },
+    "京东" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JD.com"
+          }
+        }
+      }
+    },
+    "京东 App 导出的交易流水 CSV" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV transaction history exported from the JD app"
           }
         }
       }
@@ -564,6 +604,16 @@
         }
       }
     },
+    "例如 某某银行储蓄卡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For example, My Bank Checking"
+          }
+        }
+      }
+    },
     "例如：tokyo-trip" : {
       "localizations" : {
         "en" : {
@@ -604,6 +654,16 @@
         }
       }
     },
+    "共读出 %lld 笔。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entries read."
+          }
+        }
+      }
+    },
     "关联 %lld 笔" : {
       "localizations" : {
         "en" : {
@@ -620,6 +680,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Related Transactions"
+          }
+        }
+      }
+    },
+    "其他银行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other bank"
+          }
+        }
+      }
+    },
+    "其他银行或信用卡导出的 CSV、Excel 明细" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV or Excel statement from any other bank or card"
+          }
+        }
+      }
+    },
+    "其他银行表格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other bank spreadsheet"
           }
         }
       }
@@ -714,6 +804,16 @@
         }
       }
     },
+    "卡号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card number"
+          }
+        }
+      }
+    },
     "去掉名称和日期" : {
       "localizations" : {
         "en" : {
@@ -774,6 +874,16 @@
         }
       }
     },
+    "只有本机账本可以导入没见过的表格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only a ledger on this device can import a new kind of spreadsheet"
+          }
+        }
+      }
+    },
     "只移除记录，保留文件" : {
       "localizations" : {
         "en" : {
@@ -814,12 +924,32 @@
         }
       }
     },
+    "和余额列有 %lld 处对不上，请看看金额或正负有没有选对。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld places don't match the balance column. Check the amount column and which sign is spending."
+          }
+        }
+      }
+    },
     "品种" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Holding"
+          }
+        }
+      }
+    },
+    "商户或对方" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merchant or other party"
           }
         }
       }
@@ -1084,6 +1214,16 @@
         }
       }
     },
+    "按这样导入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Like This"
+          }
+        }
+      }
+    },
     "换个名称或标签试试。" : {
       "localizations" : {
         "en" : {
@@ -1144,6 +1284,26 @@
         }
       }
     },
+    "支出、收入各一列" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separate out and in"
+          }
+        }
+      }
+    },
+    "收支方向" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direction"
+          }
+        }
+      }
+    },
     "文件名没有日期，需要补" : {
       "localizations" : {
         "en" : {
@@ -1194,12 +1354,42 @@
         }
       }
     },
+    "日 / 月 / 年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day / Month / Year"
+          }
+        }
+      }
+    },
+    "日期、金额或正负读错时用。本次核对修改会清除。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use this if dates, amounts or signs came out wrong. Your changes in this review will be cleared."
+          }
+        }
+      }
+    },
     "日期按最密集的几天猜出，可以改。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The dates are guessed from the busiest days, and you can change them. "
+          }
+        }
+      }
+    },
+    "日期顺序" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date order"
           }
         }
       }
@@ -1224,12 +1414,32 @@
         }
       }
     },
+    "月 / 日 / 年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month / Day / Year"
+          }
+        }
+      }
+    },
     "有 %lld 个事件的写法无法识别，请在账本文件 events.bean 里检查。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld events could not be read. Check them in the ledger file events.bean."
+          }
+        }
+      }
+    },
+    "有 %lld 行没有读懂，导入后会列出来。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld rows couldn't be read. They are listed after the import."
           }
         }
       }
@@ -1304,6 +1514,16 @@
         }
       }
     },
+    "核对时会用这个名称问你对应哪个账户。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The review uses this name to ask which account it belongs to."
+          }
+        }
+      }
+    },
     "正在生成写入内容" : {
       "localizations" : {
         "en" : {
@@ -1354,6 +1574,36 @@
         }
       }
     },
+    "正数是支出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positive is spending"
+          }
+        }
+      }
+    },
+    "正负的意思" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the sign means"
+          }
+        }
+      }
+    },
+    "每一列是什么" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What each column is"
+          }
+        }
+      }
+    },
     "每月支出" : {
       "localizations" : {
         "en" : {
@@ -1370,6 +1620,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exchange rate"
+          }
+        }
+      }
+    },
+    "没有" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
           }
         }
       }
@@ -1504,6 +1764,26 @@
         }
       }
     },
+    "确认一次就会记住，下次同样的表格直接导入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You confirm this once. The next spreadsheet like it imports straight away."
+          }
+        }
+      }
+    },
+    "确认各列" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm Columns"
+          }
+        }
+      }
+    },
     "移除「%@」？" : {
       "localizations" : {
         "en" : {
@@ -1530,6 +1810,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove Attachment"
+          }
+        }
+      }
+    },
+    "第 %lld 列" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Column %lld"
           }
         }
       }
@@ -1634,6 +1924,16 @@
         }
       }
     },
+    "表格的前几行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First rows of the spreadsheet"
+          }
+        }
+      }
+    },
     "请选择附件所属的账户" : {
       "localizations" : {
         "en" : {
@@ -1650,6 +1950,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t read the file: "
+          }
+        }
+      }
+    },
+    "负数是支出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative is spending"
           }
         }
       }
@@ -1824,6 +2134,26 @@
         }
       }
     },
+    "这是信用卡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a credit card"
+          }
+        }
+      }
+    },
+    "这是哪张卡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which card is this"
+          }
+        }
+      }
+    },
     "这条记录要的是 %@ 文件，选的是 %@。请换一个，或删除记录后重新添加。" : {
       "localizations" : {
         "en" : {
@@ -1840,6 +2170,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This attachment entry can't be changed automatically. Edit it in the ledger file."
+          }
+        }
+      }
+    },
+    "这样读对吗" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is this right?"
           }
         }
       }
@@ -1924,6 +2264,16 @@
         }
       }
     },
+    "逐笔加减和余额列对得上。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The running total matches the balance column."
+          }
+        }
+      }
+    },
     "途中" : {
       "localizations" : {
         "en" : {
@@ -1974,6 +2324,16 @@
         }
       }
     },
+    "重新选择各列" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Columns Again"
+          }
+        }
+      }
+    },
     "重新选择文件" : {
       "localizations" : {
         "en" : {
@@ -1990,6 +2350,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Amounts are hidden, so the attachment is too"
+          }
+        }
+      }
+    },
+    "金额的写法" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How amounts are written"
           }
         }
       }
@@ -3360,16 +3730,6 @@
         }
       }
     },
-    "%@只能导入本机账本" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ can only import local ledgers"
-          }
-        }
-      }
-    },
     "%@导入" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3413,22 +3773,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ is not linked to any card"
-          }
-        }
-      }
-    },
-    "%@由本机解析：CSV 明细 %lld 条，生成 %lld 条。本机解析不做重复比对，请核对是否已记过。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ parsed on this device: %lld CSV rows, %lld entries generated. On-device parsing doesn't check for duplicates; check whether they were already recorded."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@由本机解析：CSV 明细 %2$lld 条，生成 %3$lld 条。本机解析不做重复比对，请核对是否已记过。"
           }
         }
       }
@@ -19556,16 +19900,6 @@
         }
       }
     },
-    "手动指定渠道" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose the channel manually"
-          }
-        }
-      }
-    },
     "手动记账" : {
       "localizations" : {
         "en" : {
@@ -22849,16 +23183,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Can't access device security credentials (%d)"
-          }
-        }
-      }
-    },
-    "无法读取 CSV：请使用 UTF-8 编码的文本文件。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't read the CSV: use a UTF-8 text file."
           }
         }
       }
@@ -28360,16 +28684,6 @@
         }
       }
     },
-    "没有找到表头：需要包含列 %@。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No header found: it needs the columns %@."
-          }
-        }
-      }
-    },
     "没有技能" : {
       "localizations" : {
         "en" : {
@@ -30494,26 +30808,6 @@
         }
       }
     },
-    "第 %lld 行日期无法识别，已跳过" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Row %lld's date wasn't recognized and was skipped"
-          }
-        }
-      }
-    },
-    "第 %lld 行金额无法识别或为 0，已跳过" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Row %lld's amount wasn't recognized or is 0 and was skipped"
-          }
-        }
-      }
-    },
     "第 %lld 页" : {
       "localizations" : {
         "en" : {
@@ -32123,16 +32417,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Allowances & overtime"
-          }
-        }
-      }
-    },
-    "表头与%@的列一致" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The header matches %@'s columns"
           }
         }
       }
@@ -34109,16 +34393,6 @@
         }
       }
     },
-    "账单里没有可导入的交易。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The statement has no transactions to import."
-          }
-        }
-      }
-    },
     "账实一致，仅写入余额断言，不记任何调整分录。" : {
       "localizations" : {
         "en" : {
@@ -35117,16 +35391,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The ledger syncs through the iCloud Drive folder you chose. On other devices, choose “Join a Ledger from iCloud” in the library and pick the same folder."
-          }
-        }
-      }
-    },
-    "账本里没有匹配%@的账户：请在「批量…」里统一设置资金账户，或先新建账户。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No account in the ledger matches %@: set the funding account in Batch… or create the account first."
           }
         }
       }

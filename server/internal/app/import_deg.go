@@ -35,6 +35,11 @@ func parseDEGStatement(input importEngineInput) (importStatement, error) {
 		return importStatement{}, err
 	}
 	orders := bill.Orders
+	if input.ProviderID == "cmb-checking" {
+		if err := readCmbCheckingCurrencies(input.InputFile, orders); err != nil {
+			return importStatement{}, err
+		}
+	}
 	sort.SliceStable(orders, func(i, j int) bool { return orders[i].PayTime.Before(orders[j].PayTime) })
 	statement := importStatement{Rows: make([]statementRow, 0, len(orders)), Warnings: unknownWechatRowWarnings(provider)}
 	for index := range orders {
@@ -45,6 +50,9 @@ func parseDEGStatement(input importEngineInput) (importStatement, error) {
 		row := degStatementRow(index+1, order)
 		classifyDEGRow(input.ProviderID, order, &row)
 		statement.Rows = append(statement.Rows, row)
+	}
+	if input.ProviderID == "cmb-checking" {
+		markExchangeRows(statement.Rows)
 	}
 	return statement, nil
 }
@@ -101,6 +109,7 @@ func bookDEGStatement(ctx context.Context, s *Server, input importEngineInput, s
 	if err := validateDEGRules(config); err != nil {
 		return importBooking{}, fmt.Errorf("%s 里的规则有误：%w", input.Config.Config, err)
 	}
+	keepCashAccountWithoutRules(config)
 	var booking importBooking
 	if warning := fillCommissionAccount(config, statement.Rows); warning != "" {
 		booking.Warnings = append(booking.Warnings, warning)

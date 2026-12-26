@@ -40,6 +40,7 @@ let package = Package(
                 "LedgerCardSurfaces.swift",
                 "NativeImportFlowView.swift",
                 "ImportConfirmView.swift",
+                "ImportTableColumnsView.swift",
                 "ImportWriteSummaryView.swift",
                 "ImportHubViews.swift",
                 "ManualEntryChoices.swift",

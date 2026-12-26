@@ -11,6 +11,8 @@ type importFileInput struct {
 	InputFile        string
 	OriginalFilename string
 	ImportID         string
+	// TableColumns is the user's choice for a table seen for the first time.
+	TableColumns *tableColumns
 }
 
 type importDedupOptions struct {
@@ -223,6 +225,7 @@ var billImporters = []billImporter{
 		title:           "CMB Checking",
 		uiOrder:         40,
 		config:          importProviderConfig{Config: "imports/cmb-checking-config.yaml", Output: "cmb-checking-output.bean", Extensions: []string{".pdf", ".csv"}, Label: "招商银行储蓄卡", Detail: "储蓄卡交易流水 CSV，PDF 可尝试", DEGProviderID: "cmb"},
+		engine:          statementImportEngine{id: "deg-module", ownBooking: true, parse: parseDEGStatement, book: bookCmbCheckingStatement},
 		documentAccount: "Assets:CN:CMB:Checking",
 		detect: func(filename, sample, ext string) (providerDetection, bool) {
 			if ext == ".pdf" && strings.HasPrefix(sample, "%PDF-") && strings.Contains(filename, "交易流水") {
@@ -353,6 +356,33 @@ var billImporters = []billImporter{
 		},
 	},
 	staticBillImporter{
+		id:              "jd",
+		label:           "京东",
+		title:           "JD",
+		uiOrder:         27,
+		config:          importProviderConfig{Config: "imports/jd-config.yaml", Output: "jd-output.bean", Extensions: []string{".csv"}, Label: "京东", Detail: "京东 App 导出的账单 CSV"},
+		documentAccount: "Assets:CN:JD:Balance",
+		detect: func(filename, sample, ext string) (providerDetection, bool) {
+			if ext == ".csv" && sampleHasHeader(sample, jdHeader...) {
+				return providerDetection{Provider: "jd", Reason: "CSV 内容包含京东账单字段", Confidence: "high"}, true
+			}
+			return providerDetection{}, false
+		},
+		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) {
+			return s.prepareJDInput(input.InputFile, input.ImportID)
+		},
+	},
+	// Tables are recognised by detectTable, which needs the ledger.
+	staticBillImporter{
+		id:      tableProviderID,
+		label:   "银行表格",
+		title:   "Bank Table",
+		uiOrder: 90,
+		config:  importProviderConfig{Config: "imports/table-config.yaml", Output: "table-output.bean", Extensions: tableExtensions, Label: "银行表格", Detail: "其他银行导出的 CSV 或 Excel 流水"},
+		engine:  parsedStatementEngine(),
+		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) { return s.prepareTableInput(input) },
+	},
+	staticBillImporter{
 		id:              "alipay",
 		label:           "支付宝",
 		title:           "Alipay",
@@ -425,7 +455,7 @@ func detectImportProvider(filename string, content []byte, override string) (pro
 }
 
 func errorsUnsupportedBillType() error {
-	return fmt.Errorf("没见过这种账单，无法自动识别。目前支持支付宝 CSV、支付宝小荷包 XLSX、微信 XLSX/XLS、招商银行信用卡 PDF/CSV、建设银行信用卡 EML/HTML/PDF/CSV、汇丰香港信用卡 CSV、美团 CSV 或招商银行储蓄卡流水 PDF/CSV。如果就是其中一种，可以手动指定渠道再试。")
+	return fmt.Errorf("没见过这种账单，无法自动识别。目前支持支付宝 CSV、支付宝小荷包 XLSX、微信 XLSX/XLS、招商银行信用卡 PDF/CSV、建设银行信用卡 EML/HTML/PDF/CSV、汇丰香港信用卡 CSV、美团 CSV、京东 CSV、招商银行储蓄卡流水 PDF/CSV，以及各家银行导出的 CSV 或 Excel 流水。如果就是其中一种，可以手动指定渠道再试。")
 }
 
 func decorateStatementHashEntries(meta importMeta, entries []ImportEntry) {
