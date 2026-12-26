@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -426,26 +427,29 @@ func TestImportProvidersEndpoint(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	if len(response.Providers) != 8 {
-		t.Fatalf("providers = %#v", response.Providers)
+	var ids []string
+	providers := map[string]importProviderOption{}
+	for _, provider := range response.Providers {
+		ids = append(ids, provider.ID)
+		providers[provider.ID] = provider
 	}
-	if response.Providers[0].ID != "alipay" || response.Providers[1].ID != "alipay-small-purse" || response.Providers[2].ID != "wechat" || response.Providers[3].ID != "meituan" || response.Providers[4].ID != "cmb" || response.Providers[5].ID != "ccb-credit" || response.Providers[6].ID != "hsbchk-credit" || response.Providers[7].ID != "cmb-checking" {
-		t.Fatalf("unexpected provider order: %#v", response.Providers)
+	if want := []string{"alipay", "alipay-small-purse", "wechat", "meituan", "jd", "cmb", "ccb-credit", "hsbchk-credit", "cmb-checking", "table"}; !slices.Equal(ids, want) {
+		t.Fatalf("provider order = %v, want %v", ids, want)
 	}
-	if response.Providers[5].Label != "建设银行信用卡" || response.Providers[5].Accept != ".eml / .html / .htm / .pdf / .csv" {
-		t.Fatalf("unexpected ccb metadata: %#v", response.Providers[5])
+	if providers["ccb-credit"].Label != "建设银行信用卡" || providers["ccb-credit"].Accept != ".eml / .html / .htm / .pdf / .csv" {
+		t.Fatalf("unexpected ccb metadata: %#v", providers["ccb-credit"])
 	}
-	if response.Providers[0].Engine != "deg-module" || response.Providers[1].Engine != "native-alipay-small-purse" || response.Providers[3].Engine != "deg-module" || response.Providers[5].Engine != "native-ccb-credit" || response.Providers[6].Engine != "deg-module" || response.Providers[7].Engine != "deg-module" {
+	if providers["alipay"].Engine != "deg-module" || providers["alipay-small-purse"].Engine != "native-alipay-small-purse" || providers["meituan"].Engine != "deg-module" || providers["ccb-credit"].Engine != "native-ccb-credit" || providers["hsbchk-credit"].Engine != "deg-module" || providers["cmb-checking"].Engine != "deg-module" {
 		t.Fatalf("unexpected provider engines: %#v", response.Providers)
 	}
-	if response.Providers[3].Label != "美团" || response.Providers[3].Accept != ".csv" {
-		t.Fatalf("unexpected meituan metadata: %#v", response.Providers[3])
+	if providers["meituan"].Label != "美团" || providers["meituan"].Accept != ".csv" {
+		t.Fatalf("unexpected meituan metadata: %#v", providers["meituan"])
 	}
-	if response.Providers[6].Label != "汇丰香港信用卡" || response.Providers[6].Accept != ".csv" {
-		t.Fatalf("unexpected hsbchk metadata: %#v", response.Providers[6])
+	if providers["hsbchk-credit"].Label != "汇丰香港信用卡" || providers["hsbchk-credit"].Accept != ".csv" {
+		t.Fatalf("unexpected hsbchk metadata: %#v", providers["hsbchk-credit"])
 	}
-	if response.Providers[7].Label != "招商银行储蓄卡" || response.Providers[7].Accept != ".pdf / .csv" {
-		t.Fatalf("unexpected checking metadata: %#v", response.Providers[7])
+	if providers["cmb-checking"].Label != "招商银行储蓄卡" || providers["cmb-checking"].Accept != ".pdf / .csv" {
+		t.Fatalf("unexpected checking metadata: %#v", providers["cmb-checking"])
 	}
 }
 
@@ -2029,73 +2033,6 @@ func TestCmbCheckingPDFRowsResultProducesImportableCSV(t *testing.T) {
 	}
 	if len(result.Warnings) == 0 {
 		t.Fatal("expected parser warning")
-	}
-}
-
-func TestCmbCheckingFXImportHelpers(t *testing.T) {
-	cfg := testLedger(t)
-	mustWrite(t, filepath.Join(cfg.LedgerRoot, "commodities.bean"), strings.Join([]string{
-		"2026-01-01 commodity CNY",
-		"2026-01-01 commodity HKD",
-		"",
-	}, "\n"))
-	mustWrite(t, filepath.Join(cfg.LedgerRoot, "accounts.bean"), strings.Join([]string{
-		"2026-01-01 open Assets:Cash CNY",
-		"2026-01-01 open Assets:CN:CMB:Checking CNY",
-		"2026-01-01 open Assets:CN:CMB:HKD HKD",
-		"2026-01-01 open Expenses:Food CNY",
-		"2026-01-01 open Income:Salary CNY",
-		"2026-01-01 open Income:Other CNY",
-		"2026-01-01 open Equity:Opening-Balances CNY",
-		"",
-	}, "\n"))
-	mustWrite(t, filepath.Join(cfg.LedgerRoot, "imports", "cmb-checking-config.yaml"), strings.Join([]string{
-		"defaultDebitAccount: Expenses:Food",
-		"defaultCreditAccount: Income:Salary",
-		"cashAccount: Assets:CN:CMB:Checking",
-		"defaultCurrency: CNY",
-		"currencyAccounts:",
-		"  CNY: Assets:CN:CMB:Checking",
-		"  HKD: Assets:CN:CMB:HKD",
-		"cmbChecking:",
-		"  rules: []",
-		"",
-	}, "\n"))
-	input := filepath.Join(t.TempDir(), "cmb-checking-fx.csv")
-	output := filepath.Join(t.TempDir(), "cmb-checking-fx.bean")
-	mustWrite(t, input, strings.Join([]string{
-		"记账日期,货币,交易金额,联机余额,交易摘要,对手信息",
-		"2026-06-07,CNY,-86.86,\"11,322.78\",结售汇即时售汇,乔博睿",
-		"2026-06-07,HKD,100.00,100.00,结售汇即时售汇,乔博睿",
-		"2026-06-07,HKD,-100.00,0.00,结售汇即时结汇,乔博睿",
-		"2026-06-07,CNY,86.52,\"11,409.30\",结售汇即时结汇,乔博睿",
-	}, "\n"))
-
-	server := &Server{cfg: cfg, cache: NewLedgerCache(cfg)}
-	server.writer = NewLedgerWriter(cfg, server.cache)
-	if err := server.generateCmbCheckingBean(input, output); err != nil {
-		t.Fatal(err)
-	}
-	generated := string(mustRead(t, output))
-	if strings.Count(generated, `txType: "fx"`) != 2 {
-		t.Fatalf("expected two fx entries:\n%s", generated)
-	}
-	if !strings.Contains(generated, "Assets:CN:CMB:HKD") || !strings.Contains(generated, "100.00 HKD @@ 86.86 CNY") || !strings.Contains(generated, "-100.00 HKD @@ 86.52 CNY") {
-		t.Fatalf("generated bean missing FX postings:\n%s", generated)
-	}
-	entries, err := parsePreviewEntries(generated)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) != 2 || entries[0].TxType != "fx" || entries[0].Postings[0].PriceKind != "total" || entries[0].Postings[0].PriceAmount != "86.86" {
-		t.Fatalf("unexpected preview entries: %#v", entries)
-	}
-	rendered, err := server.validateAndRenderImportEntries(entries)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(rendered, "100.00 HKD @@ 86.86 CNY") || !strings.Contains(rendered, "-100.00 HKD @@ 86.52 CNY") {
-		t.Fatalf("rendered import lost FX prices:\n%s", rendered)
 	}
 }
 

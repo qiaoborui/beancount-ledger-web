@@ -2816,41 +2816,32 @@ final class LedgerSession: ObservableObject {
         file: LedgerImportSelectedFile,
         provider: String?,
         alipayFundRounding: Bool,
-        archivePassword: String
+        archivePassword: String,
+        columns: LedgerImportTableColumns? = nil
     ) async throws -> LedgerImportPreview {
-        // A channel the registry parses on the device: chosen by the person,
-        // or, on a ledger on this device, recognised by its header when they
-        // let the app choose. A chosen LedgerCore channel is never overridden.
-        let registry = LedgerImportChannelRegistry.current
-        let deviceChannel: LedgerImportChannel?
-        if let provider {
-            deviceChannel = registry.enabledChannel(provider).flatMap { $0.parsesOnDevice ? $0 : nil }
-        } else {
-            deviceChannel = isLocal ? registry.detectOnDevice(fileName: file.name, data: file.data) : nil
-        }
-        if let deviceChannel {
-            guard isLocal else {
-                throw LedgerAPIError.incompatibleServer(String(localized: "\(deviceChannel.label)只能导入本机账本"))
-            }
-            let context = LedgerCSVImportParser.LedgerContext(
-                accounts: (ledger?.accounts ?? []).filter(\.active).map { ($0.account, $0.currency) },
-                operatingCurrency: ledger?.valuationCurrency ?? LedgerOnboardingDraft.regionCurrency())
-            let detected = provider == nil
-            return try await performSensitiveRequest { repository in
-                guard let local = repository as? LocalLedgerRepository else {
-                    throw LedgerAPIError.incompatibleServer(String(localized: "\(deviceChannel.label)只能导入本机账本"))
-                }
-                return try await local.previewDeviceImport(channel: deviceChannel, file: file, ledger: context,
-                                                           detected: detected)
-            }
-        }
         return try await performSensitiveRequest { repository in
-            try await repository.previewImport(
+            if let columns {
+                guard let local = repository as? LocalLedgerRepository else { throw LedgerImportTableColumns.unavailable }
+                return try await local.previewImport(file: file, provider: provider, alipayFundRounding: alipayFundRounding,
+                                                     archivePassword: archivePassword, columns: columns)
+            }
+            return try await repository.previewImport(
                 file: file,
                 provider: provider,
                 alipayFundRounding: alipayFundRounding,
                 archivePassword: archivePassword
             )
+        }
+    }
+
+    /// The columns of a bank's table and how its first rows read with them:
+    /// LedgerCore's own guess, or `columns`. Throws for a file that is not a
+    /// table, or that a channel already knows.
+    func importTableChoice(file: LedgerImportSelectedFile,
+                           columns: LedgerImportTableColumns? = nil) async throws -> LedgerImportTableChoice {
+        try await performSensitiveRequest { repository in
+            guard let local = repository as? LocalLedgerRepository else { throw LedgerImportTableColumns.unavailable }
+            return try await local.importTableChoice(file: file, columns: columns)
         }
     }
 

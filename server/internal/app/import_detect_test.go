@@ -53,7 +53,6 @@ func TestUnknownBillsAreNotTakenForAnotherChannel(t *testing.T) {
 	}{
 		"bank csv":          {"abc.csv", []byte("交易日期,交易时间,交易摘要,交易金额,本次余额,对手信息\n20260101,123456,转存,+100.00,200.00,支付宝\n")},
 		"bank csv in gbk":   {"boc.csv", gbk("记账日期,币别,金额,余额,附言\n2026-01-01,人民币,-7.00,3.00,支付宝-某店\n")},
-		"jd csv":            {"jd.csv", []byte("交易时间,商户名称,交易说明,金额,收/付款方式,交易状态,收/支,交易分类,交易订单号,商家订单号,备注\n")},
 		"workbook":          {"bank.xlsx", workbookFixture(t, [][]any{{"交易日期", "金额", "余额"}, {"2026-01-01", "1.00", "2.00"}})},
 		"unreadable xls":    {"bank.xls", []byte{0xD0, 0xCF, 0x11, 0xE0, 0, 1, 2}},
 		"csv without words": {"export.csv", []byte("a,b,c\n1,2,3\n")},

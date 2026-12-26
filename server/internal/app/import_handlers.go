@@ -1,6 +1,8 @@
 package app
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -32,12 +34,63 @@ func (s *Server) importsPreview(c *gin.Context) {
 	} else {
 		originalHeader = nil
 	}
-	result, err := s.createImportPreview(c.Request.Context(), c.Request.FormValue("provider"), truthyFormValue(c.Request.FormValue("alipayFundRounding")), c.Request.FormValue("archivePassword"), header, originalHeader)
+	columns, err := formTableColumns(c)
+	if err != nil {
+		errorJSON(c, http.StatusBadRequest, err)
+		return
+	}
+	result, err := s.createImportPreview(c.Request.Context(), c.Request.FormValue("provider"), truthyFormValue(c.Request.FormValue("alipayFundRounding")), c.Request.FormValue("archivePassword"), header, originalHeader, columns)
 	if err != nil {
 		errorJSON(c, http.StatusBadRequest, err)
 		return
 	}
 	c.JSON(http.StatusOK, result)
+}
+
+// importsColumns shows a table that needs its columns confirmed, read with the
+// guess or with the user's choice. Nothing is stored.
+func (s *Server) importsColumns(c *gin.Context) {
+	if !requireAuth(c) {
+		return
+	}
+	if err := ensureLedgerReady(s.cfg); err != nil {
+		errorJSON(c, http.StatusBadRequest, err)
+		return
+	}
+	file, header, err := c.Request.FormFile("file")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "file is required"})
+		return
+	}
+	_ = file.Close()
+	columns, err := formTableColumns(c)
+	if err != nil {
+		errorJSON(c, http.StatusBadRequest, err)
+		return
+	}
+	input, err := importUploadFromMultipart(header)
+	if err != nil {
+		errorJSON(c, http.StatusBadRequest, err)
+		return
+	}
+	choice, err := s.tableColumnChoice(c.Request.Context(), input, columns)
+	if err != nil {
+		errorJSON(c, http.StatusBadRequest, err)
+		return
+	}
+	c.JSON(http.StatusOK, choice)
+}
+
+func formTableColumns(c *gin.Context) (*tableColumns, error) {
+	raw := c.Request.FormValue("columns")
+	if raw == "" {
+		return nil, nil
+	}
+	columns := &tableColumns{}
+	if err := json.Unmarshal([]byte(raw), columns); err != nil {
+		return nil, errors.New("列的选择无效")
+	}
+	return columns, nil
 }
 
 func (s *Server) importsProviders(c *gin.Context) {

@@ -71,10 +71,17 @@ func bookWithoutConfig(ctx context.Context, s *Server, input importEngineInput, 
 			booking.skip(row, fmt.Sprintf("金额为 0：%s %s %s", row.Date, row.Counterparty, row.Description))
 			continue
 		}
-		// Meituan orders paid through a wallet arrive with that wallet's bill.
-		if input.ProviderID == "meituan" && (strings.Contains(row.Instrument, "微信") || strings.Contains(row.Instrument, "支付宝")) {
+		// Meituan and JD orders paid through a wallet arrive with that wallet's bill.
+		if (input.ProviderID == "meituan" || input.ProviderID == "jd") && (strings.Contains(row.Instrument, "微信") || strings.Contains(row.Instrument, "支付宝")) {
 			booking.skip(row, fmt.Sprintf("由%s支付，在那边的账单里导入：%s %s %s", row.Instrument, row.Date, row.Description, fromCents(row.Amount)))
 			continue
+		}
+		if input.ProviderID == "jd" && (strings.HasPrefix(row.Description, "冻结-") || strings.HasPrefix(row.Description, "解冻-")) {
+			booking.skip(row, fmt.Sprintf("只是冻结或解冻，没有花钱：%s %s %s", row.Date, row.Description, fromCents(row.Amount)))
+			continue
+		}
+		if input.ProviderID == "cmb" {
+			row.Counterparty = row.Description
 		}
 		currency := valueOr(row.Currency, fallback)
 		other := unknownExpense
@@ -136,7 +143,7 @@ func (s *Server) fillImportAccounts(ctx context.Context, provider string, statem
 	for index := range booking.Entries {
 		entry := &booking.Entries[index]
 		line := entry.FeeOf
-		if len(entry.Lines) == 1 {
+		if len(entry.Lines) > 0 {
 			line = entry.Lines[0]
 		}
 		row, ok := rows[line]
@@ -176,6 +183,14 @@ func (s *Server) fillImportAccounts(ctx context.Context, provider string, statem
 			}
 		}
 		if !needsOther {
+			continue
+		}
+		if len(entry.Lines) > 1 {
+			// Both sides of an exchange are the same bank account, unless the
+			// configuration says otherwise.
+			if !isMissingImportAccount(entry.Postings[funding].Account) {
+				entry.replaceAccount(unknownTransferOther, entry.Postings[funding].Account)
+			}
 			continue
 		}
 		var account, basis string
@@ -255,7 +270,7 @@ func buildImportAccountResolver(accounts []Account, transactions []Transaction) 
 			continue
 		}
 		note(instruments, metadataString(transaction.Metadata["method"]), funding)
-		note(categories, importHistoryKey(category, transaction.Payee), category)
+		note(categories, importHistoryKey(category, transaction.Payee, transaction.Narration), category)
 	}
 	resolver.instruments, resolver.categories = unanimous(instruments), unanimous(categories)
 	return resolver
@@ -295,8 +310,13 @@ func unanimous(votes map[string][]string) map[string]string {
 	return out
 }
 
-func importHistoryKey(category, payee string) string {
+// importHistoryKey is the merchant a category is remembered for. DEG calls
+// every merchant of a CMB card bill "CMB"; the description names it.
+func importHistoryKey(category, payee, narration string) string {
 	payee = strings.ToLower(strings.TrimSpace(payee))
+	if payee == "cmb" {
+		payee = strings.ToLower(strings.TrimSpace(narration))
+	}
 	if payee == "" || payee == "/" {
 		return ""
 	}
@@ -355,7 +375,7 @@ func (resolver *importAccountResolver) category(row statementRow) (string, strin
 	if row.Kind == statementRowIncome {
 		root = "Income"
 	}
-	if account := resolver.categories[importHistoryKey(root, row.Counterparty)]; account != "" {
+	if account := resolver.categories[importHistoryKey(root, row.Counterparty, row.Description)]; account != "" {
 		return account, "history"
 	}
 	if root == "Income" {

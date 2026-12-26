@@ -41,7 +41,7 @@ func commitImported(t *testing.T, input *LocalRequest, preview testImportPreview
 	}
 	commit := *input
 	commit.WorkspaceRoot, commit.Path, commit.Staging, commit.ImportFile = stage, "/api/ledger/imports/commit", true, nil
-	commit.Body, _ = json.Marshal(map[string]any{"importId": preview.ImportID, "provider": "wechat", "entries": preview.Entries, "rememberedAccounts": remembered})
+	commit.Body, _ = json.Marshal(map[string]any{"importId": preview.ImportID, "provider": preview.Provider, "entries": preview.Entries, "rememberedAccounts": remembered})
 	var result map[string]any
 	if err := json.Unmarshal(localTestDispatch(t, commit), &result); err != nil {
 		t.Fatal(err)
