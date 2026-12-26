@@ -143,10 +143,11 @@ func normalizeMeituanCSV(text string) ([]byte, preparedImportInput, error) {
 		return nil, preparedImportInput{}, err
 	}
 	return output.Bytes(), preparedImportInput{
-		RawRowCount:      rowCount,
-		FilteredRowCount: rowCount,
-		DateStart:        dateStart,
-		DateEnd:          dateEnd,
+		RawRowCount:       rowCount,
+		FilteredRowCount:  rowCount,
+		StatementRowCount: rowCount,
+		DateStart:         dateStart,
+		DateEnd:           dateEnd,
 	}, nil
 }
 

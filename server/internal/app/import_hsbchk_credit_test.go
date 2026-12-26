@@ -182,7 +182,7 @@ func TestHsbcHKCreditDEGGenerationHandlesPurchasesRefundsRepaymentsAndCurrencies
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "CSV 明细 4 条") {
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "明细 4 条") {
 		t.Fatalf("unexpected warnings: %#v", warnings)
 	}
 }
@@ -329,7 +329,7 @@ func TestHsbcHKCreditIgnoredRulesRowValidation(t *testing.T) {
 			if tc.ignored > 0 && (len(warnings) != tc.ignored+1 || !strings.Contains(warnings[1], "Alipay") || !strings.Contains(warnings[1], "2.00 CNY")) {
 				t.Fatalf("missing ignored details: %v", warnings)
 			}
-			raw, filtered := importer.RowCounts(prepared, providerSourceAnalysis{}, summary)
+			raw, filtered := importer.RowCounts(prepared, providerSourceAnalysis{})
 			if raw != 20 || filtered != 20-tc.ignored {
 				t.Fatalf("row counts: %d/%d", raw, filtered)
 			}
