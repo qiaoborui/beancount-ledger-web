@@ -129,7 +129,7 @@ func (s *Server) prepareAlipaySmallPurseInput(inputFile, importID string) (prepa
 }
 
 func alipaySmallPurseImportEngine() importEngine {
-	return statementImportEngine{id: "native-alipay-small-purse", parse: parseAlipaySmallPurseStatement, book: bookAlipaySmallPurseStatement}
+	return statementImportEngine{id: "native-alipay-small-purse", ownBooking: true, parse: parseAlipaySmallPurseStatement, book: bookAlipaySmallPurseStatement}
 }
 
 // alipaySmallPurseSource is a row with the purse it belongs to.

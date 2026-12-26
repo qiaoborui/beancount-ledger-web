@@ -41,6 +41,8 @@ struct ImportConfirmDraft: Equatable, Sendable {
         let account = entry.categoryAccount
         if account.hasPrefix("Expenses:"), !ImportReviewQueue.isMissingAccount(account) { return .expense }
         if account.hasPrefix("Income:") { return .income }
+        // The engine's placeholder for the other end of a transfer.
+        if account.hasPrefix("Assets:Unknown") { return .transfer }
         if ImportEntryAccounts.isFunding(account), !ImportReviewQueue.isMissingAccount(account) { return .transfer }
         return receivesMoney(entry) ? .income : .expense
     }
@@ -125,15 +127,47 @@ struct ImportConfirmQueue: Equatable, Sendable {
     }
 }
 
+extension LedgerImportEntry {
+    /// Where the engine took the accounts from when it only suggested them;
+    /// nil when the person or a rule chose them, or one is still missing.
+    var suggestionText: String? {
+        var parts: [String] = []
+        if !ImportReviewQueue.isMissingAccount(categoryAccount), let categoryBasis {
+            switch categoryBasis {
+            case "history": parts.append(String(localized: "分类按以前的记录"))
+            case "bill": parts.append(String(localized: "分类按账单里的类别"))
+            default: parts.append(String(localized: "对方账户按卡号或名称匹配"))
+            }
+        }
+        if !ImportReviewQueue.isMissingAccount(fundingAccount), fundingBasis == "card" || fundingBasis == "name" {
+            parts.append(String(localized: "付款账户按卡号或名称匹配"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
 extension ImportFundingMapping {
     /// The entries paid with the same method as `entry` that also lack a
     /// payment account, `entry` itself left out.
     static func sharingMissingMethod(with entry: LedgerImportEntry, in entries: [LedgerImportEntry]) -> [String] {
-        let method = (entry.method ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let method = entry.paymentMethod
         guard !method.isEmpty, ImportReviewQueue.isMissingAccount(entry.fundingAccount) else { return [] }
         return entries.filter {
             $0.id != entry.id && ImportReviewQueue.isMissingAccount($0.fundingAccount)
-                && ($0.method ?? "").trimmingCharacters(in: .whitespacesAndNewlines) == method
+                && $0.paymentMethod == method
+        }.map(\.id)
+    }
+
+    /// The other entries of the same merchant that also lack a category and
+    /// move money the same way.
+    static func sharingMissingCategory(with entry: LedgerImportEntry, in entries: [LedgerImportEntry]) -> [String] {
+        let payee = entry.payee.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !payee.isEmpty, payee != "/", ImportReviewQueue.isMissingAccount(entry.categoryAccount) else { return [] }
+        return entries.filter {
+            $0.id != entry.id && $0.categoryAccount == entry.categoryAccount
+                && $0.counterInstrument == entry.counterInstrument
+                && $0.payee.trimmingCharacters(in: .whitespacesAndNewlines) == payee
+                && ImportConfirmDraft.receivesMoney($0) == ImportConfirmDraft.receivesMoney(entry)
         }.map(\.id)
     }
 }

@@ -55,6 +55,7 @@ func previewEntryFromBeanEntry(beanEntry BeanEntry, index int) (ImportEntry, err
 		return ImportEntry{}, errors.New("预览条目不是交易")
 	}
 	metadata := previewMetadata(beanEntry.Metadata)
+	hints := takeImportHints(metadata)
 	postings := previewPostings(beanEntry.Postings)
 	category, funding := choosePreviewAccounts(postings)
 	amount := maxPostingAmount(postings)
@@ -89,6 +90,7 @@ func previewEntryFromBeanEntry(beanEntry BeanEntry, index int) (ImportEntry, err
 		Tags:            append([]string(nil), beanEntry.Tags...),
 		Metadata:        metadata,
 		Postings:        postings,
+		importHints:     hints,
 	}, nil
 }
 

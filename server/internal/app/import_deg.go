@@ -42,7 +42,9 @@ func parseDEGStatement(input importEngineInput) (importStatement, error) {
 		if order.OrderType != "" && order.OrderType != ir.OrderTypeNormal {
 			return importStatement{}, fmt.Errorf("暂不支持导入证券或加密货币交易（第 %d 笔）", index+1)
 		}
-		statement.Rows = append(statement.Rows, degStatementRow(index+1, order))
+		row := degStatementRow(index+1, order)
+		classifyDEGRow(input.ProviderID, order, &row)
+		statement.Rows = append(statement.Rows, row)
 	}
 	return statement, nil
 }
@@ -63,6 +65,14 @@ func degStatementRow(line int, order *ir.Order) statementRow {
 	}
 	if order.OrderID != nil {
 		row.OrderID = *order.OrderID
+	}
+	keys := make([]string, 0, len(order.Metadata))
+	for key := range order.Metadata {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		row.Metadata = append(row.Metadata, bookedMetadata{Key: key, Value: order.Metadata[key]})
 	}
 	switch order.Type {
 	case ir.TypeRecv:
@@ -110,15 +120,7 @@ func bookDEGStatement(ctx context.Context, s *Server, input importEngineInput, s
 			booking.skip(row, fmt.Sprintf("配置忽略：%s %s %.2f %s（%s）", row.Date, row.Counterparty, order.Money, row.Currency, row.Description))
 			continue
 		}
-		entry := bookedEntry{Lines: []int{row.Line}, Date: row.Date, Payee: row.Counterparty, Narration: row.Description, Tags: tags}
-		keys := make([]string, 0, len(order.Metadata))
-		for key := range order.Metadata {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
-			entry.meta(key, order.Metadata[key])
-		}
+		entry := bookedEntry{Lines: []int{row.Line}, Date: row.Date, Payee: row.Counterparty, Narration: row.Description, Tags: tags, Metadata: row.Metadata}
 		currency := valueOr(row.Currency, config.DefaultCurrency)
 		amount := degCents(order.Money)
 		entry.post(plus, amount, currency)

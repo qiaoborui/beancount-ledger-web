@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -28,75 +27,21 @@ func emptyLedgerImportRequest(t *testing.T, declarations ...string) LocalRequest
 	return input
 }
 
-func TestLocalImportWithoutAnyAccountAsksForOneFirst(t *testing.T) {
+func TestLocalImportWithoutAnyAccountLeavesBothSidesToTheUser(t *testing.T) {
 	input := emptyLedgerImportRequest(t, "2026-01-01 commodity EUR", "2026-01-01 open Equity:Opening-Balances EUR")
-	status, result, err := DispatchLocalRequest(input)
-	if status == 200 || status >= 500 {
-		t.Fatalf("status=%d err=%v result=%s", status, err, result)
+	entry := decodeImportPreview(t, localTestDispatch(t, input)).Entries[0]
+	if entry.FundingAccount != unknownFunding || entry.CategoryAccount != unknownExpense || entry.Currency != "EUR" {
+		t.Fatalf("entry books to an account nobody chose: %#v", entry)
 	}
-	if !strings.Contains(string(result)+errString(err), "请先在「账户」中添加一个 Assets: 开头的账户") {
-		t.Fatalf("missing create-account guidance: err=%v result=%s", err, result)
-	}
-	if strings.Contains(string(result), "Assets:Bank") {
-		t.Fatalf("preview fell back to an account the ledger never opened: %s", result)
+	if entry.Instrument == "" || len(entry.Metadata) == 0 || entry.Metadata["import-hint-instrument"] != "" {
+		t.Fatalf("hints belong beside the metadata: %#v", entry)
 	}
 }
 
-func TestLocalImportIntoCustomAccountsOfAnEmptyLedgerCommits(t *testing.T) {
-	input := emptyLedgerImportRequest(t,
-		"2026-01-01 commodity USD",
-		"2026-01-01 open Assets:Demo:Checking USD",
-		"2026-01-01 open Expenses:Groceries USD",
-		"2026-01-01 open Equity:Opening-Balances USD",
-	)
-	result := localTestDispatch(t, input)
-	var preview struct {
-		ImportID string        `json:"importId"`
-		Entries  []ImportEntry `json:"entries"`
-		Warnings []string      `json:"warnings"`
-	}
-	if err := json.Unmarshal(result, &preview); err != nil {
-		t.Fatal(err)
-	}
-	if len(preview.Entries) != 1 {
-		t.Fatalf("entries=%d result=%s", len(preview.Entries), result)
-	}
-	entry := preview.Entries[0]
-	if entry.FundingAccount != "Assets:Demo:Checking" || entry.CategoryAccount != "Expenses:Groceries" || entry.Currency != "USD" {
-		t.Fatalf("entry does not use the ledger's own accounts and currency: %#v", entry)
-	}
-	for _, warning := range preview.Warnings {
-		if strings.Contains(warning, "账本中还没有这些账户") {
-			t.Fatalf("unexpected missing-account warning: %s", warning)
-		}
-	}
-	stage := filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(input.WorkspaceRoot))), "staging", "import", "workspace")
-	if err := os.CopyFS(stage, os.DirFS(input.WorkspaceRoot)); err != nil {
-		t.Fatal(err)
-	}
-	input.WorkspaceRoot, input.Path, input.Staging, input.ImportFile = stage, "/api/ledger/imports/commit", true, nil
-	input.Body, _ = json.Marshal(map[string]any{"importId": preview.ImportID, "provider": "alipay", "entries": preview.Entries})
-	localTestDispatch(t, input)
-	written := ""
-	_ = filepath.WalkDir(stage, func(path string, d os.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".bean") {
-			written += string(mustRead(t, path))
-		}
-		return nil
-	})
-	if !strings.Contains(written, "Assets:Demo:Checking") || !strings.Contains(written, "6.50 USD") {
-		t.Fatalf("committed import missing from the ledger:\n%s", written)
-	}
-}
-
-func TestLocalImportPreviewFlagsCategoryAccountsTheLedgerLacks(t *testing.T) {
-	input := emptyLedgerImportRequest(t,
-		"2026-01-01 commodity USD",
-		"2026-01-01 open Assets:Demo:Checking USD",
-	)
-	result := localTestDispatch(t, input)
-	if !strings.Contains(string(result), "账本中还没有这些账户：Expenses:Other") {
-		t.Fatalf("missing-account warning absent: %s", result)
+func TestLocalImportNeedsACurrency(t *testing.T) {
+	_, result, err := DispatchLocalRequest(emptyLedgerImportRequest(t))
+	if !strings.Contains(string(result)+errString(err), "账本还没有声明币种") {
+		t.Fatalf("err=%v result=%s", err, result)
 	}
 }
 
@@ -119,6 +64,24 @@ func TestLocalDefaultImportCurrencyComesFromTheLedger(t *testing.T) {
 	if _, err := localDefaultImportCurrency("", nil); !errors.Is(err, errImportNeedsAccount) {
 		t.Fatalf("a ledger without commodities must ask for one, got %v", err)
 	}
+}
+
+type testImportPreview struct {
+	ImportID string        `json:"importId"`
+	Entries  []ImportEntry `json:"entries"`
+	Warnings []string      `json:"warnings"`
+}
+
+func decodeImportPreview(t *testing.T, raw []byte) testImportPreview {
+	t.Helper()
+	var preview testImportPreview
+	if err := json.Unmarshal(raw, &preview); err != nil {
+		t.Fatal(err)
+	}
+	if len(preview.Entries) == 0 {
+		t.Fatalf("no entries: %s", raw)
+	}
+	return preview
 }
 
 func errString(err error) string {
