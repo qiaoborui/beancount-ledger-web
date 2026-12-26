@@ -140,7 +140,7 @@ struct ImportConfirmView: View {
 
     private var detail: String {
         let day = ImportDateText.day(entry.date)
-        let method = (entry.method ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let method = entry.paymentMethod
         if asksForFunding, !method.isEmpty { return String(localized: "\(day)，付款方式「\(method)」") }
         let note = entry.narration.isEmpty ? method : entry.narration
         return note.isEmpty ? day : String(localized: "\(day)，\(note)")

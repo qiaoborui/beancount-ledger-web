@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -16,13 +17,16 @@ type importBooking struct {
 // bookedEntry is one transaction to write.
 type bookedEntry struct {
 	// Lines are the statement rows it books; a currency exchange has two.
-	Lines     []int
+	Lines []int
+	// FeeOf is the row whose fee this entry books, when it has no Lines.
+	FeeOf     int
 	Date      string
 	Payee     string
 	Narration string
 	Tags      []string
 	Metadata  []bookedMetadata
 	Postings  []bookedPosting
+	Hints     importHints
 }
 
 type bookedMetadata struct {
@@ -61,6 +65,9 @@ func (booking *importBooking) skip(row statementRow, reason string) {
 func checkBookingCoversStatement(statement importStatement, booking importBooking) error {
 	seen := make(map[int]int, len(statement.Rows))
 	for _, entry := range booking.Entries {
+		if len(entry.Lines) == 0 && entry.FeeOf == 0 {
+			return errors.New("生成了一笔不对应账单明细的交易，已停止导入")
+		}
 		for _, line := range entry.Lines {
 			seen[line]++
 		}
@@ -107,6 +114,9 @@ func (entry bookedEntry) render(out *strings.Builder) {
 		if item.Value != "" {
 			fmt.Fprintf(out, "  %s: \"%s\"\n", item.Key, escapeBean(item.Value))
 		}
+	}
+	for _, item := range entry.Hints.metadata() {
+		fmt.Fprintf(out, "  %s: \"%s\"\n", item.Key, escapeBean(item.Value))
 	}
 	for _, posting := range entry.Postings {
 		fmt.Fprintf(out, "  %s %s %s", posting.Account, fromCents(posting.Amount), posting.Currency)

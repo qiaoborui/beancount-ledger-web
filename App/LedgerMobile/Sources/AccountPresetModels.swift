@@ -600,6 +600,10 @@ public enum LedgerImportTemplates {
     /// ledger opens both.
     public static let otherExpense = "Expenses:Other"
     public static let otherIncome = "Income:Other"
+    /// What no rule matches stays undecided: the import suggests a category
+    /// from the ledger's history and the bill, or asks.
+    static let undecidedExpense = "Expenses:Unknown"
+    static let undecidedIncome = "Income:Unknown"
 
     public struct Account: Equatable, Sendable {
         public let account: String
@@ -719,7 +723,7 @@ public enum LedgerImportTemplates {
                 files.append((template.path, statementConfig(
                     title: template.title,
                     currency: account.map { $0.currency.isEmpty ? currency : $0.currency } ?? template.fallbackCurrency ?? currency,
-                    cash: account?.account, minus: otherExpense, plus: isAsset ? otherIncome : otherExpense)))
+                    cash: account?.account, minus: undecidedExpense, plus: isAsset ? undecidedIncome : undecidedExpense)))
             case .meituan:
                 let account = first("Liabilities:", containing: ["Meituan"]) ?? first("Assets:Wallet") ?? bank
                 files.append((template.path, meituanConfig(
@@ -750,7 +754,7 @@ public enum LedgerImportTemplates {
 
     static func meituanConfig(currency: String, cash: String?, food: String) -> String {
         var lines = [
-            "defaultMinusAccount: \(otherIncome)",
+            "defaultMinusAccount: \(undecidedIncome)",
             "defaultPlusAccount: \(food)",
         ]
         if let cash { lines.append("defaultCashAccount: \(cash)") }
@@ -778,8 +782,8 @@ public enum LedgerImportTemplates {
         let health = pick(categories, ["Expenses:Health"])
         let home = pick(categories, ["Expenses:Home"])
         var lines = [
-            "defaultMinusAccount: \(otherIncome)",
-            "defaultPlusAccount: \(otherExpense)",
+            "defaultMinusAccount: \(undecidedIncome)",
+            "defaultPlusAccount: \(undecidedExpense)",
         ]
         if let cash = walletAccount ?? bankAccount { lines.append("defaultCashAccount: \(cash)") }
         lines += ["defaultCurrency: \(currency)", "title: 支付宝账单导入配置", "alipay:", "  rules:"]
@@ -825,8 +829,8 @@ public enum LedgerImportTemplates {
         let health = pick(categories, ["Expenses:Health"])
         let home = pick(categories, ["Expenses:Home"])
         var lines = [
-            "defaultMinusAccount: \(otherIncome)",
-            "defaultPlusAccount: \(otherExpense)",
+            "defaultMinusAccount: \(undecidedIncome)",
+            "defaultPlusAccount: \(undecidedExpense)",
         ]
         if let cash = walletAccount ?? bankAccount { lines.append("defaultCashAccount: \(cash)") }
         lines += ["defaultCurrency: \(currency)", "title: 微信支付账单导入配置", "wechat:", "  rules:"]
