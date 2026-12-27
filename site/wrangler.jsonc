@@ -4,5 +4,8 @@
   "name": "beanpilot",
   "compatibility_date": "2026-12-01",
   "build": { "command": "node build.mjs" },
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist" },
+  // Deploying creates the DNS record and certificate; the zone is in the same account.
+  "routes": [{ "pattern": "beanpilot.borry.org", "custom_domain": true }],
+  "workers_dev": true
 }

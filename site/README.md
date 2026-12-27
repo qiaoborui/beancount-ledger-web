@@ -43,7 +43,7 @@ there. The build stops if the policy uses Markdown it can't render.
 
 ## Deployment
 
-The site is at <https://beanpilot.mr-strawberry.workers.dev/>. Until the repository
+The site is at <https://beanpilot.borry.org/>. Until the repository
 is connected to Cloudflare Workers Builds, publish by hand from an up-to-date
 `main`: `cd site && npx wrangler deploy`. Once connected, `main` deploys itself.
 

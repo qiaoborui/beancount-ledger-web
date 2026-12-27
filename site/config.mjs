@@ -5,7 +5,7 @@ export default {
   testFlight: '',
   // The published address with a trailing slash, such as https://example.com/.
   // Link previews and search engines need it; leave it empty until it is known.
-  url: 'https://beanpilot.mr-strawberry.workers.dev/',
+  url: 'https://beanpilot.borry.org/',
   source: 'https://github.com/qiaoborui/beancount-ledger-web',
   issues: 'https://github.com/qiaoborui/beancount-ledger-web/issues',
 };
