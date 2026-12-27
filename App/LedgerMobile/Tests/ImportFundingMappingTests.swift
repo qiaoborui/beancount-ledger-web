@@ -129,71 +129,48 @@ final class ImportFundingMappingTests: XCTestCase {
         XCTAssertEqual(rules, [ImportRememberedRule(method: "余额宝", account: "Assets:Wallet:Alipay:YuEBao")])
     }
 
-    // MARK: Configuration file
+    // MARK: Hints
 
-    func testAppendsARuleAfterTheLastRuleOfTheSection() throws {
-        let original = """
-        defaultCurrency: CNY
-        alipay:
-          rules:
-            - method: 余额
-              fullMatch: true
-              methodAccount: Assets:Wallet:Alipay:Balance
-            - category: 餐饮美食
-              targetAccount: Expenses:Food
-        wechat:
-          rules:
-            - method: 零钱
-              methodAccount: Assets:Wallet:WeChat:LingQian
-
-        """
-        let updated = try XCTUnwrap(ImportConfigRules.appending(
-            [ImportRememberedRule(method: "余额宝", account: "Assets:Wallet:Alipay:YuEBao")], section: "alipay", to: original))
-        let expected = """
-        defaultCurrency: CNY
-        alipay:
-          rules:
-            - method: 余额
-              fullMatch: true
-              methodAccount: Assets:Wallet:Alipay:Balance
-            - category: 餐饮美食
-              targetAccount: Expenses:Food
-            - method: "余额宝"
-              fullMatch: true
-              methodAccount: Assets:Wallet:Alipay:YuEBao
-        wechat:
-          rules:
-            - method: 零钱
-              methodAccount: Assets:Wallet:WeChat:LingQian
-
-        """
-        XCTAssertEqual(updated, expected)
+    func testABillWithoutAMethodIsGroupedByItsCard() {
+        var first = entry("a", method: nil, funding: "Assets:Unknown")
+        first.instrument = "建设银行信用卡(7720)"
+        var second = entry("b", method: nil, funding: "Assets:Unknown")
+        second.instrument = "建设银行信用卡(7720)"
+        XCTAssertEqual(ImportFundingMapping.groups([first, second]).map(\.method), ["建设银行信用卡(7720)"])
+        XCTAssertEqual(ImportFundingMapping.sharingMissingMethod(with: first, in: [first, second]), ["b"])
     }
 
-    func testAppendsToTheEndOfTheFileWhenItsTheLastSection() throws {
-        let original = "defaultCurrency: CNY\nwechat:\n  rules:\n    - method: 零钱\n      methodAccount: Assets:W\n"
-        let updated = try XCTUnwrap(ImportConfigRules.appending(
-            [ImportRememberedRule(method: "招商银行(1234)", account: "Assets:Bank:CMB:1234")], section: "wechat", to: original))
-        XCTAssertEqual(updated, original
-            + "    - method: \"招商银行(1234)\"\n      fullMatch: true\n      methodAccount: Assets:Bank:CMB:1234\n")
+    func testRemembersTheOtherEndOfATransfer() {
+        let written = [entry("a", method: "零钱", funding: "Assets:WeChat", category: "Assets:Bank:CMB")]
+        XCTAssertEqual(ImportFundingMapping.remembered(mappings: ["招商银行(1234)": "Assets:Bank:CMB"], written: written),
+                       [ImportRememberedRule(method: "招商银行(1234)", account: "Assets:Bank:CMB")])
     }
 
-    func testAddsTheSectionWhenTheFileHasNone() throws {
-        let updated = try XCTUnwrap(ImportConfigRules.appending(
-            [ImportRememberedRule(method: "花呗", account: "Liabilities:CreditCard:Huabei")], section: "alipay",
-            to: "defaultCurrency: CNY\n"))
-        XCTAssertEqual(updated, "defaultCurrency: CNY\n\nalipay:\n  rules:\n    - method: \"花呗\"\n      fullMatch: true\n      methodAccount: Liabilities:CreditCard:Huabei\n")
+    func testHintsSurviveEditsUntilTheirAccountChanges() throws {
+        var original = entry("a", method: "余额宝", funding: "Assets:YuEBao")
+        original.instrument = "余额宝"
+        original.categoryBasis = "history"
+        original.fundingBasis = "name"
+        XCTAssertNotNil(original.suggestionText)
+        let edited = try XCTUnwrap(ImportEntryAccounts.applying(
+            category: "Expenses:Fun", funding: "Assets:YuEBao", to: original, allowed: ["Expenses:Fun"]))
+        XCTAssertEqual(edited.instrument, "余额宝")
+        XCTAssertNil(edited.categoryBasis)
+        XCTAssertEqual(edited.fundingBasis, "name")
+        XCTAssertEqual(original.applyingTags(["trip"]).categoryBasis, "history")
     }
 
-    func testRemembersARuleOnlyOnce() throws {
-        let rule = ImportRememberedRule(method: "余额宝", account: "Assets:Wallet:Alipay:YuEBao")
-        let once = try XCTUnwrap(ImportConfigRules.appending([rule], section: "alipay", to: "alipay:\n  rules:\n"))
-        XCTAssertEqual(ImportConfigRules.appending([rule], section: "alipay", to: once), once)
+    func testAPlaceholderTransferOpensAsATransfer() {
+        let transfer = entry("a", method: "零钱", funding: "Assets:WeChat", category: "Assets:Unknown:Transfer")
+        XCTAssertEqual(ImportConfirmDraft(entry: transfer).kind, .transfer)
     }
 
-    func testLeavesAnInlineRuleListAlone() {
-        XCTAssertNil(ImportConfigRules.appending(
-            [ImportRememberedRule(method: "余额宝", account: "Assets:W")], section: "alipay", to: "alipay:\n  rules: []\n"))
+    func testOneCategoryAnswersEveryEntryOfTheMerchant() {
+        let first = entry("a", method: nil, funding: "Assets:Cash", category: "Expenses:Unknown", payee: "咖啡店")
+        let same = entry("b", method: nil, funding: "Assets:Cash", category: "Expenses:Unknown", payee: "咖啡店")
+        let other = entry("c", method: nil, funding: "Assets:Cash", category: "Expenses:Unknown", payee: "书店")
+        let settled = entry("d", method: nil, funding: "Assets:Cash", category: "Expenses:Food", payee: "咖啡店")
+        XCTAssertEqual(ImportFundingMapping.sharingMissingCategory(with: first, in: [first, same, other, settled]), ["b"])
     }
 
     // MARK: Fixtures
@@ -202,11 +179,12 @@ final class ImportFundingMappingTests: XCTestCase {
         LedgerImportPosting(account: account, amount: amount, currency: "CNY", priceKind: nil, priceAmount: nil, priceCurrency: nil)
     }
 
-    private func entry(_ id: String, method: String?, funding: String, date: String = "2026-08-01") -> LedgerImportEntry {
+    private func entry(_ id: String, method: String?, funding: String, date: String = "2026-08-01",
+                       category: String = "Expenses:Food", payee: String? = nil) -> LedgerImportEntry {
         LedgerImportEntry(
-            id: id, date: date, flag: "*", payee: id, narration: "", source: "alipay", orderID: nil, merchantID: nil,
+            id: id, date: date, flag: "*", payee: payee ?? id, narration: "", source: "alipay", orderID: nil, merchantID: nil,
             payTime: nil, method: method, transactionType: nil, status: nil, type: nil,
-            categoryAccount: "Expenses:Food", fundingAccount: funding, amount: 10, currency: "CNY", tags: nil,
-            metadata: [:], postings: [posting(funding, "-10.00"), posting("Expenses:Food", "10.00")])
+            categoryAccount: category, fundingAccount: funding, amount: 10, currency: "CNY", tags: nil,
+            metadata: [:], postings: [posting(funding, "-10.00"), posting(category, "10.00")])
     }
 }

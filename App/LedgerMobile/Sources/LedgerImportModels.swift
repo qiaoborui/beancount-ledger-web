@@ -13,8 +13,12 @@ enum LedgerMobileImportCapabilities {
     static let supportsAutomaticEmailImport = false
 
     static let supportedManualFileExtensions = [
-        ".csv", ".xlsx", ".xls", ".pdf", ".eml", ".html", ".htm", ".zip",
+        ".csv", ".tsv", ".txt", ".xlsx", ".xls", ".pdf", ".eml", ".html", ".htm",
+        ".ofx", ".qfx", ".qbo", ".qif", ".xml", ".sta", ".mt940", ".940", ".zip",
     ]
+
+    /// Pictures can be picked so the app can say what to do with them.
+    static let imageExtensions: Set<String> = [".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp"]
 
     private static let supportedManualFileExtensionSet = Set(supportedManualFileExtensions)
 
@@ -180,6 +184,10 @@ struct LedgerImportSelectedFile: Codable, Identifiable, Equatable, Sendable {
     }
 
     var isZIP: Bool { fileExtension == ".zip" }
+    /// A ZIP, a PDF, or an email with either attached can have a password.
+    var canBeLocked: Bool { [".zip", ".pdf", ".eml"].contains(fileExtension) }
+    /// A screenshot or photo of a bill, which only Pilot can read.
+    var isImage: Bool { LedgerMobileImportCapabilities.imageExtensions.contains(fileExtension) }
 }
 
 enum LedgerImportFileValidationError: LocalizedError, Equatable {
@@ -215,7 +223,8 @@ enum LedgerImportFileValidator {
         let rawExtension = (name as NSString).pathExtension.lowercased()
         let fileExtension = rawExtension.isEmpty ? "" : "." + rawExtension
         let supported = LedgerMobileImportCapabilities.supportedExtensions(from: providers)
-        guard supported.contains(fileExtension) || fileExtension == ".bean" else {
+        guard supported.contains(fileExtension) || fileExtension == ".bean"
+                || LedgerMobileImportCapabilities.imageExtensions.contains(fileExtension) else {
             throw LedgerImportFileValidationError.unsupported(fileExtension)
         }
     }
@@ -247,7 +256,7 @@ struct LedgerImportEntry: Codable, Equatable, Identifiable, Sendable {
 
     let id: String
     let date: String
-    let flag: String
+    var flag: String
     let payee: String
     let narration: String
     let source: String?
@@ -268,6 +277,30 @@ struct LedgerImportEntry: Codable, Equatable, Identifiable, Sendable {
     /// Set by the server when a bank row is probably a purchase already in the
     /// ledger; such entries start unchecked.
     var duplicateHint: LedgerImportDuplicateHint? = nil
+    /// The wallet or card `fundingAccount` stands for, and the one at the
+    /// other end of a transfer, as the bill names them.
+    var instrument: String? = nil
+    var counterInstrument: String? = nil
+    /// Set when the engine suggested the account instead of being told it:
+    /// `history`, `bill`, `card` or `name`.
+    var categoryBasis: String? = nil
+    var fundingBasis: String? = nil
+
+    /// What the bill calls the wallet or card that pays or receives.
+    var paymentMethod: String {
+        (instrument ?? method ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The hints of `entry`, an earlier version of this one. An account the
+    /// person changed is no longer a suggestion.
+    func keepingHints(of entry: LedgerImportEntry) -> LedgerImportEntry {
+        var copy = self
+        copy.instrument = entry.instrument
+        copy.counterInstrument = entry.counterInstrument
+        copy.categoryBasis = categoryAccount == entry.categoryAccount ? entry.categoryBasis : nil
+        copy.fundingBasis = fundingAccount == entry.fundingAccount ? entry.fundingBasis : nil
+        return copy
+    }
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -291,6 +324,10 @@ struct LedgerImportEntry: Codable, Equatable, Identifiable, Sendable {
         case metadata
         case postings
         case duplicateHint
+        case instrument
+        case counterInstrument
+        case categoryBasis
+        case fundingBasis
     }
 
     var supportsMainAmountEditing: Bool {
@@ -370,7 +407,7 @@ struct LedgerImportEntry: Codable, Equatable, Identifiable, Sendable {
             tags: tags ?? self.tags,
             metadata: metadata,
             postings: updatedPostings
-        )
+        ).keepingHints(of: self)
     }
 
     func applyingTags(_ rawTags: [String]) -> LedgerImportEntry {
@@ -395,7 +432,7 @@ struct LedgerImportEntry: Codable, Equatable, Identifiable, Sendable {
             tags: rawTags,
             metadata: metadata,
             postings: postings
-        )
+        ).keepingHints(of: self)
     }
 
     private static func decimalText(_ value: Double) -> String {
@@ -559,12 +596,15 @@ struct LedgerImportCommitRequest: Encodable, Equatable, Sendable {
     let entries: [LedgerImportEntry]
     /// Preview post date fills the person declined.
     var excludedPostDateFills: [String]? = nil
+    /// Accounts chosen for payment methods, used again for the next bill.
+    var rememberedAccounts: [ImportRememberedRule]? = nil
 
     private enum CodingKeys: String, CodingKey {
         case importID = "importId"
         case provider
         case entries
         case excludedPostDateFills
+        case rememberedAccounts
     }
 }
 
@@ -575,6 +615,9 @@ struct LedgerImportCommitResult: Decodable, Equatable, Sendable {
     let documentFile: String?
     let count: Int
     var postDateFillCount: Int? = nil
+    /// Entries left out because the ledger already had them once their
+    /// account was chosen.
+    var skippedDuplicateCount: Int? = nil
     let beanText: String?
     let readModelPending: Bool?
     let indexGitSHA: String?

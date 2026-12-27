@@ -22,7 +22,8 @@ enum ImportReviewFilter: String, CaseIterable, Identifiable, Sendable {
 
 /// Splits a drafted import into the review page's working sets, in the
 /// preview's own order. An included entry needs confirmation when either
-/// side of the transaction still has no real account.
+/// side of the transaction still has no real account, or when it was read out
+/// of a PDF line by line and nothing in the bill vouches for the amount.
 struct ImportReviewQueue: Equatable, Sendable {
     private(set) var pendingIDs: [String] = []
     private(set) var readyIDs: [String] = []
@@ -34,7 +35,7 @@ struct ImportReviewQueue: Equatable, Sendable {
             allIDs.append(entry.id)
             if !included.contains(entry.id) {
                 uncheckedIDs.append(entry.id)
-            } else if Self.needsAccount(entry) {
+            } else if Self.needsPerson(entry) {
                 pendingIDs.append(entry.id)
             } else {
                 readyIDs.append(entry.id)
@@ -44,6 +45,10 @@ struct ImportReviewQueue: Equatable, Sendable {
 
     static func isMissingAccount(_ account: String) -> Bool {
         account.isEmpty || account.lowercased().contains("unknown")
+    }
+
+    static func needsPerson(_ entry: LedgerImportEntry) -> Bool {
+        needsAccount(entry) || entry.flag == "!"
     }
 
     static func needsAccount(_ entry: LedgerImportEntry) -> Bool {

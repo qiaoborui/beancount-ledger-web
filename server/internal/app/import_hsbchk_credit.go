@@ -167,11 +167,12 @@ func (s *Server) prepareHsbcHKCreditInput(inputFile, importID string) (preparedI
 		return preparedImportInput{}, err
 	}
 	return preparedImportInput{
-		InputFile:        outputFile,
-		RawRowCount:      rowCount,
-		FilteredRowCount: rowCount,
-		DateStart:        dateStart,
-		DateEnd:          dateEnd,
+		InputFile:         outputFile,
+		RawRowCount:       rowCount,
+		FilteredRowCount:  rowCount,
+		StatementRowCount: rowCount,
+		DateStart:         dateStart,
+		DateEnd:           dateEnd,
 	}, nil
 }
 

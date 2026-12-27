@@ -39,7 +39,7 @@ enum ImportEntryAccounts {
             postings: entry.postings.map {
                 $0.replacing(account: $0.account == entry.categoryAccount ? category : funding)
             }
-        )
+        ).keepingHints(of: entry)
     }
 
     private static func decimal(_ raw: String) -> Decimal? {

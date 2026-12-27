@@ -205,7 +205,7 @@ func TestMeituanHSBCOrderGetsPostDateFromLaterHSBCImport(t *testing.T) {
 		t.Fatalf("entries = %#v\n%s", entries, preview["generatedBean"])
 	}
 	warnings := strings.Join(preview["warnings"].([]string), "\n")
-	if !strings.Contains(warnings, "美团账单行数核对通过：CSV 明细 3 条，配置忽略 1 条") || !strings.Contains(warnings, "补写汇丰记账日") {
+	if !strings.Contains(warnings, "美团行数核对通过：明细 3 条，跳过 1 条") || !strings.Contains(warnings, "补写汇丰记账日") {
 		t.Fatalf("warnings = %s", warnings)
 	}
 	result, err := server.commitImport(ctx, "meituanpreview1", "meituan", entries)
@@ -256,24 +256,22 @@ func TestMeituanHSBCOrderGetsPostDateFromLaterHSBCImport(t *testing.T) {
 }
 
 // A local ledger without imports/meituan-config.yaml still imports: every order
-// is booked to an existing funding account, and WeChat/Alipay-paid orders are
-// left to those bills.
-func TestLocalDefaultMeituanConfigIgnoresWalletPayments(t *testing.T) {
+// waits for its accounts, and WeChat/Alipay-paid orders are left to those bills.
+func TestMeituanWithoutConfigLeavesWalletPaymentsToTheirBills(t *testing.T) {
 	cfg := testLedger(t)
-	cfg.localTransport = true
 	server := &Server{cfg: cfg, cache: NewLedgerCache(cfg)}
-	importer, _ := importProvider("meituan")
-	config, err := loadDEGModuleConfig(context.Background(), server, importer.ProviderConfig())
+	row := func(line int, method string) statementRow {
+		return statementRow{Line: line, Date: "2026-05-10", Amount: -1000, Currency: "CNY", Counterparty: "美团", Description: "烩面", Instrument: method, Kind: statementRowExpense}
+	}
+	booking, err := bookWithoutConfig(context.Background(), server, importEngineInput{ProviderID: "meituan"}, importStatement{Rows: []statementRow{row(1, "美团余额"), row(2, "微信支付"), row(3, "支付宝")}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	analyser := degmt.MT{}
-	order := &ir.Order{Item: "烩面", TypeOriginal: "支出", Type: ir.TypeSend, Method: "美团余额", Money: 10}
-	if ignore, minus, plus, _, _ := analyser.GetAccountsAndTags(order, config, "", "mt"); ignore || minus != "Assets:Cash" || plus != "Expenses:Food" {
-		t.Fatalf("default order: ignore=%v %s -> %s", ignore, minus, plus)
+	if len(booking.Entries) != 1 || len(booking.Skipped) != 2 || booking.Skipped[0].Reason == "" {
+		t.Fatalf("booking = %#v", booking)
 	}
-	order.Method = "微信支付"
-	if ignore, _, _, _, _ := analyser.GetAccountsAndTags(order, config, "", "mt"); !ignore {
-		t.Fatal("WeChat Pay orders must be ignored by default")
+	entry := booking.Entries[0]
+	if entry.Postings[0].Account != unknownFunding && entry.Postings[1].Account != unknownFunding {
+		t.Fatalf("funding account was guessed: %#v", entry.Postings)
 	}
 }

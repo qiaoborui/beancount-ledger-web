@@ -617,17 +617,20 @@ func (w *LedgerWriter) AppendAccount(input AccountInput) error {
 		if err := w.validateCurrencies(tx, []string{input.Currency}); err != nil {
 			return err
 		}
-		file, before, err := w.resolveAccountsFile(tx)
-		if err != nil {
-			return err
-		}
-		sep := "\n\n"
-		if strings.HasSuffix(string(before), "\n") {
-			sep = "\n"
-		}
-		next := string(before) + sep + strings.TrimRight(AccountToBean(input.Date, input.Account, input.Alias, input.Currency), "\n") + "\n"
-		return w.writeAccountsFile(tx, file, []byte(next))
+		return w.appendToAccountsFile(tx, AccountToBean(input.Date, input.Account, input.Alias, input.Currency))
 	})
+}
+
+func (w *LedgerWriter) appendToAccountsFile(tx *LedgerWriteTransaction, directives string) error {
+	file, before, err := w.resolveAccountsFile(tx)
+	if err != nil {
+		return err
+	}
+	sep := "\n\n"
+	if strings.HasSuffix(string(before), "\n") {
+		sep = "\n"
+	}
+	return w.writeAccountsFile(tx, file, []byte(string(before)+sep+strings.TrimRight(directives, "\n")+"\n"))
 }
 
 func (w *LedgerWriter) ApplyAccountOperations(operations []AccountOperation) ([]string, error) {

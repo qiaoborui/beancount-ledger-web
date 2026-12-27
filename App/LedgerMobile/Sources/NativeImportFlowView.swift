@@ -1,3 +1,4 @@
+import PDFKit
 import SwiftUI
 
 struct NativeImportFlowView: View {
@@ -9,6 +10,8 @@ struct NativeImportFlowView: View {
     let providers: [LedgerImportProviderInfo]
     let onCommitted: (LedgerImportCommitResult) -> Void
     private let startsWithPreview: Bool
+    /// The file may be locked: a ZIP cannot tell, a PDF can.
+    private let needsPassword: Bool
 
     @State private var providerOverride: String?
     @State private var alipayFundRounding = false
@@ -46,6 +49,10 @@ struct NativeImportFlowView: View {
     @State private var editingEntry: LedgerImportEntry?
     @State private var commitResult: LedgerImportCommitResult?
     @State private var errorMessage: String?
+    /// The columns to confirm for a table seen for the first time, and the
+    /// ones the person confirmed.
+    @State private var tableChoice: LedgerImportTableChoice?
+    @State private var tableColumns: LedgerImportTableColumns?
     @State private var isPreparing = false
     @State private var isCommitting = false
     @State private var confirmationPresented = false
@@ -65,7 +72,7 @@ struct NativeImportFlowView: View {
 
     /// Which page of the flow is on screen. Derived from the existing state so
     /// it cannot drift from it; only used to animate between pages.
-    private enum ImportStage: Hashable { case preparation, parsing, confirm(Int), review, completion }
+    private enum ImportStage: Hashable { case preparation, parsing, columns, confirm(Int), review, completion }
 
     private enum ImportReviewRoute: String, Identifiable, Hashable {
         case entries, funding
@@ -75,7 +82,8 @@ struct NativeImportFlowView: View {
     private var stage: ImportStage {
         if commitResult != nil { return .completion }
         if preview != nil { return confirmQueue.map { .confirm($0.index) } ?? .review }
-        return showsParsing ? .parsing : .preparation
+        if showsParsing { return .parsing }
+        return tableChoice == nil ? .preparation : .columns
     }
 
     init(
@@ -87,6 +95,7 @@ struct NativeImportFlowView: View {
         self.providers = providers
         self.onCommitted = onCommitted
         startsWithPreview = false
+        needsPassword = file.isZIP || (file.fileExtension == ".pdf" && PDFDocument(data: file.data)?.isLocked == true)
     }
 
     init(
@@ -98,6 +107,7 @@ struct NativeImportFlowView: View {
         self.providers = providers
         self.onCommitted = onCommitted
         startsWithPreview = true
+        needsPassword = false
         _preview = State(initialValue: preview)
         _reviewedEntries = State(initialValue: preview.entries)
         _includedEntryIDs = State(initialValue: preview.defaultIncludedEntryIDs)
@@ -116,7 +126,7 @@ struct NativeImportFlowView: View {
             if commitOutcomeNeedsReconciliation { return String(localized: "核对保存结果") }
             return reviewQueue.pendingIDs.isEmpty ? String(localized: "可以写入了") : String(localized: "写入账本")
         }
-        return String(localized: "导入账单")
+        return tableChoice != nil && !showsParsing ? String(localized: "确认各列") : String(localized: "导入账单")
     }
 
     private var hasReviewChanges: Bool {
@@ -166,9 +176,14 @@ struct NativeImportFlowView: View {
     }
 
     /// Parsing starts on its own unless the file needs something first: a ZIP
-    /// may need its password, and a failed attempt waits for the person.
+    /// or a locked PDF may need its password, and a failed attempt waits for the person.
     private var showsParsing: Bool {
-        isPreparing || (!autoStartAttempted && !startsWithPreview && !file.isZIP && errorMessage == nil)
+        isPreparing || (!autoStartAttempted && !startsWithPreview && !needsPassword && errorMessage == nil)
+    }
+
+    /// A locked bill attached to an email only shows once it was opened.
+    private var takesPassword: Bool {
+        needsPassword || (file.fileExtension == ".eml" && errorMessage != nil)
     }
 
     var body: some View {
@@ -183,6 +198,12 @@ struct NativeImportFlowView: View {
                 } else if showsParsing {
                     parsingView
                         .transition(LedgerMotion.stageTransition)
+                } else if let tableChoice {
+                    ImportTableColumnsView(file: file, choice: tableChoice) { columns in
+                        tableColumns = columns
+                        Task { await generatePreview() }
+                    }
+                    .transition(LedgerMotion.stageTransition)
                 } else {
                     preparationView
                         .transition(LedgerMotion.stageTransition)
@@ -413,7 +434,7 @@ struct NativeImportFlowView: View {
     }
 
     private func startPreviewIfNeeded() async {
-        guard !autoStartAttempted, !startsWithPreview, preview == nil, !file.isZIP, !file.data.isEmpty else { return }
+        guard !autoStartAttempted, !startsWithPreview, preview == nil, !needsPassword, !file.data.isEmpty else { return }
         autoStartAttempted = true
         await generatePreview()
     }
@@ -480,8 +501,8 @@ struct NativeImportFlowView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Only reached when parsing can't go on by itself: a ZIP that may need
-    /// its password, or a failed attempt. The options the old preparation page
+    /// Only reached when parsing can't go on by itself: a ZIP or PDF that
+    /// may need its password, or a failed attempt. The options the old preparation page
     /// always showed live here and in the review page's 解析选项.
     private var preparationView: some View {
         List {
@@ -493,29 +514,41 @@ struct NativeImportFlowView: View {
                         Text("没能生成预览").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
                         Text(errorMessage).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("检查文件或手动指定渠道后重试。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                        if !file.isImage {
+                            Text("检查文件或手动指定渠道后重试。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                        }
                     }
                     .padding(.vertical, 6)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("import-preview-error")
+                    if canHandToPilot {
+                        Button("交给 Pilot 读", systemImage: "sparkles") { Task { await handToPilot() } }
+                            .balancedFont(size: LedgerType.body)
+                            .accessibilityIdentifier("import-hand-to-pilot")
+                    }
+                } footer: {
+                    if canHandToPilot {
+                        Text("文件会发给你设置的模型。读出的交易先给你核对，确认后才写入。")
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    }
                 }
             }
 
-            if file.isZIP {
+            if takesPassword {
                 Section {
-                    SecureField("输入账单压缩包密码", text: $archivePassword)
+                    SecureField("输入账单密码", text: $archivePassword)
                         .balancedFont(size: LedgerType.body)
                         .textContentType(.password)
                         .accessibilityIdentifier("import-archive-password")
                 } header: {
-                    TerminalSectionLabel(text: String(localized: "压缩包密码")).listRowBackground(BalancedPalette.page)
+                    TerminalSectionLabel(text: String(localized: "账单密码")).listRowBackground(BalancedPalette.page)
                 } footer: {
-                    Text("没有密码的压缩包留空即可。密码只用于这次解压，不会保存。")
+                    Text("没有密码就留空。密码只用来打开这份账单，不会保存。")
                         .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
             }
 
-            parseOptionsSections
+            if !file.isImage { parseOptionsSections }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -525,16 +558,49 @@ struct NativeImportFlowView: View {
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("native-import-preparation")
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button {
-                Task { await generatePreview() }
-            } label: {
-                Text(errorMessage == nil ? "继续解析" : "重新解析")
+            if !file.isImage {
+                Button {
+                    Task { await generatePreview() }
+                } label: {
+                    Text(errorMessage == nil ? "继续解析" : "重新解析")
+                }
+                .buttonStyle(.balanced(.primary, disabled: isPreparing))
+                .disabled(isPreparing)
+                .accessibilityIdentifier("import-generate-preview")
+                .padding(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
+                .ledgerGlassDock()
             }
-            .buttonStyle(.balanced(.primary, disabled: isPreparing))
-            .disabled(isPreparing)
-            .accessibilityIdentifier("import-generate-preview")
-            .padding(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
-            .ledgerGlassDock()
+        }
+    }
+
+    // MARK: 交给 Pilot
+
+    /// Pilot is only ever an offer, for a file the app could not read itself,
+    /// and only once the person has set a model up.
+    private var canHandToPilot: Bool {
+        session.localRepository != nil && LedgerAgentSettings.shared.isReady
+            && LedgerSharedImportInbox.agentExtensions.contains(String(file.fileExtension.dropFirst()))
+    }
+
+    /// Goes the way a file shared to Pilot goes: a new conversation with the
+    /// file attached and the request sent.
+    private func handToPilot() async {
+        let file = file
+        let note = String(localized: "请把这份账单里的每一笔交易读出来，日期、金额、商户都以原文为准，看不清的标出来问我。先核对账本里有没有记过，再整理成草稿让我确认。")
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + file.fileExtension)
+                defer { try? FileManager.default.removeItem(at: copy) }
+                try file.data.write(to: copy, options: .completeFileProtection)
+                _ = try LedgerSharedImportInbox.appInbox(.agent).enqueue(fileURL: copy, originalName: file.name, note: note)
+            }.value
+            discardDraft()
+            dismiss()
+            // Pilot opens once this sheet is gone.
+            try? await Task.sleep(for: .milliseconds(450))
+            await session.receiveSharedAgentFilesIfAny()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -571,6 +637,19 @@ struct NativeImportFlowView: View {
         NavigationStack {
             List {
                 parseOptionsSections
+                if preview?.provider == LedgerImportChannel.tableID, session.localRepository != nil {
+                    Section {
+                        Button("重新选择各列") {
+                            parseOptionsPresented = false
+                            Task { await chooseColumnsAgain() }
+                        }
+                        .balancedFont(size: LedgerType.body)
+                        .accessibilityIdentifier("import-choose-columns")
+                    } footer: {
+                        Text("日期、金额或正负读错时用。本次核对修改会清除。")
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    }
+                }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -668,9 +747,7 @@ struct NativeImportFlowView: View {
     }
 
     private func canRememberFunding(_ preview: LedgerImportPreview) -> Bool {
-        guard session.localRepository != nil,
-              let kind = LedgerImportChannelRegistry.current.enabledChannel(preview.provider)?.setup?.template?.kind else { return false }
-        return kind == .alipay || kind == .wechat
+        session.localRepository != nil
     }
 
     private func fundingRow(_ group: ImportFundingGroup, provider: String, open: Set<String>) -> some View {
@@ -744,11 +821,8 @@ struct NativeImportFlowView: View {
     private func fundingAdditions(preview: LedgerImportPreview, written: [LedgerImportEntry]) -> ImportAdditions {
         var additions = ImportAdditions(openings: ImportFundingMapping.openings(
             written: written, open: openAccountSet, aliases: fundingAliases))
-        if rememberFundingMappings, canRememberFunding(preview),
-           let template = LedgerImportChannelRegistry.current.enabledChannel(preview.provider)?.setup?.template {
+        if rememberFundingMappings, canRememberFunding(preview) {
             additions.rules = ImportFundingMapping.remembered(mappings: fundingMappings, written: written)
-            additions.configPath = template.path
-            additions.configSection = template.kind == .alipay ? "alipay" : "wechat"
         }
         return additions
     }
@@ -873,7 +947,8 @@ struct NativeImportFlowView: View {
         let entry = reviewedEntries[index]
         let account = updated.fundingAccount
         let shared = sharesAccount ? ImportFundingMapping.sharingMissingMethod(with: entry, in: selectedEntries) : []
-        let method = (entry.method ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let sameMerchant = ImportFundingMapping.sharingMissingCategory(with: entry, in: selectedEntries)
+        let method = entry.paymentMethod
         if ImportReviewQueue.isMissingAccount(entry.fundingAccount) {
             if let suggestion = newAccountSuggestion(for: entry, provider: provider), suggestion.account == account {
                 fundingAliases[account] = suggestion.alias
@@ -882,6 +957,10 @@ struct NativeImportFlowView: View {
             let others = ImportFundingMapping.sharingMissingMethod(with: entry, in: selectedEntries)
             if !method.isEmpty, sharesAccount || others.isEmpty { fundingMappings[method] = account }
         }
+        if let other = entry.counterInstrument, !other.isEmpty, ImportReviewQueue.isMissingAccount(entry.categoryAccount),
+           ImportEntryAccounts.isFunding(updated.categoryAccount) {
+            fundingMappings[other] = updated.categoryAccount
+        }
         reviewedEntries[index] = updated
         // It was left out when 返回 came back to it.
         includedEntryIDs.insert(updated.id)
@@ -889,6 +968,14 @@ struct NativeImportFlowView: View {
             let other = reviewedEntries[index]
             if let booked = ImportEntryAccounts.applying(category: other.categoryAccount, funding: account, to: other,
                                                          allowed: [account]) { reviewedEntries[index] = booked }
+        }
+        for index in reviewedEntries.indices where sameMerchant.contains(reviewedEntries[index].id) {
+            let other = reviewedEntries[index]
+            if var booked = ImportEntryAccounts.applying(category: updated.categoryAccount, funding: other.fundingAccount, to: other,
+                                                         allowed: [updated.categoryAccount]) {
+                booked.categoryBasis = "history"
+                reviewedEntries[index] = booked
+            }
         }
         persistDraft()
         LedgerFeedback.light()
@@ -899,7 +986,7 @@ struct NativeImportFlowView: View {
     /// account and the ledger has none for it.
     private func newAccountSuggestion(for entry: LedgerImportEntry, provider: String) -> ImportFundingMapping.Suggestion? {
         guard ImportReviewQueue.isMissingAccount(entry.fundingAccount),
-              let suggestion = ImportFundingMapping.suggestion(forMethod: entry.method ?? "", provider: provider),
+              let suggestion = ImportFundingMapping.suggestion(forMethod: entry.paymentMethod, provider: provider),
               ImportFundingMapping.existingAccount(for: suggestion, open: openAccountSet) == nil else { return nil }
         return suggestion
     }
@@ -1119,6 +1206,7 @@ struct NativeImportFlowView: View {
         guard includedEntryIDs.contains(entry.id) else { return nil }
         if ImportReviewQueue.isMissingAccount(entry.categoryAccount) { return String(localized: "缺少分类") }
         if ImportReviewQueue.isMissingAccount(entry.fundingAccount) { return String(localized: "缺少付款账户") }
+        if entry.flag == "!" { return String(localized: "请对照原文核对金额") }
         return nil
     }
 
@@ -1357,6 +1445,12 @@ struct NativeImportFlowView: View {
                                 .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("import-post-date-fill-count")
+                        }
+                        if let skipped = result.skippedDuplicateCount, skipped > 0 {
+                            Text("\(skipped) 笔账本里已经有了，没有重复写入。")
+                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("import-skipped-duplicate-count")
                         }
                     }
                     .keyframeAnimator(initialValue: completionStartsDrawn ? 1.0 : 0, trigger: completionRevealTrigger) { heading, settle in
@@ -1733,6 +1827,10 @@ struct NativeImportFlowView: View {
 
     private func generatePreview() async {
         guard !isPreparing else { return }
+        guard !file.isImage else {
+            errorMessage = String(localized: "截图和照片没法直接导入。请改用银行导出的 CSV、Excel 或文字版 PDF；设置好模型后，也可以交给 Pilot 读。")
+            return
+        }
         isPreparing = true
         errorMessage = nil
         defer { isPreparing = false }
@@ -1741,9 +1839,11 @@ struct NativeImportFlowView: View {
                 file: file,
                 provider: providerOverride,
                 alipayFundRounding: alipayFundRounding,
-                archivePassword: archivePassword
+                archivePassword: archivePassword,
+                columns: mayBeTable ? tableColumns : nil
             )
             guard !Task.isCancelled else { return }
+            tableChoice = nil
             archivePassword = ""
             preview = updated
             reviewedEntries = updated.entries
@@ -1760,10 +1860,41 @@ struct NativeImportFlowView: View {
         } catch is CancellationError {
             return
         } catch {
+            if tableColumns == nil, let choice = await unknownTable() {
+                guard !Task.isCancelled else { return }
+                tableChoice = choice
+                return
+            }
+            tableChoice = nil
+            tableColumns = nil
             archivePassword = ""
             errorMessage = error.localizedDescription
             failureFeedback &+= 1
         }
+    }
+
+    private var mayBeTable: Bool {
+        LedgerImportTableChoice.fileExtensions.contains(file.fileExtension)
+            && (providerOverride == nil || providerOverride == LedgerImportChannel.tableID)
+    }
+
+    /// The columns to confirm, when the file did not import because it is a
+    /// table no channel knows.
+    private func unknownTable() async -> LedgerImportTableChoice? {
+        guard session.localRepository != nil, mayBeTable,
+              let choice = try? await session.importTableChoice(file: file), !choice.recognized else { return nil }
+        return choice
+    }
+
+    /// 重新选择各列: a table already confirmed, or read by a layout the app
+    /// knows, that came out wrong.
+    private func chooseColumnsAgain() async {
+        guard let choice = try? await session.importTableChoice(file: file, columns: tableColumns) else { return }
+        route = nil
+        confirmQueue = nil
+        finishedQueue = nil
+        preview = nil
+        tableChoice = choice
     }
 
     private func prepareLocalImport() async {
@@ -2286,6 +2417,12 @@ private struct ImportEntryReviewRow: View {
                             // Wraps with the text size instead of cutting the
                             // category off; a missing one is outlined.
                             LedgerCategoryTag(label: category, identifier: "import-entry-category-\(entry.id)")
+                            if let suggestion = entry.suggestionText {
+                                Text(suggestion)
+                                    .balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("import-entry-suggestion-\(entry.id)")
+                            }
                             if let tags = entry.tags, !tags.isEmpty {
                                 Text(tags.prefix(2).map { "#\($0)" }.joined(separator: " "))
                                     .balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta).lineLimit(1)

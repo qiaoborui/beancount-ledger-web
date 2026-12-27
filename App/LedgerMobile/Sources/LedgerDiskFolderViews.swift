@@ -66,19 +66,17 @@ struct LedgerDiskFolderSourceMenuItems: View {
 /// a passing save-style toast.
 struct LedgerDiskFolderNoticeOverlay: View {
     @EnvironmentObject private var session: LedgerSession
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var toast: LedgerToast? {
+        guard let notice = session.diskFolderNotice, notice.needsAttention, session.phase == .ready else { return nil }
+        return LedgerToast(message: notice.message, action: editorAction(notice))
+    }
 
     var body: some View {
         LedgerShellToastFoot {
-            if let notice = session.diskFolderNotice, notice.needsAttention, session.phase == .ready {
-                LedgerToastView(toast: LedgerToast(message: notice.message, action: editorAction(notice)),
-                                close: session.dismissDiskFolderNotice)
-                .accessibilityIdentifier("disk-folder-notice")
-                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-            }
+            LedgerToastStage(toast: toast, identifier: "disk-folder-notice", close: session.dismissDiskFolderNotice)
         }
-        .frame(maxWidth: .infinity)
-        .animation(reduceMotion ? nil : LedgerMotion.toggle, value: session.diskFolderNotice)
+        .allowsHitTesting(toast != nil)
         .onChange(of: session.diskFolderNotice) { _, notice in
             if let notice, notice.kind == .reloaded { LedgerSaveNotices.post(notice.message) }
         }

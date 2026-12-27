@@ -362,6 +362,9 @@ func localHandler(s *Server, method, path string) (gin.HandlerFunc, bool) {
 		if path == "/api/ledger/imports/preview" {
 			return s.importsPreview, false
 		}
+		if path == "/api/ledger/imports/columns" {
+			return s.importsColumns, false
+		}
 		if path == "/api/ledger/imports/post-date-backfill" {
 			return s.importsPostDateBackfillPreview, false
 		}
@@ -721,7 +724,7 @@ func localRequestBody(input LocalRequest, root string) ([]byte, string, error) {
 		encoded, err := json.Marshal(body)
 		return encoded, "application/json", err
 	}
-	if input.Path != "/api/ledger/imports/preview" {
+	if input.Path != "/api/ledger/imports/preview" && input.Path != "/api/ledger/imports/columns" {
 		return nil, "", errors.New("importFile is valid only for import preview")
 	}
 	content, err := base64.StdEncoding.DecodeString(input.ImportFile.Data)
@@ -755,6 +758,15 @@ func localRequestBody(input LocalRequest, root string) ([]byte, string, error) {
 			if err := writer.WriteField(key, fmt.Sprint(value)); err != nil {
 				return nil, "", err
 			}
+		}
+	}
+	if columns, ok := fields["columns"]; ok && columns != nil {
+		encoded, err := json.Marshal(columns)
+		if err != nil {
+			return nil, "", err
+		}
+		if err := writer.WriteField("columns", string(encoded)); err != nil {
+			return nil, "", err
 		}
 	}
 	if err := writer.Close(); err != nil {

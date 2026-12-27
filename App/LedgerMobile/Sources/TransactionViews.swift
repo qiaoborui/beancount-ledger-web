@@ -633,8 +633,8 @@ struct TransactionsView: View {
     @State private var singleShareTarget: LedgerTransaction?
     @State private var tagEditorPresented = false
     @State private var eventTagListPresented = false
+    /// What went wrong with an action; one that went through is `confirm`ed.
     @State private var actionMessage: String?
-    @State private var actionMessageStyle: LedgerStatusStyle = .failure
     @State private var confirmationFeedback = 0
     @State private var selectionFeedback = 0
     @State private var localAction: LedgerSession.LocalTransactionAction?
@@ -934,7 +934,6 @@ struct TransactionsView: View {
     private func beginSelection(with transaction: LedgerTransaction? = nil) {
         if session.isLocal {
             guard let revision = session.localTransactionPresentationRevision else {
-                actionMessageStyle = .failure
                 actionMessage = String(localized: "账本版本尚未就绪，请刷新后重试。")
                 return
             }
@@ -966,7 +965,6 @@ struct TransactionsView: View {
             localSelectionFacts = facts
         } catch {
             guard !Task.isCancelled, selectionReadKey == key else { return }
-            actionMessageStyle = .failure
             actionMessage = error.localizedDescription
         }
     }
@@ -981,7 +979,7 @@ struct TransactionsView: View {
             return LedgerToast(message: error, onDismiss: session.dismissError)
         }
         if let actionMessage {
-            return LedgerToast(message: actionMessage, style: actionMessageStyle) { self.actionMessage = nil }
+            return LedgerToast(message: actionMessage) { self.actionMessage = nil }
         }
         guard session.isLocal else { return nil }
         if let error = session.localTransactionWindowError {
@@ -1370,19 +1368,15 @@ struct TransactionsView: View {
                 .localOnly: true,
                 .expirationDate: Date().addingTimeInterval(120)
             ])
-            confirmationFeedback &+= 1
-            actionMessageStyle = .confirmed
-            actionMessage = String(localized: "已复制 \(rows.count) 笔流水，可粘贴到 Numbers 或 Excel。")
+            confirm(String(localized: "已复制 \(rows.count) 笔流水，可粘贴到 Numbers 或 Excel。"))
         case .category, .payee, .addTags, .removeTags, .delete:
             guard tableCanWrite else { return }
             let eligible = rows.map(\.transaction).filter(isTagEligible)
             guard !eligible.isEmpty else {
-                actionMessageStyle = .failure
                 actionMessage = String(localized: "所选交易缺少并发校验信息或正在保存，暂无法修改。")
                 return
             }
             guard eligible.count <= TransactionBatchPlan.maximumCount else {
-                actionMessageStyle = .failure
                 actionMessage = TransactionBatchPlan.BatchError.tooMany.localizedDescription
                 return
             }
@@ -1515,9 +1509,7 @@ struct TransactionsView: View {
                     prefillPostings: ManualEntryPostings.duplicate(of: transaction),
                     onSave: { entry in
                         try await session.addLocalTransaction(entry)
-                        actionMessage = String(localized: "已复制并记录新流水")
-                        actionMessageStyle = .confirmed
-                        confirmationFeedback &+= 1
+                        confirm(String(localized: "已复制并记录新流水"))
                     }
                 )
                 .ledgerPrivacyProtectedSheet()
@@ -1535,9 +1527,7 @@ struct TransactionsView: View {
                         } else {
                             try await session.updateTransaction(source: transaction.source, entry: entry)
                         }
-                        actionMessage = String(localized: "交易修改已保存")
-                        actionMessageStyle = .confirmed
-                        confirmationFeedback &+= 1
+                        confirm(String(localized: "交易修改已保存"))
                     }
                 )
                 .ledgerPrivacyProtectedSheet()
@@ -1545,9 +1535,7 @@ struct TransactionsView: View {
             .sheet(item: $deletionTarget, onDismiss: revokeListAction) { transaction in
                 TransactionDeleteSheet(transaction: transaction, localAction: localAction,
                     onFailed: { error in if localAction != nil { failListAction(error) } }) {
-                    actionMessage = String(localized: "交易已从账本删除")
-                    actionMessageStyle = .confirmed
-                    confirmationFeedback &+= 1
+                    confirm(String(localized: "交易已从账本删除"))
                 }
                 .ledgerPrivacyProtectedSheet()
             }
@@ -1612,9 +1600,7 @@ struct TransactionsView: View {
                 TransactionTableBatchSheet(request: request) { message in
                     tableSelection.removeAll()
                     tableEditMode = .inactive
-                    actionMessageStyle = .confirmed
-                    actionMessage = message
-                    confirmationFeedback &+= 1
+                    confirm(message)
                 }
                 .environmentObject(session)
                 .ledgerPrivacyProtectedSheet()
@@ -1677,14 +1663,12 @@ struct TransactionsView: View {
             .onChange(of: session.localTransactionPresentationRevision) { _, _ in
                 if session.isLocal && isSelecting {
                     endSelection()
-                    actionMessageStyle = .failure
                     actionMessage = String(localized: "账本已更新，多选已清空，请重新选择。")
                 }
             }
             .onChange(of: session.selectedRange) { _, _ in
                 if session.isLocal && isSelecting {
                     endSelection()
-                    actionMessageStyle = .failure
                     actionMessage = String(localized: "时间范围已更改，多选已清空，请重新选择。")
                 }
             }
@@ -1861,9 +1845,16 @@ struct TransactionsView: View {
         revokeListAction()
     }
 
+    /// An action went through. The shell shows it (`LedgerSaveNotices`): a
+    /// message kept here would work this whole list out again, twice.
+    private func confirm(_ message: String) {
+        actionMessage = nil
+        confirmationFeedback &+= 1
+        LedgerSaveNotices.post(message)
+    }
+
     private func failListAction(_ error: Error) {
         clearListActionPresentation()
-        actionMessageStyle = .failure
         actionMessage = error.localizedDescription + String(localized: " 请重新打开交易操作，核对最新内容后再试。")
     }
 
@@ -1895,7 +1886,6 @@ struct TransactionsView: View {
                 }
             } catch {
                 if !Task.isCancelled, actionRequestID == id {
-                    actionMessageStyle = .failure
                     actionMessage = error.localizedDescription
                 }
             }
@@ -1936,7 +1926,6 @@ struct TransactionsView: View {
                 tagEditorPresented = true
             } catch {
                 if stillCurrent() {
-                    actionMessageStyle = .failure
                     actionMessage = error.localizedDescription
                 }
             }
@@ -1947,12 +1936,10 @@ struct TransactionsView: View {
         if session.isLocal { prepareLocalSelectedTags(); return }
         let eligible = selectedTransactions.filter(isTagEligible)
         if eligible.isEmpty {
-            actionMessageStyle = .failure
             actionMessage = String(localized: "所选交易缺少并发校验信息，暂无法添加标签。")
             return
         }
         if eligible.count > TransactionTagSelectionRules.maximumCount {
-            actionMessageStyle = .failure
             actionMessage = String(localized: "一次最多为 \(TransactionTagSelectionRules.maximumCount) 笔交易添加标签。")
             return
         }
@@ -1986,7 +1973,6 @@ struct TransactionsView: View {
                 fileExport = export
             } catch {
                 if !Task.isCancelled, exportRequestID == id {
-                    actionMessageStyle = .failure
                     actionMessage = error.localizedDescription
                 }
             }
@@ -2009,7 +1995,6 @@ struct TransactionsView: View {
                     batchSharePresented = true
                 } catch {
                     guard isSelecting, currentLocalSelection == selection, windowRequestKey == key else { return }
-                    actionMessageStyle = .failure
                     actionMessage = error.localizedDescription
                 }
             }
@@ -2032,9 +2017,7 @@ struct TransactionsView: View {
             try await session.addTransactionTags(sources: selected.map(\.source), tags: tags)
         }
         endSelection()
-        confirmationFeedback &+= 1
-        actionMessageStyle = .confirmed
-        actionMessage = String(localized: "已验证，并为 \(appliedCount) 条交易添加标签。")
+        confirm(String(localized: "已验证，并为 \(appliedCount) 条交易添加标签。"))
     }
 }
 
@@ -3354,74 +3337,99 @@ private struct TransactionDeleteSheet: View {
     @State private var isDeleting = false
     @State private var failureFeedback = 0
     @State private var errorMessage: String?
+    @State private var height: CGFloat = 380
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    TransactionRow(transaction: transaction)
-                } header: {
-                    TerminalSectionLabel(text: String(localized: "确认删除这笔交易")).listRowBackground(BalancedPalette.page)
-                } footer: {
-                    Text("确认后从流水和统计中移除，原交易会作为注释保留在账本文件中。")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                }
-                Section {
-                    TextField("例如：重复导入", text: $reason, axis: .vertical)
-                        .balancedFont(size: LedgerType.body)
-                        .lineLimit(2...4)
-                } header: { TerminalSectionLabel(text: String(localized: "删除原因（可选）")).listRowBackground(BalancedPalette.page) }
-                Section {
-                    Button {
-                        isDeleting = true
-                        errorMessage = nil
-                        Task {
-                            do {
-                                let trimmedReason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
-                                if let localAction {
-                                    try await session.deleteLocalTransaction(action: localAction, reason: trimmedReason)
-                                } else {
-                                    try await session.deleteTransaction(source: transaction.source, reason: trimmedReason)
-                                }
-                                dismiss()
-                                onDeleted()
-                            } catch {
-                                errorMessage = error.localizedDescription
-                                failureFeedback &+= 1
-                                onFailed?(error)
-                            }
-                            isDeleting = false
-                        }
-                    } label: {
-                        HStack {
-                            Text("确认删除")
-                            if isDeleting { Spacer(); ProgressView() }
-                        }
-                    }
-                    .buttonStyle(.balanced(.risk))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .accessibilityIdentifier("transaction-delete-confirm")
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: LedgerSpace.medium) {
+                Text("确认删除这笔交易")
+                    .balancedFont(size: LedgerType.title, weight: .semibold, relativeTo: .title)
+                    .foregroundStyle(BalancedPalette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text("确认后从流水和统计中移除，原交易会作为注释保留在账本文件中。")
+                    .balancedFont(size: LedgerType.note)
+                    .foregroundStyle(BalancedPalette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                TransactionRow(transaction: transaction)
+                    .padding(.horizontal, LedgerSpace.card)
+                    .padding(.vertical, LedgerSpace.tight)
+                    .background(well, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
+                TextField("删除原因（可选）", text: $reason, axis: .vertical)
+                    .balancedFont(size: LedgerType.body)
+                    .lineLimit(1...4)
+                    .padding(.horizontal, LedgerSpace.card)
+                    .padding(.vertical, 14)
+                    .background(well, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
+                    .disabled(isDeleting)
+                    .accessibilityIdentifier("transaction-delete-reason")
+                if let errorMessage { StatusBanner(message: errorMessage) }
+                buttons.padding(.top, LedgerSpace.small)
             }
-            .ledgerToast($errorMessage)
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
-            .disabled(isDeleting)
-            .navigationTitle("删除交易")
-            .terminalNativeChrome()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }.disabled(isDeleting)
-                }
-            }
+            .padding(.horizontal, LedgerSpace.page)
+            .padding(.top, 32)
+            .padding(.bottom, LedgerSpace.medium)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .ledgerGlassSheet()
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(isDeleting)
         .sensoryFeedback(.error, trigger: failureFeedback)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+    }
+
+    /// Lets the sheet's glass through.
+    private var well: Color { BalancedPalette.ink.opacity(0.06) }
+
+    @ViewBuilder private var buttons: some View {
+        let cancel = Button { dismiss() } label: {
+            Text("取消").foregroundStyle(BalancedPalette.ink).frame(maxWidth: .infinity, minHeight: 36)
+        }
+        .disabled(isDeleting)
+        .accessibilityIdentifier("transaction-delete-cancel")
+        let confirm = Button(action: delete) {
+            Text("确认删除")
+                .opacity(isDeleting ? 0 : 1)
+                .overlay { if isDeleting { ProgressView().tint(BalancedPalette.page) } }
+                .foregroundStyle(BalancedPalette.page)
+                .frame(maxWidth: .infinity, minHeight: 36)
+        }
+        .disabled(isDeleting)
+        .accessibilityIdentifier("transaction-delete-confirm")
+        HStack(spacing: LedgerSpace.medium) {
+            if #available(iOS 26.0, *) {
+                cancel.buttonStyle(.glass)
+                confirm.buttonStyle(.glassProminent)
+            } else {
+                cancel.buttonStyle(.bordered)
+                confirm.buttonStyle(.borderedProminent)
+            }
+        }
+        .buttonBorderShape(.capsule)
+        .tint(BalancedPalette.expense)
+        .balancedFont(size: LedgerType.body, weight: .semibold)
+    }
+
+    private func delete() {
+        isDeleting = true
+        errorMessage = nil
+        Task {
+            do {
+                let trimmedReason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let localAction {
+                    try await session.deleteLocalTransaction(action: localAction, reason: trimmedReason)
+                } else {
+                    try await session.deleteTransaction(source: transaction.source, reason: trimmedReason)
+                }
+                dismiss()
+                onDeleted()
+            } catch {
+                errorMessage = error.localizedDescription
+                failureFeedback &+= 1
+                onFailed?(error)
+            }
+            isDeleting = false
+        }
     }
 }
 

@@ -8,89 +8,31 @@ import (
 	"strings"
 )
 
-// errImportNeedsAccount reports that the ledger has no account an import
-// could book its funding side to. The preview shows it as the reason, so the
-// user creates an account first instead of committing to a name the ledger
-// never opened.
-var errImportNeedsAccount = errors.New("账本里还没有可用的账户")
+// errImportNeedsAccount reports a ledger that declares no currency a bill
+// could be booked in.
+var errImportNeedsAccount = errors.New("账本还不能导入")
 
-// Local defaults use accounts already present in the user's ledger. The import
-// preview exposes every mapping for the user to inspect and edit. A ledger's
-// own YAML configuration always takes precedence over these defaults.
+// localDefaultImportConfig stands in for a channel configuration the ledger
+// does not have. It names no account: bookWithoutConfig and
+// fillImportAccounts choose them, and the importers that read their own
+// settings (the small purse, the card bills' prefilter) get placeholders.
 func (s *Server) localDefaultImportConfig(path string) ([]byte, bool, error) {
-	provider := map[string]string{
-		"imports/alipay-config.yaml":             "alipay",
-		"imports/wechat-config.yaml":             "wechat",
-		"imports/cmb-checking-config.yaml":       "cmb-checking",
-		"imports/cmb-credit-card-config.yaml":    "cmb",
-		"imports/ccb-credit-card-config.yaml":    "ccb-credit",
-		"imports/hsbchk-credit-card-config.yaml": "hsbchk-credit",
-		"imports/meituan-config.yaml":            "meituan",
-	}[path]
-	if provider == "" {
+	if !strings.HasPrefix(path, "imports/") || !strings.HasSuffix(path, "-config.yaml") {
 		return nil, false, nil
 	}
 	snapshot, err := s.ledgerSnapshotLite(context.Background())
 	if err != nil {
 		return nil, true, err
 	}
-	// account returns preferred when the ledger has it open, otherwise the
-	// first open account under prefix, otherwise "" (the ledger has none).
-	account := func(preferred, prefix string) string {
-		for _, item := range snapshot.Accounts {
-			if item.Active && item.Account == preferred {
-				return preferred
-			}
-		}
-		for _, item := range snapshot.Accounts {
-			if item.Active && strings.HasPrefix(item.Account, prefix) {
-				return item.Account
-			}
-		}
-		return ""
-	}
-	creditCard := provider == "cmb" || provider == "ccb-credit" || provider == "hsbchk-credit"
-	cash, fundingPrefix := account("Assets:Bank", "Assets:"), "Assets:"
-	if creditCard {
-		cash, fundingPrefix = account("Liabilities:CreditCard", "Liabilities:"), "Liabilities:"
-	}
-	if cash == "" {
-		return nil, true, fmt.Errorf("%w：请先在「账户」中添加一个 %s 开头的账户，再导入这份账单", errImportNeedsAccount, fundingPrefix)
-	}
-	// A bill's category side is only used by rows of that direction, so a
-	// ledger without, say, an Income account can still import its expenses.
-	// The generator needs some name; the preview flags any entry that still
-	// refers to an account the ledger lacks (missingImportAccountsWarning).
-	expense := valueOr(account("Expenses:Other", "Expenses:"), "Expenses:Other")
-	income := valueOr(account("Income:Salary", "Income:"), "Income:Other")
 	currency, err := localDefaultImportCurrency(snapshot.OptionsMap["operating_currency"], snapshot.Commodities)
 	if err != nil {
 		return nil, true, err
 	}
-	minus, plus := income, expense
-	if provider == "cmb-checking" {
-		minus, plus = expense, income
-	}
-	if creditCard {
-		minus, plus = expense, expense
-	}
-	config := map[string]any{
+	encoded, err := json.Marshal(map[string]any{
 		"title": "本地账单导入", "defaultCurrency": currency,
-		"defaultMinusAccount": minus, "defaultPlusAccount": plus, "defaultCashAccount": cash,
-		// The native CMB checking importer reads its own key names.
-		"defaultDebitAccount": expense, "defaultCreditAccount": income, "cashAccount": cash,
-		"alipay": map[string]any{"rules": []any{map[string]any{"methodAccount": cash}}},
-		"wechat": map[string]any{"rules": []any{map[string]any{"methodAccount": cash}}},
-		// Meituan orders paid through WeChat Pay or Alipay already arrive with
-		// those bills; the preview lists them as ignored.
-		"mt": map[string]any{"rules": []any{
-			map[string]any{"methodAccount": cash},
-			map[string]any{"method": "微信支付", "ignore": true},
-			map[string]any{"method": "支付宝", "ignore": true},
-		}},
-		"alipaySmallPurse": map[string]any{"cashAccount": cash, "sharedExpenseSplit": false},
-	}
-	encoded, err := json.Marshal(config)
+		"defaultMinusAccount": unknownIncome, "defaultPlusAccount": unknownExpense, "defaultCashAccount": unknownFunding,
+		"alipaySmallPurse": map[string]any{"cashAccount": unknownFunding, "sharedExpenseSplit": false},
+	})
 	return encoded, true, err
 }
 
@@ -130,7 +72,7 @@ func missingImportAccountsWarning(entries []ImportEntry, accounts []Account) str
 	missing := []string{}
 	seen := map[string]bool{}
 	note := func(name string) {
-		if name != "" && !open[name] && !seen[name] {
+		if !isMissingImportAccount(name) && !open[name] && !seen[name] {
 			seen[name] = true
 			missing = append(missing, name)
 		}
