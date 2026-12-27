@@ -428,6 +428,9 @@ private struct LedgerToastHost: ViewModifier {
                 LedgerToastStage(toast: current, announces: tabSelected, close: close)
                     .padding(.bottom, iconTabBar != nil && missesTabBar ? LedgerIconTabBar.height : 0)
                     .allowsHitTesting(current?.takesTouches == true)
+                    // The empty stage would take a copy of the page's own
+                    // accessibility identifier.
+                    .accessibilityHidden(current == nil)
             }
             .onChange(of: toast?.message) { closed = nil }
             .task(id: shown) {
