@@ -1,10 +1,12 @@
 {
-  // Cloudflare Workers serving site/dist as static files, with no code of its own.
+  // Cloudflare Workers serving site/dist as static files. worker.mjs runs for the
+  // promo film only, so that players can seek in it.
   // `name` must be the same as the Worker's name in the dashboard.
   "name": "beanpilot",
   "compatibility_date": "2026-12-01",
   "build": { "command": "node build.mjs" },
-  "assets": { "directory": "./dist" },
+  "main": "worker.mjs",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/assets/film-*.mp4"] },
   // Deploying creates the DNS record and certificate; the zone is in the same account.
   "routes": [{ "pattern": "beanpilot.borry.org", "custom_domain": true }],
   "workers_dev": true
