@@ -1,0 +1,4 @@
+// each measured cue against the fx track: does the sound start where the picture says?
+import{readFileSync}from'node:fs';const b=readFileSync('audio/af.wav'),n=(b.length-44)/6,v=i=>Math.max(Math.abs(b.readIntLE(44+i*6,3)),Math.abs(b.readIntLE(47+i*6,3)))/8388608;let worst=0,bad=[];const L=JSON.parse(readFileSync('audio/cues.json'));
+for(const[t,name]of L){const a=Math.round((t-.03)*48000),z=Math.round((t+.03)*48000);let base=0,pk=0;for(let i=a;i<a+480;i++)base=Math.max(base,v(i));for(let i=a;i<z;i++)pk=Math.max(pk,v(i));let h=-1;for(let i=a+480;i<z;i++)if(v(i)>base+(pk-base)*.3){h=i;break}const d=h<0?999:(h/48000-t)*1000;if(d<999)worst=Math.max(worst,Math.abs(d));if(Math.abs(d)>25)bad.push(name+'@'+t.toFixed(3)+':'+d.toFixed(0))}
+console.log(L.length,'cues, worst',worst.toFixed(1),'ms, off:',bad.join(' '));

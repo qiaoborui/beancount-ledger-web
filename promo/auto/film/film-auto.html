@@ -67,7 +67,7 @@ const RW=V?500:560,RH=V?150:138,COLS=V?2:3;
 // slots: a full wall, handed out from the middle
 const NR=Math.ceil(22/COLS)+(V?0:0),slots=[];for(let r=0;r<NR;r++)for(let c=0;c<COLS;c++)slots.push([(c-(COLS-1)/2)*(RW+24)+(r%2?14:-14),(r-(NR-1)/2)*(RH+(V?16:-4)+8)]);
 slots.sort((a,b)=>Math.hypot(a[0]*.6,a[1])-Math.hypot(b[0]*.6,b[1]));
-const drops=[];{let t=.2,g=.5;for(let i=0;i<22;i++){drops.push(t);t+=g;g=i<1?.5:i<3?.25:i<7?.125:.0625}}window.DROPS=drops;
+const drops=[];{let t=.25,g=.5;for(let i=0;i<22;i++){drops.push(t);t+=g;g=i<1?.5:i<3?.25:i<7?.125:.0625}}window.DROPS=drops;
 const rows1=ALL.map(([b,r],i)=>{const e=el(A,`left:0;top:0;width:${RW}px;height:${RH}px;border-radius:26px;background:#232325;color:#f6f6f4;transform-origin:50% 50%`,`<b class="t" style="left:30px;top:${RH/2-42}px;font-size:42px;font-weight:600">${r[1]}</b><span class="t" style="left:30px;top:${RH/2+14}px;font-size:26px;color:#98989d">${r[0].replace('-','/')}　${r[2]}</span><i class="t" style="right:30px;top:${RH/2-26}px;font-size:52px;font-weight:600;font-style:normal">${money(r[3])}</i>`);e.b=b;return e});
 const FW=V?800:740,FH=V?210:190;
 const fileEl=(n,sub)=>el(F,`left:0;top:0;width:${FW}px;height:${FH}px;border-radius:40px;background:#fff;transform-origin:50% 50%;box-shadow:0 0 0 1.5px rgba(17,17,19,.08),0 24px 70px rgba(17,17,19,.16)`,`<svg style="left:44px;top:${FH/2-50}px" width="100" height="100" viewBox="0 0 100 100" fill="none" stroke="#0b0b0c" stroke-width="5"><rect x="12" y="18" width="76" height="64" rx="10"/><path d="M12 40h76M12 61h76M37 18v64"/></svg><b class="t" style="left:176px;top:${FH/2-52}px;font-size:46px;font-weight:600">${n}</b><span class="t" style="left:176px;top:${FH/2+16}px;font-size:32px;color:#6b6b71">${sub}</span>`);
@@ -109,10 +109,10 @@ const cnt=el(stB,'z-index:60;font-size:34px;color:#6b6b71;font-weight:500','','t
 const scr2=[[0,'a-ext'],[T.app,'a-home','s'],[T.type,'a-typed'],[T.send+.05,'frames/pilot2/0001.png'],[T.cat+.9,'a-done','f']];
 let lastSrc='';
 async function s2(t){const on=t>=T.share-.2&&t<T.imp+.5;vis(stB,on?1:0);if(!on)return;
- const rise=k(t,T.share-.1,.8),a=m(t,T.app+.05,.7),o=m(t,T.out-.1,.8),c=m(t,T.card,.7),gone=m(t,T.imp-.35,.6);
+ const rise=k(t,T.share-.1,.8),a=m(t,T.app+.05,.7),o=m(t,T.out-.1,.8),c=m(t,T.card,.7),gone=acc((t-T.imp+.45)/.45);
  const rem2=t<T.fly?L(12,7,m(t,T.scan+1.6,.45)):miss.reduce((a,_,mi)=>a+1-m(t,T.fly+(6-mi)*.125+.1,.3),0);
  let g=V?[CX,500,820]:[CX,30,640];g=LL(g,V?[CX,500,860]:[CX,-60,760],a);g=LL(g,V?[CX,Math.max(500,LY+L(100*rem2/7,100+rem2*LR+24,Math.min(1,rem2))+L(20,96,1-m(t,T.fly-.2,.4))),820]:[1430,206,620],o);g=LL(g,V?[CX,-140,900]:[CX,-420,760],c);
- g[1]+=(1-rise)*(H-300)-gone*H*1.25;P1.put(...g,V?20:20);
+ g[1]+=(1-rise)*(H-300)-gone*(g[1]+g[2]*2.25+60);P1.put(...g,V?20:20);
  const s=P1.show(t,scr2);if(t>T.send-.2&&t<T.cat+1.3){const tt=t-T.send,f=Math.min(208,Math.max(1,Math.round(clamp(tt/3.6)*208)+8)),src=`frames/pilot2/${String(f).padStart(4,'0')}.png`;if(src!==lastSrc){lastSrc=src;live.src=src;await live.decode()}}
  // tap 发给 Pilot
  const b=k(t,T.share+.75,.55)*(1-m(t,T.tap+.12,.3)),pr=1-.06*bump(t,T.tap-.16,.3);P1.lift(btn,b,V?[CX,1040+60*(1-pr),.86*pr]:[CX,745+50*(1-pr),.8*pr],41);
@@ -138,7 +138,7 @@ async function s2(t){const on=t>=T.share-.2&&t<T.imp+.5;vis(stB,on?1:0);if(!on)r
  const seen=known.filter(i=>t>=T.scan+i*.125).length,ms=miss.filter(i=>t>=T.scan+i*.125).length,tot=miss.filter(i=>t>=T.scan+i*.125).reduce((s,i)=>s+ALI[i][3],0);
  cnt.innerHTML=`已有 <b class="in" style="color:#0b0b0c">${seen}</b> 笔　缺 <b class="in" style="color:#0b0b0c">${ms}</b> 笔，<b class="in" style="color:#0b0b0c">${money(tot)}</b> 元`;cnt.style.fontSize=(V?36:32)+'px';tf(cnt,LX+36,LY+hh+28);vis(cnt,fade(t,T.scan-.1,.2)*(1-fade(t,T.fly-.15,.2)));
  vis(covCard,t>=T.cat+.8&&t<T.card+.02?1:0);
- P1.lift(doneC,t>=T.card-.35&&t<T.imp+.4?k(t,T.card-.35,.7)*1:0,V?[CX,900-gone*H*1.25,.86]:[CX,430-gone*H*1.25,1.08],43,fade(t,T.card-.35,.15));}
+ P1.lift(doneC,t>=T.card-.35&&t<T.imp+.4?k(t,T.card-.35,.7)*1:0,V?[CX,900-gone*H*.95,.86]:[CX,430-gone*H*.95,1.08],43,fade(t,T.card-.35,.15));}
 
 // ---- 3: imported by hand, sorted by itself
 const stC=el(B,`left:0;top:0;width:${W}px;height:${H}px`);
@@ -151,10 +151,10 @@ const catT=CATS.map((c,i)=>({cv:P2.cover(640,CY3[i]-40,585,80,'#f0f0f1'),n:P2.co
 const totCv=P2.cover(50,470,700,130),totTx=P2.text(-60,482,84,500,'#0b0b0c'),dupCv=P2.cover(50,1900,700,70),segCv=P2.cover(60,620,1204,50);
 const wbtn=P2.piece('a-sum',[319,2575,906,145],72,'#0b0b0c'),okC=P2.piece('a-ok',[30,440,1260,730],60,'#fafafa'),cbtn=P2.piece('a-conf',[958,272,306,138],69,'#fff');
 const scr3=[[0,'a-imp'],[T.itap+.1,'a-sum','u'],[T.conf,'a-conf','u'],[T.ok,'a-ok','s']];
-function s3(t){const on=t>=T.imp-.3&&t<T.pay+.5;vis(stC,on?1:0);if(!on)return;
- const rise=k(t,T.imp-.15,.8),o=m(t,T.iout-.1,.8),c=m(t,T.sum,.7),ftOf=(dup,ord)=>T.ifly+(dup?0:(9-ord)*.125),rem3=[0,1,2,3,4,5,6,7,8,9].reduce((a,q)=>a+1-m(t,T.ifly+q*.125+.1,.3),0),gone=m(t,T.pay-.35,.6);
+function s3(t){const on=t>=T.imp-.1&&t<T.pay+.5;vis(stC,on?1:0);if(!on)return;
+ const rise=k(t,T.imp-.08,.75),o=m(t,T.iout-.1,.8),c=m(t,T.sum,.7),ftOf=(dup,ord)=>T.ifly+(dup?0:(9-ord)*.125),rem3=[0,1,2,3,4,5,6,7,8,9].reduce((a,q)=>a+1-m(t,T.ifly+q*.125+.1,.3),0),gone=acc((t-T.pay+.45)/.45);
  let g=V?[CX,500,860]:[CX,206,700];g=LL(g,V?[CX,Math.max(500,LY+100*Math.min(1,rem3)+rem3*LR+44),820]:[470,206,620],o);g=LL(g,V?[CX,500,940]:[CX,206,880],c);
- g[1]+=(1-rise)*(H-300)-gone*H*1.25;P2.put(...g,20);P2.show(t,scr3);
+ g[1]+=(1-rise)*(H-300)-gone*(g[1]+g[2]*2.25+60);P2.put(...g,20);P2.show(t,scr3);
  vis(covImp,t<T.imp+.9?1:0);const pr=1-.05*bump(t,T.itap-.16,.3);P2.lift(impRow,t<T.itap+.5?bump(t,T.imp+.95,1.1)*.9:0,V?[CX,640,.86*pr]:[CX,385,.68*pr],41);
  // bill rows out of the file
  const oo=k(t,T.iout,.7),dupI=WX.findIndex(r=>r[5]),set=m(t,T.icat+1.25,.4),left=clamp(rem3*2),hh=100+rem3*LR+24;
@@ -175,7 +175,7 @@ function s3(t){const on=t>=T.imp-.3&&t<T.pay+.5;vis(stC,on?1:0);if(!on)return;
  
  const pw=1-.06*bump(t,T.wtap-.16,.3),w=k(t,T.sum+.3,.5)*(1-m(t,T.wtap+.1,.25));P2.lift(wbtn,w,V?[CX,1650,.86*pw]:[CX,1000-(1-w)*0-70,.7*pw],45);
  const pc=1-.08*bump(t,T.ctap-.16,.3),cp=k(t,T.conf+.4,.35)*(1-m(t,T.ctap+.08,.2));const[ax,ay]=P2.at(1111,341);P2.lift(cbtn,cp,[ax,ay-60*pc,(P2.g[2]*1.7)*pc],45);
- const ok=k(t,T.ok+.4,.6)*(1-m(t,T.pay-.4,.3));vis(okCv,t>T.ok+.42&&ok>0?1:0);P2.lift(okC,ok,V?[CX,690,.8]:[CX,330,.95],44);}
+ const ok=k(t,T.ok+.4,.6);vis(okCv,t>T.ok+.42&&ok>0?1:0);P2.lift(okC,ok,V?[CX,690-gone*H*.95,.8]:[CX,330-gone*H*.95,.95],44);}
 
 // ---- 4: the ledger, filled in
 const stD=el(B,`left:0;top:0;width:${W}px;height:${H}px`),P3=new Phone(stD,['a-tx2']),P4=new Phone(stD,['a-ov2']);
@@ -200,8 +200,8 @@ const bar=(y,c,h=18)=>{const e=el(P4.ov,`left:60px;top:${y}px;height:${h}px;bord
 const nb1=bar(631,'#0b0b0c'),nb2=bar(631,'#d4d4d8'),bb2=bar(1289,'#d4d4d8'),bb1=bar(1289,'#0b0b0c'),bt=el(P4.ov,'left:1165px;top:1277px;width:6px;height:42px;border-radius:3px;background:#0b0b0c;z-index:7');
 const cmpCv=P1.cover(28,1340,1264,470),okCv=P2.cover(0,440,1320,735),cntCv=P4.cover(675,1925,300,64),cntT=P4.text(-685,1934,48,600),avCv=P4.cover(55,1925,400,64),avT=P4.text(-60,1934,48,600);
 const cE=cap('账，|自己记好了');let BAR=[0,0,0,0];
-function s4(t){const on=t>=T.pay-.35&&t<T.end+.2;vis(stD,on?1:0);if(!on)return;
- const r1=k(t,T.pay-.2,.85),r2=k(t,T.pay-.08,.9),z=m(t,T.big-.1,.9);
+function s4(t){const on=t>=T.pay-.12&&t<T.end+.2;vis(stD,on?1:0);if(!on)return;
+ const r1=k(t,T.pay-.1,.8),r2=k(t,T.pay-.02,.85),z=m(t,T.big-.1,.9);
  if(V){const s=m(t,T.big-.55,.8);P3.put(CX-s*W*1.1,500+(1-r1)*(H-300),860,20);P4.put(CX+(1-s)*W*1.1,500,L(860,900,k(t,T.big+.2,2)),21);}
  else{P3.put(L(570,500,z),L(212,250,z)+(1-r1)*(H-200),L(690,620,z),20);P4.put(L(1350,1310,z),L(212,206,z)+(1-r2)*(H-200),L(690,800,z),21)}
  for(const p of[P3,P4])for(const n in p.im){p.im[n].style.visibility='visible'}
