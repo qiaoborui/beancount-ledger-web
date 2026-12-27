@@ -8,99 +8,49 @@ permissions:
   contents: read
 
 concurrency:
-  group: linux-arm-experiment-app
-  cancel-in-progress: true
+  group: linux-arm-experiment-${{ github.sha }}
 
 jobs:
-  go:
-    name: Go on ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04-arm, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - run: python -m pip install beancount==3.2.3
-      - name: Test
-        working-directory: server
-        run: go test -count=1 $(bash ../.github/scripts/ledgercore-packages.sh)
-
-  frameworks:
-    name: Frameworks and app on a hosted Mac
-    runs-on: xcode-27
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
-      - name: Tools
-        run: |
-          sysctl -n hw.ncpu hw.memsize; ls -d /Applications/Xcode*
-          bash .github/scripts/select-xcode.sh
-          brew install xcodegen bison flex
-      - name: Frameworks
-        env:
-          GOTOOLCHAIN: auto
-        run: |
-          eval "$(bash .github/scripts/install-rust.sh)"
-          time bash scripts/build-beancount-ios.sh
-          time bash scripts/build-linux-ios.sh
-          time bash scripts/build-swipterm-ios.sh
-          tar -czf "$RUNNER_TEMP/frameworks.tgz" --exclude rust-target --exclude downloads --exclude upstream --exclude published server/.build
-          ls -lh "$RUNNER_TEMP/frameworks.tgz"; du -sh server/.build/*
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: frameworks
-          path: ${{ runner.temp }}/frameworks.tgz
-          retention-days: 1
-      - name: App scheme and unit tests
-        continue-on-error: true
-        env:
-          GOTOOLCHAIN: auto
-        run: time bash .github/scripts/ios-app-check.sh app
-
-  xcode-linux-app:
-    name: Xcode on Linux ARM, the whole app
-    needs: frameworks
+  # Apple's own Xcode under iDroid. No secrets, a read-only token and no
+  # credentials in the checkout: the action is third-party code.
+  tests:
+    name: Xcode on Linux ARM, tests class by class
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: frameworks
-          path: ${{ runner.temp }}
-      - run: tar -xzf "$RUNNER_TEMP/frameworks.tgz"
       - id: xcode
         uses: owngoal-dev/xcodebuild-linux-action-arm64@77bd7c74a290c1eebfb6f4f64ed63a7158b561f1
-      - name: Build an unsigned Release app
+      - name: Build, then run each test class with a time limit
         run: |
-          mkdir -p tools-xcodegen
-          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d tools-xcodegen
-          time "${{ steps.xcode.outputs.runner }}" --root "${{ steps.xcode.outputs.root }}" \
-            --ikernel "${{ steps.xcode.outputs.ikernel }}" --timeout 3600 -- /bin/bash -c '
-              export USER=root LOGNAME=root; cd /work/workspace/App/LedgerMobile
-              ../../tools-xcodegen/xcodegen/bin/xcodegen generate --spec project.yml --quiet || exit 1
-              xcodebuild build -quiet -project LedgerMobile.xcodeproj -scheme LedgerMobile -configuration Release \
-                -destination "generic/platform=iOS" -derivedDataPath /work/dd CODE_SIGNING_ALLOWED=NO
-              rc=$?
-              app=/work/dd/Build/Products/Release-iphoneos/LedgerMobile.app
-              du -sh $app; ls $app $app/PlugIns; file $app/LedgerMobile
-              exit $rc'
+          cat > probe.sh <<'EOF'
+          cd /work/workspace/App/LedgerMobile
+          swift build --build-tests --disable-sandbox --scratch-path /work/swiftpm 2>&1 | tail -1
+          bundle=$(ls -d /work/swiftpm/debug/*.xctest | head -1)
+          swift test list --skip-build --disable-sandbox --scratch-path /work/swiftpm 2>/dev/null | cut -d/ -f1 | sort -u > /tmp/classes
+          echo "classes: $(wc -l < /tmp/classes)"
+          mkdir -p /tmp/out
+          one() {
+            log=/tmp/out/$1.log
+            start=$(date +%s)
+            perl -e 'my $p = fork; if (!$p) { exec @ARGV } $SIG{ALRM} = sub { kill 9, $p; exit 142 }; alarm 90; waitpid $p, 0; exit($? ? 1 : 0)' \
+              xcrun xctest -XCTest "$1" "$bundle" > "$log" 2>&1
+            rc=$?
+            secs=$(( $(date +%s) - start ))
+            sum=$(grep -E "Executed [0-9]+ test" "$log" | tail -1 | sed 's/^[ \t]*//')
+            case $rc in
+              0) echo "PASS $1 ${secs}s $sum" ;;
+              142) echo "HANG $1 ${secs}s in: $(grep -E "^Test Case.*started" "$log" | tail -1)" ;;
+              *) echo "FAIL $1 ${secs}s $sum"; grep -E "error:|Fatal|fatal|signal" "$log" | head -6 | sed 's/^/    /' ;;
+            esac
+          }
+          export -f one; export bundle
+          SECONDS=0
+          xargs -P 4 -I{} bash -c 'one {}' < /tmp/classes | tee /tmp/result
+          echo "tests took ${SECONDS}s"
+          echo "PASS $(grep -c ^PASS /tmp/result) FAIL $(grep -c ^FAIL /tmp/result) HANG $(grep -c ^HANG /tmp/result)"
+          EOF
+          "${{ steps.xcode.outputs.runner }}" --root "${{ steps.xcode.outputs.root }}" \
+            --ikernel "${{ steps.xcode.outputs.ikernel }}" --timeout 2700 -- /bin/bash /work/workspace/probe.sh
