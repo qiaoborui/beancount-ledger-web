@@ -18,6 +18,14 @@ export default {
       ['zh-accounts', '账户页：净资产和走势', 1912],
     ],
   },
+  film: {
+    more: '看 48 秒短片',
+    title: '48 秒看一遍',
+    lead: '记账、提问、导入账单，画面都来自 App。没有声音。',
+    label: 'BeanPilot 宣传短片，无声',
+    play: '播放短片',
+    clips: [['wide', 'film-zh', 1920, 1080], ['tall', 'film-zh-portrait', 1080, 1920]],
+  },
   cta: { appStore: '在 App Store 下载', testFlight: '加入 TestFlight 测试', soon: '即将上架 App Store' },
   demo: {
     title: '你说人话，它写账目',

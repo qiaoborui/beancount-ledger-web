@@ -236,6 +236,14 @@ footer nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
 footer nav a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
 footer nav a:hover { color: var(--ink); }
 
+.film { display: grid; justify-items: center; text-align: center; }
+.film .lead { margin-top: 14px; }
+.frame { position: relative; width: min(100%, 1200px, (100svh - 110px) * 16 / 9); margin-top: clamp(32px, 4vw, 52px); scroll-margin-top: 4px; border-radius: 32px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.frame .tall { display: none; }
+.frame button { position: absolute; inset: auto 0 clamp(24px, 5vw, 64px); margin: auto; width: max-content; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 99px; padding: 15px 28px 15px 22px; background: var(--ink); color: #fff; font: inherit; font-weight: 500; cursor: pointer; }
+.frame button[hidden] { display: none; }
+.frame button svg { width: 20px; fill: currentColor; }
+
 .guide h1 { font-size: clamp(36px, 5vw, 66px); }
 .guide .lead { margin-top: 18px; }
 .steps { list-style: none; margin: clamp(36px, 4.5vw, 60px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: step; }
@@ -317,13 +325,18 @@ blockquote i { font-style: normal; }
   .sources article { grid-template-columns: 1fr; gap: 14px; }
   footer p:last-child { margin-left: 0; }
 }
+@media (max-width: 600px) {
+  .frame { width: min(100%, (100svh - 90px) * 9 / 16); scroll-margin-top: -10px; }
+  .frame .wide { display: none; }
+  .frame .tall { display: block; }
+}
 @media (max-width: 520px) {
   .band { padding-inline: 16px; }
   .slips p { width: 128px; height: 74px; margin: -37px 0 0 -64px; padding: 9px 12px; }
   .slips b { font-size: 12px; }
   .slips span { font-size: 16px; }
   .black pre { font-size: 11px; }
-  .hero, .say, .more, .faq, .end, .guide, .sources, .checked { padding-inline: 20px; }
+  .hero, .film, .say, .more, .faq, .end, .guide, .sources, .checked { padding-inline: 20px; }
   .hero .stage { width: calc(100% + 8px); }
   h1 span { display: block; }
   .wrote { padding: 20px; border-radius: 24px; }

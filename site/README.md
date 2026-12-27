@@ -35,6 +35,8 @@ npx serve site/dist        # or open site/dist/index.html
   30 fps, each with a poster of the same name. `*-analysis` and `*-widgets` are
   crops. A `-dark` picture must match its light twin pixel for
   pixel, because the dark edge sweeps across both.
+  `film-*.mp4` are the promo film, landscape and portrait, with a poster each; it
+  exists in Chinese only, so the English page has none.
   `share-*.png` are the link preview images (1200 × 630).
 
 The privacy page is built from `docs/privacy-ios.md`, and the bean from the
