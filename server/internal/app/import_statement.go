@@ -67,3 +67,17 @@ func statementKindForAmount(amount int) statementRowKind {
 		return statementRowUnknown
 	}
 }
+
+// classify tells refunds and card repayments from income and spending by the
+// words of the bill.
+func (row *statementRow) classify(creditCard bool, words string) {
+	row.Kind = statementKindForAmount(row.Amount)
+	switch {
+	case creditCard:
+		row.Kind = creditCardRowKind(row.Amount, words)
+	case row.Amount > 0 && tableRefundRe.MatchString(words):
+		row.Kind = statementRowRefund
+	case row.Amount < 0 && tableCardPaidRe.MatchString(words):
+		row.asTransfer(row.Instrument, "")
+	}
+}

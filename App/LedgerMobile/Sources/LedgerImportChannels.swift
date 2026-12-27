@@ -246,8 +246,12 @@ extension LedgerImportChannelRegistry {
                                                     accountRoot: "Assets:Bank", accountMarks: ["CMB"]))),
         LedgerImportChannel(
             id: LedgerImportChannel.tableID, label: String(localized: "其他银行表格"), compactLabel: String(localized: "其他银行"),
-            systemImage: "tablecells", detail: String(localized: "其他银行或信用卡导出的 CSV、Excel 明细"),
-            extensions: [".csv", ".xlsx", ".xls"]),
+            systemImage: "tablecells", detail: String(localized: "其他银行或信用卡的 CSV、Excel 明细，或账单邮件"),
+            extensions: [".csv", ".tsv", ".txt", ".xlsx", ".xls", ".html", ".htm", ".eml"]),
+        LedgerImportChannel(
+            id: "bank-file", label: String(localized: "银行标准格式"), compactLabel: String(localized: "标准格式"),
+            systemImage: "building.columns", detail: String(localized: "各国银行导出的 OFX、QFX、QIF、CAMT.053 或 MT940"),
+            extensions: [".ofx", ".qfx", ".qbo", ".qif", ".xml", ".sta", ".mt940", ".940", ".txt"]),
         LedgerImportChannel(
             id: "pdf", label: String(localized: "PDF 账单"), systemImage: "doc.richtext",
             detail: String(localized: "其他银行的文字版 PDF，读出后逐笔核对"), extensions: [".pdf"]),

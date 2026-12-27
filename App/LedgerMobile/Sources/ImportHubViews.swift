@@ -276,7 +276,7 @@ struct ImportExportGuide: View {
                 row(String(localized: "银行流水 · PDF / 压缩包 · ZIP"), String(localized: "网银导出的对账单；加密压缩包在解析时输入密码"))
                 row(String(localized: "Beancount · .bean"), String(localized: "保留原始分录、注释和元数据，直接追加交易"))
             }
-            Text("支持 CSV、Excel、PDF、邮件和 ZIP，最大 10MB。账单先生成预览，确认后才写入账本。")
+            Text("支持 CSV、Excel、PDF、邮件、ZIP 和 OFX 等银行格式，最大 10MB。账单先生成预览，确认后才写入账本。")
                 .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)

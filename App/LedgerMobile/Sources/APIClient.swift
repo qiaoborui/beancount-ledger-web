@@ -913,7 +913,7 @@ struct LedgerAPIClient: LedgerAPI, @unchecked Sendable {
             boundary: boundary,
             to: &body
         )
-        if file.isZIP, !archivePassword.isEmpty {
+        if !archivePassword.isEmpty {
             appendMultipartField(
                 name: "archivePassword",
                 value: archivePassword,

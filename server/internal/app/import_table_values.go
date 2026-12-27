@@ -42,6 +42,17 @@ func parseTableDate(cell, order string) (string, bool) {
 	return "", false
 }
 
+// tableShortDateRe is a date without its year, as card bills print them.
+var tableShortDateRe = regexp.MustCompile(`^(?:\d{1,2}[-/]\d{1,2}|\d{1,2}月\d{1,2}日?|\d{4})$`)
+
+// tableShortDate gives the date its year from the last day the bill names.
+func tableShortDate(cell, order string, latest time.Time) string {
+	if len(cell) == 4 && digitsOnly(cell) == cell {
+		cell = cell[:2] + "/" + cell[2:]
+	}
+	return pdfDate("", cell, order, latest)
+}
+
 func validTableDate(year, month, day string) (string, bool) {
 	y, _ := strconv.Atoi(year)
 	m, _ := strconv.Atoi(month)

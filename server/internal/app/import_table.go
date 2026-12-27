@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/shakinm/xlsReader/xls"
@@ -19,13 +20,13 @@ import (
 	"golang.org/x/text/encoding/unicode"
 )
 
-// A bank table (CSV, XLSX, XLS) is read by its columns. The columns come from
+// A bank table (CSV, Excel, or in a web page or an email) is read by its columns. The columns come from
 // a layout this file knows, from what the user confirmed for the same header
 // before, or from a guess the user is asked to confirm.
 
 const tableProviderID = "table"
 
-var tableExtensions = []string{".csv", ".xlsx", ".xls"}
+var tableExtensions = []string{".csv", ".xlsx", ".xls", ".tsv", ".txt", ".html", ".htm", ".eml"}
 
 // tableColumns says what each column of a table is, by position. It is what
 // the user confirms and what a ledger remembers.
@@ -115,6 +116,15 @@ func readTableCells(content []byte, ext string) (rows [][]string, err error) {
 		}
 	}()
 	switch {
+	case ext == ".eml":
+		if rows, err = readEmailCells(content); err != nil {
+			return nil, err
+		}
+	case looksLikeHTML(content):
+		// Many a bank's ".xls" is a web page too.
+		if rows, err = readHTMLCells(content, ""); err != nil {
+			return nil, err
+		}
 	case bytes.HasPrefix(content, []byte("PK\x03\x04")):
 		book, err := excelize.OpenReader(bytes.NewReader(content))
 		if err != nil {
@@ -209,7 +219,7 @@ func tableDelimiter(text string) rune {
 }
 
 // tableHeaderScan is how many rows may come before the header.
-const tableHeaderScan = 60
+const tableHeaderScan = 200
 
 // splitBankTable finds the header: the row that names the most columns, else
 // the row above the first transaction, else none.
@@ -332,6 +342,9 @@ type tableReading struct {
 	// Unread lists rows that look like transactions but cannot be read.
 	Unread  []string
 	Balance tableBalanceCheck
+	// FeeUnclear is set when the bill has fees that nothing proves to be
+	// outside of the amounts.
+	FeeUnclear bool
 }
 
 type tableBalanceCheck struct {
@@ -357,10 +370,21 @@ func readBankTable(table bankTable, columns tableColumns) tableReading {
 	var reading tableReading
 	var raws []rawRow
 	tail := table.coverTail()
+	latest := time.Time{}
+	status, fee := table.statusColumn(), table.feeColumn()
+	hasFee := false
 	for index, cells := range table.Rows {
 		line := table.RowLines[index]
 		text := strings.Join(cells, " ")
-		date, hasDate := parseTableDate(valueOr(table.cell(cells, columns.Date), table.cell(cells, columns.PostDate)), columns.DateOrder)
+		dateCell := valueOr(table.cell(cells, columns.Date), table.cell(cells, columns.PostDate))
+		date, hasDate := parseTableDate(dateCell, columns.DateOrder)
+		if !hasDate && tableShortDateRe.MatchString(dateCell) {
+			if latest.IsZero() {
+				latest = pdfLatestDay(strings.Join(append(joinedRows(table.Cover), joinedRows(table.Rows)...), "\n"))
+			}
+			date = tableShortDate(dateCell, columns.DateOrder, latest)
+			hasDate = date != ""
+		}
 		raw, currency, hasAmount := rawRow{}, "", false
 		if columns.Amount != nil {
 			raw.value, currency, hasAmount = parseTableAmount(table.cell(cells, columns.Amount))
@@ -382,13 +406,17 @@ func readBankTable(table bankTable, columns tableColumns) tableReading {
 			}
 		}
 		if !hasDate || !hasAmount {
-			if (hasDate || hasAmount) && !tableTotalRe.MatchString(text) {
+			if (hasDate || hasAmount) && filledCells(cells) > 1 && !tableTotalRe.MatchString(text) {
 				reason := "没有能识别的日期"
 				if hasDate {
 					reason = "没有能识别的金额"
 				}
 				reading.Unread = append(reading.Unread, fmt.Sprintf("第 %d 行%s，没有导入：%s", line, reason, shortTableText(text)))
 			}
+			continue
+		}
+		if reason := unbookedStatus(table.cell(cells, status)); reason != "" {
+			reading.Unread = append(reading.Unread, fmt.Sprintf("第 %d 行的状态是“%s”，没有导入：%s", line, reason, shortTableText(text)))
 			continue
 		}
 		if name := table.cell(cells, columns.Currency); name != "" && name != "-" {
@@ -421,6 +449,9 @@ func readBankTable(table bankTable, columns tableColumns) tableReading {
 			Counterparty: valueOr(payee, valueOr(description, columns.Name)), Description: valueOr(description, valueOr(payee, columns.Name)),
 			Instrument: cardInstrument(columns.Name, valueOr(card, tail)),
 		}
+		if value, _, ok := parseTableAmount(table.cell(cells, fee)); ok {
+			raw.row.Fee = abs(value)
+		}
 		raw.balance, _, raw.balanced = parseTableAmount(table.cell(cells, columns.Balance))
 		raws = append(raws, raw)
 	}
@@ -435,7 +466,7 @@ func readBankTable(table bankTable, columns tableColumns) tableReading {
 			inSign += sign(raw.value)
 		}
 	}
-	var balances []tableBalance
+	var balances, balancesAfterFee []tableBalance
 	for _, raw := range raws {
 		row := raw.row
 		words := row.Counterparty + " " + row.Description
@@ -458,22 +489,32 @@ func readBankTable(table bankTable, columns tableColumns) tableReading {
 			row.Amount = raw.value
 		}
 		row.Line = len(reading.Statement.Rows) + 1
-		row.Kind = statementKindForAmount(row.Amount)
-		switch {
-		case columns.CreditCard:
-			row.Kind = creditCardRowKind(row.Amount, words)
-		case row.Amount > 0 && tableRefundRe.MatchString(words):
-			row.Kind = statementRowRefund
-		case row.Amount < 0 && tableCardPaidRe.MatchString(words):
-			row.asTransfer(row.Instrument, "")
-		}
+		row.classify(columns.CreditCard, words)
 		row.Metadata = []bookedMetadata{{Key: "source", Value: columns.Name}, {Key: "method", Value: row.Instrument}}
 		if raw.balanced {
-			balances = append(balances, tableBalance{group: row.Currency + row.Instrument, amount: row.Amount, balance: raw.balance})
+			balance := tableBalance{group: row.Currency + row.Instrument, amount: row.Amount, balance: raw.balance}
+			balances = append(balances, balance)
+			balance.amount -= row.Fee
+			balancesAfterFee = append(balancesAfterFee, balance)
 		}
+		hasFee = hasFee || row.Fee != 0
 		reading.Statement.Rows = append(reading.Statement.Rows, row)
 	}
 	reading.Balance = checkTableBalances(balances)
+	if !hasFee {
+		return reading
+	}
+	// A fee is on top of the amount, or already in it. The balance tells.
+	layout, _ := knownBankTable(table.Header)
+	afterFee := checkTableBalances(balancesAfterFee)
+	if layout.feeOnTop || afterFee.Matched > reading.Balance.Matched {
+		reading.Balance = afterFee
+		return reading
+	}
+	for index := range reading.Statement.Rows {
+		reading.Statement.Rows[index].Fee = 0
+	}
+	reading.FeeUnclear = reading.Balance.Checked == 0 || reading.Balance.Matched < reading.Balance.Checked
 	return reading
 }
 
@@ -554,6 +595,35 @@ func tableDirection(cell string) int {
 	return 0
 }
 
+// statusColumn and feeColumn are found by name alone: nobody has to confirm
+// them, since they only leave rows out or add what the bill states.
+func (table bankTable) statusColumn() *int {
+	return table.columnNamed("state", "status", "transactionstatus", "状态", "交易状态", "当前状态")
+}
+
+func (table bankTable) feeColumn() *int {
+	return table.columnNamed("fee", "fees", "feeamount", "手续费", "手续费金额")
+}
+
+func (table bankTable) columnNamed(names ...string) *int {
+	for index, header := range table.Header {
+		if stringIn(normalizeTableHeader(header), names) {
+			return &index
+		}
+	}
+	return nil
+}
+
+var tableUnbookedRe = regexp.MustCompile(`(?i)^(?:pending|reverted|declined|failed|denied|cancell?ed|expired|voided|rejected|blocked)$|失败|撤销|关闭|取消|待入账|未入账|处理中`)
+
+// unbookedStatus is the status of a row that did not move money, or not yet.
+func unbookedStatus(status string) string {
+	if tableUnbookedRe.MatchString(status) {
+		return status
+	}
+	return ""
+}
+
 // prepareTableInput reads the table and hands the engine its rows.
 func (s *Server) prepareTableInput(input importFileInput) (preparedImportInput, error) {
 	content, err := os.ReadFile(input.InputFile)
@@ -575,6 +645,9 @@ func (s *Server) prepareTableInput(input importFileInput) (preparedImportInput, 
 	}
 	if warning := reading.balanceWarning(); warning != "" {
 		warnings = append(warnings, warning)
+	}
+	if reading.FeeUnclear {
+		warnings = append(warnings, "账单里有手续费一列，看不出是否已经算在金额里，所以没有单独记。如果没算在内，请自行补上。")
 	}
 	if columns.Card == nil && table.coverTail() == "" {
 		warnings = append(warnings, fmt.Sprintf("账单里没有写卡号，都算作同一个“%s”账户。如果你有不止一张，请核对付款账户。", columns.Name))

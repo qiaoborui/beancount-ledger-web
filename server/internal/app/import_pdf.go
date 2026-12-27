@@ -118,15 +118,7 @@ func readPDFStatement(text, filename string) pdfReading {
 		row := statementRow{Line: len(reading.Statement.Rows) + 1, Date: line.date, Amount: value, Currency: amount.currency,
 			Counterparty: valueOr(words, name), Description: valueOr(words, name), Instrument: cardInstrument(name, tail),
 			Unverified: !balanced || !explained[index]}
-		row.Kind = statementKindForAmount(value)
-		switch {
-		case card:
-			row.Kind = creditCardRowKind(value, words)
-		case value > 0 && tableRefundRe.MatchString(words):
-			row.Kind = statementRowRefund
-		case value < 0 && tableCardPaidRe.MatchString(words):
-			row.asTransfer(row.Instrument, "")
-		}
+		row.classify(card, words)
 		row.Metadata = []bookedMetadata{{Key: "source", Value: name}, {Key: "method", Value: row.Instrument}}
 		reading.Statement.Rows = append(reading.Statement.Rows, row)
 	}

@@ -369,13 +369,25 @@ var billImporters = []billImporter{
 			return s.prepareJDInput(input.InputFile, input.ImportID)
 		},
 	},
+	staticBillImporter{
+		id:      bankFileProviderID,
+		label:   "银行标准格式",
+		title:   "Bank File",
+		uiOrder: 85,
+		config:  importProviderConfig{Config: "imports/bank-file-config.yaml", Output: "bank-file-output.bean", Extensions: bankFileExtensions, Label: "银行标准格式", Detail: "各国银行导出的 OFX、QFX、QIF、CAMT.053 或 MT940"},
+		engine:  parsedStatementEngine(),
+		detect:  detectBankFile,
+		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) {
+			return s.prepareBankFileInput(input)
+		},
+	},
 	// Tables are recognised by detectTable, which needs the ledger.
 	staticBillImporter{
 		id:      tableProviderID,
 		label:   "银行表格",
 		title:   "Bank Table",
 		uiOrder: 90,
-		config:  importProviderConfig{Config: "imports/table-config.yaml", Output: "table-output.bean", Extensions: tableExtensions, Label: "银行表格", Detail: "其他银行导出的 CSV 或 Excel 流水"},
+		config:  importProviderConfig{Config: "imports/table-config.yaml", Output: "table-output.bean", Extensions: tableExtensions, Label: "银行表格", Detail: "其他银行的 CSV、Excel 流水，或账单邮件"},
 		engine:  parsedStatementEngine(),
 		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) { return s.prepareTableInput(input) },
 	},

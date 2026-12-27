@@ -13,7 +13,10 @@ struct LedgerSharedImportInbox: Sendable {
     static let maximumBytes = 10 * 1024 * 1024
     static let maximumItems = 20
     static let maximumSharedItems = 5
-    static let supportedExtensions: Set<String> = ["csv", "xlsx", "xls", "pdf", "eml", "html", "htm", "zip"]
+    static let supportedExtensions: Set<String> = [
+        "csv", "tsv", "txt", "xlsx", "xls", "pdf", "eml", "html", "htm",
+        "ofx", "qfx", "qbo", "qif", "xml", "sta", "mt940", "940", "zip",
+    ]
     /// What Pilot can read as an attachment (`LedgerAgentAttachments.kind`),
     /// listed here because the share extension does not build the assistant.
     static let agentExtensions: Set<String> = [
@@ -71,7 +74,7 @@ struct LedgerSharedImportInbox: Sendable {
             switch self {
             case .unavailable: String(localized: "无法访问待导入收件箱，请稍后重试")
             case .invalidFile: String(localized: "请选择有效的账单文件")
-            case .unsupported: String(localized: "支持 CSV、Excel、PDF、邮件、HTML 和 ZIP 账单")
+            case .unsupported: String(localized: "支持 CSV、Excel、PDF、邮件、HTML、ZIP 和 OFX 等银行格式")
             case .empty: String(localized: "账单文件为空")
             case .tooLarge: String(localized: "单个账单文件最多 10MB")
             case .full: String(localized: "待导入收件箱已满，请先在 BeanPilot 中核对或移除文件")

@@ -1,3 +1,4 @@
+import PDFKit
 import SwiftUI
 
 struct NativeImportFlowView: View {
@@ -9,6 +10,8 @@ struct NativeImportFlowView: View {
     let providers: [LedgerImportProviderInfo]
     let onCommitted: (LedgerImportCommitResult) -> Void
     private let startsWithPreview: Bool
+    /// The file may be locked: a ZIP cannot tell, a PDF can.
+    private let needsPassword: Bool
 
     @State private var providerOverride: String?
     @State private var alipayFundRounding = false
@@ -92,6 +95,7 @@ struct NativeImportFlowView: View {
         self.providers = providers
         self.onCommitted = onCommitted
         startsWithPreview = false
+        needsPassword = file.isZIP || (file.fileExtension == ".pdf" && PDFDocument(data: file.data)?.isLocked == true)
     }
 
     init(
@@ -103,6 +107,7 @@ struct NativeImportFlowView: View {
         self.providers = providers
         self.onCommitted = onCommitted
         startsWithPreview = true
+        needsPassword = false
         _preview = State(initialValue: preview)
         _reviewedEntries = State(initialValue: preview.entries)
         _includedEntryIDs = State(initialValue: preview.defaultIncludedEntryIDs)
@@ -171,9 +176,14 @@ struct NativeImportFlowView: View {
     }
 
     /// Parsing starts on its own unless the file needs something first: a ZIP
-    /// may need its password, and a failed attempt waits for the person.
+    /// or a locked PDF may need its password, and a failed attempt waits for the person.
     private var showsParsing: Bool {
-        isPreparing || (!autoStartAttempted && !startsWithPreview && !file.isZIP && errorMessage == nil)
+        isPreparing || (!autoStartAttempted && !startsWithPreview && !needsPassword && errorMessage == nil)
+    }
+
+    /// A locked bill attached to an email only shows once it was opened.
+    private var takesPassword: Bool {
+        needsPassword || (file.fileExtension == ".eml" && errorMessage != nil)
     }
 
     var body: some View {
@@ -424,7 +434,7 @@ struct NativeImportFlowView: View {
     }
 
     private func startPreviewIfNeeded() async {
-        guard !autoStartAttempted, !startsWithPreview, preview == nil, !file.isZIP, !file.data.isEmpty else { return }
+        guard !autoStartAttempted, !startsWithPreview, preview == nil, !needsPassword, !file.data.isEmpty else { return }
         autoStartAttempted = true
         await generatePreview()
     }
@@ -491,8 +501,8 @@ struct NativeImportFlowView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Only reached when parsing can't go on by itself: a ZIP that may need
-    /// its password, or a failed attempt. The options the old preparation page
+    /// Only reached when parsing can't go on by itself: a ZIP or PDF that
+    /// may need its password, or a failed attempt. The options the old preparation page
     /// always showed live here and in the review page's 解析选项.
     private var preparationView: some View {
         List {
@@ -524,16 +534,16 @@ struct NativeImportFlowView: View {
                 }
             }
 
-            if file.isZIP {
+            if takesPassword {
                 Section {
-                    SecureField("输入账单压缩包密码", text: $archivePassword)
+                    SecureField("输入账单密码", text: $archivePassword)
                         .balancedFont(size: LedgerType.body)
                         .textContentType(.password)
                         .accessibilityIdentifier("import-archive-password")
                 } header: {
-                    TerminalSectionLabel(text: String(localized: "压缩包密码")).listRowBackground(BalancedPalette.page)
+                    TerminalSectionLabel(text: String(localized: "账单密码")).listRowBackground(BalancedPalette.page)
                 } footer: {
-                    Text("没有密码的压缩包留空即可。密码只用于这次解压，不会保存。")
+                    Text("没有密码就留空。密码只用来打开这份账单，不会保存。")
                         .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
             }

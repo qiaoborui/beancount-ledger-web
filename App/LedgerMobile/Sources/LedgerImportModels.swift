@@ -13,7 +13,8 @@ enum LedgerMobileImportCapabilities {
     static let supportsAutomaticEmailImport = false
 
     static let supportedManualFileExtensions = [
-        ".csv", ".xlsx", ".xls", ".pdf", ".eml", ".html", ".htm", ".zip",
+        ".csv", ".tsv", ".txt", ".xlsx", ".xls", ".pdf", ".eml", ".html", ".htm",
+        ".ofx", ".qfx", ".qbo", ".qif", ".xml", ".sta", ".mt940", ".940", ".zip",
     ]
 
     /// Pictures can be picked so the app can say what to do with them.
