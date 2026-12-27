@@ -1,0 +1,24 @@
+# BeanPilot website
+
+The public product site: a home page and the privacy policy, in Chinese (`/`)
+and English (`/en/`). Plain HTML and CSS with no scripts and no requests to
+other hosts, so it can be served from any static host and any subpath.
+
+```bash
+node site/build.mjs        # writes site/dist (Node 22, no packages to install)
+npx serve site/dist        # or open site/dist/index.html
+```
+
+- `config.mjs`: the App Store and TestFlight links and the published address.
+  Until a link is set, the buttons say "coming soon". Set `url` once the
+  address is known: link previews, canonical and language links need it.
+- `src/zh.mjs`, `src/en.mjs`: every word on the site. Keep the two in step.
+- `src/pages.mjs`, `src/style.css`: the pages and their look.
+- `assets/`: screenshots of the app on the sample ledgers, never on a real one.
+  `zh-*` come from `docs/assets/demo/`, `en-*` from
+  `App/LedgerMobile/Screenshots/20261204-app-store/`, resized to 720 px wide.
+  `share-*.png` are the link preview images (1200 × 630).
+
+The privacy page is built from `docs/privacy-ios.md`, and the bean from the
+app's own drawing in `docs/design/ios-balanced/mascot/mascots.js`; edit them
+there. The build stops if the policy uses Markdown it can't render.
