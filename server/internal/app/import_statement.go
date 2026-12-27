@@ -47,6 +47,8 @@ type statementRow struct {
 	OrderID string
 	// CategoryHint is the bill's own category, such as Alipay's 交易分类.
 	CategoryHint string
+	// ExchangeLine is the row with the other currency of an exchange.
+	ExchangeLine int
 	// Metadata is written with the entry.
 	Metadata []bookedMetadata
 	// source is the parser's own record, which the YAML rules match against.

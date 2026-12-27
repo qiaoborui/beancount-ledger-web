@@ -42,15 +42,20 @@ type statementImportEngine struct {
 	id string
 	// ownBooking is set when book also works without a configuration file.
 	ownBooking bool
-	parse      func(input importEngineInput) (importStatement, error)
-	book       func(ctx context.Context, s *Server, input importEngineInput, statement importStatement) (importBooking, error)
+	// noConfig is set for a channel that has no configuration file at all.
+	noConfig bool
+	parse    func(input importEngineInput) (importStatement, error)
+	book     func(ctx context.Context, s *Server, input importEngineInput, statement importStatement) (importBooking, error)
 }
 
 func (engine statementImportEngine) ID() string {
 	return engine.id
 }
 
-func (statementImportEngine) RequiredFiles(config importProviderConfig) []string {
+func (engine statementImportEngine) RequiredFiles(config importProviderConfig) []string {
+	if engine.noConfig {
+		return []string{"main.bean", "scripts/dedup_import.py"}
+	}
 	return []string{"main.bean", config.Config, "scripts/dedup_import.py"}
 }
 

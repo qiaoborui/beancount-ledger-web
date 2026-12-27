@@ -74,6 +74,8 @@ type importMeta struct {
 	DateStart          string            `json:"dateStart,omitempty"`
 	DateEnd            string            `json:"dateEnd,omitempty"`
 	ExpectedEntryCount *int              `json:"expectedEntryCount,omitempty"`
+	// Table is the choice of columns to remember when the import is written.
+	Table *rememberedTable `json:"table,omitempty"`
 }
 
 type preparedImportInput struct {
@@ -88,6 +90,8 @@ type preparedImportInput struct {
 	PrefilterSkipped  int
 	DateStart         string
 	DateEnd           string
+	// Table is a choice of columns to remember with the import.
+	Table *rememberedTable
 }
 
 type beanSummary struct {
@@ -111,13 +115,16 @@ type ImportDocument struct {
 type importUpload struct {
 	Filename string
 	Content  []byte
+	// TableColumns is the user's choice for a table seen for the first time.
+	TableColumns *tableColumns
 }
 
-func (s *Server) createImportPreview(ctx context.Context, providerOverride string, alipayFundRounding bool, archivePassword string, header *multipart.FileHeader, originalHeader *multipart.FileHeader) (ginH, error) {
+func (s *Server) createImportPreview(ctx context.Context, providerOverride string, alipayFundRounding bool, archivePassword string, header *multipart.FileHeader, originalHeader *multipart.FileHeader, columns *tableColumns) (ginH, error) {
 	input, err := importUploadFromMultipart(header)
 	if err != nil {
 		return nil, err
 	}
+	input.TableColumns = columns
 	var original *importUpload
 	if originalHeader != nil {
 		value, err := importUploadFromMultipart(originalHeader)
@@ -209,7 +216,7 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	if inputFilename == "" {
 		inputFilename = upload.OriginalFilename
 	}
-	prepared, err := importer.Prepare(s, importFileInput{InputFile: upload.InputFile, OriginalFilename: inputFilename, ImportID: importID})
+	prepared, err := importer.Prepare(s, importFileInput{InputFile: upload.InputFile, OriginalFilename: inputFilename, ImportID: importID, TableColumns: input.TableColumns})
 	if err != nil {
 		return nil, err
 	}
@@ -217,6 +224,7 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 		return nil, err
 	}
 	prepared.Warnings = append(prepared.Warnings, prepared.Generation.Warnings...)
+	upload.Table = prepared.Table
 	rawGeneratedBean, err := os.ReadFile(generatedFile)
 	if err != nil {
 		return nil, err
@@ -597,7 +605,18 @@ func (s *Server) commitImportRequest(ctx context.Context, request ImportCommitRe
 	if meta.DocumentFile != "" {
 		sourceDocumentFile = meta.DocumentFile
 	}
-	written, err := s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, summary.DateStart, summary.DateEnd, sourceDocumentFile, documentFile, documentAccount, importID, fills, meta.StatementHash, remembered, missingImportPlaceholders(entries, accountSet))
+	written, err := s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, summary.DateStart, summary.DateEnd, sourceDocumentFile, documentFile, documentAccount, importID, fills, meta.StatementHash, func(tx *LedgerWriteTransaction, layout ledgerLayout) error {
+		if err := s.rememberImportAccounts(tx, layout, remembered); err != nil {
+			return err
+		}
+		if err := s.rememberTable(tx, layout, meta.Table); err != nil {
+			return err
+		}
+		if placeholders := missingImportPlaceholders(entries, accountSet); placeholders != "" {
+			return s.writer.appendToAccountsFile(tx, placeholders)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -851,7 +870,7 @@ func (s *Server) saveImportUpload(ctx context.Context, input importUpload, origi
 	}
 	ext := strings.ToLower(filepath.Ext(originalName))
 	content := input.Content
-	detection, err := s.importerRegistry().Detect(originalName, content, providerOverride)
+	detection, err := s.detectImport(originalName, content, providerOverride, input.TableColumns)
 	if err != nil {
 		return importMeta{}, err
 	}
@@ -904,6 +923,25 @@ func (s *Server) saveImportUpload(ctx context.Context, input importUpload, origi
 		return importMeta{}, err
 	}
 	return meta, nil
+}
+
+// detectImport asks the channels first; what none of them claims may be a
+// table with known columns.
+func (s *Server) detectImport(filename string, content []byte, override string, columns *tableColumns) (providerDetection, error) {
+	if columns == nil {
+		detection, err := s.importerRegistry().Detect(filename, content, override)
+		if err == nil || override != "" {
+			return detection, err
+		}
+	}
+	detection, ok, err := s.detectTable(filename, content, columns)
+	if err != nil {
+		return providerDetection{}, err
+	}
+	if !ok {
+		return providerDetection{}, errorsUnsupportedBillType()
+	}
+	return detection, nil
 }
 
 func (s *Server) ensureImportRequirements(provider string) (billImporter, error) {
@@ -1179,10 +1217,10 @@ type writtenImportFiles struct {
 }
 
 func (s *Server) writeImportedBeanFile(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID string) (writtenImportFiles, error) {
-	return s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID, nil, "", nil, "")
+	return s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID, nil, "", nil)
 }
 
-func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID string, fills []importPostDateFill, statementHash string, remembered []RememberedImportAccount, placeholders string) (writtenImportFiles, error) {
+func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID string, fills []importPostDateFill, statementHash string, alongside func(*LedgerWriteTransaction, ledgerLayout) error) (writtenImportFiles, error) {
 	written := writtenImportFiles{MonthFile: monthFile}
 	gitSHA, err := s.writer.RunTransactionWithSourceResult(ledgerWriteSourceImportCommit, func(tx *LedgerWriteTransaction) error {
 		if err := tx.PrefetchFiles([]string{mainBeanPath(s.cfg)}); err != nil {
@@ -1216,11 +1254,8 @@ func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanT
 		if err := applyPostDateFills(tx, s.cfg, fills, statementHash); err != nil {
 			return err
 		}
-		if err := s.rememberImportAccounts(tx, layout, remembered); err != nil {
-			return err
-		}
-		if placeholders != "" {
-			if err := s.writer.appendToAccountsFile(tx, placeholders); err != nil {
+		if alongside != nil {
+			if err := alongside(tx, layout); err != nil {
 				return err
 			}
 		}

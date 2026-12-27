@@ -254,6 +254,7 @@ func (s *Server) registerAPI(api *gin.RouterGroup) {
 	ledger.GET("/imports/pending/events", noStore(), s.gmailPendingEvents)
 	ledger.GET("/imports/pending/:id", noStore(), s.gmailPendingImport)
 	ledger.POST("/imports/preview", s.importsPreview)
+	ledger.POST("/imports/columns", s.importsColumns)
 	ledger.POST("/imports/commit", s.importsCommit)
 	ledger.POST("/imports/post-date-backfill", noStore(), s.importsPostDateBackfillPreview)
 	ledger.POST("/imports/post-date-backfill/apply", s.importsPostDateBackfillApply)

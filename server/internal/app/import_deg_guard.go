@@ -9,6 +9,8 @@ import (
 
 	degconfig "github.com/deb-sig/double-entry-generator/v2/pkg/config"
 	degprovider "github.com/deb-sig/double-entry-generator/v2/pkg/provider"
+	"github.com/deb-sig/double-entry-generator/v2/pkg/provider/cmb"
+	"github.com/deb-sig/double-entry-generator/v2/pkg/provider/hsbchk"
 	"github.com/deb-sig/double-entry-generator/v2/pkg/provider/wechat"
 	degutil "github.com/deb-sig/double-entry-generator/v2/pkg/util"
 )
@@ -117,4 +119,20 @@ func unknownWechatRowWarnings(provider degprovider.Interface) []string {
 		}
 	}
 	return warnings
+}
+
+// keepCashAccountWithoutRules adds a rule that matches nothing: without any,
+// these two analysers ignore defaultCashAccount and book the card's own side
+// to a default category.
+func keepCashAccountWithoutRules(config *degconfig.Config) {
+	if config.DefaultCashAccount == "" {
+		return
+	}
+	nothing := "\x00"
+	if config.Cmb == nil || len(config.Cmb.Rules) == 0 {
+		config.Cmb = &cmb.Config{Rules: []cmb.Rule{{Peer: &nothing, FullMatch: true}}}
+	}
+	if config.HsbcHK == nil || len(config.HsbcHK.Rules) == 0 {
+		config.HsbcHK = &hsbchk.Config{Rules: []hsbchk.Rule{{Peer: &nothing, FullMatch: true}}}
+	}
 }

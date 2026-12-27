@@ -46,6 +46,10 @@ struct NativeImportFlowView: View {
     @State private var editingEntry: LedgerImportEntry?
     @State private var commitResult: LedgerImportCommitResult?
     @State private var errorMessage: String?
+    /// The columns to confirm for a table seen for the first time, and the
+    /// ones the person confirmed.
+    @State private var tableChoice: LedgerImportTableChoice?
+    @State private var tableColumns: LedgerImportTableColumns?
     @State private var isPreparing = false
     @State private var isCommitting = false
     @State private var confirmationPresented = false
@@ -65,7 +69,7 @@ struct NativeImportFlowView: View {
 
     /// Which page of the flow is on screen. Derived from the existing state so
     /// it cannot drift from it; only used to animate between pages.
-    private enum ImportStage: Hashable { case preparation, parsing, confirm(Int), review, completion }
+    private enum ImportStage: Hashable { case preparation, parsing, columns, confirm(Int), review, completion }
 
     private enum ImportReviewRoute: String, Identifiable, Hashable {
         case entries, funding
@@ -75,7 +79,8 @@ struct NativeImportFlowView: View {
     private var stage: ImportStage {
         if commitResult != nil { return .completion }
         if preview != nil { return confirmQueue.map { .confirm($0.index) } ?? .review }
-        return showsParsing ? .parsing : .preparation
+        if showsParsing { return .parsing }
+        return tableChoice == nil ? .preparation : .columns
     }
 
     init(
@@ -116,7 +121,7 @@ struct NativeImportFlowView: View {
             if commitOutcomeNeedsReconciliation { return String(localized: "核对保存结果") }
             return reviewQueue.pendingIDs.isEmpty ? String(localized: "可以写入了") : String(localized: "写入账本")
         }
-        return String(localized: "导入账单")
+        return tableChoice != nil && !showsParsing ? String(localized: "确认各列") : String(localized: "导入账单")
     }
 
     private var hasReviewChanges: Bool {
@@ -183,6 +188,12 @@ struct NativeImportFlowView: View {
                 } else if showsParsing {
                     parsingView
                         .transition(LedgerMotion.stageTransition)
+                } else if let tableChoice {
+                    ImportTableColumnsView(file: file, choice: tableChoice) { columns in
+                        tableColumns = columns
+                        Task { await generatePreview() }
+                    }
+                    .transition(LedgerMotion.stageTransition)
                 } else {
                     preparationView
                         .transition(LedgerMotion.stageTransition)
@@ -571,6 +582,19 @@ struct NativeImportFlowView: View {
         NavigationStack {
             List {
                 parseOptionsSections
+                if preview?.provider == LedgerImportChannel.tableID, session.localRepository != nil {
+                    Section {
+                        Button("重新选择各列") {
+                            parseOptionsPresented = false
+                            Task { await chooseColumnsAgain() }
+                        }
+                        .balancedFont(size: LedgerType.body)
+                        .accessibilityIdentifier("import-choose-columns")
+                    } footer: {
+                        Text("日期、金额或正负读错时用。本次核对修改会清除。")
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    }
+                }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -668,7 +692,7 @@ struct NativeImportFlowView: View {
     }
 
     private func canRememberFunding(_ preview: LedgerImportPreview) -> Bool {
-        session.localRepository != nil && !LedgerCSVImportParser.isDeviceImportID(preview.importID)
+        session.localRepository != nil
     }
 
     private func fundingRow(_ group: ImportFundingGroup, provider: String, open: Set<String>) -> some View {
@@ -1755,9 +1779,11 @@ struct NativeImportFlowView: View {
                 file: file,
                 provider: providerOverride,
                 alipayFundRounding: alipayFundRounding,
-                archivePassword: archivePassword
+                archivePassword: archivePassword,
+                columns: mayBeTable ? tableColumns : nil
             )
             guard !Task.isCancelled else { return }
+            tableChoice = nil
             archivePassword = ""
             preview = updated
             reviewedEntries = updated.entries
@@ -1774,10 +1800,41 @@ struct NativeImportFlowView: View {
         } catch is CancellationError {
             return
         } catch {
+            if tableColumns == nil, let choice = await unknownTable() {
+                guard !Task.isCancelled else { return }
+                tableChoice = choice
+                return
+            }
+            tableChoice = nil
+            tableColumns = nil
             archivePassword = ""
             errorMessage = error.localizedDescription
             failureFeedback &+= 1
         }
+    }
+
+    private var mayBeTable: Bool {
+        LedgerImportTableChoice.fileExtensions.contains(file.fileExtension)
+            && (providerOverride == nil || providerOverride == LedgerImportChannel.tableID)
+    }
+
+    /// The columns to confirm, when the file did not import because it is a
+    /// table no channel knows.
+    private func unknownTable() async -> LedgerImportTableChoice? {
+        guard session.localRepository != nil, mayBeTable,
+              let choice = try? await session.importTableChoice(file: file), !choice.recognized else { return nil }
+        return choice
+    }
+
+    /// 重新选择各列: a table already confirmed, or read by a layout the app
+    /// knows, that came out wrong.
+    private func chooseColumnsAgain() async {
+        guard let choice = try? await session.importTableChoice(file: file, columns: tableColumns) else { return }
+        route = nil
+        confirmQueue = nil
+        finishedQueue = nil
+        preview = nil
+        tableChoice = choice
     }
 
     private func prepareLocalImport() async {

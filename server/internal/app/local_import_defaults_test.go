@@ -68,6 +68,7 @@ func TestLocalDefaultImportCurrencyComesFromTheLedger(t *testing.T) {
 
 type testImportPreview struct {
 	ImportID string        `json:"importId"`
+	Provider string        `json:"provider"`
 	Entries  []ImportEntry `json:"entries"`
 	Warnings []string      `json:"warnings"`
 }

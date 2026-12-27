@@ -65,11 +65,7 @@ func TestEveryStatementRowIsBookedOnceOrSkippedWithAReason(t *testing.T) {
 // here must give the entries DEG's own compiler gives, so a ledger's existing
 // YAML configuration keeps its meaning.
 func TestBookingMatchesTheDEGCompiler(t *testing.T) {
-	module, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/deb-sig/double-entry-generator/v2").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	examples := filepath.Join(strings.TrimSpace(string(module)), "example")
+	examples := degExampleDir(t)
 	for _, bill := range []struct{ provider, folder string }{
 		{"alipay", "alipay"}, {"wechat", "wechat"}, {"mt", "mt"},
 		{"cmb", "cmb/credit"}, {"cmb", "cmb/debit"},
@@ -170,4 +166,14 @@ func comparableEntries(t *testing.T, bean string) []ImportEntry {
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return key(entries[i]) < key(entries[j]) })
 	return entries
+}
+
+// degExampleDir holds the example bills shipped with double-entry-generator.
+func degExampleDir(t *testing.T) string {
+	t.Helper()
+	module, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/deb-sig/double-entry-generator/v2").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(strings.TrimSpace(string(module)), "example")
 }
