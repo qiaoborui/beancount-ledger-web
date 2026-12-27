@@ -21,8 +21,8 @@ export default {
   film: {
     more: '看 48 秒短片',
     title: '48 秒看一遍',
-    lead: '记账、提问、导入账单，画面都来自 App。没有声音。',
-    label: 'BeanPilot 宣传短片，无声',
+    lead: '记账、提问、导入账单，画面都来自 App。有音乐和音效，没有旁白。',
+    label: 'BeanPilot 宣传短片，有音乐，没有旁白',
     play: '播放短片',
     clips: [['wide', 'film-zh', 1920, 1080], ['tall', 'film-zh-portrait', 1080, 1920]],
   },
