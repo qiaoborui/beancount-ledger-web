@@ -177,6 +177,7 @@ class LedgerToastStageView: UIView, UIGestureRecognizerDelegate {
     }
 
     var identifier = "ledger-toast"
+    var onGone: @MainActor () -> Void = {}
     private var toast: LedgerToast?
     private var close: @MainActor () -> Void = {}
     private var shown: Shown?
@@ -212,7 +213,11 @@ class LedgerToastStageView: UIView, UIGestureRecognizerDelegate {
         let next = toast.map {
             Shown(message: $0.message, style: $0.style, action: $0.action?.title, closable: $0.isClosable)
         }
-        guard next != shown else { return }
+        guard next != shown else {
+            // Made for a toast that was gone before it could be shown.
+            if next == nil, card?.isHidden != false { reportGone() }
+            return
+        }
         let wasShown = shown != nil
         shown = next
         guard let toast, let next else {
@@ -337,7 +342,8 @@ class LedgerToastStageView: UIView, UIGestureRecognizerDelegate {
     }
 
     private func leave() {
-        guard shown == nil, let card, !card.isHidden else { return }
+        guard shown == nil else { return }
+        guard let card, !card.isHidden else { reportGone(); return }
         LedgerMotionProbe.shared.mark("toast-out", for: 0.4)
         UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseIn, .beginFromCurrentState]) {
             if !UIAccessibility.isReduceMotionEnabled {
@@ -345,7 +351,16 @@ class LedgerToastStageView: UIView, UIGestureRecognizerDelegate {
             }
             self.setSurface(visible: false)
         } completion: { _ in
-            if self.shown == nil { card.isHidden = true }
+            guard self.shown == nil else { return }
+            card.isHidden = true
+            self.reportGone()
+        }
+    }
+
+    /// Not at once: `show` can run inside a SwiftUI update.
+    private func reportGone() {
+        DispatchQueue.main.async { [weak self] in
+            if let self, self.shown == nil { self.onGone() }
         }
     }
 
@@ -386,6 +401,8 @@ struct LedgerToastStage: UIViewRepresentable {
     let toast: LedgerToast?
     var identifier = "ledger-toast"
     var announces = true
+    /// The toast has left and the stage is empty.
+    var gone: @MainActor () -> Void = {}
     let close: @MainActor () -> Void
 
     func makeUIView(context: Context) -> LedgerToastStageView {
@@ -395,6 +412,7 @@ struct LedgerToastStage: UIViewRepresentable {
     }
 
     func updateUIView(_ view: LedgerToastStageView, context: Context) {
+        view.onGone = gone
         view.show(toast, announces: announces, close: close)
     }
 }
@@ -407,6 +425,8 @@ private struct LedgerToastHost: ViewModifier {
 
     /// The message closed here, for a source that keeps its error.
     @State private var closed: String?
+    /// The stage stays until the toast has left it.
+    @State private var staged = false
     /// See `ImportHistoryView.iconTabBarClearance`: a pushed page is not
     /// always laid out inside the icon bar's inset.
     @State private var missesTabBar = false
@@ -425,12 +445,18 @@ private struct LedgerToastHost: ViewModifier {
         content
             .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom < LedgerIconTabBar.height } action: { missesTabBar = $0 }
             .overlay {
-                LedgerToastStage(toast: current, announces: tabSelected, close: close)
-                    .padding(.bottom, iconTabBar != nil && missesTabBar ? LedgerIconTabBar.height : 0)
-                    .allowsHitTesting(current?.takesTouches == true)
-                    // The empty stage would take a copy of the page's own
-                    // accessibility identifier.
-                    .accessibilityHidden(current == nil)
+                // Only while there is a toast: an empty stage is a view of its
+                // own, which takes a copy of the page's identifier
+                // (`accounts-list`) even when hidden from accessibility.
+                if current != nil || staged {
+                    LedgerToastStage(toast: current, announces: tabSelected, gone: { staged = false }, close: close)
+                        .padding(.bottom, iconTabBar != nil && missesTabBar ? LedgerIconTabBar.height : 0)
+                        .allowsHitTesting(current?.takesTouches == true)
+                        .transition(.identity)
+                }
+            }
+            .onChange(of: current != nil, initial: true) { _, showing in
+                if showing { staged = true }
             }
             .onChange(of: toast?.message) { closed = nil }
             .task(id: shown) {
