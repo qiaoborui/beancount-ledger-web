@@ -19,7 +19,7 @@ body {
 }
 h1, h2, h3, p, ul, dl, dd, figure, blockquote, fieldset { margin: 0; padding: 0; }
 ul { list-style: none; }
-img { display: block; width: 100%; height: auto; }
+img, video { display: block; width: 100%; height: auto; }
 a { color: inherit; text-underline-offset: .22em; text-decoration-thickness: 1px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
 h1, h2 { font-weight: 600; letter-spacing: -.025em; line-height: 1.15; text-wrap: balance; }
@@ -43,7 +43,7 @@ h3 { font-size: 21px; font-weight: 600; line-height: 1.35; }
 .top nav a:hover { color: var(--ink); }
 
 .phone { background: #0a0a0b; padding: 9px; border-radius: 52px; box-shadow: 0 0 0 1.5px #c9c9ce; }
-.phone img { border-radius: 43px; }
+.phone :is(img, video) { border-radius: 43px; }
 .bean svg { display: block; width: 100%; overflow: visible; }
 
 .hero, .say, .end { display: grid; justify-items: center; text-align: center; }
@@ -68,8 +68,10 @@ fieldset label { min-height: 44px; padding: 0 20px; display: grid; place-items: 
 fieldset label:hover { background: #e6e6e8; }
 fieldset input:checked + label { background: var(--ink); color: #fff; }
 fieldset input:focus-visible + label { outline: 2px solid var(--ink); outline-offset: 3px; }
-.entry { display: none; flex: 0 0 100%; text-align: left; margin-top: 36px; grid-template-columns: minmax(0, 720px); justify-content: center; gap: 24px; }
-#say-0:checked ~ .entry:nth-of-type(1), #say-1:checked ~ .entry:nth-of-type(2), #say-2:checked ~ .entry:nth-of-type(3) { display: grid; }
+/* All three share one cell, so the page below never jumps between them. */
+.entries { display: grid; flex: 0 0 100%; justify-content: center; grid-template-columns: minmax(0, 720px); text-align: left; margin-top: 36px; }
+.entry { grid-area: 1 / 1; display: grid; align-content: start; gap: 24px; visibility: hidden; --rise: none; --show: none; }
+#say-0:checked ~ .entries > :nth-child(1), #say-1:checked ~ .entries > :nth-child(2), #say-2:checked ~ .entries > :nth-child(3) { visibility: visible; --rise: rise; --show: show; }
 blockquote { justify-self: end; max-width: 30em; background: var(--well); border-radius: 26px; padding: 14px 22px; font-size: 18px; text-wrap: pretty; }
 .wrote { background: #fff; border-radius: 28px; padding: 26px 30px; box-shadow: 0 0 0 1px var(--line); }
 .wrote .head, .posting { font: clamp(13px, 1.3vw, 16px)/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Noto Sans SC", monospace; }
@@ -138,11 +140,39 @@ footer nav a:hover { color: var(--ink); }
 .policy li p + p, .policy li p + ul { margin-top: 10px; }
 .policy a { overflow-wrap: anywhere; }
 
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+blockquote i { font-style: normal; }
+.word { display: inline-block; white-space: pre; }
+
 @media (prefers-reduced-motion: no-preference) {
+  .hero > * { animation: rise .9s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .hero .bean { animation: hop 1s cubic-bezier(.3, .7, .3, 1) backwards; }
+  .hero h1 { animation-delay: .12s; }
+  .hero .lead { animation-delay: .2s; }
+  .hero .actions { animation-delay: .28s; }
+  .hero .stage { animation-delay: .34s; }
+  .stage .phone { animation: climb 1.3s cubic-bezier(.2, .8, .2, 1) .5s backwards; }
+  .stage .phone:nth-child(odd) { animation-delay: .65s; }
+  .say.play blockquote { animation: var(--rise) .4s ease-out backwards; }
+  .say.play blockquote i { animation: var(--show) .01s linear calc(.3s + var(--i) * 45ms) backwards; }
+  .say.play .wrote { animation: var(--rise) .5s ease-out calc(.6s + var(--typed) * 45ms) backwards; }
+  .say.play :is(.posting, .sum) { animation: var(--rise) .45s ease-out calc(.85s + var(--typed) * 45ms + var(--n) * 160ms) backwards; }
   .m-eyes { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
   .m-sprout { transform-origin: 32px 19px; animation: sway 4s ease-in-out infinite; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .wells article .phone, .wells article .sheet { animation: climb linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+    .names li, .asks li { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 160%; }
+    .ink { animation: grow linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+  }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes climb { from { transform: translateY(140px); } }
+@keyframes grow { from { transform: scale(.94); } }
+@keyframes show { from { opacity: 0; } }
+@keyframes hop { from { opacity: 0; transform: translateY(26px) scale(.7, .8); } 45% { opacity: 1; transform: translateY(-20px) scale(.97, 1.05); } 72% { transform: translateY(0) scale(1.06, .93); } }
 @keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.1); } }
 @keyframes sway { 50% { transform: rotate(5deg); } }
 
@@ -150,7 +180,7 @@ footer nav a:hover { color: var(--ink); }
   .top .wide { display: none; }
   .stage { height: 500px; border-radius: 32px; }
   .stage .phone { flex-basis: 250px; border-radius: 42px; padding: 7px; }
-  .stage .phone img { border-radius: 35px; }
+  .stage .phone :is(img, video) { border-radius: 35px; }
   .wells .wide, .ink, .faq { grid-template-columns: 1fr; gap: 0; }
   .faq { gap: 24px; }
   .wells article:nth-child(n):nth-last-child(n) { grid-column: 1 / -1; border-radius: 32px; }

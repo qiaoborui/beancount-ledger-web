@@ -1,6 +1,6 @@
 const up = (path) => '../'.repeat(path.split('/').length - 1) || './';
 
-function layout(t, { config, mascot }, { title, description, path, main, className }) {
+function layout(t, { config, mascot }, { title, description, path, main, className, script = '' }) {
   const root = up(path);
   const home = path === t.path ? '' : `${root}${t.path}`;
   const sub = path.slice(t.path.length);
@@ -39,7 +39,7 @@ ${main}
   <nav><a href="${root}${t.path}privacy/">${t.footer.privacy}</a><a href="${config.issues}">${t.footer.help}</a><a href="${config.source}">${t.footer.source}</a></nav>
   <p>${t.footer.note}</p>
 </footer>
-</body>
+${script}</body>
 </html>
 `;
 }
@@ -53,8 +53,10 @@ function download(t, config) {
 export function home(t, ctx) {
   const { config, mascot } = ctx;
   const root = up(t.path);
-  const image = ([name, alt, height], lazy = true) =>
-    `<img src="${root}assets/${name}.webp" alt="${alt}" width="720" height="${height}"${lazy ? ' loading="lazy"' : ''}>`;
+  // A shot whose name ends in .mp4 is a silent clip with a .webp poster beside it.
+  const image = ([name, alt, height], lazy = true) => name.endsWith('.mp4')
+    ? `<video src="${root}assets/${name}" poster="${root}assets/${name.replace('.mp4', '.webp')}" aria-label="${alt}" width="720" height="${height}" muted loop playsinline preload="${lazy ? 'none' : 'metadata'}"></video>`
+    : `<img src="${root}assets/${name}.webp" alt="${alt}" width="720" height="${height}"${lazy ? ' loading="lazy"' : ''}>`;
   const phone = (shot, lazy) => `<div class="phone">${image(shot, lazy)}</div>`;
 
   const main = `<section class="band hero">
@@ -71,11 +73,11 @@ export function home(t, ctx) {
   <fieldset>
     <legend>${t.demo.legend}</legend>
     ${t.demo.items.map(([label], i) => `<input type="radio" name="say" id="say-${i}"${i ? '' : ' checked'}><label for="say-${i}">${label}</label>`).join('')}
-    ${t.demo.items.map(([, said, head, postings]) => `<div class="entry">
+    <div class="entries">${t.demo.items.map(([, said, head, postings]) => `<div class="entry">
       <blockquote>${said}</blockquote>
-      <div class="wrote"><p class="head">${head.replace(/ (#\S+)$/, ' <b>$1</b>')}</p>${postings.map(([account, amount]) => `<p class="posting"><span>${account.replace(/:/g, ':<wbr>')}</span><span>${amount.replace('-', '−')}</span></p>`).join('')}
-      <p class="sum"><span>${t.demo.sum}</span><span>0.00</span></p></div>
-    </div>`).join('\n    ')}
+      <div class="wrote"><p class="head">${head.replace(/ (#\S+)$/, ' <b>$1</b>')}</p>${postings.map(([account, amount], n) => `<p class="posting" style="--n:${n}"><span>${account.replace(/:/g, ':<wbr>')}</span><span>${amount.replace('-', '−')}</span></p>`).join('')}
+      <p class="sum" style="--n:${postings.length}"><span>${t.demo.sum}</span><span>0.00</span></p></div>
+    </div>`).join('\n    ')}</div>
   </fieldset>
   <p class="small">${t.demo.note}</p>
 </section>
@@ -126,7 +128,7 @@ export function home(t, ctx) {
   <p class="actions">${download(t, config)}</p>
   <p class="small">${t.hero.needs}</p>
 </section>`;
-  return layout(t, ctx, { title: t.title, description: t.description, path: t.path, main, className: 'home' });
+  return layout(t, ctx, { title: t.title, description: t.description, path: t.path, main, className: 'home', script: `<script src="${root}assets/motion.js"></script>\n` });
 }
 
 export function policy(t, ctx) {

@@ -1,6 +1,6 @@
 // Builds the BeanPilot website into site/dist: `node site/build.mjs`.
-// Plain HTML and CSS: no dependencies, no scripts on the page, no requests to
-// other hosts. See site/README.md.
+// Plain HTML and CSS with one small script for motion: no dependencies, no
+// requests to other hosts. See site/README.md.
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,7 @@ async function write(path, content) {
 await rm(dist, { recursive: true, force: true });
 await cp(join(site, 'assets'), join(dist, 'assets'), { recursive: true });
 await cp(join(site, 'src/style.css'), join(dist, 'assets/style.css'));
+await cp(join(site, 'src/motion.js'), join(dist, 'assets/motion.js'));
 await write('assets/icon.svg', mascot('idle'));
 for (const t of [zh, en]) {
   await write(`${t.path}index.html`, home(t, { config, mascot }));
