@@ -253,7 +253,7 @@ jobs:
     name: LedgerCore (Go)
     needs: plan
     if: ${{ needs.plan.outputs.ledgercore == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -283,6 +283,7 @@ jobs:
     name: Swift lint
     needs: plan
     if: ${{ needs.plan.outputs.swift_lint == 'true' }}
+    # x86-64: the pinned SwiftLint image and Linux binary have no ARM build.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -542,7 +543,7 @@ jobs:
     # pinned Rust toolchain (.github/scripts/install-rust.sh, the same one the
     # Mac builds the app with) and run on a hosted runner rather than the
     # self-hosted Mac.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test

@@ -1,56 +1,30 @@
 name: Linux ARM experiment
-
 on:
   push:
     branches: [claude/project-thread-65tiu3]
-
 permissions:
   contents: read
-
-concurrency:
-  group: linux-arm-experiment-${{ github.sha }}
-
 jobs:
-  # Apple's own Xcode under iDroid. No secrets, a read-only token and no
-  # credentials in the checkout: the action is third-party code.
-  tests:
-    name: Xcode on Linux ARM, tests class by class
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+  gate:
+    name: Go performance gate on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: xcode
-        uses: owngoal-dev/xcodebuild-linux-action-arm64@77bd7c74a290c1eebfb6f4f64ed63a7158b561f1
-      - name: Build, then run each test class with a time limit
-        run: |
-          cat > probe.sh <<'EOF'
-          cd /work/workspace/App/LedgerMobile
-          swift build --build-tests --disable-sandbox --scratch-path /work/swiftpm 2>&1 | tail -1
-          bundle=$(ls -d /work/swiftpm/debug/*.xctest | head -1)
-          swift test list --skip-build --disable-sandbox --scratch-path /work/swiftpm 2>/dev/null | cut -d/ -f1 | sort -u > /tmp/classes
-          echo "classes: $(wc -l < /tmp/classes)"
-          mkdir -p /tmp/out
-          one() {
-            log=/tmp/out/$1.log
-            start=$(date +%s)
-            perl -e 'my $p = fork; if (!$p) { exec @ARGV } $SIG{ALRM} = sub { kill 9, $p; exit 142 }; alarm 90; waitpid $p, 0; exit($? ? 1 : 0)' \
-              xcrun xctest -XCTest "$1" "$bundle" > "$log" 2>&1
-            rc=$?
-            secs=$(( $(date +%s) - start ))
-            sum=$(grep -E "Executed [0-9]+ test" "$log" | tail -1 | sed 's/^[ \t]*//')
-            case $rc in
-              0) echo "PASS $1 ${secs}s $sum" ;;
-              142) echo "HANG $1 ${secs}s in: $(grep -E "^Test Case.*started" "$log" | tail -1)" ;;
-              *) echo "FAIL $1 ${secs}s $sum"; grep -E "error:|Fatal|fatal|signal" "$log" | head -6 | sed 's/^/    /' ;;
-            esac
-          }
-          export -f one; export bundle
-          SECONDS=0
-          xargs -P 4 -I{} bash -c 'one {}' < /tmp/classes | tee /tmp/result
-          echo "tests took ${SECONDS}s"
-          echo "PASS $(grep -c ^PASS /tmp/result) FAIL $(grep -c ^FAIL /tmp/result) HANG $(grep -c ^HANG /tmp/result)"
-          EOF
-          "${{ steps.xcode.outputs.runner }}" --root "${{ steps.xcode.outputs.root }}" \
-            --ikernel "${{ steps.xcode.outputs.ikernel }}" --timeout 2700 -- /bin/bash /work/workspace/probe.sh
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install beancount==3.2.3
+      - working-directory: server
+        env:
+          LEDGER_VALIDATION_PERFORMANCE_REQUIRED: "1"
+        run: go test ./internal/app -run '^TestGitHubWriteValidationLargeLedgerPerformance$' -count=3 -v
