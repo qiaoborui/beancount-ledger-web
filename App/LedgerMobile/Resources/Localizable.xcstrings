@@ -714,12 +714,12 @@
         }
       }
     },
-    "其他银行或信用卡导出的 CSV、Excel 明细" : {
+    "其他银行或信用卡的 CSV、Excel 明细，或账单邮件" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CSV or Excel statement from any other bank or card"
+            "value" : "CSV or Excel exports, or statement emails, from other banks and cards"
           }
         }
       }
@@ -920,6 +920,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove Record, Keep File"
+          }
+        }
+      }
+    },
+    "各国银行导出的 OFX、QFX、QIF、CAMT.053 或 MT940" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OFX, QFX, QIF, CAMT.053 or MT940 exported by banks worldwide"
           }
         }
       }
@@ -1334,6 +1344,26 @@
         }
       }
     },
+    "支持 CSV、Excel、PDF、邮件、HTML、ZIP 和 OFX 等银行格式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supports CSV, Excel, PDF, email, HTML, ZIP and bank formats such as OFX"
+          }
+        }
+      }
+    },
+    "支持 CSV、Excel、PDF、邮件、ZIP 和 OFX 等银行格式，最大 10MB。账单先生成预览，确认后才写入账本。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supports CSV, Excel, PDF, email, ZIP and bank formats such as OFX, up to 10 MB. You review a preview before anything is written to the ledger."
+          }
+        }
+      }
+    },
     "收支方向" : {
       "localizations" : {
         "en" : {
@@ -1554,6 +1584,16 @@
         }
       }
     },
+    "标准格式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank file"
+          }
+        }
+      }
+    },
     "标签不能为空，也不能包含空格或特殊符号" : {
       "localizations" : {
         "en" : {
@@ -1700,6 +1740,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not linked"
+          }
+        }
+      }
+    },
+    "没有密码就留空。密码只用来打开这份账单，不会保存。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave blank if there is none. The password only opens this statement and is not saved."
           }
         }
       }
@@ -2034,6 +2084,16 @@
         }
       }
     },
+    "账单密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statement password"
+          }
+        }
+      }
+    },
     "账本不保存这种临时文件，请换一个文件" : {
       "localizations" : {
         "en" : {
@@ -2110,6 +2170,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Assets & Credit"
+          }
+        }
+      }
+    },
+    "输入账单密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the statement password"
           }
         }
       }
@@ -2430,6 +2500,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "How amounts are written"
+          }
+        }
+      }
+    },
+    "银行标准格式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank file"
           }
         }
       }
@@ -12745,16 +12825,6 @@
         }
       }
     },
-    "压缩包密码" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archive password"
-          }
-        }
-      }
-    },
     "原始账单" : {
       "localizations" : {
         "en" : {
@@ -21763,26 +21833,6 @@
         }
       }
     },
-    "支持 CSV、Excel、PDF、邮件、HTML 和 ZIP 账单" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supports CSV, Excel, PDF, email, HTML, and ZIP statements"
-          }
-        }
-      }
-    },
-    "支持 CSV、Excel、PDF、邮件和 ZIP，最大 10MB。账单先生成预览，确认后才写入账本。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CSV, Excel, PDF, email and ZIP, up to 10 MB. A preview comes first; nothing is written to the ledger until you confirm."
-          }
-        }
-      }
-    },
     "支持 CSV、Excel、PDF、邮件和 ZIP，最大 10MB。预览并确认后写入账本。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -28690,16 +28740,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No post dates to fill and no possible duplicates found."
-          }
-        }
-      }
-    },
-    "没有密码的压缩包留空即可。密码只用于这次解压，不会保存。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leave it empty for an archive without a password. The password is used only for this extraction and never saved."
           }
         }
       }
@@ -36214,16 +36254,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Custom category name (e.g. personal training)"
-          }
-        }
-      }
-    },
-    "输入账单压缩包密码" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter the bill archive password"
           }
         }
       }

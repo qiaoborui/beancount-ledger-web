@@ -25,7 +25,7 @@ func extractPDFPlainText(inputFile string) (string, error) {
 	return extractPDFPlainTextFromBytes(data)
 }
 
-func extractPDFPlainTextFromBytes(data []byte) (string, error) {
+func pdfiumInstance() (pdfium.Pdfium, error) {
 	pdfiumPoolOnce.Do(func() {
 		pdfiumPool, pdfiumPoolErr = webassembly.Init(webassembly.Config{
 			MaxIdle:      2,
@@ -34,10 +34,13 @@ func extractPDFPlainTextFromBytes(data []byte) (string, error) {
 		})
 	})
 	if pdfiumPoolErr != nil {
-		return "", pdfiumPoolErr
+		return nil, pdfiumPoolErr
 	}
+	return pdfiumPool.GetInstance(30 * time.Second)
+}
 
-	instance, err := pdfiumPool.GetInstance(30 * time.Second)
+func extractPDFPlainTextFromBytes(data []byte) (string, error) {
+	instance, err := pdfiumInstance()
 	if err != nil {
 		return "", err
 	}

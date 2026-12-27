@@ -13,7 +13,8 @@ enum LedgerMobileImportCapabilities {
     static let supportsAutomaticEmailImport = false
 
     static let supportedManualFileExtensions = [
-        ".csv", ".xlsx", ".xls", ".pdf", ".eml", ".html", ".htm", ".zip",
+        ".csv", ".tsv", ".txt", ".xlsx", ".xls", ".pdf", ".eml", ".html", ".htm",
+        ".ofx", ".qfx", ".qbo", ".qif", ".xml", ".sta", ".mt940", ".940", ".zip",
     ]
 
     /// Pictures can be picked so the app can say what to do with them.
@@ -183,6 +184,8 @@ struct LedgerImportSelectedFile: Codable, Identifiable, Equatable, Sendable {
     }
 
     var isZIP: Bool { fileExtension == ".zip" }
+    /// A ZIP, a PDF, or an email with either attached can have a password.
+    var canBeLocked: Bool { [".zip", ".pdf", ".eml"].contains(fileExtension) }
     /// A screenshot or photo of a bill, which only Pilot can read.
     var isImage: Bool { LedgerMobileImportCapabilities.imageExtensions.contains(fileExtension) }
 }

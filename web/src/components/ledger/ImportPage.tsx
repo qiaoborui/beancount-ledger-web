@@ -286,12 +286,17 @@ function writeImportDraft(draft: ImportDraft | null) {
   }
 }
 
+/** A ZIP, a PDF, or an email with either attached can be locked. */
+function mayNeedPassword(name: string) {
+  return /\.(zip|pdf|eml)$/i.test(name);
+}
+
 export function createImportPreviewForm(providerOverride: ProviderOverride, file: File, alipayFundRounding: boolean, archivePassword: string) {
   const form = new FormData();
   if (providerOverride !== "auto") form.set("provider", providerOverride);
   form.set("file", file);
   form.set("alipayFundRounding", String(alipayFundRounding));
-  if (file.name.toLowerCase().endsWith(".zip") && archivePassword !== "") form.set("archivePassword", archivePassword);
+  if (mayNeedPassword(file.name) && archivePassword !== "") form.set("archivePassword", archivePassword);
   return form;
 }
 
@@ -352,7 +357,7 @@ export function ImportPage({ onImported, showToast }: { onImported?: () => void;
   const importStage = hasCommitted ? "done" : preview ? "review" : file ? "ready" : "empty";
   const latestImportsByProvider = useMemo(() => latestImportDocumentsByProvider(importDocuments), [importDocuments]);
   const reviewablePendingImports = useMemo(() => reviewableGmailPendingImports(pendingImports), [pendingImports]);
-  const isZipUpload = file?.name.toLowerCase().endsWith(".zip") === true;
+  const takesPassword = file ? mayNeedPassword(file.name) : false;
 
   function reportActionError(error: unknown) {
     showToast("error", importActionFeedback(error));
@@ -878,7 +883,7 @@ export function ImportPage({ onImported, showToast }: { onImported?: () => void;
                 resetForFile(event.dataTransfer.files?.[0] ?? null);
               }}
             >
-              <input ref={inputRef} type="file" className="hidden" accept=".csv,.xlsx,.xls,.pdf,.eml,.html,.htm,.zip" onChange={(event) => resetForFile(event.target.files?.[0] ?? null)} />
+              <input ref={inputRef} type="file" className="hidden" accept=".csv,.tsv,.txt,.xlsx,.xls,.pdf,.eml,.html,.htm,.ofx,.qfx,.qbo,.qif,.xml,.sta,.mt940,.940,.zip" onChange={(event) => resetForFile(event.target.files?.[0] ?? null)} />
               <UploadCloud className="h-9 w-9 text-brand transition group-hover:-translate-y-0.5" />
               <div className="mt-4 text-base font-medium leading-6 text-ink">{i18n.t("importPage.dropOrClick")}</div>
               <div className="mt-1 max-w-full break-words text-sm text-stone">{i18n.t("importPage.currentMode", { label: providerChoiceLabel(selectedProvider), accept: providerChoiceAccept(selectedProvider) })}</div>
@@ -893,7 +898,7 @@ export function ImportPage({ onImported, showToast }: { onImported?: () => void;
                 </div>
               ) : null}
             </div>
-            {isZipUpload ? (
+            {takesPassword ? (
               <Label className="block w-full border-t border-line px-4 py-4 text-left sm:px-5">
                 <span className="mb-2 block text-sm font-medium text-ink">{i18n.t("importPage.zipPassword")}</span>
                 <Input

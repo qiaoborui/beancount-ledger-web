@@ -117,6 +117,8 @@ type importUpload struct {
 	Content  []byte
 	// TableColumns is the user's choice for a table seen for the first time.
 	TableColumns *tableColumns
+	// Others counts the bills that came along and are not imported.
+	Others int
 }
 
 func (s *Server) createImportPreview(ctx context.Context, providerOverride string, alipayFundRounding bool, archivePassword string, header *multipart.FileHeader, originalHeader *multipart.FileHeader, columns *tableColumns) (ginH, error) {
@@ -133,28 +135,15 @@ func (s *Server) createImportPreview(ctx context.Context, providerOverride strin
 		}
 		original = &value
 	}
-	if strings.EqualFold(filepath.Ext(input.Filename), ".zip") {
-		passwordCandidates, err := manualImportZipPasswordCandidates(archivePassword, s.cfg.GmailZipPasswords)
-		if err != nil {
-			return nil, err
-		}
-		timeoutSeconds := s.cfg.GmailZipTimeoutSeconds
-		if timeoutSeconds <= 0 {
-			timeoutSeconds = 20
-		}
-		zipContext, cancel := context.WithTimeout(ctx, time.Duration(timeoutSeconds)*time.Second)
-		extracted, _, err := s.extractImportZIP(zipContext, input.Content, passwordCandidates)
-		cancel()
-		if err != nil {
-			return nil, err
-		}
-		if original == nil {
-			archive := input
-			original = &archive
-		}
-		input = extracted
+	bill, err := s.unwrapBill(ctx, input, archivePassword)
+	if err != nil {
+		return nil, err
 	}
-	return s.createImportPreviewFromUploads(ctx, providerOverride, alipayFundRounding, input, original)
+	if original == nil && !bytes.Equal(bill.Content, input.Content) {
+		// The ledger keeps the file as the user has it.
+		original = &input
+	}
+	return s.createImportPreviewFromUploads(ctx, providerOverride, alipayFundRounding, bill, original)
 }
 
 func manualImportZipPasswordCandidates(provided string, configured []string) ([]string, error) {
@@ -224,6 +213,9 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 		return nil, err
 	}
 	prepared.Warnings = append(prepared.Warnings, prepared.Generation.Warnings...)
+	if input.Others > 0 {
+		prepared.Warnings = append(prepared.Warnings, fmt.Sprintf("这个文件里还有 %d 份账单没有导入，这次只读了 %s。请把其余的解压后分别导入。", input.Others, inputFilename))
+	}
 	upload.Table = prepared.Table
 	rawGeneratedBean, err := os.ReadFile(generatedFile)
 	if err != nil {

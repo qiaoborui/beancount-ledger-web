@@ -77,7 +77,7 @@ struct LedgerImportTableChoice: Decodable, Equatable, Sendable {
     }
 
     /// The files that can be a table to sort out.
-    static let fileExtensions: Set<String> = [".csv", ".xlsx", ".xls"]
+    static let fileExtensions: Set<String> = [".csv", ".tsv", ".txt", ".xlsx", ".xls", ".html", ".htm", ".eml"]
 
     let header: [String]
     let rows: [[String]]

@@ -165,12 +165,12 @@
         }
       }
     },
-    "支持 CSV、Excel、PDF、邮件、HTML 和 ZIP 账单" : {
+    "支持 CSV、Excel、PDF、邮件、HTML、ZIP 和 OFX 等银行格式" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supports CSV, Excel, PDF, email, HTML, and ZIP statements"
+            "value" : "Supports CSV, Excel, PDF, email, HTML, ZIP and bank formats such as OFX"
           }
         }
       }

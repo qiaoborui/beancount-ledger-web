@@ -12,6 +12,7 @@ import (
 	"io"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -148,13 +149,11 @@ func extractPlainImportZIP(archive []byte) (importUpload, error) {
 	if len(reader.File) > maxImportArchiveEntries {
 		return importUpload{}, fmt.Errorf("压缩包文件数量超过 %d", maxImportArchiveEntries)
 	}
-	for _, file := range reader.File {
-		if file.FileInfo().IsDir() || file.Flags&1 != 0 {
-			continue
-		}
-		if !potentialImportArchiveFile(file.Name) {
-			continue
-		}
+	files := slices.DeleteFunc(slices.Clone(reader.File), func(file *zip.File) bool {
+		return file.FileInfo().IsDir() || file.Flags&1 != 0 || billFileRank(file.Name) == 0
+	})
+	files, others := bestBillFiles(files, func(file *zip.File) string { return file.Name })
+	for _, file := range files {
 		if file.UncompressedSize64 > maxImportFileBytes {
 			return importUpload{}, errors.New("压缩包内账单超过 10MB")
 		}
@@ -170,18 +169,33 @@ func extractPlainImportZIP(archive []byte) (importUpload, error) {
 		if len(content) > maxImportFileBytes {
 			return importUpload{}, errors.New("压缩包内账单超过 10MB")
 		}
-		return importUpload{Filename: safeArchiveFilename(file.Name), Content: content}, nil
+		return importUpload{Filename: safeArchiveFilename(file.Name), Content: content, Others: others}, nil
 	}
 	return importUpload{}, errors.New("压缩包中没有可读取的文件")
 }
 
-func potentialImportArchiveFile(name string) bool {
-	switch strings.ToLower(filepath.Ext(name)) {
-	case ".csv", ".xlsx", ".xls", ".eml", ".html", ".htm", ".pdf":
-		return true
-	default:
-		return false
+// billFileRank tells how likely a file next to others is the bill: 0 is not
+// one, 1 may as well be a note that came with it.
+func billFileRank(name string) int {
+	ext := strings.ToLower(filepath.Ext(name))
+	switch {
+	case ext == ".txt" || ext == ".xml":
+		return 1
+	case ext == ".pdf" || ext == ".zip" || stringIn(ext, tableExtensions) || stringIn(ext, bankFileExtensions):
+		return 2
 	}
+	return 0
+}
+
+// bestBillFiles keeps the files of the best rank, in their order, and counts
+// the ones after the first, which are not imported.
+func bestBillFiles[File any](files []File, name func(File) string) ([]File, int) {
+	best := 0
+	for _, file := range files {
+		best = max(best, billFileRank(name(file)))
+	}
+	files = slices.DeleteFunc(files, func(file File) bool { return billFileRank(name(file)) < best })
+	return files, max(0, len(files)-1)
 }
 
 func safeArchiveFilename(name string) string {

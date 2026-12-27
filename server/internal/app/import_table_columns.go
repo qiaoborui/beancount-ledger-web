@@ -28,10 +28,10 @@ var tableColumnNames = []struct {
 	parts []string
 }{
 	{func(c *tableColumns) **int { return &c.Date },
-		[]string{"交易日期", "交易日", "交易时间", "日期", "transactiondate", "transdate", "date", "记账日期", "记账日", "入账日期", "银行记账日", "dateposted", "postingdate", "postdate", "posted"},
+		[]string{"交易日期", "交易日", "交易时间", "日期", "transactiondate", "transdate", "date", "记账日期", "记账日", "入账日期", "银行记账日", "dateposted", "postingdate", "postdate", "posteddate", "posted", "starteddate", "completeddate"},
 		[]string{"日期", "时间", "date"}},
 	{func(c *tableColumns) **int { return &c.PostDate },
-		[]string{"记账日期", "记账日", "入账日期", "银行记账日", "dateposted", "postingdate", "postdate", "posted"}, nil},
+		[]string{"记账日期", "记账日", "入账日期", "银行记账日", "dateposted", "postingdate", "postdate", "posteddate", "posted", "completeddate"}, nil},
 	{func(c *tableColumns) **int { return &c.Outflow },
 		[]string{"记账金额(支出)", "交易金额(支出)", "支出", "支出金额", "取出金额", "转出金额", "借方发生额", "借方金额", "借方", "debit", "debitamount", "withdrawal", "withdrawals", "paidout", "moneyout"},
 		[]string{"支出", "取出", "转出", "借方", "withdraw"}},
@@ -39,7 +39,7 @@ var tableColumnNames = []struct {
 		[]string{"记账金额(收入)", "交易金额(收入)", "收入", "收入金额", "存入", "存入金额", "转入金额", "贷方发生额", "贷方金额", "贷方", "credit", "creditamount", "deposit", "deposits", "paidin", "moneyin"},
 		[]string{"收入", "存入", "转入", "贷方", "deposit"}},
 	{func(c *tableColumns) **int { return &c.Amount },
-		[]string{"入账币种/金额", "结算金额", "记账金额", "入账金额", "人民币金额", "交易金额", "金额", "发生额", "billingamount", "transactionamount", "amount"},
+		[]string{"入账币种/金额", "结算金额", "记账金额", "入账金额", "人民币金额", "交易金额", "金额", "发生额", "billingamount", "transactionamount", "amount", "gross"},
 		[]string{"金额", "发生额", "amount"}},
 	{func(c *tableColumns) **int { return &c.Direction },
 		[]string{"借贷", "借/贷", "借贷标志", "收/支", "收支", "收支类型", "交易方向", "credit/debit", "debit/credit", "transactiontype", "type"}, []string{"借贷", "收支"}},
@@ -54,7 +54,7 @@ var tableColumnNames = []struct {
 		[]string{"交易描述", "交易说明", "交易摘要", "摘要", "交易名称", "附言", "交易附言", "交易类型", "商品说明", "备注", "description", "memo", "narrative", "narration", "details", "particulars", "reference"},
 		[]string{"摘要", "说明", "描述", "附言", "备注", "description", "memo"}},
 	{func(c *tableColumns) **int { return &c.Card },
-		[]string{"卡号后四位", "卡号末四位", "卡末四位", "借记卡号", "卡号", "card#", "cardnumber", "firstbankcard"}, nil},
+		[]string{"卡号后四位", "卡号末四位", "卡末四位", "借记卡号", "卡号", "card#", "cardnumber", "cardno.", "cardlastfourdigits", "firstbankcard"}, nil},
 }
 
 var tableHeaderNoise = strings.NewReplacer(" ", "", "\t", "", "\u3000", "", "（", "(", "）", ")", "：", "", ":", "", "_", "",
@@ -114,6 +114,10 @@ type bankTableLayout struct {
 	dateOrder  string
 	currency   string
 	creditCard bool
+	// feeOnTop is set where the fee column is not part of the amount.
+	feeOnTop bool
+	// confirm asks once, for an export that differs by the user's country.
+	confirm bool
 }
 
 var bankTableLayouts = []bankTableLayout{
@@ -130,6 +134,10 @@ var bankTableLayouts = []bankTableLayout{
 	{label: "汇丰香港", header: []string{"Date", "Description", "Billing amount", "Billing currency", "Balance", "Balance currency"}, dateOrder: "dmy", currency: "HKD"},
 	{label: "BMO", header: []string{"First Bank Card", "Transaction Type", "Date Posted", "Transaction Amount", "Description"}, currency: "CAD"},
 	{label: "BMO 信用卡", header: []string{"Item #", "Card #", "Transaction Date", "Posting Date", "Transaction Amount", "Description"}, sign: tableSignPositiveOut, currency: "CAD", creditCard: true},
+	{label: "Revolut", header: []string{"Type", "Product", "Started Date", "Completed Date", "Description", "Amount", "Fee", "Currency", "State", "Balance"}, feeOnTop: true},
+	{label: "Wise", header: []string{"TransferWise ID", "Date", "Amount", "Currency", "Description", "Payment Reference", "Running Balance"}, dateOrder: "dmy"},
+	{label: "Capital One", header: []string{"Transaction Date", "Posted Date", "Card No.", "Description", "Category", "Debit", "Credit"}, currency: "USD", creditCard: true},
+	{label: "PayPal", header: []string{"Date", "Time", "TimeZone", "Name", "Type", "Status", "Currency", "Gross", "Fee", "Net"}, feeOnTop: true, confirm: true},
 }
 
 func knownBankTable(header []string) (bankTableLayout, bool) {
@@ -179,7 +187,10 @@ func guessTableColumns(table bankTable, filename string) (columns tableColumns, 
 		if columns.Amount != nil && columns.Direction == nil && columns.Sign == "" {
 			columns.Sign = tableSignNegativeOut
 		}
-		return columns, true
+		if layout.confirm && columns.DateOrder == "" {
+			columns.DateOrder = guessDateOrder(table, columns.Date)
+		}
+		return columns, !layout.confirm
 	}
 	columns.Name = guessTableName(table, filename)
 	columns.CreditCard = strings.Contains(columns.Name, "信用卡")
@@ -206,7 +217,7 @@ func (columns *tableColumns) guessSign(table bankTable) {
 	switch {
 	case negative == 0:
 		columns.Sign = tableSignWords
-	case columns.Balance == nil && positive > negative*2:
+	case columns.Balance == nil && (positive > negative*2 || columns.CreditCard && positive > negative):
 		// A card bill: spending is positive, the odd repayment negative.
 		columns.Sign, columns.CreditCard = tableSignPositiveOut, true
 	default:
@@ -485,8 +496,13 @@ func (s *Server) tableColumnChoice(ctx context.Context, input importUpload, chos
 	if len(input.Content) > 10*1024*1024 {
 		return nil, errors.New("账单文件超过 10MB")
 	}
+	if strings.EqualFold(filepath.Ext(input.Filename), ".eml") {
+		if attachment, ok := s.billAttachment(input); ok {
+			input = attachment
+		}
+	}
 	if !stringIn(strings.ToLower(filepath.Ext(input.Filename)), tableExtensions) {
-		return nil, errors.New("只有 CSV 和 Excel 表格可以选择列")
+		return nil, errors.New("只有表格可以选择列")
 	}
 	if detection, err := s.importerRegistry().Detect(input.Filename, input.Content, ""); err == nil {
 		if importer, ok := s.importerRegistry().Lookup(detection.Provider); ok {
