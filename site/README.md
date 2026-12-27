@@ -40,3 +40,18 @@ npx serve site/dist        # or open site/dist/index.html
 The privacy page is built from `docs/privacy-ios.md`, and the bean from the
 app's own drawing in `docs/design/ios-balanced/mascot/mascots.js`; edit them
 there. The build stops if the policy uses Markdown it can't render.
+
+## Deployment
+
+Cloudflare Workers Builds deploys `main`. `wrangler.jsonc` builds the site and
+serves `dist` as static files, so the dashboard needs only:
+
+- Worker name `beanpilot`, the same as in `wrangler.jsonc`
+- Root directory `site`, no build command, deploy command `npx wrangler deploy`
+- Production branch `main`, with builds for other branches off
+- Build watch paths `site/*`, `docs/privacy-ios.md` and
+  `docs/design/ios-balanced/mascot/*`, so other work in this repository doesn't
+  redeploy the site
+
+`npx wrangler deploy --dry-run` in this folder checks the configuration without
+an account.
