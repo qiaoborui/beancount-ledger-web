@@ -207,7 +207,7 @@ extension LedgerImportChannelRegistry {
             extensions: [".xlsx"]),
         LedgerImportChannel(
             id: "wechat", label: String(localized: "微信支付"), systemImage: "message",
-            detail: String(localized: "微信支付导出的明细表"), extensions: [".xlsx", ".xls"],
+            detail: String(localized: "微信支付导出的明细表"), extensions: [".xlsx", ".xls", ".csv"],
             setup: .init(order: 20, isDefault: true, template: .init(kind: .wechat, path: "imports/wechat-config.yaml"))),
         LedgerImportChannel(
             id: "meituan", label: String(localized: "美团"), systemImage: "takeoutbag.and.cup.and.straw",

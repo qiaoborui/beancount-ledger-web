@@ -143,3 +143,12 @@ func TestValidateDEGRulesRejectsWhatTheAnalysersExitOn(t *testing.T) {
 		}
 	}
 }
+
+// Older WeChat versions exported the same bill as CSV.
+func TestWechatCSVIsImported(t *testing.T) {
+	bill := string(mustRead(t, filepath.Join(degExampleDir(t), "wechat", "example-wechat-records.csv")))
+	preview := decodeImportPreview(t, localTestDispatch(t, tableRequest(t, importLedger(t), "/api/ledger/imports/preview", "bill.csv", bill, nil)))
+	if preview.Provider != "wechat" || len(preview.Entries) == 0 {
+		t.Fatalf("preview = %+v", preview)
+	}
+}

@@ -210,10 +210,10 @@ var billImporters = []billImporter{
 		label:           "微信支付",
 		title:           "WeChat Pay",
 		uiOrder:         20,
-		config:          importProviderConfig{Config: "imports/wechat-config.yaml", Output: "wechat-output.bean", Extensions: []string{".xlsx", ".xls"}, Label: "微信支付", Detail: "微信支付导出的明细表"},
+		config:          importProviderConfig{Config: "imports/wechat-config.yaml", Output: "wechat-output.bean", Extensions: []string{".xlsx", ".xls", ".csv"}, Label: "微信支付", Detail: "微信支付导出的明细表"},
 		documentAccount: "Assets:CN:Wechat:Balance",
 		detect: func(filename, sample, ext string) (providerDetection, bool) {
-			if (ext == ".xlsx" || ext == ".xls") && looksLikeWechatBill(sample) {
+			if (ext == ".xlsx" || ext == ".xls" || ext == ".csv") && looksLikeWechatBill(sample) {
 				return providerDetection{Provider: "wechat", Reason: "表格内容包含微信支付账单字段", Confidence: "high"}, true
 			}
 			return providerDetection{}, false
@@ -474,7 +474,7 @@ func detectImportProvider(filename string, content []byte, override string) (pro
 }
 
 func errorsUnsupportedBillType() error {
-	return fmt.Errorf("没见过这种账单，无法自动识别。目前支持支付宝 CSV、支付宝小荷包 XLSX、微信 XLSX/XLS、招商银行信用卡 PDF/CSV、建设银行信用卡 EML/HTML/PDF/CSV、汇丰香港信用卡 CSV、美团 CSV、京东 CSV、招商银行储蓄卡流水 PDF/CSV，以及各家银行导出的 CSV、Excel 流水和文字版 PDF。如果就是其中一种，可以手动指定渠道再试。")
+	return fmt.Errorf("没见过这种账单，无法自动识别。目前支持支付宝 CSV、支付宝小荷包 XLSX、微信 XLSX/XLS/CSV、招商银行信用卡 PDF/CSV、建设银行信用卡 EML/HTML/PDF/CSV、汇丰香港信用卡 CSV、美团 CSV、京东 CSV、招商银行储蓄卡流水 PDF/CSV，以及各家银行的 CSV、Excel 流水、账单邮件、文字版 PDF 和 OFX、QIF、CAMT.053、MT940。如果就是其中一种，可以手动指定渠道再试。")
 }
 
 func decorateStatementHashEntries(meta importMeta, entries []ImportEntry) {
