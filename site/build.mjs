@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import config from './config.mjs';
 import { renderMarkdown } from './src/markdown.mjs';
-import { home, policy } from './src/pages.mjs';
+import { bills, home, policy } from './src/pages.mjs';
 import en from './src/en.mjs';
 import zh from './src/zh.mjs';
 
@@ -40,6 +40,7 @@ async function write(path, content) {
 const pages = {};
 for (const t of [zh, en]) {
   pages[`${t.path}index.html`] = home(t, { config, mascot, mark });
+  pages[`${t.path}bills/index.html`] = bills(t, { config, mark });
   pages[`${t.path}privacy/index.html`] = policy(t, { config, mark, updated, body: policySection(t.policy.section) });
 }
 

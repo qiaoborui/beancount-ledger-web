@@ -52,7 +52,7 @@ export default {
   imports: {
     title: '整份账单，一次导完',
     lead: '把导出的账单文件交给 BeanPilot，它认出来源，配好分类和账户，重复的会标出来。你逐笔看过，再写进账本。',
-    names: ['支付宝', '微信支付', '美团', '京东', '招商银行', '建设银行信用卡', '汇丰香港信用卡', 'PayPal', 'Wise', 'Revolut', 'Capital One'],
+    names: ['支付宝', '微信支付', '美团', '京东', '招商银行', '建设银行', '工商银行', '中信银行信用卡', '汇丰香港', 'PayPal', 'Wise', 'Revolut', 'Capital One'],
     other: '别的银行也可以试：CSV、Excel、文字版 PDF、邮件账单，以及 OFX、QIF、CAMT、MT940 标准格式。',
     shot: ['zh-import-summary', '导入支付宝账单，写入前看一眼：共 1,211.40 元，按分类排好', 1912],
     page: '导入', choose: '选择账单文件',

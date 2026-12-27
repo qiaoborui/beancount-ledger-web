@@ -52,7 +52,7 @@ export default {
   imports: {
     title: 'A whole statement in one go',
     lead: 'Hand BeanPilot the file you exported. It recognizes the source, fills in categories and accounts, and marks duplicates. You review each entry before it goes into the ledger.',
-    names: ['PayPal', 'Wise', 'Revolut', 'Capital One', 'HSBC HK credit card', 'Alipay', 'WeChat Pay', 'China Merchants Bank', 'CCB credit card', 'Meituan', 'JD'],
+    names: ['PayPal', 'Wise', 'Revolut', 'Capital One', 'BMO', 'HSBC Hong Kong', 'Alipay', 'WeChat Pay', 'China Merchants Bank', 'CCB', 'ICBC', 'Meituan', 'JD'],
     other: 'Other banks work too: try a CSV, Excel, text PDF or emailed statement, or a standard OFX, QIF, CAMT or MT940 file.',
     shot: ['en-import-summary', 'Importing a bank file, a last look before writing: 240.20 in total, sorted by category', 1912],
     page: 'Import', choose: 'Choose Statement File',

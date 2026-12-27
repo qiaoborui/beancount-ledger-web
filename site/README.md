@@ -1,7 +1,8 @@
 # BeanPilot website
 
-The public product site: a home page and the privacy policy, in Chinese (`/`)
-and English (`/en/`). Plain HTML and CSS, one small script for motion, and no
+The public product site: a home page, a guide to exporting
+statements (`/bills/`) and the privacy policy, in Chinese (`/`)
+and English (`/en/`). Plain HTML and CSS, one script for motion, and no
 requests to other hosts, so it can be served from any static host and any subpath.
 
 ```bash
@@ -13,6 +14,8 @@ npx serve site/dist        # or open site/dist/index.html
   Until a link is set, the buttons say "coming soon". Set `url` once the
   address is known: link previews, canonical and language links need it.
 - `src/zh.mjs`, `src/en.mjs`: every word on the site. Keep the two in step.
+- `src/bills.mjs`: the export guide. Its steps are other apps' menus, so check them
+  now and then, and keep its tags in step with what LedgerCore recognizes.
 - `src/pages.mjs`, `src/style.css`: the pages and their look.
 - `src/motion.js`: the opening, the scenes that scrolling drives (the bean that
   becomes a phone, pieces lifting off the screen, slips flying in, the dark

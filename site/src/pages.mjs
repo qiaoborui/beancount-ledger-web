@@ -1,3 +1,6 @@
+import guides from './bills.mjs';
+
+const guide = (t) => guides[t.lang === 'en' ? 'en' : 'zh'];
 const up = (path) => '../'.repeat(path.split('/').length - 1) || './';
 
 function layout(t, { config, mark }, { title, description, path, main, className, script = '', intro = '' }) {
@@ -37,7 +40,7 @@ ${main}
 </main>
 <footer class="band">
   <p>BeanPilot</p>
-  <nav><a href="${root}${t.path}privacy/">${t.footer.privacy}</a><a href="${config.issues}">${t.footer.help}</a><a href="${config.source}">${t.footer.source}</a></nav>
+  <nav><a href="${root}${t.path}bills/">${guide(t).footer}</a><a href="${root}${t.path}privacy/">${t.footer.privacy}</a><a href="${config.issues}">${t.footer.help}</a><a href="${config.source}">${t.footer.source}</a></nav>
   <p>${t.footer.note}</p>
 </footer>
 ${script}</body>
@@ -129,6 +132,7 @@ export function home(t, ctx) {
 <section class="band after">
   <ul class="names">${t.imports.names.map((name) => `<li>${name}</li>`).join('')}</ul>
   <p class="small">${t.imports.other}</p>
+  <a class="quiet" href="bills/">${guide(t).link}</a>
 </section>
 
 <section class="band wells">
@@ -178,6 +182,31 @@ ${t.dark ? `<section class="scene night" data-scene="night">
   return layout(t, ctx, { title: t.title, description: t.description, path: t.path, main, className: 'home', intro: `
 <script>try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('motion');if(!location.hash&&!sessionStorage.seen){sessionStorage.seen=1;document.documentElement.classList.add('intro')}}}catch{}</script>
 <div class="opening" aria-hidden="true">${t.intro.map((line) => `<p>${line}</p>`).join('')}</div>`, script: `<script src="${root}assets/motion.js"></script>\n` });
+}
+
+export function bills(t, ctx) {
+  const g = guide(t);
+  const row = ([kind, recognized, path, text]) => `<div class="route">
+      <p class="kind">${kind}<span class="tag${recognized ? ' ok' : ''}">${recognized ? g.recognized : g.general}</span></p>
+      <div><ol>${path.map((step) => `<li>${step}</li>`).join('')}</ol><p>${text}</p></div>
+    </div>`;
+  const main = `<section class="band guide">
+  <h1>${g.title}</h1>
+  <p class="lead">${g.lead}</p>
+  <ol class="steps">${g.steps.map(([title, text]) => `<li><h3>${title}</h3><p>${text}</p></li>`).join('')}</ol>
+  <nav class="jump">${g.groups.map(({ id, title }) => `<a href="#${id}">${title}</a>`).join('')}<a href="#notes">${g.notesTitle}</a></nav>
+  <p class="small">${g.legend}</p>
+</section>
+${g.groups.map(({ id, title, lead, items }) => `<section class="band sources" id="${id}">
+  <h2>${title}</h2>${lead ? `\n  <p class="lead">${lead}</p>` : ''}
+  ${items.map(([name, rows]) => `<article><h3>${name}</h3><div>${rows.map(row).join('')}</div></article>`).join('\n  ')}
+</section>`).join('\n')}
+<section class="band faq" id="notes">
+  <h2>${g.notesTitle}</h2>
+  <div>${g.notes.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
+</section>
+<section class="band checked"><p class="small">${g.checked.replace('{issues}', ctx.config.issues)}</p></section>`;
+  return layout(t, ctx, { title: `${g.title} · BeanPilot`, description: g.lead, path: `${t.path}bills/`, main, className: 'plain' });
 }
 
 export function policy(t, ctx) {
