@@ -40,7 +40,7 @@ export default {
     shot: ['en-pilot-ask.mp4', 'Pilot answering what the Tokyo trip cost, with a breakdown and a chart by day', 1564],
   },
   imports: {
-    title: 'A month of statements in one go',
+    title: 'A whole statement in one go',
     lead: 'Hand BeanPilot the file you exported. It recognizes the source, fills in categories and accounts, and marks duplicates. You review each entry before it goes into the ledger.',
     names: ['PayPal', 'Wise', 'Revolut', 'Capital One', 'HSBC HK credit card', 'Alipay', 'WeChat Pay', 'China Merchants Bank', 'CCB credit card', 'Meituan', 'JD'],
     other: 'Other banks work too: try a CSV, Excel, text PDF or emailed statement, or a standard OFX, QIF, CAMT or MT940 file.',
