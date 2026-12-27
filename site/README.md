@@ -43,8 +43,12 @@ there. The build stops if the policy uses Markdown it can't render.
 
 ## Deployment
 
-Cloudflare Workers Builds deploys `main`. `wrangler.jsonc` builds the site and
-serves `dist` as static files, so the dashboard needs only:
+The site is at <https://beanpilot.mr-strawberry.workers.dev/>. Until the repository
+is connected to Cloudflare Workers Builds, publish by hand from an up-to-date
+`main`: `cd site && npx wrangler deploy`. Once connected, `main` deploys itself.
+
+`wrangler.jsonc` builds the site and serves `dist` as static files. To connect the
+repository, the dashboard needs only:
 
 - Worker name `beanpilot`, the same as in `wrangler.jsonc`
 - Root directory `site`, no build command, deploy command `npx wrangler deploy`
