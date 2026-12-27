@@ -18,7 +18,7 @@ function layout(t, { config, mascot }, { title, description, path, main, classNa
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}</title>
 <meta name="description" content="${description}">
-<meta name="theme-color" content="#f3c98f">
+<meta name="theme-color" content="#fafafa">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:type" content="website">${meta}
@@ -58,13 +58,11 @@ export function home(t, ctx) {
   const phone = (shot, lazy) => `<div class="phone">${image(shot, lazy)}</div>`;
 
   const main = `<section class="band hero">
-  <div class="copy">
-    <h1>${t.hero.title.map((line) => `<span>${line}</span>`).join(' ')}</h1>
-    <p class="lead">${t.hero.lead}</p>
-    <p class="actions">${download(t, config)}<a class="quiet" href="#say">${t.hero.more}</a></p>
-    <p class="small">${t.hero.needs}</p>
-  </div>
-  <div class="stage">${phone(t.hero.shot, false)}<div class="bean">${mascot('idle')}</div></div>
+  <div class="bean">${mascot('idle')}</div>
+  <h1>${t.hero.title.map((line) => `<span>${line}</span>`).join('')}</h1>
+  <p class="lead">${t.hero.lead}</p>
+  <p class="actions">${download(t, config)}<a class="quiet" href="#say">${t.hero.more}</a></p>
+  <div class="stage n${t.hero.shots.length}">${t.hero.shots.map((shot) => phone(shot, false)).join('')}</div>
 </section>
 
 <section class="band say" id="say">
@@ -74,51 +72,47 @@ export function home(t, ctx) {
     <legend>${t.demo.legend}</legend>
     ${t.demo.items.map(([label], i) => `<input type="radio" name="say" id="say-${i}"${i ? '' : ' checked'}><label for="say-${i}">${label}</label>`).join('')}
     ${t.demo.items.map(([, said, head, postings]) => `<div class="entry">
-      <div class="said"><h3>${t.demo.said}</h3><blockquote>${said}</blockquote></div>
-      <div class="wrote"><h3>${t.demo.wrote}</h3><div class="code"><p>${head.replace(/ (#\S+)$/, ' <b>$1</b>')}</p>${postings.map(([account, amount]) => `<p class="posting"><span>${account.replace(/:/g, ':<wbr>')}</span><span>${amount}</span></p>`).join('')}</div>
+      <blockquote>${said}</blockquote>
+      <div class="wrote"><p class="head">${head.replace(/ (#\S+)$/, ' <b>$1</b>')}</p>${postings.map(([account, amount]) => `<p class="posting"><span>${account.replace(/:/g, ':<wbr>')}</span><span>${amount.replace('-', '−')}</span></p>`).join('')}
       <p class="sum"><span>${t.demo.sum}</span><span>0.00</span></p></div>
     </div>`).join('\n    ')}
   </fieldset>
   <p class="small">${t.demo.note}</p>
 </section>
 
-<section class="band pilot" id="pilot">
-  <div class="stage">${/pilot$/.test(t.pilot.shot[0]) && t.pilot.shot[2] < 1200 ? `<div class="sheet">${image(t.pilot.shot)}</div>` : phone(t.pilot.shot)}</div>
-  <div class="copy">
-    <h2>${t.pilot.title}</h2>
-    <p class="lead">${t.pilot.lead}</p>
-    <ul class="asks">${t.pilot.asks.map((ask) => `<li>${ask}</li>`).join('')}</ul>
-    <p>${t.pilot.model}</p>
-  </div>
+<section class="band wells">
+  <article class="wide" id="pilot">
+    <div class="copy">
+      <h2>${t.pilot.title}</h2>
+      <p>${t.pilot.lead}</p>
+      <ul class="asks">${t.pilot.asks.map((ask) => `<li>${ask}</li>`).join('')}</ul>
+      <p class="small">${t.pilot.model}</p>
+    </div>
+    ${t.pilot.shot[2] < 1200 ? `<div class="sheet">${image(t.pilot.shot)}</div>` : phone(t.pilot.shot)}
+  </article>
+  ${t.daily.shots.map(([name, title, text, height]) => `<article><h3>${title}</h3><p>${text}</p><div class="sheet">${image([name, '', height])}</div></article>`).join('\n  ')}
+  <article class="wide import" id="import">
+    <div class="copy"><h2>${t.imports.title}</h2><p>${t.imports.lead}</p></div>
+    <div><ul class="names">${t.imports.names.map((name) => `<li>${name}</li>`).join('')}</ul><p class="small">${t.imports.other}</p></div>
+  </article>
 </section>
 
-<section class="band import" id="import">
-  <div class="copy">
-    <h2>${t.imports.title}</h2>
-    <p class="lead">${t.imports.lead}</p>
-  </div>
-  <div class="bean">${mascot('tool')}</div>
-  <ul class="names">${t.imports.names.map((name) => `<li>${name}</li>`).join('')}</ul>
-  <p>${t.imports.other}</p>
-</section>
-
-<section class="band daily">
+<section class="band more">
   <h2>${t.daily.title}</h2>
-  <div class="shots n${t.daily.shots.length}">${t.daily.shots.map(([name, title, text, height]) => `<figure>${phone([name, '', height])}<figcaption><h3>${title}</h3>${text}</figcaption></figure>`).join('')}</div>
   <dl>${t.daily.more.map(([term, text]) => `<div><dt>${term}</dt><dd>${text}</dd></div>`).join('')}</dl>
 </section>
 
-<section class="band privacy" id="privacy">
+<section class="band privacy" id="privacy"><div class="ink">
   <div class="copy">
     <h2>${t.privacy.title}</h2>
-    <p class="lead">${t.privacy.lead}</p>
+    <p>${t.privacy.lead}</p>
     <p>${t.privacy.after} <a href="privacy/">${t.privacy.link}</a></p>
   </div>
   <div>
     <h3>${t.privacy.tableTitle}</h3>
     <dl>${t.privacy.rows.map(([when, what]) => `<div><dt>${when}</dt><dd>${what}</dd></div>`).join('')}</dl>
   </div>
-</section>
+</div></section>
 
 <section class="band faq" id="help">
   <h2>${t.faq.title}</h2>
@@ -126,8 +120,11 @@ export function home(t, ctx) {
 </section>
 
 <section class="band end">
-  <div class="copy"><h2>${t.end.title}</h2><p class="lead">${t.end.lead}</p><p class="actions">${download(t, config)}</p></div>
   <div class="bean">${mascot('success')}</div>
+  <h2>${t.end.title}</h2>
+  <p class="lead">${t.end.lead}</p>
+  <p class="actions">${download(t, config)}</p>
+  <p class="small">${t.hero.needs}</p>
 </section>`;
   return layout(t, ctx, { title: t.title, description: t.description, path: t.path, main, className: 'home' });
 }

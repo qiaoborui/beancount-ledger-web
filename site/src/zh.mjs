@@ -8,15 +8,19 @@ export default {
   nav: [['#pilot', 'Pilot'], ['#import', '导入账单'], ['#privacy', '隐私'], ['#help', '常见问题']],
   hero: {
     title: ['说一句话，', '账就记好了'],
-    lead: 'BeanPilot 是 iPhone 和 iPad 上的复式记账 App。你跟 Pilot 说花了什么，它替你写成账目。账本是一份 Beancount 文本，存在你自己的设备上。',
+    lead: 'BeanPilot 是 iPhone 和 iPad 上的复式记账 App。跟 Pilot 说花了什么，它替你写成账目，存在你自己的设备上。',
     more: '看看怎么记',
     needs: '需要 iOS 17 或更新版本',
-    shot: ['zh-overview', '概览页：本月净结余、收入和支出', 1565],
+    shots: [
+      ['zh-transactions', '流水页：按天排列的每一笔', 1565],
+      ['zh-overview', '概览页：本月净结余、收入和支出', 1565],
+      ['zh-accounts', '账户页：净资产和走势', 1565],
+    ],
   },
   cta: { appStore: '在 App Store 下载', testFlight: '加入 TestFlight 测试', soon: '即将上架 App Store' },
   demo: {
     title: '你说人话，它写账目',
-    lead: '选一句，看看写进账本的是什么。每一笔两边都要相等，不平就写不进去。',
+    lead: '选一句，看看账本里会多出什么。两边不相等就写不进去。',
     legend: '选一句话',
     said: '你说',
     wrote: '写进账本',
@@ -42,11 +46,11 @@ export default {
     other: '别的银行也可以试：CSV、Excel、文字版 PDF、邮件账单，以及 OFX、QIF、CAMT、MT940 标准格式。',
   },
   daily: {
-    title: '每天看一眼，月底不用补',
+    title: '还有这些，每天用得上',
     shots: [
-      ['zh-transactions', '流水', '按天排列，搜商户、备注或标签', 1565],
-      ['zh-accounts', '账户', '每张卡、每笔储蓄和净资产走势', 1565],
-      ['zh-analysis', '收支分析', '每天花了多少，钱从哪来、到哪去', 1565],
+      ['zh-transactions-detail', '流水', '按天排列，搜商户、备注或标签', 640],
+      ['zh-accounts-detail', '账户', '每张卡、每笔储蓄和净资产走势', 640],
+      ['zh-analysis-detail', '收支分析', '每天花了多少，钱从哪来、到哪去', 640],
     ],
     more: [
       ['预算', '按分类、标签或付款账户设，周期自己定，超支时提醒你。'],

@@ -8,10 +8,13 @@ export default {
   nav: [['#pilot', 'Pilot'], ['#import', 'Import'], ['#privacy', 'Privacy'], ['#help', 'Questions']],
   hero: {
     title: ['Say it, and', 'it’s booked'],
-    lead: 'BeanPilot is a double-entry bookkeeping app for iPhone and iPad. Tell Pilot what you spent and it writes the entry. Your ledger is a Beancount text file, kept on your own device.',
+    lead: 'BeanPilot is a double-entry bookkeeping app for iPhone and iPad. Tell Pilot what you spent and it writes the entry, kept on your own device.',
     more: 'See an entry',
     needs: 'Requires iOS 17 or later',
-    shot: ['en-accounts', 'Accounts page with net worth and its trend', 1564],
+    shots: [
+      ['en-transactions', 'Transactions page, listed by day', 1564],
+      ['en-accounts', 'Accounts page with net worth and its trend', 1564],
+    ],
   },
   cta: { appStore: 'Download on the App Store', testFlight: 'Join the TestFlight beta', soon: 'Coming soon to the App Store' },
   demo: {
@@ -42,10 +45,10 @@ export default {
     other: 'Other banks work too: try a CSV, Excel, text PDF or emailed statement, or a standard OFX, QIF, CAMT or MT940 file.',
   },
   daily: {
-    title: 'A glance a day, no catching up at month end',
+    title: 'And the rest of your day-to-day',
     shots: [
-      ['en-transactions', 'Transactions', 'Day by day, searchable by payee, note or tag', 1564],
-      ['en-accounts', 'Accounts', 'Every card and savings account, and net worth over time', 1564],
+      ['en-transactions-detail', 'Transactions', 'Day by day, searchable by payee, note or tag', 640],
+      ['en-accounts-detail', 'Accounts', 'Every card and savings account, and net worth over time', 640],
     ],
     more: [
       ['Budgets', 'By category, tag or payment account, over any period, with an alert when you go over.'],

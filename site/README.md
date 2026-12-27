@@ -16,7 +16,8 @@ npx serve site/dist        # or open site/dist/index.html
 - `src/pages.mjs`, `src/style.css`: the pages and their look.
 - `assets/`: screenshots of the app on the sample ledgers, never on a real one.
   `zh-*` come from `docs/assets/demo/`, `en-*` from
-  `App/LedgerMobile/Screenshots/20261204-app-store/`, resized to 720 px wide.
+  `App/LedgerMobile/Screenshots/20261204-app-store/`, resized to 720 px wide;
+  `*-detail` are crops of the same pictures.
   `share-*.png` are the link preview images (1200 × 630).
 
 The privacy page is built from `docs/privacy-ios.md`, and the bean from the
