@@ -1,0 +1,187 @@
+name: Linux ARM experiment
+
+on:
+  push:
+    branches: [claude/project-thread-65tiu3]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-arm-experiment
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install beancount==3.2.3
+      - name: Test
+        working-directory: server
+        run: go test -count=1 $(bash ../.github/scripts/ledgercore-packages.sh)
+
+  rust:
+    name: Rust on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test
+        working-directory: App/LedgerMobile/Runtime/rustledger-runtime
+        run: |
+          eval "$(bash "$GITHUB_WORKSPACE/.github/scripts/install-rust.sh")"
+          cargo test --locked
+
+  swift-linux:
+    name: Swift package with the Linux toolchain
+    runs-on: ubuntu-24.04-arm
+    container: swift:6.1
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: swift build
+        working-directory: App/LedgerMobile
+        run: |
+          swift build --build-tests 2>&1 | tee /tmp/build.log | tail -5 || true
+          echo "== missing modules"; grep -hoE "no such module '[^']+'" /tmp/build.log | sort | uniq -c
+          echo "== errors"; grep -E "error:" /tmp/build.log | sort -u | head -60
+          grep -cE "error:" /tmp/build.log
+
+  # Apple's own Xcode under iDroid. No secrets, a read-only token and no
+  # credentials in the checkout: the action is third-party code.
+  xcode-linux-core:
+    name: Xcode on Linux ARM, package and widgets
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: xcode
+        uses: owngoal-dev/xcodebuild-linux-action-arm64@77bd7c74a290c1eebfb6f4f64ed63a7158b561f1
+      - name: Guest wrapper
+        run: |
+          cat > "$RUNNER_TEMP/guest" <<EOF
+          #!/usr/bin/env bash
+          exec "${{ steps.xcode.outputs.runner }}" --root "${{ steps.xcode.outputs.root }}" \\
+            --ikernel "${{ steps.xcode.outputs.ikernel }}" --timeout "\${T:-1800}" -- /bin/bash -c "cd /work/workspace && \$1"
+          EOF
+          chmod +x "$RUNNER_TEMP/guest"
+          nproc; free -g; df -h /
+      - name: Build the Swift package and its tests
+        id: build
+        continue-on-error: true
+        run: time "$RUNNER_TEMP/guest" 'cd App/LedgerMobile && swift build --build-tests --disable-sandbox --scratch-path /work/swiftpm'
+      - name: Run the Swift package tests
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: time "$RUNNER_TEMP/guest" 'cd App/LedgerMobile && swift test --skip-build --disable-sandbox --scratch-path /work/swiftpm 2>&1 | grep -vE "^Test Case .*(started|passed)"; exit ${PIPESTATUS[0]}'
+      - name: Build the package for the iOS SDK
+        continue-on-error: true
+        run: time "$RUNNER_TEMP/guest" 'cd App/LedgerMobile && swift build --disable-sandbox --scratch-path /work/swiftpm --triple arm64-apple-ios17.0 --sdk "$(xcrun --sdk iphoneos --show-sdk-path)"'
+      - name: Generate the project
+        continue-on-error: true
+        run: |
+          mkdir -p tools-xcodegen
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d tools-xcodegen
+          stub=server/.build/swipterm-ios/SwiptermKit
+          mkdir -p "$stub/Sources/SwiptermKit" "$stub/Sources/SwiptermKernel"
+          touch "$stub/Sources/SwiptermKit/Empty.swift" "$stub/Sources/SwiptermKernel/Empty.swift"
+          sed -n "/^\/\/ swift-tools-version:5.9/,/^SWIFT$/p" .github/scripts/ios-app-check.sh | sed '$d' > "$stub/Package.swift"
+          "$RUNNER_TEMP/guest" 'export USER=root LOGNAME=root; cd App/LedgerMobile && ../../tools-xcodegen/xcodegen/bin/xcodegen generate --spec project.yml && ls -d *.xcodeproj'
+      - name: Build the widgets for a device
+        continue-on-error: true
+        run: time "$RUNNER_TEMP/guest" 'export USER=root LOGNAME=root; cd App/LedgerMobile && xcodebuild build -quiet -project LedgerMobile.xcodeproj -scheme LedgerWidgets -destination "generic/platform=iOS" -derivedDataPath /work/dd CODE_SIGNING_ALLOWED=NO; rc=$?; find /work/dd/Build/Products -maxdepth 2; exit $rc'
+
+  frameworks:
+    name: Frameworks and app on a hosted Mac
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Tools
+        run: |
+          sysctl -n hw.ncpu hw.memsize; ls -d /Applications/Xcode*
+          bash .github/scripts/select-xcode.sh
+          brew install xcodegen bison flex
+      - name: Swift package tests
+        continue-on-error: true
+        working-directory: App/LedgerMobile
+        run: time swift build --build-tests && time swift test --skip-build --parallel
+      - name: Frameworks
+        run: |
+          eval "$(bash .github/scripts/install-rust.sh)"
+          time bash scripts/build-beancount-ios.sh
+          time bash scripts/build-linux-ios.sh
+          time bash scripts/build-swipterm-ios.sh
+          tar -czf "$RUNNER_TEMP/frameworks.tgz" --exclude rust-target --exclude downloads --exclude upstream --exclude published server/.build
+          ls -lh "$RUNNER_TEMP/frameworks.tgz"; du -sh server/.build/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frameworks
+          path: ${{ runner.temp }}/frameworks.tgz
+          retention-days: 1
+      - name: App scheme and unit tests
+        continue-on-error: true
+        run: time bash .github/scripts/ios-app-check.sh app
+
+  xcode-linux-app:
+    name: Xcode on Linux ARM, the whole app
+    needs: frameworks
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: frameworks
+          path: ${{ runner.temp }}
+      - run: tar -xzf "$RUNNER_TEMP/frameworks.tgz"
+      - id: xcode
+        uses: owngoal-dev/xcodebuild-linux-action-arm64@77bd7c74a290c1eebfb6f4f64ed63a7158b561f1
+      - name: Build an unsigned Release app
+        run: |
+          mkdir -p tools-xcodegen
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d tools-xcodegen
+          time "${{ steps.xcode.outputs.runner }}" --root "${{ steps.xcode.outputs.root }}" \
+            --ikernel "${{ steps.xcode.outputs.ikernel }}" --timeout 3600 -- /bin/bash -c '
+              export USER=root LOGNAME=root; cd /work/workspace/App/LedgerMobile
+              ../../tools-xcodegen/xcodegen/bin/xcodegen generate --spec project.yml --quiet || exit 1
+              xcodebuild build -quiet -project LedgerMobile.xcodeproj -scheme LedgerMobile -configuration Release \
+                -destination "generic/platform=iOS" -derivedDataPath /work/dd CODE_SIGNING_ALLOWED=NO
+              rc=$?
+              app=/work/dd/Build/Products/Release-iphoneos/LedgerMobile.app
+              du -sh $app; ls $app $app/PlugIns; file $app/LedgerMobile
+              exit $rc'
