@@ -1,0 +1,1 @@
+const m = await record('auto-import1', async () => { await wait(500); mark('tap'); await screen.getByRole('button', /微信支付账单流水/).first().tap(); mark('tapped'); for (let i=0;i<4;i++){ await wait(1500); await shot('ib'+i,'try'); mark('s'+i);} }); return m;

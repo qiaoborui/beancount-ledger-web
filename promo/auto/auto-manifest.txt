@@ -1,0 +1,24 @@
+auto-ext.mov 20.056667s 55273a57faa329c6
+auto-import1.mov 5.463333s 2f9bd94a7d979992
+auto-import2.mov 8.248333s 3cc98c85160943e5
+auto-pilot.mov 17.571667s 5a836a0075cb05c3
+auto-tx.mov 0.066667s eaed4890694589f1
+auto-ext-typed.png
+auto-ext.png
+auto-i-done.png
+auto-i-home.png
+auto-i-home2.png
+auto-i-list.png
+auto-i-sum.png
+auto-ov-0.png
+auto-ov-1.png
+auto-ov-2.png
+auto-p-done.png
+auto-p-home.png
+auto-p-typed.png
+auto-sheet.png
+auto-tx-0.png
+auto-tx-1.png
+auto-tx-2.png
+auto-tx-2b.png
+auto-tx-2c.png

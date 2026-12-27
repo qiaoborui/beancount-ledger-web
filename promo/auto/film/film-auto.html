@@ -1,0 +1,239 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>BeanPilot</title>
+<style>
+@font-face{font-family:Heading;src:url(fonts/heading-latin.woff2);font-weight:500}
+@font-face{font-family:"Heading CJK";src:url(fonts/NotoSerifSC.ttf);font-weight:200 900}
+:root{--canvas:#fafafa;--ink:#0b0b0c;--muted:#6b6b71}
+*{box-sizing:border-box;margin:0;padding:0}
+body{overflow:hidden;background:var(--canvas);color:var(--ink);font:500 40px/1.2 -apple-system,"SF Pro Text","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+body *{position:absolute}
+.in,.in *{position:static}
+.cap{left:0;right:0;text-align:center;font-family:Heading,"Heading CJK";font-weight:560;letter-spacing:-.02em;white-space:nowrap;z-index:80}
+.cap *{position:static}.cap s{display:inline-block;text-decoration:none}
+.phone{background:#0a0a0b;box-shadow:0 0 0 2px #c9c9ce}
+.scr{width:1320px;height:2868px;transform-origin:0 0;overflow:hidden;border-radius:191px;background:#fafafa}
+.scr img{left:0;top:0;width:1320px;height:2868px}
+.t{white-space:pre;line-height:1}
+.row{transform-origin:0 0;white-space:nowrap;line-height:1}
+.pc{left:0;top:0;transform-origin:0 0;overflow:hidden}.pc img{width:1320px;height:2868px}
+</style><body>
+<div id="A"></div><div id="B"></div><div id="F"></div><svg id="big" style="left:0;top:0"><g id="bg"></g></svg><div id="E"></div>
+<script>
+const V=location.search==='?v',W=V?1080:1920,H=V?1920:1080,CX=W/2,CY=H/2;
+document.body.style.width=W+'px';document.body.style.height=H+'px';
+const $=q=>document.querySelector(q),clamp=x=>Math.min(1,Math.max(0,x)),L=(a,b,p)=>a+(b-a)*p,LL=(a,b,p)=>a.map((v,i)=>L(v,b[i],p));
+function bez(x1,y1,x2,y2){const f=(a,b,t)=>3*a*t*(1-t)**2+3*b*t*t*(1-t)+t**3;return x=>{x=clamp(x);if(!x||x===1)return x;let a=0,b=1;for(let i=0;i<30;i++){const m=(a+b)/2;f(x1,x2,m)<x?a=m:b=m}return f(y1,y2,(a+b)/2)}}
+const out=bez(.2,.8,.2,1),io=bez(.6,0,.2,1),acc=bez(.5,0,.9,.6),k=(t,a,d)=>out((t-a)/d),m=(t,a,d)=>io((t-a)/d),fade=(t,a,d=.25)=>clamp((t-a)/d);
+const bump=(t,a,d)=>Math.sin(clamp((t-a)/d)*Math.PI);
+const el=(p,css='',html='',cls='')=>{const e=document.createElement('div');e.className=cls;e.style.cssText=css;e.innerHTML=html;p.append(e);return e};
+const vis=(e,o)=>{o=clamp(o);e.style.visibility=o>.001?'visible':'hidden';e.style.opacity=o};
+const rect=(e,[x,y,w,h,r])=>{e.style.left=x+'px';e.style.top=y+'px';e.style.width=w+'px';e.style.height=h+'px';e.style.borderRadius=r+'px'};
+const money=(v,d=2)=>Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const tf=(e,x,y,s=1,r=0)=>e.style.transform=`translate(${x}px,${y}px) rotate(${r}deg) scale(${s})`;
+const cap=(html,o={})=>{const e=el(o.p||$('#E'),`top:${o.y??(V?200:58)}px;font-size:${o.s??(V?104:88)}px;line-height:1.24;color:${o.c||'#0b0b0c'}`,V?html.replace('，|','<s style="width:0">，</s><br>').replace('|','<br>'):html.replace('|',''),'cap');vis(e,0);e.show=(t,a,b)=>{vis(e,fade(t,a,.3)*(1-fade(t,b-.22,.22)));e.style.transform=`translateY(${(1-k(t,a,.8))*30}px)`};return e};
+
+// ---- the two bills: date, merchant, note, amount, category, already in the ledger
+const ALI=[['12-26','药房','感冒药',42.5,'看病买药'],['12-25','打车','回家',34.6,'打车'],['12-25','上海地铁','通勤',10,'地铁公交',1],['12-24','火锅店','晚餐',186,'正餐外卖'],['12-23','超市','日用和食品',86.4,'买菜日用'],['12-23','咖啡店','拿铁',16.9,'咖啡饮品'],['12-22','日料小店','晚饭',67.1,'正餐外卖',1],['12-22','面包房','早餐',18.5,'正餐外卖'],['12-21','外卖','午饭',24.22,'正餐外卖',1],['12-21','音乐会员','音乐会员',15,'数字订阅',1],['12-20','电影院','看电影',68.35,'娱乐休闲',1],['12-20','羽毛球馆','场地 2 小时',80,'运动健身']];
+const WX=[['12-26','水果店','水果',28.9,'买菜日用'],['12-25','沙拉店','午饭',24.7,'正餐外卖'],['12-24','鲜花店','鲜花',59,'日用购物'],['12-24','便利店','午饭',24.65,'正餐外卖',1],['12-23','外卖','午饭',41.6,'正餐外卖'],['12-22','共享单车','骑行',3.5,'地铁公交'],['12-22','食堂','午饭',27.5,'正餐外卖'],['12-21','水果店','水果',39.8,'买菜日用'],['12-21','茶饮店','奶茶',19,'咖啡饮品'],['12-20','书店','买书',45,'书和课程']];
+const sum=a=>a.reduce((s,r)=>s+r[3],0);
+
+// ---- times, all on a 120 bpm grid
+const T={snap:3.5,flood:4,share:5,tap:6.5,app:6.75,type:7.25,send:8.5,out:9,scan:10,cat:12,fly:13.25,card:14.75,
+ imp:17.5,itap:18.75,iout:19.25,icat:20.5,ifly:22,sum:23.25,wtap:24.75,conf:25,ctap:26,ok:26.25,
+ pay:28.5,fill:29.25,big:32.5,black:34.5,end:35.0};
+const DUR=window.DUR=38;
+
+// ---- a phone: any screen inside, any block of it lifted out and put back
+class Phone{constructor(host,names){this.host=host;this.e=el(host,'','','phone');this.s=el(this.e,'','','scr');this.ov=el(this.s,'left:0;top:0;width:1320px;height:2868px;z-index:5');this.im={};for(const n of names){const i=new Image;i.src=n.includes('/')?n:`stills/${n}.png`;this.im[n]=i;this.s.append(i)}this.cov=[]}
+ put(cx,top,w,z=10){const b=Math.round(w*.021);this.g=[cx-w/2,top+b,w/1320];rect(this.e,[cx-w/2-b,top,w+2*b,w*2.1727+2*b,w*.145+b]);this.s.style.left=this.s.style.top=b+'px';this.s.style.transform=`scale(${w/1320})`;this.e.style.zIndex=z;vis(this.e,1)}
+ at(x,y){const[a,b,s]=this.g;return[a+x*s,b+y*s,s]}
+ // list of [time, screen, how]
+ show(t,list){let n=0;list.forEach((x,i)=>{if(t>=x[0])n=i});for(const i in this.im)this.im[i].style.visibility='hidden';const[a,s,how]=list[n],p=how?m(t,a,how==='f'?.25:.42):1;
+  const S=(nm,tr,z,o=1)=>{const e=this.im[nm];e.style.visibility='visible';e.style.transform=tr;e.style.zIndex=z;e.style.opacity=o;e.style.boxShadow=z===2&&p<1?'0 0 60px rgba(17,17,19,.25)':''};
+  if(p<1&&n)S(list[n-1][1],how==='s'?`translateX(${-330*p}px)`:'',1);S(s,p<1?how==='s'?`translateX(${1320*(1-p)}px)`:how==='u'?`translateY(${2868*(1-p)}px)`:'':'',2,how==='f'?p:1);this.ov.style.transform=this.im[s].style.transform;this.ov.style.opacity=how==='f'?p:1;return s}
+ cover(x,y,w,h,c='#fafafa'){const e=el(this.ov,`left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${c};z-index:5`);vis(e,0);this.cov.push(e);return e}
+ text(right,y,size,wt=500,c='#0b0b0c',o={}){const e=el(this.ov,`${right<0?`left:${-right}px`:`right:${1320-right}px`};top:${y}px;font-size:${size}px;font-weight:${wt};color:${c};letter-spacing:${o.ls||0}px;z-index:6`,'','t');vis(e,0);return e}
+ piece(n,[x,y,w,h],rad,bg){const sh=el(this.host,'','',''),e=el(this.host,`width:${w}px;height:${h}px;background:${bg||'transparent'}`,'','pc'),i=new Image;i.src=`stills/${n}.png`;i.style.cssText=`left:${-x}px;top:${-y}px`;e.append(i);return{e,sh,i,r:[x,y,w,h],rad,cov:null}}
+ lift(P,p,[cx,top,s1],z=40,o=1){const[x,y,w,h]=P.r,[a,b,s]=this.at(x,y),u=L(s,s1,p),X=L(a,cx-w*s1/2,p),Y=L(b,top,p);P.e.style.borderRadius=P.rad+'px';P.e.style.transform=`translate(${X}px,${Y}px) scale(${u})`;P.e.style.zIndex=z;vis(P.e,p>0?o:0);vis(P.sh,p>0?o:0);
+  rect(P.sh,[X,Y,w*u,h*u,P.rad*u]);P.sh.style.zIndex=z-1;P.sh.style.boxShadow=`0 0 0 ${1.5*p}px rgba(17,17,19,.07),0 ${30*p}px ${80*p}px rgba(17,17,19,${.18*p})`;return[X,Y,u]}}
+
+const A=$('#A'),B=$('#B'),F=$('#F');[A,B,F].forEach((e,i)=>e.style.cssText=`left:0;top:0;width:${W}px;height:${H}px;overflow:hidden;z-index:${i+1}`);
+const big=$('#big');big.setAttribute('width',W);big.setAttribute('height',H);
+
+const mask=el(B,`left:0;top:0;width:${W}px;height:${V?560:240}px;z-index:110;background:linear-gradient(#fafafa ${V?84:76}%,#fafafa00)`),MK0=V?500:206;
+// ---- 1: every row a chore, then two files
+const ALL=[];for(let i=0;i<12;i++){ALL.push([0,ALI[i]]);if(WX[i])ALL.push([1,WX[i]])}
+const first=ALL.findIndex(a=>a[1][1]==='咖啡店');ALL.unshift(...ALL.splice(first,1));
+const RW=V?500:560,RH=V?150:138,COLS=V?2:3;
+// slots: a full wall, handed out from the middle
+const NR=Math.ceil(22/COLS)+(V?0:0),slots=[];for(let r=0;r<NR;r++)for(let c=0;c<COLS;c++)slots.push([(c-(COLS-1)/2)*(RW+24)+(r%2?14:-14),(r-(NR-1)/2)*(RH+(V?16:-4)+8)]);
+slots.sort((a,b)=>Math.hypot(a[0]*.6,a[1])-Math.hypot(b[0]*.6,b[1]));
+const drops=[];{let t=.2,g=.5;for(let i=0;i<22;i++){drops.push(t);t+=g;g=i<1?.5:i<3?.25:i<7?.125:.0625}}window.DROPS=drops;
+const rows1=ALL.map(([b,r],i)=>{const e=el(A,`left:0;top:0;width:${RW}px;height:${RH}px;border-radius:26px;background:#232325;color:#f6f6f4;transform-origin:50% 50%`,`<b class="t" style="left:30px;top:${RH/2-42}px;font-size:42px;font-weight:600">${r[1]}</b><span class="t" style="left:30px;top:${RH/2+14}px;font-size:26px;color:#98989d">${r[0].replace('-','/')}　${r[2]}</span><i class="t" style="right:30px;top:${RH/2-26}px;font-size:52px;font-weight:600;font-style:normal">${money(r[3])}</i>`);e.b=b;return e});
+const FW=V?800:740,FH=V?210:190;
+const fileEl=(n,sub)=>el(F,`left:0;top:0;width:${FW}px;height:${FH}px;border-radius:40px;background:#fff;transform-origin:50% 50%;box-shadow:0 0 0 1.5px rgba(17,17,19,.08),0 24px 70px rgba(17,17,19,.16)`,`<svg style="left:44px;top:${FH/2-50}px" width="100" height="100" viewBox="0 0 100 100" fill="none" stroke="#0b0b0c" stroke-width="5"><rect x="12" y="18" width="76" height="64" rx="10"/><path d="M12 40h76M12 61h76M37 18v64"/></svg><b class="t" style="left:176px;top:${FH/2-52}px;font-size:46px;font-weight:600">${n}</b><span class="t" style="left:176px;top:${FH/2+16}px;font-size:32px;color:#6b6b71">${sub}</span>`);
+const files=[fileEl('支付宝交易明细.csv','12 笔　649.57 元'),fileEl('微信支付账单.xlsx','10 笔　313.65 元')];
+const FP=V?[[CX,CY-20],[CX,CY+240]]:[[CX-410,CY+90],[CX+410,CY+90]];
+const c1=cap('这些，|都要一笔一笔记？',{y:V?CY-170:CY-110,s:V?126:150,c:'#fff'}),c2=cap('账单|丢进来就行',{y:V?380:190,s:V?150:140});
+const flood=el(A,'left:0;top:0;border-radius:50%;background:#fafafa');
+function s1(t){vis(A,t<T.share+.1?1:0);if(t>=T.share+.1)return;A.style.background='#111113';
+ const pan=1-m(t,.7,1.8),zoom=L(V?1.75:2.3,1,m(t,.7,1.8))*(1+.03*k(t,2.6,1)),dim=fade(t,2.2,.3)*(1-fade(t,T.snap-.2,.2));
+ rows1.forEach((e,i)=>{const d=t-drops[i],p=k(t,drops[i]-.12,.32),[sx,sy]=slots[i],g=clamp((t-T.snap-i*.008)/.36),q=acc(g),f=FP[e.b];
+  if(d<-.12){vis(e,0);return}const sc=zoom*(1+.35*(1-p)),x=CX+(sx-slots[0][0]*pan)*zoom,y=CY+(sy-slots[0][1]*pan)*zoom-(1-p)*140;
+  tf(e,L(x,f[0],q)-RW/2,L(y,f[1],q)-RH/2,L(sc,.25,q),(1-p)*(i%2?5:-5)+q*(i%2?20:-20));vis(e,fade(p,0,.4)*(1-.86*dim)*(g>=1?0:1));e.style.zIndex=i});
+ const r=m(t,T.flood-.12,.62)*Math.hypot(W,H)*1.2;rect(flood,[CX-r/2,FP[0][1]-r/2,r,r,r]);flood.style.zIndex=60}
+function files1(t){vis(F,t>=T.snap&&t<T.iout+.6?1:0);
+ // the Alipay file: born on the snap, then into the share sheet
+ {const p=k(t,T.snap+.3,.4),q=m(t,T.share-.1,.7),[ex,ey]=extAt();const s=L(.6+.4*p+.06*bump(t,T.snap+.36,.3),V?.5:.42,q);tf(files[0],L(FP[0][0],ex,q)-FW/2,L(FP[0][1],ey,q)-FH/2-bump(q,0,1)*60,s,L(-3*(1-p),0,q));vis(files[0],t<T.share+.75?fade(t,T.snap+.28,.08)*(1-fade(t,T.share+.45,.18)):0)}
+ // the WeChat file: slides off, comes back for scene 3
+ {const p=k(t,T.snap+.34,.4),q=m(t,T.share-.15,.55),r=m(t,T.imp+.1,.85);let x=FP[1][0],y=FP[1][1],s=.6+.4*p+.06*bump(t,T.snap+.4,.3),o=fade(t,T.snap+.32,.08);x+=q*W*.9;
+  if(t>T.imp-.1){const[a,b,u]=P2.g?P2.at(660,480):[CX,CY,.5];x=L(W+500,a,r);y=L(CY,b,r)-bump(r,0,1)*70;s=L(1.05,1200*u/FW,r);o=1-fade(t,T.imp+.85,.15)}
+  tf(files[1],x-FW/2,y-FH/2,s,0);vis(files[1],t>T.share+.6&&t<T.imp?0:o)}}
+
+// ---- 2: sent to Pilot
+const stB=el(B,`left:0;top:0;width:${W}px;height:${H}px`);
+const N2=242,P1=new Phone(stB,['a-ext','a-home','a-typed','frames/pilot2/0001.png','a-done']),live=P1.im['frames/pilot2/0001.png'];
+const extAt=()=>P1.g?P1.at(660,980):[CX,CY];
+const cS=cap('发给 Pilot，|缺的它补上');
+const btn=P1.piece('a-ext',[96,1548,1128,151],75);
+const inp=P1.piece('a-typed',[34,1352,1252,452],70,'#fafafa'),hold=el(inp.e,'left:40px;top:205px;width:500px;height:80px;background:#fafafa;z-index:2');
+const LR=V?66:62,LW=V?940:800,LX=V?70:110,LY=V?476:232;
+const sheetOf=(rows,host,name)=>{const bg=el(host,`background:#fff;box-shadow:0 0 0 1.5px rgba(17,17,19,.07),0 24px 70px rgba(17,17,19,.12);z-index:30`),head=el(host,'z-index:46;font-size:30px;color:#6b6b71;font-weight:500',name,'t');
+ const R=rows.map((r,i)=>{const e=el(host,`left:0;top:0;width:${LW-72}px;height:${LR}px;z-index:${44+i}`,`<span class="t" style="left:0;top:${LR/2-13}px;font-size:26px;color:#8a8a90">${r[0].replace('-','/')}</span><b class="t" style="left:98px;top:${LR/2-19}px;font-size:36px;font-weight:600">${r[1]}</b><span class="t tag" style="left:${V?356:290}px;top:${LR/2-23}px;height:46px;line-height:46px;padding:0 18px;border-radius:23px;font-size:27px;font-weight:500;background:#ececee;color:#2a2a2d"></span><i class="t" style="right:0;top:${LR/2-19}px;font-size:36px;font-weight:600;font-style:normal">${money(r[3])}</i>`,'row');e.tag=e.querySelector('.tag');return e});return{bg,head,R}};
+const S2=sheetOf(ALI,stB,'支付宝账单　12 笔　649.57 元');
+const known=ALI.map((r,i)=>r[5]?i:-1).filter(i=>i>=0),miss=ALI.map((r,i)=>r[5]?-1:i).filter(i=>i>=0);
+// where the app itself shows each added row (羽毛球馆 has already scrolled under the header)
+const LAND={药房:1567,打车:1331,火锅店:1092,超市:858,咖啡店:691,面包房:457,羽毛球馆:300};
+const cov2={};for(const i of miss){const y=LAND[ALI[i][1]];if(y>400)cov2[i]=P1.cover(56,y-48,1212,160)}
+const doneC=P1.piece('a-done',[62,1738,1197,500],62,'#f0f0f1'),covCard=P1.cover(40,1720,1240,540);
+const cnt=el(stB,'z-index:60;font-size:34px;color:#6b6b71;font-weight:500','','t');
+const scr2=[[0,'a-ext'],[T.app,'a-home','s'],[T.type,'a-typed'],[T.send+.05,'frames/pilot2/0001.png'],[T.cat+.9,'a-done','f']];
+let lastSrc='';
+async function s2(t){const on=t>=T.share-.2&&t<T.imp+.5;vis(stB,on?1:0);if(!on)return;
+ const rise=k(t,T.share-.1,.8),a=m(t,T.app+.05,.7),o=m(t,T.out-.1,.8),c=m(t,T.card,.7),gone=m(t,T.imp-.35,.6);
+ const rem2=t<T.fly?L(12,7,m(t,T.scan+1.6,.45)):miss.reduce((a,_,mi)=>a+1-m(t,T.fly+(6-mi)*.125+.1,.3),0);
+ let g=V?[CX,500,820]:[CX,30,640];g=LL(g,V?[CX,500,860]:[CX,-60,760],a);g=LL(g,V?[CX,Math.max(500,LY+L(100*rem2/7,100+rem2*LR+24,Math.min(1,rem2))+L(20,96,1-m(t,T.fly-.2,.4))),820]:[1430,206,620],o);g=LL(g,V?[CX,-140,900]:[CX,-420,760],c);
+ g[1]+=(1-rise)*(H-300)-gone*H*1.25;P1.put(...g,V?20:20);
+ const s=P1.show(t,scr2);if(t>T.send-.2&&t<T.cat+1.3){const tt=t-T.send,f=Math.min(208,Math.max(1,Math.round(clamp(tt/3.6)*208)+8)),src=`frames/pilot2/${String(f).padStart(4,'0')}.png`;if(src!==lastSrc){lastSrc=src;live.src=src;await live.decode()}}
+ // tap 发给 Pilot
+ const b=k(t,T.share+.75,.55)*(1-m(t,T.tap+.12,.3)),pr=1-.06*bump(t,T.tap-.16,.3);P1.lift(btn,b,V?[CX,1040+60*(1-pr),.86*pr]:[CX,745+50*(1-pr),.8*pr],41);
+ // the request, in the app's own box
+ const q=k(t,T.type-.1,.5)*(1-m(t,T.send-.05,.35));P1.lift(inp,t>=T.type?Math.max(q,1e-4):0,V?[CX,1000,.8]:[CX,400,1.12],42,1-fade(t,T.send+.2,.1));hold.style.left=40+(393-40+30)*fade(t,T.type+.2,.95)*1.0+'px';hold.style.width='500px';
+ vis(cmpCv,t>=T.type&&q>0?1:0);
+ // the bill unrolls
+ const oo=k(t,T.out,.7),n=12,known0=m(t,T.scan+1.6,.45);
+ const hh=100+rem2*LR+24,left=clamp(rem2*2);
+ const from=P1.at(700,420),R=LL([from[0]-60,from[1]-40,120,80,20],[LX,LY,LW,hh,40],oo);rect(S2.bg,R);vis(S2.bg,t>=T.out&&t<T.card?fade(t,T.out,.12)*left:0);
+ tf(S2.head,LX+36,LY+38);vis(S2.head,t<T.card?fade(t,T.out+.35)*left:0);
+ // rows
+ let slot=0;const ord=[...miss];
+ S2.R.forEach((e,i)=>{const kn=ALI[i][5],mi=miss.indexOf(i),y0=LY+96+i*LR,y1=LY+96+mi*LR,p=k(t,T.out+.2+i*.03,.5),hit=t-(T.scan+i*.125);
+  const cg=T.cat+mi*.125,tag=e.tag;let x=LX+36,y=kn?y0:L(y0,y1,known0),sc=1,op=p;y+=(1-p)*30;
+  if(kn){op*=1-fade(known0,.0,.6);tag.textContent='已有';tag.style.background='none';tag.style.color='#0f7f4a';tag.innerHTML='✓ 账本里已有';vis(tag,fade(hit,0,.12));e.style.color=hit>0?'#a5a5aa':''}
+  else{const cg1=t>=cg;tag.textContent=cg1?ALI[i][4]:'缺';tag.style.background=cg1?'#ececee':'#0b0b0c';tag.style.color=cg1?'#2a2a2d':'#fff';vis(tag,fade(hit,0,.1));tag.style.transform=`scale(${1+.16*bump(t,cg,.22)+.16*bump(hit,0,.2)})`;tag.style.transformOrigin='0 50%';
+   // lands on the same row in the app, last bill row first
+   const ft=T.fly+(6-mi)*.125,pf=m(t,ft,.5),[lx,ly,lu]=P1.at(180,LAND[ALI[i][1]]-22);const s1=42*lu/36;
+   x=L(x,lx-98*s1,pf);e.style.width=L(LW-72,(P1.at(1257,0)[0]-lx+98*s1)/s1,pf)+'px';y=L(y,ly-(LR/2-19)*s1,pf)-bump(pf,0,1)*46;sc=L(1,s1,pf);op=p*(1-fade(t,ft+.4,.12));if(cov2[i])vis(cov2[i],t>=T.cat+.8&&t<ft+.6?1-fade(t,ft+.38,.14):0);if(t>ft)e.firstChild.style.opacity=1-fade(pf,0,.4);else e.firstChild.style.opacity=1;tag.style.opacity=t>ft?1-fade(pf,.1,.5):tag.style.opacity}
+  {const pf=kn?0:m(t,T.fly+(6-mi)*.125,.5);e.style.background=pf>0&&pf<1?`rgba(255,255,255,${.96*Math.min(1,bump(pf,0,1)*2)})`:'';e.style.borderRadius='16px';e.style.boxShadow=pf>0&&pf<1?`0 0 0 10px rgba(255,255,255,${.96*Math.min(1,bump(pf,0,1)*2)}),0 12px 40px 8px rgba(17,17,19,${.16*bump(pf,0,1)})`:'';e.style.zIndex=pf>0?70+i:44+i;}tf(e,x,y,sc);vis(e,t<T.card+.2?op:0)});
+ // scanning count
+ const seen=known.filter(i=>t>=T.scan+i*.125).length,ms=miss.filter(i=>t>=T.scan+i*.125).length,tot=miss.filter(i=>t>=T.scan+i*.125).reduce((s,i)=>s+ALI[i][3],0);
+ cnt.innerHTML=`已有 <b class="in" style="color:#0b0b0c">${seen}</b> 笔　缺 <b class="in" style="color:#0b0b0c">${ms}</b> 笔，<b class="in" style="color:#0b0b0c">${money(tot)}</b> 元`;cnt.style.fontSize=(V?36:32)+'px';tf(cnt,LX+36,LY+hh+28);vis(cnt,fade(t,T.scan-.1,.2)*(1-fade(t,T.fly-.15,.2)));
+ vis(covCard,t>=T.cat+.8&&t<T.card+.02?1:0);
+ P1.lift(doneC,t>=T.card-.35&&t<T.imp+.4?k(t,T.card-.35,.7)*1:0,V?[CX,900-gone*H*1.25,.86]:[CX,430-gone*H*1.25,1.08],43,fade(t,T.card-.35,.15));}
+
+// ---- 3: imported by hand, sorted by itself
+const stC=el(B,`left:0;top:0;width:${W}px;height:${H}px`);
+const P2=new Phone(stC,['a-imp','a-sum','a-conf','a-ok']);
+const cI=cap('或者直接导入，|分类账户都配好');
+const LX3=V?70:W-110-LW,S3=sheetOf(WX,stC,'微信支付账单　10 笔　313.65 元');
+const impRow=P2.piece('a-imp',[60,366,1200,227],70,'#f0f0f1'),covImp=P2.cover(56,362,1208,236);
+const CATS=['正餐外卖','买菜日用','日用购物','书和课程','咖啡饮品','地铁公交'],CY3=[784,928,1072,1216,1360,1504];
+const catT=CATS.map((c,i)=>({cv:P2.cover(640,CY3[i]-40,585,80,'#f0f0f1'),n:P2.cover(150,CY3[i]-44,480,88,'#f0f0f1'),q:P2.cover(335,CY3[i]-44,200,88,'#f0f0f1'),tx:P2.text(1212,CY3[i]-22,42,500)}));
+const totCv=P2.cover(50,470,700,130),totTx=P2.text(-60,482,84,500,'#0b0b0c'),dupCv=P2.cover(50,1900,700,70),segCv=P2.cover(60,620,1204,50);
+const wbtn=P2.piece('a-sum',[319,2575,906,145],72,'#0b0b0c'),okC=P2.piece('a-ok',[30,440,1260,730],60,'#fafafa'),cbtn=P2.piece('a-conf',[958,272,306,138],69,'#fff');
+const scr3=[[0,'a-imp'],[T.itap+.1,'a-sum','u'],[T.conf,'a-conf','u'],[T.ok,'a-ok','s']];
+function s3(t){const on=t>=T.imp-.3&&t<T.pay+.5;vis(stC,on?1:0);if(!on)return;
+ const rise=k(t,T.imp-.15,.8),o=m(t,T.iout-.1,.8),c=m(t,T.sum,.7),ftOf=(dup,ord)=>T.ifly+(dup?0:(9-ord)*.125),rem3=[0,1,2,3,4,5,6,7,8,9].reduce((a,q)=>a+1-m(t,T.ifly+q*.125+.1,.3),0),gone=m(t,T.pay-.35,.6);
+ let g=V?[CX,500,860]:[CX,206,700];g=LL(g,V?[CX,Math.max(500,LY+100*Math.min(1,rem3)+rem3*LR+44),820]:[470,206,620],o);g=LL(g,V?[CX,500,940]:[CX,206,880],c);
+ g[1]+=(1-rise)*(H-300)-gone*H*1.25;P2.put(...g,20);P2.show(t,scr3);
+ vis(covImp,t<T.imp+.9?1:0);const pr=1-.05*bump(t,T.itap-.16,.3);P2.lift(impRow,t<T.itap+.5?bump(t,T.imp+.95,1.1)*.9:0,V?[CX,640,.86*pr]:[CX,385,.68*pr],41);
+ // bill rows out of the file
+ const oo=k(t,T.iout,.7),dupI=WX.findIndex(r=>r[5]),set=m(t,T.icat+1.25,.4),left=clamp(rem3*2),hh=100+rem3*LR+24;
+ const from=P2.at(660,480),R=LL([from[0]-60,from[1]-40,120,80,20],[LX3,LY,LW,hh,40],oo);rect(S3.bg,R);vis(S3.bg,t>=T.iout&&t<T.sum?fade(t,T.iout,.12)*left:0);tf(S3.head,LX3+36,LY+38);vis(S3.head,t<T.sum?fade(t,T.iout+.35)*left:0);
+ let ci=0;const landed=CATS.map(()=>[0,0]);let ord=-1;
+ S3.R.forEach((e,i)=>{const r=WX[i],dup=r[5];if(!dup)ord++;const p=k(t,T.iout+.2+i*.03,.5),cg=T.icat+(dup?1.125:ord*.125),tag=e.tag;
+  // everything below the odd one out closes up, and it waits underneath
+  let y0=LY+96+i*LR,y1=LY+96+(dup?9:ord)*LR;let x=LX3+36,y=L(y0,y1,set)+(1-p)*30,sc=1,op=p;const ft=ftOf(dup,ord),pf=m(t,ft,.5);
+  tag.textContent=dup?'重复':r[4];tag.style.background=dup?'#0b0b0c':'#ececee';tag.style.color=dup?'#fff':'#2a2a2d';let to=fade(t,cg,.1);tag.style.transformOrigin='0 50%';tag.style.transform=`scale(${1+.18*bump(t,cg,.24)})`;
+  e.style.color=dup&&set>0?'#a5a5aa':'';
+  if(dup){const[lx,ly,lu]=P2.at(60,1935);x=L(x,lx,pf);y=L(y,ly-20,pf);sc=L(1,.5,pf)}else{const c=CATS.indexOf(r[4]),[lx,ly,lu]=P2.at(150,CY3[c]-20),s1=42*lu/36;x=L(x,lx-98*s1,pf);e.style.width=L(LW-72,(P2.at(1212,0)[0]-lx+98*s1)/s1,pf)+'px';y=L(y,ly-(LR/2-19)*s1,pf)-bump(pf,0,1)*50;sc=L(1,s1,pf);if(t>=ft+.42){landed[c][0]+=r[3];landed[c][1]++}}
+  op*=1-fade(t,ft+.36,.14);e.firstChild.style.opacity=1-fade(pf,0,.4);vis(tag,to*(1-fade(pf,.1,.5)));e.style.background=pf>0&&pf<1?`rgba(255,255,255,${.96*Math.min(1,bump(pf,0,1)*2)})`:'';e.style.borderRadius='16px';e.style.boxShadow=pf>0&&pf<1?`0 0 0 10px rgba(255,255,255,${.96*Math.min(1,bump(pf,0,1)*2)}),0 12px 40px 8px rgba(17,17,19,${.16*bump(pf,0,1)})`:'';e.style.zIndex=pf>0?70+i:44+i;if(dup&&set>0&&set<1){const b=Math.min(1,bump(set,0,1)*2);e.style.background=`rgba(255,255,255,${b})`;e.style.boxShadow=`0 12px 36px rgba(17,17,19,${.16*b})`;e.style.zIndex=69}tf(e,x,y,sc);vis(e,t<T.sum+.4?op:0)});
+ const busy=t>=T.itap&&t<T.sum+.05,NC={正餐外卖:3,买菜日用:2,日用购物:1,书和课程:1,咖啡饮品:1,地铁公交:1};
+ catT.forEach((c,i)=>{const[v,n]=landed[i],full=n===NC[CATS[i]];vis(c.cv,busy&&!full?1:0);vis(c.n,busy&&!full&&n===0?1:0);c.tx.textContent=money(v);vis(c.tx,busy&&!full&&n?1:0);vis(c.q,busy&&!full?1:0)});
+ const tv=landed.reduce((s,x)=>s+x[0],0),all=tv>288.9;vis(totCv,busy&&!all?1:0);totTx.innerHTML=`<span class="in" style="font-size:48px">¥</span>${money(tv)}`;vis(totTx,busy&&!all?1:0);vis(dupCv,busy&&t<T.ifly+.4?1:0);
+ segCv.style.left=60+1200*k(t,T.ifly+.45,1.3)+'px';segCv.style.width='1204px';vis(segCv,busy?1:0);
+ // the summary, lifted; then 写入
+ 
+ const pw=1-.06*bump(t,T.wtap-.16,.3),w=k(t,T.sum+.3,.5)*(1-m(t,T.wtap+.1,.25));P2.lift(wbtn,w,V?[CX,1650,.86*pw]:[CX,1000-(1-w)*0-70,.7*pw],45);
+ const pc=1-.08*bump(t,T.ctap-.16,.3),cp=k(t,T.conf+.4,.35)*(1-m(t,T.ctap+.08,.2));const[ax,ay]=P2.at(1111,341);P2.lift(cbtn,cp,[ax,ay-60*pc,(P2.g[2]*1.7)*pc],45);
+ const ok=k(t,T.ok+.4,.6)*(1-m(t,T.pay-.4,.3));vis(okCv,t>T.ok+.42&&ok>0?1:0);P2.lift(okC,ok,V?[CX,690,.8]:[CX,330,.95],44);}
+
+// ---- 4: the ledger, filled in
+const stD=el(B,`left:0;top:0;width:${W}px;height:${H}px`),P3=new Phone(stD,['a-tx2']),P4=new Phone(stD,['a-ov2']);
+const DAYS=[['12/27 周日',[['仓储超市','买菜',-135.5,'买菜日用'],['餐厅','和小周吃饭，我先付',-248.81,'请客聚餐'],['小周','朋友 AA 待收 → 微信零钱',248.81,'转账',0,1]]],
+['12/26 周六',[['水果店','水果',-28.9,'买菜日用',1],['打车','打车',-52.72,'打车'],['药房','感冒药',-42.5,'看病买药',1]]],
+['12/25 周五',[['沙拉店','午饭',-24.7,'正餐外卖',1],['视频网站','季度会员',-68,'数字订阅'],['上海地铁','通勤',-10,'地铁公交'],['书店','买书',-53.99,'书和课程'],['打车','回家',-34.6,'打车',1]]],
+['12/24 周四',[['鲜花店','鲜花',-59,'日用购物',1],['便利店','午饭',-24.65,'正餐外卖'],['火锅店','晚餐',-186,'正餐外卖',1]]],
+['12/23 周三',[['外卖','午饭',-41.6,'正餐外卖',1],['咖啡店','拿铁',-16.9,'咖啡饮品',1],['超市','日用和食品',-86.4,'买菜日用',1]]],
+['12/22 周二',[['食堂','午饭',-27.5,'正餐外卖',1],['共享单车','骑行',-3.5,'地铁公交',1],['支付宝','招行储蓄卡 → 指数基金定投',1500,'转账',0,1],['日料小店','晚饭',-67.1,'正餐外卖'],['面包房','早餐',-18.5,'正餐外卖',1]]],
+['12/21 周一',[['茶饮店','奶茶',-19,'咖啡饮品',1],['水果店','水果',-39.8,'买菜日用',1],['音乐会员','音乐会员',-15,'数字订阅'],['外卖','午饭',-24.22,'正餐外卖']]],
+['12/20 周日',[['书店','买书',-45,'书和课程',1],['打车','打车',-30.05,'打车'],['电影院','看电影',-68.35,'娱乐休闲'],['羽毛球馆','场地 2 小时',-80,'运动健身',1]]]];
+const RHH=172,HHH=144,FOOD=['正餐外卖','买菜日用','咖啡饮品'];
+const win=el(P3.s,'left:0;top:654px;width:1320px;height:1930px;overflow:hidden;background:#fafafa;z-index:5'),lst=el(win,'left:0;top:0;width:1320px');
+const items=[];let nNew=0;for(const[d,rs]of DAYS){const h=el(lst,'left:0;width:1320px',`<span class="t" style="left:62px;top:75px;font-size:32px;font-weight:400;color:#4c4c51;letter-spacing:.6px">${d}</span><span class="t v" style="right:62px;top:75px;font-size:32px;font-weight:400;color:#4c4c51;letter-spacing:.6px"></span>`),line=el(h,'left:60px;width:1200px;top:143px;height:1.5px;background:#e8e8ea');h.style.height=HHH+'px';const H0={h:1,e:h,v:h.querySelector('.v'),rs:[]};items.push(H0);
+ rs.forEach((r,i)=>{const e=el(lst,'left:0;width:1320px;overflow:hidden',`<b class="t" style="left:60px;top:42px;font-size:41px;font-weight:500">${r[0]}</b><span class="t" style="left:60px;top:100px;font-size:32px;font-weight:400;color:#6b6b71">${r[1]}</span><b class="t" style="right:62px;top:41px;font-size:42px;font-weight:500;letter-spacing:.4px">${r[2]<0?'−':''}${money(r[2])}</b><span class="t" style="right:62px;top:100px;font-size:32px;font-weight:400;color:#6b6b71">${r[3]}</span><div style="left:60px;width:1200px;bottom:0;height:${i===rs.length-1?1.5:3}px;background:${i===rs.length-1?'#e8e8ea':'#d9d9db'}"></div>`);const it={e,r,n:r[4]?nNew++:-1};items.push(it);H0.rs.push(it)})}
+el(win,'left:0;right:0;bottom:0;height:120px;background:linear-gradient(#fafafa00,#fafafa)');
+const tabCv=P3.cover(50,556,440,60),tabL=P3.cover(60,642,200,6),tab1=P3.text(-60,561,42,600),tab2=P3.text(-310,561,42,400,'#6b6b71');
+const NEWT=n=>T.fill+n*.125;      // 16 rows, two seconds
+const ovCv=[P4.cover(50,440,700,90),P4.cover(50,545,700,40),P4.cover(56,626,1212,26),P4.cover(800,885,470,70),P4.cover(800,1096,470,56),P4.cover(1000,1180,270,80),P4.cover(56,1272,1212,52),P4.cover(50,1345,700,50),P4.cover(800,1560,470,70)];
+const ot={net:P4.text(-60,440,86,500,'#0f7f4a'),keep:P4.text(-60,547,33,400,'#6b6b71'),out:P4.text(1260,893,42,500),used:P4.text(1260,1104,33,400,'#6b6b71',{ls:.5}),left:P4.text(1260,1187,54,600),day:P4.text(-60,1352,33,400,'#6b6b71'),tr:P4.text(1258,1575,42,400,'#4c4c51')};
+const bar=(y,c,h=18)=>{const e=el(P4.ov,`left:60px;top:${y}px;height:${h}px;border-radius:9px;background:${c};z-index:6`);return e};
+const nb1=bar(631,'#0b0b0c'),nb2=bar(631,'#d4d4d8'),bb2=bar(1289,'#d4d4d8'),bb1=bar(1289,'#0b0b0c'),bt=el(P4.ov,'left:1165px;top:1277px;width:6px;height:42px;border-radius:3px;background:#0b0b0c;z-index:7');
+const cmpCv=P1.cover(28,1340,1264,470),okCv=P2.cover(0,440,1320,735),cntCv=P4.cover(675,1925,300,64),cntT=P4.text(-685,1934,48,600),avCv=P4.cover(55,1925,400,64),avT=P4.text(-60,1934,48,600);
+const cE=cap('账，|自己记好了');let BAR=[0,0,0,0];
+function s4(t){const on=t>=T.pay-.35&&t<T.end+.2;vis(stD,on?1:0);if(!on)return;
+ const r1=k(t,T.pay-.2,.85),r2=k(t,T.pay-.08,.9),z=m(t,T.big-.1,.9);
+ if(V){const s=m(t,T.big-.55,.8);P3.put(CX-s*W*1.1,500+(1-r1)*(H-300),860,20);P4.put(CX+(1-s)*W*1.1,500,L(860,900,k(t,T.big+.2,2)),21);}
+ else{P3.put(L(570,500,z),L(212,250,z)+(1-r1)*(H-200),L(690,620,z),20);P4.put(L(1350,1310,z),L(212,206,z)+(1-r2)*(H-200),L(690,800,z),21)}
+ for(const p of[P3,P4])for(const n in p.im){p.im[n].style.visibility='visible'}
+ // the list opens a gap for every new row
+ let y=0,nn=0,spent=11804.99,food=0,cat={};const open=[];
+ for(const it of items){if(it.h){it.e.style.top=y+'px';y+=HHH;const v=it.rs.reduce((s,x)=>s+(x.r[2]<0?-x.r[2]:0)*(x.n<0?1:k(t,NEWT(x.n),.35)),0);it.v.textContent='支出 '+money(v);continue}
+  const p=it.n<0?1:k(t,NEWT(it.n),.35),h=RHH*p;it.e.style.top=y+'px';it.e.style.height=h+'px';it.e.style.opacity=it.n<0?1:fade(p,.2,.6);it.e.style.background=it.n<0?'':`rgba(15,127,74,${.13*fade(p,.1,.3)*(1-fade(t,NEWT(it.n)+.5,.7))})`;y+=h;if(it.n>=0){nn+=p>.5?1:0;spent+=-it.r[2]*p;if(FOOD.includes(it.r[3]))food+=-it.r[2]*p}}
+ const sc=m(t,T.fill+.35,2.5);lst.style.top=-sc*Math.min(y-1930+60,3560)+'px';
+ for(const e of[tabCv,tabL,tab1,tab2])vis(e,1);tab1.textContent='全部 '+(87+nn);tab2.textContent='支出 '+(77+nn);tabL.style.background='#0b0b0c';tabL.style.width=tab1.offsetWidth+'px';
+ // the overview keeps count
+ ovCv.forEach(e=>vis(e,1));for(const x in ot)vis(ot[x],1);for(const e of[cntCv,cntT,avCv,avT])vis(e,1);
+ const net=24400-spent,used=food/FOODN*(2052-1562)+1562;ot.net.innerHTML=`<span class="in" style="font-size:52px">¥</span>${money(net)}`;ot.keep.textContent=`留存率 ${(net/244).toFixed(1)}%`;ot.out.textContent=money(spent);ot.used.textContent=`已用 ${money(used,0)} / 2,400`;ot.left.textContent=money(2400-Math.round(used),0);ot.day.textContent=`每月，还有 5 天，每天可花 ${Math.round((2400-used)/5)}`;ot.tr.textContent=t<NEWT(2)?'已用 83%，剩 99':t<NEWT(9)?'已用 89%，剩 65':'已用 90%，剩 61';
+ cntT.textContent=`${87+nn} 笔`;avT.textContent=money(spent/27);
+ const w1=1200*net/24400-4;nb1.style.width=w1+'px';nb2.style.left=60+w1+9+'px';nb2.style.width=1200-w1-9+'px';bb2.style.width='1200px';const w2=1200*used/2400;bb1.style.width=w2+'px';
+ const[a,b,s]=P4.at(60,1289);BAR=[a,b,w2*s,18*s]}
+const FOODN=DAYS.flatMap(d=>d[1]).filter(r=>r[4]&&FOOD.includes(r[3])).reduce((s,r)=>s-r[2],0);
+
+// ---- 5: the bar fills the frame, and closes into the bean
+const BN='M8 42C8 33 18 28 32 28C46 28 56 33 56 42C56 49.5 50.5 54.5 44 54.5C38 54.5 37 51.5 32 51.5C27 51.5 26 54.5 20 54.5C13.5 54.5 8 49.5 8 42Z',BT='rotate(-38 32 32) translate(-1 -8) scale(1.03 1.08)';
+$('#bg').innerHTML=`<path d="${BN}" transform="${BT}" fill="#111113"/>`;
+const E=$('#E');E.style.cssText=`left:0;top:0;width:${W}px;height:${H}px;z-index:97`;
+const blk=el(E,'background:#111113;z-index:90'),white=el(B,`left:0;top:0;width:${W}px;height:${H}px;background:#fafafa;z-index:95`);
+const lk=el(E,`left:0;width:${W}px;top:${V?760:350}px;font:500 ${V?170:172}px/1.2 Heading;letter-spacing:-.015em;z-index:96`,`<div class="in" style="display:flex;justify-content:center;align-items:center;gap:.39em"><span id="mk" style="width:1.087em;height:1.087em;margin-top:-.217em"></span><span id="wm">BeanPilot</span></div>`);
+const soon=el(E,`left:0;width:${W}px;top:${V?1060:640}px;text-align:center;font-size:52px;color:#6b6b71;z-index:96`,'即将上架 App Store'),note=el(E,`left:0;width:${W}px;top:${V?1470:976}px;text-align:center;font-size:${V?28:26}px;font-weight:400;color:#6b6b71;z-index:96`,'画面为示例数据');
+big.style.zIndex=96;let MK;
+const shut=bez(.35,0,.15,1);
+function s5(t){const g=m(t,T.black,.5),on=t>=T.black&&t<T.end;vis(blk,on?1:0);if(on){const[x,y,w,h]=BAR;rect(blk,[...LL([x,y,w,h],[-20,-20,W+40,H+40],g),h/2*(1-g)])}
+ const u=t-T.end;vis(white,u>=0?1:0);big.style.visibility=u>=0?'visible':'hidden';vis(lk,u>=0?1:0);vis(soon,fade(u,.9,.45));vis(note,fade(u,1.1,.45));if(u<0)return;
+ const p=shut(u/1),s1=MK[2]/45.7,s=Math.exp(L(Math.log(V?150:95),Math.log(s1),p)),ax=30,ay=34,x=L(CX,MK[0]+(ax-12.7)*s1,p),y=L(CY,MK[1]+(ay-13.8)*s1,p);$('#bg').setAttribute('transform',`translate(${x} ${y}) scale(${s}) translate(${-ax} ${-ay})`);
+ $('#wm').style.cssText=`display:inline-block;opacity:${fade(u,.7,.4)};transform:translateX(${(1-k(u,.7,.9))*-40}px)`;soon.style.transform=`translateY(${(1-k(u,.9,.9))*30}px)`}
+
+window.render=async t=>{t=Math.round(t*60)/60;c1.show(t,2.2,T.snap+.02);c2.show(t,T.flood,T.share+.1);cS.show(t,T.send+.5,T.imp-.15);cI.show(t,T.imp+.15,T.pay-.15);cE.show(t,T.pay+.1,T.black+.2);s1(t);await s2(t);s3(t);s4(t);files1(t);{const tops=[P1,P2,P3,P4].filter(p=>p.g&&p.e.offsetParent!==null&&p.host.style.visibility!=='hidden').map(p=>p.e.offsetTop);vis(mask,t>T.send+.3&&t<T.end?clamp((MK0-6-Math.min(9999,...tops))/14):0)}s5(t);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))};
+window.T=T;
+Promise.all([document.fonts.load('500 90px Heading','BeanPilot'),document.fonts.load('560 90px "Heading CJK"','账').then(f=>window.full=f.length>0)]).then(()=>document.fonts.ready).then(()=>Promise.all([...document.images].map(i=>i.decode()))).then(()=>{const b=$('#mk').getBoundingClientRect();MK=[b.left,b.top,b.width];window.ready=true});
+</script>
