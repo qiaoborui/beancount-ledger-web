@@ -8,6 +8,10 @@ web/out/
 web/dist/
 web/tsconfig.tsbuildinfo
 
+# Website build
+site/dist/
+site/.wrangler/
+
 # Native iOS build
 dist/
 dist-build/
