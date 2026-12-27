@@ -80,6 +80,11 @@ export default {
       ['Face ID', 'Locks the ledger, and amounts can be hidden at a tap.'],
     ],
   },
+  dark: {
+    title: 'Easy on the eyes at night',
+    lead: 'Dark mode follows the system, with charts and figures recolored for it.',
+    shots: [['en-overview', 'Overview'], ['en-pilot-answer', 'Pilot’s answer'], ['en-accounts', 'Accounts']],
+  },
   privacy: {
     title: 'The ledger stays yours',
     lead: 'It’s plain text. Export it any time and open it with any tool that reads Beancount. To use it on several devices, sync through your own iCloud or Git repository.',
