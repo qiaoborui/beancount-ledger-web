@@ -1,6 +1,6 @@
 const up = (path) => '../'.repeat(path.split('/').length - 1) || './';
 
-function layout(t, { config, mark }, { title, description, path, main, className, script = '' }) {
+function layout(t, { config, mark }, { title, description, path, main, className, script = '', intro = '' }) {
   const root = up(path);
   const home = path === t.path ? '' : `${root}${t.path}`;
   const sub = path.slice(t.path.length);
@@ -26,7 +26,7 @@ function layout(t, { config, mark }, { title, description, path, main, className
 <link rel="preload" href="${root}assets/heading-${t.lang === 'en' ? 'latin' : 'zh'}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${root}assets/style.css">
 </head>
-<body class="${className}">
+<body class="${className}">${intro}
 <a class="skip" href="#main">${t.skip}</a>
 <header class="band top">
   <a class="brand" href="${home || './'}">${mark}BeanPilot</a>
@@ -51,6 +51,28 @@ function download(t, config) {
   return `<span class="soon">${t.cta.soon}</span>`;
 }
 
+// Pieces of the app's screen drawn again in HTML, so they stay sharp when they
+// lift off the screenshot. --y and --h place them on it, in its own pixels.
+const lift = (name, y, h, body) => `<i class="hole" style="--y:${y};--h:${h}"></i><div class="lift ${name}" style="--y:${y};--h:${h}">${body}</div>`;
+
+const answer = ({ top, pair, barsTitle, bars, chartTitle, unit, ticks, days }) => `<div class="lifts" aria-hidden="true">
+      ${lift('pair', 522 + top, 118, pair.map(([label, value]) => `<p><span>${label}</span><b>${value}</b></p>`).join(''))}
+      ${lift('bars', 656 + top, 414, `<h4>${barsTitle}</h4>${bars.map(([label, value, share, size]) => `<p style="--size:${size}"><span>${label}</span><b>${value}</b><span>${share}</span></p>`).join('')}`)}
+      ${lift('chart', 1098 + top, 336, `<h4>${chartTitle}<span>${unit}</span></h4><div class="grid">${ticks.map((tick) => `<span>${tick}</span>`).join('')}</div><div class="days">${days.map(([label, size]) => `<p style="--size:${size}"><span>${label}</span></p>`).join('')}</div>`)}
+    </div>`;
+
+const summary = ({ page, choose, summary: { range, total, parts, rows } }) => `<div class="lifts" aria-hidden="true">
+      ${lift('total', 282, 172, `<span>${range}</span><b><small>${total[0]}</small>${total[1]}</b><div>${parts.map((part) => `<i style="flex:${part}"></i>`).join('')}</div>`)}
+      ${lift('rows', 474, rows.length * 96, rows.map(([label, count, value]) => `<p><i></i><b>${label}</b><span>${count}</span><b>${value}</b></p>`).join(''))}
+      <div class="glass"><div class="blank"><p>${page}</p><span>${choose}</span></div></div>
+    </div>`;
+
+// Every demo entry, over and over: plain Beancount text filling the screen.
+const ledgerWall = (t) => {
+  const entries = t.demo.items.map(([, , head, postings]) => [head, ...postings.map(([account, amount]) => `  ${account.padEnd(32)}${amount.padStart(14)}`)].join('\n'));
+  return Array.from({ length: 36 }, (_, i) => entries[(i + (i / 12 | 0)) % entries.length]).join('\n\n');
+};
+
 export function home(t, ctx) {
   const { config, mascot } = ctx;
   const root = up(t.path);
@@ -59,6 +81,9 @@ export function home(t, ctx) {
     ? `<video src="${root}assets/${name}" poster="${root}assets/${name.replace('.mp4', '.webp')}" aria-label="${alt}" width="720" height="${height}" muted loop playsinline preload="${lazy ? 'none' : 'metadata'}"></video>`
     : `<img src="${root}assets/${name}.webp" alt="${alt}" width="${width}" height="${height}"${lazy ? ' loading="lazy"' : ''}>`;
   const phone = (shot, lazy) => `<div class="phone">${image(shot, lazy)}</div>`;
+
+  const nightSide = (dark, suffix) => `<div class="title"><h2>${dark.title}</h2><p class="lead">${dark.lead}</p></div>
+      <div class="row">${dark.shots.map(([name, alt]) => phone([name + suffix, suffix ? '' : alt, 1912])).join('')}</div>`;
 
   const main = `<section class="band hero">
   <h1>${t.hero.title.map((line) => `<span>${line}</span>`).join('')}</h1>
@@ -82,25 +107,31 @@ export function home(t, ctx) {
   <p class="small">${t.demo.note}</p>
 </section>
 
+<section class="scene" id="pilot" data-scene="answer">
+  <div class="pin">
+    <div class="title"><h2>${t.pilot.title}</h2><p class="lead">${t.pilot.lead}</p></div>
+    <div class="phone"><div class="screen">${image(t.pilot.shot)}${answer(t.pilot.answer)}</div></div>
+    <div class="blob" aria-hidden="true"></div>
+  </div>
+</section>
+<section class="band after">
+  <ul class="asks">${t.pilot.asks.map((ask) => `<li>${ask}</li>`).join('')}</ul>
+  <p class="small">${t.pilot.model}</p>
+</section>
+
+<section class="scene" id="import" data-scene="import">
+  <div class="pin">
+    <div class="title"><h2>${t.imports.title}</h2><p class="lead">${t.imports.lead}</p></div>
+    <div class="phone"><div class="screen">${image(t.imports.shot)}${summary(t.imports)}</div></div>
+    <div class="slips" aria-hidden="true">${t.imports.slips.map(([name, amount]) => `<p><b>${name}</b><span>${amount}</span></p>`).join('')}</div>
+  </div>
+</section>
+<section class="band after">
+  <ul class="names">${t.imports.names.map((name) => `<li>${name}</li>`).join('')}</ul>
+  <p class="small">${t.imports.other}</p>
+</section>
+
 <section class="band wells">
-  <article class="wide" id="pilot">
-    <div class="copy">
-      <h2>${t.pilot.title}</h2>
-      <p>${t.pilot.lead}</p>
-      <ul class="asks">${t.pilot.asks.map((ask) => `<li>${ask}</li>`).join('')}</ul>
-      <p class="small">${t.pilot.model}</p>
-    </div>
-    ${phone(t.pilot.shot)}
-  </article>
-  <article class="wide flip" id="import">
-    ${phone(t.imports.shot)}
-    <div class="copy">
-      <h2>${t.imports.title}</h2>
-      <p>${t.imports.lead}</p>
-      <ul class="names">${t.imports.names.map((name) => `<li>${name}</li>`).join('')}</ul>
-      <p class="small">${t.imports.other}</p>
-    </div>
-  </article>
   ${t.daily.clips.map(([name, title, text, height]) => `<article class="third"><h3>${title}</h3><p>${text}</p>${phone([name, title, height])}</article>`).join('\n  ')}
   ${t.daily.shots.map(([name, title, text, height]) => `<article class="half"><h3>${title}</h3><p>${text}</p><div class="sheet">${image([name, '', height, 880])}</div></article>`).join('\n  ')}
 </section>
@@ -110,20 +141,24 @@ export function home(t, ctx) {
   <dl>${t.daily.more.map(([term, text]) => `<div><dt>${term}</dt><dd>${text}</dd></div>`).join('')}</dl>
 </section>
 
-${t.dark ? `<section class="band dark"><div class="ink">
-  <h2>${t.dark.title}</h2>
-  <p>${t.dark.lead}</p>
-  <div class="stage n3">${t.dark.shots.map((shot) => phone(shot)).join('')}</div>
-</div></section>` : ''}
+${t.dark ? `<section class="scene night" data-scene="night">
+  <div class="pin">
+    <div class="side">${nightSide(t.dark, '')}</div>
+    <div class="side dim" aria-hidden="true">${nightSide(t.dark, '-dark')}</div>
+  </div>
+</section>` : ''}
 
-<section class="band privacy" id="privacy"><div class="well">
+<section class="scene vault" data-scene="vault" id="privacy">
+  <div class="pin">
+    <div class="black"><pre aria-hidden="true">${ledgerWall(t)}</pre><div class="title"><h2>${t.privacy.title}</h2><p class="lead">${t.privacy.lead}</p></div></div>
+  </div>
+</section>
+<section class="band privacy"><div class="well">
   <div class="copy">
-    <h2>${t.privacy.title}</h2>
-    <p>${t.privacy.lead}</p>
+    <h3>${t.privacy.tableTitle}</h3>
     <p>${t.privacy.after} <a href="privacy/">${t.privacy.link}</a></p>
   </div>
   <div>
-    <h3>${t.privacy.tableTitle}</h3>
     <dl>${t.privacy.rows.map(([when, what]) => `<div><dt>${when}</dt><dd>${what}</dd></div>`).join('')}</dl>
   </div>
 </div></section>
@@ -140,7 +175,9 @@ ${t.dark ? `<section class="band dark"><div class="ink">
   <p class="actions">${download(t, config)}</p>
   <p class="small">${t.hero.needs}</p>
 </section>`;
-  return layout(t, ctx, { title: t.title, description: t.description, path: t.path, main, className: 'home', script: `<script src="${root}assets/motion.js"></script>\n` });
+  return layout(t, ctx, { title: t.title, description: t.description, path: t.path, main, className: 'home', intro: `
+<script>try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('motion');if(!location.hash&&!sessionStorage.seen){sessionStorage.seen=1;document.documentElement.classList.add('intro')}}}catch{}</script>
+<div class="opening" aria-hidden="true">${t.intro.map((line) => `<p>${line}</p>`).join('')}</div>`, script: `<script src="${root}assets/motion.js"></script>\n` });
 }
 
 export function policy(t, ctx) {

@@ -45,7 +45,7 @@ for (const t of [zh, en]) {
 
 // Headings use a font cut down to their own characters: see site/fonts/subset.py.
 const headings = Object.values(pages)
-  .flatMap((html) => [...html.matchAll(/<h([12])\b[^>]*>(.*?)<\/h\1>/gs)].map((match) => match[2].replace(/<[^>]*>/g, '')))
+  .flatMap((html) => [...html.matchAll(/<h([12])\b[^>]*>(.*?)<\/h\1>|<div (class="opening")[^>]*>(.*?)<\/div>/gs)].map((match) => (match[2] ?? match[4]).replace(/<[^>]*>/g, '')))
   .join('\n');
 if (process.argv.includes('--headings')) {
   console.log(headings);

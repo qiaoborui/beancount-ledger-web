@@ -14,8 +14,15 @@ npx serve site/dist        # or open site/dist/index.html
   address is known: link previews, canonical and language links need it.
 - `src/zh.mjs`, `src/en.mjs`: every word on the site. Keep the two in step.
 - `src/pages.mjs`, `src/style.css`: the pages and their look.
-- `src/motion.js`: the typed sentence and playing clips only while on screen.
-  The page reads the same without it. Motion is off under reduced motion.
+- `src/motion.js`: the opening, the scenes that scrolling drives (the bean that
+  becomes a phone, pieces lifting off the screen, slips flying in, the dark
+  edge, the ledger closing into the bean), the typed sentence, and playing clips
+  only while on screen. The page reads the same without it, and all of it is off
+  under reduced motion. The opening plays once a visit; any touch, key or scroll
+  skips it.
+- The lifted pieces are HTML drawn over a screenshot. `answer` and `summary` in
+  `src/zh.mjs` and `src/en.mjs` hold their text, and `src/pages.mjs` their place
+  on the picture, so retake the picture and those together.
 - `src/mark.svg`: the logo in the header and the browser tab.
 - `fonts/`: Noto Serif SC and Newsreader for headings, cut down to the
   characters in use. After changing a Chinese heading the build may ask for

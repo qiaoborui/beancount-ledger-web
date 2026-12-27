@@ -6,6 +6,7 @@ export default {
   description: 'BeanPilot is a double-entry bookkeeping app for iPhone and iPad. Tell Pilot what you spent and it writes the entry. Your ledger is a Beancount text file on your own device.',
   skip: 'Skip to content',
   nav: [['#pilot', 'Pilot'], ['#import', 'Import'], ['#privacy', 'Privacy'], ['#help', 'Questions']],
+  intro: ['What did I spend?', 'What’s left?', 'Where did it go?'],
   hero: {
     title: ['Say it, and', 'it’s booked'],
     lead: 'BeanPilot is a double-entry bookkeeping app for iPhone and iPad. Tell Pilot what you spent and it writes the entry, kept on your own device.',
@@ -37,14 +38,29 @@ export default {
     lead: 'Pilot looks it up in your ledger and answers with figures, charts and the transactions behind them. No filtering or adding up.',
     asks: ['What did the Tokyo trip cost in total?', 'Why is dining higher than last month?', 'Set a 200 monthly budget for takeout', 'Check this card statement for anything I missed'],
     model: 'Use the built-in model, with a free allowance every month, or your own API key.',
-    shot: ['en-pilot-ask.mp4', 'Pilot answering what the Tokyo trip cost, with a breakdown and a chart by day', 1564],
+    shot: ['en-pilot-answer', 'Pilot answering what the Tokyo trip cost, with a breakdown and a chart by day', 1912],
+    // The blocks that lift off the screenshot, measured on it at 880 px wide.
+    answer: {
+      top: 45,
+      pair: [['Total', '2,952.46 USD'], ['Per day', '492.08 USD']],
+      barsTitle: 'Where it went',
+      bars: [['Hotel', '1,087.5 USD', '36.8%', 1], ['Flights', '965 USD', '32.7%', .887], ['Food', '517.46 USD', '17.5%', .476], ['Souvenirs', '215 USD', '7.3%', .198], ['Transit &amp; tickets', '167.5 USD', '5.7%', .154]],
+      chartTitle: 'Daily spending there', unit: 'Unit: USD', ticks: ['600', '400', '200', '0'],
+      days: [['May 1', .154], ['May 2', .276], ['May 3', .588], ['May 4', .206], ['May 5', .13], ['May 6', .137]],
+    },
   },
   imports: {
     title: 'A whole statement in one go',
     lead: 'Hand BeanPilot the file you exported. It recognizes the source, fills in categories and accounts, and marks duplicates. You review each entry before it goes into the ledger.',
     names: ['PayPal', 'Wise', 'Revolut', 'Capital One', 'HSBC HK credit card', 'Alipay', 'WeChat Pay', 'China Merchants Bank', 'CCB credit card', 'Meituan', 'JD'],
     other: 'Other banks work too: try a CSV, Excel, text PDF or emailed statement, or a standard OFX, QIF, CAMT or MT940 file.',
-    shot: ['en-import.mp4', 'Importing a bank file: choosing the payment account, checking the totals and writing 7 entries', 1564],
+    shot: ['en-import-summary', 'Importing a bank file, a last look before writing: 240.20 in total, sorted by category', 1912],
+    page: 'Import', choose: 'Choose Statement File',
+    slips: [['Grocery store', '74.15'], ['Clothes shop', '59.90'], ['Ramen shop', '38.40'], ['Cinema', '29.00'], ['Taxi', '18.70'], ['Pharmacy', '13.80'], ['Coffee', '6.25']],
+    summary: {
+      range: 'Bank file，Dec 19 to Dec 26, spending', total: ['$', '240.20'], parts: [74.15, 59.9, 38.4, 29, 18.7, 20.05],
+      rows: [['Groceries', '1 transaction', '74.15'], ['Clothing', '1 transaction', '59.90'], ['Dining', '1 transaction', '38.40'], ['Entertainment', '1 transaction', '29.00'], ['Taxi', '1 transaction', '18.70'], ['Medical', '1 transaction', '13.80'], ['Coffee', '1 transaction', '6.25']],
+    },
   },
   daily: {
     title: 'And the rest of your day-to-day',
