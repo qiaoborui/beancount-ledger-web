@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -14,7 +13,6 @@ import (
 	degconfig "github.com/deb-sig/double-entry-generator/v2/pkg/config"
 	"github.com/deb-sig/double-entry-generator/v2/pkg/consts"
 	degprovider "github.com/deb-sig/double-entry-generator/v2/pkg/provider"
-	"github.com/deb-sig/double-entry-generator/v2/pkg/provider/wechat"
 	"github.com/spf13/viper"
 )
 
@@ -27,6 +25,8 @@ type importEngine interface {
 type importGenerationSummary struct {
 	ParsedCount int
 	Ignored     []string
+	// Warnings are rows booked on an assumption the user should check.
+	Warnings []string
 }
 
 type importEngineInput struct {
@@ -60,10 +60,17 @@ func (degModuleImportEngine) Generate(ctx context.Context, s *Server, input impo
 	if err != nil {
 		return err
 	}
-	applyDEGModuleProviderConfig(degProviderID, provider, config)
+	if err := validateDEGRules(config); err != nil {
+		return fmt.Errorf("%s 里的规则有误：%w", input.Config.Config, err)
+	}
+	keepUnknownWechatRows(provider)
 	ir, err := provider.Translate(input.InputFile)
 	if err != nil {
 		return err
+	}
+	warnings := unknownWechatRowWarnings(provider)
+	if warning := fillCommissionAccount(config, ir.Orders); warning != "" {
+		warnings = append(warnings, warning)
 	}
 	// Use the same IR, configuration snapshot and analyser as the compiler.
 	// This accounts for intentional ignores without concealing parser losses.
@@ -74,6 +81,7 @@ func (degModuleImportEngine) Generate(ctx context.Context, s *Server, input impo
 			return err
 		}
 		summary.ParsedCount = len(ir.Orders)
+		summary.Warnings = warnings
 		for _, order := range ir.Orders {
 			ignore, _, _, _, _ := analyser.GetAccountsAndTags(&order, config, degProviderID, consts.CompilerBeanCount)
 			if ignore {
@@ -116,14 +124,6 @@ func loadDEGModuleConfig(ctx context.Context, s *Server, providerConfig importPr
 		return nil, fmt.Errorf("解析 DEG 配置失败 %s: %w", providerConfig.Config, err)
 	}
 	return config, nil
-}
-
-func applyDEGModuleProviderConfig(providerID string, provider degprovider.Interface, config *degconfig.Config) {
-	if providerID == consts.ProviderWechat {
-		if wechatProvider, ok := provider.(*wechat.Wechat); ok && strings.EqualFold(strings.TrimSpace(os.Getenv("DEG_WECHAT_IGNORE_INVALID_TX_TYPES")), "true") {
-			wechatProvider.IgnoreInvalidTxTypes = true
-		}
-	}
 }
 
 func degImportEngine() importEngine {

@@ -165,7 +165,8 @@ var billImporters = []billImporter{
 			if ext != ".xlsx" {
 				return providerDetection{}, false
 			}
-			if strings.Contains(filename, "支付宝小荷包") || strings.Contains(sample, "支付宝小荷包") {
+			// A WeChat bill can name the purse in one of its rows.
+			if strings.Contains(filename, "支付宝小荷包") || (strings.Contains(sample, "支付宝小荷包") && !looksLikeWechatBill(sample)) {
 				return providerDetection{Provider: "alipay-small-purse", Reason: "文件名或内容包含支付宝小荷包账单字段", Confidence: "high"}, true
 			}
 			return providerDetection{}, false
@@ -194,8 +195,8 @@ var billImporters = []billImporter{
 		config:          importProviderConfig{Config: "imports/wechat-config.yaml", Output: "wechat-output.bean", Extensions: []string{".xlsx", ".xls"}, Label: "微信支付", Detail: "微信支付导出的明细表"},
 		documentAccount: "Assets:CN:Wechat:Balance",
 		detect: func(filename, sample, ext string) (providerDetection, bool) {
-			if ext == ".xlsx" || ext == ".xls" {
-				return providerDetection{Provider: "wechat", Reason: "Excel 文件通常为微信支付账单", Confidence: "high"}, true
+			if (ext == ".xlsx" || ext == ".xls") && looksLikeWechatBill(sample) {
+				return providerDetection{Provider: "wechat", Reason: "表格内容包含微信支付账单字段", Confidence: "high"}, true
 			}
 			return providerDetection{}, false
 		},
@@ -366,7 +367,7 @@ var billImporters = []billImporter{
 		},
 	},
 	// Meituan exports share column names with Alipay (交易创建时间, 收/支), so
-	// it must be detected before the Alipay CSV fallback.
+	// it is detected first.
 	staticBillImporter{
 		id:              "meituan",
 		label:           "美团",
@@ -430,10 +431,10 @@ var billImporters = []billImporter{
 			if ext != ".csv" {
 				return providerDetection{}, false
 			}
-			if regexp.MustCompile(`支付宝|交易号|商家订单号|交易创建时间|收支`).MatchString(sample) {
+			if looksLikeAlipayCSV(sample) {
 				return providerDetection{Provider: "alipay", Reason: "CSV 内容包含支付宝账单字段", Confidence: "high"}, true
 			}
-			return providerDetection{Provider: "alipay", Reason: "CSV 文件默认按支付宝账单处理", Confidence: "medium"}, true
+			return providerDetection{}, false
 		},
 		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) {
 			return s.prepareAlipayCSVForDEG(input.InputFile, input.ImportID)
@@ -501,7 +502,7 @@ func detectImportProvider(filename string, content []byte, override string) (pro
 }
 
 func errorsUnsupportedBillType() error {
-	return fmt.Errorf("无法自动识别账单类型，请上传支付宝 CSV、支付宝小荷包 XLSX、微信 XLSX/XLS、招商银行信用卡 PDF/CSV、建设银行信用卡 EML/HTML/PDF/CSV、汇丰香港信用卡 CSV、美团 CSV 或招商银行储蓄卡流水 PDF/CSV。需要时可使用手动覆盖。")
+	return fmt.Errorf("没见过这种账单，无法自动识别。目前支持支付宝 CSV、支付宝小荷包 XLSX、微信 XLSX/XLS、招商银行信用卡 PDF/CSV、建设银行信用卡 EML/HTML/PDF/CSV、汇丰香港信用卡 CSV、美团 CSV 或招商银行储蓄卡流水 PDF/CSV。如果就是其中一种，可以手动指定渠道再试。")
 }
 
 func decorateStatementHashEntries(meta importMeta, entries []ImportEntry) {
