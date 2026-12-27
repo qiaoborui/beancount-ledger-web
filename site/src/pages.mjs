@@ -54,9 +54,9 @@ export function home(t, ctx) {
   const { config, mascot } = ctx;
   const root = up(t.path);
   // A shot whose name ends in .mp4 is a silent clip with a .webp poster beside it.
-  const image = ([name, alt, height], lazy = true) => name.endsWith('.mp4')
+  const image = ([name, alt, height, width = height === 1912 ? 880 : 720], lazy = true) => name.endsWith('.mp4')
     ? `<video src="${root}assets/${name}" poster="${root}assets/${name.replace('.mp4', '.webp')}" aria-label="${alt}" width="720" height="${height}" muted loop playsinline preload="${lazy ? 'none' : 'metadata'}"></video>`
-    : `<img src="${root}assets/${name}.webp" alt="${alt}" width="720" height="${height}"${lazy ? ' loading="lazy"' : ''}>`;
+    : `<img src="${root}assets/${name}.webp" alt="${alt}" width="${width}" height="${height}"${lazy ? ' loading="lazy"' : ''}>`;
   const phone = (shot, lazy) => `<div class="phone">${image(shot, lazy)}</div>`;
 
   const main = `<section class="band hero">
@@ -90,13 +90,19 @@ export function home(t, ctx) {
       <ul class="asks">${t.pilot.asks.map((ask) => `<li>${ask}</li>`).join('')}</ul>
       <p class="small">${t.pilot.model}</p>
     </div>
-    ${t.pilot.shot[2] < 1200 ? `<div class="sheet">${image(t.pilot.shot)}</div>` : phone(t.pilot.shot)}
+    ${phone(t.pilot.shot)}
   </article>
-  ${t.daily.shots.map(([name, title, text, height]) => `<article><h3>${title}</h3><p>${text}</p><div class="sheet">${image([name, '', height])}</div></article>`).join('\n  ')}
-  <article class="wide import" id="import">
-    <div class="copy"><h2>${t.imports.title}</h2><p>${t.imports.lead}</p></div>
-    <div><ul class="names">${t.imports.names.map((name) => `<li>${name}</li>`).join('')}</ul><p class="small">${t.imports.other}</p></div>
+  <article class="wide flip" id="import">
+    ${phone(t.imports.shot)}
+    <div class="copy">
+      <h2>${t.imports.title}</h2>
+      <p>${t.imports.lead}</p>
+      <ul class="names">${t.imports.names.map((name) => `<li>${name}</li>`).join('')}</ul>
+      <p class="small">${t.imports.other}</p>
+    </div>
   </article>
+  ${t.daily.clips.map(([name, title, text, height]) => `<article class="third"><h3>${title}</h3><p>${text}</p>${phone([name, title, height])}</article>`).join('\n  ')}
+  ${t.daily.shots.map(([name, title, text, height]) => `<article class="half"><h3>${title}</h3><p>${text}</p><div class="sheet">${image([name, '', height, 880])}</div></article>`).join('\n  ')}
 </section>
 
 <section class="band more">
@@ -104,7 +110,13 @@ export function home(t, ctx) {
   <dl>${t.daily.more.map(([term, text]) => `<div><dt>${term}</dt><dd>${text}</dd></div>`).join('')}</dl>
 </section>
 
-<section class="band privacy" id="privacy"><div class="ink">
+${t.dark ? `<section class="band dark"><div class="ink">
+  <h2>${t.dark.title}</h2>
+  <p>${t.dark.lead}</p>
+  <div class="stage n3">${t.dark.shots.map((shot) => phone(shot)).join('')}</div>
+</div></section>` : ''}
+
+<section class="band privacy" id="privacy"><div class="well">
   <div class="copy">
     <h2>${t.privacy.title}</h2>
     <p>${t.privacy.lead}</p>

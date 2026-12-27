@@ -17,9 +17,10 @@ npx serve site/dist        # or open site/dist/index.html
 - `src/motion.js`: the typed sentence and playing clips only while on screen.
   The page reads the same without it. Motion is off under reduced motion.
 - `assets/`: screenshots of the app on the sample ledgers, never on a real one.
-  `zh-*` come from `docs/assets/demo/`, `en-*` from
-  `App/LedgerMobile/Screenshots/20261204-app-store/`, resized to 720 px wide;
-  `*-detail` are crops of the same pictures.
+  `*.webp` are 880 px wide stills, `*.mp4` 720 px wide silent H.264 clips at
+  30 fps, each with a poster of the same name. `*-analysis` and `*-widgets` are
+  crops. There are no English dark-mode shots yet, so only the Chinese page has
+  that section.
   `share-*.png` are the link preview images (1200 × 630).
 
 The privacy page is built from `docs/privacy-ios.md`, and the bean from the
