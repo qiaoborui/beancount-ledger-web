@@ -81,9 +81,12 @@ type preparedImportInput struct {
 	Warnings         []string
 	RawRowCount      int
 	FilteredRowCount int
-	PrefilterSkipped int
-	DateStart        string
-	DateEnd          string
+	// StatementRowCount is how many rows the parser must read from InputFile,
+	// when preparing it counted them.
+	StatementRowCount int
+	PrefilterSkipped  int
+	DateStart         string
+	DateEnd           string
 }
 
 type beanSummary struct {
@@ -209,9 +212,6 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	if err != nil {
 		return nil, err
 	}
-	if prepared.Generation == nil {
-		prepared.Generation = &importGenerationSummary{}
-	}
 	if err := importer.Generate(ctx, s, prepared, generatedFile); err != nil {
 		return nil, err
 	}
@@ -255,7 +255,7 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 		}
 	}
 	dedupReport := ""
-	_, filteredForDedup := importer.RowCounts(prepared, sourceAnalysis, generatedSummary)
+	_, filteredForDedup := importer.RowCounts(prepared, sourceAnalysis)
 	if generatedSummary.CandidateCount == 0 && prepared.RawRowCount > 0 && filteredForDedup == 0 {
 		dedupReport = "过滤后没有候选交易，已跳过去重。"
 		if err := os.WriteFile(dedupedFile, []byte(""), 0o600); err != nil {
@@ -308,7 +308,6 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	if skippedDuplicateCount < 0 {
 		skippedDuplicateCount = 0
 	}
-	excludedRowCount := importer.ExcludedRowCount(prepared, sourceAnalysis, generatedSummary)
 	warnings := append([]string{}, prepared.Warnings...)
 	if githubAPIEnabled(s.cfg) {
 		warnings = append(warnings, "GitHub API 写入模式使用 Postgres 读模型做预览去重；提交后等待本地 worker 索引更新。")
@@ -345,7 +344,7 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	if err != nil {
 		return nil, err
 	}
-	rawRowCount, filteredRowCount := importer.RowCounts(prepared, sourceAnalysis, generatedSummary)
+	rawRowCount, filteredRowCount := importer.RowCounts(prepared, sourceAnalysis)
 	result = ginH{
 		"importId":              importID,
 		"provider":              upload.Provider,
@@ -359,7 +358,7 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 		"rawRowCount":           rawRowCount,
 		"filteredRowCount":      filteredRowCount,
 		"generatedCount":        generatedSummary.CandidateCount,
-		"excludedRowCount":      excludedRowCount,
+		"excludedRowCount":      rawRowCount - filteredRowCount,
 		"skippedDuplicateCount": skippedDuplicateCount,
 		"dateStart":             nullableString(dateStart),
 		"dateEnd":               nullableString(dateEnd),
@@ -961,7 +960,7 @@ func (s *Server) prepareCmbInput(inputFile, originalFilename, importID string) (
 		return preparedImportInput{}, err
 	}
 	warnings = append(warnings, prefilter.Warnings...)
-	return preparedImportInput{InputFile: prefilteredFile, Warnings: warnings, RawRowCount: prefilter.RawRowCount, FilteredRowCount: prefilter.FilteredRowCount, PrefilterSkipped: prefilter.Skipped}, nil
+	return preparedImportInput{InputFile: prefilteredFile, Warnings: warnings, RawRowCount: prefilter.RawRowCount, FilteredRowCount: prefilter.FilteredRowCount, StatementRowCount: prefilter.FilteredRowCount, PrefilterSkipped: prefilter.Skipped}, nil
 }
 
 type cmbCSVPrefilter struct {

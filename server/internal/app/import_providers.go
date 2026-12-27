@@ -30,9 +30,8 @@ type billImporter interface {
 	AnalyzeSource(*Server, preparedImportInput, string) (providerSourceAnalysis, []string)
 	DedupArgs(importDedupOptions) []string
 	DecorateEntries(importMeta, []ImportEntry)
-	ExcludedRowCount(preparedImportInput, providerSourceAnalysis, beanSummary) int
 	PreviewWarnings(preparedImportInput, providerSourceAnalysis, beanSummary, beanSummary, string) ([]string, error)
-	RowCounts(preparedImportInput, providerSourceAnalysis, beanSummary) (int, int)
+	RowCounts(preparedImportInput, providerSourceAnalysis) (int, int)
 	DocumentAccount(map[string]bool, string) string
 }
 
@@ -48,9 +47,7 @@ type staticBillImporter struct {
 	analyze         func(*Server, preparedImportInput, string) (providerSourceAnalysis, []string)
 	dedupArgs       func(importDedupOptions) []string
 	decorateEntries func(importMeta, []ImportEntry)
-	excludedRows    func(preparedImportInput, providerSourceAnalysis, beanSummary) int
 	previewWarnings func(preparedImportInput, providerSourceAnalysis, beanSummary, beanSummary, string) ([]string, error)
-	rowCounts       func(preparedImportInput, providerSourceAnalysis, beanSummary) (int, int)
 	documentAccount string
 }
 
@@ -89,10 +86,15 @@ func (i staticBillImporter) Detect(filename, sample, ext string) (providerDetect
 }
 
 func (i staticBillImporter) Prepare(s *Server, input importFileInput) (preparedImportInput, error) {
+	prepared := preparedImportInput{InputFile: input.InputFile}
 	if i.prepare != nil {
-		return i.prepare(s, input)
+		var err error
+		if prepared, err = i.prepare(s, input); err != nil {
+			return preparedImportInput{}, err
+		}
 	}
-	return preparedImportInput{InputFile: input.InputFile}, nil
+	prepared.Generation = &importGenerationSummary{}
+	return prepared, nil
 }
 
 func (i staticBillImporter) Generate(ctx context.Context, s *Server, prepared preparedImportInput, outputFile string) error {
@@ -120,25 +122,51 @@ func (i staticBillImporter) DecorateEntries(meta importMeta, entries []ImportEnt
 	}
 }
 
-func (i staticBillImporter) ExcludedRowCount(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) int {
-	if i.excludedRows != nil {
-		return i.excludedRows(prepared, analysis, generated)
-	}
-	return 0
-}
-
+// PreviewWarnings checks that no row was lost between the file and the
+// entries, and lists the rows the configuration left out.
 func (i staticBillImporter) PreviewWarnings(prepared preparedImportInput, analysis providerSourceAnalysis, generated, deduped beanSummary, generatedBean string) ([]string, error) {
-	if i.previewWarnings != nil {
-		return i.previewWarnings(prepared, analysis, generated, deduped, generatedBean)
+	warnings, err := i.rowCheckWarnings(prepared, generated, deduped)
+	if err != nil || i.previewWarnings == nil {
+		return warnings, err
 	}
-	return nil, nil
+	extra, err := i.previewWarnings(prepared, analysis, generated, deduped, generatedBean)
+	return append(warnings, extra...), err
 }
 
-func (i staticBillImporter) RowCounts(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) (int, int) {
-	if i.rowCounts != nil {
-		return i.rowCounts(prepared, analysis, generated)
+func (i staticBillImporter) rowCheckWarnings(prepared preparedImportInput, generated, deduped beanSummary) ([]string, error) {
+	summary := prepared.Generation
+	if summary == nil {
+		return nil, nil
 	}
-	return generated.CandidateCount, generated.CandidateCount
+	if generated.CandidateCount != summary.EntryCount {
+		return nil, fmt.Errorf("%s行数核对失败：应生成 %d 条，实际生成 %d 条。已停止导入", i.label, summary.EntryCount, generated.CandidateCount)
+	}
+	if prepared.StatementRowCount > 0 && prepared.StatementRowCount != summary.ParsedCount {
+		return nil, fmt.Errorf("%s行数核对失败：账单明细 %d 条，只读出 %d 条。已停止导入，请检查账单格式", i.label, prepared.StatementRowCount, summary.ParsedCount)
+	}
+	raw := max(prepared.RawRowCount, summary.ParsedCount)
+	filtered := ""
+	if hidden := raw - summary.ParsedCount; hidden > 0 {
+		filtered = fmt.Sprintf("前置过滤 %d 条，", hidden)
+	}
+	warnings := []string{fmt.Sprintf("%s行数核对通过：明细 %d 条，%s跳过 %d 条，生成 %d 条，去重后待写入 %d 条。", i.label, raw, filtered, len(summary.Ignored), generated.CandidateCount, deduped.CandidateCount)}
+	const listed = 20
+	if len(summary.Ignored) <= listed {
+		return append(warnings, summary.Ignored...), nil
+	}
+	warnings = append(warnings, summary.Ignored[:listed]...)
+	return append(warnings, fmt.Sprintf("另外还跳过 %d 条。", len(summary.Ignored)-listed)), nil
+}
+
+// RowCounts returns the rows in the file and the rows that were booked.
+func (i staticBillImporter) RowCounts(prepared preparedImportInput, analysis providerSourceAnalysis) (int, int) {
+	if analysis.RawRowCount > 0 {
+		return analysis.RawRowCount, analysis.FilteredRowCount
+	}
+	if prepared.Generation == nil {
+		return prepared.RawRowCount, prepared.FilteredRowCount
+	}
+	return max(prepared.RawRowCount, prepared.Generation.ParsedCount), prepared.Generation.ParsedCount - len(prepared.Generation.Ignored)
 }
 
 func (i staticBillImporter) DocumentAccount(accounts map[string]bool, fallback string) string {
@@ -159,7 +187,7 @@ var billImporters = []billImporter{
 		title:           "Alipay Small Purse",
 		uiOrder:         15,
 		config:          importProviderConfig{Config: "imports/alipay-config.yaml", Output: "alipay-small-purse-output.bean", Extensions: []string{".xlsx"}, Label: "支付宝小荷包", Detail: "小荷包余额收支明细 XLSX，共同资金池消费"},
-		engine:          nativeImportEngine("native-alipay-small-purse", (*Server).generateAlipaySmallPurseBean),
+		engine:          alipaySmallPurseImportEngine(),
 		documentAccount: alipaySmallPurseCashAccount,
 		detect: func(filename, sample, ext string) (providerDetection, bool) {
 			if ext != ".xlsx" {
@@ -173,18 +201,6 @@ var billImporters = []billImporter{
 		},
 		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) {
 			return s.prepareAlipaySmallPurseInput(input.InputFile, input.ImportID)
-		},
-		previewWarnings: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated, deduped beanSummary, generatedBean string) ([]string, error) {
-			if generated.CandidateCount != prepared.FilteredRowCount {
-				return nil, fmt.Errorf("支付宝小荷包行数核对失败：XLSX 明细 %d 条，可导入 %d 条，但生成 %d 条。已停止导入，请检查小荷包解析器", prepared.RawRowCount, prepared.FilteredRowCount, generated.CandidateCount)
-			}
-			return []string{fmt.Sprintf("支付宝小荷包行数核对通过：XLSX 明细 %d 条，生成 %d 条，去重后待写入 %d 条。共同消费按小荷包配置拆分，对象份额计入配置的对象权益账户。", prepared.RawRowCount, generated.CandidateCount, deduped.CandidateCount)}, nil
-		},
-		excludedRows: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) int {
-			return prepared.RawRowCount - prepared.FilteredRowCount
-		},
-		rowCounts: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) (int, int) {
-			return prepared.RawRowCount, prepared.FilteredRowCount
 		},
 	},
 	staticBillImporter{
@@ -224,9 +240,6 @@ var billImporters = []billImporter{
 			return []string{"--bank-card"}
 		},
 		decorateEntries: decorateStatementHashEntries,
-		previewWarnings: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated, deduped beanSummary, generatedBean string) ([]string, error) {
-			return []string{fmt.Sprintf("招商银行储蓄卡行数核对通过：CSV 明细 %d 条，生成 %d 条，去重后待写入 %d 条。", generated.CandidateCount, generated.CandidateCount, deduped.CandidateCount)}, nil
-		},
 	},
 	staticBillImporter{
 		id:              "cmb",
@@ -256,22 +269,6 @@ var billImporters = []billImporter{
 			return []string{"--credit-card"}
 		},
 		decorateEntries: decorateStatementHashEntries,
-		excludedRows: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) int {
-			excluded := prepared.FilteredRowCount - generated.CandidateCount
-			if excluded < 0 {
-				return 0
-			}
-			return excluded
-		},
-		previewWarnings: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated, deduped beanSummary, generatedBean string) ([]string, error) {
-			if generated.CandidateCount != prepared.FilteredRowCount {
-				return nil, fmt.Errorf("招商银行信用卡行数核对失败：PDF/CSV 明细 %d 条，Web 前置过滤后 %d 条，但 DEG 生成 %d 条。已停止导入，请检查 PDF 解析或 DEG 配置", prepared.RawRowCount, prepared.FilteredRowCount, generated.CandidateCount)
-			}
-			return []string{fmt.Sprintf("招商银行信用卡行数核对通过：PDF/CSV 明细 %d 条，Web 前置过滤后 %d 条，DEG 生成 %d 条，去重后待写入 %d 条。", prepared.RawRowCount, prepared.FilteredRowCount, generated.CandidateCount, deduped.CandidateCount)}, nil
-		},
-		rowCounts: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) (int, int) {
-			return prepared.RawRowCount, prepared.FilteredRowCount
-		},
 	},
 	staticBillImporter{
 		id:              "ccb-credit",
@@ -297,27 +294,11 @@ var billImporters = []billImporter{
 		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) {
 			return s.prepareCcbCreditInput(input.InputFile, input.OriginalFilename, input.ImportID)
 		},
-		engine: nativeImportEngine("native-ccb-credit", (*Server).generateCcbCreditBean),
+		engine: ccbCreditImportEngine(),
 		dedupArgs: func(options importDedupOptions) []string {
 			return []string{"--credit-card"}
 		},
 		decorateEntries: decorateStatementHashEntries,
-		excludedRows: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) int {
-			excluded := prepared.RawRowCount - prepared.FilteredRowCount
-			if excluded < 0 {
-				return 0
-			}
-			return excluded
-		},
-		previewWarnings: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated, deduped beanSummary, generatedBean string) ([]string, error) {
-			if generated.CandidateCount != prepared.FilteredRowCount {
-				return nil, fmt.Errorf("建设银行信用卡行数核对失败：邮件/PDF/CSV 明细 %d 条，Web 前置过滤后 %d 条，但生成 %d 条。已停止导入，请检查账单解析或配置", prepared.RawRowCount, prepared.FilteredRowCount, generated.CandidateCount)
-			}
-			return []string{fmt.Sprintf("建设银行信用卡行数核对通过：邮件/PDF/CSV 明细 %d 条，Web 前置过滤后 %d 条，生成 %d 条，去重后待写入 %d 条。", prepared.RawRowCount, prepared.FilteredRowCount, generated.CandidateCount, deduped.CandidateCount)}, nil
-		},
-		rowCounts: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) (int, int) {
-			return prepared.RawRowCount, prepared.FilteredRowCount
-		},
 	},
 	staticBillImporter{
 		id:              "hsbchk-credit",
@@ -336,35 +317,12 @@ var billImporters = []billImporter{
 			return providerDetection{}, false
 		},
 		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) {
-			prepared, err := s.prepareHsbcHKCreditInput(input.InputFile, input.ImportID)
-			prepared.Generation = &importGenerationSummary{}
-			return prepared, err
+			return s.prepareHsbcHKCreditInput(input.InputFile, input.ImportID)
 		},
 		dedupArgs: func(options importDedupOptions) []string {
 			return []string{"--credit-card"}
 		},
 		decorateEntries: decorateStatementHashEntries,
-		previewWarnings: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated, deduped beanSummary, generatedBean string) ([]string, error) {
-			ignored := []string(nil)
-			if prepared.Generation != nil {
-				if prepared.Generation.ParsedCount != prepared.FilteredRowCount {
-					return nil, fmt.Errorf("汇丰香港信用卡解析行数核对失败：CSV 明细 %d 条，DEG 解析 %d 条。已停止导入。", prepared.RawRowCount, prepared.Generation.ParsedCount)
-				}
-				ignored = prepared.Generation.Ignored
-			}
-			if generated.CandidateCount+len(ignored) != prepared.FilteredRowCount {
-				return nil, fmt.Errorf("汇丰香港信用卡行数核对失败：CSV 明细 %d 条，配置忽略 %d 条，但 DEG 生成 %d 条。已停止导入，请检查账单格式或配置", prepared.RawRowCount, len(ignored), generated.CandidateCount)
-			}
-			warnings := []string{fmt.Sprintf("汇丰香港信用卡行数核对通过：CSV 明细 %d 条，配置忽略 %d 条，DEG 生成 %d 条，去重后待写入 %d 条。", prepared.RawRowCount, len(ignored), generated.CandidateCount, deduped.CandidateCount)}
-			return append(warnings, ignored...), nil
-		},
-		rowCounts: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) (int, int) {
-			filtered := prepared.FilteredRowCount
-			if prepared.Generation != nil {
-				filtered -= len(prepared.Generation.Ignored)
-			}
-			return prepared.RawRowCount, filtered
-		},
 	},
 	// Meituan exports share column names with Alipay (交易创建时间, 收/支), so
 	// it is detected first.
@@ -385,39 +343,13 @@ var billImporters = []billImporter{
 			return providerDetection{}, false
 		},
 		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) {
-			prepared, err := s.prepareMeituanInput(input.InputFile, input.ImportID)
-			prepared.Generation = &importGenerationSummary{}
-			return prepared, err
+			return s.prepareMeituanInput(input.InputFile, input.ImportID)
 		},
 		previewWarnings: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated, deduped beanSummary, generatedBean string) ([]string, error) {
-			ignored := []string(nil)
-			if prepared.Generation != nil {
-				if prepared.Generation.ParsedCount != prepared.FilteredRowCount {
-					return nil, fmt.Errorf("美团账单解析行数核对失败：CSV 明细 %d 条，DEG 解析 %d 条。已停止导入。", prepared.RawRowCount, prepared.Generation.ParsedCount)
-				}
-				ignored = prepared.Generation.Ignored
-			}
-			if generated.CandidateCount+len(ignored) != prepared.FilteredRowCount {
-				return nil, fmt.Errorf("美团账单行数核对失败：CSV 明细 %d 条，配置忽略 %d 条，但 DEG 生成 %d 条。已停止导入，请检查账单格式或配置", prepared.RawRowCount, len(ignored), generated.CandidateCount)
-			}
-			warnings := []string{fmt.Sprintf("美团账单行数核对通过：CSV 明细 %d 条，配置忽略 %d 条，DEG 生成 %d 条，去重后待写入 %d 条。", prepared.RawRowCount, len(ignored), generated.CandidateCount, deduped.CandidateCount)}
 			if strings.Contains(strings.ToUpper(generatedBean), ":HSBC:") {
-				warnings = append(warnings, "汇丰信用卡支付的美团订单暂无记账日：之后导入汇丰账单时会自动补写 post_date，已归档的汇丰账单可在导入记录里「补写汇丰记账日」。")
+				return []string{"汇丰信用卡支付的美团订单暂无记账日：之后导入汇丰账单时会自动补写 post_date，已归档的汇丰账单可在导入记录里「补写汇丰记账日」。"}, nil
 			}
-			return append(warnings, ignored...), nil
-		},
-		excludedRows: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) int {
-			if prepared.Generation != nil {
-				return len(prepared.Generation.Ignored)
-			}
-			return 0
-		},
-		rowCounts: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) (int, int) {
-			filtered := prepared.FilteredRowCount
-			if prepared.Generation != nil {
-				filtered -= len(prepared.Generation.Ignored)
-			}
-			return prepared.RawRowCount, filtered
+			return nil, nil
 		},
 	},
 	staticBillImporter{
@@ -451,15 +383,6 @@ var billImporters = []billImporter{
 				return []string{"--alipay-fund-rounding"}
 			}
 			return nil
-		},
-		excludedRows: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) int {
-			return analysis.ExcludedRowCount
-		},
-		rowCounts: func(prepared preparedImportInput, analysis providerSourceAnalysis, generated beanSummary) (int, int) {
-			if analysis.RawRowCount > 0 {
-				return analysis.RawRowCount, analysis.FilteredRowCount
-			}
-			return generated.CandidateCount, generated.CandidateCount
 		},
 	},
 }

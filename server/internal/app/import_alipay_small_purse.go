@@ -9,7 +9,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -118,52 +117,84 @@ func (s *Server) prepareAlipaySmallPurseInput(inputFile, importID string) (prepa
 		warnings = append(warnings, fmt.Sprintf("已跳过 %d 条无需生成交易的明细。", skippedRows))
 	}
 	return preparedImportInput{
-		InputFile:        inputFile,
-		Warnings:         warnings,
-		RawRowCount:      len(statement.Rows),
-		FilteredRowCount: generatedRows,
-		PrefilterSkipped: skippedRows,
-		DateStart:        start,
-		DateEnd:          end,
+		InputFile:         inputFile,
+		Warnings:          warnings,
+		RawRowCount:       len(statement.Rows),
+		FilteredRowCount:  generatedRows,
+		StatementRowCount: len(statement.Rows),
+		PrefilterSkipped:  skippedRows,
+		DateStart:         start,
+		DateEnd:           end,
 	}, nil
 }
 
-func (s *Server) generateAlipaySmallPurseBean(ctx context.Context, inputFile, outputFile string) error {
+func alipaySmallPurseImportEngine() importEngine {
+	return statementImportEngine{id: "native-alipay-small-purse", parse: parseAlipaySmallPurseStatement, book: bookAlipaySmallPurseStatement}
+}
+
+// alipaySmallPurseSource is a row with the purse it belongs to.
+type alipaySmallPurseSource struct {
+	row       alipaySmallPurseRow
+	statement *alipaySmallPurseStatement
+}
+
+func parseAlipaySmallPurseStatement(input importEngineInput) (importStatement, error) {
+	purse, err := parseAlipaySmallPurseXLSX(input.InputFile)
+	if err != nil {
+		return importStatement{}, err
+	}
+	statement := importStatement{Rows: make([]statementRow, 0, len(purse.Rows))}
+	for index, row := range purse.Rows {
+		amount := cents(row.Income) - cents(row.Expense)
+		statement.Rows = append(statement.Rows, statementRow{
+			Line: index + 1, Date: alipaySmallPurseDate(row.DateTime), Amount: amount,
+			Counterparty: alipaySmallPursePayee(row.Description, purse.WalletName), Description: row.Description,
+			Instrument: "支付宝小荷包", Kind: statementKindForAmount(amount), OrderID: row.OrderID,
+			source: alipaySmallPurseSource{row: row, statement: &purse},
+		})
+	}
+	return statement, nil
+}
+
+func bookAlipaySmallPurseStatement(ctx context.Context, s *Server, _ importEngineInput, statement importStatement) (importBooking, error) {
+	if len(statement.Rows) == 0 {
+		return importBooking{}, nil
+	}
 	config, err := s.loadAlipaySmallPurseConfig()
 	if err != nil {
-		return err
+		return importBooking{}, err
 	}
-	statement, err := parseAlipaySmallPurseXLSX(inputFile)
-	if err != nil {
-		return err
-	}
-	blocks := make([]string, 0, len(statement.Rows))
-	rows := alipaySmallPurseRowsForRendering(statement.Rows, config)
 	snapshot, err := s.alipaySmallPurseSnapshot(ctx)
 	if err != nil {
-		return err
+		return importBooking{}, err
 	}
-	refundSkips := alipaySmallPurseRefundSkipRows(statement.Rows, alipaySmallPurseSnapshotOrderIDs(snapshot))
-	ownInitial, partnerInitial := alipaySmallPurseInitialContributionBalances(snapshot, statement, config)
+	purse := *statement.Rows[0].source.(alipaySmallPurseSource).statement
+	byRowNumber := make(map[int]statementRow, len(statement.Rows))
+	for _, row := range statement.Rows {
+		byRowNumber[row.source.(alipaySmallPurseSource).row.RowNumber] = row
+	}
+	refundSkips := alipaySmallPurseRefundSkipRows(purse.Rows, alipaySmallPurseSnapshotOrderIDs(snapshot))
+	ownInitial, partnerInitial := alipaySmallPurseInitialContributionBalances(snapshot, purse, config)
 	allocator := newAlipaySmallPurseContributionAllocator(config, ownInitial, partnerInitial)
 	refunds := newAlipaySmallPurseRefundTracker(snapshot, config)
-	for _, row := range rows {
-		block, ignore, err := renderAlipaySmallPurseEntry(statement, row, config, allocator, refunds)
+	var booking importBooking
+	for _, row := range alipaySmallPurseRowsForRendering(purse.Rows, config) {
+		entry, skipReason, err := bookAlipaySmallPurseRow(purse, row, config, allocator, refunds)
 		if err != nil {
-			return err
+			return importBooking{}, err
 		}
-		if refundSkips[row.OrderID] || ignore || block == "" {
+		if refundSkips[row.OrderID] {
+			skipReason = "消费已全额退款"
+		}
+		source := byRowNumber[row.RowNumber]
+		if skipReason != "" {
+			booking.skip(source, fmt.Sprintf("%s：%s %s %s", skipReason, source.Date, source.Description, fromCents(source.Amount)))
 			continue
 		}
-		blocks = append(blocks, block)
+		entry.Lines = []int{source.Line}
+		booking.Entries = append(booking.Entries, entry)
 	}
-	if err := os.MkdirAll(filepath.Dir(outputFile), 0o700); err != nil {
-		return err
-	}
-	if len(blocks) == 0 {
-		return os.WriteFile(outputFile, []byte(""), 0o600)
-	}
-	return os.WriteFile(outputFile, []byte(strings.Join(blocks, "\n\n")+"\n"), 0o600)
+	return booking, nil
 }
 
 func (s *Server) loadAlipaySmallPurseConfig() (alipaySmallPurseConfig, error) {
@@ -195,21 +226,22 @@ func (s *Server) loadAlipaySmallPurseConfig() (alipaySmallPurseConfig, error) {
 	return config, nil
 }
 
-func renderAlipaySmallPurseEntry(statement alipaySmallPurseStatement, row alipaySmallPurseRow, config alipaySmallPurseConfig, allocator *alipaySmallPurseContributionAllocator, refunds *alipaySmallPurseRefundTracker) (string, bool, error) {
+// bookAlipaySmallPurseRow returns the entry, or why the row has none.
+func bookAlipaySmallPurseRow(statement alipaySmallPurseStatement, row alipaySmallPurseRow, config alipaySmallPurseConfig, allocator *alipaySmallPurseContributionAllocator, refunds *alipaySmallPurseRefundTracker) (bookedEntry, string, error) {
 	income := cents(row.Income)
 	expense := cents(row.Expense)
 	if income < 0 || expense < 0 || income > alipaySmallPurseMaxAmountCents || expense > alipaySmallPurseMaxAmountCents {
-		return "", false, fmt.Errorf("支付宝小荷包第 %d 行金额超出安全范围", row.RowNumber)
+		return bookedEntry{}, "", fmt.Errorf("支付宝小荷包第 %d 行金额超出安全范围", row.RowNumber)
 	}
 	if income == 0 && expense == 0 {
-		return "", true, nil
+		return bookedEntry{}, "金额为 0", nil
 	}
 	if income != 0 && expense != 0 {
-		return "", false, fmt.Errorf("支付宝小荷包第 %d 行同时包含收入和支出", row.RowNumber)
+		return bookedEntry{}, "", fmt.Errorf("支付宝小荷包第 %d 行同时包含收入和支出", row.RowNumber)
 	}
 	date := alipaySmallPurseDate(row.DateTime)
 	if date == "" {
-		return "", false, fmt.Errorf("支付宝小荷包第 %d 行交易时间无效: %s", row.RowNumber, row.DateTime)
+		return bookedEntry{}, "", fmt.Errorf("支付宝小荷包第 %d 行交易时间无效: %s", row.RowNumber, row.DateTime)
 	}
 	currency := config.DefaultCurrency
 	payee := alipaySmallPursePayee(row.Description, statement.WalletName)
@@ -233,45 +265,28 @@ func renderAlipaySmallPurseEntry(statement alipaySmallPurseStatement, row alipay
 	}
 	ignore, target, tags := alipaySmallPurseApplyRules(row, payee, amount, txType, target, config)
 	if ignore {
-		return "", true, nil
+		return bookedEntry{}, "配置忽略", nil
 	}
 	if income > 0 && incomeKind == "unknown" {
-		return "", false, fmt.Errorf("支付宝小荷包第 %d 行无法识别收入类型: %s", row.RowNumber, row.Description)
+		return bookedEntry{}, "", fmt.Errorf("支付宝小荷包第 %d 行无法识别收入类型: %s", row.RowNumber, row.Description)
 	}
 
-	lines := []string{fmt.Sprintf(`%s * "%s" "%s"`, date, escapeBean(payee), escapeBean(narration))}
-	for _, tag := range tags {
-		if tag != "" {
-			lines[0] += " #" + sanitizeBeanTag(tag)
-		}
+	entry := bookedEntry{Date: date, Payee: payee, Narration: narration, Tags: sanitizeBeanTags(tags)}
+	entry.meta("orderId", row.OrderID)
+	entry.meta("payTime", alipaySmallPursePayTime(row.DateTime))
+	entry.meta("source", "支付宝小荷包")
+	entry.meta("method", "支付宝小荷包")
+	entry.meta("type", txType)
+	entry.meta("wallet", statement.WalletName)
+	entry.meta("row", strconv.Itoa(row.RowNumber))
+	entry.meta("walletId", statement.AccountID)
+	entry.meta("person", row.OperatorName)
+	entry.meta("operatorNick", row.OperatorNick)
+	entry.meta("note", row.Remark)
+	if row.Description != narration {
+		entry.meta("description", row.Description)
 	}
-	lines = append(lines,
-		fmt.Sprintf(`  orderId: "%s"`, escapeBean(row.OrderID)),
-		fmt.Sprintf(`  payTime: "%s"`, escapeBean(alipaySmallPursePayTime(row.DateTime))),
-		`  source: "支付宝小荷包"`,
-		`  method: "支付宝小荷包"`,
-		fmt.Sprintf(`  type: "%s"`, txType),
-		fmt.Sprintf(`  wallet: "%s"`, escapeBean(statement.WalletName)),
-		fmt.Sprintf(`  row: "%d"`, row.RowNumber),
-	)
-	if statement.AccountID != "" {
-		lines = append(lines, fmt.Sprintf(`  walletId: "%s"`, escapeBean(statement.AccountID)))
-	}
-	if row.OperatorName != "" {
-		lines = append(lines, fmt.Sprintf(`  person: "%s"`, escapeBean(row.OperatorName)))
-	}
-	if row.OperatorNick != "" {
-		lines = append(lines, fmt.Sprintf(`  operatorNick: "%s"`, escapeBean(row.OperatorNick)))
-	}
-	if row.Remark != "" {
-		lines = append(lines, fmt.Sprintf(`  note: "%s"`, escapeBean(row.Remark)))
-	}
-	if row.Description != "" && row.Description != narration {
-		lines = append(lines, fmt.Sprintf(`  description: "%s"`, escapeBean(row.Description)))
-	}
-	if merchant := alipaySmallPurseMerchantID(row.Description); merchant != "" {
-		lines = append(lines, fmt.Sprintf(`  merchantId: "%s"`, escapeBean(merchant)))
-	}
+	entry.meta("merchantId", alipaySmallPurseMerchantID(row.Description))
 	if income > 0 {
 		if allocator != nil && incomeKind == "income" {
 			allocator.add(alipaySmallPurseContributorOwner, amount)
@@ -279,35 +294,33 @@ func renderAlipaySmallPurseEntry(statement alipaySmallPurseStatement, row alipay
 		if allocator != nil && incomeKind == "topup" {
 			contributor, err := alipaySmallPurseTopupContributor(row, config)
 			if err != nil {
-				return "", false, err
+				return bookedEntry{}, "", err
 			}
 			allocator.add(contributor, amount)
 			if contributor == alipaySmallPurseContributorOwner && alipaySmallPurseIgnoreOwnerTopups(config) {
-				return "", true, nil
+				return bookedEntry{}, "自己转入小荷包", nil
 			}
 		}
 		if incomeKind == "refund" && alipaySmallPurseSharedExpenseSplit(config) {
 			postings, err := refunds.refund(row.OrderID, date, amount)
 			if err != nil {
-				return "", false, fmt.Errorf("支付宝小荷包第 %d 行退款无法安全分摊: %w", row.RowNumber, err)
+				return bookedEntry{}, "", fmt.Errorf("支付宝小荷包第 %d 行退款无法安全分摊: %w", row.RowNumber, err)
 			}
 			if allocator != nil {
 				allocator.restore(postings, alipaySmallPursePartnerLiabilityAccount(config))
 			}
-			lines = appendAlipaySmallPurseRefundPostings(lines, postings, alipaySmallPurseCashAccountForConfig(config), amount, currency)
-			return strings.Join(lines, "\n"), false, nil
+			postAlipaySmallPurseRefund(&entry, postings, alipaySmallPurseCashAccountForConfig(config), amount, currency)
+			return entry, "", nil
 		}
-		lines = append(lines,
-			fmt.Sprintf("  %-38s %12s %s", alipaySmallPurseCashAccountForConfig(config), fromCents(amount), currency),
-			fmt.Sprintf("  %-38s %12s %s", target, fromCents(-amount), currency),
-		)
-		return strings.Join(lines, "\n"), false, nil
+		entry.post(alipaySmallPurseCashAccountForConfig(config), amount, currency)
+		entry.post(target, -amount, currency)
+		return entry, "", nil
 	}
 	if alipaySmallPurseSharedExpenseSplit(config) {
 		partnerLiability := alipaySmallPursePartnerLiabilityAccount(config)
 		allocated, found, err := refunds.original(row.OrderID, amount)
 		if err != nil {
-			return "", false, fmt.Errorf("支付宝小荷包第 %d 行原消费无法安全分摊: %w", row.RowNumber, err)
+			return bookedEntry{}, "", fmt.Errorf("支付宝小荷包第 %d 行原消费无法安全分摊: %w", row.RowNumber, err)
 		}
 		ownShare, partnerShare := amount/2, amount-(amount/2)
 		if found {
@@ -325,14 +338,12 @@ func renderAlipaySmallPurseEntry(statement alipaySmallPurseStatement, row alipay
 			})
 			refunds.markOriginalRendered(row.OrderID)
 		}
-		lines = appendAlipaySmallPurseSharedPostings(lines, target, partnerLiability, alipaySmallPurseCashAccountForConfig(config), ownShare, partnerShare, -amount, currency)
-		return strings.Join(lines, "\n"), false, nil
+		postAlipaySmallPurseShares(&entry, target, partnerLiability, alipaySmallPurseCashAccountForConfig(config), ownShare, partnerShare, -amount, currency)
+		return entry, "", nil
 	}
-	lines = append(lines,
-		fmt.Sprintf("  %-38s %12s %s", target, fromCents(amount), currency),
-		fmt.Sprintf("  %-38s %12s %s", alipaySmallPurseCashAccountForConfig(config), fromCents(-amount), currency),
-	)
-	return strings.Join(lines, "\n"), false, nil
+	entry.post(target, amount, currency)
+	entry.post(alipaySmallPurseCashAccountForConfig(config), -amount, currency)
+	return entry, "", nil
 }
 
 type alipaySmallPurseContributor string
@@ -424,25 +435,23 @@ func (a *alipaySmallPurseContributionAllocator) split(amount int) (int, int) {
 	return ownShare, amount - ownShare
 }
 
-func appendAlipaySmallPurseSharedPostings(lines []string, target, partnerLiability, cashAccount string, ownShare, partnerShare, cashAmount int, currency string) []string {
+func postAlipaySmallPurseShares(entry *bookedEntry, target, partnerLiability, cashAccount string, ownShare, partnerShare, cashAmount int, currency string) {
 	if ownShare != 0 {
-		lines = append(lines, fmt.Sprintf("  %-38s %12s %s", target, fromCents(ownShare), currency))
+		entry.post(target, ownShare, currency)
 	}
 	if partnerShare != 0 {
-		lines = append(lines, fmt.Sprintf("  %-38s %12s %s", partnerLiability, fromCents(partnerShare), currency))
+		entry.post(partnerLiability, partnerShare, currency)
 	}
-	lines = append(lines, fmt.Sprintf("  %-38s %12s %s", cashAccount, fromCents(cashAmount), currency))
-	return lines
+	entry.post(cashAccount, cashAmount, currency)
 }
 
-func appendAlipaySmallPurseRefundPostings(lines []string, postings []alipaySmallPurseAllocatedPosting, cashAccount string, cashAmount int, currency string) []string {
+func postAlipaySmallPurseRefund(entry *bookedEntry, postings []alipaySmallPurseAllocatedPosting, cashAccount string, cashAmount int, currency string) {
 	for _, posting := range postings {
-		if posting.Amount == 0 {
-			continue
+		if posting.Amount != 0 {
+			entry.post(posting.Account, -posting.Amount, currency)
 		}
-		lines = append(lines, fmt.Sprintf("  %-38s %12s %s", posting.Account, fromCents(-posting.Amount), currency))
 	}
-	return append(lines, fmt.Sprintf("  %-38s %12s %s", cashAccount, fromCents(cashAmount), currency))
+	entry.post(cashAccount, cashAmount, currency)
 }
 
 type alipaySmallPurseAllocatedPosting struct {

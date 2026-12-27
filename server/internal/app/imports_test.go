@@ -628,22 +628,22 @@ func TestAlipaySmallPurseRunningContributionBalanceUsesTimedTopups(t *testing.T)
 	if prepared.RawRowCount != 5 || prepared.FilteredRowCount != 4 || prepared.PrefilterSkipped != 1 {
 		t.Fatalf("unexpected prepared row counts: %#v", prepared)
 	}
-	if _, err := importer.PreviewWarnings(prepared, providerSourceAnalysis{}, beanSummary{CandidateCount: 4}, beanSummary{CandidateCount: 4}, ""); err != nil {
+	if err := importer.Generate(context.Background(), server, prepared, output); err != nil {
 		t.Fatal(err)
 	}
-	if err := importer.Generate(context.Background(), server, preparedImportInput{InputFile: input}, output); err != nil {
+	if _, err := importer.PreviewWarnings(prepared, providerSourceAnalysis{}, beanSummary{CandidateCount: 4}, beanSummary{CandidateCount: 4}, ""); err != nil {
 		t.Fatal(err)
 	}
 
 	generated := string(mustRead(t, output))
 	for _, want := range []string{
 		`orderId: "early-spend"`,
-		`Expenses:Food                                 50.00 CNY`,
+		`Expenses:Food 50.00 CNY`,
 		`orderId: "middle-spend"`,
-		`Expenses:Food                                100.00 CNY`,
+		`Expenses:Food 100.00 CNY`,
 		`orderId: "partner-topup"`,
 		`orderId: "late-spend"`,
-		`Expenses:Food                                 76.82 CNY`,
+		`Expenses:Food 76.82 CNY`,
 	} {
 		if !strings.Contains(generated, want) {
 			t.Fatalf("generated bean missing %q:\n%s", want, generated)
@@ -699,10 +699,10 @@ func TestAlipaySmallPurseFiltersFullyRefundedGroups(t *testing.T) {
 	if prepared.RawRowCount != 7 || prepared.FilteredRowCount != 1 || prepared.PrefilterSkipped != 6 {
 		t.Fatalf("unexpected prepared row counts: %#v", prepared)
 	}
-	if _, err := importer.PreviewWarnings(prepared, providerSourceAnalysis{}, beanSummary{CandidateCount: 1}, beanSummary{CandidateCount: 1}, ""); err != nil {
+	if err := importer.Generate(context.Background(), server, prepared, output); err != nil {
 		t.Fatal(err)
 	}
-	if err := importer.Generate(context.Background(), server, preparedImportInput{InputFile: input}, output); err != nil {
+	if _, err := importer.PreviewWarnings(prepared, providerSourceAnalysis{}, beanSummary{CandidateCount: 1}, beanSummary{CandidateCount: 1}, ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1319,7 +1319,7 @@ func TestAlipaySmallPurseRunningContributionBalanceUsesLedgerHistory(t *testing.
 	generated := string(mustRead(t, output))
 	for _, want := range []string{
 		`orderId: "current-spend"`,
-		`Expenses:Food                                 81.25 CNY`,
+		`Expenses:Food 81.25 CNY`,
 	} {
 		if !strings.Contains(generated, want) {
 			t.Fatalf("generated bean missing %q:\n%s", want, generated)
@@ -1398,7 +1398,7 @@ func TestAlipaySmallPurseRunningContributionBalanceUsesReadModelSnapshotInGitHub
 	generated := string(mustRead(t, output))
 	for _, want := range []string{
 		`orderId: "read-model-spend"`,
-		`Expenses:Food                                 81.25 CNY`,
+		`Expenses:Food 81.25 CNY`,
 	} {
 		if !strings.Contains(generated, want) {
 			t.Fatalf("generated bean missing %q:\n%s", want, generated)
@@ -1793,7 +1793,7 @@ func TestDEGModuleImportEngineGeneratesBeancount(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := filepath.Join(t.TempDir(), "alipay.bean")
-	err = degModuleImportEngine{}.Generate(context.Background(), server, importEngineInput{
+	err = degImportEngine().Generate(context.Background(), server, importEngineInput{
 		ProviderID: "alipay",
 		Config:     importProviderConfigs["alipay"],
 		InputFile:  prepared.InputFile,
@@ -2153,10 +2153,6 @@ func TestCcbCreditEmailImportHelpers(t *testing.T) {
 	}
 	if len(statement.Rows) != 3 || statement.Cycle != "2026/06/13-2026/06/21" || statement.DueDate != "2026-07-10" {
 		t.Fatalf("unexpected statement: %#v", statement)
-	}
-	normalizedStatement := normalizedCcbCreditStatement(statement.Rows, statement)
-	if len(normalizedStatement.Transactions) != 3 || normalizedStatement.Transactions[0].Amount != 160 || normalizedStatement.Cycle != statement.Cycle {
-		t.Fatalf("unexpected normalized statement: %#v", normalizedStatement)
 	}
 	if err := writeCcbCreditCSV(statement.Rows, normalized); err != nil {
 		t.Fatal(err)

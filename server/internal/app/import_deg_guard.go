@@ -8,7 +8,6 @@ import (
 	"time"
 
 	degconfig "github.com/deb-sig/double-entry-generator/v2/pkg/config"
-	"github.com/deb-sig/double-entry-generator/v2/pkg/ir"
 	degprovider "github.com/deb-sig/double-entry-generator/v2/pkg/provider"
 	"github.com/deb-sig/double-entry-generator/v2/pkg/provider/wechat"
 	degutil "github.com/deb-sig/double-entry-generator/v2/pkg/util"
@@ -76,13 +75,13 @@ func ruleValue[T any](rule reflect.Value, name string) (T, bool) {
 
 // fillCommissionAccount gives a bill with service fees an account to book
 // them to when the configuration names none, and says so.
-func fillCommissionAccount(config *degconfig.Config, orders []ir.Order) string {
+func fillCommissionAccount(config *degconfig.Config, rows []statementRow) string {
 	if config.DefaultCommissionAccount != "" {
 		return ""
 	}
 	count := 0
-	for _, order := range orders {
-		if order.Commission != 0 {
+	for _, row := range rows {
+		if row.Fee != 0 {
 			count++
 		}
 	}

@@ -205,7 +205,7 @@ func TestMeituanHSBCOrderGetsPostDateFromLaterHSBCImport(t *testing.T) {
 		t.Fatalf("entries = %#v\n%s", entries, preview["generatedBean"])
 	}
 	warnings := strings.Join(preview["warnings"].([]string), "\n")
-	if !strings.Contains(warnings, "美团账单行数核对通过：CSV 明细 3 条，配置忽略 1 条") || !strings.Contains(warnings, "补写汇丰记账日") {
+	if !strings.Contains(warnings, "美团行数核对通过：明细 3 条，跳过 1 条") || !strings.Contains(warnings, "补写汇丰记账日") {
 		t.Fatalf("warnings = %s", warnings)
 	}
 	result, err := server.commitImport(ctx, "meituanpreview1", "meituan", entries)

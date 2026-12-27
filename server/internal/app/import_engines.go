@@ -5,14 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
-	deganalyser "github.com/deb-sig/double-entry-generator/v2/pkg/analyser"
-	degcompiler "github.com/deb-sig/double-entry-generator/v2/pkg/compiler"
 	degconfig "github.com/deb-sig/double-entry-generator/v2/pkg/config"
-	"github.com/deb-sig/double-entry-generator/v2/pkg/consts"
-	degprovider "github.com/deb-sig/double-entry-generator/v2/pkg/provider"
 	"github.com/spf13/viper"
 )
 
@@ -23,7 +20,9 @@ type importEngine interface {
 }
 
 type importGenerationSummary struct {
+	// ParsedCount is the rows read, EntryCount the entries they became.
 	ParsedCount int
+	EntryCount  int
 	Ignored     []string
 	// Warnings are rows booked on an assumption the user should check.
 	Warnings []string
@@ -37,69 +36,49 @@ type importEngineInput struct {
 	OutputFile string
 }
 
-type degModuleImportEngine struct{}
-
-func (degModuleImportEngine) ID() string {
-	return "deg-module"
+// statementImportEngine reads a bill, then books it. parse never sees an
+// account of the ledger; book never sees the file.
+type statementImportEngine struct {
+	id    string
+	parse func(input importEngineInput) (importStatement, error)
+	book  func(ctx context.Context, s *Server, input importEngineInput, statement importStatement) (importBooking, error)
 }
 
-func (degModuleImportEngine) RequiredFiles(config importProviderConfig) []string {
+func (engine statementImportEngine) ID() string {
+	return engine.id
+}
+
+func (statementImportEngine) RequiredFiles(config importProviderConfig) []string {
 	return []string{"main.bean", config.Config, "scripts/dedup_import.py"}
 }
 
-func (degModuleImportEngine) Generate(ctx context.Context, s *Server, input importEngineInput) error {
-	config, err := loadDEGModuleConfig(ctx, s, input.Config)
+func (engine statementImportEngine) Generate(ctx context.Context, s *Server, input importEngineInput) error {
+	statement, err := engine.parse(input)
 	if err != nil {
 		return err
 	}
-	degProviderID := input.ProviderID
-	if input.Config.DEGProviderID != "" {
-		degProviderID = input.Config.DEGProviderID
-	}
-	provider, err := degprovider.New(degProviderID)
+	booking, err := engine.book(ctx, s, input, statement)
 	if err != nil {
 		return err
 	}
-	if err := validateDEGRules(config); err != nil {
-		return fmt.Errorf("%s 里的规则有误：%w", input.Config.Config, err)
-	}
-	keepUnknownWechatRows(provider)
-	ir, err := provider.Translate(input.InputFile)
-	if err != nil {
-		return err
-	}
-	warnings := unknownWechatRowWarnings(provider)
-	if warning := fillCommissionAccount(config, ir.Orders); warning != "" {
-		warnings = append(warnings, warning)
-	}
-	// Use the same IR, configuration snapshot and analyser as the compiler.
-	// This accounts for intentional ignores without concealing parser losses.
-	var summary importGenerationSummary
-	if input.Generation != nil {
-		analyser, err := deganalyser.New(degProviderID)
-		if err != nil {
-			return err
-		}
-		summary.ParsedCount = len(ir.Orders)
-		summary.Warnings = warnings
-		for _, order := range ir.Orders {
-			ignore, _, _, _, _ := analyser.GetAccountsAndTags(&order, config, degProviderID, consts.CompilerBeanCount)
-			if ignore {
-				summary.Ignored = append(summary.Ignored, fmt.Sprintf("配置忽略：%s %s %.2f %s（%s）", order.PayTime.Format("2006-01-02"), order.Peer, order.Money, order.Currency, order.Item))
-			}
-		}
-	}
-	compiler, err := degcompiler.New(degProviderID, consts.CompilerBeanCount, input.OutputFile, false, config, ir)
-	if err != nil {
-		return err
-	}
-	if err := compiler.Compile(); err != nil {
+	if err := checkBookingCoversStatement(statement, booking); err != nil {
 		return err
 	}
 	if input.Generation != nil {
+		summary := importGenerationSummary{
+			ParsedCount: len(statement.Rows),
+			EntryCount:  len(booking.Entries),
+			Warnings:    append(append([]string(nil), statement.Warnings...), booking.Warnings...),
+		}
+		for _, skipped := range booking.Skipped {
+			summary.Ignored = append(summary.Ignored, skipped.Reason)
+		}
 		*input.Generation = summary
 	}
-	return nil
+	if err := os.MkdirAll(filepath.Dir(input.OutputFile), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(input.OutputFile, []byte(renderBookedEntries(booking.Entries)), 0o600)
 }
 
 func loadDEGModuleConfig(ctx context.Context, s *Server, providerConfig importProviderConfig) (*degconfig.Config, error) {
@@ -124,32 +103,4 @@ func loadDEGModuleConfig(ctx context.Context, s *Server, providerConfig importPr
 		return nil, fmt.Errorf("解析 DEG 配置失败 %s: %w", providerConfig.Config, err)
 	}
 	return config, nil
-}
-
-func degImportEngine() importEngine {
-	return degModuleImportEngine{}
-}
-
-type nativeBeanImportEngine struct {
-	id       string
-	generate func(*Server, context.Context, string, string) error
-}
-
-func (engine nativeBeanImportEngine) ID() string {
-	if engine.id == "" {
-		return "native"
-	}
-	return engine.id
-}
-
-func (nativeBeanImportEngine) RequiredFiles(config importProviderConfig) []string {
-	return []string{"main.bean", config.Config, "scripts/dedup_import.py"}
-}
-
-func (engine nativeBeanImportEngine) Generate(ctx context.Context, s *Server, input importEngineInput) error {
-	return engine.generate(s, ctx, input.InputFile, input.OutputFile)
-}
-
-func nativeImportEngine(id string, generate func(*Server, context.Context, string, string) error) importEngine {
-	return nativeBeanImportEngine{id: id, generate: generate}
 }

@@ -66,7 +66,7 @@ func (s *Server) prepareCmbCheckingInput(inputFile, originalFilename, importID s
 	if err := os.WriteFile(outputFile, []byte(result.CSV), 0o600); err != nil {
 		return preparedImportInput{}, err
 	}
-	return preparedImportInput{InputFile: outputFile, Warnings: result.Warnings, RawRowCount: result.RowCount, FilteredRowCount: result.RowCount}, nil
+	return preparedImportInput{InputFile: outputFile, Warnings: result.Warnings, RawRowCount: result.RowCount, FilteredRowCount: result.RowCount, StatementRowCount: result.RowCount}, nil
 }
 
 func (s *Server) generateCmbCheckingBean(inputFile, outputFile string) error {
