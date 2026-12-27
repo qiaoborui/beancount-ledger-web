@@ -913,7 +913,7 @@ struct LedgerAPIClient: LedgerAPI, @unchecked Sendable {
             boundary: boundary,
             to: &body
         )
-        if !archivePassword.isEmpty {
+        if file.canBeLocked, !archivePassword.isEmpty {
             appendMultipartField(
                 name: "archivePassword",
                 value: archivePassword,

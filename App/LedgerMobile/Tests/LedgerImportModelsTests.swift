@@ -191,13 +191,18 @@ final class LedgerImportModelsTests: XCTestCase {
         XCTAssertNoThrow(try LedgerImportFileValidator.validate(name: "IMG_1.HEIC", byteCount: 1, providers: []))
         XCTAssertTrue(LedgerImportSelectedFile(name: "IMG_1.HEIC", data: Data([1])).isImage)
         XCTAssertFalse(LedgerImportSelectedFile(name: "may.pdf", data: Data([1])).isImage)
+        XCTAssertTrue(LedgerImportSelectedFile(name: "may.PDF", data: Data([1])).canBeLocked)
+        XCTAssertFalse(LedgerImportSelectedFile(name: "may.csv", data: Data([1])).canBeLocked)
+        for name in ["may.txt", "may.ofx", "may.QIF", "may.xml", "may.sta"] {
+            XCTAssertNoThrow(try LedgerImportFileValidator.validate(name: name, byteCount: 1, providers: []))
+        }
 
         XCTAssertThrowsError(try LedgerImportFileValidator.validate(
-            name: "statement.txt",
+            name: "statement.docx",
             byteCount: 1,
             providers: []
         )) { error in
-            XCTAssertEqual(error as? LedgerImportFileValidationError, .unsupported(".txt"))
+            XCTAssertEqual(error as? LedgerImportFileValidationError, .unsupported(".docx"))
         }
 
         XCTAssertThrowsError(try LedgerImportFileValidator.validate(

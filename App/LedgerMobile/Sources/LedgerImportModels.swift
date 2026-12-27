@@ -184,6 +184,8 @@ struct LedgerImportSelectedFile: Codable, Identifiable, Equatable, Sendable {
     }
 
     var isZIP: Bool { fileExtension == ".zip" }
+    /// A ZIP, a PDF, or an email with either attached can have a password.
+    var canBeLocked: Bool { [".zip", ".pdf", ".eml"].contains(fileExtension) }
     /// A screenshot or photo of a bill, which only Pilot can read.
     var isImage: Bool { LedgerMobileImportCapabilities.imageExtensions.contains(fileExtension) }
 }
