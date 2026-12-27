@@ -41,7 +41,8 @@ struct ImportHistoryView: View {
     /// The page's bottom safe area outside the import dock.
     @State private var pageBottomInset: CGFloat = 0
 
-    private static let supportedFileTypes = LedgerMobileImportCapabilities.supportedManualFileExtensions
+    private static let supportedFileTypes = (LedgerMobileImportCapabilities.supportedManualFileExtensions
+        + LedgerMobileImportCapabilities.imageExtensions.sorted())
         .compactMap { UTType(filenameExtension: String($0.dropFirst())) }
 
     private var statuses: [LedgerImportChannelStatus] {
@@ -710,10 +711,9 @@ struct ImportHistoryView: View {
         .padding(.top, LedgerSpace.small)
     }
 
-    /// The channels come from the app's own registry, never the server: a
-    /// device-parsed channel is offered only for a ledger on this device.
+    /// The channels come from the app's own registry, never the server.
     private func loadProviders() async {
-        providers = LedgerImportChannelRegistry.current.importableChannels(onDevice: session.isLocal).map(\.info)
+        providers = LedgerImportChannelRegistry.current.enabledChannels.map(\.info)
     }
 
     private var visibleGmailPending: [LedgerGmailPendingImport] {

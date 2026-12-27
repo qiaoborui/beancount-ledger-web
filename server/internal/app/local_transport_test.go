@@ -159,6 +159,7 @@ func TestLocalTransportGlobEntrypointAndDefaultImport(t *testing.T) {
 	if len(preview.Entries) != 1 {
 		t.Fatalf("preview entries=%d, result=%s", len(preview.Entries), result)
 	}
+	chooseAccounts(&preview.Entries[0], "Expenses:Food", "Assets:Cash")
 	original := input.WorkspaceRoot
 	stage := filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(original))), "staging", "import", "workspace")
 	if err := os.CopyFS(stage, os.DirFS(original)); err != nil {

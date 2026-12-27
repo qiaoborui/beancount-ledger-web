@@ -276,15 +276,7 @@ func (r *BillImporterRegistry) Detect(filename string, content []byte, override 
 		return providerDetection{}, fmt.Errorf("provider must be %s", strings.Join(r.IDs(), ", "))
 	}
 	ext := strings.ToLower(filepath.Ext(filename))
-	sample := string(content)
-	if len(content) > 32768 {
-		sample = string(content[:32768])
-	}
-	if ext == ".pdf" && strings.HasPrefix(sample, "%PDF-") {
-		if text, err := extractPDFPlainTextFromBytes(content); err == nil && strings.TrimSpace(text) != "" {
-			sample += "\n" + text
-		}
-	}
+	sample := importDetectionSample(content, ext)
 	for _, importer := range r.ordered {
 		if detection, ok := importer.Detect(filename, sample, ext); ok {
 			return detection, nil

@@ -266,7 +266,7 @@ func TestImportCommitHonorsExcludedPostDateFills(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.commitImportWithOptions(context.Background(), importID, "hsbchk-credit", nil, []string{match.Fills[0].ID}); err != nil {
+	if _, err := server.commitImportRequest(context.Background(), ImportCommitRequest{ImportID: importID, Provider: "hsbchk-credit", ExcludedPostDateFills: []string{match.Fills[0].ID}}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(mustRead(t, monthFile)), "post_date") {

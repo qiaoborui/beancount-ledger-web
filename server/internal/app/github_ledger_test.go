@@ -867,18 +867,18 @@ func TestGitHubAPIAppendAccountReadsValidationFilesFromGitHub(t *testing.T) {
 
 func TestGitHubAPIImportConfigReadsFromGitHub(t *testing.T) {
 	fake := newFakeGitHubLedgerAPI(t, map[string]string{
-		"imports/cmb-checking-config.yaml": "cashAccount: Assets:Bank:CMB\n",
+		"imports/cmb-checking-config.yaml": "currencyAccounts: {HKD: Assets:Bank:CMB}\n",
 	})
 	defer fake.server.Close()
 
 	cfg := githubAPITestConfig(t, fake)
 	server := &Server{cfg: cfg}
-	config, err := server.loadCmbCheckingConfig()
+	accounts, err := server.cmbCheckingCurrencyAccounts(t.Context(), "imports/cmb-checking-config.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.CashAccount != "Assets:Bank:CMB" {
-		t.Fatalf("config should be read from github, got %#v", config)
+	if accounts["HKD"] != "Assets:Bank:CMB" {
+		t.Fatalf("config should be read from github, got %#v", accounts)
 	}
 }
 

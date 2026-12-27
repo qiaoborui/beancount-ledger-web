@@ -41,6 +41,7 @@ type ImportEntry struct {
 	Metadata        map[string]string    `json:"metadata"`
 	Postings        []EntryPosting       `json:"postings"`
 	DuplicateHint   *ImportDuplicateHint `json:"duplicateHint,omitempty"`
+	importHints
 }
 
 type importProviderConfig struct {
@@ -73,6 +74,8 @@ type importMeta struct {
 	DateStart          string            `json:"dateStart,omitempty"`
 	DateEnd            string            `json:"dateEnd,omitempty"`
 	ExpectedEntryCount *int              `json:"expectedEntryCount,omitempty"`
+	// Table is the choice of columns to remember when the import is written.
+	Table *rememberedTable `json:"table,omitempty"`
 }
 
 type preparedImportInput struct {
@@ -81,9 +84,14 @@ type preparedImportInput struct {
 	Warnings         []string
 	RawRowCount      int
 	FilteredRowCount int
-	PrefilterSkipped int
-	DateStart        string
-	DateEnd          string
+	// StatementRowCount is how many rows the parser must read from InputFile,
+	// when preparing it counted them.
+	StatementRowCount int
+	PrefilterSkipped  int
+	DateStart         string
+	DateEnd           string
+	// Table is a choice of columns to remember with the import.
+	Table *rememberedTable
 }
 
 type beanSummary struct {
@@ -107,13 +115,16 @@ type ImportDocument struct {
 type importUpload struct {
 	Filename string
 	Content  []byte
+	// TableColumns is the user's choice for a table seen for the first time.
+	TableColumns *tableColumns
 }
 
-func (s *Server) createImportPreview(ctx context.Context, providerOverride string, alipayFundRounding bool, archivePassword string, header *multipart.FileHeader, originalHeader *multipart.FileHeader) (ginH, error) {
+func (s *Server) createImportPreview(ctx context.Context, providerOverride string, alipayFundRounding bool, archivePassword string, header *multipart.FileHeader, originalHeader *multipart.FileHeader, columns *tableColumns) (ginH, error) {
 	input, err := importUploadFromMultipart(header)
 	if err != nil {
 		return nil, err
 	}
+	input.TableColumns = columns
 	var original *importUpload
 	if originalHeader != nil {
 		value, err := importUploadFromMultipart(originalHeader)
@@ -205,13 +216,15 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	if inputFilename == "" {
 		inputFilename = upload.OriginalFilename
 	}
-	prepared, err := importer.Prepare(s, importFileInput{InputFile: upload.InputFile, OriginalFilename: inputFilename, ImportID: importID})
+	prepared, err := importer.Prepare(s, importFileInput{InputFile: upload.InputFile, OriginalFilename: inputFilename, ImportID: importID, TableColumns: input.TableColumns})
 	if err != nil {
 		return nil, err
 	}
 	if err := importer.Generate(ctx, s, prepared, generatedFile); err != nil {
 		return nil, err
 	}
+	prepared.Warnings = append(prepared.Warnings, prepared.Generation.Warnings...)
+	upload.Table = prepared.Table
 	rawGeneratedBean, err := os.ReadFile(generatedFile)
 	if err != nil {
 		return nil, err
@@ -225,6 +238,9 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	prepared.Warnings = append(prepared.Warnings, sourceWarnings...)
 	generatedBean := transactionOnlyBeanText(string(rawGeneratedBean))
 	generatedSummary := parseBeanSummary(generatedBean)
+	if generatedSummary.CandidateCount == 0 && prepared.RawRowCount == 0 && sourceAnalysis.RawRowCount == 0 && prepared.Generation.ParsedCount == 0 {
+		return nil, fmt.Errorf("没有从这份文件里读到任何交易（按%s解析）。请确认文件是该渠道导出的原始账单，或手动指定渠道再试", importer.ProviderLabel())
+	}
 	dedupInputBean, dedupInputFile := generatedBean, generatedFile
 	postDateMatch := postDateMatchResult{}
 	if upload.Provider == "hsbchk-credit" && generatedSummary.CandidateCount > 0 {
@@ -248,7 +264,7 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 		}
 	}
 	dedupReport := ""
-	_, filteredForDedup := importer.RowCounts(prepared, sourceAnalysis, generatedSummary)
+	_, filteredForDedup := importer.RowCounts(prepared, sourceAnalysis)
 	if generatedSummary.CandidateCount == 0 && prepared.RawRowCount > 0 && filteredForDedup == 0 {
 		dedupReport = "过滤后没有候选交易，已跳过去重。"
 		if err := os.WriteFile(dedupedFile, []byte(""), 0o600); err != nil {
@@ -301,7 +317,6 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	if skippedDuplicateCount < 0 {
 		skippedDuplicateCount = 0
 	}
-	excludedRowCount := importer.ExcludedRowCount(prepared, sourceAnalysis, generatedSummary)
 	warnings := append([]string{}, prepared.Warnings...)
 	if githubAPIEnabled(s.cfg) {
 		warnings = append(warnings, "GitHub API 写入模式使用 Postgres 读模型做预览去重；提交后等待本地 worker 索引更新。")
@@ -338,7 +353,7 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 	if err != nil {
 		return nil, err
 	}
-	rawRowCount, filteredRowCount := importer.RowCounts(prepared, sourceAnalysis, generatedSummary)
+	rawRowCount, filteredRowCount := importer.RowCounts(prepared, sourceAnalysis)
 	result = ginH{
 		"importId":              importID,
 		"provider":              upload.Provider,
@@ -352,7 +367,7 @@ func (s *Server) createImportPreviewFromUploadsWithID(ctx context.Context, impor
 		"rawRowCount":           rawRowCount,
 		"filteredRowCount":      filteredRowCount,
 		"generatedCount":        generatedSummary.CandidateCount,
-		"excludedRowCount":      excludedRowCount,
+		"excludedRowCount":      rawRowCount - filteredRowCount,
 		"skippedDuplicateCount": skippedDuplicateCount,
 		"dateStart":             nullableString(dateStart),
 		"dateEnd":               nullableString(dateEnd),
@@ -509,10 +524,11 @@ func importDuplicateFundingAccount(account string) bool {
 }
 
 func (s *Server) commitImport(ctx context.Context, importID, provider string, entries []ImportEntry) (ginH, error) {
-	return s.commitImportWithOptions(ctx, importID, provider, entries, nil)
+	return s.commitImportRequest(ctx, ImportCommitRequest{ImportID: importID, Provider: provider, Entries: entries})
 }
 
-func (s *Server) commitImportWithOptions(ctx context.Context, importID, provider string, entries []ImportEntry, excludedPostDateFills []string) (ginH, error) {
+func (s *Server) commitImportRequest(ctx context.Context, request ImportCommitRequest) (ginH, error) {
+	importID, provider, entries := request.ImportID, request.Provider, request.Entries
 	if _, err := s.ensureImportRequirements(provider); err != nil {
 		return nil, err
 	}
@@ -541,7 +557,11 @@ func (s *Server) commitImportWithOptions(ctx context.Context, importID, provider
 	if err != nil {
 		return nil, err
 	}
-	fills := selectPostDateFills(postDateMatch.Fills, excludedPostDateFills)
+	fills := selectPostDateFills(postDateMatch.Fills, request.ExcludedPostDateFills)
+	entries, duplicates, err := s.dropLateDuplicates(ctx, meta, entries)
+	if err != nil {
+		return nil, err
+	}
 	beanText := ""
 	summary := beanSummary{DateStart: meta.DateStart, DateEnd: meta.DateEnd}
 	if len(entries) > 0 {
@@ -563,6 +583,13 @@ func (s *Server) commitImportWithOptions(ctx context.Context, importID, provider
 	for _, account := range snapshot.Accounts {
 		accountSet[account.Account] = true
 	}
+	remembered := request.RememberedAccounts
+	for index := range remembered {
+		remembered[index].Provider = provider
+		if strings.TrimSpace(remembered[index].Method) == "" || !accountSet[remembered[index].Account] {
+			return nil, fmt.Errorf("无法记住付款方式“%s”：账户不存在: %s", remembered[index].Method, remembered[index].Account)
+		}
+	}
 	fallbackDocumentAccount := ""
 	if len(entries) > 0 {
 		fallbackDocumentAccount = entries[0].FundingAccount
@@ -578,11 +605,22 @@ func (s *Server) commitImportWithOptions(ctx context.Context, importID, provider
 	if meta.DocumentFile != "" {
 		sourceDocumentFile = meta.DocumentFile
 	}
-	written, err := s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, summary.DateStart, summary.DateEnd, sourceDocumentFile, documentFile, documentAccount, importID, fills, meta.StatementHash)
+	written, err := s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, summary.DateStart, summary.DateEnd, sourceDocumentFile, documentFile, documentAccount, importID, fills, meta.StatementHash, func(tx *LedgerWriteTransaction, layout ledgerLayout) error {
+		if err := s.rememberImportAccounts(tx, layout, remembered); err != nil {
+			return err
+		}
+		if err := s.rememberTable(tx, layout, meta.Table); err != nil {
+			return err
+		}
+		if placeholders := missingImportPlaceholders(entries, accountSet); placeholders != "" {
+			return s.writer.appendToAccountsFile(tx, placeholders)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	result := ginH{"ok": true, "outputFile": written.OutputFile, "includeFile": written.MonthFile, "documentFile": written.DocumentFile, "count": summary.CandidateCount, "postDateFillCount": len(fills), "beanText": beanText, "readModelPending": ledgerReadModelEnabled(s.cfg)}
+	result := ginH{"ok": true, "outputFile": written.OutputFile, "includeFile": written.MonthFile, "documentFile": written.DocumentFile, "count": summary.CandidateCount, "postDateFillCount": len(fills), "skippedDuplicateCount": duplicates, "beanText": beanText, "readModelPending": ledgerReadModelEnabled(s.cfg)}
 	if written.GitSHA != "" {
 		result["indexGitSHA"] = written.GitSHA
 	}
@@ -832,7 +870,7 @@ func (s *Server) saveImportUpload(ctx context.Context, input importUpload, origi
 	}
 	ext := strings.ToLower(filepath.Ext(originalName))
 	content := input.Content
-	detection, err := s.importerRegistry().Detect(originalName, content, providerOverride)
+	detection, err := s.detectImport(originalName, content, providerOverride, input.TableColumns)
 	if err != nil {
 		return importMeta{}, err
 	}
@@ -885,6 +923,28 @@ func (s *Server) saveImportUpload(ctx context.Context, input importUpload, origi
 		return importMeta{}, err
 	}
 	return meta, nil
+}
+
+// detectImport asks the channels first; what none of them claims may be a
+// table with known columns.
+func (s *Server) detectImport(filename string, content []byte, override string, columns *tableColumns) (providerDetection, error) {
+	if columns == nil {
+		detection, err := s.importerRegistry().Detect(filename, content, override)
+		if err == nil || override != "" {
+			return detection, err
+		}
+	}
+	detection, ok, err := s.detectTable(filename, content, columns)
+	if err == nil && !ok {
+		detection, ok, err = detectPDF(filename, content)
+	}
+	if err != nil {
+		return providerDetection{}, err
+	}
+	if !ok {
+		return providerDetection{}, errorsUnsupportedBillType()
+	}
+	return detection, nil
 }
 
 func (s *Server) ensureImportRequirements(provider string) (billImporter, error) {
@@ -954,7 +1014,7 @@ func (s *Server) prepareCmbInput(inputFile, originalFilename, importID string) (
 		return preparedImportInput{}, err
 	}
 	warnings = append(warnings, prefilter.Warnings...)
-	return preparedImportInput{InputFile: prefilteredFile, Warnings: warnings, RawRowCount: prefilter.RawRowCount, FilteredRowCount: prefilter.FilteredRowCount, PrefilterSkipped: prefilter.Skipped}, nil
+	return preparedImportInput{InputFile: prefilteredFile, Warnings: warnings, RawRowCount: prefilter.RawRowCount, FilteredRowCount: prefilter.FilteredRowCount, StatementRowCount: prefilter.FilteredRowCount, PrefilterSkipped: prefilter.Skipped}, nil
 }
 
 type cmbCSVPrefilter struct {
@@ -1065,6 +1125,11 @@ func (s *Server) validateAndRenderImportEntries(entries []ImportEntry) (string, 
 	for _, account := range snapshot.Accounts {
 		accountSet[account.Account] = true
 	}
+	// Entries written before their accounts are chosen wait under these; the
+	// commit opens the ones the ledger lacks.
+	for _, placeholder := range importPlaceholders {
+		accountSet[placeholder.account] = true
+	}
 	blocks := make([]string, 0, len(entries))
 	for index, entry := range entries {
 		if !regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`).MatchString(entry.Date) {
@@ -1115,6 +1180,11 @@ func (s *Server) validateAndRenderImportEntries(entries []ImportEntry) (string, 
 		if flag != "!" {
 			flag = "*"
 		}
+		// Without its own category to stand out by, an entry whose money
+		// account is still open is flagged for review.
+		if strings.HasPrefix(entry.CategoryAccount, unknownFunding) || strings.HasPrefix(entry.FundingAccount, unknownFunding) {
+			flag = "!"
+		}
 		tags := normalizeTransactionTags(entry.Tags)
 		tagText := ""
 		if len(tags) > 0 {
@@ -1150,10 +1220,10 @@ type writtenImportFiles struct {
 }
 
 func (s *Server) writeImportedBeanFile(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID string) (writtenImportFiles, error) {
-	return s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID, nil, "")
+	return s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID, nil, "", nil)
 }
 
-func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID string, fills []importPostDateFill, statementHash string) (writtenImportFiles, error) {
+func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID string, fills []importPostDateFill, statementHash string, alongside func(*LedgerWriteTransaction, ledgerLayout) error) (writtenImportFiles, error) {
 	written := writtenImportFiles{MonthFile: monthFile}
 	gitSHA, err := s.writer.RunTransactionWithSourceResult(ledgerWriteSourceImportCommit, func(tx *LedgerWriteTransaction) error {
 		if err := tx.PrefetchFiles([]string{mainBeanPath(s.cfg)}); err != nil {
@@ -1186,6 +1256,11 @@ func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanT
 		}
 		if err := applyPostDateFills(tx, s.cfg, fills, statementHash); err != nil {
 			return err
+		}
+		if alongside != nil {
+			if err := alongside(tx, layout); err != nil {
+				return err
+			}
 		}
 		outputFile, err = tx.UniquePath(outputFile)
 		if err != nil {
