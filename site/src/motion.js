@@ -55,7 +55,30 @@
       else target.pause();
     }
   }, { threshold: 0.3 });
-  document.querySelectorAll('video').forEach((video) => clips.observe(video));
+  document.querySelectorAll('video[loop]').forEach((video) => clips.observe(video));
+
+  // The film waits for a tap: its own button first, the browser's controls after.
+  const film = document.querySelector('.film');
+  if (film) {
+    const button = film.querySelector('button');
+    const videos = [...film.querySelectorAll('video')];
+    const play = () => {
+      const video = videos.find((candidate) => candidate.offsetWidth);
+      button.hidden = true;
+      video.controls = true;
+      video.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+      video.play().catch(() => {});
+    };
+    for (const video of videos) video.controls = false;
+    button.hidden = false;
+    button.addEventListener('click', play);
+    document.querySelector('a[href="#film"]').addEventListener('click', (event) => { event.preventDefault(); play(); });
+    // Scrolling away stops it, and so does turning the phone, which swaps the cut.
+    const seen = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) if (!isIntersecting) target.pause();
+    });
+    for (const video of videos) seen.observe(video);
+  }
 }
 
 // Scenes: scrolling drives the promo film's moves. Each has a tall section with

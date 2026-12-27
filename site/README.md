@@ -35,6 +35,8 @@ npx serve site/dist        # or open site/dist/index.html
   30 fps, each with a poster of the same name. `*-analysis` and `*-widgets` are
   crops. A `-dark` picture must match its light twin pixel for
   pixel, because the dark edge sweeps across both.
+  `film-*.mp4` are the promo film, landscape and portrait, with a poster each; it
+  exists in Chinese only, so the English page has none.
   `share-*.png` are the link preview images (1200 × 630).
 
 The privacy page is built from `docs/privacy-ios.md`, and the bean from the
@@ -43,8 +45,14 @@ there. The build stops if the policy uses Markdown it can't render.
 
 ## Deployment
 
-Cloudflare Workers Builds deploys `main`. `wrangler.jsonc` builds the site and
-serves `dist` as static files, so the dashboard needs only:
+The site is at <https://beanpilot.borry.org/>. Until the repository
+is connected to Cloudflare Workers Builds, publish by hand from an up-to-date
+`main`: `cd site && npx wrangler deploy`. Once connected, `main` deploys itself.
+
+`wrangler.jsonc` builds the site and serves `dist` as static files. `worker.mjs`
+runs for the film alone: static files there ignore Range requests, and without
+them a player can't seek. To connect the
+repository, the dashboard needs only:
 
 - Worker name `beanpilot`, the same as in `wrangler.jsonc`
 - Root directory `site`, no build command, deploy command `npx wrangler deploy`

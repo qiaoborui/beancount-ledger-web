@@ -91,11 +91,17 @@ export function home(t, ctx) {
   const main = `<section class="band hero">
   <h1>${t.hero.title.map((line) => `<span>${line}</span>`).join('')}</h1>
   <p class="lead">${t.hero.lead}</p>
-  <p class="actions">${download(t, config)}<a class="quiet" href="#say">${t.hero.more}</a></p>
+  <p class="actions">${download(t, config)}<a class="quiet" href="${t.film ? '#film' : '#say'}">${t.film?.more ?? t.hero.more}</a></p>
   <div class="stage n${t.hero.shots.length}">${t.hero.shots.map((shot) => phone(shot, false)).join('')}</div>
 </section>
 
-<section class="band say" id="say">
+${t.film ? `<section class="band film">
+  <h2>${t.film.title}</h2>
+  <p class="lead">${t.film.lead}</p>
+  <div class="frame" id="film">${t.film.clips.map(([shape, name, width, height]) => `<video class="${shape}" src="${root}assets/${name}.mp4" poster="${root}assets/${name}-poster.webp" aria-label="${t.film.label}" width="${width}" height="${height}" controls playsinline preload="none"></video>`).join('')}<button type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z"/></svg>${t.film.play}</button></div>
+</section>
+
+` : ''}<section class="band say" id="say">
   <h2>${t.demo.title}</h2>
   <p class="lead">${t.demo.lead}</p>
   <fieldset>
