@@ -39,9 +39,11 @@ type importEngineInput struct {
 // statementImportEngine reads a bill, then books it. parse never sees an
 // account of the ledger; book never sees the file.
 type statementImportEngine struct {
-	id    string
-	parse func(input importEngineInput) (importStatement, error)
-	book  func(ctx context.Context, s *Server, input importEngineInput, statement importStatement) (importBooking, error)
+	id string
+	// ownBooking is set when book also works without a configuration file.
+	ownBooking bool
+	parse      func(input importEngineInput) (importStatement, error)
+	book       func(ctx context.Context, s *Server, input importEngineInput, statement importStatement) (importBooking, error)
 }
 
 func (engine statementImportEngine) ID() string {
@@ -57,8 +59,15 @@ func (engine statementImportEngine) Generate(ctx context.Context, s *Server, inp
 	if err != nil {
 		return err
 	}
-	booking, err := engine.book(ctx, s, input, statement)
+	book := engine.book
+	if !engine.ownBooking && s.lacksImportConfig(input.Config.Config) {
+		book = bookWithoutConfig
+	}
+	booking, err := book(ctx, s, input, statement)
 	if err != nil {
+		return err
+	}
+	if err := s.fillImportAccounts(ctx, input.ProviderID, statement, &booking); err != nil {
 		return err
 	}
 	if err := checkBookingCoversStatement(statement, booking); err != nil {

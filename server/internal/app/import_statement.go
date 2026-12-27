@@ -16,6 +16,11 @@ type statementRowKind string
 const (
 	statementRowExpense statementRowKind = "expense"
 	statementRowIncome  statementRowKind = "income"
+	// statementRowRefund is money back for an earlier expense.
+	statementRowRefund statementRowKind = "refund"
+	// statementRowTransfer moves money from Instrument to CounterInstrument,
+	// or the other way when Amount is positive.
+	statementRowTransfer statementRowKind = "transfer"
 	// statementRowUnknown is a row whose direction the bill does not state,
 	// such as Alipay's 不计收支. Its Amount is negative by convention.
 	statementRowUnknown statementRowKind = "unknown"
@@ -32,14 +37,18 @@ type statementRow struct {
 	Currency     string
 	Counterparty string
 	Description  string
-	// Instrument is the payment method or card the bill names.
+	// Instrument is the wallet or card Amount belongs to, as the bill names it.
 	Instrument string
-	Kind       statementRowKind
+	// CounterInstrument is the other end of a transfer, when the bill names it.
+	CounterInstrument string
+	Kind              statementRowKind
 	// Fee is charged on top of Amount, in cents.
 	Fee     int
 	OrderID string
 	// CategoryHint is the bill's own category, such as Alipay's 交易分类.
 	CategoryHint string
+	// Metadata is written with the entry.
+	Metadata []bookedMetadata
 	// source is the parser's own record, which the YAML rules match against.
 	source any
 }

@@ -668,9 +668,7 @@ struct NativeImportFlowView: View {
     }
 
     private func canRememberFunding(_ preview: LedgerImportPreview) -> Bool {
-        guard session.localRepository != nil,
-              let kind = LedgerImportChannelRegistry.current.enabledChannel(preview.provider)?.setup?.template?.kind else { return false }
-        return kind == .alipay || kind == .wechat
+        session.localRepository != nil && !LedgerCSVImportParser.isDeviceImportID(preview.importID)
     }
 
     private func fundingRow(_ group: ImportFundingGroup, provider: String, open: Set<String>) -> some View {
@@ -744,11 +742,8 @@ struct NativeImportFlowView: View {
     private func fundingAdditions(preview: LedgerImportPreview, written: [LedgerImportEntry]) -> ImportAdditions {
         var additions = ImportAdditions(openings: ImportFundingMapping.openings(
             written: written, open: openAccountSet, aliases: fundingAliases))
-        if rememberFundingMappings, canRememberFunding(preview),
-           let template = LedgerImportChannelRegistry.current.enabledChannel(preview.provider)?.setup?.template {
+        if rememberFundingMappings, canRememberFunding(preview) {
             additions.rules = ImportFundingMapping.remembered(mappings: fundingMappings, written: written)
-            additions.configPath = template.path
-            additions.configSection = template.kind == .alipay ? "alipay" : "wechat"
         }
         return additions
     }
@@ -873,7 +868,8 @@ struct NativeImportFlowView: View {
         let entry = reviewedEntries[index]
         let account = updated.fundingAccount
         let shared = sharesAccount ? ImportFundingMapping.sharingMissingMethod(with: entry, in: selectedEntries) : []
-        let method = (entry.method ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let sameMerchant = ImportFundingMapping.sharingMissingCategory(with: entry, in: selectedEntries)
+        let method = entry.paymentMethod
         if ImportReviewQueue.isMissingAccount(entry.fundingAccount) {
             if let suggestion = newAccountSuggestion(for: entry, provider: provider), suggestion.account == account {
                 fundingAliases[account] = suggestion.alias
@@ -882,6 +878,10 @@ struct NativeImportFlowView: View {
             let others = ImportFundingMapping.sharingMissingMethod(with: entry, in: selectedEntries)
             if !method.isEmpty, sharesAccount || others.isEmpty { fundingMappings[method] = account }
         }
+        if let other = entry.counterInstrument, !other.isEmpty, ImportReviewQueue.isMissingAccount(entry.categoryAccount),
+           ImportEntryAccounts.isFunding(updated.categoryAccount) {
+            fundingMappings[other] = updated.categoryAccount
+        }
         reviewedEntries[index] = updated
         // It was left out when 返回 came back to it.
         includedEntryIDs.insert(updated.id)
@@ -889,6 +889,14 @@ struct NativeImportFlowView: View {
             let other = reviewedEntries[index]
             if let booked = ImportEntryAccounts.applying(category: other.categoryAccount, funding: account, to: other,
                                                          allowed: [account]) { reviewedEntries[index] = booked }
+        }
+        for index in reviewedEntries.indices where sameMerchant.contains(reviewedEntries[index].id) {
+            let other = reviewedEntries[index]
+            if var booked = ImportEntryAccounts.applying(category: updated.categoryAccount, funding: other.fundingAccount, to: other,
+                                                         allowed: [updated.categoryAccount]) {
+                booked.categoryBasis = "history"
+                reviewedEntries[index] = booked
+            }
         }
         persistDraft()
         LedgerFeedback.light()
@@ -899,7 +907,7 @@ struct NativeImportFlowView: View {
     /// account and the ledger has none for it.
     private func newAccountSuggestion(for entry: LedgerImportEntry, provider: String) -> ImportFundingMapping.Suggestion? {
         guard ImportReviewQueue.isMissingAccount(entry.fundingAccount),
-              let suggestion = ImportFundingMapping.suggestion(forMethod: entry.method ?? "", provider: provider),
+              let suggestion = ImportFundingMapping.suggestion(forMethod: entry.paymentMethod, provider: provider),
               ImportFundingMapping.existingAccount(for: suggestion, open: openAccountSet) == nil else { return nil }
         return suggestion
     }
@@ -1357,6 +1365,12 @@ struct NativeImportFlowView: View {
                                 .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("import-post-date-fill-count")
+                        }
+                        if let skipped = result.skippedDuplicateCount, skipped > 0 {
+                            Text("\(skipped) 笔账本里已经有了，没有重复写入。")
+                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("import-skipped-duplicate-count")
                         }
                     }
                     .keyframeAnimator(initialValue: completionStartsDrawn ? 1.0 : 0, trigger: completionRevealTrigger) { heading, settle in
@@ -2286,6 +2300,12 @@ private struct ImportEntryReviewRow: View {
                             // Wraps with the text size instead of cutting the
                             // category off; a missing one is outlined.
                             LedgerCategoryTag(label: category, identifier: "import-entry-category-\(entry.id)")
+                            if let suggestion = entry.suggestionText {
+                                Text(suggestion)
+                                    .balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("import-entry-suggestion-\(entry.id)")
+                            }
                             if let tags = entry.tags, !tags.isEmpty {
                                 Text(tags.prefix(2).map { "#\($0)" }.joined(separator: " "))
                                     .balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta).lineLimit(1)

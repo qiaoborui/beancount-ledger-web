@@ -90,6 +90,9 @@ type ImportCommitRequest struct {
 	Entries  []ImportEntry `json:"entries"`
 	// ExcludedPostDateFills lists preview postDateFills ids the user declined.
 	ExcludedPostDateFills []string `json:"excludedPostDateFills,omitempty"`
+	// RememberedAccounts are the accounts the user chose for the bill's
+	// payment methods, used again for the next bill of this provider.
+	RememberedAccounts []RememberedImportAccount `json:"rememberedAccounts,omitempty"`
 }
 
 var (

@@ -1241,9 +1241,11 @@ actor LocalLedgerRepository: LedgerRepository {
         }
         // Archive-only imports deliberately have no transaction records.
         if !request.entries.isEmpty { try BookkeepingDraft.imported(request.entries).validate() }
+        var request = request
+        if !additions.rules.isEmpty { request.rememberedAccounts = additions.rules }
         return try await prepare(draftRevision: UUID(), expected: expected,
             operations: try openingOperations(additions) + [("/api/ledger/imports/commit", try json(request))],
-            importID: request.importID, additions: additions)
+            importID: request.importID)
     }
 
     /// The accounts an import opens go first, so the entries that follow book
@@ -1281,8 +1283,7 @@ actor LocalLedgerRepository: LedgerRepository {
         let result = LocalLedgerResponse(result: try JSONSerialization.data(withJSONObject: summary))
         return try await prepare(draftRevision: UUID(), expected: expected,
             operations: try openingOperations(additions) + records.map { ("/api/ledger/append", $0) },
-            importID: request.importID, archive: document.map { ($0, pending.file.data) }, deviceResult: result,
-            additions: additions)
+            importID: request.importID, archive: document.map { ($0, pending.file.data) }, deviceResult: result)
     }
 
     func prepareBeanTransactions(_ text: String) async throws -> PreparedBookkeepingChange {
@@ -1332,7 +1333,6 @@ actor LocalLedgerRepository: LedgerRepository {
     private func prepare(draftRevision: UUID, expected: UUID, operations: [(String, BQLCell)],
                          importID: String? = nil, archive: (path: String, data: Data)? = nil,
                          deviceResult: LocalLedgerResponse? = nil,
-                         additions: ImportAdditions = .init(),
                          finishing: (@Sendable (URL) throws -> Void)? = nil) async throws -> PreparedBookkeepingChange {
         try await ensureWritable()
         let engine = engine, validator = validator, entrypoint = descriptor.entrypoint
@@ -1358,7 +1358,6 @@ actor LocalLedgerRepository: LedgerRepository {
                 try archive.data.write(to: target, options: .withoutOverwriting)
             }
             if let deviceResult { await box.set(deviceResult) }
-            try Self.rememberRules(additions, in: root)
             try finishing?(root)
         }, validator: { root in try await validator(root, entrypoint) })
         let preview = PreparedBookkeepingChange(id: UUID(), ledgerID: descriptor.id,
@@ -1368,19 +1367,6 @@ actor LocalLedgerRepository: LedgerRepository {
         if preparedOperations.count >= 4 { preparedOperations.removeAll() }
         preparedOperations[preview.id] = .init(preview: preview, importID: importID, result: await box.data)
         return preview
-    }
-
-    /// Appends the remembered payment-method rules to the channel's
-    /// configuration. A ledger without that file is left alone: the converter
-    /// then uses the accounts the ledger has, and a file made here would need
-    /// defaults this import cannot know.
-    private static func rememberRules(_ additions: ImportAdditions, in root: URL) throws {
-        guard !additions.rules.isEmpty, let path = additions.configPath, let section = additions.configSection else { return }
-        let file = root.appendingPathComponent(path)
-        guard let data = try? Data(contentsOf: file), let content = String(data: data, encoding: .utf8),
-              let updated = ImportConfigRules.appending(additions.rules, section: section, to: content),
-              updated != content else { return }
-        try Data(updated.utf8).write(to: file, options: .atomic)
     }
 
     func discardPrepared(_ preview: PreparedBookkeepingChange) async {

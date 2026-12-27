@@ -186,7 +186,8 @@ final class LedgerSetupCardsTests: XCTestCase {
         XCTAssertEqual(configs.map(\.path), ["imports/alipay-config.yaml", "imports/wechat-config.yaml",
                                               "imports/hsbchk-credit-card-config.yaml", "imports/cmb-checking-config.yaml",
                                               "imports/meituan-config.yaml"])
-        let opened = Set(accounts.map(\.account)).union(categories)
+        // What no rule matches is left for the import to suggest or ask.
+        let opened = Set(accounts.map(\.account)).union(categories).union(["Expenses:Unknown", "Income:Unknown"])
         for config in configs {
             for line in config.content.split(separator: "\n") {
                 guard let range = line.range(of: #"(Assets|Liabilities|Income|Expenses):[A-Za-z0-9:-]+"#, options: .regularExpression) else { continue }

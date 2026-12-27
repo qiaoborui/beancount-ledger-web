@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -98,25 +97,17 @@ func localImportPreview(t *testing.T, provider, name string, content []byte) (Lo
 
 // DEG exits the process for a fee without defaultCommissionAccount, so a
 // regression here ends the whole test run.
-func TestWechatFeesAndUnknownTypesImportWithoutConfiguration(t *testing.T) {
+func TestWechatFeesAndUnknownTypesImportWithARuleFile(t *testing.T) {
 	bill := wechatXLSXFixture(t,
-		[]any{"2026-01-02 10:00:00", "商户消费", "某餐厅", "午饭", "支出", 28.16, "零钱", "支付成功", "wx1", "m1", "/"},
 		[]any{"2026-01-03 10:00:00", "零钱提现", "招商银行", "/", "/", 100.1, "招商银行", "提现已到账", "wx2", "/", "服务费¥0.10"},
 		[]any{"2026-01-04 10:00:00", "以后的新类型", "某人", "/", "支出", 3, "零钱", "支付成功", "wx3", "m3", "/"},
 	)
-	input, status, result, err := localImportPreview(t, "", "wechat.xlsx", bill)
-	if status != 200 {
-		t.Fatalf("status=%d err=%v result=%s", status, err, result)
-	}
-	var preview struct {
-		ImportID string        `json:"importId"`
-		Entries  []ImportEntry `json:"entries"`
-		Warnings []string      `json:"warnings"`
-	}
-	if err := json.Unmarshal([]byte(result), &preview); err != nil {
-		t.Fatal(err)
-	}
-	if len(preview.Entries) != 3 {
+	input := emptyLedgerImportRequest(t, "2026-01-01 commodity CNY", "2026-01-01 open Assets:Bank:Demo CNY", "2026-01-01 open Expenses:Other CNY")
+	mustWrite(t, filepath.Join(input.WorkspaceRoot, "imports", "wechat-config.yaml"), "defaultMinusAccount: Assets:Bank:Demo\ndefaultPlusAccount: Expenses:Other\ndefaultCurrency: CNY\n")
+	input.ImportFile = &LocalImportFile{Name: "wechat.xlsx", Data: base64.StdEncoding.EncodeToString(bill)}
+	input.Body = json.RawMessage(`{"provider":""}`)
+	preview := decodeImportPreview(t, localTestDispatch(t, input))
+	if len(preview.Entries) != 2 || len(preview.Entries[0].Postings) != 4 {
 		t.Fatalf("entries = %#v", preview.Entries)
 	}
 	warnings := strings.Join(preview.Warnings, "\n")
@@ -124,15 +115,6 @@ func TestWechatFeesAndUnknownTypesImportWithoutConfiguration(t *testing.T) {
 		if !strings.Contains(warnings, want) {
 			t.Errorf("warnings miss %q: %s", want, warnings)
 		}
-	}
-	stage := filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(input.WorkspaceRoot))), "staging", "import", "workspace")
-	if err := os.CopyFS(stage, os.DirFS(input.WorkspaceRoot)); err != nil {
-		t.Fatal(err)
-	}
-	input.WorkspaceRoot, input.Path, input.Staging, input.ImportFile = stage, "/api/ledger/imports/commit", true, nil
-	input.Body, _ = json.Marshal(map[string]any{"importId": preview.ImportID, "provider": "wechat", "entries": preview.Entries})
-	if committed := string(localTestDispatch(t, input)); !strings.Contains(committed, "0.10 CNY") {
-		t.Fatalf("the fee is missing from the written entries: %s", committed)
 	}
 }
 

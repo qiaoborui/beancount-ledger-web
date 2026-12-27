@@ -158,6 +158,7 @@ func comparableEntries(t *testing.T, bean string) []ImportEntry {
 		if entries[index].OrderID == "" {
 			entries[index].ID = ""
 		}
+		entries[index].importHints = importHints{}
 		for posting := range entries[index].Postings {
 			if entries[index].Postings[posting].Amount == "-0.00" {
 				entries[index].Postings[posting].Amount = "0.00"

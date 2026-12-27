@@ -41,6 +41,7 @@ type ImportEntry struct {
 	Metadata        map[string]string    `json:"metadata"`
 	Postings        []EntryPosting       `json:"postings"`
 	DuplicateHint   *ImportDuplicateHint `json:"duplicateHint,omitempty"`
+	importHints
 }
 
 type importProviderConfig struct {
@@ -515,10 +516,11 @@ func importDuplicateFundingAccount(account string) bool {
 }
 
 func (s *Server) commitImport(ctx context.Context, importID, provider string, entries []ImportEntry) (ginH, error) {
-	return s.commitImportWithOptions(ctx, importID, provider, entries, nil)
+	return s.commitImportRequest(ctx, ImportCommitRequest{ImportID: importID, Provider: provider, Entries: entries})
 }
 
-func (s *Server) commitImportWithOptions(ctx context.Context, importID, provider string, entries []ImportEntry, excludedPostDateFills []string) (ginH, error) {
+func (s *Server) commitImportRequest(ctx context.Context, request ImportCommitRequest) (ginH, error) {
+	importID, provider, entries := request.ImportID, request.Provider, request.Entries
 	if _, err := s.ensureImportRequirements(provider); err != nil {
 		return nil, err
 	}
@@ -547,7 +549,11 @@ func (s *Server) commitImportWithOptions(ctx context.Context, importID, provider
 	if err != nil {
 		return nil, err
 	}
-	fills := selectPostDateFills(postDateMatch.Fills, excludedPostDateFills)
+	fills := selectPostDateFills(postDateMatch.Fills, request.ExcludedPostDateFills)
+	entries, duplicates, err := s.dropLateDuplicates(ctx, meta, entries)
+	if err != nil {
+		return nil, err
+	}
 	beanText := ""
 	summary := beanSummary{DateStart: meta.DateStart, DateEnd: meta.DateEnd}
 	if len(entries) > 0 {
@@ -569,6 +575,13 @@ func (s *Server) commitImportWithOptions(ctx context.Context, importID, provider
 	for _, account := range snapshot.Accounts {
 		accountSet[account.Account] = true
 	}
+	remembered := request.RememberedAccounts
+	for index := range remembered {
+		remembered[index].Provider = provider
+		if strings.TrimSpace(remembered[index].Method) == "" || !accountSet[remembered[index].Account] {
+			return nil, fmt.Errorf("无法记住付款方式“%s”：账户不存在: %s", remembered[index].Method, remembered[index].Account)
+		}
+	}
 	fallbackDocumentAccount := ""
 	if len(entries) > 0 {
 		fallbackDocumentAccount = entries[0].FundingAccount
@@ -584,11 +597,11 @@ func (s *Server) commitImportWithOptions(ctx context.Context, importID, provider
 	if meta.DocumentFile != "" {
 		sourceDocumentFile = meta.DocumentFile
 	}
-	written, err := s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, summary.DateStart, summary.DateEnd, sourceDocumentFile, documentFile, documentAccount, importID, fills, meta.StatementHash)
+	written, err := s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, summary.DateStart, summary.DateEnd, sourceDocumentFile, documentFile, documentAccount, importID, fills, meta.StatementHash, remembered, missingImportPlaceholders(entries, accountSet))
 	if err != nil {
 		return nil, err
 	}
-	result := ginH{"ok": true, "outputFile": written.OutputFile, "includeFile": written.MonthFile, "documentFile": written.DocumentFile, "count": summary.CandidateCount, "postDateFillCount": len(fills), "beanText": beanText, "readModelPending": ledgerReadModelEnabled(s.cfg)}
+	result := ginH{"ok": true, "outputFile": written.OutputFile, "includeFile": written.MonthFile, "documentFile": written.DocumentFile, "count": summary.CandidateCount, "postDateFillCount": len(fills), "skippedDuplicateCount": duplicates, "beanText": beanText, "readModelPending": ledgerReadModelEnabled(s.cfg)}
 	if written.GitSHA != "" {
 		result["indexGitSHA"] = written.GitSHA
 	}
@@ -1071,6 +1084,11 @@ func (s *Server) validateAndRenderImportEntries(entries []ImportEntry) (string, 
 	for _, account := range snapshot.Accounts {
 		accountSet[account.Account] = true
 	}
+	// Entries written before their accounts are chosen wait under these; the
+	// commit opens the ones the ledger lacks.
+	for _, placeholder := range importPlaceholders {
+		accountSet[placeholder.account] = true
+	}
 	blocks := make([]string, 0, len(entries))
 	for index, entry := range entries {
 		if !regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`).MatchString(entry.Date) {
@@ -1121,6 +1139,11 @@ func (s *Server) validateAndRenderImportEntries(entries []ImportEntry) (string, 
 		if flag != "!" {
 			flag = "*"
 		}
+		// Without its own category to stand out by, an entry whose money
+		// account is still open is flagged for review.
+		if strings.HasPrefix(entry.CategoryAccount, unknownFunding) || strings.HasPrefix(entry.FundingAccount, unknownFunding) {
+			flag = "!"
+		}
 		tags := normalizeTransactionTags(entry.Tags)
 		tagText := ""
 		if len(tags) > 0 {
@@ -1156,10 +1179,10 @@ type writtenImportFiles struct {
 }
 
 func (s *Server) writeImportedBeanFile(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID string) (writtenImportFiles, error) {
-	return s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID, nil, "")
+	return s.writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID, nil, "", nil, "")
 }
 
-func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID string, fills []importPostDateFill, statementHash string) (writtenImportFiles, error) {
+func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanText, provider, start, end, sourceFile, documentFile, documentAccount, importID string, fills []importPostDateFill, statementHash string, remembered []RememberedImportAccount, placeholders string) (writtenImportFiles, error) {
 	written := writtenImportFiles{MonthFile: monthFile}
 	gitSHA, err := s.writer.RunTransactionWithSourceResult(ledgerWriteSourceImportCommit, func(tx *LedgerWriteTransaction) error {
 		if err := tx.PrefetchFiles([]string{mainBeanPath(s.cfg)}); err != nil {
@@ -1192,6 +1215,14 @@ func (s *Server) writeImportedBeanFileWithPostDates(outputFile, monthFile, beanT
 		}
 		if err := applyPostDateFills(tx, s.cfg, fills, statementHash); err != nil {
 			return err
+		}
+		if err := s.rememberImportAccounts(tx, layout, remembered); err != nil {
+			return err
+		}
+		if placeholders != "" {
+			if err := s.writer.appendToAccountsFile(tx, placeholders); err != nil {
+				return err
+			}
 		}
 		outputFile, err = tx.UniquePath(outputFile)
 		if err != nil {

@@ -196,13 +196,36 @@ func parseCcbCreditStatement(input importEngineInput) (importStatement, error) {
 		// A card bill lists a purchase as a positive amount.
 		amount := -cents(row.SettlementAmount)
 		row.SettlementCurrency = valueOr(row.SettlementCurrency, "CNY")
+		instrument := "建设银行信用卡"
+		if row.CardLast4 != "" {
+			instrument += "(" + row.CardLast4 + ")"
+		}
 		statement.Rows = append(statement.Rows, statementRow{
 			Line: index + 1, Date: row.TransactionDate, Amount: amount, Currency: row.SettlementCurrency,
-			Counterparty: ccbCreditPayee(row.Description), Description: row.Description, Instrument: row.CardLast4,
-			Kind: statementKindForAmount(amount), OrderID: ccbCreditOrderID(row), source: row,
+			Counterparty: ccbCreditPayee(row.Description), Description: row.Description, Instrument: instrument,
+			Kind: creditCardRowKind(amount, row.Description), OrderID: ccbCreditOrderID(row),
+			Metadata: ccbCreditMetadata(row), source: row,
 		})
 	}
 	return statement, nil
+}
+
+func ccbCreditMetadata(row ccbCreditRow) []bookedMetadata {
+	txType := "charge"
+	if cents(row.SettlementAmount) < 0 {
+		txType = "refund"
+	}
+	var entry bookedEntry
+	entry.meta("cardLast4", row.CardLast4)
+	entry.meta("method", "建设银行信用卡")
+	entry.meta("orderId", ccbCreditOrderID(row))
+	entry.meta("postingDate", row.PostingDate)
+	entry.meta("row", strconv.Itoa(row.RowNumber))
+	entry.meta("source", "ccb-credit")
+	entry.meta("txType", txType)
+	entry.meta("transactionCurrency", row.TransactionCurrency)
+	entry.meta("transactionAmount", row.TransactionAmount)
+	return entry.Metadata
 }
 
 func bookCcbCreditStatement(_ context.Context, s *Server, _ importEngineInput, statement importStatement) (importBooking, error) {
@@ -308,16 +331,7 @@ func bookCcbCreditRow(statementRow statementRow, config ccbCreditConfig) (booked
 	if ignore {
 		return bookedEntry{}, true
 	}
-	entry := bookedEntry{Lines: []int{statementRow.Line}, Date: statementRow.Date, Payee: statementRow.Counterparty, Narration: statementRow.Description, Tags: sanitizeBeanTags(tags)}
-	entry.meta("cardLast4", row.CardLast4)
-	entry.meta("method", "建设银行信用卡")
-	entry.meta("orderId", statementRow.OrderID)
-	entry.meta("postingDate", row.PostingDate)
-	entry.meta("row", strconv.Itoa(row.RowNumber))
-	entry.meta("source", "ccb-credit")
-	entry.meta("txType", txType)
-	entry.meta("transactionCurrency", row.TransactionCurrency)
-	entry.meta("transactionAmount", row.TransactionAmount)
+	entry := bookedEntry{Lines: []int{statementRow.Line}, Date: statementRow.Date, Payee: statementRow.Counterparty, Narration: statementRow.Description, Tags: sanitizeBeanTags(tags), Metadata: statementRow.Metadata}
 	currency := valueOr(statementRow.Currency, config.DefaultCurrency)
 	entry.post(target, amount, currency)
 	entry.post(config.DefaultCashAccount, -amount, currency)

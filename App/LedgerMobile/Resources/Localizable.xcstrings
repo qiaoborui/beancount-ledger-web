@@ -7764,6 +7764,16 @@
         }
       }
     },
+    "付款账户按卡号或名称匹配" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payment account matched by card number or name"
+          }
+        }
+      }
+    },
     "令牌" : {
       "localizations" : {
         "en" : {
@@ -11302,6 +11312,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Category must be an expense or income account: %@"
+          }
+        }
+      }
+    },
+    "分类按以前的记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category from past entries"
+          }
+        }
+      }
+    },
+    "分类按账单里的类别" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category from the bill"
           }
         }
       }
@@ -40854,6 +40884,16 @@
         }
       }
     },
+    "%lld 笔账本里已经有了，没有重复写入。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld already in the ledger, not written again."
+          }
+        }
+      }
+    },
     "每天可花 %@" : {
       "localizations" : {
         "en" : {
@@ -40880,6 +40920,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "with carryover"
+          }
+        }
+      }
+    },
+    "对方账户按卡号或名称匹配" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other account matched by card number or name"
           }
         }
       }

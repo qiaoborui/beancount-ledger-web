@@ -15,9 +15,9 @@ struct ImportFundingGroup: Identifiable, Equatable {
     var count: Int { entryIDs.count }
 }
 
-/// A payment method the person mapped to an account, remembered as a
-/// `methodAccount` rule in the channel's configuration.
-struct ImportRememberedRule: Equatable, Hashable, Sendable {
+/// A payment method the person mapped to an account. The import writes it to
+/// `imports/remembered-accounts.yaml`, which the engine reads for the next bill.
+struct ImportRememberedRule: Codable, Equatable, Hashable, Sendable {
     let method: String
     let account: String
 }
@@ -27,11 +27,6 @@ struct ImportRememberedRule: Equatable, Hashable, Sendable {
 struct ImportAdditions: Equatable, Sendable {
     var openings: [LedgerAccountInput] = []
     var rules: [ImportRememberedRule] = []
-    /// The channel configuration file the rules go into, and its section.
-    var configPath: String?
-    var configSection: String?
-
-    var isEmpty: Bool { openings.isEmpty && (rules.isEmpty || configPath == nil) }
 }
 
 enum ImportFundingMapping {
@@ -42,7 +37,7 @@ enum ImportFundingMapping {
         var byMethod: [String: [LedgerImportEntry]] = [:]
         for entry in entries where ImportEntryAccounts.isFunding(entry.fundingAccount)
             || ImportReviewQueue.isMissingAccount(entry.fundingAccount) {
-            let key = (entry.method ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = entry.paymentMethod
             if byMethod[key] == nil { order.append(key) }
             byMethod[key, default: []].append(entry)
         }
@@ -188,85 +183,10 @@ enum ImportFundingMapping {
     /// The rules to remember: methods the person mapped by hand that a written
     /// entry still books to.
     static func remembered(mappings: [String: String], written: [LedgerImportEntry]) -> [ImportRememberedRule] {
-        let used = Set(written.map(\.fundingAccount))
+        let used = Set(written.flatMap { [$0.fundingAccount, $0.categoryAccount] })
         return mappings.compactMap { method, account in
             method.isEmpty || !used.contains(account) ? nil : ImportRememberedRule(method: method, account: account)
         }
         .sorted { $0.method < $1.method }
-    }
-}
-
-/// Writes remembered payment-method rules into a channel's configuration
-/// file. The converter applies every matching rule in order and a later one
-/// overrides an earlier one, so a rule appended last wins over the rules a
-/// ledger started with.
-enum ImportConfigRules {
-    /// The file with `rules` appended under `section` (`alipay`, `wechat`).
-    /// Nil when the section's rules are written in a form this does not edit.
-    static func appending(_ rules: [ImportRememberedRule], section: String, to content: String) -> String? {
-        guard !rules.isEmpty else { return content }
-        var lines = content.components(separatedBy: "\n")
-        if lines.last == "" { lines.removeLast() }
-        func isTopLevel(_ line: String) -> Bool {
-            guard let first = line.first else { return false }
-            return first != " " && first != "\t" && first != "#" && first != "-"
-        }
-        func indent(_ line: String) -> Int { line.prefix { $0 == " " }.count }
-
-        guard let top = lines.firstIndex(of: section + ":") else {
-            let block = blocks(rules, itemIndent: 4)
-            var out = lines
-            if !out.isEmpty, out.last != "" { out.append("") }
-            out += [section + ":", "  rules:"] + block
-            return out.joined(separator: "\n") + "\n"
-        }
-        var end = lines.count
-        for index in (top + 1)..<lines.count where isTopLevel(lines[index]) { end = index; break }
-        var rulesAt: Int?
-        for index in (top + 1)..<end {
-            let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
-            if trimmed == "rules:" { rulesAt = index; break }
-            if trimmed.hasPrefix("rules:") { return nil }
-        }
-        guard let rulesAt else {
-            var insertAt = end
-            while insertAt > top + 1, lines[insertAt - 1].trimmingCharacters(in: .whitespaces).isEmpty { insertAt -= 1 }
-            lines.insert(contentsOf: ["  rules:"] + blocks(rules, itemIndent: 4), at: insertAt)
-            return lines.joined(separator: "\n") + "\n"
-        }
-        // The list ends at the first line back at the key's own level that is
-        // not one of its items.
-        var listEnd = end
-        for index in (rulesAt + 1)..<end {
-            let line = lines[index]
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty || trimmed.hasPrefix("#") { continue }
-            if indent(line) <= indent(lines[rulesAt]), !trimmed.hasPrefix("-") { listEnd = index; break }
-        }
-        let itemIndent = (rulesAt + 1..<listEnd).lazy
-            .first { lines[$0].trimmingCharacters(in: .whitespaces).hasPrefix("-") }
-            .map { indent(lines[$0]) } ?? 4
-        let existing = lines[(rulesAt + 1)..<listEnd].joined(separator: "\n")
-        let missing = rules.filter { !existing.contains(block(for: $0, itemIndent: itemIndent).joined(separator: "\n")) }
-        guard !missing.isEmpty else { return content }
-        var insertAt = listEnd
-        while insertAt > rulesAt + 1, lines[insertAt - 1].trimmingCharacters(in: .whitespaces).isEmpty { insertAt -= 1 }
-        lines.insert(contentsOf: blocks(missing, itemIndent: itemIndent), at: insertAt)
-        return lines.joined(separator: "\n") + "\n"
-    }
-
-    private static func blocks(_ rules: [ImportRememberedRule], itemIndent: Int) -> [String] {
-        rules.flatMap { block(for: $0, itemIndent: itemIndent) }
-    }
-
-    private static func block(for rule: ImportRememberedRule, itemIndent: Int) -> [String] {
-        let pad = String(repeating: " ", count: itemIndent)
-        let inner = pad + "  "
-        return [pad + "- method: " + quoted(rule.method), inner + "fullMatch: true",
-                inner + "methodAccount: " + rule.account]
-    }
-
-    private static func quoted(_ text: String) -> String {
-        "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 }
