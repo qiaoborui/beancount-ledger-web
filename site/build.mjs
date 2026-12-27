@@ -29,19 +29,40 @@ function policySection(heading) {
   return renderMarkdown(section.slice(heading.length + 1));
 }
 
+const mark = (await readFile(join(site, 'src/mark.svg'), 'utf8')).trim();
+
 async function write(path, content) {
   const file = join(dist, path);
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, content);
 }
 
+const pages = {};
+for (const t of [zh, en]) {
+  pages[`${t.path}index.html`] = home(t, { config, mascot, mark });
+  pages[`${t.path}privacy/index.html`] = policy(t, { config, mark, updated, body: policySection(t.policy.section) });
+}
+
+// Headings use a font cut down to their own characters: see site/fonts/subset.py.
+const headings = Object.values(pages)
+  .flatMap((html) => [...html.matchAll(/<h([12])\b[^>]*>(.*?)<\/h\1>/gs)].map((match) => match[2].replace(/<[^>]*>/g, '')))
+  .join('\n');
+if (process.argv.includes('--headings')) {
+  console.log(headings);
+  process.exit();
+}
+const glyphs = await readFile(join(site, 'fonts/heading-zh.txt'), 'utf8');
+const missing = [...new Set(headings)].filter((c) => c >= '\u2e80' && !glyphs.includes(c));
+if (missing.length) throw new Error(`The heading font has no ${missing.join('')}: run site/fonts/subset.py`);
+
 await rm(dist, { recursive: true, force: true });
 await cp(join(site, 'assets'), join(dist, 'assets'), { recursive: true });
 await cp(join(site, 'src/style.css'), join(dist, 'assets/style.css'));
 await cp(join(site, 'src/motion.js'), join(dist, 'assets/motion.js'));
-await write('assets/icon.svg', mascot('idle'));
-for (const t of [zh, en]) {
-  await write(`${t.path}index.html`, home(t, { config, mascot }));
-  await write(`${t.path}privacy/index.html`, policy(t, { config, mascot, updated, body: policySection(t.policy.section) }));
+for (const name of ['heading-zh', 'heading-latin']) {
+  await cp(join(site, `fonts/${name}.woff2`), join(dist, `assets/${name}.woff2`));
 }
+// Follows the browser's own light or dark tabs.
+await write('assets/icon.svg', mark.replace('fill="currentColor"', '').replace(/(<svg[^>]*>)/, '$1<style>path{fill:#111113}@media(prefers-color-scheme:dark){path{fill:#fff}}</style>'));
+for (const [path, html] of Object.entries(pages)) await write(path, html);
 console.log(`Built ${dist}`);

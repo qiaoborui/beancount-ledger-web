@@ -16,6 +16,10 @@ npx serve site/dist        # or open site/dist/index.html
 - `src/pages.mjs`, `src/style.css`: the pages and their look.
 - `src/motion.js`: the typed sentence and playing clips only while on screen.
   The page reads the same without it. Motion is off under reduced motion.
+- `src/mark.svg`: the logo in the header and the browser tab.
+- `fonts/`: Noto Serif SC and Newsreader for headings, cut down to the
+  characters in use. After changing a Chinese heading the build may ask for
+  `fonts/subset.py` to be run again.
 - `assets/`: screenshots of the app on the sample ledgers, never on a real one.
   `*.webp` are 880 px wide stills, `*.mp4` 720 px wide silent H.264 clips at
   30 fps, each with a poster of the same name. `*-analysis` and `*-widgets` are

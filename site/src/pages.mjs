@@ -1,6 +1,6 @@
 const up = (path) => '../'.repeat(path.split('/').length - 1) || './';
 
-function layout(t, { config, mascot }, { title, description, path, main, className, script = '' }) {
+function layout(t, { config, mark }, { title, description, path, main, className, script = '' }) {
   const root = up(path);
   const home = path === t.path ? '' : `${root}${t.path}`;
   const sub = path.slice(t.path.length);
@@ -23,12 +23,13 @@ function layout(t, { config, mascot }, { title, description, path, main, classNa
 <meta property="og:description" content="${description}">
 <meta property="og:type" content="website">${meta}
 <link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="${root}assets/heading-${t.lang === 'en' ? 'latin' : 'zh'}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${root}assets/style.css">
 </head>
 <body class="${className}">
 <a class="skip" href="#main">${t.skip}</a>
 <header class="band top">
-  <a class="brand" href="${home || './'}">${mascot('idle')}BeanPilot</a>
+  <a class="brand" href="${home || './'}">${mark}BeanPilot</a>
   <nav>${t.nav.map(([href, label]) => `<a class="wide" href="${home}${href}">${label}</a>`).join('')}<a href="${root}${t.other.path}${sub}" lang="${t.lang === 'en' ? 'zh-CN' : 'en'}">${t.other.label}</a></nav>
 </header>
 <main id="main">
@@ -60,7 +61,6 @@ export function home(t, ctx) {
   const phone = (shot, lazy) => `<div class="phone">${image(shot, lazy)}</div>`;
 
   const main = `<section class="band hero">
-  <div class="bean">${mascot('idle')}</div>
   <h1>${t.hero.title.map((line) => `<span>${line}</span>`).join('')}</h1>
   <p class="lead">${t.hero.lead}</p>
   <p class="actions">${download(t, config)}<a class="quiet" href="#say">${t.hero.more}</a></p>
