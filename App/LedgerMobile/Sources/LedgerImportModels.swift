@@ -16,6 +16,9 @@ enum LedgerMobileImportCapabilities {
         ".csv", ".xlsx", ".xls", ".pdf", ".eml", ".html", ".htm", ".zip",
     ]
 
+    /// Pictures can be picked so the app can say what to do with them.
+    static let imageExtensions: Set<String> = [".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp"]
+
     private static let supportedManualFileExtensionSet = Set(supportedManualFileExtensions)
 
     static func fileImportProviders(from providers: [LedgerImportProviderInfo]) -> [LedgerImportProviderInfo] {
@@ -180,6 +183,8 @@ struct LedgerImportSelectedFile: Codable, Identifiable, Equatable, Sendable {
     }
 
     var isZIP: Bool { fileExtension == ".zip" }
+    /// A screenshot or photo of a bill, which only Pilot can read.
+    var isImage: Bool { LedgerMobileImportCapabilities.imageExtensions.contains(fileExtension) }
 }
 
 enum LedgerImportFileValidationError: LocalizedError, Equatable {
@@ -215,7 +220,8 @@ enum LedgerImportFileValidator {
         let rawExtension = (name as NSString).pathExtension.lowercased()
         let fileExtension = rawExtension.isEmpty ? "" : "." + rawExtension
         let supported = LedgerMobileImportCapabilities.supportedExtensions(from: providers)
-        guard supported.contains(fileExtension) || fileExtension == ".bean" else {
+        guard supported.contains(fileExtension) || fileExtension == ".bean"
+                || LedgerMobileImportCapabilities.imageExtensions.contains(fileExtension) else {
             throw LedgerImportFileValidationError.unsupported(fileExtension)
         }
     }
@@ -247,7 +253,7 @@ struct LedgerImportEntry: Codable, Equatable, Identifiable, Sendable {
 
     let id: String
     let date: String
-    let flag: String
+    var flag: String
     let payee: String
     let narration: String
     let source: String?

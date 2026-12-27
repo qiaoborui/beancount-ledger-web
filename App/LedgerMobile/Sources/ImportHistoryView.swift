@@ -41,7 +41,8 @@ struct ImportHistoryView: View {
     /// The page's bottom safe area outside the import dock.
     @State private var pageBottomInset: CGFloat = 0
 
-    private static let supportedFileTypes = LedgerMobileImportCapabilities.supportedManualFileExtensions
+    private static let supportedFileTypes = (LedgerMobileImportCapabilities.supportedManualFileExtensions
+        + LedgerMobileImportCapabilities.imageExtensions.sorted())
         .compactMap { UTType(filenameExtension: String($0.dropFirst())) }
 
     private var statuses: [LedgerImportChannelStatus] {

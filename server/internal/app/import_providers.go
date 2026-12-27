@@ -228,8 +228,8 @@ var billImporters = []billImporter{
 		engine:          statementImportEngine{id: "deg-module", ownBooking: true, parse: parseDEGStatement, book: bookCmbCheckingStatement},
 		documentAccount: "Assets:CN:CMB:Checking",
 		detect: func(filename, sample, ext string) (providerDetection, bool) {
-			if ext == ".pdf" && strings.HasPrefix(sample, "%PDF-") && strings.Contains(filename, "交易流水") {
-				return providerDetection{Provider: "cmb-checking", Reason: "PDF 文件名包含招商银行交易流水", Confidence: "medium"}, true
+			if ext == ".pdf" && strings.HasPrefix(sample, "%PDF-") && (pdfCmbDebitRe.MatchString(filename) || pdfCmbDebitRe.MatchString(sample)) {
+				return providerDetection{Provider: "cmb-checking", Reason: "PDF 包含招商银行交易流水", Confidence: "medium"}, true
 			}
 			if ext == ".csv" && regexp.MustCompile(`记账日期,货币,交易金额,联机余额,交易摘要,对手信息`).MatchString(sample) {
 				return providerDetection{Provider: "cmb-checking", Reason: "CSV 内容包含招商银行储蓄卡流水字段", Confidence: "high"}, true
@@ -252,13 +252,8 @@ var billImporters = []billImporter{
 		config:          importProviderConfig{Config: "imports/cmb-credit-card-config.yaml", Output: "cmb-credit-output.bean", Extensions: []string{".pdf", ".csv"}, Label: "招商银行信用卡", Detail: "信用卡 PDF（支持 Gmail 附件）或已转换 CSV"},
 		documentAccount: "Liabilities:CN:CMB:CreditCard:0016",
 		detect: func(filename, sample, ext string) (providerDetection, bool) {
-			ccbPDFName := regexp.MustCompile(`中国建设银行信用卡|建设银行信用卡|建行信用卡|龙卡信用卡`)
-			ccbPDFTable := regexp.MustCompile(`交易日\s+银行记账日\s+卡号后四位|T-Date\s+P-Date\s+Card\s+Number`)
-			if ext == ".pdf" && strings.HasPrefix(sample, "%PDF-") && !ccbPDFName.MatchString(filename) && !ccbPDFName.MatchString(sample) {
-				if ccbPDFTable.MatchString(sample) {
-					return providerDetection{}, false
-				}
-				return providerDetection{Provider: "cmb", Reason: "PDF 文件将按招商银行信用卡账单解析", Confidence: "medium"}, true
+			if ext == ".pdf" && strings.HasPrefix(sample, "%PDF-") && (pdfIssuerRe.MatchString(filename) || pdfIssuerRe.MatchString(sample)) {
+				return providerDetection{Provider: "cmb", Reason: "PDF 包含招商银行信用卡账单字样", Confidence: "high"}, true
 			}
 			if ext == ".csv" && regexp.MustCompile(`招商银行信用卡对账单|交易日,记账日,交易摘要,人民币金额,卡号末四位,交易地金额`).MatchString(sample) {
 				return providerDetection{Provider: "cmb", Reason: "CSV 内容包含招商银行信用卡账单字段", Confidence: "high"}, true
@@ -282,11 +277,13 @@ var billImporters = []billImporter{
 		documentAccount: "Liabilities:CN:CCB:CreditCard:7720",
 		detect: func(filename, sample, ext string) (providerDetection, bool) {
 			ccbEmailSignature := regexp.MustCompile(`(?i)service@vip\.ccb\.com|vip\.ccb\.com|creditcard\.ccb\.com`)
+			// "Credit Card Statement" alone could be any bank's PDF.
+			ccbPDFSignature := regexp.MustCompile(`中国建设银行信用卡|建设银行信用卡|建行信用卡|龙卡信用卡|交易日\s+银行记账日\s+卡号后四位|T-Date\s+P-Date\s+Card\s+Number`)
 			ccbStatementSignature := regexp.MustCompile(`(?i)中国建设银行信用卡电子账单|中国建设银行信用卡|建设银行信用卡|建行信用卡|龙卡信用卡对账单|龙卡信用卡|Credit Card Statement|交易日\s+银行记账日\s+卡号后四位|T-Date\s+P-Date\s+Card\s+Number`)
 			if (ext == ".eml" || ext == ".html" || ext == ".htm") && (ccbStatementSignature.MatchString(filename) || ccbStatementSignature.MatchString(sample) || ccbEmailSignature.MatchString(sample)) {
 				return providerDetection{Provider: "ccb-credit", Reason: "邮件内容包含建设银行信用卡账单字段", Confidence: "high"}, true
 			}
-			if ext == ".pdf" && strings.HasPrefix(sample, "%PDF-") && (ccbStatementSignature.MatchString(filename) || ccbStatementSignature.MatchString(sample)) {
+			if ext == ".pdf" && strings.HasPrefix(sample, "%PDF-") && (ccbPDFSignature.MatchString(filename) || ccbPDFSignature.MatchString(sample)) {
 				return providerDetection{Provider: "ccb-credit", Reason: "PDF 内容包含建设银行信用卡账单字段", Confidence: "high"}, true
 			}
 			if ext == ".csv" && regexp.MustCompile(`交易日,银行记账日,卡号后四位,交易描述,交易币种,交易金额,结算币种,结算金额|transactionDate,postingDate,cardLast4,description,transactionCurrency,transactionAmount,settlementCurrency,settlementAmount`).MatchString(sample) {
@@ -382,6 +379,16 @@ var billImporters = []billImporter{
 		engine:  parsedStatementEngine(),
 		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) { return s.prepareTableInput(input) },
 	},
+	// PDFs no channel claims are recognised by detectPDF.
+	staticBillImporter{
+		id:      pdfProviderID,
+		label:   "PDF 账单",
+		title:   "PDF Statement",
+		uiOrder: 95,
+		config:  importProviderConfig{Config: "imports/pdf-config.yaml", Output: "pdf-output.bean", Extensions: []string{".pdf"}, Label: "PDF 账单", Detail: "其他银行的文字版 PDF，读出后逐笔核对"},
+		engine:  parsedStatementEngine(),
+		prepare: func(s *Server, input importFileInput) (preparedImportInput, error) { return s.preparePDFInput(input) },
+	},
 	staticBillImporter{
 		id:              "alipay",
 		label:           "支付宝",
@@ -455,7 +462,7 @@ func detectImportProvider(filename string, content []byte, override string) (pro
 }
 
 func errorsUnsupportedBillType() error {
-	return fmt.Errorf("没见过这种账单，无法自动识别。目前支持支付宝 CSV、支付宝小荷包 XLSX、微信 XLSX/XLS、招商银行信用卡 PDF/CSV、建设银行信用卡 EML/HTML/PDF/CSV、汇丰香港信用卡 CSV、美团 CSV、京东 CSV、招商银行储蓄卡流水 PDF/CSV，以及各家银行导出的 CSV 或 Excel 流水。如果就是其中一种，可以手动指定渠道再试。")
+	return fmt.Errorf("没见过这种账单，无法自动识别。目前支持支付宝 CSV、支付宝小荷包 XLSX、微信 XLSX/XLS、招商银行信用卡 PDF/CSV、建设银行信用卡 EML/HTML/PDF/CSV、汇丰香港信用卡 CSV、美团 CSV、京东 CSV、招商银行储蓄卡流水 PDF/CSV，以及各家银行导出的 CSV、Excel 流水和文字版 PDF。如果就是其中一种，可以手动指定渠道再试。")
 }
 
 func decorateStatementHashEntries(meta importMeta, entries []ImportEntry) {

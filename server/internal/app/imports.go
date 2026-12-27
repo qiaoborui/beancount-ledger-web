@@ -935,6 +935,9 @@ func (s *Server) detectImport(filename string, content []byte, override string, 
 		}
 	}
 	detection, ok, err := s.detectTable(filename, content, columns)
+	if err == nil && !ok {
+		detection, ok, err = detectPDF(filename, content)
+	}
 	if err != nil {
 		return providerDetection{}, err
 	}

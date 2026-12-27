@@ -248,5 +248,8 @@ extension LedgerImportChannelRegistry {
             id: LedgerImportChannel.tableID, label: String(localized: "其他银行表格"), compactLabel: String(localized: "其他银行"),
             systemImage: "tablecells", detail: String(localized: "其他银行或信用卡导出的 CSV、Excel 明细"),
             extensions: [".csv", ".xlsx", ".xls"]),
+        LedgerImportChannel(
+            id: "pdf", label: String(localized: "PDF 账单"), systemImage: "doc.richtext",
+            detail: String(localized: "其他银行的文字版 PDF，读出后逐笔核对"), extensions: [".pdf"]),
     ])
 }

@@ -47,6 +47,8 @@ type statementRow struct {
 	OrderID string
 	// CategoryHint is the bill's own category, such as Alipay's 交易分类.
 	CategoryHint string
+	// Unverified is set when the row was read by guessing, not by a format.
+	Unverified bool
 	// ExchangeLine is the row with the other currency of an exchange.
 	ExchangeLine int
 	// Metadata is written with the entry.

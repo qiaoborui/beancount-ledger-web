@@ -504,11 +504,23 @@ struct NativeImportFlowView: View {
                         Text("没能生成预览").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
                         Text(errorMessage).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("检查文件或手动指定渠道后重试。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                        if !file.isImage {
+                            Text("检查文件或手动指定渠道后重试。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                        }
                     }
                     .padding(.vertical, 6)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("import-preview-error")
+                    if canHandToPilot {
+                        Button("交给 Pilot 读", systemImage: "sparkles") { Task { await handToPilot() } }
+                            .balancedFont(size: LedgerType.body)
+                            .accessibilityIdentifier("import-hand-to-pilot")
+                    }
+                } footer: {
+                    if canHandToPilot {
+                        Text("文件会发给你设置的模型。读出的交易先给你核对，确认后才写入。")
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    }
                 }
             }
 
@@ -526,7 +538,7 @@ struct NativeImportFlowView: View {
                 }
             }
 
-            parseOptionsSections
+            if !file.isImage { parseOptionsSections }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -536,16 +548,49 @@ struct NativeImportFlowView: View {
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("native-import-preparation")
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button {
-                Task { await generatePreview() }
-            } label: {
-                Text(errorMessage == nil ? "继续解析" : "重新解析")
+            if !file.isImage {
+                Button {
+                    Task { await generatePreview() }
+                } label: {
+                    Text(errorMessage == nil ? "继续解析" : "重新解析")
+                }
+                .buttonStyle(.balanced(.primary, disabled: isPreparing))
+                .disabled(isPreparing)
+                .accessibilityIdentifier("import-generate-preview")
+                .padding(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
+                .ledgerGlassDock()
             }
-            .buttonStyle(.balanced(.primary, disabled: isPreparing))
-            .disabled(isPreparing)
-            .accessibilityIdentifier("import-generate-preview")
-            .padding(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
-            .ledgerGlassDock()
+        }
+    }
+
+    // MARK: 交给 Pilot
+
+    /// Pilot is only ever an offer, for a file the app could not read itself,
+    /// and only once the person has set a model up.
+    private var canHandToPilot: Bool {
+        session.localRepository != nil && LedgerAgentSettings.shared.isReady
+            && LedgerSharedImportInbox.agentExtensions.contains(String(file.fileExtension.dropFirst()))
+    }
+
+    /// Goes the way a file shared to Pilot goes: a new conversation with the
+    /// file attached and the request sent.
+    private func handToPilot() async {
+        let file = file
+        let note = String(localized: "请把这份账单里的每一笔交易读出来，日期、金额、商户都以原文为准，看不清的标出来问我。先核对账本里有没有记过，再整理成草稿让我确认。")
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + file.fileExtension)
+                defer { try? FileManager.default.removeItem(at: copy) }
+                try file.data.write(to: copy, options: .completeFileProtection)
+                _ = try LedgerSharedImportInbox.appInbox(.agent).enqueue(fileURL: copy, originalName: file.name, note: note)
+            }.value
+            discardDraft()
+            dismiss()
+            // Pilot opens once this sheet is gone.
+            try? await Task.sleep(for: .milliseconds(450))
+            await session.receiveSharedAgentFilesIfAny()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -1151,6 +1196,7 @@ struct NativeImportFlowView: View {
         guard includedEntryIDs.contains(entry.id) else { return nil }
         if ImportReviewQueue.isMissingAccount(entry.categoryAccount) { return String(localized: "缺少分类") }
         if ImportReviewQueue.isMissingAccount(entry.fundingAccount) { return String(localized: "缺少付款账户") }
+        if entry.flag == "!" { return String(localized: "请对照原文核对金额") }
         return nil
     }
 
@@ -1771,6 +1817,10 @@ struct NativeImportFlowView: View {
 
     private func generatePreview() async {
         guard !isPreparing else { return }
+        guard !file.isImage else {
+            errorMessage = String(localized: "截图和照片没法直接导入。请改用银行导出的 CSV、Excel 或文字版 PDF；设置好模型后，也可以交给 Pilot 读。")
+            return
+        }
         isPreparing = true
         errorMessage = nil
         defer { isPreparing = false }
