@@ -462,7 +462,7 @@ final class TransactionListController: LedgerUIPlainListController {
         guard !page.look.selecting, let transaction = transaction(at: index) else { return nil }
         var items: [UIContextualAction] = []
         if menu.canWrite(transaction, session: session) {
-            items.append(swipe(String(localized: "删除"), "trash", destructive: true) { [weak self] in
+            items.append(swipe(String(localized: "删除"), "trash", color: .ledgerThemed(.fill), destructive: true) { [weak self] in
                 self?.actions.delete(transaction)
             })
             if session.isLocal {
@@ -874,11 +874,13 @@ private final class TransactionListDayCell: UICollectionViewListCell {
         pins.set(insets)
     }
 
+    #if targetEnvironment(macCatalyst)
     override func updateConfiguration(using state: UICellConfigurationState) {
         var background = UIBackgroundConfiguration.clear()
         background.backgroundColor = .ledgerThemed(.page)
         backgroundConfiguration = background
     }
+    #endif
 }
 
 // MARK: - The tail
