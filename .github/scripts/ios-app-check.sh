@@ -126,6 +126,18 @@ server_build="$repo_root/server/.build"
 linked_server_build=false
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/ledger-ios-app.XXXXXX")"
 cleanup() {
+  # Temporary: small copies of the page shots in the log, to compare them.
+  if [[ "$mode" == ui-tests && -d "${UI_SCREENSHOT_DIR:-}" ]]; then
+    for shot in "$UI_SCREENSHOT_DIR"/transactions-*; do
+      case "$shot" in
+        *.png)
+          sips -Z 1310 -s format jpeg -s formatOptions 60 "$shot" --out "$work_dir/shot.jpg" >/dev/null 2>&1 || continue
+          echo "SHOT-BEGIN $(basename "$shot" .png).jpg"; base64 < "$work_dir/shot.jpg" | fold -w 4000 ;;
+        *) echo "SHOT-BEGIN $(basename "$shot")"; base64 < "$shot" | fold -w 4000 ;;
+      esac
+      echo "SHOT-END"
+    done
+  fi
   rm -rf "$work_dir"
   # Leave no link behind: the release build shares this workspace and must
   # build into a directory of its own.
