@@ -1844,7 +1844,12 @@ final class LedgerSession: ObservableObject {
 
     /// Called by BGTaskScheduler on warm and cold launches; never unlocks the UI.
     func performBackgroundLocalSync() async -> Bool {
-        guard automaticLocalSyncServicesEnabled, backgroundLocalSyncTask == nil else { return false }
+        guard automaticLocalSyncServicesEnabled else { return false }
+        // A cold background launch also reports its scene as backgrounded, and
+        // that flush can be running already: this run is the same one.
+        if let running = backgroundLocalSyncTask {
+            return await withTaskCancellationHandler { await running.value } onCancel: { running.cancel() }
+        }
         let work = Task { @MainActor [weak self] in
             guard let self else { return false }
             return await self.runAutomaticLocalSync(background: true) == .success
@@ -1868,8 +1873,7 @@ final class LedgerSession: ObservableObject {
             backgroundTaskID = .invalid
         }
 
-        let success = await performBackgroundLocalSync()
-        LocalLedgerBackgroundSyncService.shared.recordExecution(kind: .sceneFlush, success: success)
+        _ = await performBackgroundLocalSync()
 
         if backgroundTaskID != .invalid {
             UIApplication.shared.endBackgroundTask(backgroundTaskID)
@@ -1913,34 +1917,22 @@ final class LedgerSession: ObservableObject {
                 localSyncStatus = .init(mode: Self.syncMode(of: active), phase: .synchronizing,
                     lastSyncedAt: previous.lastSyncedAt, baseCommit: previous.baseCommit)
             }
+            if background, let shown = widgetSnapshotStore.load(),
+               !shown.covers(today: LedgerDateRange.today(now: ledgerNow())) {
+                // A new day needs no network, and a slow or failing exchange can
+                // use up the time the system gave this run.
+                _ = try? await publishSyncedWidget(of: active, repository: current,
+                    revisionID: try await current.workspace.currentRevision()?.id, epoch: epoch, confirming: false)
+                try Task.checkCancellation()
+                guard epoch == sessionEpoch, allowsAutomaticSync(active) else { return .paused }
+            }
             let status = try await current.synchronize()
             try Task.checkCancellation()
             guard epoch == sessionEpoch, allowsAutomaticSync(active) else { return .paused }
             if location == .local(active.id) { localSyncStatus = status }
-            let origin = URL(string: "ledger-local://" + active.id.uuidString.lowercased())!
-            // Rebuilding the widget costs five reports plus a Keychain read, and
-            // this runs on every periodic tick. Skip it only when the stored
-            // snapshot provably already describes the revision we are on: the
-            // ledger did not move, so every widget window would be identical.
-            // The fetch above still runs, so remote changes are never missed.
             let currentRevisionID = try await current.workspace.currentRevision()?.id
-            let alreadyPublished = currentRevisionID != nil
-                && currentRevisionID == widgetSnapshotStore.publishedRevision()
-            var published = true
-            if alreadyPublished {
-                published = widgetSnapshotStore.load() != nil
-            } else {
-                let publication = try await LocalLedgerWidgetPublisher.refreshReportingChange(repository: current,
-                    valuationCurrency: storedValuationCurrency(for: origin), store: widgetSnapshotStore, now: ledgerNow()) {
-                        !Task.isCancelled && self.sessionEpoch == epoch && self.allowsAutomaticSync(active)
-                    }
-                published = publication.published
-                if publication.changed {
-                    #if canImport(WidgetKit)
-                    WidgetCenter.shared.reloadAllTimelines()
-                    #endif
-                }
-            }
+            let published = try await publishSyncedWidget(of: active, repository: current,
+                revisionID: currentRevisionID, epoch: epoch, confirming: background)
             // Only reload the presented ledger when the exchange actually moved
             // it. A push after a local save advances `baseCommit` but leaves the
             // workspace revision alone, and the save already refreshed onto that
@@ -1973,6 +1965,32 @@ final class LedgerSession: ObservableObject {
             }
             return pause ? .paused : .retryableFailure
         }
+    }
+
+    /// Rebuilding the widget costs five reports, and this runs on every periodic
+    /// tick, so a snapshot of this revision and this day stays. `confirming`
+    /// then moves only the time it shows: the exchange found nothing newer.
+    private func publishSyncedWidget(of descriptor: LocalLedgerDescriptor, repository: LocalLedgerRepository,
+                                     revisionID: UUID?, epoch: Int, confirming: Bool) async throws -> Bool {
+        let now = ledgerNow()
+        let today = LedgerDateRange.today(now: now)
+        var published = true
+        var changed = false
+        if let revisionID, widgetSnapshotStore.isCurrent(revisionID: revisionID, today: today) {
+            if confirming {
+                changed = try widgetSnapshotStore.confirmCurrent(revisionID: revisionID, today: today, now: now)
+            }
+        } else {
+            let origin = URL(string: "ledger-local://" + descriptor.id.uuidString.lowercased())!
+            (published, changed) = try await LocalLedgerWidgetPublisher.refreshReportingChange(repository: repository,
+                valuationCurrency: storedValuationCurrency(for: origin), store: widgetSnapshotStore, now: now) {
+                    !Task.isCancelled && self.sessionEpoch == epoch && self.allowsAutomaticSync(descriptor)
+                }
+        }
+        #if canImport(WidgetKit)
+        if changed { WidgetCenter.shared.reloadAllTimelines() }
+        #endif
+        return published
     }
 
     /// The presentation is keyed by workspace revision, so a sync needs a reload

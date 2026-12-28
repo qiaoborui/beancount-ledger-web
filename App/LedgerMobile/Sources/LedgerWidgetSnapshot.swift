@@ -36,11 +36,11 @@ struct LedgerWidgetSnapshot: Codable, Equatable, Sendable {
     static let currentSchemaVersion = 2
 
     let schemaVersion: Int
-    let updatedAt: Date
+    var updatedAt: Date
     let expense: LedgerWidgetExpenseSnapshot
     let accounts: [LedgerWidgetAccountSnapshot]
     let imports: [LedgerWidgetImportSnapshot]
-    let importsUpdatedAt: Date?
+    var importsUpdatedAt: Date?
     var insights: LedgerWidgetExpenseInsights? = nil
     /// The budgets in progress; nil when they could not be read.
     var budget: LedgerWidgetBudgetSnapshot? = nil
@@ -72,6 +72,12 @@ struct LedgerWidgetSnapshot: Codable, Equatable, Sendable {
         insights = try container.decodeIfPresent(LedgerWidgetExpenseInsights.self, forKey: .insights)
         // One an earlier version kept has another shape; the other widgets don't need it.
         budget = try? container.decodeIfPresent(LedgerWidgetBudgetSnapshot.self, forKey: .budget)
+    }
+
+    /// Whether its week, month and year were cut on this day. The ledger can
+    /// stay on one revision for days while the periods move on.
+    func covers(today: String) -> Bool {
+        insights?.history.end == LedgerWidgetDates.adding(1, to: today)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -132,7 +138,7 @@ struct LedgerWidgetBudgetSnapshot: Codable, Equatable, Sendable {
 
 /// Additive payload: old servers keep supporting the monthly overview.
 struct LedgerWidgetExpenseInsights: Codable, Equatable, Sendable {
-    let updatedAt: String
+    var updatedAt: String
     let week: LedgerWidgetExpenseSnapshot
     let year: LedgerWidgetExpenseSnapshot
     let history: LedgerWidgetExpenseSnapshot
@@ -375,6 +381,31 @@ struct LedgerWidgetSnapshotStore: Sendable {
             defaults.removeObject(forKey: Self.snapshotAttemptKey)
             Self.storeRevision(revisionID, in: defaults)
             _ = defaults.synchronize()
+        }
+    }
+
+    /// Whether the stored snapshot was built from this revision on this day.
+    func isCurrent(revisionID: UUID?, today: String) -> Bool {
+        guard let revisionID, revisionID == publishedRevision() else { return false }
+        return load()?.covers(today: today) == true
+    }
+
+    /// Moves the time a still current snapshot shows to `now`, after a sync
+    /// found nothing newer. False when another snapshot took its place.
+    func confirmCurrent(revisionID: UUID, today: String, now: Date) throws -> Bool {
+        try coordinator.withLock {
+            guard let defaults else { throw LedgerWidgetSnapshotStoreError.unavailable }
+            _ = defaults.synchronize()
+            guard defaults.string(forKey: Self.snapshotRevisionKey) == revisionID.uuidString,
+                  var snapshot = load(from: defaults), snapshot.covers(today: today),
+                  snapshot.updatedAt < now else { return false }
+            snapshot.updatedAt = now
+            snapshot.importsUpdatedAt = snapshot.importsUpdatedAt.map { _ in now }
+            snapshot.insights?.updatedAt = ISO8601DateFormatter().string(from: now)
+            defaults.set(try JSONEncoder().encode(snapshot), forKey: Self.snapshotKey)
+            defaults.set(now, forKey: Self.snapshotAttemptKey)
+            _ = defaults.synchronize()
+            return true
         }
     }
 

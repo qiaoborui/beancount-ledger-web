@@ -36,13 +36,11 @@ final class LocalLedgerBackgroundSyncService {
     enum BackgroundTaskKind: String, Sendable {
         case appRefresh = "后台刷新"
         case processing = "夜间维护"
-        case sceneFlush = "切后台同步"
 
         var title: String {
             switch self {
             case .appRefresh: String(localized: "后台刷新")
             case .processing: String(localized: "夜间维护")
-            case .sceneFlush: String(localized: "切后台同步")
             }
         }
     }
@@ -54,12 +52,20 @@ final class LocalLedgerBackgroundSyncService {
         let runCount: Int
     }
 
+    #if os(iOS)
+    /// Off in 设置 › 通用 › 后台 App 刷新, or by Low Power Mode: the system then
+    /// never wakes the app, so widgets wait for the next visit.
+    var systemAllowsBackgroundRefresh: Bool { UIApplication.shared.backgroundRefreshStatus == .available }
+    #endif
+
+    /// The last run the system started on its own, not one from using the app.
     var lastExecutionSummary: ExecutionSummary? {
         let defaults = UserDefaults.standard
         let time = defaults.double(forKey: Self.lastRunDateKey)
         guard time > 0 else { return nil }
-        let kind = defaults.string(forKey: Self.lastRunKindKey)
-            .map { BackgroundTaskKind(rawValue: $0)?.title ?? $0 } ?? BackgroundTaskKind.appRefresh.title
+        // Earlier versions also recorded the sync on leaving the app here.
+        guard let kind = defaults.string(forKey: Self.lastRunKindKey)
+            .flatMap(BackgroundTaskKind.init(rawValue:))?.title else { return nil }
         let success = defaults.bool(forKey: Self.lastRunSuccessKey)
         let count = defaults.integer(forKey: Self.runCountKey)
         return ExecutionSummary(
@@ -178,7 +184,8 @@ final class LocalLedgerBackgroundSyncService {
         // configuration by operation, independently of the foreground UI phase.
         guard let operation else { task.setTaskCompleted(success: false); return }
         let work = Task { @MainActor in await operation() }
-        task.expirationHandler = { work.cancel() }
+        // The system may call this off the main queue.
+        task.expirationHandler = { @Sendable in work.cancel() }
         Task { @MainActor in
             let success = await work.value
             task.expirationHandler = nil
