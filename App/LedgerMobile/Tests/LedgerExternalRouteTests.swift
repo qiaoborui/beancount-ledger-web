@@ -19,6 +19,7 @@ final class LedgerExternalRouteTests: XCTestCase {
         XCTAssertEqual(try parse("ledger://search?q="), .search(""))
         XCTAssertEqual(try parse("ledger://budget"), .budget)
         XCTAssertNil(try parse("ledger://budget?month=2026-12"))
+        XCTAssertEqual(try parse("ledger://cash-flow"), .cashFlow)
         XCTAssertEqual(try parse("LEDGER://SEARCH?q=Coffee"), .search("Coffee"))
     }
 

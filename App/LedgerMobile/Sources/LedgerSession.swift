@@ -4001,6 +4001,7 @@ final class LedgerSession: ObservableObject {
     @Published var recurringPresented = false
     /// 预算 as a sheet over the current tab, from its widget, a reminder or the overview.
     @Published var budgetRequest: LedgerBudgetRequest?
+    @Published var cashFlowRequest: LedgerCashFlowRequest?
     func takePendingAgentQuestion() -> String? {
         defer { pendingAgentQuestion = nil }
         return pendingAgentQuestion?.text
@@ -4065,7 +4066,7 @@ final class LedgerSession: ObservableObject {
         // close, then this runs again.
         if request.route.opensAgent, !agentPresented {
             guard !agentSheetOnScreen,
-                  !recurringPresented, budgetRequest == nil, quickEntry == nil,
+                  !recurringPresented, budgetRequest == nil, cashFlowRequest == nil, quickEntry == nil,
                   pendingWidgetExpenseDay == nil else {
                 noteDeferredRoute(request)
                 return
@@ -4113,15 +4114,24 @@ final class LedgerSession: ObservableObject {
             // The rules live in the on-device ledger only.
             if isLocal {
                 budgetRequest = nil
+                cashFlowRequest = nil
                 recurringPresented = true
             } else {
                 errorMessage = String(localized: "周期记账仅支持本机账本")
             }
         case .budget:
             if isLocal {
+                cashFlowRequest = nil
                 budgetRequest = LedgerBudgetRequest()
             } else {
                 errorMessage = String(localized: "预算仅支持本机账本")
+            }
+        case .cashFlow:
+            if isLocal {
+                budgetRequest = nil
+                cashFlowRequest = LedgerCashFlowRequest()
+            } else {
+                errorMessage = String(localized: "现金流仅支持本机账本")
             }
         case .record:
             // The entry form writes through the local repository only.
@@ -4263,6 +4273,7 @@ final class LedgerSession: ObservableObject {
         case .agent: return "agent"
         case .recurring: return "recurring"
         case .budget: return "budget"
+        case .cashFlow: return "cash-flow"
         case .record: return "record"
         }
     }
@@ -4270,7 +4281,7 @@ final class LedgerSession: ObservableObject {
     private func noteDeferredRoute(_ request: LedgerExternalRouteRequest) {
         guard deferredRouteNote != request.id else { return }
         deferredRouteNote = request.id
-        LedgerCrashLog.shared.record("route deferred \(crashRouteLabel(request.route)) active=\(applicationActive) agent=\(agentPresented) sheet=\(agentSheetOnScreen) other=\(recurringPresented || budgetRequest != nil || quickEntry != nil || pendingWidgetExpenseDay != nil)")
+        LedgerCrashLog.shared.record("route deferred \(crashRouteLabel(request.route)) active=\(applicationActive) agent=\(agentPresented) sheet=\(agentSheetOnScreen) other=\(recurringPresented || budgetRequest != nil || cashFlowRequest != nil || quickEntry != nil || pendingWidgetExpenseDay != nil)")
     }
 
     func navigateToTransactions(

@@ -314,7 +314,7 @@ struct LedgerRecurringFile: Equatable, Sendable {
     private static let known: Set<String> = ["every", "next", "until", "paused", "amount", "from-account", "to-account", "payee"]
 
     /// Takes one quoted Beancount string off the front of `rest`.
-    private static func string(_ rest: inout Substring) -> String? {
+    static func string(_ rest: inout Substring) -> String? {
         rest = rest.drop(while: \.isWhitespace)
         guard rest.first == "\"" else { return nil }
         rest.removeFirst()
@@ -353,7 +353,7 @@ struct LedgerRecurringFile: Equatable, Sendable {
         return lines + rule.unknownLines
     }
 
-    private static func quoted(_ text: String) -> String {
+    static func quoted(_ text: String) -> String {
         let line = text.components(separatedBy: .newlines).joined(separator: " ")
         return "\"" + line.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }

@@ -13,6 +13,8 @@ enum LedgerExternalRoute: Equatable, Sendable {
     case recurring
     /// 预算, over the current tab, from its widget or a 超支提醒.
     case budget
+    /// 现金流, over the current tab, from its notification.
+    case cashFlow
 
     var destination: LedgerDestination {
         switch self {
@@ -22,14 +24,14 @@ enum LedgerExternalRoute: Equatable, Sendable {
         case .search: .search
         case .agent: .agent
         case .record: .transactions
-        case .recurring, .budget: .overview
+        case .recurring, .budget, .cashFlow: .overview
         }
     }
 
     /// The page opens as a sheet over whichever tab is showing.
     var opensOverCurrentTab: Bool {
         switch self {
-        case .recurring, .budget: true
+        case .recurring, .budget, .cashFlow: true
         default: false
         }
     }
@@ -100,6 +102,8 @@ enum LedgerExternalRoute: Equatable, Sendable {
             return query.isEmpty ? .recurring : nil
         case "budget":
             return query.isEmpty ? .budget : nil
+        case "cash-flow":
+            return query.isEmpty ? .cashFlow : nil
         case "report":
             // 周报 / 月报 was removed; links to it in a delivered notification or
             // an old Pilot reply open 收支分析 instead.
@@ -135,6 +139,11 @@ struct LedgerQuickEntryRequest: Identifiable, Equatable, Sendable {
 
 /// 预算 as a sheet.
 struct LedgerBudgetRequest: Identifiable, Equatable, Sendable {
+    let id = UUID()
+}
+
+/// 现金流 as a sheet.
+struct LedgerCashFlowRequest: Identifiable, Equatable, Sendable {
     let id = UUID()
 }
 

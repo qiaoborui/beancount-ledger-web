@@ -20,6 +20,8 @@ enum LedgerReminderKind: String, Codable, CaseIterable, Sendable {
     case recurring
     /// 超支提醒: sent when it happens, never scheduled ahead.
     case budget
+    /// 要低于安全线时提醒.
+    case cashFlow
 
     var priority: Int {
         switch self {
@@ -27,6 +29,7 @@ enum LedgerReminderKind: String, Codable, CaseIterable, Sendable {
         case .importBills: 1
         case .recurring: 2
         case .budget: 3
+        case .cashFlow: 4
         }
     }
 }
@@ -105,16 +108,24 @@ struct LedgerBudgetReminderSettings: Codable, Equatable, Sendable {
     var isEnabled = false
 }
 
+/// 现金流: a notification before the balance goes under 安全线.
+struct LedgerCashFlowReminderSettings: Codable, Equatable, Sendable {
+    var isEnabled = false
+}
+
 /// The user's reminder choices, kept in `UserDefaults` as one JSON value.
 struct LedgerReminderSettings: Codable, Equatable, Sendable {
     var bookkeeping = LedgerBookkeepingReminderSettings()
     var imports = LedgerImportReminderSettings()
     var recurring = LedgerRecurringReminderSettings()
     var budget = LedgerBudgetReminderSettings()
+    var cashFlow = LedgerCashFlowReminderSettings()
 
     static let defaultsKey = "ledger.reminders.settings.v1"
 
-    var anyEnabled: Bool { bookkeeping.isEnabled || imports.isEnabled || recurring.isEnabled || budget.isEnabled }
+    var anyEnabled: Bool {
+        bookkeeping.isEnabled || imports.isEnabled || recurring.isEnabled || budget.isEnabled || cashFlow.isEnabled
+    }
 
     static func load(from defaults: UserDefaults = .standard) -> Self {
         guard let data = defaults.data(forKey: defaultsKey),
@@ -370,7 +381,7 @@ extension LedgerImportReminderSettings {
 }
 
 extension LedgerReminderSettings {
-    private enum CodingKeys: String, CodingKey { case bookkeeping, imports, recurring, budget }
+    private enum CodingKeys: String, CodingKey { case bookkeeping, imports, recurring, budget, cashFlow }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -381,6 +392,8 @@ extension LedgerReminderSettings {
                   recurring: try container.decodeIfPresent(LedgerRecurringReminderSettings.self, forKey: .recurring)
                       ?? LedgerRecurringReminderSettings(),
                   budget: try container.decodeIfPresent(LedgerBudgetReminderSettings.self, forKey: .budget)
-                      ?? LedgerBudgetReminderSettings())
+                      ?? LedgerBudgetReminderSettings(),
+                  cashFlow: try container.decodeIfPresent(LedgerCashFlowReminderSettings.self, forKey: .cashFlow)
+                      ?? LedgerCashFlowReminderSettings())
     }
 }

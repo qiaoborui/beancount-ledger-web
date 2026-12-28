@@ -38,7 +38,7 @@ struct MoreView: View {
         if tabs.contains(.transactions) { entries.remove(.transactions) }
         if tabs.contains(.accounts) { entries.remove(.accounts) }
         if directDestinations.contains(.search) { entries.remove(.search) }
-        if !session.isLocal { entries.subtract([.recurring, .documents, .budget]) }
+        if !session.isLocal { entries.subtract([.recurring, .documents, .budget, .cashFlow]) }
         return entries
     }
 
@@ -251,6 +251,8 @@ struct MoreView: View {
             NavigationLink { LedgerRecurringView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
         case .budget:
             NavigationLink { LedgerBudgetView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
+        case .cashFlow:
+            NavigationLink { LedgerCashFlowView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
         case .events:
             NavigationLink { EventTagListView() } label: { label() }.navigationLinkIndicatorVisibility(.hidden)
         case .documents:
@@ -364,7 +366,7 @@ private extension LedgerMoreEntry {
         case .search: .search
         case .imports: .imports
         case .query: .query
-        case .recurring, .categories, .events, .documents, .budget: .settings
+        case .recurring, .categories, .events, .documents, .budget, .cashFlow: .settings
         }
     }
 
@@ -376,6 +378,7 @@ private extension LedgerMoreEntry {
         case .incomeExpense: String(localized: "收支")
         case .investments: String(localized: "投资")
         case .budget: String(localized: "预算")
+        case .cashFlow: String(localized: "现金流")
         case .events: String(localized: "事件")
         case .documents: String(localized: "附件")
         case .recurring: String(localized: "周期记账")
@@ -394,6 +397,7 @@ private extension LedgerMoreEntry {
         case .incomeExpense: String(localized: "收入、支出与留存")
         case .investments: String(localized: "持仓与收益")
         case .budget: String(localized: "每条预算还剩多少，花得快不快")
+        case .cashFlow: String(localized: "接下来几个月，钱够不够用")
         case .events: String(localized: "旅行、搬家等单独核算")
         case .documents: String(localized: "发票、合同与账单原件")
         case .recurring: String(localized: "房租、订阅、工资等定期收支")
@@ -407,6 +411,7 @@ private extension LedgerMoreEntry {
     var systemImage: String {
         switch self {
         case .budget: "gauge.with.dots.needle.33percent"
+        case .cashFlow: "chart.line.downtrend.xyaxis"
         case .events: "flag"
         case .documents: "paperclip"
         case .recurring: "repeat"

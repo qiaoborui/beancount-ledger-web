@@ -64,6 +64,7 @@ __pycache__/
 /main.bean
 /accounts.bean
 /budgets.bean
+/cash-flow.bean
 /commodities.bean
 /prices.bean
 /transactions/

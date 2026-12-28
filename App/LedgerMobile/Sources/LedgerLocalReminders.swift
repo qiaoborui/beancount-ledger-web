@@ -104,6 +104,7 @@ final class LedgerLocalReminders: ObservableObject {
             || (next.imports.isEnabled && !before.imports.isEnabled)
             || (next.recurring.isEnabled && !before.recurring.isEnabled)
             || (next.budget.isEnabled && !before.budget.isEnabled)
+            || (next.cashFlow.isEnabled && !before.cashFlow.isEnabled)
         Task {
             if switchedOn { await requestPermissionIfNeeded() }
             reschedule()
@@ -294,6 +295,31 @@ enum LedgerRecurringReminderProvider {
     }
 
     private static let daysKey = "ledger.reminders.recurring-days."
+}
+
+/// Connects 现金流 to the scheduler: looks a month ahead on every reschedule,
+/// so an entry, a sync or a new line moves the notification or takes it away.
+@MainActor
+enum LedgerCashFlowReminderProvider {
+    /// Registers the provider once, at launch.
+    static func install() {
+        LedgerLocalReminders.shared.register(source: LedgerCashFlowReminders.source) { context in
+            guard context.settings.cashFlow.isEnabled, !context.session.isDemoMode,
+                  case let .local(id) = context.session.location else { return .init() }
+            let key = stateKey + id.uuidString
+            var state = UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(LedgerCashFlowReminders.State.self, from: $0) }
+            // A locked ledger cannot be read: keep to what the last look found.
+            if let report = try? await context.session.cashFlow() {
+                let forecast = LedgerCashFlowForecast(report, settings: context.session.cashFlowSettings, span: LedgerCashFlowReminders.span)
+                state = LedgerCashFlowReminders.next(dip: forecast.line == nil ? nil : forecast.dip?.date, last: state,
+                                                     now: context.now, calendar: context.calendar)
+                UserDefaults.standard.set(state.flatMap { try? JSONEncoder().encode($0) }, forKey: key)
+            }
+            return LedgerCashFlowReminders.contribution(state, now: context.now)
+        }
+    }
+
+    private static let stateKey = "ledger.reminders.cash-flow-state."
 }
 
 /// The app's one notification center delegate. Pilot notifications are
