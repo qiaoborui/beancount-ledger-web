@@ -6,7 +6,7 @@ extension LocalLedgerRepository {
     func cashFlow(today: String, currency: String, accounts: [String]) async throws -> LedgerCashFlowReport {
         var query = ["date": today, "valuationCurrency": currency]
         if !accounts.isEmpty { query["accounts"] = accounts.joined(separator: " ") }
-        return try await readSnapshot("/api/ledger/cash-flow", query: query).1.decode(LedgerCashFlowReport.self)
+        return try await cashFlowResponse(query).decode(LedgerCashFlowReport.self)
     }
 
     func editCashFlow(_ change: @escaping @Sendable (inout LedgerCashFlowFile) throws -> Void) async throws {
