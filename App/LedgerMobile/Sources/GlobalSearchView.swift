@@ -376,7 +376,7 @@ struct GlobalSearchView: View {
 
     /// `.txn` row for search results: no icon tile, Plex tabular amount in
     /// direction colour with a scaled `¥`, full-column rule — mirrors
-    /// `BalancedLedgerTransactionRow` (TransactionViews.swift), which is
+    /// `TransactionListRowCell` (TransactionListController.swift), which is
     /// private to that file.
     private func transactionLink(_ transaction: LedgerTransaction) -> some View {
         NavigationLink { TransactionDetailView(transaction: transaction).toolbar(.visible, for: .navigationBar).onAppear(perform: recordResultOpen) } label: {
@@ -789,7 +789,7 @@ private struct LocalSearchTagTransactionsView: View {
 /// `.txn` row for search results (d06): a 34pt `MM-DD` lede gutter, payee over
 /// category/tag metadata, amount right-aligned in direction colour with a
 /// scaled `¥` — no icon tile, no mono amount, no disclosure chevron.
-/// Equivalent to `BalancedLedgerTransactionRow` in TransactionViews.swift,
+/// Equivalent to `TransactionListRowCell` in TransactionListController.swift,
 /// which is private to that file and has no date gutter (it is grouped under a
 /// `.daysep` instead).
 private struct GlobalSearchTransactionRow: View {

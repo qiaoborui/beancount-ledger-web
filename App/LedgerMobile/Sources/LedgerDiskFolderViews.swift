@@ -36,6 +36,26 @@ enum LedgerDiskFolderActions {
         if await UIApplication.shared.open(fileURL) { return }
         revealInFinder(fileURL)
     }
+
+    /// `LedgerDiskFolderSourceMenuItems` for a UIKit menu: none off a Mac or
+    /// without a linked folder.
+    static func sourceMenuItems(_ source: TransactionSource, session: LedgerSession) -> [UIMenuElement] {
+        #if targetEnvironment(macCatalyst)
+        guard session.localDiskFolderConfiguration != nil, let url = session.localDiskFileURL(for: source.file) else { return [] }
+        let edit = UIAction(title: String(localized: "用编辑器打开"),
+                            image: UIImage(systemName: "chevron.left.forwardslash.chevron.right")) { _ in
+            Task { await openInEditor(url, line: source.line) }
+        }
+        edit.accessibilityIdentifier = "transaction-open-in-editor"
+        let reveal = UIAction(title: String(localized: "在 Finder 中显示"), image: UIImage(systemName: "folder")) { _ in
+            revealInFinder(url)
+        }
+        reveal.accessibilityIdentifier = "transaction-reveal-in-finder"
+        return [edit, reveal]
+        #else
+        return []
+        #endif
+    }
 }
 
 /// 在 Finder 中显示 and 用编辑器打开 for one transaction's source line. Shown

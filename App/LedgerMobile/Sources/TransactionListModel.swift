@@ -115,6 +115,8 @@ final class TransactionListCache {
     struct Content {
         var rows: [LedgerTransaction] = []
         var sections = TransactionDaySections()
+        /// Another list; appended rows keep it.
+        var version = 0
     }
 
     private struct Key: Equatable {
@@ -146,6 +148,7 @@ final class TransactionListCache {
         content.rows += shown
         content.sections.append(shown)
         if !sameList { version &+= 1 }
+        content.version = version
         key = next
         source = rows
         return content
@@ -167,8 +170,6 @@ final class TransactionListCache {
         return runway < Self.runwayTarget
     }
 
-    /// Never called where the system does not report scrolling (before iOS 18):
-    /// rows are then added at `lookahead`.
     func scrollChanged(atRest: Bool) { quietSince = atRest ? .now : nil }
 
     /// Adds rows that are being held back without waiting for a rest.

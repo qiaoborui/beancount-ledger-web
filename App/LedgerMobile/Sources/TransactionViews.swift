@@ -66,73 +66,28 @@ private struct LedgerDeferredMenu<Items: View>: View {
 private struct LedgerTransactionActions: ViewModifier {
     @EnvironmentObject private var session: LedgerSession
     let transaction: LedgerTransaction
-    @State private var action: Action?
-    @State private var confirmationFeedback = 0
-    @State private var preparation: Task<Void, Never>?
-    @State private var preparationID: UUID?
-    @State private var preparationError: String?
-    @State private var localAuthority: LedgerSession.LocalTransactionAction?
-
-    private enum Kind { case edit, tags, delete, share, ask }
-    private struct Action: Identifiable {
-        let id = UUID()
-        let kind: Kind
-        let transaction: LedgerTransaction
-        var authority: LedgerSession.LocalTransactionAction? = nil
-    }
-
-    private var resolved: LedgerTransaction? {
-        guard session.phase == .ready, !session.privacyShielded else { return nil }
-        switch session.transactionResolution(for: transaction.source) {
-        case .visible(let current): return current
-        case .unloaded: return session.isLocal ? transaction : nil
-        case .unavailable: return nil
-        }
-    }
-
-    private func canWrite(_ transaction: LedgerTransaction) -> Bool {
-        transaction.source.hash?.isEmpty == false
-            && !session.blocksWrites(to: transaction)
-    }
+    @StateObject private var model = LedgerTransactionActionModel()
 
     func body(content: Content) -> some View {
         content
             .contextMenu { LedgerDeferredMenu { menuItems } }
             .overlay(alignment: .trailing) {
-                if preparationID != nil { ProgressView().accessibilityLabel("正在读取交易") }
+                if model.preparingID != nil { ProgressView().accessibilityLabel("正在读取交易") }
             }
-            .alert("无法读取交易", isPresented: Binding(
-                get: { preparationError != nil }, set: { if !$0 { preparationError = nil } }
-            )) { Button("好", role: .cancel) { preparationError = nil } }
-            message: { Text(preparationError ?? "") }
-            .sheet(item: $action, onDismiss: cancelPreparation) { action in
-                actionSheet(action).ledgerPrivacyProtectedSheet()
-            }
-            .onDisappear {
-                // A presenter can disappear during full-screen sheet adaptation.
-                // Presented authority belongs to the sheet, not presenter visibility.
-                if action == nil { cancelPreparation() }
-            }
-            .onChange(of: session.privacyShielded) { _, hidden in
-                if hidden { action = nil; cancelPreparation() }
-            }
-            .onChange(of: session.phase) { _, phase in
-                if phase != .ready { action = nil; cancelPreparation() }
-            }
-            .sensoryFeedback(.success, trigger: confirmationFeedback)
+            .modifier(LedgerTransactionActionPresenter(model: model))
     }
 
     @ViewBuilder
     private var menuItems: some View {
-        let current = resolved
-        let writable = current.map(canWrite) ?? false
+        let current = model.resolved(transaction, session: session)
+        let writable = current.map { model.canWrite($0, session: session) } ?? false
         Button("分享交易", systemImage: "square.and.arrow.up") { present(.share) }
             .disabled(current == nil)
             .accessibilityIdentifier("transaction-context-share")
         Button("编辑", systemImage: "pencil") { present(.edit) }
             .disabled(!writable || (!session.isLocal && current?.editableEntry == nil))
             .accessibilityIdentifier("transaction-context-edit")
-        Button("复制摘要", systemImage: "doc.on.doc", action: copySummary)
+        Button("复制摘要", systemImage: "doc.on.doc") { model.copySummary(transaction, session: session) }
             .disabled(current == nil)
             .accessibilityIdentifier("transaction-context-copy")
         Button("添加标签", systemImage: "tag") { present(.tags) }
@@ -150,88 +105,80 @@ private struct LedgerTransactionActions: ViewModifier {
             .accessibilityIdentifier("transaction-context-delete")
     }
 
-    @ViewBuilder
-    private func actionSheet(_ action: Action) -> some View {
-        switch action.kind {
-        case .share:
-            TransactionShareSheet(
-                transactions: [action.transaction],
-                currency: session.ledger?.valuationCurrency ?? "CNY",
-                accountLabels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
-            )
-            .environmentObject(session)
-        case .edit:
-            TransactionEditorView(
-                transaction: action.transaction,
-                accounts: session.ledger?.accounts ?? [],
-                commodities: session.ledger?.commodities ?? []
-            ) { entry in
-                if let authority = action.authority {
-                    do { try await session.updateLocalTransaction(action: authority, entry: entry) }
-                    catch { endFailedAction(error); throw error }
-                } else {
-                    try await session.updateTransaction(source: action.transaction.source, entry: entry)
-                }
-                confirmationFeedback &+= 1
-                LedgerSaveNotices.post(String(localized: "交易修改已保存"))
-            }
-        case .tags:
-            TransactionTagEditorSheet(selectedCount: 1) { tags in
-                if let authority = action.authority {
-                    do { try await session.addLocalTransactionTags(action: authority, tags: tags) }
-                    catch { endFailedAction(error); throw error }
-                } else {
-                    try await session.addTransactionTags(sources: [action.transaction.source], tags: tags)
-                }
-                confirmationFeedback &+= 1
-                LedgerSaveNotices.post(String(localized: "已添加标签"))
-            }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-        case .ask:
-            LedgerPilotSubjectSheet(subject: .transaction(action.transaction)) { self.action = nil }
-        case .delete:
-            TransactionDeleteSheet(transaction: action.transaction, localAction: action.authority,
-                onFailed: { error in
-                    if action.authority != nil { endFailedAction(error) }
-                }, onDeleted: {
-                    confirmationFeedback &+= 1
-                    LedgerSaveNotices.post(String(localized: "交易已从账本删除"))
-                })
+    private func present(_ kind: LedgerTransactionActionModel.Kind) {
+        model.present(kind, for: transaction, session: session)
+    }
+}
+
+/// What a transaction's context menu does: reads the current transaction,
+/// takes the authority a local write needs, and says which sheet to show. A
+/// SwiftUI row has one of its own; a UIKit list has one for all its rows.
+@MainActor
+final class LedgerTransactionActionModel: ObservableObject {
+    enum Kind { case edit, tags, delete, share, ask }
+    struct Action: Identifiable {
+        let id = UUID()
+        let kind: Kind
+        let transaction: LedgerTransaction
+        var authority: LedgerSession.LocalTransactionAction? = nil
+    }
+
+    @Published var action: Action?
+    @Published var preparationError: String?
+    @Published fileprivate(set) var confirmations = 0
+    /// The transaction being read before its sheet opens.
+    @Published private(set) var preparingID: LedgerTransaction.ID?
+    private var preparation: Task<Void, Never>?
+    private var requestID: UUID?
+    private var localAuthority: LedgerSession.LocalTransactionAction?
+
+    func resolved(_ transaction: LedgerTransaction, session: LedgerSession) -> LedgerTransaction? {
+        guard session.phase == .ready, !session.privacyShielded else { return nil }
+        switch session.transactionResolution(for: transaction.source) {
+        case .visible(let current): return current
+        case .unloaded: return session.isLocal ? transaction : nil
+        case .unavailable: return nil
         }
     }
 
-    private func endFailedAction(_ error: Error) {
+    func canWrite(_ transaction: LedgerTransaction, session: LedgerSession) -> Bool {
+        transaction.source.hash?.isEmpty == false
+            && !session.blocksWrites(to: transaction)
+    }
+
+    func endFailedAction(_ error: Error, session: LedgerSession) {
         // A submitted nonce is consumed even after rollback. Never offer a retry
         // that silently borrows authority for a potentially newer original.
         action = nil
-        cancelPreparation()
+        cancelPreparation(session: session)
         preparationError = error.localizedDescription + String(localized: " 请重新打开交易操作，核对最新内容后再试。")
     }
 
-    private func cancelPreparation() {
-        preparationID = nil
+    func cancelPreparation(session: LedgerSession) {
+        requestID = nil
+        if preparingID != nil { preparingID = nil }
         preparation?.cancel()
         preparation = nil
         if let localAuthority { session.cancelLocalTransactionAction(localAuthority) }
         localAuthority = nil
     }
 
-    private func present(_ kind: Kind) {
-        guard preparationID == nil, let current = resolved else { return }
+    func present(_ kind: Kind, for transaction: LedgerTransaction, session: LedgerSession) {
+        guard requestID == nil, let current = resolved(transaction, session: session) else { return }
         if kind == .ask {
             action = Action(kind: kind, transaction: current)
             return
         }
-        if kind != .share && !canWrite(current) { return }
+        if kind != .share && !canWrite(current, session: session) { return }
         guard session.isLocal else {
             if case .edit = kind, current.editableEntry == nil { return }
             action = Action(kind: kind, transaction: current)
             return
         }
-        cancelPreparation()
+        cancelPreparation(session: session)
         let id = UUID()
-        preparationID = id
+        requestID = id
+        preparingID = transaction.id
         preparation = Task { @MainActor in
             do {
                 let detail: LedgerTransaction
@@ -252,7 +199,7 @@ private struct LedgerTransactionActions: ViewModifier {
                     authority = prepared
                     detail = prepared.originals[0]
                 }
-                guard !Task.isCancelled, preparationID == id else {
+                guard !Task.isCancelled, requestID == id else {
                     if let authority { session.cancelLocalTransactionAction(authority) }
                     return
                 }
@@ -263,14 +210,14 @@ private struct LedgerTransactionActions: ViewModifier {
                 localAuthority = authority
                 action = Action(kind: kind, transaction: detail, authority: authority)
             } catch {
-                if !Task.isCancelled, preparationID == id { preparationError = error.localizedDescription }
+                if !Task.isCancelled, requestID == id { preparationError = error.localizedDescription }
             }
-            if preparationID == id { preparationID = nil; preparation = nil }
+            if requestID == id { requestID = nil; preparingID = nil; preparation = nil }
         }
     }
 
-    private func copySummary() {
-        guard let current = resolved else { return }
+    func copySummary(_ transaction: LedgerTransaction, session: LedgerSession) {
+        guard let current = resolved(transaction, session: session) else { return }
         let text = LedgerTransactionCopySummary.text(
             for: current, accounts: session.ledger?.accounts ?? [], amountsVisible: session.amountsVisible
         )
@@ -278,7 +225,128 @@ private struct LedgerTransactionActions: ViewModifier {
             .localOnly: true,
             .expirationDate: Date().addingTimeInterval(120)
         ])
-        confirmationFeedback &+= 1
+        confirmations &+= 1
+    }
+
+    /// The same items as the SwiftUI rows' menu, for a UIKit list.
+    func menu(for transaction: LedgerTransaction, session: LedgerSession) -> UIMenu {
+        let current = resolved(transaction, session: session)
+        let writable = current.map { canWrite($0, session: session) } ?? false
+        func item(_ title: String, _ symbol: String, _ identifier: String, enabled: Bool,
+                  destructive: Bool = false, perform: @escaping () -> Void) -> UIAction {
+            var attributes: UIMenuElement.Attributes = destructive ? .destructive : []
+            if !enabled { attributes.insert(.disabled) }
+            let action = UIAction(title: title, image: UIImage(systemName: symbol), attributes: attributes) { _ in perform() }
+            action.accessibilityIdentifier = identifier
+            return action
+        }
+        func present(_ kind: Kind) -> () -> Void {
+            { [weak self, weak session] in
+                guard let session else { return }
+                self?.present(kind, for: transaction, session: session)
+            }
+        }
+        var items: [UIMenuElement] = [
+            item(String(localized: "分享交易"), "square.and.arrow.up", "transaction-context-share", enabled: current != nil,
+                 perform: present(.share)),
+            item(String(localized: "编辑"), "pencil", "transaction-context-edit",
+                 enabled: writable && (session.isLocal || current?.editableEntry != nil), perform: present(.edit)),
+            item(String(localized: "复制摘要"), "doc.on.doc", "transaction-context-copy", enabled: current != nil) { [weak self, weak session] in
+                guard let session else { return }
+                self?.copySummary(transaction, session: session)
+            },
+            item(String(localized: "添加标签"), "tag", "transaction-context-tags", enabled: writable, perform: present(.tags)),
+        ]
+        if session.agentIsTab {
+            items.append(item(String(localized: "问 Pilot"), "sparkles", "transaction-context-pilot", enabled: current != nil,
+                              perform: present(.ask)))
+        }
+        items += LedgerDiskFolderActions.sourceMenuItems(transaction.source, session: session)
+        items.append(UIMenu(options: .displayInline, children: [
+            item(String(localized: "删除"), "trash", "transaction-context-delete", enabled: writable, destructive: true,
+                 perform: present(.delete)),
+        ]))
+        return UIMenu(children: items)
+    }
+}
+
+/// The sheets and the alert of `LedgerTransactionActionModel`.
+struct LedgerTransactionActionPresenter: ViewModifier {
+    @EnvironmentObject private var session: LedgerSession
+    @ObservedObject var model: LedgerTransactionActionModel
+
+    func body(content: Content) -> some View {
+        content
+            .alert("无法读取交易", isPresented: Binding(
+                get: { model.preparationError != nil }, set: { if !$0 { model.preparationError = nil } }
+            )) { Button("好", role: .cancel) { model.preparationError = nil } }
+            message: { Text(model.preparationError ?? "") }
+            .sheet(item: $model.action, onDismiss: { model.cancelPreparation(session: session) }) { action in
+                actionSheet(action).ledgerPrivacyProtectedSheet()
+            }
+            .onDisappear {
+                // A presenter can disappear during full-screen sheet adaptation.
+                // Presented authority belongs to the sheet, not presenter visibility.
+                if model.action == nil { model.cancelPreparation(session: session) }
+            }
+            .onChange(of: session.privacyShielded) { _, hidden in
+                if hidden { model.action = nil; model.cancelPreparation(session: session) }
+            }
+            .onChange(of: session.phase) { _, phase in
+                if phase != .ready { model.action = nil; model.cancelPreparation(session: session) }
+            }
+            .sensoryFeedback(.success, trigger: model.confirmations)
+    }
+
+    @ViewBuilder
+    private func actionSheet(_ action: LedgerTransactionActionModel.Action) -> some View {
+        switch action.kind {
+        case .share:
+            TransactionShareSheet(
+                transactions: [action.transaction],
+                currency: session.ledger?.valuationCurrency ?? "CNY",
+                accountLabels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
+            )
+            .environmentObject(session)
+        case .edit:
+            TransactionEditorView(
+                transaction: action.transaction,
+                accounts: session.ledger?.accounts ?? [],
+                commodities: session.ledger?.commodities ?? []
+            ) { entry in
+                if let authority = action.authority {
+                    do { try await session.updateLocalTransaction(action: authority, entry: entry) }
+                    catch { model.endFailedAction(error, session: session); throw error }
+                } else {
+                    try await session.updateTransaction(source: action.transaction.source, entry: entry)
+                }
+                model.confirmations &+= 1
+                LedgerSaveNotices.post(String(localized: "交易修改已保存"))
+            }
+        case .tags:
+            TransactionTagEditorSheet(selectedCount: 1) { tags in
+                if let authority = action.authority {
+                    do { try await session.addLocalTransactionTags(action: authority, tags: tags) }
+                    catch { model.endFailedAction(error, session: session); throw error }
+                } else {
+                    try await session.addTransactionTags(sources: [action.transaction.source], tags: tags)
+                }
+                model.confirmations &+= 1
+                LedgerSaveNotices.post(String(localized: "已添加标签"))
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        case .ask:
+            LedgerPilotSubjectSheet(subject: .transaction(action.transaction)) { model.action = nil }
+        case .delete:
+            TransactionDeleteSheet(transaction: action.transaction, localAction: action.authority,
+                onFailed: { error in
+                    if action.authority != nil { model.endFailedAction(error, session: session) }
+                }, onDeleted: {
+                    model.confirmations &+= 1
+                    LedgerSaveNotices.post(String(localized: "交易已从账本删除"))
+                })
+        }
     }
 }
 
@@ -317,27 +385,6 @@ struct LedgerQuickEntryButton: View {
                 .ledgerPrivacyProtectedSheet()
             }
         }
-    }
-}
-
-/// The kinds as `LedgerFilterTab`s, left aligned, scrolling when they overflow.
-private struct BalancedTransactionFilterBar: View {
-    @Binding var kindFilter: TransactionKindFilter
-    /// nil while the full-range counts are still being computed.
-    let counts: [TransactionKindFilter: Int]?
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 24) {
-                ForEach(TransactionKindFilter.allCases) { filter in
-                    Button { kindFilter = filter } label: {
-                        LedgerFilterTab(title: filter.title, count: counts.map { $0[filter, default: 0] }, selected: kindFilter == filter)
-                    }.buttonStyle(.plain).accessibilityAddTraits(kindFilter == filter ? .isSelected : [])
-                }
-            }
-        }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .accessibilityIdentifier("transaction-kind-filter")
     }
 }
 
@@ -404,50 +451,9 @@ private struct BalancedTransactionFilterSettle: View {
     }
 }
 
-/// A day's heading: its date and weekday, the day's kind summary (if any) at
-/// the trailing end, and a hairline under both.
-private struct BalancedTransactionDayHeader: View {
-    let section: TransactionDaySection
-    /// The day's totals over the full range; nil until that scan finishes.
-    let day: LocalTransactionScan.Day?
-    let showsSummary: Bool
-    let currency: String
-    let amountsVisible: Bool
-
-    var body: some View {
-        // Worked out here, not by the list: the list makes a header for every
-        // loaded day on each update, and only the ones on screen need a total.
-        let summary = showsSummary
-            ? BalancedDaySummary(section.transactions, day: day, currency: currency, amountsVisible: amountsVisible)
-            : .empty
-        HStack(alignment: .center, spacing: 10) {
-            Text(section.monthDay + " " + section.weekday).balancedFont(size: LedgerType.note).monospacedDigit()
-                .foregroundStyle(BalancedPalette.secondary)
-            Spacer(minLength: 8)
-            if !summary.text.isEmpty {
-                Text(summary.text).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.secondary)
-                    .ledgerRollingAmount(summary.minorUnits)
-            }
-        }
-        .frame(minHeight: 20)
-        .padding(.top, 20)
-        .padding(.bottom, 8)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .textCase(nil)
-    }
-}
-
-/// A day's kind summary and the figure it rolls on when the full-range scan
-/// lands or a save changes the day. `minorUnits` is 0 for the transfer note.
-private struct BalancedDaySummary {
-    static let empty = BalancedDaySummary(text: "", minorUnits: 0)
+/// A day's kind summary, in its heading.
+struct BalancedDaySummary {
     let text: String
-    let minorUnits: Int
-
-    private init(text: String, minorUnits: Int) {
-        self.text = text
-        self.minorUnits = minorUnits
-    }
 
     /// Local lists load lazily, so a day can be split across windows; prefer the
     /// full-range day totals from the summary scan when they exist.
@@ -468,122 +474,11 @@ private struct BalancedDaySummary {
             amountsVisible ? MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: false) : "••••••"
         }
         if income > 0 {
-            self.init(text: String(localized: "收入 \(figure(income))"), minorUnits: income)
+            text = String(localized: "收入 \(figure(income))")
         } else if expense > 0 {
-            self.init(text: String(localized: "支出 \(figure(expense))"), minorUnits: expense)
+            text = String(localized: "支出 \(figure(expense))")
         } else {
-            self = transfers ? .init(text: String(localized: "转账，不计收支"), minorUnits: 0) : .empty
-        }
-    }
-}
-
-private struct BalancedLedgerTransactionRow: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let transaction: LedgerTransaction
-    let accountLabels: [String: String]
-    let accountCurrency: String
-    let amountsVisible: Bool
-
-    private func transferPath(_ presentation: TransactionPresentation) -> String? {
-        guard presentation.kind == .transfer else { return nil }
-        // Same source as the detail page's money flow: the sign of each posting
-        // decides the direction, never the order the postings were written in.
-        let flow = TransactionMoneyFlow.build(transaction: transaction, accountLabels: accountLabels, defaultCurrency: accountCurrency)
-        guard !flow.fromLegs.isEmpty, !flow.toLegs.isEmpty else { return nil }
-        let from = flow.fromLegs.map(\.label).joined(separator: "、")
-        let to = flow.toLegs.map(\.label).joined(separator: "、")
-        return from + " → " + to
-    }
-
-    /// No currency symbol on row amounts — only a settle total carries one.
-    private func amountText(_ presentation: TransactionPresentation) -> String {
-        guard amountsVisible else { return "••••••" }
-        let sign = presentation.kind == .expense ? "−" : presentation.kind == .income ? "+" : ""
-        return sign + MoneyText.format(minorUnits: abs(presentation.minorUnits), currency: presentation.currency, showsCurrency: presentation.currency != accountCurrency)
-    }
-
-    var body: some View {
-        let presentation = TransactionPresentation(transaction: transaction)
-        let visual = TransactionVisualCategory.resolve(transaction: transaction, presentation: presentation, accountLabels: accountLabels)
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        layout {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(presentation.title).balancedFont(size: LedgerType.body, weight: .medium)
-                    .foregroundStyle(BalancedPalette.ink).lineLimit(2)
-                if let transferPath = transferPath(presentation) {
-                    Text(transferPath).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(2)
-                } else {
-                    Text(presentation.subtitle).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(2)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 3) {
-                // `.txn .val .amt`: 15.5/500, tabular. Only income is drawn in
-                // colour; expense and transfers stay ink and carry their meaning
-                // in the sign — batch 1's opposed-pair rule.
-                Text(amountText(presentation))
-                    .font(BalancedWeight.medium.font(size: LedgerType.body, relativeTo: .body))
-                    .monospacedDigit()
-                    .foregroundStyle(presentation.kind == .income ? BalancedPalette.income : BalancedPalette.ink)
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .accessibilityIdentifier("transaction-card-amount-\(transaction.source.line)")
-                Text(presentation.isRefund ? String(localized: "退款") : presentation.kind == .transfer ? String(localized: "转账") : visual.categoryLabel).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .accessibilityIdentifier("transaction-category-\(transaction.source.line)")
-            }
-        }
-        .padding(.vertical, 12)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .contentShape(Rectangle())
-    }
-}
-
-/// Tail of the scrolling list. The rows before it normally asked for the next
-/// window already; appearing on screen asks again, and the row is also a button
-/// so a stalled fetch has an explicit retry. Windows are appended (never
-/// replaced), so the reading position holds.
-private struct TransactionInfiniteScrollFooter: View {
-    @ObservedObject var append: LocalTransactionAppendState
-    let loadMore: () -> Void
-
-    var body: some View {
-        let loading = append.isLoading
-        Button(action: loadMore) {
-            HStack(spacing: 8) {
-                if loading {
-                    ProgressView().controlSize(.small).tint(BalancedPalette.meta)
-                    Text("正在加载更多流水…")
-                } else {
-                    Image(systemName: "arrow.down.circle").font(.system(size: 14))
-                    Text("继续加载")
-                }
-            }
-            .balancedFont(size: LedgerType.note)
-            .foregroundStyle(BalancedPalette.meta)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(loading)
-        .padding(.top, 6)
-        .padding(.bottom, 16)
-        .onAppear(perform: loadMore)
-        .accessibilityIdentifier("transaction-load-more")
-        .accessibilityLabel(loading ? "正在加载更多流水" : "继续加载更多流水")
-    }
-}
-
-/// Reports whether the list is at rest, where the system says (iOS 18).
-private struct TransactionScrollRest: ViewModifier {
-    let changed: (Bool) -> Void
-
-    func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content
-                .onAppear { changed(true) }
-                .onScrollPhaseChange { _, phase in changed(phase == .idle) }
-        } else {
-            content
+            text = transfers ? String(localized: "转账，不计收支") : ""
         }
     }
 }
@@ -615,7 +510,10 @@ struct TransactionsView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var filters = LedgerTransactionFilter()
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var listCache = TransactionListCache()
+    /// The rows' context menu and what it opens.
+    @State private var menuActions = LedgerTransactionActionModel()
     /// What the search field shows. `filters.query` follows it after a pause, so
     /// each keystroke does not re-filter the rows and restart the window read.
     @State private var searchText = ""
@@ -994,161 +892,92 @@ struct TransactionsView: View {
     }
 
     private var transactionList: some View {
+        LedgerUIListPage(make: { [session, menuActions] in
+            TransactionListController(session: session, menu: menuActions)
+        }, update: { updateList($0) })
+        .modifier(LedgerTransactionActionPresenter(model: menuActions))
+        .ledgerToast(pageToast)
+    }
+
+    private func updateList(_ controller: TransactionListController) {
+        controller.actions = TransactionListActions(
+            search: { searchText = $0 },
+            clearSearch: { searchText = ""; filters.query = "" },
+            selectKind: { filters.kind = TransactionKindFilter.allCases[$0] },
+            openFilters: { filterPresented = true },
+            open: { openedTransaction = $0; openedTransactionID = $0.id },
+            toggle: { toggleSelection($0) },
+            share: { singleShareTarget = $0 },
+            duplicate: { duplicateTarget = $0 },
+            edit: { prepareListAction([$0], kind: .edit) },
+            delete: {
+                if session.isLocal { prepareListAction([$0], kind: .delete) } else { deletionTarget = $0 }
+            },
+            select: { beginSelection(with: $0) },
+            rowAppeared: { rowAppeared($0) },
+            loadMore: { loadMoreRows() })
+        controller.onRefresh = { [session] in await session.refresh() }
+        controller.onRest = { [listCache] in listCache.scrollChanged(atRest: $0) }
+        controller.show(listPage)
+    }
+
+    private var listPage: TransactionListPage {
         let labels = accountLabels
         let hiddenDeletions = hiddenConfirmedDeletionIDs
         let content = listContent(hiding: hiddenDeletions)
         let displayed = content.rows
-        // A remote list's displayed rows already are the filtered rows; a local
-        // list never shows the remote footer. Filtering again per body was waste.
-        let filtered = session.isLocal ? [] : displayed
-        let kindCounts = displayedKindCounts
-        let filterSettle = balancedFilterSettle(displayed, accountLabels: labels)
-        let summaryDays: [String: LocalTransactionScan.Day] = session.isLocal
-            ? Dictionary(session.localTransactionSummary?.days.map { ($0.date, $0) } ?? [], uniquingKeysWith: { first, _ in first })
-            : [:]
-        let headerCurrency = session.ledger?.summary.currency ?? "CNY"
-        // Same condition as the loading row below. Keyed on the placeholder, not on
-        // `isAwaitingRows`, which is also true while a page is appended.
-        let showsPlaceholder = displayed.isEmpty && isAwaitingRows
-        return List {
-            Section {
-                VStack(spacing: 0) {
-                    HStack(spacing: 9) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 15))
-                        TextField("商户、备注或标签", text: $searchText)
-                            .balancedFont(size: LedgerType.body).autocorrectionDisabled()
-                            .accessibilityIdentifier("transaction-quick-search")
-                            // ⌘F (LedgerKeyboardCommands.swift).
-                            .ledgerFindTarget()
-                        if !searchText.isEmpty {
-                            Button { searchText = ""; filters.query = "" } label: { Image(systemName: "xmark.circle") }
-                                .frame(width: 44, height: 44).accessibilityLabel("清除流水搜索")
-                        }
-                    }
-                    .foregroundStyle(BalancedPalette.meta).padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-                    .padding(.bottom, 8)
-                    HStack(spacing: 8) {
-                        BalancedTransactionFilterBar(kindFilter: $filters.kind, counts: kindCounts)
-                        Button("筛选", systemImage: "line.3.horizontal.decrease") { filterPresented = true }
-                            .labelStyle(.iconOnly).font(.system(size: 17))
-                            .foregroundStyle(BalancedPalette.ink).buttonStyle(.plain)
-                            .frame(width: 36, height: 44, alignment: .trailing).contentShape(Rectangle())
-                    }
-                }
-                .padding(.top, 4)
-                .id("transaction-list-top")
-            }
-            .listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 2, trailing: 20))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-
-            if let filterSettle {
-                Section {
-                    BalancedTransactionFilterSettle(kind: filters.kind, rows: filterSettle.rows, total: filterSettle.total,
-                        count: filterSettle.count, currency: session.ledger?.summary.currency ?? "CNY")
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
-
-            if activeStructuredFilterCount > (filters.kind == .all ? 0 : 1) {
-                Section {
-                    TransactionFilterChips(filters: $filters)
-                }
-            }
-            if session.isLocal {
-            }
-            if showsPlaceholder {
-                Section {
-                    LedgerLoadingView(title: String(localized: "正在读取流水…"), layout: .page)
-                    .frame(maxWidth: .infinity, minHeight: 120)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("transaction-list-loading")
-                    .transition(.opacity)
-                }
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            } else if displayed.isEmpty && (!session.isLocal || !session.localTransactionHasMore) {
-                BalancedEmptyState(
-                    glyph: "list.bullet.rectangle",
-                    title: filters.query.isEmpty && activeStructuredFilterCount == 0 ? String(localized: "所选范围暂无流水") : String(localized: "没有匹配的交易"),
-                    detail: String(localized: "调整时间范围或搜索条件。")
-                )
-                // Sit on the page paper like the loading row above, without the
-                // plain list's white row fill and inset separator.
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
-            if displayed.isEmpty && !isAwaitingRows && session.isLocal && session.localTransactionHasMore {
-                // The current window matched nothing but the reader still has rows to
-                // check, so keep the spinner reachable instead of stranding the list.
-                Section {
-                    TransactionInfiniteScrollFooter(append: session.localTransactionAppend, loadMore: loadMoreRows)
-                }
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
-            ForEach(content.sections.days) { group in
-                // On a Mac the day heading scrolls with its rows (see LedgerScrollingSection).
-                LedgerScrollingSection {
-                    // The mode is chosen per day, not per row: a row that could be one
-                    // of two views makes the List build every loaded row on each
-                    // update just to count them.
-                    if isSelecting {
-                        ForEach(group.transactions) { transaction in
-                            selectableRow(for: transaction, accountLabels: labels)
-                                .onAppear { rowAppeared(transaction) }
-                        }
-                    } else {
-                        ForEach(group.transactions) { transaction in
-                            transactionRow(for: transaction, accountLabels: labels)
-                                .onAppear { rowAppeared(transaction) }
-                        }
-                    }
-                } header: {
-                    // Only in the unfiltered (全部) tab: once a kind filter narrows the
-                    // list the day total is redundant with the settle block above it.
-                    BalancedTransactionDayHeader(section: group, day: summaryDays[group.date], showsSummary: filters.kind == .all,
-                        currency: headerCurrency, amountsVisible: session.amountsVisible)
-                }
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                .listRowBackground(BalancedPalette.page)
-            }
-            if !displayed.isEmpty {
-                Section {
-                    if session.isLocal && session.localTransactionHasMore {
-                        TransactionInfiniteScrollFooter(append: session.localTransactionAppend, loadMore: loadMoreRows)
-                    } else {
-                        Text(balancedListFootnote(count: displayed.count))
-                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                            .padding(.top, 12).padding(.bottom, 20)
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            } else if !session.isLocal && !filtered.isEmpty {
-                Section {
-                    Text("\(filtered.count) / \(transactions.count) 笔")
-                        .balancedFont(size: LedgerType.note).monospacedDigit()
-                        .foregroundStyle(BalancedPalette.meta)
-                }
-                .listRowBackground(Color.clear)
-            }
+        let counts = displayedKindCounts
+        var page = TransactionListPage()
+        page.content = content
+        page.labels = labels
+        page.look = TransactionListLook(
+            labelsVersion: TransactionCategoryPresentation.labelsVersion(labels),
+            accountCurrency: session.ledger?.valuationCurrency ?? "CNY",
+            amountsVisible: session.amountsVisible,
+            selecting: isSelecting,
+            localSelection: isSelecting && session.isLocal ? currentLocalSelection : nil,
+            selectedIDs: isSelecting && !session.isLocal ? selectedTransactionIDs : [],
+            phases: session.transactionMutationStates,
+            // Once a kind filter narrows the list the day total is redundant
+            // with the settle block above it.
+            showsDayTotals: filters.kind == .all,
+            dayCurrency: session.ledger?.summary.currency ?? "CNY",
+            days: session.isLocal
+                ? Dictionary(session.localTransactionSummary?.days.map { ($0.date, $0) } ?? [], uniquingKeysWith: { first, _ in first })
+                : [:],
+            textSize: LedgerTextSizeOverride.scaledValue(100, style: .body),
+            typeSize: dynamicTypeSize)
+        page.searchText = searchText
+        page.kinds = TransactionKindFilter.allCases.map { kind in
+            .init(title: kind.title, count: counts.map { $0[kind, default: 0] }, selected: filters.kind == kind)
         }
-        .ledgerToast(pageToast)
-        // Rows landing cross-fade over the loading placeholder. Clearing the list
-        // (a range or filter reset) stays instant, so a 1,000-row window is never
-        // animated out, and appending a page to rows already shown is not animated.
-        .animation(reduceMotion || showsPlaceholder ? nil : LedgerMotion.segment, value: showsPlaceholder)
-        // A confirmed deletion leaves through the List's own delete animation.
-        // Retiring the last receipt (when the next generation lands) is instant.
-        .animation(reduceMotion || hiddenDeletions.isEmpty ? nil : LedgerMotion.value, value: hiddenDeletions)
+        if let settle = balancedFilterSettle(displayed, accountLabels: labels) {
+            page.settle = AnyView(BalancedTransactionFilterSettle(kind: filters.kind, rows: settle.rows, total: settle.total,
+                count: settle.count, currency: session.ledger?.summary.currency ?? "CNY").environmentObject(session))
+        }
+        if activeStructuredFilterCount > (filters.kind == .all ? 0 : 1) {
+            page.chips = AnyView(TransactionFilterChips(filters: $filters))
+        }
+        let hasMore = session.isLocal && session.localTransactionHasMore
+        if displayed.isEmpty {
+            if isAwaitingRows {
+                page.status = .loading
+            } else if hasMore {
+                // The current window matched nothing but the reader still has rows
+                // to check, so keep the tail reachable instead of stranding the list.
+                page.tail = .more
+            } else {
+                page.status = .empty(filters.query.isEmpty && activeStructuredFilterCount == 0
+                    ? String(localized: "所选范围暂无流水") : String(localized: "没有匹配的交易"))
+            }
+        } else {
+            page.tail = hasMore ? .more : .note(balancedListFootnote(count: displayed.count))
+        }
+        // Only a confirmed deletion animates its row away; retiring the last
+        // receipt (when the next generation lands) is instant.
+        page.animatesDeletion = !hiddenDeletions.isEmpty
+        page.hiddenDeletions = hiddenDeletions
+        return page
     }
 
     /// Appends the next window at once: the footer, and the table's last rows.
@@ -1193,13 +1022,9 @@ struct TransactionsView: View {
         if usesTable {
             transactionTable
         } else {
-            // No ScrollViewReader: appended windows extend the list in place, so the
-            // reading position never resets when more rows arrive.
+            // Appended windows extend the list in place, so the reading position
+            // never resets when more rows arrive.
             transactionList
-                .listStyle(.plain)
-                .listSectionSpacing(0)
-                .tint(BalancedPalette.fill)
-                .modifier(TransactionScrollRest { [listCache] in listCache.scrollChanged(atRest: $0) })
         }
     }
 
@@ -1719,101 +1544,6 @@ struct TransactionsView: View {
         }
         .sensoryFeedback(.success, trigger: confirmationFeedback)
         .sensoryFeedback(.selection, trigger: selectionFeedback)
-    }
-
-    private func selectableRow(for transaction: LedgerTransaction,
-                               accountLabels: [String: String]) -> some View {
-        let isSelected = session.isLocal
-            ? (currentLocalSelection?.contains(transaction) ?? false)
-            : selectedTransactionIDs.contains(transaction.id)
-        return Button {
-            toggleSelection(transaction)
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: isSelected ? "checkmark.square.fill" : "square")
-                    .foregroundStyle(BalancedPalette.ink)
-                    .accessibilityIdentifier("transaction-card-selection-\(transaction.source.line)")
-                BalancedLedgerTransactionRow(transaction: transaction, accountLabels: accountLabels,
-                    accountCurrency: session.ledger?.valuationCurrency ?? "CNY", amountsVisible: session.amountsVisible)
-            }
-        }
-        .buttonStyle(.plain)
-        .listRowBackground(isSelected ? BalancedPalette.sunken : BalancedPalette.page)
-        .accessibilityIdentifier("transaction-select-row-\(transaction.source.line)")
-        .accessibilityValue(isSelected ? "已选择" : "未选择")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private func transactionRow(for transaction: LedgerTransaction,
-                                accountLabels: [String: String]) -> some View {
-        NavigationLink {
-            TransactionDetailView(transaction: transaction)
-        } label: {
-            let phase = session.transactionMutationPhase(for: transaction)
-            VStack(alignment: .leading, spacing: 0) {
-                BalancedLedgerTransactionRow(transaction: transaction, accountLabels: accountLabels,
-                    accountCurrency: session.ledger?.valuationCurrency ?? "CNY", amountsVisible: session.amountsVisible)
-                if let phase {
-                    TransactionMutationBadge(phase: phase)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-            }
-            .ledgerAnimation(LedgerMotion.value, value: phase)
-        }
-        .buttonStyle(.plain)
-        .navigationLinkIndicatorVisibility(.hidden)
-        .accessibilityIdentifier("transaction-row-\(transaction.source.line)")
-        .listRowBackground(BalancedPalette.page)
-        .ledgerTransactionActions(transaction)
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button {
-                LedgerFeedback.light()
-                singleShareTarget = transaction
-            } label: {
-                Label("分享", systemImage: "square.and.arrow.up")
-            }
-            .tint(BalancedPalette.fill)
-
-            if session.isLocal {
-                Button {
-                    LedgerFeedback.light()
-                    duplicateTarget = transaction
-                } label: {
-                    Label("再记一笔", systemImage: "plus.square.on.square")
-                }
-                .tint(BalancedPalette.fill)
-                .disabled(session.isReadOnlyLedger)
-            }
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(role: .destructive) {
-                if session.isLocal { prepareListAction([transaction], kind: .delete) }
-                else { deletionTarget = transaction }
-            } label: {
-                Label("删除", systemImage: "trash")
-            }
-            .disabled(transaction.source.hash?.isEmpty != false
-                || session.blocksWrites(to: transaction))
-
-            if session.isLocal {
-                Button {
-                    LedgerFeedback.light()
-                    prepareListAction([transaction], kind: .edit)
-                } label: {
-                    Label("编辑", systemImage: "pencil")
-                }
-                .tint(.orange)
-                .disabled(transaction.source.hash?.isEmpty != false
-                    || session.blocksWrites(to: transaction))
-            }
-
-            Button {
-                beginSelection(with: transaction)
-            } label: {
-                Label("多选", systemImage: "checklist")
-            }
-            .tint(BalancedPalette.fill)
-        }
     }
 
     private func loadWindow(reuseCurrent: Bool = false) async {
