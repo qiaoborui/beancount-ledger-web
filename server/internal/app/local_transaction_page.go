@@ -183,18 +183,20 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 	var prefilter *localSearchPrefilter
 	var availableTags []string
 	if raw, exists := query["prefilter"]; exists {
-		if !searchCandidates {
-			return 400, nil, errors.New("prefilter is only valid on search candidate pages")
+		if !searchCandidates && query["dialect"] != localNativeCandidatesDialect {
+			return 400, nil, errors.New("prefilter is only valid on search and list candidate pages")
 		}
 		var err error
 		if prefilter, err = parseLocalSearchPrefilter(raw); err != nil {
 			return 400, nil, err
 		}
-		tags, complete := snapshotTags(snapshot)
-		if !complete {
-			prefilter = nil
-		} else if query["cursor"] == "" {
-			availableTags = tags
+		if searchCandidates {
+			tags, complete := snapshotTags(snapshot)
+			if !complete {
+				prefilter = nil
+			} else if query["cursor"] == "" {
+				availableTags = tags
+			}
 		}
 	}
 	filter, err := ParseTransactionQuery(query["q"])

@@ -116,32 +116,43 @@ struct LocalEventTagSummaryScan {
             }
             cursor = page.nextCursor
             guard cursor == nil else { return nil }
-            var result: [EventTagSummary] = []
-            for (tag, total) in values {
-                let expense = max(0, total.expense)
-                let (net, overflow) = expense.subtractingReportingOverflow(total.income)
-                guard !overflow else { throw LocalTransactionScan.ScanError.arithmeticOverflow }
-                var days = 1
-                if let start = LedgerDateRange.parse(total.start), let end = LedgerDateRange.parse(total.end) {
-                    let difference = Calendar.current.dateComponents([.day], from: start, to: end).day ?? 0
-                    guard difference != Int.min else { throw LocalTransactionScan.ScanError.arithmeticOverflow }
-                    days = max(1, try LocalTransactionScan.add(abs(difference), 1))
-                }
-                result.append(EventTagSummary(tag: tag, transactionCount: total.count, totalExpense: expense,
-                    totalIncome: total.income, netSpend: max(0, net), currency: total.currency,
-                    startDate: total.start, endDate: total.end, daysCount: days, dailyAverage: expense / days,
-                    amounts: total.tally.amounts, days: total.tally.sortedDays))
+            let result = try values.map { tag, total in
+                try Self.summary(tag: tag, count: total.count, expense: total.expense, income: total.income,
+                                 currency: total.currency, start: total.start, end: total.end,
+                                 amounts: total.tally.amounts, days: total.tally.sortedDays)
             }
             complete = true
-            return result.sorted {
-                if $0.endDate != $1.endDate { return ($0.endDate ?? "") > ($1.endDate ?? "") }
-                return $0.totalExpense > $1.totalExpense
-            }
+            return Self.sorted(result)
         } catch {
             failed = true; values.removeAll(); cursors.removeAll(); previousDate = nil; retainedBytes = 0; retainedDays = 0
             throw error
         }
     }
+
+    /// `expense` and `income` are signed sums over the tag's rows.
+    static func summary(tag: String, count: Int, expense: Int, income: Int, currency: String, start: String, end: String,
+                        amounts: [EventTagAmount], days: [EventTagDay]) throws -> EventTagSummary {
+        let expense = max(0, expense)
+        let (net, overflow) = expense.subtractingReportingOverflow(income)
+        guard !overflow else { throw LocalTransactionScan.ScanError.arithmeticOverflow }
+        var daysCount = 1
+        if let first = LedgerDateRange.parse(start), let last = LedgerDateRange.parse(end) {
+            let difference = Calendar.current.dateComponents([.day], from: first, to: last).day ?? 0
+            guard difference != Int.min else { throw LocalTransactionScan.ScanError.arithmeticOverflow }
+            daysCount = max(1, try LocalTransactionScan.add(abs(difference), 1))
+        }
+        return EventTagSummary(tag: tag, transactionCount: count, totalExpense: expense, totalIncome: income,
+            netSpend: max(0, net), currency: currency, startDate: start, endDate: end, daysCount: daysCount,
+            dailyAverage: expense / daysCount, amounts: amounts, days: days)
+    }
+
+    static func sorted(_ summaries: [EventTagSummary]) -> [EventTagSummary] {
+        summaries.sorted {
+            if $0.endDate != $1.endDate { return ($0.endDate ?? "") > ($1.endDate ?? "") }
+            return $0.totalExpense > $1.totalExpense
+        }
+    }
+
     private mutating func charge(_ bytes: Int) throws {
         let next = try LocalTransactionScan.add(retainedBytes, bytes)
         guard next <= limits.bytes else { throw ScanError.capacity }

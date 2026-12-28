@@ -4352,8 +4352,8 @@ final class LedgerSession: ObservableObject {
         let id = UUID(); widgetSummaryRequestID = id
         let task = Task { @MainActor [self] in
             try validateLocalRead(context)
-            return try await repository.scanTransactions(start: day, end: dayRange.queryEndExclusive,
-                filter: .init(kind: .expense), expectedRevisionID: context.revisionID, limits: .init(maxVisibleCount: 0))
+            return try await repository.transactionSummary(start: day, end: dayRange.queryEndExclusive,
+                filter: .init(kind: .expense), expectedRevisionID: context.revisionID)
         }
         widgetSummaryTask = task
         defer { if widgetSummaryRequestID == id { widgetSummaryTask = nil; widgetSummaryRequestID = nil } }
@@ -4379,8 +4379,8 @@ final class LedgerSession: ObservableObject {
             let context = try localReadContext()
             guard let repository = localRepository else { throw CancellationError() }
             try validateLocalRead(context)
-            let result = try await repository.scanTransactions(start: start, end: range.queryEndExclusive,
-                filter: .init(kind: .expense), expectedRevisionID: context.revisionID, limits: .init(maxVisibleCount: 0))
+            let result = try await repository.transactionSummary(start: start, end: range.queryEndExclusive,
+                filter: .init(kind: .expense), expectedRevisionID: context.revisionID)
             try validateLocalRead(context)
             var days: [String: LedgerDayExpense] = [:]
             for day in result.days where day.matchedCount > 0 {
@@ -5448,9 +5448,9 @@ final class LedgerSession: ObservableObject {
                     }
                 }
                 try validateLocalRead(context)
-                let result = try await repository.scanTransactions(start: context.range.start,
+                let result = try await repository.transactionSummary(start: context.range.start,
                     end: context.range.queryEndExclusive, filter: filter,
-                    expectedRevisionID: context.revisionID, limits: .init(maxVisibleCount: 0))
+                    expectedRevisionID: context.revisionID)
                 try validateLocalRead(context)
                 let revision = try await repository.workspace.currentRevision()
                 try validateLocalRead(context)
@@ -5485,9 +5485,9 @@ final class LedgerSession: ObservableObject {
             guard let self else { return }
             do {
                 try self.validateLocalRead(context)
-                let result = try await repository.scanTransactions(start: context.range.start,
+                let result = try await repository.transactionSummary(start: context.range.start,
                     end: context.range.queryEndExclusive, filter: filter,
-                    expectedRevisionID: context.revisionID, limits: .init(maxVisibleCount: 0))
+                    expectedRevisionID: context.revisionID)
                 try self.validateLocalRead(context)
                 let revision = try await repository.workspace.currentRevision()
                 try self.validateLocalRead(context)

@@ -60,13 +60,30 @@ final class LargeLedgerBenchTests: XCTestCase {
                 try await repository.overviewCategories(start: range.0, end: range.1, expectedRevisionID: revision, valuationCurrency: "CNY")
             }
             let scan = try await measure("transaction summary \(name)") {
-                try await repository.scanTransactions(start: range.0, end: range.1, filter: .init(), expectedRevisionID: revision, limits: scanLimits)
+                try await repository.transactionSummary(start: range.0, end: range.1, filter: .init(), expectedRevisionID: revision)
             }
             print("LARGE_LEDGER_BENCH   rows=\(scan.matchedCount)")
         }
         _ = try await measure("transaction summary all, query") {
-            try await repository.scanTransactions(start: everything.0, end: everything.1, filter: .init(query: "咖啡"),
-                                                  expectedRevisionID: revision, limits: scanLimits)
+            try await repository.transactionSummary(start: everything.0, end: everything.1, filter: .init(query: "咖啡"),
+                                                    expectedRevisionID: revision)
+        }
+        // The engine's totals must be what reading every row gives.
+        let tags = try await repository.transactionSummary(start: everything.0, end: everything.1, filter: .init(), expectedRevisionID: revision).availableTags
+        let filters: [LedgerTransactionFilter] = [.init(), .init(kind: .income), .init(account: page.bootstrap.accounts.first?.account),
+                                                  .init(tags: Set(tags.prefix(1))), .init(query: "咖啡", kind: .expense), .init(query: "TX-0991 #")]
+        for filter in filters {
+            let counted = try await repository.transactionSummary(start: everything.0, end: everything.1, filter: filter, expectedRevisionID: revision)
+            let read = try await repository.scanTransactions(start: everything.0, end: everything.1, filter: filter,
+                                                             expectedRevisionID: revision, limits: scanLimits)
+            XCTAssertEqual(counted.fullRangeCount, read.fullRangeCount)
+            XCTAssertEqual(counted.matchedCount, read.matchedCount)
+            XCTAssertEqual(counted.availableAccounts, read.availableAccounts)
+            XCTAssertEqual(counted.availableTags, read.availableTags)
+            XCTAssertEqual(counted.days, read.days)
+            XCTAssertEqual(counted.kindCounts, read.kindCounts)
+            XCTAssertEqual(Dictionary(uniqueKeysWithValues: counted.categories.map { ($0.key, $0) }),
+                           Dictionary(uniqueKeysWithValues: read.categories.map { ($0.key, $0) }))
         }
         for query in ["咖啡", "tx-099", "zzzz"] {
             let result = try await measure("global search \(query)") {
@@ -102,9 +119,11 @@ final class LargeLedgerBenchTests: XCTestCase {
         _ = try await measure("pending month") {
             try await repository.pendingWindow(start: month.0, end: month.1, filter: .all, offset: 0, declaredAccounts: [], expectedRevisionID: revision)
         }
-        _ = try await measure("event tags all") {
+        let eventTags = try await measure("event tags all") {
             try await repository.eventTagSummaries(start: everything.0, end: everything.1, expectedRevisionID: revision)
         }
+        let readTags = try await repository.scanEventTagSummaries(start: everything.0, end: everything.1, expectedRevisionID: revision)
+        XCTAssertEqual(eventTags.sorted { $0.tag < $1.tag }, readTags.sorted { $0.tag < $1.tag })
 
         // The same through the session, as the pages do.
         let suite = "large-ledger-bench-" + UUID().uuidString

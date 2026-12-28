@@ -30,6 +30,13 @@ struct LocalSearchPrefilter: Encodable, Equatable, Sendable {
         }
     }
 
+    /// For the transaction list's own search, which reads no account labels.
+    init(listQuery: String) {
+        noRows = false
+        account = nil; tag = nil; start = nil; end = nil
+        words = listQuery.split(whereSeparator: { $0.isWhitespace }).map { Word(text: String($0), accounts: []) }
+    }
+
     func wireValue() throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys

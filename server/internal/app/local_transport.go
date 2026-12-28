@@ -153,6 +153,19 @@ func DispatchLocalRequest(input LocalRequest) (int, json.RawMessage, error) {
 		}
 		return localTransactionPageProjection(cfg, snapshot, input.Query, input.Path == "/api/ledger/transactions/history-page")
 	}
+	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && (input.Path == localTotalsPath || input.Path == localEventTagsPath) {
+		if input.Staging {
+			return http.StatusBadRequest, nil, errors.New("transaction totals require a committed generation")
+		}
+		snapshot, err := cache.Snapshot()
+		if err != nil {
+			return http.StatusBadRequest, nil, err
+		}
+		if input.Path == localEventTagsPath {
+			return localEventTagsResponse(snapshot, input.Query)
+		}
+		return localTransactionTotalsResponse(snapshot, input.Query)
+	}
 	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && input.Path == "/api/ledger/overview/categories" {
 		snapshot, err := cache.Snapshot()
 		if err != nil {

@@ -372,6 +372,58 @@ final class LocalTransactionRepositoryTests: XCTestCase {
         XCTAssertNil(presented)
     }
 
+    private func totals(complete: Bool = true, account: String = "Expenses:Food") -> Data {
+        Data("""
+        {"revision":"native-one","complete":\(complete),"sensitiveUnlocked":true,"fullRangeCount":9,"accounts":["\(account)","Assets:Cash"],
+         "tags":["fixture"],"expense":2,"income":1,"transfer":0,
+         "days":[{"date":"2026-09-23","count":3,"signedExpense":200,"income":50,"expense":250,"transfer":false}],
+         "categories":[{"kind":"transfer","to":"Assets:Cash","count":1,"total":5},{"kind":"category","account":"\(account)","count":2,"total":250}]}
+        """.utf8)
+    }
+
+    func testSummaryUsesTheEnginesTotals() async throws {
+        let (workspace, revision) = try await workspace()
+        let engine = Engine([totals()])
+        let result = try await repository(workspace, engine).transactionSummary(start: start, end: end,
+            filter: .init(kind: .expense, account: "Expenses", tags: ["fixture"]), expectedRevisionID: revision)
+        XCTAssertEqual(result.fullRangeCount, 9)
+        XCTAssertEqual(result.matchedCount, 3)
+        XCTAssertEqual(result.availableAccounts, ["Assets:Cash", "Expenses:Food"])
+        XCTAssertEqual(result.kindCounts, .init(all: 3, expense: 2, income: 1, transfer: 0))
+        XCTAssertEqual(result.days.first?.expenseTotal, 250)
+        XCTAssertEqual(result.categories.map(\.key), [.category("Expenses:Food"), .transfer(from: nil, to: "Assets:Cash")])
+        let requests = await engine.requests
+        XCTAssertEqual(requests.map(\.path), ["/api/ledger/transactions/totals"])
+        XCTAssertEqual(requests.first?.query, ["start": start, "end": end, "kind": "expense", "account": "Expenses", "tags": #"["fixture"]"#])
+    }
+
+    func testSummaryReadsTheRowsWhenTheEngineDeclinesOrNamesAreAmbiguous() async throws {
+        for answer in [totals(complete: false), totals(account: "Expenses:Cafe\u{301}"), Data("{}".utf8)] {
+            let (workspace, revision) = try await workspace()
+            let engine = Engine([answer, try page(rows: 2)])
+            let result = try await repository(workspace, engine).transactionSummary(start: start, end: end, filter: .init(),
+                                                                                   expectedRevisionID: revision)
+            XCTAssertEqual(result.fullRangeCount, 2)
+            let requests = await engine.requests
+            XCTAssertEqual(requests.map(\.path), ["/api/ledger/transactions/totals", "/api/ledger/transactions/page"])
+            XCTAssertNil(requests.last?.query["prefilter"])
+        }
+    }
+
+    func testSummaryOfATextQueryReadsOnlyRowsThatCouldMatch() async throws {
+        let (workspace, revision) = try await workspace()
+        let engine = Engine([totals(), try page(rows: 2)])
+        let result = try await repository(workspace, engine).transactionSummary(start: start, end: end,
+            filter: .init(query: " synthetic  1", kind: .expense), expectedRevisionID: revision)
+        XCTAssertEqual(result.fullRangeCount, 9, "the range's own facts do not depend on the query")
+        XCTAssertEqual(result.availableTags, ["fixture"])
+        XCTAssertEqual(result.matchedCount, 1)
+        let requests = await engine.requests
+        XCTAssertEqual(requests.first?.query, ["start": start, "end": end, "kind": "all"])
+        XCTAssertEqual(requests.last?.query["prefilter"],
+                       #"{"noRows":false,"words":[{"accounts":[],"text":"synthetic"},{"accounts":[],"text":"1"}]}"#)
+    }
+
     func testOldExpectedUUIDRejectsBeforeEngineDispatch() async throws {
         let (workspace, revision) = try await workspace()
         let engine = Engine([try page()])

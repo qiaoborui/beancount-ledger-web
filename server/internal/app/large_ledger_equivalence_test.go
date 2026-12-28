@@ -200,8 +200,13 @@ func TestSearchPrefilterPagesAndRejectsMisuse(t *testing.T) {
 	if status, _, err := localTransactionPageResponse(cfg, snapshot, query); status != 400 || err == nil {
 		t.Fatal("malformed prefilter accepted", status)
 	}
-	query["dialect"], query["prefilter"] = localNativeCandidatesDialect, `{}`
-	if status, _, err := localTransactionPageResponse(cfg, snapshot, query); status != 400 || err == nil {
-		t.Fatal("prefilter accepted on another dialect", status)
+	query["prefilter"] = `{}`
+	query["dialect"] = localNativePendingCandidatesDialect
+	if status, _, err := localTransactionPageResponse(cfg, snapshot, query); status != 400 || err == nil || !strings.Contains(err.Error(), "prefilter") {
+		t.Fatal("prefilter accepted on another dialect", status, err)
+	}
+	query["dialect"], query["prefilter"] = localNativeCandidatesDialect, `{"words":[{"text":"needle"}]}`
+	if page := readCandidatePage(t, cfg, snapshot, query); len(page.Transactions) != 250 || page.Transactions[0].Narration != "Needle" {
+		t.Fatal("the list page ignored its prefilter")
 	}
 }
