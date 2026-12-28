@@ -163,6 +163,7 @@ final class AgentChatLayoutUITests: XCTestCase {
             ("invalid", "~问了上个月一共花了多少\\n找到 ¥8,214.50", "c-03-invalid-stale"),
             ("conflict", "", "c-04-conflict-no-recap"),
             ("ready1", "问了上个月一共花了多少", "c-05-one-file"),
+            ("many", "", "c-06-many"),
         ]
         for item in cases {
             let app = try launchAssistant(history: ["上个月花了多少"], answer: "上个月一共花了 ¥8,214.50。",
@@ -179,7 +180,17 @@ final class AgentChatLayoutUITests: XCTestCase {
             for _ in 0..<3 { list.swipeUp(velocity: .fast) }
             Thread.sleep(forTimeInterval: 1.5)
             shot(item.shot)
+            if item.pending == "many" {
+                XCTAssertTrue(app.descendants(matching: .any)["ledger-agent-write-group"].firstMatch.exists, app.debugDescription)
+                app.buttons["ledger-agent-write-toggle"].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 1.5)
+                shot("c-07-many-open")
+            }
             if item.pending == "ready" {
+                let files = app.buttons["ledger-agent-change-files"].firstMatch
+                XCTAssertTrue(files.waitForExistence(timeout: 5), app.debugDescription)
+                files.tap()
+                Thread.sleep(forTimeInterval: 1)
                 let file = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "accounts.bean")).firstMatch
                 XCTAssertTrue(file.waitForExistence(timeout: 5), app.debugDescription)
                 file.tap()

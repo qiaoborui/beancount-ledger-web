@@ -156,6 +156,47 @@ struct LedgerAgentChangeSummary: Codable, Equatable, Sendable {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    /// The changes of one kind that share a category.
+    struct Group: Equatable, Sendable {
+        let change: Change
+        let category: LedgerCategoryLabel
+        var rows: [Row]
+
+        /// Who they were with, each name once: 麦当劳 ×2、星巴克. Past `limit`
+        /// names it ends in 等; the full list is a tap away.
+        func payees(limit: Int = 8) -> String {
+            var counts: [String: Int] = [:]
+            var names: [String] = []
+            for row in rows {
+                if counts[row.title] == nil { names.append(row.title) }
+                counts[row.title, default: 0] += 1
+            }
+            let shown = names.prefix(limit).map { name in
+                let count = counts[name] ?? 1
+                return count > 1 ? "\(name) ×\(count)" : name
+            }.joined(separator: String(localized: "、"))
+            return names.count > limit ? String(localized: "\(shown) 等") : shown
+        }
+    }
+
+    /// The listed changes by kind and category, for checking where each one
+    /// went: uncategorized first, as those need the person, then the largest.
+    func groups(labels: [String: String]) -> [Group] {
+        var groups: [Group] = []
+        for row in rows(labels: labels) {
+            if let index = groups.firstIndex(where: { $0.change == row.change && $0.category == row.category }) {
+                groups[index].rows.append(row)
+            } else {
+                groups.append(Group(change: row.change, category: row.category, rows: [row]))
+            }
+        }
+        return groups.enumerated().sorted {
+            let (a, b) = ($0.element, $1.element)
+            if a.category.isUncategorized != b.category.isUncategorized { return a.category.isUncategorized }
+            return a.rows.count == b.rows.count ? $0.offset < $1.offset : a.rows.count > b.rows.count
+        }.map(\.element)
+    }
+
     /// The changed transactions of one kind, counted per category, most first:
     /// 餐饮 3、交通 2. Uncategorized ones are counted last and always named.
     func categoryCounts(_ change: Change, labels: [String: String]) -> [(label: LedgerCategoryLabel, count: Int)] {

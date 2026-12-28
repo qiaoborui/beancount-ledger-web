@@ -1374,6 +1374,16 @@
         }
       }
     },
+    "收起文件改动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide file changes"
+          }
+        }
+      }
+    },
     "文件会发给你设置的模型。读出的交易先给你核对，确认后才写入。" : {
       "localizations" : {
         "en" : {
@@ -1580,6 +1590,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "See All Events"
+          }
+        }
+      }
+    },
+    "查看文件改动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show file changes"
           }
         }
       }

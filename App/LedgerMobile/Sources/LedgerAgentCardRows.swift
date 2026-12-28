@@ -8,11 +8,13 @@ struct LedgerAgentChangeContent: Equatable {
     let pending: LedgerAgentPendingEdit
     /// A turn is running: nothing can be written or discarded.
     let isBusy: Bool
+    var labels: [String: String] = [:]
 }
 
-/// The draft's change against the ledger, drawn by UIKit: the validation
-/// result, files with their line counts under hairlines, an expandable diff
-/// each (the only file always open), and the only write button.
+/// The draft's change against the ledger, drawn by UIKit: why it waits, the
+/// transactions it touches with their categories, and the only write button.
+/// The files' diffs are folded behind a line; a change that touches no
+/// transaction shows them at once, the only file opened.
 @MainActor
 final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
     private let column = UIStackView()
@@ -21,6 +23,8 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
     private var onDiscard: () -> Void = {}
     private var context: LedgerAgentRowContext?
     private var expanded: Set<String> = []
+    /// Keys of `expanded` that are not a file's path.
+    private static let rowsKey = "#rows", filesKey = "#files"
     private var unfolding: (() -> Void)?
 
     override init(frame: CGRect) {
@@ -44,11 +48,15 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
         self.onDiscard = onDiscard
         self.context = context
         guard content != self.content else { return }
+        // Another change starts folded again, but for a short list.
+        if content.pending.review?.id != self.content?.pending.review?.id {
+            expanded = content.pending.review?.summary.map(LedgerAgentChangeListing.startsOpen) == true ? [Self.rowsKey] : []
+        }
         self.content = content
         rebuild()
     }
 
-    /// A file opened or closed: the card unfolds in place, and the list
+    /// A file or a list opened or closed: the card unfolds in place, and the list
     /// keeps following its end as before.
     private func toggle(_ path: String) {
         let old = bounds.height
@@ -77,13 +85,33 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
         let header = UIStackView(arrangedSubviews: [title, UIView()])
         header.alignment = .center
         header.spacing = 12
-        if let review = pending.review { header.addArrangedSubview(Self.counts(review.added, review.removed)) }
+        let summary = pending.review?.summary.flatMap { $0.transactionCount > 0 ? $0 : nil }
+        if let review = pending.review, summary == nil { header.addArrangedSubview(Self.counts(review.added, review.removed)) }
         column.addArrangedSubview(LedgerAgentCards.padded(header, UIEdgeInsets(top: 16, left: 16, bottom: 0, right: 16)))
 
+        if let reason = pending.holdReason, pending.status == .ready {
+            let label = UILabel()
+            label.text = reason
+            label.font = LedgerAgentRowType.font(LedgerType.body)
+            label.textColor = .label
+            label.numberOfLines = 0
+            column.addArrangedSubview(LedgerAgentCards.padded(label, UIEdgeInsets(top: 4, left: 16, bottom: 0, right: 16)))
+        }
         let note = note(pending)
         column.addArrangedSubview(LedgerAgentCards.padded(note, UIEdgeInsets(top: 4, left: 16, bottom: 12, right: 16)))
 
-        if let review = pending.review {
+        if let summary {
+            let listing = UIStackView(arrangedSubviews: LedgerAgentChangeListing.views(
+                summary, labels: content.labels, open: expanded.contains(Self.rowsKey)) { [weak self] in self?.toggle(Self.rowsKey) })
+            listing.axis = .vertical
+            column.addArrangedSubview(LedgerAgentCards.padded(listing, UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)))
+            let open = expanded.contains(Self.filesKey)
+            let line = LedgerAgentChangeListing.toggle(open ? String(localized: "收起文件改动") : String(localized: "查看文件改动"), open: open,
+                                                       identifier: "ledger-agent-change-files") { [weak self] in self?.toggle(Self.filesKey) }
+            column.addArrangedSubview(LedgerAgentCards.padded(line, UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)))
+        }
+
+        if let review = pending.review, summary == nil || expanded.contains(Self.filesKey) {
             let files = UIStackView()
             files.axis = .vertical
             files.alignment = .fill
@@ -262,15 +290,15 @@ final class LedgerAgentChangeCard: UIView, LedgerAgentSizedRow {
         switch pending.status {
         case .conflict: String(localized: "和账本的新改动冲突")
         case .invalid: String(localized: "草稿没有通过校验")
-        default: String(localized: "改动 \(pending.review?.files.count ?? 0) 个文件")
+        default: pending.review?.summary.flatMap { $0.headline.isEmpty ? nil : $0.headline }
+            ?? String(localized: "改动 \(pending.review?.files.count ?? 0) 个文件")
         }
     }
 
     private static func note(_ pending: LedgerAgentPendingEdit) -> String {
         switch pending.status {
         case .ready:
-            let validation = String(localized: "校验通过，写入后可以撤回")
-            return pending.holdReason.map { $0 + "\n" + validation } ?? validation
+            return String(localized: "校验通过，写入后可以撤回")
         case .writing: return String(localized: "正在写入…")
         case let .invalid(message): return message + "\n" + String(localized: "可以让 Pilot 接着修，或者放弃草稿。")
         case let .conflict(paths): return String(localized: "对话期间账本有了新的改动，和草稿改到了同一处：\(paths.joined(separator: "、"))。可以让 Pilot 基于最新账本重改这些地方，或者放弃草稿。")

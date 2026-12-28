@@ -590,8 +590,6 @@ struct LedgerAgentWriteContent: Equatable {
 /// to what would be undone.
 @MainActor
 final class LedgerAgentWriteCardView: UIView {
-    static let listedAtOnce = 3
-
     private let column = UIStackView()
     private var content: LedgerAgentWriteContent?
     private var expanded: Bool?
@@ -623,22 +621,21 @@ final class LedgerAgentWriteCardView: UIView {
 
     private var summary: LedgerAgentChangeSummary? { content?.write.summary.flatMap { $0.isEmpty ? nil : $0 } }
     private var undone: Bool { content?.write.undoneAt != nil }
-    private var isExpanded: Bool { expanded ?? ((summary?.items.count ?? 0) <= Self.listedAtOnce && !undone) }
+    private var isExpanded: Bool { expanded ?? (summary.map(LedgerAgentChangeListing.startsOpen) ?? true) }
 
     private func rebuild() {
         guard let content else { return }
         LedgerAgentExtras.clear(column)
         column.addArrangedSubview(header(content))
         if let summary {
-            if let breakdown = breakdown(summary, labels: content.labels) { column.addArrangedSubview(breakdown) }
-            if !summary.items.isEmpty { listing(summary, labels: content.labels) }
-            for note in [
-                summary.omitted > 0 ? String(localized: "另有 \(summary.omitted) 笔没有列出") : nil,
-                summary.otherText.map { String(localized: "同时改动：\($0)") },
-                summary.skippedFiles > 0 ? String(localized: "有 \(summary.skippedFiles) 个文件太大，没有逐笔统计") : nil,
-            ].compactMap({ $0 }) {
-                column.addArrangedSubview(LedgerAgentExtras.label(note, size: LedgerType.note, color: .ledgerThemed(.meta)))
+            let views = LedgerAgentChangeListing.views(summary, labels: content.labels, open: isExpanded, strikes: undone) { [weak self] in
+                guard let self else { return }
+                self.unfolding.change(self, content: self.column, context: self.context) {
+                    self.expanded = !self.isExpanded
+                    self.rebuild()
+                }
             }
+            for view in views { column.addArrangedSubview(view) }
         }
         if let failure = content.undoFailure {
             let text = LedgerAgentReplyTextView()
@@ -706,85 +703,6 @@ final class LedgerAgentWriteCardView: UIView {
         ])
         well.isAccessibilityElement = false
         return well
-    }
-
-    // MARK: Breakdown and listing
-
-    /// 新增：餐饮 3、交通 2 — one line per kind of change, so the count and the
-    /// categories are readable without opening the list.
-    private func breakdown(_ summary: LedgerAgentChangeSummary, labels: [String: String]) -> UIView? {
-        let lines: [UIView] = [LedgerAgentChangeSummary.Change.added, .modified, .removed].compactMap { change in
-            let text = summary.breakdown(change, labels: labels)
-            guard !text.isEmpty else { return nil }
-            let line = NSMutableAttributedString(string: Self.name(change) + "  ", attributes: [
-                .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.meta),
-            ])
-            line.append(NSAttributedString(string: text, attributes: [
-                .font: LedgerAgentRowType.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.ink),
-            ]))
-            let label = UILabel()
-            label.attributedText = line
-            label.numberOfLines = 0
-            label.accessibilityIdentifier = "ledger-agent-write-breakdown-\(change.rawValue)"
-            return label
-        }
-        guard !lines.isEmpty else { return nil }
-        let stack = UIStackView(arrangedSubviews: lines)
-        stack.axis = .vertical
-        stack.spacing = 4
-        return stack
-    }
-
-    private func listing(_ summary: LedgerAgentChangeSummary, labels: [String: String]) {
-        let rows = summary.rows(labels: labels)
-        if rows.count > Self.listedAtOnce {
-            let open = isExpanded
-            let text = LedgerAgentExtras.label(open ? String(localized: "收起明细") : String(localized: "查看 \(summary.transactionCount) 笔明细"),
-                                               size: LedgerType.note, color: .ledgerThemed(.secondary))
-            let rest = UIView()
-            rest.setContentHuggingPriority(.init(1), for: .horizontal)
-            let line = UIStackView(arrangedSubviews: [text, LedgerAgentExtras.chevron(open: open, color: .ledgerThemed(.edge)), rest])
-            line.spacing = 6
-            line.setCustomSpacing(0, after: line.arrangedSubviews[1])
-            line.alignment = .center
-            let toggle = LedgerAgentTapRow { [weak self] in
-                guard let self else { return }
-                self.unfolding.change(self, content: self.column, context: self.context) {
-                    self.expanded = !self.isExpanded
-                    self.rebuild()
-                }
-            }
-            toggle.fill(with: line, minHeight: 44)
-            toggle.isAccessibilityElement = true
-            toggle.accessibilityLabel = text.text
-            toggle.accessibilityValue = open ? String(localized: "已展开") : String(localized: "已收起")
-            toggle.accessibilityTraits = .button
-            toggle.accessibilityIdentifier = "ledger-agent-write-toggle"
-            column.addArrangedSubview(toggle)
-        }
-        guard isExpanded else { return }
-        let list = UIStackView()
-        list.axis = .vertical
-        for (index, row) in rows.enumerated() {
-            let line = LedgerAgentTransactionLine(
-                title: row.title, subtitle: Self.name(row.change) + " · " + row.date,
-                amount: row.amount, isIncome: row.isIncome, category: row.category,
-                note: row.was.map { String(localized: "原来：\($0)") },
-                strikesThrough: undone || row.change == .removed)
-            line.accessibilityIdentifier = "ledger-agent-write-row"
-            let padded = LedgerAgentCards.padded(line, UIEdgeInsets(top: 9, left: 0, bottom: 9, right: 0))
-            if index > 0 { LedgerAgentExtras.rule(on: padded, top: true) }
-            list.addArrangedSubview(padded)
-        }
-        column.addArrangedSubview(list)
-    }
-
-    static func name(_ change: LedgerAgentChangeSummary.Change) -> String {
-        switch change {
-        case .added: String(localized: "新增")
-        case .modified: String(localized: "修改")
-        case .removed: String(localized: "删除")
-        }
     }
 }
 

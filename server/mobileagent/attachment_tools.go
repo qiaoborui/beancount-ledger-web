@@ -31,7 +31,7 @@ const attachmentPrompt = `
    - 表格附件传 id、表头行 headerRow（预览里的行号）和列：dateColumn、金额列（amountColumn，或分开的 inColumn/outColumn），有「收/支」列时传 directionColumn，摘要列放 descriptionColumns（商户、备注等，有助于找出金额不一致的条目）。
    - 金额按账户余额变化计：转入为正、支出为负。账单里消费记为正数时（多数信用卡账单）传 amountSign=expense_positive。结果里有 hint 说方向可能反了，就换一个再对一次。
    - PDF 或图片：自己从文字里整理出每笔的日期、金额、摘要，用 rows 参数传入（金额同样按余额变化计，或配合 amountSign），一次最多 600 行。
-11. 回复先给结论：对上多少笔，账单合计、账本合计和差额；再分「账本缺失」「账本多出」「金额不一致」列出条目（日期、金额、摘要，账本条目带上文件和行号）。条目很多时列前几笔并说明总数。用户要补记或修正时，按第 4 条的方式改草稿，不要说已经写入。
+11. 回复先给结论：对上多少笔，账单合计、账本合计和差额；再分「账本缺失」「账本多出」「金额不一致」列出条目（日期、金额、摘要，账本条目带上文件和行号）。条目很多时列前几笔并说明总数。已经补记进草稿的不用再列，App 会按分类列出来；只把分类没有依据、金额对不上和跳过没处理的写进「需要你确认」。用户要补记或修正时，按第 4 条的方式改草稿，不要说已经写入。
    列出条目、或导入账单后列出记了哪些交易时，每一笔都要写明归入的分类：「账本缺失」的条目里 suggestedCategory 是账本里相似交易用过的分类账户，statementCategory 是账单自己写的分类，needsCategory 为 true 说明两者都没有。分类用账户名，App 会显示成分类名；没有依据的分类不要编，写成未分类并用 ask_user 问用户。表格用 transactions 块（account 填分类账户，不是付款账户），或者 table 块并带「分类」列。
 12. 账单记进账本后，用 archive_statement 把原件归档：它放进导入页认的归档目录（transactions/<年>/documents/imports/，用户自己组织目录的账本在 beanpilot/ 下），导入页的渠道覆盖日期和归档记录只认这个目录，路径由工具决定。provider 填渠道 id（archive_statement 的说明里列了全部），dateStart、dateEnd 填账单覆盖的起止日。原件已经用 save_attachment 存到 documents/statements 时，用 move_file 移到归档路径，或重新上传后再归档；别把账单只留在 documents/statements。`
 

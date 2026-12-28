@@ -154,8 +154,7 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
         view.addSubview(header)
 
         titleLabel.text = String(localized: "Pilot")
-        // A page's own title, as 概览 and 流水 set theirs.
-        titleLabel.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: LedgerType.title, weight: .semibold), style: .title2)
+        titleLabel.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: LedgerType.drawerTitle, weight: .semibold), style: .title2)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = .label
         titleLabel.adjustsFontSizeToFitWidth = true
@@ -171,7 +170,7 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
         glass.tintColor = .secondaryLabel
         glass.setContentHuggingPriority(.required, for: .horizontal)
         searchField.placeholder = String(localized: "搜索标题、问题和回答")
-        searchField.font = Self.font(LedgerType.body)
+        searchField.font = Self.font(LedgerType.drawerRow)
         searchField.adjustsFontForContentSizeCategory = true
         searchField.returnKeyType = .search
         searchField.autocorrectionType = .no
@@ -721,7 +720,7 @@ final class LedgerAgentHistoryRowCell: UICollectionViewListCell {
         pill.layer.cornerCurve = .continuous
         icon.tintColor = .label
         icon.contentMode = .center
-        label.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: LedgerType.body), style: .body)
+        label.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: LedgerType.drawerRow), style: .body)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = .label
         label.lineBreakMode = .byTruncatingTail
@@ -834,7 +833,7 @@ final class LedgerAgentHistoryTextCell: UICollectionViewListCell {
 
     func show(_ text: String, insets: NSDirectionalEdgeInsets, header: Bool) {
         label.text = text
-        label.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: LedgerType.note), style: .footnote)
+        label.font = LedgerTextSizeOverride.scaledFont(.systemFont(ofSize: LedgerType.drawerNote), style: .footnote)
         label.accessibilityTraits = header ? .header : .staticText
         NSLayoutConstraint.deactivate(edges)
         edges = [

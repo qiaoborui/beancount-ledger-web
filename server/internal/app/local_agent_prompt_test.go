@@ -49,6 +49,19 @@ func TestLocalAgentSystemPromptAsksForACategoryInTransactionLists(t *testing.T) 
 	}
 }
 
+// What the person has to check comes right after the conclusion, and the
+// app's own list of changed transactions is not repeated in the reply.
+func TestLocalAgentSystemPromptPutsWhatNeedsCheckingFirst(t *testing.T) {
+	for _, canEdit := range []bool{false, true} {
+		if prompt := LocalAgentSystemPrompt(canEdit); !strings.Contains(prompt, "第一句就是结论或答案") || !strings.Contains(prompt, "「**需要你确认**」") {
+			t.Fatalf("canEdit=%v: prompt does not lead with the conclusion and what needs checking", canEdit)
+		}
+	}
+	if !strings.Contains(LocalAgentSystemPrompt(true), "回复里不要再逐笔列这些交易") {
+		t.Fatal("prompt lets the reply repeat the change card")
+	}
+}
+
 // The visual example is shown to the model as JSON to copy, so it must be
 // valid JSON (the app's tests decode the same file) and stay in the prompt.
 func TestLocalAgentSystemPromptVisualExampleIsValidJSON(t *testing.T) {
