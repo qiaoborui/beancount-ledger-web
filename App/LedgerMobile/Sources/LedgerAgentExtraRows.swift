@@ -621,7 +621,7 @@ final class LedgerAgentWriteCardView: UIView {
 
     private var summary: LedgerAgentChangeSummary? { content?.write.summary.flatMap { $0.isEmpty ? nil : $0 } }
     private var undone: Bool { content?.write.undoneAt != nil }
-    private var isExpanded: Bool { expanded ?? ((summary.map(LedgerAgentChangeListing.startsOpen) ?? true) && !undone) }
+    private var isExpanded: Bool { expanded ?? (summary.map(LedgerAgentChangeListing.startsOpen) ?? true) }
 
     private func rebuild() {
         guard let content else { return }
