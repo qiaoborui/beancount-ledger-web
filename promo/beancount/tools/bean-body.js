@@ -28,7 +28,7 @@ const blkAt=p=>({x:L(BLK0.x,BLK1.x,p),y:L(BLK0.y,BLK1.y,p),f:L(BLK0.f,BLK1.f,p),
 const typed=t=>{const g=clamp((t-T.type)/2.55);return Math.floor(g*nCh+.0001)};
 const card=el(E,'background:#fff;border-radius:34px;box-shadow:0 0 0 1.5px rgba(17,17,19,.07),0 24px 70px rgba(17,17,19,.10);z-index:50'),cardN=mono(E,'color:#8a8a90;z-index:61;font-size:'+(V?26:24)+'px','transactions/2026/12.bean');
 const flood=el(E,'background:#fafafa;z-index:1');
-const FLY={d:T.top,p:T.top+.15,n:T.top+.3,a0:T.rows,m0:T.rows+.15,a1:T.rows+.3,m1:T.rows+.45,a2:T.rows+.6,m2:T.rows+.75};
+const FLY={d:T.top,p:T.top+.15,n:T.top+.3,a2:T.rows,m2:T.rows+.15,a1:T.rows+.3,m1:T.rows+.45,a0:T.rows+.6,m0:T.rows+.75};
 
 // ---- 2: the same entry, in the app
 const s2=stage(),P2=new Phone(s2,['b-tall']);P2.im['b-tall'].style.height='3250px';
@@ -49,8 +49,8 @@ function scene12(t){
  const bm=m(t,T.wipe,.8),b=blkAt(bm),n=typed(t);let seen=0,cx=b.x,cy=b.y;const show=t<T.lib;
  for(const k_ of src1){const c=Math.max(0,Math.min(k_.s.length,n-seen));if(n>=seen&&(c>0||n===seen)){cx=b.x+(k_.x+cw(k_.s.slice(0,c)))*b.f;cy=b.y+k_.r*b.l}seen+=k_.s.length;
   const f=FLY[k_.id],sent=f?fade(t,f,.15):0;k_.e.textContent=k_.s.slice(0,c);k_.e.style.fontSize='100px';k_.e.style.transform=`translate(${b.x+k_.x*b.f}px,${b.y+k_.r*b.l-b.f/2}px) scale(${b.f/100})`;
-  const dark=t>=T.wipe+.18,col=dark?'#0b0b0c':/^[am]/.test(k_.id)?'#e8e8e6':'#fff';k_.e.style.color=col;const hot=f?bump(t,f-.1,.7):0;k_.e.style.color=hot>.05?GREEN:col;
-  vis(k_.e,c&&show?1-acc((t-T.lib+.35)/.35):0)}
+  const dark=t>=T.wipe+.32,col=t>=T.wipe&&!dark?'#efefef':dark?'#0b0b0c':/^[am]/.test(k_.id)?'#e8e8e6':'#fff';k_.e.style.color=col;const inv=t>=T.wipe&&t<T.wipe+.32;k_.e.style.mixBlendMode=inv?'difference':'';const hot=0;k_.e.style.color=hot>.05?GREEN:col;
+  vis(k_.e,c&&show?(1-acc((t-T.lib+.35)/.35))*(f&&t>=f?.15+.85*fade(t,f+.55,.25):1):0)}
  // the cursor, then the cursor becomes the page
  const w0=b.f*.6,h0=b.f*1.2,g=acc((t-T.wipe)/.3);
  const blink=t<T.type||n>=nCh?(Math.floor((t-T.type)/.3)%2===0):true;
@@ -132,10 +132,10 @@ function scene5(t){const on=t>=T.bql-.35&&t<T.file+.1;vis(s5,on?1:0);if(!on)retu
  PQ.show(t,[[0,'b-bql-q'],[T.res,'b-bql-t','u'],[T.chart,'b-bql-c']]);
  const n=Math.floor(clamp((t-T.q)/1.6)*qn);let s=0,cx=111,cy=653;QL.forEach((l,i)=>{const c=Math.max(0,Math.min(l.length,n-s));if(n>=s){cx=111+c*20.28;cy=653+i*39.3}s+=l.length;const x=111+c*20.28;qc[i].style.left=(c?x:100)+'px';qc[i].style.width=1210-(c?x:100)+'px';vis(qc[i],t<T.res+.4&&c<l.length?1:0)});
  caret.style.left=cx+'px';caret.style.top=cy-19+'px';vis(caret,t<T.res&&n<qn?1:0);
- const pr=1-.07*bump(t,T.run-.16,.3);PQ.lift(rbtn,t<T.res+.3?k(t,T.run-.4,.4)*(1-m(t,T.run+.1,.25)):0,V?[CX+150,1330,1.7*pr]:[CX+420,760,1.7*pr],45);vis(covR,t>=T.run-.4&&t<T.run+.36?1:0);
+ const pr=1-.07*bump(t,T.run-.16,.3);PQ.lift(rbtn,t<T.res+.3?k(t,T.run-.4,.4)*(1-m(t,T.run+.1,.25)):0,V?[CX+150,1530,1.7*pr]:[CX+470,800,1.7*pr],45);vis(covR,t>=T.run-.4&&t<T.run+.36?1:0);
  rc.forEach((e,i)=>{const p=t-(T.res+.5+i*.1);e.style.background=i%2?'#f5f5f6':'#f0f0f1';vis(e,t>=T.res&&t<T.chart?1-fade(p,0,.2):0)});
  bc.forEach((e,i)=>vis(e,t>=T.chart&&t<T.chart+1.14?1:0));
- bars.forEach((e,i)=>{const p=m(t,T.chart+i*.04,.45),gr=k(t,T.chart+.36+i*.04,.55),a=PQ.at(420,1058+i*126),w=PQ.g[2],b=PQ.at(BX[i]-12,BT_[i]),base=PQ.at(0,1655)[1];{const R=LL([a[0]+40*w,a[1]-12*w,115*w,24*w],[b[0],base-24*w,24*w,24*w],p),h=(base-b[1]-24*w)*gr;R[1]-=h;R[3]+=h;rect(e,[...R,8*w])};vis(e,t>=T.chart-.12&&t<T.chart+1.3?fade(t,T.chart-.12,.12)*(1-fade(t,T.chart+1.16,.12)):0)})}
+ bars.forEach((e,i)=>{const p=m(t,T.chart+i*.04,.45),gr=k(t,T.chart+.36+i*.04,.55),a=PQ.at(420,1058+i*126),w=PQ.g[2],b=PQ.at(BX[i]-12,BT_[i]),base=PQ.at(0,1655)[1];{const R=LL([a[0]+40*w,a[1]-12*w,115*w,24*w],[b[0],base-24*w,24*w,24*w],p),h=(base-b[1]-24*w)*gr;R[1]-=h;R[3]+=h;rect(e,[...R,8*w])};vis(e,t>=T.chart&&t<T.chart+1.3?1*(1-fade(t,T.chart+1.16,.12)):0)})}
 
 // ---- 6: the same folder, another tool
 const s6=stage(),PF=new Phone(s6,['b-files2','b-edit']),h6=cap('换个工具，|照样能开');
