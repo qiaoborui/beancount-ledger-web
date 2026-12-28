@@ -67,9 +67,9 @@ func localCanonicalEntries(cfg Config, source []BeanEntry) ([]BeanEntry, error) 
 			}
 		}
 	}
-	bySource := make(map[string]int, len(source))
+	bySource := make(map[canonicalSource]int, len(source))
 	for i := range source {
-		bySource[canonicalSourceKey(source[i])] = i
+		bySource[canonicalSourceKey(&source[i])] = i
 	}
 	var entries []BeanEntry
 	if cfg.localCanonicalOwned {
@@ -103,7 +103,7 @@ func localCanonicalEntries(cfg Config, source []BeanEntry) ([]BeanEntry, error) 
 		// The loader owns the semantic fields. Only the raw locator material is
 		// copied from source, so canonical generated/modified postings survive.
 		entry.RawLines = nil
-		if index, ok := bySource[canonicalSourceKey(entry)]; ok {
+		if index, ok := bySource[canonicalSourceKey(&entry)]; ok {
 			entry.RawLines = source[index].RawLines
 		}
 		entries[index] = entry
@@ -128,8 +128,14 @@ func canonicalAbsoluteSource(root, file string) (string, error) {
 	return filepath.Join(root, clean), nil
 }
 
-func canonicalSourceKey(entry BeanEntry) string {
-	return fmt.Sprintf("%s:%d:%s", entry.File, entry.Line, entry.Kind)
+type canonicalSource struct {
+	file string
+	line int
+	kind string
+}
+
+func canonicalSourceKey(entry *BeanEntry) canonicalSource {
+	return canonicalSource{entry.File, entry.Line, entry.Kind}
 }
 
 // Beancount permits commodities to be used without a commodity directive.
@@ -178,10 +184,10 @@ func localCanonicalTransactionRows(entries, source []BeanEntry, withDrafts bool)
 	// Canonical Beancount has already expanded pads. Do not run raw-source
 	// expansion, accumulate its unused balances, or create canonical editor
 	// drafts only to replace them with exact source drafts below.
-	bySource := make(map[string]int, len(source))
+	bySource := make(map[canonicalSource]int, len(source))
 	for i := range source {
 		if source[i].Kind == "transaction" {
-			bySource[canonicalSourceKey(source[i])] = i
+			bySource[canonicalSourceKey(&source[i])] = i
 		}
 	}
 	txns := make([]Transaction, 0, len(entries))
@@ -195,7 +201,7 @@ func localCanonicalTransactionRows(entries, source []BeanEntry, withDrafts bool)
 			Postings: finalizeParsedPostings(entry.Postings),
 			Source:   TransactionSource{File: entry.File, Line: entry.Line},
 		}
-		if index, ok := bySource[canonicalSourceKey(entry)]; ok {
+		if index, ok := bySource[canonicalSourceKey(&entry)]; ok {
 			raw := source[index]
 			txn.Source.Hash = transactionHash(raw.RawLines)
 			if withDrafts {
@@ -205,7 +211,7 @@ func localCanonicalTransactionRows(entries, source []BeanEntry, withDrafts bool)
 			// A generated transaction has no editable transaction block. Give it
 			// a stable identity that cannot resolve to its originating pad line.
 			txn.Source.Line = 0
-			txn.Source.Hash = "generated:" + transactionHash([]string{canonicalSourceKey(entry), fmt.Sprint(len(txns))})
+			txn.Source.Hash = "generated:" + transactionHash([]string{fmt.Sprintf("%s:%d:%s", entry.File, entry.Line, entry.Kind), fmt.Sprint(len(txns))})
 		}
 		txns = append(txns, txn)
 	}
@@ -217,10 +223,10 @@ func localCanonicalTransactionRows(entries, source []BeanEntry, withDrafts bool)
 // remaining source consumers are the entries endpoint's controls and reversal
 // recovery for transactions whose lossless editor draft was rejected.
 func compactLocalCanonicalSource(source []BeanEntry, txns []Transaction) []BeanEntry {
-	fallback := make(map[string]struct{})
+	fallback := make(map[canonicalSource]struct{})
 	for _, txn := range txns {
 		if txn.Entry == nil && txn.Source.Line > 0 {
-			key := canonicalSourceKey(BeanEntry{Kind: "transaction", File: txn.Source.File, Line: txn.Source.Line})
+			key := canonicalSourceKey(&BeanEntry{Kind: "transaction", File: txn.Source.File, Line: txn.Source.Line})
 			fallback[key] = struct{}{}
 		}
 	}
@@ -229,7 +235,7 @@ func compactLocalCanonicalSource(source []BeanEntry, txns []Transaction) []BeanE
 		case "plugin", "include", "pushtag", "poptag", "pushmeta", "popmeta":
 			return true
 		case "transaction":
-			_, needed := fallback[canonicalSourceKey(entry)]
+			_, needed := fallback[canonicalSourceKey(&entry)]
 			return needed
 		default:
 			return false
@@ -271,42 +277,46 @@ func canonicalInvestmentCostKey(posting parsedPosting) string {
 	return strings.Join([]string{posting.Cost.Currency, number, posting.CostDate, posting.CostLabel}, "\x00")
 }
 
-func canonicalInvestmentLots(lots []InvestmentLot, posting parsedPosting) (selected, other []InvestmentLot) {
+func canonicalInvestmentLots(lots []InvestmentLot, posting parsedPosting) []InvestmentLot {
 	key := canonicalInvestmentCostKey(posting)
-	for _, lot := range lots {
-		if lot.canonicalCostKey == key && lot.Quantity > 0 {
-			selected = append(selected, lot)
-		} else {
-			other = append(other, lot)
+	var selected []InvestmentLot
+	for i := range lots {
+		if lots[i].canonicalCostKey == key && lots[i].Quantity > 0 {
+			selected = append(selected, lots[i])
 		}
 	}
-	return selected, other
+	return selected
 }
 
 // Canonical postings carry the loader's exact inventory key. Signed additions
 // preserve NONE-booked unmatched reductions and short lots; matching additions
 // net against that same key, exactly as Beancount's inventory does.
+//
+// lots is updated in place: a position can hold thousands of lots, and copying
+// them for every posting made the cost quadratic.
 func applyCanonicalInvestmentLot(lots []InvestmentLot, delta InvestmentLot) []InvestmentLot {
-	out := make([]InvestmentLot, 0, len(lots)+1)
-	matched := false
-	for _, lot := range lots {
-		if lot.canonicalCostKey != delta.canonicalCostKey {
-			out = append(out, lot)
-			continue
+	matched, kept := false, 0
+	for i := range lots {
+		if lots[i].canonicalCostKey == delta.canonicalCostKey {
+			matched = true
+			lots[i].Quantity += delta.Quantity
+			if roundedZero(lots[i].Quantity) {
+				continue
+			}
+			if lots[i].UnitCost != nil {
+				value := *lots[i].UnitCost * lots[i].Quantity
+				lots[i].CostValue = &value
+			}
 		}
-		matched = true
-		lot.Quantity += delta.Quantity
-		if roundedZero(lot.Quantity) {
-			continue
+		if kept != i {
+			lots[kept] = lots[i]
 		}
-		if lot.UnitCost != nil {
-			value := *lot.UnitCost * lot.Quantity
-			lot.CostValue = &value
-		}
-		out = append(out, lot)
+		kept++
 	}
+	clear(lots[kept:])
+	lots = lots[:kept]
 	if !matched {
-		out = append(out, delta)
+		lots = append(lots, delta)
 	}
-	return out
+	return lots
 }

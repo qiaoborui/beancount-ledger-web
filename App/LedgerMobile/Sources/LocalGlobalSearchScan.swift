@@ -1,5 +1,49 @@
 import Foundation
 
+/// Tells the engine which rows a search could match, so that it need not send
+/// the whole history across for every keystroke. `LocalGlobalSearchScan` still
+/// decides: the engine lets through any row it is not certain about.
+struct LocalSearchPrefilter: Encodable, Equatable, Sendable {
+    struct Word: Encodable, Equatable, Sendable {
+        let text: String
+        /// Accounts whose label or alias contains the word.
+        let accounts: [String]
+    }
+    /// The search wants no rows, only the tags to choose from.
+    let noRows: Bool
+    let account: String?
+    let tag: String?
+    let start: String?
+    let end: String?
+    let words: [Word]
+
+    init(query: String, accounts: [LedgerAccount], scope: LedgerGlobalSearchScope,
+         filters: LedgerGlobalSearchFilters) {
+        noRows = !LedgerGlobalSearch.isActive(query: query, scope: scope, filters: filters)
+            || (scope != .all && scope != .transactions)
+        account = filters.account; tag = filters.tag
+        start = filters.startDate; end = filters.endDate
+        let labels = LedgerGlobalSearch.accountLabels(accounts)
+        words = noRows ? [] : query.split(whereSeparator: { $0.isWhitespace }).map { part in
+            let word = String(part)
+            return Word(text: word, accounts: labels.filter { LedgerGlobalSearch.matches($0.value, query: word) }.map(\.key).sorted())
+        }
+    }
+
+    /// For the transaction list's own search, which reads no account labels.
+    init(listQuery: String) {
+        noRows = false
+        account = nil; tag = nil; start = nil; end = nil
+        words = listQuery.split(whereSeparator: { $0.isWhitespace }).map { Word(text: String($0), accounts: []) }
+    }
+
+    func wireValue() throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return String(decoding: try encoder.encode(self), as: UTF8.self)
+    }
+}
+
 /// Complete native search-candidate scan with a bounded, globally sorted window.
 /// Candidate order is NOT the Swift date+ID result order. Scan to EOF before
 /// publishing counts or the best window; never sort just the first native page.
@@ -73,8 +117,7 @@ struct LocalGlobalSearchScan {
         }
         self.revision = revision; self.query = query; self.scope = scope
         self.filters = filters; self.after = after; self.limits = limits
-        enabled = !(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && scope == .all && filters.isEmpty)
-            && !(filters.startDate != nil && filters.endDate != nil && filters.startDate! > filters.endDate!)
+        enabled = LedgerGlobalSearch.isActive(query: query, scope: scope, filters: filters)
         var bytes = 512
         for text in [revision, query, filters.account, filters.tag, filters.startDate, filters.endDate, after?.date, after?.id].compactMap({ $0 }) {
             bytes = try LocalTransactionScan.add(bytes, LocalTransactionScan.stringBytes(text))
@@ -105,14 +148,12 @@ struct LocalGlobalSearchScan {
                 try charge(LocalTransactionScan.stringBytes(next))
                 cursors.insert(next)
             }
+            // A prefiltered page names the tags of the rows it leaves out.
+            for tag in page.availableTags ?? [] { try addAvailable(tag) }
             for row in page.transactions {
                 // Match the legacy picker universe, even for a blank all-scope
                 // query or filters with zero results. Never infer facets from top-K.
-                for tag in row.tags ?? [] where !availableTags.contains(tag) {
-                    guard availableTags.count < limits.tags else { throw ScanError.capacity }
-                    try charge(LocalTransactionScan.stringBytes(tag))
-                    availableTags.insert(tag)
-                }
+                for tag in row.tags ?? [] { try addAvailable(tag) }
                 guard enabled && filters.includes(row) else { continue }
                 // Tag search is independent of the transaction query match.
                 if scope == .all {
@@ -155,6 +196,13 @@ struct LocalGlobalSearchScan {
             failed = true; rows.removeAll(); tags.removeAll(); availableTags.removeAll(); cursors.removeAll(); rowBytes = 0
             throw error
         }
+    }
+
+    private mutating func addAvailable(_ tag: String) throws {
+        guard !availableTags.contains(tag) else { return }
+        guard availableTags.count < limits.tags else { throw ScanError.capacity }
+        try charge(LocalTransactionScan.stringBytes(tag))
+        availableTags.insert(tag)
     }
 
     private mutating func charge(_ bytes: Int) throws {

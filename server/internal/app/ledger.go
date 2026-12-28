@@ -191,16 +191,36 @@ func ReadLedgerLines(entry string, seen map[string]bool) ([]BeanLine, error) {
 		line = strings.TrimSuffix(line, "\r")
 		if m := includeRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
 			out = append(out, BeanLine{File: full, Line: i + 1, Text: line})
-			lines, err := ReadLedgerLines(filepath.Join(dir, m[1]), seen)
+			files, err := includedFiles(dir, m[1])
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, lines...)
+			for _, file := range files {
+				lines, err := ReadLedgerLines(file, seen)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, lines...)
+			}
 			continue
 		}
 		out = append(out, BeanLine{File: full, Line: i + 1, Text: line})
 	}
 	return out, nil
+}
+
+// includedFiles names the files an include directive in dir covers: one for a
+// plain path, whether or not it exists, and every match of a glob.
+func includedFiles(dir, include string) ([]string, error) {
+	pattern := filepath.Join(dir, include)
+	if !strings.ContainsAny(include, "*?[") {
+		return []string{pattern}, nil
+	}
+	files, err := filepath.Glob(pattern)
+	if err == nil && len(files) == 0 {
+		err = fmt.Errorf("ledger include has no matching files: %s", include)
+	}
+	return files, err
 }
 
 func transactionHash(lines []string) string {
@@ -932,9 +952,11 @@ func NewPriceIndex(prices []Price) PriceIndex {
 }
 
 func (index PriceIndex) Valuation(amount int, currency, targetCurrency string, date string) (int, bool) {
-	return index.valuation(amount, currency, targetCurrency, date, map[string]bool{})
+	return index.valuation(amount, currency, targetCurrency, date, nil)
 }
 
+// valuation keeps the currencies already tried on the way in seen, which is
+// nil until a value has to go through another one.
 func (index PriceIndex) valuation(amount int, currency, targetCurrency string, date string, seen map[string]bool) (int, bool) {
 	currency = normalizeValuationCurrency(currency)
 	targetCurrency = normalizeValuationCurrency(targetCurrency)
@@ -949,6 +971,9 @@ func (index PriceIndex) valuation(amount int, currency, targetCurrency string, d
 	}
 	if seen[currency] {
 		return 0, false
+	}
+	if seen == nil {
+		seen = map[string]bool{}
 	}
 	seen[currency] = true
 	for _, key := range index.pairKeys {
@@ -1259,13 +1284,46 @@ func netWorthHistoryInCurrencyAsc(sorted []Transaction, prices []Price, valuatio
 }
 
 func netWorthHistoryInCurrencySequence(sorted iter.Seq[Transaction], prices []Price, valuationCurrency string) []NetWorthPoint {
+	return netWorthHistoryWithPriceIndex(sorted, NewPriceIndex(prices), valuationCurrency)
+}
+
+// netWorthHistoryWithPriceIndex values the balances once at the end of each
+// day that has transactions, not after every transaction of it.
+func netWorthHistoryWithPriceIndex(sorted iter.Seq[Transaction], priceIndex PriceIndex, valuationCurrency string) []NetWorthPoint {
 	valuationCurrency = normalizeValuationCurrency(valuationCurrency)
-	priceIndex := NewPriceIndex(prices)
-	balances := map[string]map[string]int{}
+	// Only these two groups count, so no other balance is kept.
+	assets, liabilities := map[string]map[string]int{}, map[string]map[string]int{}
+	total := func(balances map[string]map[string]int, date string) int {
+		sum := 0
+		for _, byCurrency := range balances {
+			for currency, amount := range byCurrency {
+				if value, ok := priceIndex.Valuation(amount, currency, valuationCurrency, date); ok {
+					sum += value
+				}
+			}
+		}
+		return sum
+	}
 	var rows []NetWorthPoint
-	lastDate := ""
+	started, day := false, ""
+	closeDay := func() {
+		owned := total(assets, day)
+		// Signed, as in balanceTotals: an overpaid card reduces debt.
+		owed := -total(liabilities, day)
+		rows = append(rows, NetWorthPoint{Date: day, Assets: owned, Liabilities: owed, NetWorth: owned - owed})
+	}
 	for txn := range sorted {
+		if started && txn.Date != day {
+			closeDay()
+		}
+		started, day = true, txn.Date
 		for _, posting := range txn.Postings {
+			balances := assets
+			if strings.HasPrefix(posting.Account, "Liabilities:") {
+				balances = liabilities
+			} else if !strings.HasPrefix(posting.Account, "Assets:") {
+				continue
+			}
 			currency := posting.Currency
 			if currency == "" {
 				currency = "CNY"
@@ -1275,28 +1333,9 @@ func netWorthHistoryInCurrencySequence(sorted iter.Seq[Transaction], prices []Pr
 			}
 			balances[posting.Account][currency] += posting.Amount
 		}
-		if txn.Date == lastDate && len(rows) > 0 {
-			rows = rows[:len(rows)-1]
-		}
-		var assets, liabilities int
-		for account, byCurrency := range balances {
-			valuation := 0
-			for currency, amount := range byCurrency {
-				value, ok := priceIndex.Valuation(amount, currency, valuationCurrency, txn.Date)
-				if ok {
-					valuation += value
-				}
-			}
-			if strings.HasPrefix(account, "Assets:") {
-				assets += valuation
-			}
-			if strings.HasPrefix(account, "Liabilities:") {
-				// Signed, as in balanceTotals: an overpaid card reduces debt.
-				liabilities -= valuation
-			}
-		}
-		rows = append(rows, NetWorthPoint{Date: txn.Date, Assets: assets, Liabilities: liabilities, NetWorth: assets - liabilities})
-		lastDate = txn.Date
+	}
+	if started {
+		closeDay()
 	}
 	return rows
 }

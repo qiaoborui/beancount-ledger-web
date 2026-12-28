@@ -346,9 +346,9 @@ actor LocalLedgerRepository: LedgerRepository {
 
     /// Raw date-range candidates; filtering belongs exclusively to the Swift reducer.
     /// This read never advances the presentation revision that authorizes writes.
-    func candidatePage(start: String, end: String, cursor: String? = nil, limit: Int = 500,
-                       expectedRevisionID: UUID) async throws -> LedgerTransactionPage {
-        try await nativeCandidatePage(dialect: "native-candidates-v1", start: start, end: end,
+    func candidatePage(start: String, end: String, cursor: String? = nil, prefilter: LocalSearchPrefilter? = nil,
+                       limit: Int = 500, expectedRevisionID: UUID) async throws -> LedgerTransactionPage {
+        try await nativeCandidatePage(dialect: "native-candidates-v1", prefilter: prefilter, start: start, end: end,
             cursor: cursor, limit: limit, expectedRevisionID: expectedRevisionID)
     }
 
@@ -363,9 +363,9 @@ actor LocalLedgerRepository: LedgerRepository {
     /// Global-search evidence includes every metadata key/value. Matching and
     /// date+ID result ordering still belong to LedgerGlobalSearch, not this page.
     func searchCandidatePage(start: String = "0001-01-01", end: String = "9999-12-31",
-                             cursor: String? = nil, limit: Int = 500,
+                             prefilter: LocalSearchPrefilter? = nil, cursor: String? = nil, limit: Int = 500,
                              expectedRevisionID: UUID) async throws -> LedgerTransactionPage {
-        try await nativeCandidatePage(dialect: "native-search-candidates-v1", start: start, end: end,
+        try await nativeCandidatePage(dialect: "native-search-candidates-v1", prefilter: prefilter, start: start, end: end,
             cursor: cursor, limit: limit, expectedRevisionID: expectedRevisionID)
     }
 
@@ -381,7 +381,8 @@ actor LocalLedgerRepository: LedgerRepository {
         return page
     }
 
-    private func nativeCandidatePage(dialect: String, tag: String? = nil, start: String, end: String, cursor: String?, limit: Int,
+    private func nativeCandidatePage(dialect: String, tag: String? = nil, prefilter: LocalSearchPrefilter? = nil,
+                                     start: String, end: String, cursor: String?, limit: Int,
                                      expectedRevisionID: UUID) async throws -> LedgerTransactionPage {
         guard (1...500).contains(limit),
               cursor.map({ !$0.isEmpty && $0.utf8.count <= 1_024 }) ?? true else {
@@ -390,9 +391,10 @@ actor LocalLedgerRepository: LedgerRepository {
         var query = ["dialect": dialect, "start": start, "end": end, "limit": String(limit)]
         query["cursor"] = cursor
         query["tag"] = tag
+        query["prefilter"] = try prefilter?.wireValue()
         try Task.checkCancellation()
         let (_, response) = try await readSnapshot("/api/ledger/transactions/page", query: query,
-                                                  expectedRevisionID: expectedRevisionID)
+                                                  expectedRevisionID: expectedRevisionID, continuing: cursor != nil)
         try Task.checkCancellation()
         let page = try response.decodeTransactionPage(maximumBytes: 1 << 20)
         guard page.sensitiveUnlocked else {
@@ -405,20 +407,28 @@ actor LocalLedgerRepository: LedgerRepository {
         // Pinning keeps the generation readable, not current: a writer can commit
         // while the engine is suspended, including on the very last page.
         try Task.checkCancellation()
-        let current = try await workspace.currentRevision()
+        let isCurrent = try await workspace.isCurrentRevision(expectedRevisionID)
         try Task.checkCancellation()
-        guard current?.id == expectedRevisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
+        guard isCurrent else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
         return page
     }
 
     func scanTransactions(start: String, end: String, filter: LedgerTransactionFilter,
                           expectedRevisionID: UUID, limits: LocalTransactionScan.Limits = .init()) async throws
         -> LocalTransactionScan.Result {
+        try await scanTransactions(start: start, end: end, filter: filter, expectedRevisionID: expectedRevisionID,
+                                   limits: limits, prefilter: nil)
+    }
+
+    /// With a prefilter, the result's range facts cover only the rows read.
+    private func scanTransactions(start: String, end: String, filter: LedgerTransactionFilter,
+                                  expectedRevisionID: UUID, limits: LocalTransactionScan.Limits,
+                                  prefilter: LocalSearchPrefilter?) async throws -> LocalTransactionScan.Result {
         var scan: LocalTransactionScan?
         var cursor: String?
         while true {
             try Task.checkCancellation()
-            let page = try await candidatePage(start: start, end: end, cursor: cursor,
+            let page = try await candidatePage(start: start, end: end, cursor: cursor, prefilter: prefilter,
                                                expectedRevisionID: expectedRevisionID)
             try Task.checkCancellation()
             if scan == nil {
@@ -435,6 +445,63 @@ actor LocalLedgerRepository: LedgerRepository {
             // Empty/nonmatching pages are not EOF; follow the raw continuation.
             cursor = scan?.nextCursor
         }
+    }
+
+    /// What `scanTransactions` returns without its rows. The engine adds up
+    /// everything but the text query, whose matches are still decided here from
+    /// the rows that could contain it. Any answer the engine cannot vouch for
+    /// is counted again by the scan, which also reports the error if there is one.
+    func transactionSummary(start: String, end: String, filter: LedgerTransactionFilter,
+                            expectedRevisionID: UUID) async throws -> LocalTransactionScan.Result {
+        let limits = LocalTransactionScan.Limits(maxVisibleCount: 0)
+        let hasQuery = filter.query.contains { !$0.isWhitespace }
+        // With a query, only the range's own facts: row count, accounts and tags.
+        guard let totals = try await transactionTotals(start: start, end: end, filter: hasQuery ? .init() : filter,
+                                                       expectedRevisionID: expectedRevisionID) else {
+            return try await scanTransactions(start: start, end: end, filter: filter,
+                                              expectedRevisionID: expectedRevisionID, limits: limits)
+        }
+        guard hasQuery else { return totals }
+        let matches = try await scanTransactions(start: start, end: end, filter: filter, expectedRevisionID: expectedRevisionID,
+                                                 limits: limits, prefilter: .init(listQuery: filter.query))
+        return LocalTransactionScan.Result(revision: matches.revision, fullRangeCount: totals.fullRangeCount,
+            matchedCount: matches.matchedCount, visibleTransactions: [], visibleAccountedBytes: 0,
+            stateAccountedBytes: matches.stateAccountedBytes, availableAccounts: totals.availableAccounts,
+            availableTags: totals.availableTags, days: matches.days, kindCounts: matches.kindCounts,
+            categories: matches.categories)
+    }
+
+    private func transactionTotals(start: String, end: String, filter: LedgerTransactionFilter,
+                                   expectedRevisionID: UUID) async throws -> LocalTransactionScan.Result? {
+        guard filter.tags.count <= 100 else { return nil }
+        var query = ["start": start, "end": end, "kind": filter.kind.rawValue]
+        query["account"] = filter.account
+        if !filter.tags.isEmpty {
+            query["tags"] = String(decoding: try JSONEncoder().encode(filter.tags.sorted()), as: UTF8.self)
+        }
+        return try await engineTotals("/api/ledger/transactions/totals", query: query, expectedRevisionID: expectedRevisionID) {
+            try $0.decode(LocalTransactionTotals.self).result(filter: filter)
+        }
+    }
+
+    /// nil when the engine declines, fails or answers with something the scan
+    /// would read differently; the caller then scans.
+    private func engineTotals<Value: Sendable>(_ path: String, query: [String: String], expectedRevisionID: UUID,
+        read: (LocalLedgerResponse) throws -> Value?) async throws -> Value? {
+        try Task.checkCancellation()
+        let value: Value?
+        do {
+            let (_, response) = try await readSnapshot(path, query: query, expectedRevisionID: expectedRevisionID)
+            value = try read(response)
+        } catch {
+            try Task.checkCancellation()
+            return nil
+        }
+        try Task.checkCancellation()
+        guard try await workspace.isCurrentRevision(expectedRevisionID) else {
+            throw LocalLedgerWorkspace.WorkspaceError.staleRevision
+        }
+        return value
     }
 
     /// Complete selection facts from unfiltered candidates, not the UI window.
@@ -512,7 +579,16 @@ actor LocalLedgerRepository: LedgerRepository {
         let query = ["start": start, "end": end, "v": "1"], cache = derivedCache("event-tags")
         if let kept = cache.loadValue([EventTagSummary].self, revisionID: expectedRevisionID, query: query),
            try await workspace.currentRevision()?.id == expectedRevisionID { return kept }
-        let result = try await scanEventTagSummaries(start: start, end: end, expectedRevisionID: expectedRevisionID)
+        let counted = try await engineTotals("/api/ledger/transactions/event-tags", query: ["start": start, "end": end],
+                                             expectedRevisionID: expectedRevisionID) {
+            try $0.decode(LocalEventTagTotals.self).summaries()
+        }
+        let result: [EventTagSummary]
+        if let counted {
+            result = counted
+        } else {
+            result = try await scanEventTagSummaries(start: start, end: end, expectedRevisionID: expectedRevisionID)
+        }
         if let data = try? JSONEncoder().encode(result) { cache.save(data, revisionID: expectedRevisionID, query: query) }
         return result
     }
@@ -522,7 +598,7 @@ actor LocalLedgerRepository: LedgerRepository {
             directory: workspace.rootDirectory.appendingPathComponent(".\(name)-presentation", isDirectory: true), legacyURL: nil)
     }
 
-    private func scanEventTagSummaries(start: String, end: String, expectedRevisionID: UUID) async throws -> [EventTagSummary] {
+    func scanEventTagSummaries(start: String, end: String, expectedRevisionID: UUID) async throws -> [EventTagSummary] {
         var scan: LocalEventTagSummaryScan?
         var cursor: String?
         while true {
@@ -595,7 +671,7 @@ actor LocalLedgerRepository: LedgerRepository {
         if order == .desc { query["order"] = order.rawValue }
         try Task.checkCancellation()
         let (_, response) = try await readSnapshot("/api/ledger/accounts/detail/page", query: query,
-            expectedRevisionID: expectedRevisionID)
+            expectedRevisionID: expectedRevisionID, continuing: cursor != nil)
         try Task.checkCancellation()
         let page = try response.decodeAccountPage()
         guard page.sensitiveUnlocked else { throw LedgerAPIError.server(status: 423, message: String(localized: "账本敏感数据已锁定")) }
@@ -653,9 +729,9 @@ actor LocalLedgerRepository: LedgerRepository {
             previous = row
         }
         try Task.checkCancellation()
-        let current = try await workspace.currentRevision()
+        let isCurrent = try await workspace.isCurrentRevision(expectedRevisionID)
         try Task.checkCancellation()
-        guard current?.id == expectedRevisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
+        guard isCurrent else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
         return page
     }
 
@@ -688,11 +764,12 @@ actor LocalLedgerRepository: LedgerRepository {
                             filters: LedgerGlobalSearchFilters, after: LocalGlobalSearchScan.Anchor? = nil,
                             nativeRevision: String? = nil, expectedRevisionID: UUID,
                             limits: LocalGlobalSearchScan.Limits = .init()) async throws -> LocalGlobalSearchScan.Result {
+        let prefilter = LocalSearchPrefilter(query: query, accounts: accounts, scope: scope, filters: filters)
         var scan: LocalGlobalSearchScan?
         var cursor: String?
         while true {
             try Task.checkCancellation()
-            let page = try await searchCandidatePage(cursor: cursor, expectedRevisionID: expectedRevisionID)
+            let page = try await searchCandidatePage(prefilter: prefilter, cursor: cursor, expectedRevisionID: expectedRevisionID)
             try Task.checkCancellation()
             if scan == nil {
                 if let nativeRevision, nativeRevision != page.revision {
@@ -1983,7 +2060,7 @@ actor LocalLedgerRepository: LedgerRepository {
 
     private func readSnapshot(_ path: String, method: String = "GET", query: [String: String] = [:],
         body: BQLCell? = nil, importFile: LocalLedgerEngineRequest.ImportFile? = nil,
-        expectedRevisionID: UUID? = nil) async throws -> (UUID, LocalLedgerResponse) {
+        expectedRevisionID: UUID? = nil, continuing: Bool = false) async throws -> (UUID, LocalLedgerResponse) {
         let now = Date()
         if lastRuntimeMaintenance.map({ now.timeIntervalSince($0) >= 60 * 60 }) ?? true {
             // Opportunistic maintenance also runs for read-only app sessions.
@@ -2010,6 +2087,11 @@ actor LocalLedgerRepository: LedgerRepository {
         // cleanup must not sweep mid-run.
         if path == "/api/ledger/imports/preview" || path == "/api/ledger/imports/post-date-backfill" {
             return try await workspace.withImportPreviewSnapshot(operation)
+        }
+        // The engine only issues a cursor after a first page, which validated
+        // the generation.
+        if continuing, let expectedRevisionID {
+            return try await workspace.withCurrentSnapshot(continuing: expectedRevisionID, operation)
         }
         return try await workspace.withCurrentSnapshot(operation)
     }

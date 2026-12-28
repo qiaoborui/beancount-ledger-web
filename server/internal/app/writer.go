@@ -417,11 +417,19 @@ func (tx *LedgerWriteTransaction) ReadLedgerLines(entry string, seen map[string]
 		line = strings.TrimSuffix(line, "\r")
 		if m := includeRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
 			out = append(out, BeanLine{File: full, Line: i + 1, Text: line})
-			lines, err := tx.ReadLedgerLines(filepath.Join(dir, m[1]), seen)
-			if err != nil {
-				return nil, err
+			files := []string{filepath.Join(dir, m[1])}
+			if tx.github == nil {
+				if files, err = includedFiles(dir, m[1]); err != nil {
+					return nil, err
+				}
 			}
-			out = append(out, lines...)
+			for _, file := range files {
+				lines, err := tx.ReadLedgerLines(file, seen)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, lines...)
+			}
 			continue
 		}
 		out = append(out, BeanLine{File: full, Line: i + 1, Text: line})
@@ -1031,7 +1039,8 @@ func (w *LedgerWriter) knownCommodities(tx *LedgerWriteTransaction) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	return CommoditiesFromBeanEntries(ParseBeanLines(lines).Entries), nil
+	// Every append asks, so transactions are left unparsed.
+	return CommoditiesFromBeanEntries(ledgercore.SegmentLines(lines).Entries), nil
 }
 
 func (w *LedgerWriter) knownAccounts(tx *LedgerWriteTransaction) ([]Account, error) {
@@ -1039,7 +1048,7 @@ func (w *LedgerWriter) knownAccounts(tx *LedgerWriteTransaction) ([]Account, err
 	if err != nil {
 		return nil, err
 	}
-	return AccountsFromBeanEntries(ParseBeanLines(lines).Entries), nil
+	return AccountsFromBeanEntries(ledgercore.SegmentLines(lines).Entries), nil
 }
 
 func (w *LedgerWriter) CommentTransactionBlock(source TransactionSource, reason string) error {

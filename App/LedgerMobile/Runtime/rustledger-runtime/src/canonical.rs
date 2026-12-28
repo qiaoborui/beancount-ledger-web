@@ -13,6 +13,7 @@ use rustledger_loader::{
 use serde_json::{Map, Value, json};
 
 use crate::Diagnostic;
+use crate::fast_plugins::FastPlugins;
 
 pub struct Loaded {
     /// The processed ledger. Its directives are moved into `directives`.
@@ -114,6 +115,32 @@ pub fn load_ledger(
     unsupported_plugins: Vec<String>,
     allow_missing_documents: bool,
 ) -> Result<Loaded, Diagnostic> {
+    let load = |fast| {
+        load_with(
+            root,
+            entry,
+            verified.clone(),
+            unsupported_plugins.clone(),
+            allow_missing_documents,
+            fast,
+        )
+    };
+    if let Some(loaded) = load(true)? {
+        return Ok(loaded);
+    }
+    load(false)?.ok_or_else(|| Diagnostic::message("Ledger could not be loaded"))
+}
+
+/// `None` when `fast` was asked for and may not give what an ordinary load
+/// would; see `fast_plugins`.
+fn load_with(
+    root: &Path,
+    entry: &Path,
+    verified: std::collections::HashSet<PathBuf>,
+    unsupported_plugins: Vec<String>,
+    allow_missing_documents: bool,
+    fast: bool,
+) -> Result<Option<Loaded>, Diagnostic> {
     let mut options = LoadOptions::default();
     options.native_plugins_only = true;
     options.path_security = true;
@@ -140,6 +167,13 @@ pub fn load_ledger(
         !plugin.force_python && crate::preflight::ALLOWED_PLUGINS.contains(&plugin.name.as_str())
     });
 
+    let fast_plugins = if fast {
+        FastPlugins::take(&mut raw, &options)
+    } else {
+        None
+    };
+    let took_plugins = fast_plugins.is_some();
+
     let parse_failures = raw.take_parse_errors();
     let parse_errors: Vec<_> = parse_failures
         .iter()
@@ -147,7 +181,12 @@ pub fn load_ledger(
         .collect();
 
     let process_started = Instant::now();
-    let ledger = process(raw, &options).map_err(|e| Diagnostic::message(e.to_string()))?;
+    let mut ledger = process(raw, &options).map_err(|e| Diagnostic::message(e.to_string()))?;
+    if let Some(plugins) = fast_plugins
+        && !plugins.finish(&mut ledger, &options)
+    {
+        return Ok(None);
+    }
     let process_elapsed = process_started.elapsed().as_secs_f64() * 1000.0;
 
     let mut errors = Vec::new();
@@ -182,7 +221,11 @@ pub fn load_ledger(
         errors.push(Diagnostic::at(warning.message.clone(), filename, lineno));
     }
 
-    let mut ledger = ledger;
+    // Loaded again, so that the errors are the ordinary load's, in its order.
+    if took_plugins && !errors.is_empty() {
+        return Ok(None);
+    }
+
     let directives = std::mem::take(&mut ledger.directives);
     let (directives, places, files) = {
         let mut resolver = Places::new(root, &ledger.source_map);
@@ -195,7 +238,7 @@ pub fn load_ledger(
         plugins_ms: 0.0,
         validate_ms: 0.0,
     };
-    Ok(Loaded {
+    Ok(Some(Loaded {
         ledger,
         directives,
         places,
@@ -203,7 +246,7 @@ pub fn load_ledger(
         errors,
         unsupported_plugins,
         timings,
-    })
+    }))
 }
 
 /// A `document` whose file is gone. The code alone does not say so: the loader

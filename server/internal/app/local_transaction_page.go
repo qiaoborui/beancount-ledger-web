@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -77,10 +78,12 @@ type localTransactionCursor struct {
 }
 
 type localTransactionPage struct {
-	Revision          string        `json:"revision"`
-	Transactions      []Transaction `json:"transactions"`
-	NextCursor        string        `json:"nextCursor,omitempty"`
-	SensitiveUnlocked bool          `json:"sensitiveUnlocked"`
+	Revision     string        `json:"revision"`
+	Transactions []Transaction `json:"transactions"`
+	// Every tag of the ledger, on the first page of a prefiltered search.
+	AvailableTags     []string `json:"availableTags,omitempty"`
+	NextCursor        string   `json:"nextCursor,omitempty"`
+	SensitiveUnlocked bool     `json:"sensitiveUnlocked"`
 }
 
 func signLocalCursor(value localTransactionCursor) string {
@@ -177,6 +180,25 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 	default:
 		return 400, nil, errors.New("invalid transaction kind")
 	}
+	var prefilter *localSearchPrefilter
+	var availableTags []string
+	if raw, exists := query["prefilter"]; exists {
+		if !searchCandidates && query["dialect"] != localNativeCandidatesDialect {
+			return 400, nil, errors.New("prefilter is only valid on search and list candidate pages")
+		}
+		var err error
+		if prefilter, err = parseLocalSearchPrefilter(raw); err != nil {
+			return 400, nil, err
+		}
+		if searchCandidates {
+			tags, complete := snapshotTags(snapshot)
+			if !complete {
+				prefilter = nil
+			} else if query["cursor"] == "" {
+				availableTags = tags
+			}
+		}
+	}
 	filter, err := ParseTransactionQuery(query["q"])
 	if err != nil {
 		return 400, nil, err
@@ -185,7 +207,7 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 	modelRevision := fmt.Sprintf("%s:%d", snapshot.Version, snapshot.localReadModelID)
 	scopeBytes, _ := json.Marshal([]string{cfg.LedgerRoot, cfg.localEntrypoint, modelRevision, effectiveStart, effectiveEnd, query["q"], query["account"], query["tag"], query["kind"], strconv.FormatBool(evidence)})
 	if candidates {
-		scopeBytes, _ = json.Marshal([]string{cfg.LedgerRoot, cfg.localEntrypoint, modelRevision, query["dialect"], start, end, query["tag"]})
+		scopeBytes, _ = json.Marshal([]string{cfg.LedgerRoot, cfg.localEntrypoint, modelRevision, query["dialect"], start, end, query["tag"], query["prefilter"]})
 	}
 	scope := fmt.Sprintf("%x", sha256.Sum256(scopeBytes))
 	offset := 0
@@ -204,9 +226,15 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 		return 400, nil, errors.New("invalid transaction cursor position")
 	}
 	scanStart := localTransactionScanStart(txns, offset, effectiveEnd)
-	page := localTransactionPage{Revision: modelRevision, Transactions: make([]Transaction, 0, limit), SensitiveUnlocked: true}
+	page := localTransactionPage{Revision: modelRevision, Transactions: []Transaction{}, AvailableTags: availableTags, SensitiveUnlocked: true}
+	// Rows are kept encoded, so that none is encoded twice.
+	rows, count := []byte{}, 0
 	// Reserve enough for revision/cursor/envelope fields; exact final size checked.
 	used := 4096
+	for _, tag := range availableTags {
+		used += len(tag) + 3
+	}
+	ledgerPrefix := strings.TrimSuffix(cfg.LedgerRoot, string(filepath.Separator)) + string(filepath.Separator)
 	for index := scanStart; index < txns.Len(); index++ {
 		if localPageScanProbe != nil {
 			localPageScanProbe.Add(1)
@@ -218,6 +246,9 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 			break
 		}
 		if filter != nil && !filter.Matches(txn) {
+			continue
+		}
+		if prefilter != nil && !prefilter.mayMatch(&txn, ledgerPrefix) {
 			continue
 		}
 		if taggedCandidates {
@@ -240,7 +271,7 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 				continue
 			}
 		}
-		if len(page.Transactions) == limit {
+		if count == limit {
 			page.NextCursor = signLocalCursor(localTransactionCursor{scope, index})
 			break
 		}
@@ -305,20 +336,43 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 			return 500, nil, errors.New("cannot encode transaction row")
 		}
 		if used+len(encoded)+1 > localTransactionPageBytes {
-			if len(page.Transactions) == 0 {
+			if count == 0 {
 				return http.StatusRequestEntityTooLarge, nil, errors.New("single transaction summary exceeds page byte budget")
 			}
 			page.NextCursor = signLocalCursor(localTransactionCursor{scope, index})
 			break
 		}
 		used += len(encoded) + 1
-		page.Transactions = append(page.Transactions, txn)
+		if count > 0 {
+			rows = append(rows, ',')
+		}
+		rows = append(rows, encoded...)
+		count++
 	}
-	encoded, err := json.Marshal(page)
+	encoded, err := encodeLocalTransactionPage(page, rows)
 	if err != nil || len(encoded) > localTransactionPageBytes {
 		return 500, nil, errors.New("transaction page exceeds byte budget")
 	}
 	return http.StatusOK, encoded, nil
+}
+
+// encodeLocalTransactionPage is json.Marshal(page) with the already encoded
+// rows in place of its empty transaction list.
+func encodeLocalTransactionPage(page localTransactionPage, rows []byte) ([]byte, error) {
+	envelope, err := json.Marshal(page)
+	if err != nil {
+		return nil, err
+	}
+	const empty = `"transactions":[]`
+	at := bytes.Index(envelope, []byte(empty))
+	if at < 0 {
+		return nil, errors.New("transaction page has no row list")
+	}
+	at += len(empty) - 1
+	out := make([]byte, 0, len(envelope)+len(rows))
+	out = append(out, envelope[:at]...)
+	out = append(out, rows...)
+	return append(out, envelope[at:]...), nil
 }
 
 // Details carry rich metadata and editor draft only when requested by an exact

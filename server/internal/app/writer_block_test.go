@@ -176,3 +176,27 @@ func TestEditableTransactionEntryIgnoresOnlyTrailingWholeLineComments(t *testing
 		t.Fatal("a comment between postings would be lost and must keep blocking edits")
 	}
 }
+
+// A ledger may include its transactions with a glob; every append reads the
+// whole ledger to check commodities.
+func TestAppendToLedgerWithGlobInclude(t *testing.T) {
+	cfg := testLedger(t)
+	main := mainBeanPath(cfg)
+	mustWrite(t, main, strings.Replace(string(mustRead(t, main)), "transactions/2026/05.bean", "transactions/2026/*.bean", 1))
+	writer := NewLedgerWriter(cfg, nil)
+	if _, err := writer.AppendEntries([]LedgerEntry{blockTestEntry("Glob")}); err != nil {
+		t.Fatal(err)
+	}
+	if source := parsedTransactionByNarration(t, cfg, "Glob").Source; source.Line == 0 {
+		t.Fatal("appended entry is not reachable")
+	}
+	unknown := blockTestEntry("Unknown")
+	unknown.Postings[0].Currency = "XYZ"
+	if _, err := writer.AppendEntries([]LedgerEntry{unknown}); err == nil {
+		t.Fatal("undeclared commodity accepted")
+	}
+	mustWrite(t, main, strings.Replace(string(mustRead(t, main)), "transactions/2026/*.bean", "none/*.bean", 1))
+	if _, err := writer.AppendEntries([]LedgerEntry{blockTestEntry("Lost")}); err == nil || !strings.Contains(err.Error(), "no matching files") {
+		t.Fatalf("glob without a match: %v", err)
+	}
+}

@@ -4,8 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"iter"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,6 +50,72 @@ type LedgerSnapshot struct {
 	// Deferred raw transaction source for a registered canonical model. When
 	// set, Transactions carry no editor drafts; see snapshotEditable.
 	localSource *localSourceDrafts
+	// Shared by copies of the snapshot, which only differ in editor drafts.
+	// Nil until prepareLedgerSnapshot.
+	derived *snapshotDerived
+}
+
+// snapshotDerived keeps what depends only on the revision but takes a pass over
+// all of it, and that several requests ask for.
+type snapshotDerived struct {
+	mu sync.Mutex
+	// The whole net-worth history per valuation currency.
+	netWorth map[string][]NetWorthPoint
+
+	tagsOnce     sync.Once
+	tags         []string
+	tagsComplete bool
+}
+
+// snapshotNetWorthHistory returns rows that callers must not change.
+func snapshotNetWorthHistory(snapshot *LedgerSnapshot, valuationCurrency string) []NetWorthPoint {
+	build := func() []NetWorthPoint {
+		return netWorthHistoryWithPriceIndex(snapshotTransactionsAsc(snapshot).All(), snapshotPriceIndex(snapshot), valuationCurrency)
+	}
+	derived := snapshot.derived
+	if derived == nil {
+		return build()
+	}
+	derived.mu.Lock()
+	defer derived.mu.Unlock()
+	rows, ok := derived.netWorth[valuationCurrency]
+	if !ok {
+		rows = build()
+		if derived.netWorth == nil {
+			derived.netWorth = map[string][]NetWorthPoint{}
+		}
+		derived.netWorth[valuationCurrency] = rows
+	}
+	return rows
+}
+
+// snapshotTags returns every tag, sorted, or false when there are too many to
+// send along with a page.
+func snapshotTags(snapshot *LedgerSnapshot) ([]string, bool) {
+	derived := snapshot.derived
+	if derived == nil {
+		return collectTags(snapshot.Transactions)
+	}
+	derived.tagsOnce.Do(func() {
+		derived.tags, derived.tagsComplete = collectTags(snapshot.Transactions)
+	})
+	return derived.tags, derived.tagsComplete
+}
+
+func collectTags(txns []Transaction) ([]string, bool) {
+	seen, size := map[string]bool{}, 0
+	for i := range txns {
+		for _, tag := range txns[i].Tags {
+			if !seen[tag] {
+				seen[tag] = true
+				size += len(tag)
+			}
+		}
+		if len(seen) > localSearchTagLimit || size > localSearchTagByteLimit {
+			return nil, false
+		}
+	}
+	return slices.Sorted(maps.Keys(seen)), true
 }
 
 type LedgerCache struct {
@@ -265,14 +333,14 @@ func sortedTransactionIndices(txns []Transaction) ([]int, []int) {
 	// Preserve the existing independent sort orders, including ascending source
 	// lines within a day in BOTH directions. Reversing asc would change that.
 	sort.Slice(asc, func(i, j int) bool {
-		a, b := txns[asc[i]], txns[asc[j]]
+		a, b := &txns[asc[i]], &txns[asc[j]]
 		if a.Date == b.Date {
 			return a.Source.Line < b.Source.Line
 		}
 		return a.Date < b.Date
 	})
 	sort.Slice(desc, func(i, j int) bool {
-		a, b := txns[desc[i]], txns[desc[j]]
+		a, b := &txns[desc[i]], &txns[desc[j]]
 		if a.Date == b.Date {
 			return a.Source.Line < b.Source.Line
 		}
@@ -292,6 +360,9 @@ func prepareLedgerSnapshot(snapshot *LedgerSnapshot) {
 	}
 	if snapshot.localReadModelID == 0 {
 		snapshot.localReadModelID = localSnapshotSequence.Add(1)
+	}
+	if snapshot.derived == nil {
+		snapshot.derived = &snapshotDerived{}
 	}
 	if snapshot.RawBalances == nil {
 		snapshot.RawBalances = CurrentBalances(snapshot.Transactions)

@@ -2,6 +2,7 @@ use std::ffi::{CStr, CString, c_char};
 use std::path::PathBuf;
 
 pub mod canonical;
+mod fast_plugins;
 pub mod preflight;
 pub mod stream;
 

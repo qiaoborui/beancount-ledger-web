@@ -5,6 +5,8 @@ struct LedgerTransactionPage: Decodable, Sendable {
     let transactions: [LedgerTransaction]
     let nextCursor: String?
     let sensitiveUnlocked: Bool
+    /// Every tag of the ledger, only on the first page of a prefiltered search.
+    var availableTags: [String]?
 }
 
 struct LedgerGlobalTransactions: Decodable, Sendable {
@@ -73,6 +75,16 @@ enum LedgerGlobalSearch {
         }
     }
 
+    /// False for a blank search without filters and for a reversed date range.
+    static func isActive(query: String, scope: LedgerGlobalSearchScope, filters: LedgerGlobalSearchFilters) -> Bool {
+        if let start = filters.startDate, let end = filters.endDate, start > end { return false }
+        return scope != .all || !filters.isEmpty || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    static func accountLabels(_ accounts: [LedgerAccount]) -> [String: String] {
+        Dictionary(accounts.map { ($0.account, $0.label + " " + ($0.alias ?? "")) }, uniquingKeysWith: { first, _ in first })
+    }
+
     static func transactionPrecedes(_ lhs: LedgerTransaction, _ rhs: LedgerTransaction) -> Bool {
         lhs.date == rhs.date ? lhs.id < rhs.id : lhs.date > rhs.date
     }
@@ -107,11 +119,10 @@ enum LedgerGlobalSearch {
         filters: LedgerGlobalSearchFilters = .init()
     ) -> LedgerSearchResults {
         let isBlank = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        guard !isBlank || scope != .all || !filters.isEmpty else { return LedgerSearchResults() }
-        if let start = filters.startDate, let end = filters.endDate, start > end { return LedgerSearchResults() }
+        guard isActive(query: query, scope: scope, filters: filters) else { return LedgerSearchResults() }
         let matchesQuery: (String) -> Bool = { isBlank || matches($0, query: query) }
         let filteredTransactions = transactions.filter(filters.includes)
-        let labels = Dictionary(accounts.map { ($0.account, $0.label + " " + ($0.alias ?? "")) }, uniquingKeysWith: { first, _ in first })
+        let labels = accountLabels(accounts)
         var result = LedgerSearchResults()
         if scope == .all || scope == .transactions {
             result.transactions = filteredTransactions.filter { transaction in

@@ -59,6 +59,31 @@ final class LocalLedgerWorkspaceTests: XCTestCase {
             "a fresh workspace must still prepare the layout")
     }
 
+    /// The pages after the first skip the walk over the generation's files,
+    /// but still notice a version published in between.
+    func testContinuedReadsSkipTheTreeWalkButNoticeANewRevision() async throws {
+        let fixture = try fixture()
+        let empty = try await fixture.workspace.create()
+        let first = try await fixture.workspace.commit(expectedRevisionID: empty.id,
+            changes: [.write(Data("; ledger".utf8), to: "main.bean")]) { _ in }
+        let tree = fixture.workspace.rootDirectory
+            .appendingPathComponent("generations/" + first.id.uuidString + "/workspace")
+        let link = tree.appendingPathComponent("link.bean")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: tree.appendingPathComponent("main.bean"))
+        let continued = try await fixture.workspace.withCurrentSnapshot(continuing: first.id) { revision, _ in revision.id }
+        XCTAssertEqual(continued, first.id)
+        let current = try await fixture.workspace.isCurrentRevision(first.id)
+        XCTAssertTrue(current)
+        try FileManager.default.removeItem(at: link)
+
+        let second = try await fixture.workspace.commit(expectedRevisionID: first.id,
+            changes: [.write(Data("; newer".utf8), to: "main.bean")]) { _ in }
+        let superseded = try await fixture.workspace.isCurrentRevision(first.id)
+        XCTAssertFalse(superseded)
+        let read = try await fixture.workspace.withCurrentSnapshot(continuing: first.id) { revision, _ in revision.id }
+        XCTAssertEqual(read, second.id)
+    }
+
     func testPublishedGenerationDiscardsStagedImportRuntime() async throws {
         let fixture = try fixture()
         let original = try await fixture.workspace.create()
