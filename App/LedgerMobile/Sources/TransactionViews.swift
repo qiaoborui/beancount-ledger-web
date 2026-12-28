@@ -388,6 +388,28 @@ struct LedgerQuickEntryButton: View {
     }
 }
 
+/// The wide table's kinds as `LedgerFilterTab`s, left aligned, scrolling when
+/// they overflow. The list has its own (`LedgerUIFilterBar`).
+private struct BalancedTransactionFilterBar: View {
+    @Binding var kindFilter: TransactionKindFilter
+    /// nil while the full-range counts are still being computed.
+    let counts: [TransactionKindFilter: Int]?
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 24) {
+                ForEach(TransactionKindFilter.allCases) { filter in
+                    Button { kindFilter = filter } label: {
+                        LedgerFilterTab(title: filter.title, count: counts.map { $0[filter, default: 0] }, selected: kindFilter == filter)
+                    }.buttonStyle(.plain).accessibilityAddTraits(kindFilter == filter ? .isSelected : [])
+                }
+            }
+        }
+        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
+        .accessibilityIdentifier("transaction-kind-filter")
+    }
+}
+
 /// `.settle` filter-result block (b04) — shown in place of the per-day kind
 /// summary once a kind filter narrows the list: rows grouped by category in
 /// ink, a single coloured total (the opposed-pair exception for the one
