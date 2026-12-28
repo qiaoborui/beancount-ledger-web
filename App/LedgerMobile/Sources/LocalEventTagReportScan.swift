@@ -6,7 +6,7 @@ import Foundation
 struct LocalEventTagReportScan {
     struct Limits {
         var categories = 10_000
-        var days = 4_096
+        var days = 16_384
         var bytes = 4 * 1_024 * 1_024
     }
     struct Result: Sendable {
@@ -40,7 +40,7 @@ struct LocalEventTagReportScan {
     var summaryRetainedBytes: Int { summary?.retainedBytes ?? 0 }
 
     init(revision: String, tag: String, accountLabels: [String: String] = [:], limits: Limits = .init()) throws {
-        guard (0...10_000).contains(limits.categories), (0...4_096).contains(limits.days),
+        guard (0...10_000).contains(limits.categories), (0...16_384).contains(limits.days),
               (0...4 * 1_024 * 1_024).contains(limits.bytes), accountLabels.count <= 10_000 else {
             throw ScanError.invalidConfiguration
         }

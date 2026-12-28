@@ -9,7 +9,8 @@ struct LocalTransactionScan: Sendable {
     struct Limits: Equatable, Sendable {
         var maxVisibleCount = 1_000
         var maxVisibleBytes = 4 * 1_024 * 1_024
-        var maxDays = 4_096
+        /// 45 years of daily entries, which the state budget still holds.
+        var maxDays = 16_384
         var maxAccounts = 10_000
         var maxTags = 10_000
         var maxPages = 10_000

@@ -394,7 +394,7 @@ actor LocalLedgerRepository: LedgerRepository {
         query["prefilter"] = try prefilter?.wireValue()
         try Task.checkCancellation()
         let (_, response) = try await readSnapshot("/api/ledger/transactions/page", query: query,
-                                                  expectedRevisionID: expectedRevisionID)
+                                                  expectedRevisionID: expectedRevisionID, continuing: cursor != nil)
         try Task.checkCancellation()
         let page = try response.decodeTransactionPage(maximumBytes: 1 << 20)
         guard page.sensitiveUnlocked else {
@@ -407,9 +407,9 @@ actor LocalLedgerRepository: LedgerRepository {
         // Pinning keeps the generation readable, not current: a writer can commit
         // while the engine is suspended, including on the very last page.
         try Task.checkCancellation()
-        let current = try await workspace.currentRevision()
+        let isCurrent = try await workspace.isCurrentRevision(expectedRevisionID)
         try Task.checkCancellation()
-        guard current?.id == expectedRevisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
+        guard isCurrent else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
         return page
     }
 
@@ -597,7 +597,7 @@ actor LocalLedgerRepository: LedgerRepository {
         if order == .desc { query["order"] = order.rawValue }
         try Task.checkCancellation()
         let (_, response) = try await readSnapshot("/api/ledger/accounts/detail/page", query: query,
-            expectedRevisionID: expectedRevisionID)
+            expectedRevisionID: expectedRevisionID, continuing: cursor != nil)
         try Task.checkCancellation()
         let page = try response.decodeAccountPage()
         guard page.sensitiveUnlocked else { throw LedgerAPIError.server(status: 423, message: String(localized: "账本敏感数据已锁定")) }
@@ -655,9 +655,9 @@ actor LocalLedgerRepository: LedgerRepository {
             previous = row
         }
         try Task.checkCancellation()
-        let current = try await workspace.currentRevision()
+        let isCurrent = try await workspace.isCurrentRevision(expectedRevisionID)
         try Task.checkCancellation()
-        guard current?.id == expectedRevisionID else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
+        guard isCurrent else { throw LocalLedgerWorkspace.WorkspaceError.staleRevision }
         return page
     }
 
@@ -1986,7 +1986,7 @@ actor LocalLedgerRepository: LedgerRepository {
 
     private func readSnapshot(_ path: String, method: String = "GET", query: [String: String] = [:],
         body: BQLCell? = nil, importFile: LocalLedgerEngineRequest.ImportFile? = nil,
-        expectedRevisionID: UUID? = nil) async throws -> (UUID, LocalLedgerResponse) {
+        expectedRevisionID: UUID? = nil, continuing: Bool = false) async throws -> (UUID, LocalLedgerResponse) {
         let now = Date()
         if lastRuntimeMaintenance.map({ now.timeIntervalSince($0) >= 60 * 60 }) ?? true {
             // Opportunistic maintenance also runs for read-only app sessions.
@@ -2013,6 +2013,11 @@ actor LocalLedgerRepository: LedgerRepository {
         // cleanup must not sweep mid-run.
         if path == "/api/ledger/imports/preview" || path == "/api/ledger/imports/post-date-backfill" {
             return try await workspace.withImportPreviewSnapshot(operation)
+        }
+        // The engine only issues a cursor after a first page, which validated
+        // the generation.
+        if continuing, let expectedRevisionID {
+            return try await workspace.withCurrentSnapshot(continuing: expectedRevisionID, operation)
         }
         return try await workspace.withCurrentSnapshot(operation)
     }

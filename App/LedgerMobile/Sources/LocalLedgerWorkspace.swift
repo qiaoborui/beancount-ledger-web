@@ -500,6 +500,31 @@ actor LocalLedgerWorkspace {
         return try await operation(revision, workspace)
     }
 
+    /// `withCurrentSnapshot` for the next page of a read whose first page
+    /// validated the generation. Walking the tree again for every page of a
+    /// large ledger took longer than reading the pages.
+    func withCurrentSnapshot<Value: Sendable>(
+        continuing revisionID: UUID,
+        _ operation: @Sendable (Revision, URL) async throws -> Value
+    ) async throws -> Value {
+        guard let revision = pointedRevision(), revision.id == revisionID else {
+            return try await withCurrentSnapshot(operation)
+        }
+        return try await operation(revision, workspaceLocation(for: revision))
+    }
+
+    /// Whether `revisionID` is still the current one. Reads only the pointer;
+    /// `currentRevision` also validates the generation's files.
+    func isCurrentRevision(_ revisionID: UUID) throws -> Bool {
+        if let revision = pointedRevision() { return revision.id == revisionID }
+        return try currentRevision()?.id == revisionID
+    }
+
+    private func pointedRevision() -> Revision? {
+        guard (try? itemKindIfPresent(at: currentRevisionFile)) == .regularFile else { return nil }
+        return try? decodedRevision(at: currentRevisionFile, expectedID: nil)
+    }
+
     /// Copies the current generation into runtime/agent/<id>/workspace, a
     /// private tree the ledger Agent edits freely. It is never published:
     /// a change reaches the ledger only through `prepare` and `commit`.

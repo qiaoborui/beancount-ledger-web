@@ -191,16 +191,36 @@ func ReadLedgerLines(entry string, seen map[string]bool) ([]BeanLine, error) {
 		line = strings.TrimSuffix(line, "\r")
 		if m := includeRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
 			out = append(out, BeanLine{File: full, Line: i + 1, Text: line})
-			lines, err := ReadLedgerLines(filepath.Join(dir, m[1]), seen)
+			files, err := includedFiles(dir, m[1])
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, lines...)
+			for _, file := range files {
+				lines, err := ReadLedgerLines(file, seen)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, lines...)
+			}
 			continue
 		}
 		out = append(out, BeanLine{File: full, Line: i + 1, Text: line})
 	}
 	return out, nil
+}
+
+// includedFiles names the files an include directive in dir covers: one for a
+// plain path, whether or not it exists, and every match of a glob.
+func includedFiles(dir, include string) ([]string, error) {
+	pattern := filepath.Join(dir, include)
+	if !strings.ContainsAny(include, "*?[") {
+		return []string{pattern}, nil
+	}
+	files, err := filepath.Glob(pattern)
+	if err == nil && len(files) == 0 {
+		err = fmt.Errorf("ledger include has no matching files: %s", include)
+	}
+	return files, err
 }
 
 func transactionHash(lines []string) string {

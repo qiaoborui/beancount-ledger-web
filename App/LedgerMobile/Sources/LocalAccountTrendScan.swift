@@ -40,9 +40,9 @@ struct LocalAccountTrendScan {
     private(set) var retainedBytes = 0
     var retainedDays: Int { days.count }
 
-    init(range: LedgerDateRange, account: String, currency: String, revision: String, maxDays: Int = 4_096, maxBytes: Int = 4 * 1_024 * 1_024,
+    init(range: LedgerDateRange, account: String, currency: String, revision: String, maxDays: Int = 16_384, maxBytes: Int = 4 * 1_024 * 1_024,
          maxPages: Int = 10_000, maxPoints: Int = 180) throws {
-        guard !account.isEmpty, !currency.isEmpty, !revision.isEmpty, (0...4_096).contains(maxDays), (0...4 * 1_024 * 1_024).contains(maxBytes),
+        guard !account.isEmpty, !currency.isEmpty, !revision.isEmpty, (0...16_384).contains(maxDays), (0...4 * 1_024 * 1_024).contains(maxBytes),
               (1...10_000).contains(maxPages), (2...180).contains(maxPoints), range.start <= range.end else {
             throw ScanError.invalidConfiguration
         }
