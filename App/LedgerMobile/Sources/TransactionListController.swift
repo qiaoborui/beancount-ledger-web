@@ -784,7 +784,9 @@ private final class TransactionListRowCell: UICollectionViewListCell {
         LedgerUI.set(category, text.category, font: note, color: .ledgerThemed(.meta))
         for label in [title, detail] { label.lineBreakMode = .byTruncatingTail }
 
-        figuresWidth.constant = ceil(max(amount.intrinsicContentSize.width, (text.category as NSString).size(withAttributes: [.font: note]).width))
+        // A point more than the string measures: a label rounds its own way.
+        let widest = max(amount.intrinsicContentSize.width, (text.category as NSString).size(withAttributes: [.font: note]).width)
+        figuresWidth.constant = ceil(widest) + 1
 
         // At the accessibility sizes the figures go under the words.
         if (columns.axis == .vertical) != stacked {

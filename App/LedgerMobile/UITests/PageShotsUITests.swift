@@ -85,11 +85,6 @@ final class PageShotsUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
         Thread.sleep(forTimeInterval: 1.5)
 
-        let kinds = app.descendants(matching: .any)["transaction-kind-filter"].firstMatch.buttons
-        kinds.matching(NSPredicate(format: "label BEGINSWITH '支出、'")).firstMatch.tap()
-        shoot("transactions-expense")
-        kinds.matching(NSPredicate(format: "label BEGINSWITH '全部、'")).firstMatch.tap()
-
         app.buttons["transaction-actions"].firstMatch.tap()
         app.buttons["transaction-tag-selection"].firstMatch.tap()
         let selectable = app.descendants(matching: .any)["transaction-select-row-88"].firstMatch
@@ -98,11 +93,26 @@ final class PageShotsUITests: XCTestCase {
         writeFrames(app, prefix: "transaction-", name: "transactions-selecting-frames")
         app.buttons["完成多选"].firstMatch.tap()
 
+        app.terminate()
+    }
+
+    func testTransactionsFilters() {
+        XCUIDevice.shared.appearance = .light
+        let app = launch()
+        _ = openTransactions(app)
+        let kinds = app.descendants(matching: .any)["transaction-kind-filter"].firstMatch.buttons
+        let expense = kinds.matching(NSPredicate(format: "label BEGINSWITH '支出、'")).firstMatch
+        expense.tap()
+        shoot("transactions-expense")
+        XCTAssertTrue(expense.isSelected)
+        kinds.matching(NSPredicate(format: "label BEGINSWITH '全部、'")).firstMatch.tap()
+
         let search = app.textFields["transaction-quick-search"].firstMatch
         search.tap()
         search.typeText("999")
         shoot("transactions-search-empty", settle: 1.5)
         // Still being typed in after its results came.
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
         search.typeText("9")
         XCTAssertEqual(search.value as? String, "9999")
         app.terminate()
