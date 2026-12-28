@@ -572,8 +572,7 @@ struct TransactionsView: View {
     @State private var tableSortOrder = TransactionListCache.defaultTableOrder
     @State private var tableEditMode: EditMode = .inactive
     @State private var tableBatch: TransactionTableBatchRequest?
-    @State private var openedTransactionID: LedgerTransaction.ID?
-    @State private var openedTransaction: LedgerTransaction?
+    @State private var opened: OpenedTransaction?
 
     /// From this width an iPad or a Mac window shows 流水 as a table with
     /// columns (`TransactionLedgerTable`) instead of the two-line list.
@@ -585,6 +584,15 @@ struct TransactionsView: View {
         UIDevice.current.userInterfaceIdiom != .phone
             && horizontalSizeClass == .regular
             && pageFitsTable
+    }
+
+    /// The transaction whose page is pushed. It travels with the item: a
+    /// second state read only by the destination still has its old value there.
+    private struct OpenedTransaction: Hashable {
+        let transaction: LedgerTransaction
+
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.transaction.id == rhs.transaction.id }
+        func hash(into hasher: inout Hasher) { hasher.combine(transaction.id) }
     }
 
     private struct WindowRequestKey: Equatable {
@@ -927,7 +935,7 @@ struct TransactionsView: View {
             clearSearch: { searchText = ""; filters.query = "" },
             selectKind: { filters.kind = TransactionKindFilter.allCases[$0] },
             openFilters: { filterPresented = true },
-            open: { openedTransaction = $0; openedTransactionID = $0.id },
+            open: { opened = OpenedTransaction(transaction: $0) },
             toggle: { toggleSelection($0) },
             share: { singleShareTarget = $0 },
             duplicate: { duplicateTarget = $0 },
@@ -1207,8 +1215,7 @@ struct TransactionsView: View {
         switch action {
         case .open:
             guard rows.count == 1 else { return }
-            openedTransaction = rows[0].transaction
-            openedTransactionID = rows[0].id
+            opened = OpenedTransaction(transaction: rows[0].transaction)
         case .copy:
             let text = TransactionTableTSV.text(rows, amountsVisible: session.amountsVisible)
             UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [
@@ -1246,11 +1253,7 @@ struct TransactionsView: View {
         .terminalPageChrome(String(localized: "流水"), isRoot: isRoot, showsTimeRange: true, actions: AnyView(transactionActions),
                             readableWidth: usesTable ? nil : LedgerLayout.readableContentWidth,
                             macActions: transactionMacActions)
-        .navigationDestination(item: $openedTransactionID) { id in
-            if let transaction = openedTransaction, transaction.id == id {
-                TransactionDetailView(transaction: transaction)
-            }
-        }
+        .navigationDestination(item: $opened) { TransactionDetailView(transaction: $0.transaction) }
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await session.refresh() }
         .task(id: windowRequestKey) {

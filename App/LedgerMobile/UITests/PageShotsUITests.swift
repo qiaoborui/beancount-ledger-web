@@ -83,7 +83,7 @@ final class PageShotsUITests: XCTestCase {
         row.press(forDuration: 1)
         shoot("transactions-context-menu")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
-        Thread.sleep(forTimeInterval: 0.6)
+        Thread.sleep(forTimeInterval: 1.5)
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '支出、'")).firstMatch.tap()
         shoot("transactions-expense")

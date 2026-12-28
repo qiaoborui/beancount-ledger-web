@@ -367,7 +367,7 @@ final class TransactionListController: LedgerUIPlainListController {
             cell.contentConfiguration = UIHostingConfiguration {
                 BalancedEmptyState(glyph: "list.bullet.rectangle", title: title, detail: String(localized: "调整时间范围或搜索条件。"))
             }
-            .margins(.vertical, 11).margins(.leading, sides.leading).margins(.trailing, sides.trailing)
+            .margins(.vertical, 15).margins(.leading, sides.leading).margins(.trailing, sides.trailing)
         default: break
         }
     }
@@ -708,7 +708,10 @@ private final class TransactionListRowCell: UICollectionViewListCell {
             label.setContentHuggingPriority(.required, for: .horizontal)
             label.setContentCompressionResistancePriority(.defaultHigh + 10, for: .horizontal)
         }
-        figures.setContentHuggingPriority(.required, for: .horizontal)
+        // As narrow as its words: the rest of the line is the title's.
+        let narrow = figures.widthAnchor.constraint(equalToConstant: 0)
+        narrow.priority = .init(500)
+        narrow.isActive = true
         for label in [title, detail] {
             label.setContentHuggingPriority(.defaultLow, for: .horizontal)
             label.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
