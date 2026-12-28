@@ -363,9 +363,9 @@ actor LocalLedgerRepository: LedgerRepository {
     /// Global-search evidence includes every metadata key/value. Matching and
     /// date+ID result ordering still belong to LedgerGlobalSearch, not this page.
     func searchCandidatePage(start: String = "0001-01-01", end: String = "9999-12-31",
-                             cursor: String? = nil, limit: Int = 500,
+                             prefilter: LocalSearchPrefilter? = nil, cursor: String? = nil, limit: Int = 500,
                              expectedRevisionID: UUID) async throws -> LedgerTransactionPage {
-        try await nativeCandidatePage(dialect: "native-search-candidates-v1", start: start, end: end,
+        try await nativeCandidatePage(dialect: "native-search-candidates-v1", prefilter: prefilter, start: start, end: end,
             cursor: cursor, limit: limit, expectedRevisionID: expectedRevisionID)
     }
 
@@ -381,7 +381,8 @@ actor LocalLedgerRepository: LedgerRepository {
         return page
     }
 
-    private func nativeCandidatePage(dialect: String, tag: String? = nil, start: String, end: String, cursor: String?, limit: Int,
+    private func nativeCandidatePage(dialect: String, tag: String? = nil, prefilter: LocalSearchPrefilter? = nil,
+                                     start: String, end: String, cursor: String?, limit: Int,
                                      expectedRevisionID: UUID) async throws -> LedgerTransactionPage {
         guard (1...500).contains(limit),
               cursor.map({ !$0.isEmpty && $0.utf8.count <= 1_024 }) ?? true else {
@@ -390,6 +391,7 @@ actor LocalLedgerRepository: LedgerRepository {
         var query = ["dialect": dialect, "start": start, "end": end, "limit": String(limit)]
         query["cursor"] = cursor
         query["tag"] = tag
+        query["prefilter"] = try prefilter?.wireValue()
         try Task.checkCancellation()
         let (_, response) = try await readSnapshot("/api/ledger/transactions/page", query: query,
                                                   expectedRevisionID: expectedRevisionID)
@@ -688,11 +690,12 @@ actor LocalLedgerRepository: LedgerRepository {
                             filters: LedgerGlobalSearchFilters, after: LocalGlobalSearchScan.Anchor? = nil,
                             nativeRevision: String? = nil, expectedRevisionID: UUID,
                             limits: LocalGlobalSearchScan.Limits = .init()) async throws -> LocalGlobalSearchScan.Result {
+        let prefilter = LocalSearchPrefilter(query: query, accounts: accounts, scope: scope, filters: filters)
         var scan: LocalGlobalSearchScan?
         var cursor: String?
         while true {
             try Task.checkCancellation()
-            let page = try await searchCandidatePage(cursor: cursor, expectedRevisionID: expectedRevisionID)
+            let page = try await searchCandidatePage(prefilter: prefilter, cursor: cursor, expectedRevisionID: expectedRevisionID)
             try Task.checkCancellation()
             if scan == nil {
                 if let nativeRevision, nativeRevision != page.revision {

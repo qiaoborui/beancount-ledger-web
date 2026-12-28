@@ -768,7 +768,7 @@ func (activity investmentActivity) apply(entry BeanEntry, securities map[string]
 		}
 		selected := activity.Lots[key]
 		if posting.Canonical {
-			selected, _ = canonicalInvestmentLots(selected, posting)
+			selected = canonicalInvestmentLots(selected, posting)
 		}
 		trade := investmentRealizedTradeFromPosting(entry.Date, posting, accountMap, commodityMap, priceIndex, selected)
 		if posting.Canonical {

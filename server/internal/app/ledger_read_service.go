@@ -574,7 +574,7 @@ func previousDate(value string) string {
 }
 
 func scopedLedgerSummary(snapshot *LedgerSnapshot, start, end string, unlocked bool, valuationCurrency string) Summary {
-	summary := MonthSummaryInCurrency(start, end, snapshot.Transactions, snapshot.Prices, valuationCurrency)
+	summary := MonthSummaryWithPriceIndex(start, end, snapshot.Transactions, snapshotPriceIndex(snapshot), valuationCurrency)
 	if unlocked {
 		return summary
 	}
@@ -594,7 +594,7 @@ func scopedNetWorthSummary(snapshot *LedgerSnapshot, start, end string, unlocked
 	if !unlocked {
 		return netWorthRows, monthEndRows, windows, creditCards, nil
 	}
-	allRows := netWorthHistoryInCurrencySequence(snapshotTransactionsAsc(snapshot).All(), snapshot.Prices, valuationCurrency)
+	allRows := snapshotNetWorthHistory(snapshot, valuationCurrency)
 	for _, row := range allRows {
 		if row.Date >= start && row.Date < end {
 			netWorthRows = append(netWorthRows, row)
@@ -603,7 +603,7 @@ func scopedNetWorthSummary(snapshot *LedgerSnapshot, start, end string, unlocked
 	monthEndRows = MonthEndNetWorth(netWorthRows)
 	netWorthWindows := NetWorthChangeWindows(allRows)
 	windows = &netWorthWindows
-	creditCards = CreditCardsInCurrency(snapshot.Transactions, snapshot.Balances, snapshot.Accounts, start, end, snapshot.Prices, valuationCurrency)
+	creditCards = creditCardsFromBalances(snapshot.Transactions, snapshotRawBalances(snapshot), snapshot.Balances, snapshot.Accounts, start, end, snapshotPriceIndex(snapshot), valuationCurrency)
 	return netWorthRows, monthEndRows, windows, creditCards, allRows
 }
 

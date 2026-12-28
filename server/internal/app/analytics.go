@@ -2,6 +2,7 @@ package app
 
 import (
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -127,9 +128,11 @@ func CreditCards(txns []Transaction, balances map[string]int, accounts []Account
 }
 
 func CreditCardsInCurrency(txns []Transaction, balances map[string]int, accounts []Account, start, end string, prices []Price, valuationCurrency string) []CreditCardAnalytics {
+	return creditCardsFromBalances(txns, CurrentBalances(txns), balances, accounts, start, end, NewPriceIndex(prices), valuationCurrency)
+}
+
+func creditCardsFromBalances(txns []Transaction, rawBalances map[string]map[string]int, balances map[string]int, accounts []Account, start, end string, priceIndex PriceIndex, valuationCurrency string) []CreditCardAnalytics {
 	asOf := time.Now().Format("2006-01-02")
-	rawBalances := CurrentBalances(txns)
-	priceIndex := NewPriceIndex(prices)
 	var out []CreditCardAnalytics
 	for _, account := range accounts {
 		if account.Group != "credit" || !strings.HasPrefix(account.Account, "Liabilities:") {
@@ -138,6 +141,9 @@ func CreditCardsInCurrency(txns []Transaction, balances map[string]int, accounts
 		cycleStart, cycleEnd, statementDate, dueDate := creditCardBillingCycleForAccount(asOf, account)
 		row := CreditCardAnalytics{Account: account.Account, Alias: account.Alias, Label: accountDisplayLabel(account.Account, account.Label), BillCycleStart: cycleStart, BillCycleEnd: cycleEnd, StatementDate: statementDate, DueDate: dueDate}
 		for _, txn := range txns {
+			if !slices.ContainsFunc(txn.Postings, func(posting Posting) bool { return posting.Account == account.Account }) {
+				continue
+			}
 			cardTotals := map[string]int{}
 			expenseAmounts := map[string]int{}
 			assetOutflows := map[string]int{}
@@ -152,7 +158,7 @@ func CreditCardsInCurrency(txns []Transaction, balances map[string]int, accounts
 					assetOutflows[postingCurrency(posting)] += -posting.Amount
 				}
 			}
-			if len(cardTotals) > 0 && (row.LastActivityDate == nil || txn.Date > *row.LastActivityDate) {
+			if row.LastActivityDate == nil || txn.Date > *row.LastActivityDate {
 				date := txn.Date
 				row.LastActivityDate = &date
 			}

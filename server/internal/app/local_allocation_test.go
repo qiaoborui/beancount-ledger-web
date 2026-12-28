@@ -82,20 +82,21 @@ func legacyCanonicalTransactionsForTest(entries, source []BeanEntry) []Transacti
 		}
 	}
 	txns := TransactionsFromBeanEntries(transactions)
+	key := func(entry BeanEntry) string { return fmt.Sprintf("%s:%d:%s", entry.File, entry.Line, entry.Kind) }
 	bySource := map[string]BeanEntry{}
 	for _, entry := range source {
 		if entry.Kind == "transaction" {
-			bySource[canonicalSourceKey(entry)] = entry
+			bySource[key(entry)] = entry
 		}
 	}
 	for i, entry := range transactions {
 		txns[i].Entry = nil
-		if raw, ok := bySource[canonicalSourceKey(entry)]; ok {
+		if raw, ok := bySource[key(entry)]; ok {
 			txns[i].Source.Hash = transactionHash(raw.RawLines)
 			txns[i].Entry = EditableLedgerEntryFromBeanTransaction(raw)
 		} else {
 			txns[i].Source.Line = 0
-			txns[i].Source.Hash = "generated:" + transactionHash([]string{canonicalSourceKey(entry), fmt.Sprint(i)})
+			txns[i].Source.Hash = "generated:" + transactionHash([]string{key(entry), fmt.Sprint(i)})
 		}
 	}
 	return txns

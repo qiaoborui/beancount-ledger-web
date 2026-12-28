@@ -37,6 +37,21 @@ final class LocalGlobalSearchScanTests: XCTestCase {
             }
         }
     }
+    func testPrefilterNamesWordsLabelsAndFiltersAndAsksForNoRowsWhenNoneAreShown() throws {
+        let filters = LedgerGlobalSearchFilters(tag: "trip", startDate: "2026-09-22")
+        let filter = LocalSearchPrefilter(query: "  餐饮 12.50 ", accounts: [account], scope: .all, filters: filters)
+        XCTAssertEqual(try filter.wireValue(), #"{"noRows":false,"start":"2026-09-22","tag":"trip","words":[{"accounts":["Expenses:Food"],"text":"餐饮"},{"accounts":[],"text":"12.50"}]}"#)
+        for (query, scope) in [("", LedgerGlobalSearchScope.all), ("cafe", .accounts), ("cafe", .documents)] {
+            XCTAssertTrue(LocalSearchPrefilter(query: query, accounts: [account], scope: scope, filters: .init()).noRows, query)
+        }
+        XCTAssertFalse(LocalSearchPrefilter(query: "", accounts: [account], scope: .transactions, filters: .init()).noRows)
+    }
+    func testPrefilteredPageKeepsTheTagsOfRowsLeftOut() throws {
+        var scan = try LocalGlobalSearchScan(revision: "r", query: "cafe", accounts: [])
+        var first = page([row(1)]); first.availableTags = ["office", "trip"]
+        let result = try XCTUnwrap(scan.consume(first, requestedCursor: nil))
+        XCTAssertEqual(result.availableTags, ["office", "trip"]); XCTAssertEqual(result.matchedCount, 1)
+    }
     func testBlankDefaultAndInvalidDateRangeMatchLegacy() throws {
         for filters in [LedgerGlobalSearchFilters(), .init(startDate: "2026-10-01", endDate: "2026-01-01")] {
             var scan = try LocalGlobalSearchScan(revision: "r", query: "", accounts: [], filters: filters)

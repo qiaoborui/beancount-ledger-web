@@ -93,7 +93,7 @@ func comparisonSummary(snapshot *LedgerSnapshot, dateRange ComparisonDateRange, 
 			break
 		}
 	}
-	return MonthSummaryInCurrency(dateRange.Start, endExclusive, snapshot.Transactions, snapshot.Prices, valuationCurrency), available
+	return MonthSummaryWithPriceIndex(dateRange.Start, endExclusive, snapshot.Transactions, snapshotPriceIndex(snapshot), valuationCurrency), available
 }
 
 func comparisonValues(currentRange, baselineRange ComparisonDateRange, current, baseline int, currentAvailable, baselineAvailable bool) PeriodComparison {

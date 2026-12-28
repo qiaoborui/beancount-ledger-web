@@ -75,6 +75,24 @@ final class LargeLedgerBenchTests: XCTestCase {
             }
             print("LARGE_LEDGER_BENCH   matches=\(result.matchedCount)")
         }
+        // The engine only leaves out rows that cannot match: reading them all
+        // must find the same.
+        for query in ["咖啡", "TX-0991", "food 12.", "#", "2025-12 CNY", "zzzz"] {
+            var scan: LocalGlobalSearchScan?
+            var cursor: String?, all: LocalGlobalSearchScan.Result?
+            repeat {
+                let rows = try await repository.searchCandidatePage(cursor: cursor, expectedRevisionID: revision)
+                if scan == nil { scan = try LocalGlobalSearchScan(revision: rows.revision, query: query, accounts: page.bootstrap.accounts) }
+                all = try scan?.consume(rows, requestedCursor: cursor)
+                cursor = rows.nextCursor
+            } while cursor != nil
+            let filtered = try await repository.globalSearchWindow(query: query, accounts: page.bootstrap.accounts, scope: .all,
+                                                                   filters: .init(), expectedRevisionID: revision)
+            XCTAssertEqual(filtered.matchedCount, all?.matchedCount, query)
+            XCTAssertEqual(filtered.transactions, all?.transactions, query)
+            XCTAssertEqual(filtered.tags, all?.tags, query)
+            XCTAssertEqual(filtered.availableTags, all?.availableTags, query)
+        }
         _ = try await measure("cash flow") { try await repository.cashFlow(today: today, currency: "CNY", accounts: []) }
         _ = try await measure("budgets") { try await repository.budgetOverview(day: today, today: today, currency: "CNY") }
         _ = try await measure("portfolio") { try await repository.portfolio(valuationCurrency: "CNY", today: today) }
