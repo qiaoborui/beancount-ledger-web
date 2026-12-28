@@ -8,7 +8,7 @@ final class LedgerCashFlowTests: XCTestCase {
     }
 
     private func report(past: [Int] = [1_200, 1_000], _ flows: [LedgerCashFlowItem], daily: Int = 0) -> LedgerCashFlowReport {
-        LedgerCashFlowReport(date: "2026-12-28", currency: "CNY", accounts: [], past: past, flows: flows, cards: [], found: [], planned: [],
+        LedgerCashFlowReport(date: "2026-12-28", currency: "CNY", accounts: [], past: past, passed: [], flows: flows, cards: [], found: [], planned: [],
                              daily: LedgerCashFlowDaily(days: Array(repeating: daily, count: 90), parts: [], history: 90), ignored: 0)
     }
 
@@ -21,10 +21,9 @@ final class LedgerCashFlowTests: XCTestCase {
                                               settings: settings(line: 600), span: 30)
         XCTAssertEqual(forecast.days.count, 31)
         XCTAssertEqual(forecast.days.prefix(6).map(\.balance), [1_000, 990, 480, 470, 460, 2_450])
-        XCTAssertEqual(forecast.lowest.date, "2027-01-01")
-        XCTAssertTrue(forecast.isShort)
+        XCTAssertEqual(forecast.lowest(within: 30).date, "2027-01-01")
         XCTAssertEqual(forecast.dip?.date, "2026-12-30")
-        XCTAssertEqual(forecast.recovery?.date, "2027-01-02")
+        XCTAssertEqual(forecast.recovery(after: forecast.lowest(within: 30))?.date, "2027-01-02")
         XCTAssertEqual(forecast.items.count, 2, "what is past the span is left out")
         XCTAssertEqual(forecast.past.map(\.date), ["2026-12-27"])
         XCTAssertEqual(forecast.change(on: forecast.days[0]), -200)
@@ -35,8 +34,8 @@ final class LedgerCashFlowTests: XCTestCase {
 
     func testWithoutALineItWarnsOnlyBelowZero() {
         let flows = [item("2026-12-30", -900)]
-        XCTAssertFalse(LedgerCashFlowForecast(report(flows), settings: settings(), span: 30).isShort)
-        XCTAssertTrue(LedgerCashFlowForecast(report(flows + flows), settings: settings(), span: 30).isShort)
+        XCTAssertNil(LedgerCashFlowForecast(report(flows), settings: settings(), span: 30).dip)
+        XCTAssertNotNil(LedgerCashFlowForecast(report(flows + flows), settings: settings(), span: 30).dip)
         // A line in another currency says nothing about this one.
         XCTAssertNil(LedgerCashFlowForecast(report(flows), settings: LedgerCashFlowSettings(line: 500, lineCurrency: "USD"), span: 30).line)
         // Under the line already: there is no day it goes under.
@@ -50,7 +49,7 @@ final class LedgerCashFlowTests: XCTestCase {
         XCTAssertEqual(LedgerCashFlowForecast(report(flows), settings: chosen, span: 30).items.map(\.key), ["a"])
         let moved = LedgerCashFlowForecast(report(flows), settings: settings(), span: 30, extra: item("2026-12-29", -700, .planned, key: "a"))
         XCTAssertEqual(moved.items.map(\.amount), [-700, -100])
-        XCTAssertEqual(moved.lowest.balance, 200)
+        XCTAssertEqual(moved.lowest(within: 30).balance, 200)
         // One that is late is taken for tomorrow.
         let late = LedgerCashFlowForecast(report(flows), settings: settings(), span: 30, extra: item("2026-12-20", -700, .planned, key: "a"))
         XCTAssertEqual(late.items.first?.date, "2026-12-29")
@@ -58,41 +57,32 @@ final class LedgerCashFlowTests: XCTestCase {
 
     // MARK: What the page draws
 
-    func testTheCurveKeepsToTheDays() {
-        let curve = LedgerCashFlowCurve(first: -1, values: [100, 100, 40, 400, 390])
-        XCTAssertEqual((-1...3).map { curve.value(at: Double($0)) }, [100, 100, 40, 400, 390])
-        for step in 0..<40 {
-            let day = -1 + Double(step) / 10, index = step / 10
-            let ends = [curve.values[index], curve.values[index + 1]].sorted()
-            XCTAssertTrue((ends[0] - 0.001...ends[1] + 0.001).contains(curve.value(at: day)), "past its days at \(day)")
-        }
-        // Outside the days it stays at the nearest one.
-        XCTAssertEqual(curve.value(at: -9), 100)
-        XCTAssertEqual(curve.value(at: 9), 390)
-        XCTAssertEqual(LedgerCashFlowCurve(first: 0, values: [7]).value(at: 3), 7)
-    }
-
-    func testTheScreenSumsAndGroupsTheSpan() {
-        let flows = [item("2026-12-30", -500), item("2026-12-30", 2_000), item("2027-01-02", 1_900), item("2027-01-20", 300), item("2027-02-20", -9_000)]
-        let screen = LedgerCashFlowScreen(report(flows, daily: 10), settings: settings(line: 600), span: 30)
-        XCTAssertEqual(screen.summary, LedgerCashFlowSummary(income: 4_200, fixed: 500, spending: 300))
-        XCTAssertEqual(screen.groups.map(\.id), [2, 5, 23])
-        XCTAssertEqual(screen.groups.map(\.items.count), [2, 1, 1])
-        XCTAssertEqual(screen.groups.map(\.startsMonth), [true, true, false])
-        XCTAssertEqual(screen.tags.map(\.offset), [2], "a name needs room, and a small sum has none")
-        XCTAssertEqual(screen.highest, screen.groups.map(\.day.balance).max())
-        // Every span has the same curve, and its own view of it.
-        let longest = LedgerCashFlowScreen(report(flows, daily: 10), settings: settings(line: 600), span: 90)
-        XCTAssertEqual(screen.curve, longest.curve)
-        XCTAssertEqual(screen.curve.last, 90)
-        XCTAssertEqual([screen.viewport.first, screen.viewport.last, longest.viewport.last], [-1, 30, 90])
-        XCTAssertLessThan(screen.viewport.low, 600)
-        XCTAssertLessThan(longest.viewport.low, screen.viewport.low)
+    func testTheScreenGoesByWholeMonths() {
+        // December 26th and 27th, then today.
+        var report = report(past: [900, 1_200, 1_000], [item("2026-12-30", -500), item("2027-01-02", 2_000), item("2027-01-20", -300)], daily: 10)
+        report.passed = [item("2026-12-27", 400, .ledger)]
+        let screen = LedgerCashFlowScreen(report, settings: settings(line: 600))
+        XCTAssertEqual([screen.first, screen.last], [-2, 90])
+        XCTAssertEqual(screen.months.map(\.id), ["2026-12", "2027-01", "2027-02", "2027-03"])
+        XCTAssertEqual(screen.months.map(\.days), [-2...3, 4...34, 35...62, 63...90])
+        // Before today it is what the day's own sums leave of its change: 100 and 200, then 10 a day.
+        XCTAssertEqual(screen.months[0].spending, 330)
+        XCTAssertEqual([screen.months[0].income, screen.months[0].fixed, screen.months[0].left], [400, 500, 470])
+        XCTAssertEqual([screen.months[1].income, screen.months[1].fixed, screen.months[1].spending], [2_000, 300, 310])
+        XCTAssertEqual(screen.months[0].groups.map(\.id), [-1, 2])
+        XCTAssertTrue(screen.months[2].groups.isEmpty)
+        XCTAssertEqual([screen.month(of: 0), screen.month(of: 4), screen.month(of: -9), screen.month(of: 999)], [0, 1, 0, 3])
+        XCTAssertEqual(screen.lowest.date, "2027-01-01")
+        XCTAssertEqual(screen.items(on: 2).map(\.amount), [-500])
+        XCTAssertEqual(screen.day(-1).balance, 1_200)
+        // A low point far off is not what the page opens at.
+        let far = LedgerCashFlowScreen(self.report([item("2027-03-01", -9_000), item("2026-12-30", -100)]), settings: settings())
+        XCTAssertEqual(far.lowest.offset, 2)
     }
 
     func testReportDecodesWhatTheEngineSends() throws {
         let json = #"""
-        {"date":"2026-12-28","currency":"CNY","accounts":[{"account":"Assets:Cash","label":"现金","balance":5,"counted":true}],"past":[5],
+        {"date":"2026-12-28","currency":"CNY","accounts":[{"account":"Assets:Cash","label":"现金","balance":5,"counted":true}],"past":[5],"passed":[],
         "flows":[{"date":"2026-12-29","name":"Card","amount":-3,"source":"card","key":"Liabilities:Card","basis":"billed","due":"2026-12-25"},
         {"date":"2027-01-01","name":"Rent","amount":-3,"source":"recurring","key":"r"}],
         "cards":[{"account":"Liabilities:Card","label":"Card","dueDay":5,"dueFrom":"default","counted":true}],

@@ -14,7 +14,7 @@ import (
 )
 
 // Native GET /api/ledger/cash-flow: where the money in the everyday accounts
-// is heading over the next localCashFlowDays days. Everything here is an
+// is heading over the next year. Everything here is an
 // estimate made of parts the App can show and leave out one by one:
 //
 //   - credit card bills, on their due days;
@@ -34,9 +34,10 @@ import (
 // the two together.
 
 const (
-	localCashFlowDays = 90
-	// localCashFlowPast is how many days before today the balance is listed.
-	localCashFlowPast = 30
+	// cashFlowMonthsAhead and cashFlowMonthsBack are how far the balance goes
+	// either way. Both ends are whole months, so that each can be summed up.
+	cashFlowMonthsAhead = 12
+	cashFlowMonthsBack  = 3
 	// cashFlowHistory is how many days everyday spending is averaged over.
 	cashFlowHistory = 90
 	// cashFlowSeriesHistory is how far back monthly series are looked for.
@@ -59,9 +60,12 @@ type localCashFlow struct {
 	Accounts []cashFlowAccount `json:"accounts"`
 	// Past is the balance of the counted accounts at the end of each day,
 	// the last one today's.
-	Past  []int          `json:"past"`
-	Flows []cashFlowItem `json:"flows"`
-	Cards []cashFlowCard `json:"cards"`
+	Past []int `json:"past"`
+	// Passed is what stands out in those days: income, bills, transfers and
+	// large payments. The rest of a day's change is everyday spending.
+	Passed []cashFlowItem `json:"passed"`
+	Flows  []cashFlowItem `json:"flows"`
+	Cards  []cashFlowCard `json:"cards"`
 	// Found is what the history repeats every month without a rule.
 	Found   []cashFlowFound   `json:"found"`
 	Planned []cashFlowPlanned `json:"planned"`
@@ -179,6 +183,9 @@ type cashFlowBuilder struct {
 	// later are the ones already entered for a coming day.
 	later []cashFlowEntry
 	first string
+	// days is how many days the forecast covers, and last the last of them.
+	days int
+	last string
 }
 
 // cashFlowEntry is a transaction as the counted accounts see it.
@@ -196,7 +203,9 @@ type cashFlowEntry struct {
 func buildLocalCashFlow(cfg Config, snapshot *LedgerSnapshot, rules []RecurringRule, day time.Time, currency string, chosen []string) localCashFlow {
 	b := &cashFlowBuilder{today: day.Format(time.DateOnly), currency: currency, day: day, prices: snapshotPriceIndex(snapshot),
 		accounts: accountByName(snapshot.Accounts), counted: map[string]bool{}, rules: rules}
-	b.result = localCashFlow{Date: b.today, Currency: currency, Accounts: []cashFlowAccount{}, Flows: []cashFlowItem{},
+	end := time.Date(day.Year(), day.Month()+cashFlowMonthsAhead+1, 0, 0, 0, 0, 0, time.UTC)
+	b.days, b.last = cashFlowDays(day, end), end.Format(time.DateOnly)
+	b.result = localCashFlow{Date: b.today, Currency: currency, Accounts: []cashFlowAccount{}, Passed: []cashFlowItem{}, Flows: []cashFlowItem{},
 		Cards: []cashFlowCard{}, Found: []cashFlowFound{}, Planned: []cashFlowPlanned{}}
 	b.readAccounts(snapshot, chosen)
 	b.readEntries(snapshot.Transactions)
@@ -205,6 +214,7 @@ func buildLocalCashFlow(cfg Config, snapshot *LedgerSnapshot, rules []RecurringR
 	found := b.addFound()
 	b.addPlanned(snapshot)
 	b.addDaily(buildLocalBudget(cfg, snapshot, day, currency).Budgets, found)
+	b.addPassed(found)
 	sort.SliceStable(b.result.Flows, func(i, j int) bool {
 		left, right := b.result.Flows[i], b.result.Flows[j]
 		if left.Date != right.Date {
@@ -219,6 +229,9 @@ func (b *cashFlowBuilder) value(posting Posting) int {
 	return postingValuationWithPriceIndex(posting, b.prices, "", b.currency)
 }
 
+// cashFlowDays is the number of days from one to another.
+func cashFlowDays(from, to time.Time) int { return int(math.Round(to.Sub(from).Hours() / 24)) }
+
 // after is the day a number of days from today.
 func (b *cashFlowBuilder) after(days int) string {
 	return b.day.AddDate(0, 0, days).Format(time.DateOnly)
@@ -227,7 +240,7 @@ func (b *cashFlowBuilder) after(days int) string {
 // add puts a sum on its day, or on tomorrow when the day has passed and the
 // ledger does not have it yet. Days past the end are left out.
 func (b *cashFlowBuilder) add(item cashFlowItem) {
-	if item.Amount == 0 || item.Date > b.after(localCashFlowDays) {
+	if item.Amount == 0 || item.Date > b.last {
 		return
 	}
 	if item.Date <= b.today {
@@ -308,10 +321,18 @@ func (b *cashFlowBuilder) readEntries(txns []Transaction) {
 		b.entries = append(b.entries, entry)
 	}
 	sort.SliceStable(b.entries, func(i, j int) bool { return b.entries[i].txn.Date < b.entries[j].txn.Date })
-	b.result.Past = make([]int, localCashFlowPast+1)
-	for at := localCashFlowPast; at >= 0; at-- {
+	// From before the ledger there is nothing to show.
+	start := time.Date(b.day.Year(), b.day.Month()-cashFlowMonthsBack, 1, 0, 0, 0, 0, time.UTC)
+	if first, err := time.Parse(time.DateOnly, b.first); err != nil {
+		start = b.day
+	} else if first.After(start) {
+		start = first
+	}
+	days := max(0, cashFlowDays(start, b.day))
+	b.result.Past = make([]int, days+1)
+	for at := days; at >= 0; at-- {
 		b.result.Past[at] = balance
-		balance -= past[b.after(at-localCashFlowPast)]
+		balance -= past[b.after(at-days)]
 	}
 }
 
@@ -438,7 +459,7 @@ func (b *cashFlowBuilder) addCard(account Account, txns []Transaction) {
 	} else {
 		bill(due, open, "open")
 	}
-	for due <= b.after(localCashFlowDays) {
+	for due <= b.last {
 		if _, end, _, due = creditCardBillingCycleForAccount(end, account); usual > 0 {
 			bill(due, usual, "usual")
 		}
@@ -460,7 +481,7 @@ func (b *cashFlowBuilder) addRules() {
 		if b.counted[rule.From] {
 			amount -= b.value(Posting{Amount: cents(rule.Amount), Currency: rule.Currency})
 		}
-		for day := rule.Next; day != "" && day <= b.after(localCashFlowDays) && (rule.Until == "" || day <= rule.Until); day = rule.PeriodAfter(day) {
+		for day := rule.Next; day != "" && day <= b.last && (rule.Until == "" || day <= rule.Until); day = rule.PeriodAfter(day) {
 			if day >= b.after(-cashFlowMissedPeriods) {
 				b.add(cashFlowItem{Date: day, Name: rule.Name, Amount: amount, Source: "recurring", Key: rule.ID})
 			}
@@ -514,7 +535,7 @@ func (b *cashFlowBuilder) addFound() map[string]bool {
 		for at := 1; ; at++ {
 			next := month.AddDate(0, at, 0)
 			date := dateWithDay(next.Year(), next.Month(), item.Day).Format(time.DateOnly)
-			if date > b.after(localCashFlowDays) {
+			if date > b.last {
 				break
 			}
 			if date >= b.after(-cashFlowMissedDays) && !b.entered(key, date) {
@@ -579,6 +600,31 @@ func cashFlowMonthly(entries []cashFlowEntry, today time.Time) (cashFlowFound, t
 	return cashFlowFound{Key: last.key, Name: cashFlowName(last.txn), Account: last.other, Amount: amount, Day: day}, latest, true
 }
 
+// MARK: Days before today
+
+// addPassed lists what stands out in the days before today, and leaves out
+// what the forecast takes for everyday spending too.
+func (b *cashFlowBuilder) addPassed(found map[string]bool) {
+	since, usual := b.after(1-len(b.result.Past)), 0
+	for _, part := range b.result.Daily.Parts {
+		usual += part.Amount
+	}
+	for _, entry := range b.entries {
+		if entry.txn.Date < since {
+			continue
+		}
+		large := usual > 0 && -entry.change >= usual*10
+		if strings.HasPrefix(entry.other, "Expenses:") && !entry.recurring && !found[entry.key] && !large && !b.ruled(entry.other, entry.change) {
+			continue
+		}
+		name := cashFlowName(entry.txn)
+		if entry.other != "" && (name == "" || b.isCard(entry.other)) {
+			name = accountDisplayLabel(entry.other, b.accounts[entry.other].Label)
+		}
+		b.result.Passed = append(b.result.Passed, cashFlowItem{Date: entry.txn.Date, Name: name, Amount: entry.change, Source: "ledger"})
+	}
+}
+
 // MARK: Planned by the user
 
 func (b *cashFlowBuilder) addPlanned(snapshot *LedgerSnapshot) {
@@ -606,6 +652,11 @@ func (b *cashFlowBuilder) addPlanned(snapshot *LedgerSnapshot) {
 			planned.State = "past"
 		} else {
 			b.add(cashFlowItem{Date: planned.Date, Name: planned.Name, Amount: amount, Source: "planned", Key: planned.ID})
+		}
+		if day, _ := time.Parse(time.DateOnly, entry.Date); planned.Yearly {
+			this, _ := time.Parse(time.DateOnly, planned.Date)
+			next := dateWithDay(this.Year()+1, day.Month(), day.Day()).Format(time.DateOnly)
+			b.add(cashFlowItem{Date: next, Name: planned.Name, Amount: amount, Source: "planned", Key: planned.ID})
 		}
 		b.result.Planned = append(b.result.Planned, planned)
 	}
@@ -676,7 +727,7 @@ func (b *cashFlowBuilder) addDaily(budgets []localBudgetLine, found map[string]b
 	}
 	spending = withoutOneOffs(spending, history)
 
-	daily := cashFlowDaily{Days: make([]int, localCashFlowDays), Parts: []cashFlowDailySum{}, History: history}
+	daily := cashFlowDaily{Days: make([]int, b.days), Parts: []cashFlowDailySum{}, History: history}
 	rest := map[string]int{}
 	for _, item := range spending {
 		for account, value := range item.accounts {

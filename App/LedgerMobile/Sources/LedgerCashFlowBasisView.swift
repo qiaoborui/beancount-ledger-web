@@ -181,7 +181,7 @@ struct LedgerCashFlowBasisView: View {
         LedgerCard {
             NavigationLink { LedgerRecurringView() } label: {
                 LedgerCardRow(systemImage: nil, title: String(localized: "周期记账"),
-                              detail: rules == 0 ? String(localized: "90 天里没有") : String(localized: "90 天里有 \(rules) 项"))
+                              detail: rules == 0 ? String(localized: "一年里没有") : String(localized: "一年里有 \(rules) 项"))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("cash-flow-recurring")

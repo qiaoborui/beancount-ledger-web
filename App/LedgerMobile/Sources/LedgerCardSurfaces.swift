@@ -199,16 +199,13 @@ struct LedgerCardSegments<Value: Hashable>: View {
     @Binding var selection: Value
     let title: (Value) -> String
     var identifier: (Value) -> String? = { _ in nil }
-    /// The mark moves along the row instead of fading from one to the next.
-    var slides = false
-    @Namespace private var row
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.self) { option in
                 let selected = option == selection
                 Button {
-                    withAnimation(slides ? LedgerMotion.resolved(LedgerMotion.stage) : .easeOut(duration: 0.15)) { selection = option }
+                    withAnimation(.easeOut(duration: 0.15)) { selection = option }
                 } label: {
                     Text(title(option))
                         .balancedFont(size: LedgerType.note, weight: selected ? .semibold : .regular)
@@ -216,15 +213,8 @@ struct LedgerCardSegments<Value: Hashable>: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: 32)
-                        .background {
-                            if !slides {
-                                RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
-                                    .fill(selected ? BalancedPalette.mark : .clear)
-                            } else if selected {
-                                RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).fill(BalancedPalette.mark)
-                                    .matchedGeometryEffect(id: "mark", in: row)
-                            }
-                        }
+                        .background(selected ? BalancedPalette.mark : .clear,
+                                    in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

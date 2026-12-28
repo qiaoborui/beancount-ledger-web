@@ -43,6 +43,11 @@ func cashFlowFrom(result localCashFlow, source string) []cashFlowItem {
 	return items
 }
 
+// cashFlowUntil is the flows up to a day, for the ones that go on all year.
+func cashFlowUntil(items []cashFlowItem, last string) []cashFlowItem {
+	return slices.DeleteFunc(slices.Clone(items), func(item cashFlowItem) bool { return item.Date > last })
+}
+
 func TestCashFlowStartsFromTheEverydayAccounts(t *testing.T) {
 	txns := []Transaction{
 		cashFlowTxn("2026-04-01", "Opening", "Equity:Opening", "Assets:Cash", 100_000),
@@ -58,7 +63,7 @@ func TestCashFlowStartsFromTheEverydayAccounts(t *testing.T) {
 		t.Fatalf("accounts: %+v", result.Accounts)
 	}
 	last := len(result.Past) - 1
-	if result.Past[last] != 149_000 || result.Past[last-2] != 150_000 || result.Past[last-8] != 150_000 || result.Past[last-9] != 100_000 || result.Past[0] != 0 {
+	if result.Past[last] != 149_000 || result.Past[last-2] != 150_000 || result.Past[last-8] != 150_000 || result.Past[last-9] != 100_000 || last != 9 {
 		t.Fatalf("past: %v", result.Past)
 	}
 	if ledger := cashFlowFrom(result, "ledger"); len(ledger) != 1 || ledger[0].Date != "2026-04-15" || ledger[0].Amount != -30_000 {
@@ -81,7 +86,7 @@ func TestCashFlowPaysCardBillsOnTheirDueDays(t *testing.T) {
 	}
 	result := cashFlowOn("2026-04-20", txns, nil, nil)
 	got := []cashFlowItem{}
-	for _, item := range cashFlowFrom(result, "card") {
+	for _, item := range cashFlowUntil(cashFlowFrom(result, "card"), "2026-07-19") {
 		item.Name, item.Source, item.Key = "", "", ""
 		got = append(got, item)
 	}
@@ -140,7 +145,7 @@ func TestCashFlowFollowsRecurringRules(t *testing.T) {
 	saving.ID, saving.To, saving.Until = "saving", "Assets:Funds", "2026-05-01"
 	result := cashFlowOn("2026-04-20", nil, []RecurringRule{rule, late, paused, card, within, saving}, nil)
 	got := []string{}
-	for _, item := range result.Flows {
+	for _, item := range cashFlowUntil(result.Flows, "2026-07-19") {
 		if item.Amount != -300_000 {
 			t.Fatalf("amount: %+v", item)
 		}
@@ -168,7 +173,7 @@ func TestCashFlowFindsWhatComesEveryMonth(t *testing.T) {
 		t.Fatalf("found: %+v", result.Found)
 	}
 	got := []string{}
-	for _, item := range cashFlowFrom(result, "found") {
+	for _, item := range cashFlowUntil(cashFlowFrom(result, "found"), "2026-07-05") {
 		got = append(got, item.Date+" "+item.Name+" "+item.Due)
 	}
 	want := []string{"2026-04-07 Video 2026-04-05", "2026-04-10 Employer ", "2026-05-05 Video ", "2026-05-10 Employer ", "2026-06-05 Video ", "2026-06-10 Employer ", "2026-07-05 Video "}
@@ -177,7 +182,7 @@ func TestCashFlowFindsWhatComesEveryMonth(t *testing.T) {
 	}
 	// Entered ahead: the ledger's own stands for that month's.
 	ahead := cashFlowOn("2026-04-06", append(slices.Clone(txns), cashFlowTxn("2026-04-09", "Employer", "Income:Salary", "Assets:Cash", 1_100_000)), rules, nil)
-	if ledger := cashFlowFrom(ahead, "ledger"); len(ledger) != 1 || len(cashFlowFrom(ahead, "found")) != len(want)-1 {
+	if ledger := cashFlowFrom(ahead, "ledger"); len(ledger) != 1 || len(cashFlowUntil(cashFlowFrom(ahead, "found"), "2026-07-05")) != len(want)-1 {
 		t.Fatalf("ahead: %+v", ahead.Flows)
 	}
 	// Cancelled: it has not come for six weeks.
@@ -196,6 +201,14 @@ func TestCashFlowExpectsWhatWasPlanned(t *testing.T) {
 	yearly.Metadata["every"] = "1 year"
 	if next := cashFlowOn("2027-01-20", nil, nil, nil, yearly); len(next.Flows) != 1 || next.Flows[0].Date != "2027-02-28" || !next.Planned[0].Yearly {
 		t.Fatalf("yearly: %+v", next)
+	}
+	// Twice when the year takes in two of its days, and next year's when this one's is paid.
+	paid := cashFlowTxn("2027-02-20", "Office", "Assets:Cash", "Expenses:Car", 5_000)
+	for _, txns := range [][]Transaction{nil, {paid}} {
+		flows := cashFlowFrom(cashFlowOn("2027-02-25", txns, nil, nil, yearly), "planned")
+		if len(flows) != 2-len(txns) || flows[len(flows)-1].Date != "2028-02-29" {
+			t.Fatalf("yearly with %d paid: %+v", len(txns), flows)
+		}
 	}
 	result := cashFlowOn("2026-04-20", txns, nil, nil,
 		plannedEntry("2026-04-10", "a", "Insurance", "-2600.00 CNY"),
@@ -246,6 +259,34 @@ func TestCashFlowSpendsByBudgetAndAverage(t *testing.T) {
 	budget.CustomValues[2] = "500 CNY"
 	if over := cashFlowOn("2026-04-10", txns, nil, nil, budget).Daily; over.Days[0] != 6_000 {
 		t.Fatalf("over: %+v", over)
+	}
+}
+
+func TestCashFlowCoversWholeMonths(t *testing.T) {
+	txns := []Transaction{
+		cashFlowTxn("2025-06-01", "Opening", "Equity:Opening", "Assets:Cash", 1_000_000),
+		cashFlowTxn("2025-12-31", "Employer", "Income:Salary", "Assets:Cash", 1),
+		cashFlowTxn("2026-01-10", "Employer", "Income:Salary", "Assets:Cash", 900_000),
+		cashFlowTxn("2026-02-01", "Repay", "Assets:Cash", "Liabilities:Card", 40_000),
+		cashFlowTxn("2026-02-02", "", "Assets:Cash", "Assets:Funds", 50_000),
+		cashFlowTxn("2026-02-03", "Laptop", "Assets:Cash", "Expenses:Digital", 800_000),
+	}
+	start, _ := time.Parse(time.DateOnly, "2026-01-11")
+	for at := range 90 {
+		txns = append(txns, cashFlowTxn(start.AddDate(0, 0, at).Format(time.DateOnly), "Canteen", "Assets:Cash", "Expenses:Food", 5_000))
+	}
+	result := cashFlowOn("2026-04-10", txns, nil, nil)
+	// From January 1st to the end of April next year.
+	if len(result.Past) != 100 || len(result.Daily.Days) != 385 {
+		t.Fatalf("%d days back, %d ahead", len(result.Past), len(result.Daily.Days))
+	}
+	got := []string{}
+	for _, item := range result.Passed {
+		got = append(got, item.Date+" "+item.Name)
+	}
+	want := []string{"2026-01-10 Employer", "2026-02-01 Card", "2026-02-02 基金", "2026-02-03 Laptop"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("passed: %v", got)
 	}
 }
 

@@ -3,7 +3,7 @@ import Foundation
 // 现金流, as plain values and pure functions.
 //
 // The engine (`/api/ledger/cash-flow`) lists what is likely to come in and go
-// out of the everyday accounts over the next 90 days. Which of it counts, and
+// out of the everyday accounts over the next year. Which of it counts, and
 // the balance that should not be gone under, are the user's choices, so the
 // forecast is put together here and answers to them at once.
 
@@ -15,6 +15,9 @@ struct LedgerCashFlowReport: Decodable, Equatable, Sendable {
     let accounts: [LedgerCashFlowAccount]
     /// The balance of the counted accounts on the days up to today's.
     let past: [Int]
+    /// What stood out in those days; the rest of a day's change is everyday
+    /// spending.
+    var passed: [LedgerCashFlowItem]
     let flows: [LedgerCashFlowItem]
     let cards: [LedgerCashFlowCard]
     let found: [LedgerCashFlowFound]
@@ -133,9 +136,6 @@ struct LedgerCashFlowSettings: Codable, Equatable, Sendable {
 /// The balance of the counted accounts, day by day, from the report and the
 /// user's choices.
 struct LedgerCashFlowForecast: Equatable, Sendable {
-    /// How far ahead the page looks.
-    static let spans = [30, 60, 90]
-
     struct Day: Equatable, Sendable {
         /// Days from today: negative before it.
         let offset: Int
@@ -147,7 +147,7 @@ struct LedgerCashFlowForecast: Equatable, Sendable {
     let currency: String
     /// Today and the coming days.
     let days: [Day]
-    /// A few days before today, for the chart.
+    /// The days before today, the oldest first.
     let past: [Day]
     let items: [LedgerCashFlowItem]
     /// Everyday spending of the coming days, tomorrow's first.
@@ -181,8 +181,7 @@ struct LedgerCashFlowForecast: Equatable, Sendable {
             days.append(Day(offset: offset, date: date, balance: balance))
         }
         self.days = days
-        // About a fifth of the chart.
-        past = report.past.dropLast().suffix(max(7, span * 2 / 9)).reversed().enumerated().map { index, balance in
+        past = report.past.dropLast().reversed().enumerated().map { index, balance in
             Day(offset: -index - 1, date: LedgerWidgetDates.adding(-index - 1, to: today), balance: balance)
         }.reversed()
     }
@@ -190,10 +189,8 @@ struct LedgerCashFlowForecast: Equatable, Sendable {
     /// Without a line of the user's own it is zero: money that is not there.
     var floor: Int { line ?? 0 }
 
-    /// The first day with the least left.
-    var lowest: Day { days.min { $0.balance < $1.balance } ?? days[0] }
-
-    var isShort: Bool { lowest.balance < floor }
+    /// The first of the days up to `offset` with the least left.
+    func lowest(within offset: Int) -> Day { days.prefix(offset + 1).min { $0.balance < $1.balance } ?? days[0] }
 
     /// The day the balance first goes under the line; nil when it stays over
     /// it, or is under it already.
@@ -202,17 +199,16 @@ struct LedgerCashFlowForecast: Equatable, Sendable {
         return days.first { $0.balance < floor }
     }
 
-    /// The first day after the lowest one that is back at the line.
-    var recovery: Day? {
-        guard isShort else { return nil }
-        return days.first { $0.offset > lowest.offset && $0.balance >= floor }
+    /// The first day after a short one that is back at the line.
+    func recovery(after day: Day) -> Day? {
+        guard day.offset >= 0, day.balance < floor else { return nil }
+        return days.first { $0.offset > day.offset && $0.balance >= floor }
     }
 
     func day(_ offset: Int) -> Day? {
-        offset < 0 ? past.first { $0.offset == offset } : days.indices.contains(offset) ? days[offset] : nil
+        let index = past.count + offset
+        return offset >= 0 ? (days.indices.contains(offset) ? days[offset] : nil) : index >= 0 ? past[index] : nil
     }
-
-    func items(on date: String) -> [LedgerCashFlowItem] { items.filter { $0.date == date } }
 
     /// Everyday spending on a coming day.
     func spending(on day: Day) -> Int { daily.indices.contains(day.offset - 1) ? daily[day.offset - 1] : 0 }

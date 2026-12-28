@@ -164,17 +164,20 @@ struct LedgerCashFlowEditor: View {
     @ViewBuilder private var preview: some View {
         let draft = filled
         if draft.amount > 0, draft.currency == request.report.currency {
-            let forecast = LedgerCashFlowForecast(request.report, settings: session.cashFlowSettings, span: 90, extra: draft.item)
+            let forecast = LedgerCashFlowForecast(request.report, settings: session.cashFlowSettings, span: request.report.daily.days.count,
+                                                  extra: draft.item)
             LedgerEventHeading(title: String(localized: "加上以后")).padding(.top, 28).padding(.bottom, LedgerSpace.medium)
             if let day = forecast.days.first(where: { $0.offset > 0 && $0.date >= draft.date }) {
+                // Until a month after it: a year ahead says little about this one.
+                let lowest = forecast.lowest(within: max(LedgerCashFlowScreen.near, day.offset + 31))
                 LedgerCard {
                     previewRow(String(localized: "\(LedgerEventText.monthDay(day.date))剩"), day, forecast)
-                    previewRow(forecast.lowest.offset == 0 ? String(localized: "最低，今天") : String(localized: "最低，\(LedgerEventText.monthDay(forecast.lowest.date))"),
-                               forecast.lowest, forecast)
+                    previewRow(lowest.offset == 0 ? String(localized: "最低，今天") : String(localized: "最低，\(LedgerEventText.monthDay(lowest.date))"),
+                               lowest, forecast)
                 }
                 .accessibilityIdentifier("cash-flow-preview")
             } else {
-                Text("在 90 天以后，到时候才会算进来。").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
+                Text("在一年以后，到时候才会算进来。").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
             }
         }
     }

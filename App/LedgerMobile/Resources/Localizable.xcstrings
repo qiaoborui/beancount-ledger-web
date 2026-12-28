@@ -2134,16 +2134,6 @@
         }
       }
     },
-    "账本里已经记下的" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Already in the ledger"
-          }
-        }
-      }
-    },
     "账本里没有 %@ 兑 %@ 的汇率" : {
       "localizations" : {
         "en" : {
@@ -5055,38 +5045,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sep"
-          }
-        }
-      }
-    },
-    "90 天里没有" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "None in the next 90 days"
-          }
-        }
-      }
-    },
-    "90 天里有 %lld 项" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld item in the next 90 days"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld items in the next 90 days"
-                }
-              }
-            }
           }
         }
       }
@@ -14894,16 +14852,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create or choose a folder in iCloud Drive, such as “Pilot”. Conversations, memory and artifacts are then copied there and survive deleting the app; after reinstalling, choose the same folder here to get them back. Other devices choosing the same folder merge into one record."
-          }
-        }
-      }
-    },
-    "在 90 天以后，到时候才会算进来。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More than 90 days away. It will count once it is closer."
           }
         }
       }
@@ -30609,16 +30557,6 @@
         }
       }
     },
-    "看全部" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show all"
-          }
-        }
-      }
-    },
     "真实时间轴" : {
       "localizations" : {
         "en" : {
@@ -40846,16 +40784,6 @@
         }
       }
     },
-    "还没有能预计的进出，只算了日常花销。记下周期账单，或者点右上角加一笔。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing is expected yet, so only everyday spending is counted. Add recurring entries, or tap + to add an item."
-          }
-        }
-      }
-    },
     "还没设安全线，可以在“怎么算的”里设" : {
       "localizations" : {
         "en" : {
@@ -41982,16 +41910,6 @@
         }
       }
     },
-    "%@进出" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In and out on %@"
-          }
-        }
-      }
-    },
     "%@回来" : {
       "localizations" : {
         "en" : {
@@ -42134,26 +42052,6 @@
         }
       }
     },
-    "这 %lld 天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next %lld days"
-          }
-        }
-      }
-    },
-    "到 %@剩 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$@ left on %1$@"
-          }
-        }
-      }
-    },
     "进来" : {
       "localizations" : {
         "en" : {
@@ -42184,7 +42082,17 @@
         }
       }
     },
-    "还有 %lld 笔" : {
+    "一年里没有" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None in the next year"
+          }
+        }
+      }
+    },
+    "一年里有 %lld 项" : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -42192,16 +42100,118 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld more"
+                  "value" : "%lld item in the next year"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld more"
+                  "value" : "%lld items in the next year"
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "在一年以后，到时候才会算进来。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More than a year away. It will count once it is closer."
+          }
+        }
+      }
+    },
+    "回到今天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to today"
+          }
+        }
+      }
+    },
+    "看最低点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lowest point"
+          }
+        }
+      }
+    },
+    "月底预计剩 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %@ at month end"
+          }
+        }
+      }
+    },
+    "月底剩 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ at month end"
+          }
+        }
+      }
+    },
+    "%@，粗估剩" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, a rough estimate"
+          }
+        }
+      }
+    },
+    "%@，共 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@, %2$lld in all"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@, %2$lld in all"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "这个月还没有能预计的进出，只算了日常花销。记下周期账单，或者点右上角加一笔。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing expected this month yet, only everyday spending. Add a recurring entry, or tap + to add one."
+          }
+        }
+      }
+    },
+    "这个月只有日常花销。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only everyday spending this month."
           }
         }
       }
