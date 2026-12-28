@@ -221,45 +221,6 @@ struct LedgerCashFlowForecast: Equatable, Sendable {
     func change(on day: Day) -> Int? { self.day(day.offset - 1).map { day.balance - $0.balance } }
 }
 
-/// The balance line in pieces, each of one look: known or forecast, over the
-/// line or under it.
-struct LedgerCashFlowStretch: Equatable, Identifiable, Sendable {
-    struct Point: Equatable, Sendable {
-        let day: Double
-        let balance: Double
-    }
-
-    let id: Int
-    let isForecast: Bool
-    let isShort: Bool
-    var points: [Point]
-
-    static func of(_ forecast: LedgerCashFlowForecast) -> [Self] {
-        let floor = Double(forecast.floor)
-        var stretches: [Self] = []
-        func add(_ from: Point, _ to: Point, isForecast: Bool, isShort: Bool) {
-            if let last = stretches.last, last.isForecast == isForecast, last.isShort == isShort {
-                stretches[stretches.count - 1].points.append(to)
-            } else {
-                stretches.append(Self(id: stretches.count, isForecast: isForecast, isShort: isShort, points: [from, to]))
-            }
-        }
-        let points = (forecast.past + forecast.days).map { Point(day: Double($0.offset), balance: Double($0.balance)) }
-        for (from, to) in zip(points, points.dropFirst()) {
-            let isForecast = to.day > 0
-            if min(from.balance, to.balance) < floor, max(from.balance, to.balance) > floor {
-                let share = (floor - from.balance) / (to.balance - from.balance)
-                let crossing = Point(day: from.day + share, balance: floor)
-                add(from, crossing, isForecast: isForecast, isShort: from.balance < floor)
-                add(crossing, to, isForecast: isForecast, isShort: to.balance < floor)
-            } else {
-                add(from, to, isForecast: isForecast, isShort: min(from.balance, to.balance) < floor)
-            }
-        }
-        return stretches
-    }
-}
-
 /// 要低于安全线时提醒: one notification, three days before the balance goes
 /// under the line. The forecast moves a little with every entry, so what was
 /// told is remembered and the same dip is not told again.

@@ -56,16 +56,38 @@ final class LedgerCashFlowTests: XCTestCase {
         XCTAssertEqual(late.items.first?.date, "2026-12-29")
     }
 
-    func testTheLineIsCutWhereTheBalanceCrossesIt() {
-        let forecast = LedgerCashFlowForecast(report(past: [1_000, 1_000], [item("2026-12-29", -1_000), item("2026-12-31", 1_000)]),
-                                              settings: settings(line: 500), span: 30)
-        let stretches = LedgerCashFlowStretch.of(forecast)
-        XCTAssertEqual(stretches.map(\.isForecast), [false, true, true, true])
-        XCTAssertEqual(stretches.map(\.isShort), [false, false, true, false])
-        XCTAssertEqual(stretches[1].points.last, .init(day: 0.5, balance: 500))
-        XCTAssertEqual(stretches[2].points.first, stretches[1].points.last)
-        XCTAssertEqual(stretches[2].points.last, .init(day: 2.5, balance: 500))
-        XCTAssertEqual(stretches[3].points.last?.day, 30)
+    // MARK: What the page draws
+
+    func testTheCurveKeepsToTheDays() {
+        let curve = LedgerCashFlowCurve(first: -1, values: [100, 100, 40, 400, 390])
+        XCTAssertEqual((-1...3).map { curve.value(at: Double($0)) }, [100, 100, 40, 400, 390])
+        for step in 0..<40 {
+            let day = -1 + Double(step) / 10, index = step / 10
+            let ends = [curve.values[index], curve.values[index + 1]].sorted()
+            XCTAssertTrue((ends[0] - 0.001...ends[1] + 0.001).contains(curve.value(at: day)), "past its days at \(day)")
+        }
+        // Outside the days it stays at the nearest one.
+        XCTAssertEqual(curve.value(at: -9), 100)
+        XCTAssertEqual(curve.value(at: 9), 390)
+        XCTAssertEqual(LedgerCashFlowCurve(first: 0, values: [7]).value(at: 3), 7)
+    }
+
+    func testTheScreenSumsAndGroupsTheSpan() {
+        let flows = [item("2026-12-30", -500), item("2026-12-30", 2_000), item("2027-01-02", 1_900), item("2027-01-20", 300), item("2027-02-20", -9_000)]
+        let screen = LedgerCashFlowScreen(report(flows, daily: 10), settings: settings(line: 600), span: 30)
+        XCTAssertEqual(screen.summary, LedgerCashFlowSummary(income: 4_200, fixed: 500, spending: 300))
+        XCTAssertEqual(screen.groups.map(\.id), [2, 5, 23])
+        XCTAssertEqual(screen.groups.map(\.items.count), [2, 1, 1])
+        XCTAssertEqual(screen.groups.map(\.startsMonth), [true, true, false])
+        XCTAssertEqual(screen.tags.map(\.offset), [2], "a name needs room, and a small sum has none")
+        XCTAssertEqual(screen.highest, screen.groups.map(\.day.balance).max())
+        // Every span has the same curve, and its own view of it.
+        let longest = LedgerCashFlowScreen(report(flows, daily: 10), settings: settings(line: 600), span: 90)
+        XCTAssertEqual(screen.curve, longest.curve)
+        XCTAssertEqual(screen.curve.last, 90)
+        XCTAssertEqual([screen.viewport.first, screen.viewport.last, longest.viewport.last], [-1, 30, 90])
+        XCTAssertLessThan(screen.viewport.low, 600)
+        XCTAssertLessThan(longest.viewport.low, screen.viewport.low)
     }
 
     func testReportDecodesWhatTheEngineSends() throws {

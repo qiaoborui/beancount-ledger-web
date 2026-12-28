@@ -39,7 +39,10 @@ struct LedgerCashFlowBasisView: View {
         }
         .task { await reminders.refreshPermission() }
         // The balance goes under another line now.
-        .onDisappear { if reminders.settings.cashFlow.isEnabled { reminders.reschedule() } }
+        .onDisappear {
+            if let report = model.report { keepLine(report) }
+            if reminders.settings.cashFlow.isEnabled { reminders.reschedule() }
+        }
     }
 
     private func heading(_ title: String, trailing: String? = nil) -> some View {
@@ -95,13 +98,19 @@ struct LedgerCashFlowBasisView: View {
         }
         .padding(.top, LedgerSpace.small)
         .onAppear { if line.isEmpty, let set { line = LedgerBudgetInput.field(minorUnits: set) } }
-        .onChange(of: line) { _, text in
-            guard let amount = LedgerBudgetInput.minorUnits(text) else { return }
-            var settings = session.cashFlowSettings
-            settings.line = amount > 0 ? amount : nil
-            settings.lineCurrency = report.currency
-            session.cashFlowSettings = settings
+        // Not on every key: each change redraws whatever shows the session.
+        .task(id: line) {
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            keepLine(report)
         }
+    }
+
+    private func keepLine(_ report: LedgerCashFlowReport) {
+        var settings = session.cashFlowSettings
+        guard let amount = LedgerBudgetInput.minorUnits(line), amount != settings.line(in: report.currency) ?? 0 else { return }
+        settings.line = amount > 0 ? amount : nil
+        settings.lineCurrency = report.currency
+        session.cashFlowSettings = settings
     }
 
     // MARK: Accounts

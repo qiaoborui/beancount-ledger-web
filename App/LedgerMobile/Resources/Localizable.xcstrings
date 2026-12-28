@@ -8548,16 +8548,6 @@
         }
       }
     },
-    "估算" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimate"
-          }
-        }
-      }
-    },
     "位置" : {
       "localizations" : {
         "en" : {
@@ -19218,16 +19208,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No spending that day"
-          }
-        }
-      }
-    },
-    "当天进出合计" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Net for the day"
           }
         }
       }
@@ -36810,16 +36790,6 @@
         }
       }
     },
-    "近 %lld 天的平均" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Average of the last %lld days"
-          }
-        }
-      }
-    },
     "近 %lld 天的平均，去掉了大额的" : {
       "localizations" : {
         "en" : {
@@ -41832,16 +41802,6 @@
         }
       }
     },
-    "按预算和近 %lld 天的平均" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From budgets and the last %lld days"
-          }
-        }
-      }
-    },
     "按现在的估算，%@会低于你设的安全线。" : {
       "localizations" : {
         "en" : {
@@ -42167,6 +42127,78 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld entries in cash-flow.bean cannot be read and are not counted."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "这 %lld 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next %lld days"
+          }
+        }
+      }
+    },
+    "到 %@剩 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ left on %1$@"
+          }
+        }
+      }
+    },
+    "进来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In"
+          }
+        }
+      }
+    },
+    "固定要付" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bills"
+          }
+        }
+      }
+    },
+    "在走势上看这一天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See this day on the chart"
+          }
+        }
+      }
+    },
+    "还有 %lld 笔" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more"
                 }
               }
             }
