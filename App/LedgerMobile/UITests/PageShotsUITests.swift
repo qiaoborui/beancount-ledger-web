@@ -82,8 +82,8 @@ final class PageShotsUITests: XCTestCase {
 
         row.press(forDuration: 1)
         shoot("transactions-context-menu")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
-        Thread.sleep(forTimeInterval: 1.5)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.75)).tap()
+        Thread.sleep(forTimeInterval: 0.8)
 
         app.buttons["transaction-actions"].firstMatch.tap()
         app.buttons["transaction-tag-selection"].firstMatch.tap()
