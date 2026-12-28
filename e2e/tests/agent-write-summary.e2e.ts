@@ -139,11 +139,9 @@ test('an automatic write shows how many transactions it added and each category'
     expect(relay.seen.tools).toEqual(['write_file', 'edit_file', 'bean_check']);
     await expect(screen.getByText('已写入账本').first()).toBeVisible();
     await expect(screen.getByTestId('ledger-agent-write-headline')).toHaveText('新增 3 笔');
-    // One line per kind, naming the categories with their counts.
-    await expect(screen.getByTestId('ledger-agent-write-breakdown-added')).toBeVisible();
-    await expect(screen.getByTestId('ledger-agent-write-breakdown-added')).toHaveText(/\d/);
-    // Three rows fit without folding: each has its payee and its category.
+    // Three rows fit without folding, so nothing repeats them: each has its payee and its category.
     await expect(screen.getByTestId('ledger-agent-write-row')).toHaveCount(3);
+    await expect(screen.getByTestId('ledger-agent-write-group')).toHaveCount(0);
     await expect(screen.getByText('麦当劳').first()).toBeVisible();
     await expect(screen.getByText('星巴克').first()).toBeVisible();
     await expect(screen.getByText('滴滴').first()).toBeVisible();

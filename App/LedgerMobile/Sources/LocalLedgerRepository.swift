@@ -1847,9 +1847,14 @@ actor LocalLedgerRepository: LedgerRepository {
         preparedOperations = preparedOperations.filter { Date().timeIntervalSince($0.value.preview.createdAt) < 900 }
         if preparedOperations.count >= 4 { preparedOperations.removeAll() }
         preparedOperations[preview.id] = .init(preview: preview, importID: nil, result: nil)
+        let texts = files.files.filter { LedgerAgentChangeSummary.readsAsLedgerText($0.path) }.map { file in
+            LedgerAgentChangeSummary.FileText(path: file.path, before: file.before.flatMap { String(data: $0, encoding: .utf8) },
+                                              after: file.after.flatMap { String(data: $0, encoding: .utf8) })
+        }
+        let summary = await Task.detached(priority: .userInitiated) { LedgerAgentChangeSummary.summarize(texts) }.value
         return LedgerAgentReview(id: preview.id, files: files.files.map {
             LedgerAgentFileDiff(path: $0.path, before: $0.before, after: $0.after)
-        })
+        }, summary: summary)
     }
 
     /// Commits a reviewed draft through the validated, atomic write path, and

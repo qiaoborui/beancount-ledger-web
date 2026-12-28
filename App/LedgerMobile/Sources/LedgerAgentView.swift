@@ -542,7 +542,7 @@ struct LedgerAgentRowBuilder {
         }
         if let pending = conversation.pending {
             let busy = conversation.isRunning
-            let content = LedgerAgentChangeContent(pending: pending, isBusy: busy)
+            let content = LedgerAgentChangeContent(pending: pending, isBusy: busy, labels: accountLabels)
             rows.append(LedgerAgentListRow(id: "change", token: content, make: { LedgerAgentChangeCard() },
                                            update: { [weak conversation] card, context in
                                                card.show(content, onWrite: { conversation?.write() },

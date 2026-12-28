@@ -69,6 +69,32 @@ final class LedgerAgentChangeSummaryTests: XCTestCase {
         XCTAssertTrue(summary.rows(labels: Self.labels)[0].category.isUncategorized)
     }
 
+    /// The list to check categories by: what has none first, then by size,
+    /// each payee named once.
+    func testGroupsPutUncategorizedFirstAndNameEachPayeeOnce() {
+        let items = [
+            Self.item(0, Self.snapshot("2026-12-01", "滴滴", "", category: "Expenses:Transport", cents: 1850)),
+            Self.item(1, Self.snapshot("2026-12-01", "星巴克", "", category: "Expenses:Food", cents: 2800)),
+            Self.item(2, Self.snapshot("2026-12-02", "麦当劳", "", category: "Expenses:Food", cents: 3500)),
+            Self.item(3, Self.snapshot("2026-12-02", "星巴克", "", category: "Expenses:Food", cents: 2800)),
+            Self.item(4, Self.snapshot("2026-12-03", "神秘商户", "", category: "Expenses:Unknown", cents: 1000)),
+        ]
+        let groups = LedgerAgentChangeSummary(added: 5, modified: 0, removed: 0, items: items, other: [], skippedFiles: 0)
+            .groups(labels: Self.labels)
+        XCTAssertEqual(groups.map(\.category.text), ["未分类", "餐饮", "交通"])
+        XCTAssertEqual(groups.map(\.rows.count), [1, 3, 1])
+        XCTAssertEqual(groups[1].payees(), "星巴克 ×2、麦当劳")
+        XCTAssertEqual(groups[1].payees(limit: 1), "星巴克 ×2 等")
+    }
+
+    func testGroupsKeepEditsApartFromAdditions() {
+        let food = Self.snapshot("2026-12-01", "麦当劳", "", category: "Expenses:Food", cents: 3500)
+        let summary = LedgerAgentChangeSummary(added: 1, modified: 1, removed: 0, items: [
+            Self.item(0, food, change: .modified, previous: food), Self.item(1, food),
+        ], other: [], skippedFiles: 0)
+        XCTAssertEqual(summary.groups(labels: Self.labels).map(\.change), [.modified, .added])
+    }
+
     func testPlaceholderAccountsAreUncategorized() {
         for account in [nil, "", "Expenses:Unknown", "Expenses:Uncategorized", "expenses:UNKNOWN:Misc"] as [String?] {
             let label = LedgerCategoryLabel(account: account, labels: [:])

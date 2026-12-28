@@ -1421,6 +1421,9 @@ struct LedgerAgentDraft: Equatable, Sendable {
 struct LedgerAgentReview: Equatable, Sendable {
     let id: UUID
     let files: [LedgerAgentFileDiff]
+    /// What the change does to the transactions, for checking it before it is
+    /// written; nil when the files could not be read as a ledger.
+    var summary: LedgerAgentChangeSummary? = nil
     var added: Int { files.reduce(0) { $0 + $1.added } }
     var removed: Int { files.reduce(0) { $0 + $1.removed } }
 }
@@ -3787,7 +3790,7 @@ enum LedgerAgentChecker {
 #if DEBUG && targetEnvironment(simulator)
 extension LedgerAgentConversation {
     /// For UI tests of the change card (`LEDGER_TEST_AGENT_PENDING`): an
-    /// invented change waiting to be written (`ready`, one file with `ready1`),
+    /// invented change waiting to be written (`ready`, one file with `ready1`, six new transactions with `many`),
     /// one that failed validation (`invalid`), or one that conflicts
     /// (`conflict`).
     func showTestPending(_ kind: String) {
@@ -3798,11 +3801,18 @@ extension LedgerAgentConversation {
         let bills = LedgerAgentFileDiff(path: "2026/11.bean", before: Data(before.utf8), after: Data(after.utf8))
         let accounts = LedgerAgentFileDiff(path: "accounts.bean", before: nil,
                                            after: Data("2026-01-01 open Expenses:Transport:Metro CNY\n".utf8))
+        let summary = LedgerAgentChangeSummary.summarize([.init(path: "2026/11.bean", before: before, after: after)])
         switch kind {
-        case "ready1": pending = .init(review: .init(id: UUID(), files: [bills]), status: .ready)
+        case "ready1": pending = .init(review: .init(id: UUID(), files: [bills], summary: summary), status: .ready)
+        case "many":
+            let many = [("麦当劳", "Expenses:Food"), ("星巴克", "Expenses:Food"), ("星巴克", "Expenses:Food"), ("滴滴", "Expenses:Transport"),
+                        ("盒马", "Expenses:Shopping"), ("某某科技", "Expenses:Unknown")].enumerated()
+                .map { "2026-11-1\($0.offset) * \"\($0.element.0)\" \"\"\n  \($0.element.1)  \(20 + $0.offset).00 CNY\n  Assets:Cash\n" }.joined()
+            pending = .init(review: .init(id: UUID(), files: [.init(path: "2026/11.bean", before: Data(before.utf8), after: Data((before + many).utf8))],
+                                          summary: LedgerAgentChangeSummary.summarize([.init(path: "2026/11.bean", before: before, after: before + many)])), status: .ready)
         case "invalid": pending = .init(review: nil, status: .invalid("2026/11.bean 第 14 行：账户 Expenses:Transport:Metro 没有开户。"))
         case "conflict": pending = .init(review: nil, status: .conflict(["2026/11.bean"]))
-        default: pending = .init(review: .init(id: UUID(), files: [bills, accounts]), status: .ready,
+        default: pending = .init(review: .init(id: UUID(), files: [bills, accounts], summary: summary), status: .ready,
                                  holdReason: "这次改动新开了账户，需要你确认。")
         }
     }
