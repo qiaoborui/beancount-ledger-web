@@ -883,3 +883,58 @@ fn entry_in_subdirectory_may_include_files_elsewhere_in_the_workspace() {
     let escaped = json(&validate_json(workspace.root_str(), "books/escape.bean"));
     assert!(!errors(&escaped).is_empty());
 }
+
+/// The stream of `text`, or its errors when it does not load.
+fn export(text: &str, include: &str) -> String {
+    let workspace = Workspace::with(&[("main.bean", text), ("tx.bean", include)]);
+    let output = workspace.output("out.records");
+    let payload = json(&export_canonical_json(
+        workspace.root_str(),
+        "main.bean",
+        &output,
+    ));
+    fs::read_to_string(&output).unwrap_or_else(|_| format!("{:?}", errors(&payload)))
+}
+
+#[test]
+fn plugins_run_on_part_of_the_ledger_give_what_the_loader_gives() {
+    let auto = "plugin \"beancount.plugins.auto_accounts\"\n";
+    let prices = "plugin \"beancount.plugins.implicit_prices\"\n";
+    // Any third plugin makes the runtime load the ordinary way; this one adds
+    // and refuses nothing here. It comes last so that no line moves.
+    let ordinary = "plugin \"beancount.plugins.noduplicates\"\n";
+    let ledgers = [
+        // Used later in the file but earlier in time, and by a note alone.
+        "2026-03-01 * \"Late\"\n  Expenses:Food  5 CNY\n  Assets:Cash\n2026-02-01 * \"Early\"\n  Assets:Cash  -7 CNY\n  Expenses:Drink  7 CNY\n2026-01-15 note Assets:Noted \"only here\"\n2026-01-01 open Assets:Opened CNY\n",
+        // Booking drops the posting it fills in with zero, and its account.
+        "2026-01-02 * \"Zero\"\n  Expenses:Food  5 CNY\n  Assets:Cash  -5 CNY\n  Assets:Unused\n",
+        "2026-01-01 open Assets:Cash\n2026-01-01 open Equity:Opening\n2026-01-01 pad Assets:Cash Equity:Opening\n2026-01-05 balance Assets:Cash 10 CNY\n2026-01-06 pad Assets:Other Equity:Opening\n2026-01-08 balance Assets:Other 3 CNY\n",
+        // Costs, totals, sales, and one price given twice in a day.
+        "2026-01-02 * \"Buy\"\n  Assets:Broker  10 HOOL {100.00 USD}\n  Assets:Cash\n2026-01-02 * \"Again\"\n  Assets:Broker  3 HOOL {100 USD}\n  Assets:Cash\n2026-01-03 * \"Total\"\n  Assets:Broker  3 HOOL {{400 USD}}\n  Assets:Cash\n2026-01-04 * \"Sell\"\n  Assets:Broker  -4 HOOL {100 USD} @ 120.50 USD\n  Assets:Cash\n  Income:Gains\n2026-01-05 * \"Sell\"\n  Assets:Broker  -1 HOOL {100 USD}\n  Assets:Cash  100 USD\n2026-01-06 * \"Exchange\"\n  Assets:Cash  -7 USD @@ 50 CNY\n  Assets:Yuan  50 CNY\n2026-01-06 price HOOL 119 USD\n",
+        "2026-01-01 open Assets:Pool HOOL \"AVERAGE\"\n2026-01-02 * \"Buy\"\n  Assets:Pool  10 HOOL {100 USD}\n  Assets:Cash\n",
+        // Errors come from the ordinary load.
+        "2026-01-02 * \"Unbalanced\"\n  Expenses:Food  5 CNY\n  Assets:Cash  -4 CNY\n2026-01-03 balance Assets:Cash 9 CNY\n",
+        "",
+    ];
+    let include = "2026-01-04 * \"Included\"\n  Expenses:Food  1 USD @ 7.10 CNY\n  Assets:Cash\n2025-12-31 * \"Included\"\n  Assets:Elsewhere  1 CNY\n  Assets:Cash\n";
+    for plugins in [
+        format!("{auto}{prices}"),
+        format!("{prices}{auto}"),
+        auto.to_string(),
+        prices.to_string(),
+        String::new(),
+    ] {
+        for ledger in ledgers {
+            for tail in ["", "include \"tx.bean\"\n"] {
+                let text = format!("{plugins}{ledger}{tail}");
+                let fast = export(&text, include);
+                assert_eq!(
+                    fast,
+                    export(&format!("{text}{ordinary}"), include),
+                    "{text}"
+                );
+                assert!(!fast.is_empty());
+            }
+        }
+    }
+}
