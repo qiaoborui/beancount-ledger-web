@@ -1,0 +1,1 @@
+await start(); await tapTab(screen,T.tx); await wait(1500); await shot('b-list','out'); await screen.getByTestId('transaction-create-local').tap(); await wait(1800); await shot('b-new','out'); return 'ok';

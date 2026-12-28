@@ -1,0 +1,3 @@
+const type=async k=>{for(const c of k)await screen.getByTestId('manual-entry-key-'+c).tap()};
+await type('38.5'); await screen.getByTestId('manual-entry-note').tap(); await wait(900); await screen.getByTestId('manual-entry-payee').fill('楼下面馆'); await screen.getByTestId('manual-entry-narration').fill('午饭'); await screen.getByTestId('manual-entry-note-done').tap(); await wait(1200); await shot('b-typed','out');
+await screen.getByTestId('transaction-edit-save').tap(); await wait(2500); await shot('b-conf','out'); await screen.getByTestId('bookkeeping-confirm-back').tap(); await wait(1200); return 'ok';

@@ -1,0 +1,2 @@
+const Q="SELECT month, sum(value) AS total\nFROM postings\nWHERE account LIKE 'Expenses:Food:%'\n  AND date >= '2026-07-01'\nGROUP BY month\nORDER BY month";
+await tapTab(screen,T.more); await wait(1000); await screen.getByText('查询').first().tap(); await wait(1800); const ed=screen.getByRole('textbox').first(); await ed.fill(Q); await wait(700); await shot('b-bql-q','out'); await screen.getByText('全部运行').first().tap(); await wait(2500); await shot('b-bql-r','out'); return 'ok';

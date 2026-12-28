@@ -1,0 +1,2 @@
+await open(LANG); await wait(3000); await tapTab(screen,T.more); await wait(1200); await screen.getByRole('button',/^设置/).first().tap(); await wait(1800); await shot('cx5','try');
+const f=screen.getByTestId('settings-local-files'); for(let i=0;i<4&&!(await f.isVisible());i++){await screen.swipe({direction:'up'}).catch(()=>{});await wait(700)} await shot('cx6','try'); await f.tap(); await wait(1800); await shot('b-files','out'); return 'ok';

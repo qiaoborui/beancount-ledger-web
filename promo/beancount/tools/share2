@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+# share2 <file> <SharedAgentInbox|SharedImportInbox>: what the share extension writes
+import sys,os,uuid,json,time,subprocess,shutil
+U=open('tools/udid').read().strip()
+g=subprocess.check_output(['xcrun','simctl','get_app_container',U,'com.qiaoborui.ledger','groups'],text=True).split('\t')[1].strip()+'/'+sys.argv[2]
+os.makedirs(g,exist_ok=True); i=str(uuid.uuid4()).upper(); t=g+'/.tmp'+i; os.mkdir(t); shutil.copy(sys.argv[1],t+'/payload')
+json.dump(dict(createdAt=time.time()-978307200,id=i,name=os.path.basename(sys.argv[1]),byteCount=os.path.getsize(sys.argv[1])),open(t+'/item.json','w'),ensure_ascii=False); os.rename(t,g+'/'+i)

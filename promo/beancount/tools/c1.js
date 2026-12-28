@@ -1,0 +1,1 @@
+await open(LANG); await wait(2500); await shot('b-welcome','out'); await screen.getByTestId('local-ledger-open-sample').tap(); await wait(4500); await shot('cx0','try'); await tapTab(screen,T.tx); await wait(2000); await screen.getByText('餐厅').first().tap(); await wait(2000); await shot('b-tx','out'); return 'ok';
