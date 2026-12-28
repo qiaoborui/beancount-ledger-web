@@ -26,7 +26,9 @@ final class LocalLedgerBackgroundSyncService {
     #endif
 
     private var operation: (@MainActor @Sendable () async -> Bool)?
-    private var schedulingEnabled = false
+    /// nil until this process has looked at the ledger: requests an earlier
+    /// process left with the system still stand.
+    private(set) var schedulingEnabled: Bool?
     private var schedulingGeneration = UUID()
     #if os(iOS)
     private var monitor: NWPathMonitor?
@@ -136,13 +138,13 @@ final class LocalLedgerBackgroundSyncService {
 
     func schedule() {
         #if os(iOS) && !targetEnvironment(macCatalyst)
-        guard schedulingEnabled, registered else { return }
+        guard schedulingEnabled == true, registered else { return }
         let generation = schedulingGeneration
         BGTaskScheduler.shared.getPendingTaskRequests { requests in
             let refreshPending = requests.contains { $0.identifier == Self.appRefreshTaskIdentifier }
             let processingPending = requests.contains { $0.identifier == Self.processingTaskIdentifier }
             Task { @MainActor in
-                guard self.schedulingEnabled, self.schedulingGeneration == generation else { return }
+                guard self.schedulingEnabled == true, self.schedulingGeneration == generation else { return }
 
                 // 1. Opportunistic daytime BGAppRefreshTask (typical iOS Background App Refresh)
                 if !refreshPending {
@@ -182,17 +184,32 @@ final class LocalLedgerBackgroundSyncService {
     private func execute(_ task: BGTask, kind: BackgroundTaskKind) {
         // On a cold background launch, authorization is checked from persisted
         // configuration by operation, independently of the foreground UI phase.
+        // Ask for the next run before this one works: nothing after a run that
+        // crashes or is ended by the system would. Only an allowed ledger gets
+        // a run, and the operation turns scheduling off if that has changed.
+        if schedulingEnabled == nil { schedulingEnabled = true }
+        schedule()
         guard let operation else { task.setTaskCompleted(success: false); return }
         let work = Task { @MainActor in await operation() }
+        var finished = false
+        func finish(success: Bool) {
+            guard !finished else { return }
+            finished = true
+            task.expirationHandler = nil
+            recordExecution(kind: kind, success: success)
+            task.setTaskCompleted(success: success)
+        }
+        // Validation and Git may not stop at once, and the system ends an app
+        // that has not answered soon after this, so answer without waiting.
+        let expire: @MainActor @Sendable () -> Void = { finish(success: false) }
         // The system may call this off the main queue.
-        task.expirationHandler = { @Sendable in work.cancel() }
+        task.expirationHandler = { @Sendable in
+            work.cancel()
+            Task { @MainActor in expire() }
+        }
         Task { @MainActor in
             let success = await work.value
-            task.expirationHandler = nil
-            let finalSuccess = success && !work.isCancelled
-            task.setTaskCompleted(success: finalSuccess)
-            self.recordExecution(kind: kind, success: finalSuccess)
-            schedule()
+            finish(success: success && !work.isCancelled)
         }
     }
     #endif

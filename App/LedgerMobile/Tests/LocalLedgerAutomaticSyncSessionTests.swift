@@ -330,6 +330,26 @@ final class LocalLedgerAutomaticSyncSessionTests: XCTestCase {
         XCTAssertEqual(fixture.store.publishedRevision(), revision?.id)
     }
 
+    /// A shortcut or a system task starts the app without a scene. The network
+    /// report that follows must not cancel the background runs already asked for.
+    func testColdLaunchKeepsBackgroundSchedulingUntilLedgersAreRead() async throws {
+        let fixture = try await fixture()
+        let service = LocalLedgerBackgroundSyncService.shared
+        defer { service.setEnabled(false) }
+        service.setEnabled(true)
+        let session = fixture.session()
+        session.updateLocalSyncNetworkAvailability(true)
+        await session.updateActivity(isActive: false, isBackground: true)
+        XCTAssertEqual(service.schedulingEnabled, true, "an unread catalog says nothing about the ledger")
+        await session.refreshLocalLedgers()
+        XCTAssertEqual(service.schedulingEnabled, true)
+
+        let config = try XCTUnwrap(fixture.descriptor.git)
+        fixture.defaults.set(true, forKey: Self.disabledPrefix + config.id.uuidString)
+        session.updateLocalSyncNetworkAvailability(true)
+        XCTAssertEqual(service.schedulingEnabled, false, "a ledger that may not sync still stops them")
+    }
+
     /// A ledger nobody wrote to keeps its revision overnight, but the widget's
     /// today, week and month have moved on.
     func testBackgroundSyncOnANewDayRebuildsWidgetAtSameRevision() async throws {

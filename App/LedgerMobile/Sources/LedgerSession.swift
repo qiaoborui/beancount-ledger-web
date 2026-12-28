@@ -1839,6 +1839,10 @@ final class LedgerSession: ObservableObject {
         // Folder sync writes to the local iCloud Drive copy, which uploads on its own once online.
         let reachable = localNetworkAvailable || descriptor?.folder != nil
         localSyncCoordinator?.setEligible(authorized && applicationActive && phase == .ready && reachable)
+        // A process started in the background (a shortcut, a system task) gets
+        // here before it has read the catalog. Not knowing the ledger yet must
+        // not cancel the runs already asked for: only a visit would ask again.
+        if descriptor == nil, case .local = location { return }
         LocalLedgerBackgroundSyncService.shared.setEnabled(authorized)
     }
 
