@@ -1,7 +1,7 @@
 import CoreGraphics
 
-/// The app's one type scale: five sizes, and one for an
-/// amount being typed.
+/// The app's one type scale: five sizes, one for an amount being typed, and
+/// three for Pilot's drawer.
 /// Weights are regular, medium and semibold. Page text takes its size from
 /// here, never from a number of its own (SwiftLint's `type_scale` rule).
 ///
@@ -12,6 +12,9 @@ import CoreGraphics
 ///   for a row's title, an amount or a button, regular for everything read.
 /// - `note` (regular, quiet): subtitles, dates, group labels, explanations.
 /// - `tiny` (regular): chart axes and badges only.
+/// - `drawerTitle`, `drawerRow`, `drawerNote`: the iPhone's Pilot drawer, a list
+///   of names to pick from with no figures beside them, set at the system's
+///   own list sizes rather than the ledger's denser ones.
 enum LedgerType {
     static let entry: CGFloat = 46
     static let hero: CGFloat = 28
@@ -19,6 +22,10 @@ enum LedgerType {
     static let body: CGFloat = 14
     static let note: CGFloat = 11
     static let tiny: CGFloat = 10
+
+    static let drawerTitle: CGFloat = 22
+    static let drawerRow: CGFloat = 17
+    static let drawerNote: CGFloat = 13
 }
 
 /// The app's spacing steps.

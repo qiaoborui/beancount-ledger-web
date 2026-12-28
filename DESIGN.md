@@ -213,6 +213,9 @@ System face (SF Pro, PingFang SC), in three weights: regular, medium, semibold.
 | `body` | 14 | Semibold: section, card and pushed-page titles. Medium: a two-line row's title, amounts, buttons. Regular: everything read |
 | `note` | 11 regular | Subtitles, dates, group labels, explanations; monospaced for paths and source |
 | `tiny` | 10 | Chart axes and badges only |
+| `drawerTitle` | 22 semibold | The name at the top of the iPhone's Pilot drawer |
+| `drawerRow` | 17 regular | The drawer's places, conversations and search field |
+| `drawerNote` | 13 regular | The drawer's group labels and notes |
 
 Figures use tabular digits, never a monospaced face. Symbols keep their own sizes.
 
