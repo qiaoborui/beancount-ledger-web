@@ -67,6 +67,7 @@ struct LedgerMobileApp: App {
         }
         LedgerLocalReminders.shared.attach(session)
         LedgerRecurringReminderProvider.install()
+        LedgerCashFlowReminderProvider.install()
         #endif
     }
 

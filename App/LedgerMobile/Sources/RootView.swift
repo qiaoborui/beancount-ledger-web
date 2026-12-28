@@ -566,6 +566,22 @@ private struct MainTabView: View {
         )
     }
 
+    private var cashFlowBinding: Binding<LedgerCashFlowRequest?> {
+        Binding(
+            get: {
+                session.agentSheetOnScreen || session.recurringPresented || session.budgetRequest != nil || session.quickEntry != nil
+                    ? nil : session.cashFlowRequest
+            },
+            set: {
+                if $0 == nil {
+                    session.cashFlowRequest = nil
+                    // A route waiting for this sheet can present now.
+                    Task { await session.applyPendingExternalRoute() }
+                }
+            }
+        )
+    }
+
     private var recurringBinding: Binding<Bool> {
         Binding(
             get: { session.recurringPresented && !session.agentSheetOnScreen && session.quickEntry == nil },
@@ -643,6 +659,14 @@ private struct MainTabView: View {
         .sheet(item: budgetBinding) { _ in
             NavigationStack {
                 LedgerBudgetView()
+            }
+            .environment(\.ledgerBarlessPush, true)
+            .ledgerPrivacyProtectedSheet()
+        }
+        // 现金流 from its notification.
+        .sheet(item: cashFlowBinding) { _ in
+            NavigationStack {
+                LedgerCashFlowView()
             }
             .environment(\.ledgerBarlessPush, true)
             .ledgerPrivacyProtectedSheet()

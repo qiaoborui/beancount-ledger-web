@@ -331,6 +331,11 @@ actor LocalLedgerRepository: LedgerRepository {
         try await readSnapshot("/api/ledger/budget", query: query).1
     }
 
+    /// `/api/ledger/cash-flow`, a read like `budgetResponse`.
+    func cashFlowResponse(_ query: [String: String]) async throws -> LocalLedgerResponse {
+        try await readSnapshot("/api/ledger/cash-flow", query: query).1
+    }
+
     /// The newest transactions of a range, of one account when it is given,
     /// for a preview.
     func previewTransactions(account: String?, start: String, end: String, limit: Int) async throws -> [LedgerTransaction] {
@@ -1099,30 +1104,45 @@ actor LocalLedgerRepository: LedgerRepository {
         }
     }
 
-    /// Where the rules are, or go when there are none yet: the ledger root, or
-    /// the app's subtree in a ledger the user laid out themselves. A file
-    /// already at the other place wins, so a changed layout never hides it.
     private static func recurringFile(in root: URL, entrypoint: String) throws -> (path: String, file: LedgerRecurringFile) {
+        let (path, text) = try appFile(LedgerRecurringFile.path, in: root, entrypoint: entrypoint)
+        return (path, LedgerRecurringFile(text: text))
+    }
+
+    private static func changeRecurring(in root: URL, entrypoint: String,
+                                        _ change: (inout LedgerRecurringFile) throws -> Void) throws {
+        try changeAppFile(LedgerRecurringFile.path, in: root, entrypoint: entrypoint) { text in
+            var file = LedgerRecurringFile(text: text)
+            try change(&file)
+            return file.text
+        }
+    }
+
+    /// Where a file of the app's own is, or goes when there is none yet: the
+    /// ledger root, or the app's subtree in a ledger the user laid out
+    /// themselves. A file already at the other place wins, so a changed layout
+    /// never hides it.
+    private static func appFile(_ name: String, in root: URL, entrypoint: String) throws -> (path: String, text: String) {
         let entryText = (try? String(contentsOf: root.appendingPathComponent(entrypoint), encoding: .utf8)) ?? ""
-        let placed = LedgerAppLayout.place(LedgerRecurringFile.path, entryText: entryText)
-        for path in [placed, LedgerRecurringFile.path, LedgerAppLayout.directory + "/" + LedgerRecurringFile.path] {
+        let placed = LedgerAppLayout.place(name, entryText: entryText)
+        for path in [placed, name, LedgerAppLayout.directory + "/" + name] {
             let url = root.appendingPathComponent(path)
             guard FileManager.default.fileExists(atPath: url.path) else { continue }
             guard let text = String(data: try Data(contentsOf: url), encoding: .utf8) else {
                 throw LocalLedgerError.invalidConfiguration(String(localized: "文件需要使用 UTF-8 编码"))
             }
-            return (path, LedgerRecurringFile(text: text))
+            return (path, text)
         }
-        return (placed, LedgerRecurringFile())
+        return (placed, "")
     }
 
-    private static func changeRecurring(in root: URL, entrypoint: String,
-                                        _ change: (inout LedgerRecurringFile) throws -> Void) throws {
-        var (path, file) = try recurringFile(in: root, entrypoint: entrypoint)
-        try change(&file)
+    /// Rewrites such a file and makes sure the ledger includes it.
+    static func changeAppFile(_ name: String, in root: URL, entrypoint: String, _ change: (String) throws -> String) throws {
+        let (path, text) = try appFile(name, in: root, entrypoint: entrypoint)
+        let changed = try change(text)
         let url = root.appendingPathComponent(path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(file.text.utf8).write(to: url)
+        try Data(changed.utf8).write(to: url)
         if path.hasPrefix(LedgerAppLayout.directory + "/") {
             try LedgerAppLayout.include(path, root: root, entrypoint: entrypoint)
         } else {

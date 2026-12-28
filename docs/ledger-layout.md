@@ -121,6 +121,18 @@ A `budget-adjust` gives the one period its date is in more or less. `with` names
 
 Every budget counts by itself, so a posting can count toward several, and is valued in the budget's own currency. Budgets written by hand in another file count too, and changing one in the app replaces it there. Fava shows only the first kind and skips the other two.
 
+## Cash flow
+
+The app's 现金流 page estimates the coming balance from what the ledger has: credit card bills, `recurring.bean`, monthly payments it recognises, transactions with a later date and everyday spending. Something it cannot know (加一笔预计) is kept in `cash-flow.bean` (under `beanpilot/` in a ledger with its own layout). It books nothing, and other tools skip it:
+
+```beancount
+2027-01-28 custom "cash-flow" "3f2a9c1e" "车险" -2600.00 CNY
+  added: 2026-12-28
+  every: "1 year"
+```
+
+The date is the day it is expected, the string after the type an id, then its name and the amount, negative for money going out. `every: "1 year"` brings it back each year. It is done once a transaction entered for a day after `added` moves the same sum within two weeks of the date. A card is taken to be paid on its `due-day`; without one the app goes by the days it was repaid on.
+
 ## Attachments
 
 The app's 附件 page lists Beancount `document` directives. A file added there is stored under its account, and the directive goes to that month's transaction file:
