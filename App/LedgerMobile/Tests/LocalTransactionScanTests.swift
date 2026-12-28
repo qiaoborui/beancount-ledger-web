@@ -33,8 +33,12 @@ final class LocalTransactionScanTests: XCTestCase {
 
     /// 100,000 entries over 18 years passed the old limit of 4,096 days.
     func testDefaultLimitsHoldDecadesOfDailyEntries() throws {
-        let rows = (0..<6_720).map { index in
-            transaction(index, date: String(format: "%04d-%02d-%02d", 2026 - index / 336, 12 - index % 336 / 28, 28 - index % 28))
+        let rows: [LedgerTransaction] = (0..<6_720).map { (index: Int) -> LedgerTransaction in
+            let year: Int = 2026 - index / 336
+            let month: Int = 12 - (index % 336) / 28
+            let day: Int = 28 - index % 28
+            let date: String = String(format: "%04d-%02d-%02d", year, month, day)
+            return transaction(index, date: date)
         }
         var scan = try LocalTransactionScan(expectedRevision: revision), result: LocalTransactionScan.Result?
         for start in stride(from: 0, to: rows.count, by: 480) {
