@@ -58,6 +58,8 @@ enum LocalLedgerWidgetPublisher {
         }
         var snapshot = LedgerWidgetSnapshotBuilder.make(report: report, ledger: ledger,
             importDocuments: imports, importsUpdatedAt: now, fallbackDate: now)
+        // Never behind a time `confirmCurrent` already showed.
+        snapshot.updatedAt = max(snapshot.updatedAt, now)
         snapshot.insights = LedgerWidgetExpenseInsights(
             updatedAt: ISO8601DateFormatter().string(from: now),
             week: LedgerWidgetSnapshotBuilder.make(report: week, ledger: ledger, fallbackDate: now).expense,

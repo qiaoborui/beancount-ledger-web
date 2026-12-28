@@ -330,6 +330,83 @@ final class LocalLedgerAutomaticSyncSessionTests: XCTestCase {
         XCTAssertEqual(fixture.store.publishedRevision(), revision?.id)
     }
 
+    /// A shortcut or a system task starts the app without a scene. The network
+    /// report that follows must not cancel the background runs already asked for.
+    func testColdLaunchKeepsBackgroundSchedulingUntilLedgersAreRead() async throws {
+        let fixture = try await fixture()
+        let service = LocalLedgerBackgroundSyncService.shared
+        defer { service.setEnabled(false) }
+        service.setEnabled(true)
+        let session = fixture.session()
+        session.updateLocalSyncNetworkAvailability(true)
+        await session.updateActivity(isActive: false, isBackground: true)
+        XCTAssertEqual(service.schedulingEnabled, true, "an unread catalog says nothing about the ledger")
+        await session.refreshLocalLedgers()
+        XCTAssertEqual(service.schedulingEnabled, true)
+
+        let config = try XCTUnwrap(fixture.descriptor.git)
+        fixture.defaults.set(true, forKey: Self.disabledPrefix + config.id.uuidString)
+        session.updateLocalSyncNetworkAvailability(true)
+        XCTAssertEqual(service.schedulingEnabled, false, "a ledger that may not sync still stops them")
+    }
+
+    /// A ledger nobody wrote to keeps its revision overnight, but the widget's
+    /// today, week and month have moved on.
+    func testBackgroundSyncOnANewDayRebuildsWidgetAtSameRevision() async throws {
+        let fixture = try await fixture()
+        let session = fixture.session()
+        let first = await session.performBackgroundLocalSync()
+        XCTAssertTrue(first, session.localSyncStatus?.message ?? "Initial background publication failed")
+        let revision = fixture.store.publishedRevision()
+
+        fixture.clock.now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-09-22T04:00:00Z"))
+        let second = await session.performBackgroundLocalSync()
+        XCTAssertTrue(second, session.localSyncStatus?.message ?? "Background publication on a new day failed")
+        XCTAssertEqual(fixture.store.publishedRevision(), revision)
+        let snapshot = try XCTUnwrap(fixture.store.load())
+        XCTAssertEqual(snapshot.insights?.week.start, "2026-09-21")
+        XCTAssertEqual(snapshot.insights?.history.end, "2026-09-23")
+        XCTAssertEqual(snapshot.updatedAt, fixture.clock.now)
+    }
+
+    /// The new day comes from the ledger on this device, so a failing exchange
+    /// does not hold it back.
+    func testNewDayReachesWidgetWhenBackgroundSyncFails() async throws {
+        let fixture = try await fixture()
+        let first = await fixture.session().performBackgroundLocalSync()
+        XCTAssertTrue(first)
+        await fixture.git.failAuthentication(true)
+        fixture.clock.now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-09-16T04:00:00Z"))
+        let second = await fixture.session().performBackgroundLocalSync()
+        XCTAssertFalse(second)
+        XCTAssertEqual(fixture.store.load()?.insights?.history.end, "2026-09-17")
+    }
+
+    /// Nothing new on the same day still tells the reader it was checked.
+    func testBackgroundSyncAtSameRevisionMovesOnlyTheShownTime() async throws {
+        let fixture = try await fixture()
+        let session = fixture.session()
+        let first = await session.performBackgroundLocalSync()
+        XCTAssertTrue(first)
+        let before = try XCTUnwrap(fixture.store.load())
+        await fixture.engine.resetRequests()
+        fixture.clock.now = fixture.clock.now.addingTimeInterval(3600)
+        let second = await session.performBackgroundLocalSync()
+        XCTAssertTrue(second)
+        let after = try XCTUnwrap(fixture.store.load())
+        XCTAssertEqual(after.updatedAt, fixture.clock.now)
+        XCTAssertEqual(after.insights?.date, fixture.clock.now)
+        XCTAssertEqual(after.expense, before.expense)
+        let reports = await fixture.engine.requests.filter { $0.path == "/api/ledger/home-report" }.count
+        XCTAssertEqual(reports, 0)
+        // A later rebuild must not lose to the time shown now.
+        await fixture.git.setRemote("; synthetic expense 77\n")
+        fixture.clock.now = fixture.clock.now.addingTimeInterval(60)
+        let third = await session.performBackgroundLocalSync()
+        XCTAssertTrue(third)
+        XCTAssertEqual(fixture.store.load()?.expense.amount, 77)
+    }
+
     /// The skip must never outlive a real ledger change: a fetched revision has
     /// to rebuild the snapshot and republish it.
     func testSyncAtNewRevisionRebuildsWidget() async throws {

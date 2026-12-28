@@ -35,6 +35,23 @@ struct LocalLedgerStorageView: View {
             && token.isEmpty
     }
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    /// Widgets move without a visit only when the system runs the app, so say
+    /// when it last did, or that it is not allowed to.
+    private var backgroundRefreshRow: some View {
+        let service = LocalLedgerBackgroundSyncService.shared
+        let label = String(localized: "后台刷新")
+        guard service.systemAllowsBackgroundRefresh else {
+            return StorageKeyRow(label: label, value: String(localized: "系统设置里已关闭"), color: BalancedPalette.expense)
+        }
+        guard let last = service.lastExecutionSummary else {
+            return StorageKeyRow(label: label, value: String(localized: "系统还没有运行过"))
+        }
+        let time = last.date.formatted(date: .numeric, time: .shortened)
+        return StorageKeyRow(label: label, value: last.success ? time : String(localized: "\(time) 未完成"))
+    }
+    #endif
+
     var body: some View {
         List {
             Section {
@@ -47,6 +64,9 @@ struct LocalLedgerStorageView: View {
                     StorageKeyRow(label: String(localized: "状态"), value: statusTitle, color: statusColor)
                     if let date = status?.lastSyncedAt { StorageKeyRow(label: String(localized: "最近同步"), value: date.formatted()) }
                     if let commit = status?.baseCommit { StorageKeyRow(label: String(localized: "同步版本"), value: String(commit.prefix(12)), mono: true) }
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    if session.hasLocalRemoteSync, session.localAutomaticSyncEnabled { backgroundRefreshRow }
+                    #endif
                 }
                 .balancedBand(lead: true)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 18, trailing: 20))

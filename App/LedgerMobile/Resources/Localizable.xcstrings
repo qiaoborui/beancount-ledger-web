@@ -11891,16 +11891,6 @@
         }
       }
     },
-    "切后台同步" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync on background"
-          }
-        }
-      }
-    },
     "切换到商户" : {
       "localizations" : {
         "en" : {
@@ -14022,6 +14012,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keeping alive in the background was interrupted by a call or another app's audio"
+          }
+        }
+      }
+    },
+    "%@ 未完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, not finished"
+          }
+        }
+      }
+    },
+    "系统设置里已关闭" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off in system Settings"
+          }
+        }
+      }
+    },
+    "系统还没有运行过" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not run by the system yet"
           }
         }
       }
