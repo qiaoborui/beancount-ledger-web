@@ -78,7 +78,10 @@ final class LedgerCashFlowTimelineView: UIView, UIScrollViewDelegate {
     private var screen: LedgerCashFlowScreen?
     /// The day in the middle.
     private var day: Int?
-    /// The balance as high as the view. It follows what is in view.
+    /// The balances at the foot and the top of the bars. They follow what is in
+    /// view; the foot leaves zero only when the balance is large and hardly
+    /// moves, where every bar would look the same.
+    private var foot: CGFloat = 0
     private var scale: CGFloat = 0
     private var link: CADisplayLink?
     private var drawn: CFTimeInterval = 0
@@ -223,8 +226,10 @@ final class LedgerCashFlowTimelineView: UIView, UIScrollViewDelegate {
         let from = max(screen.first, Int((middle - reach).rounded(.down))), to = min(screen.last, Int((middle + reach).rounded(.up)))
         guard from <= to else { return }
         let base = bounds.height - Size.names, line = CGFloat(screen.forecast.floor)
-        follow(highest: (from...to).reduce(max(line * 2, 100)) { max($0, CGFloat(screen.day($1).balance)) })
-        let height = { (balance: CGFloat) in balance / self.scale * (base - Size.top) }
+        let balances = (from...to).map { CGFloat(screen.day($0).balance) }
+        let highest = max(line * 2, 100, balances.max() ?? 0), lowest = balances.min() ?? 0
+        follow(highest: highest, foot: max(0, lowest - max(highest - lowest, highest * 0.02)))
+        let height = { (balance: CGFloat) in (balance - self.foot) / (self.scale - self.foot) * (base - Size.top) }
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -246,7 +251,7 @@ final class LedgerCashFlowTimelineView: UIView, UIScrollViewDelegate {
             bar.backgroundColor = isShort ? expense : offset == day ? ink : offset <= 0 ? known : coming
             bar.opacity = Float(presence(x)) * (isShort && offset != day ? 0.45 : 1)
         }
-        if screen.forecast.line == nil {
+        if screen.forecast.line == nil || line < foot {
             floor.path = nil
         } else {
             let path = CGMutablePath(), y = base - height(line)
@@ -292,22 +297,26 @@ final class LedgerCashFlowTimelineView: UIView, UIScrollViewDelegate {
 
     private func color(_ token: LedgerThemeToken) -> CGColor { UIColor.ledgerThemed(token).resolvedColor(with: traitCollection).cgColor }
 
-    /// Eases the scale to the highest bar in view, over the frames it takes.
-    private func follow(highest: CGFloat) {
+    /// Eases the scale to the balances in view, over the frames it takes.
+    private func follow(highest: CGFloat, foot lowest: CGFloat) {
         let now = CACurrentMediaTime(), passed = min(0.05, max(0, now - drawn))
         drawn = now
         if scale == 0 || UIAccessibility.isReduceMotionEnabled {
             scale = highest
+            foot = lowest
         } else {
-            scale += (highest - scale) * CGFloat(1 - exp(-passed * 10))
+            let share = CGFloat(1 - exp(-passed * 10))
+            scale += (highest - scale) * share
+            foot += (lowest - foot) * share
         }
-        if abs(highest - scale) > highest * 0.002 {
+        if max(abs(highest - scale), abs(lowest - foot)) > (highest - lowest) * 0.002 {
             guard link == nil, window != nil else { return }
             let link = CADisplayLink(target: LedgerCashFlowFrame(self), selector: #selector(LedgerCashFlowFrame.tick))
             link.add(to: .main, forMode: .common)
             self.link = link
         } else {
             scale = highest
+            foot = lowest
             stop()
         }
     }
