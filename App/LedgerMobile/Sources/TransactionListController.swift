@@ -403,7 +403,7 @@ final class TransactionListController: LedgerUIPlainListController {
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
                         point: CGPoint) -> UIContextMenuConfiguration? {
         guard !page.look.selecting, indexPaths.count == 1, let transaction = transaction(at: indexPaths[0]) else { return nil }
-        return UIContextMenuConfiguration(identifier: transaction.id as NSString) { [weak self] _ in
+        return UIContextMenuConfiguration(identifier: transaction.id as NSString, previewProvider: nil) { [weak self] _ in
             guard let self else { return nil }
             return menu.menu(for: transaction, session: session)
         }
