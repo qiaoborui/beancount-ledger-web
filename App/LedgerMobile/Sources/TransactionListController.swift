@@ -235,6 +235,7 @@ final class TransactionListController: LedgerUIPlainListController {
         guard structureChanged || !redrawn.isEmpty else { return }
         snapshot.reconfigureItems(redrawn)
 
+        let typing = head.isTyping
         let moves = !UIAccessibility.isReduceMotionEnabled && view.window != nil && !first
         let deleting = moves && next.animatesDeletion && last.hiddenDeletions != next.hiddenDeletions
         // A write starting or coming back opens its line under the row.
@@ -248,6 +249,11 @@ final class TransactionListController: LedgerUIPlainListController {
             source.apply(snapshot, animatingDifferences: deleting || marking)
         }
         if lookChanged || listChanged { redrawDays() }
+        // The search goes on when its results replace the rows under it.
+        if typing, !head.isTyping {
+            collection.layoutIfNeeded()
+            head.focus()
+        }
     }
 
     private func makeSnapshot() -> NSDiffableDataSourceSnapshot<Section, Item> {
@@ -562,6 +568,10 @@ private final class TransactionListHead: UIView, UITextFieldDelegate {
 
     required init?(coder: NSCoder) { nil }
 
+    var isTyping: Bool { field.isFirstResponder }
+
+    func focus() { field.becomeFirstResponder() }
+
     func show(search: String, kinds: [LedgerUIFilterBar.Item], force: Bool) {
         if force {
             field.font = LedgerUI.font(LedgerType.body)
@@ -683,6 +693,8 @@ private final class TransactionListRowCell: UICollectionViewListCell {
     private let figures: UIStackView
     private let columns: UIStackView
     private let half: NSLayoutConstraint
+    /// As wide as its words: the rest of the line is the title's.
+    private let figuresWidth: NSLayoutConstraint
     private let badge = UIStackView()
     private let badgeImage = UIImageView()
     private let badgeText = UILabel()
@@ -696,6 +708,7 @@ private final class TransactionListRowCell: UICollectionViewListCell {
         columns = LedgerUI.stack([texts, figures], axis: .horizontal, spacing: 12, alignment: .top)
         // Two equal shares at most: a long amount shrinks before it takes more.
         half = figures.widthAnchor.constraint(lessThanOrEqualTo: columns.widthAnchor, multiplier: 0.5, constant: -6)
+        figuresWidth = figures.widthAnchor.constraint(equalToConstant: 0)
         super.init(frame: frame)
         title.numberOfLines = 2
         detail.numberOfLines = 2
@@ -708,10 +721,8 @@ private final class TransactionListRowCell: UICollectionViewListCell {
             label.setContentHuggingPriority(.required, for: .horizontal)
             label.setContentCompressionResistancePriority(.defaultHigh + 10, for: .horizontal)
         }
-        // As narrow as its words: the rest of the line is the title's.
-        let narrow = figures.widthAnchor.constraint(equalToConstant: 0)
-        narrow.priority = .init(500)
-        narrow.isActive = true
+        figuresWidth.priority = .init(999)
+        figuresWidth.isActive = true
         for label in [title, detail] {
             label.setContentHuggingPriority(.defaultLow, for: .horizontal)
             label.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
@@ -772,6 +783,8 @@ private final class TransactionListRowCell: UICollectionViewListCell {
         amount.text = text.amount
         LedgerUI.set(category, text.category, font: note, color: .ledgerThemed(.meta))
         for label in [title, detail] { label.lineBreakMode = .byTruncatingTail }
+
+        figuresWidth.constant = ceil(max(amount.intrinsicContentSize.width, (text.category as NSString).size(withAttributes: [.font: note]).width))
 
         // At the accessibility sizes the figures go under the words.
         if (columns.axis == .vertical) != stacked {

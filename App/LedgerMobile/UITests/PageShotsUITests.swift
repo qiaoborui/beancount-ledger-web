@@ -85,9 +85,10 @@ final class PageShotsUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
         Thread.sleep(forTimeInterval: 1.5)
 
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '支出、'")).firstMatch.tap()
+        let kinds = app.descendants(matching: .any)["transaction-kind-filter"].firstMatch.buttons
+        kinds.matching(NSPredicate(format: "label BEGINSWITH '支出、'")).firstMatch.tap()
         shoot("transactions-expense")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '全部、'")).firstMatch.tap()
+        kinds.matching(NSPredicate(format: "label BEGINSWITH '全部、'")).firstMatch.tap()
 
         app.buttons["transaction-actions"].firstMatch.tap()
         app.buttons["transaction-tag-selection"].firstMatch.tap()
@@ -101,6 +102,9 @@ final class PageShotsUITests: XCTestCase {
         search.tap()
         search.typeText("999")
         shoot("transactions-search-empty", settle: 1.5)
+        // Still being typed in after its results came.
+        search.typeText("9")
+        XCTAssertEqual(search.value as? String, "9999")
         app.terminate()
     }
 
