@@ -223,58 +223,63 @@ private struct ManualEntryCostSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if posting.costSpec?.isEmpty == false {
-                    Section {
-                        TextField(String("{100.00 CNY, 2026-01-02}"), text: text(\.costSpec)).balancedMono(size: LedgerType.body)
-                    } header: { Text("成本批次") } footer: { Text("按 Beancount 的写法填写；清空后可以改填金额。") }
-                } else {
-                    Section { fields(\.costKind, \.costAmount, \.costCurrency) } header: { Text("成本") }
-                        footer: { Text("买入持仓时的价格，之后按它计算盈亏。") }
+            LedgerUIFormPage(style: .system, sections: [cost, price])
+                .ledgerToast($errorMessage)
+                .navigationTitle("成本与价格")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) { Button("完成", action: done) }
                 }
-                Section { fields(\.priceKind, \.priceAmount, \.priceCurrency) } header: { Text("价格") }
-                    footer: { Text("成交或兑换时的价格，例如外币的汇率。") }
-            }
-            .ledgerToast($errorMessage)
-            .autocorrectionDisabled()
-            .navigationTitle("成本与价格")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("完成", action: done) }
-            }
         }
         .presentationDetents([.medium, .large])
     }
 
-    @ViewBuilder
-    private func fields(_ kind: WritableKeyPath<EditableTransactionPosting, String?>,
+    private var cost: LedgerUIFormSection {
+        guard let spec = posting.costSpec, !spec.isEmpty else {
+            return LedgerUIFormSection(
+                id: "cost", header: String(localized: "成本"), footer: String(localized: "买入持仓时的价格，之后按它计算盈亏。"),
+                items: fields("cost", \.costKind, \.costAmount, \.costCurrency))
+        }
+        return LedgerUIFormSection(
+            id: "cost", header: String(localized: "成本批次"), footer: String(localized: "按 Beancount 的写法填写；清空后可以改填金额。"),
+            items: [.content(id: "cost-spec", LedgerUIFormField(
+                id: "cost-spec", placeholder: "{100.00 CNY, 2026-01-02}", text: spec, kind: .code, mono: true, change: write(\.costSpec)), ruled: true)])
+    }
+
+    private var price: LedgerUIFormSection {
+        LedgerUIFormSection(
+            id: "price", header: String(localized: "价格"), footer: String(localized: "成交或兑换时的价格，例如外币的汇率。"),
+            items: fields("price", \.priceKind, \.priceAmount, \.priceCurrency))
+    }
+
+    /// How it is priced, over the amount once it is.
+    private func fields(_ id: String, _ kind: WritableKeyPath<EditableTransactionPosting, String?>,
                         _ amount: WritableKeyPath<EditableTransactionPosting, String?>,
-                        _ currency: WritableKeyPath<EditableTransactionPosting, String?>) -> some View {
-        Picker("计价方式", selection: Binding(
-            get: { posting[keyPath: amount] == nil ? "" : posting[keyPath: kind] ?? "unit" },
-            set: { value in
+                        _ currency: WritableKeyPath<EditableTransactionPosting, String?>) -> [LedgerUIFormItem] {
+        let kinds = ["", "unit", "total"]
+        let chosen = posting[keyPath: amount] == nil ? "" : posting[keyPath: kind] ?? "unit"
+        let picker = LedgerUIFormPicker(
+            label: String(localized: "计价方式"), titles: [String(localized: "无"), String(localized: "单价"), String(localized: "总价")],
+            chosen: kinds.firstIndex(of: chosen) ?? -1,
+            choose: LedgerUIFormAction { index in
+                guard kinds.indices.contains(index) else { return }
+                let value = kinds[index]
                 posting[keyPath: kind] = value.isEmpty ? nil : value
                 posting[keyPath: amount] = value.isEmpty ? nil : posting[keyPath: amount] ?? ""
                 posting[keyPath: currency] = value.isEmpty ? nil : posting[keyPath: currency] ?? defaultCurrency
-            })) {
-            Text("无").tag("")
-            Text("单价").tag("unit")
-            Text("总价").tag("total")
-        }
-        .pickerStyle(.segmented)
-        if posting[keyPath: amount] != nil {
-            HStack {
-                TextField("金额", text: text(amount)).keyboardType(.decimalPad).monospacedDigit()
-                TextField(defaultCurrency, text: text(currency)).textInputAutocapitalization(.characters)
-                    .multilineTextAlignment(.trailing).frame(width: 90)
-                    .accessibilityLabel("币种")
-            }
-        }
+            })
+        guard let written = posting[keyPath: amount] else { return [.content(id: "\(id)-kind", picker, ruled: true)] }
+        return [
+            .content(id: "\(id)-kind", picker, ruled: true),
+            .content(id: "\(id)-money", LedgerUIFormMoney(
+                amount: written, currency: posting[keyPath: currency] ?? "", usual: defaultCurrency,
+                write: write(amount), name: write(currency)), ruled: true),
+        ]
     }
 
-    private func text(_ path: WritableKeyPath<EditableTransactionPosting, String?>) -> Binding<String> {
-        Binding(get: { posting[keyPath: path] ?? "" }, set: { posting[keyPath: path] = $0 })
+    private func write(_ path: WritableKeyPath<EditableTransactionPosting, String?>) -> LedgerUIFormAction<String> {
+        LedgerUIFormAction { posting[keyPath: path] = $0 }
     }
 
     private func done() {

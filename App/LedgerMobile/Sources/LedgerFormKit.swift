@@ -128,6 +128,15 @@ struct LedgerUIFormStyle {
     var footerPad: CGFloat = 0
     /// Between a heading's or a footnote's edge and its words, where that is not `side`.
     var captionSide: CGFloat?
+    /// A form in the system's own colours rather than the app's.
+    var native = false
+
+    /// `Form` as SwiftUI draws it.
+    static var system: LedgerUIFormStyle {
+        var style = LedgerUIFormStyle()
+        style.native = true
+        return style
+    }
 
     /// Rows edge to edge on the page, as a plain list has them.
     static var plain: LedgerUIFormStyle {
@@ -220,6 +229,10 @@ final class LedgerUIFormController: LedgerUIPlainListController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        if style.native {
+            view.backgroundColor = .systemGroupedBackground
+            collection.backgroundColor = .systemGroupedBackground
+        }
         collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.cards ? style.gap : 0, right: 0)
         collection.selfSizingInvalidation = .enabledIncludingConstraints
         let rows = UICollectionView.CellRegistration<LedgerUIFormCell, Item> { [weak self] cell, _, item in
@@ -241,7 +254,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             cell.contentConfiguration = content
             // None at all would be the tint.
             var ground = UIBackgroundConfiguration.clear()
-            ground.backgroundColor = source.sectionIdentifier(for: index.section).flatMap { id in self.sections.first { $0.id == id }?.ground } ?? .clear
+            ground.backgroundColor = source.sectionIdentifier(for: index.section).flatMap { id in self.sections.first { $0.id == id }?.ground }
+                ?? (style.native ? .secondarySystemGroupedBackground : .clear)
             cell.backgroundConfiguration = ground
         }
         let headers = UICollectionView.SupplementaryRegistration<LedgerUIFormCaption>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] view, _, index in
@@ -828,7 +842,7 @@ private final class LedgerUIFormCaption: UICollectionViewListCell {
         least.constant = header ? style.leastHeader : style.leastFooter
         pad.constant = header ? style.headerPad : style.footerPad
         rule.isHidden = !ruled
-        LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: style.native ? .secondaryLabel : .ledgerThemed(.meta))
         label.accessibilityTraits = header ? .header : .staticText
         // A plain list keeps this over its first heading.
         let side = style.captionSide ?? style.side
