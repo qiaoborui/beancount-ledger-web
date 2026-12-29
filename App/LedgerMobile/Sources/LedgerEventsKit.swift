@@ -475,7 +475,7 @@ private final class LedgerUIEventBarElement: UIAccessibilityElement {
 }
 
 /// A section's title with a note at the end.
-struct LedgerUIEventHeading: LedgerUIFormContent {
+struct LedgerUIEventHeading: LedgerUIFormContent, LedgerUIInsetContent {
     var title: String
     var trailing: String?
     var insets = NSDirectionalEdgeInsets.zero
@@ -485,7 +485,7 @@ struct LedgerUIEventHeading: LedgerUIFormContent {
 
     func makeContentView() -> any UIView & UIContentView { HeadingView(self) }
 
-    private final class HeadingView: LedgerUIFormContentView<LedgerUIEventHeading> {
+    private final class HeadingView: LedgerUIInsetContentView<LedgerUIEventHeading> {
         private let title = UILabel()
         private let trailing = UILabel()
 

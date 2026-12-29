@@ -62,6 +62,19 @@ class LedgerUIFormContentView<Content: LedgerUIFormContent>: UIView, UIContentVi
     }
 }
 
+/// A content that is set in from its edges where it is among others.
+protocol LedgerUIInsetContent {
+    var insets: NSDirectionalEdgeInsets { get }
+}
+
+/// A view whose insets are laid once: it does not take a content with others.
+@MainActor
+class LedgerUIInsetContentView<Content: LedgerUIFormContent & LedgerUIInsetContent>: LedgerUIFormContentView<Content> {
+    override func supports(_ configuration: any UIContentConfiguration) -> Bool {
+        (configuration as? Content)?.insets == content.insets
+    }
+}
+
 // MARK: - Words
 
 /// Words of the page's own, which may be long, and may be selected.
@@ -78,6 +91,8 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     var underlined = false
     var size = LedgerType.note
     var centered = false
+    /// Its digits are all as wide.
+    var figures = false
 
     func makeContentView() -> any UIView & UIContentView { WordsView(self) }
 
@@ -119,7 +134,8 @@ struct LedgerUIFormWords: LedgerUIFormContent {
             words.isSelectable = content.selectable
             words.isUserInteractionEnabled = content.selectable
             words.attributedText = NSAttributedString(string: content.text, attributes: [
-                .font: content.mono ? LedgerUI.mono(content.size) : LedgerUI.font(content.size),
+                .font: content.mono ? LedgerUI.mono(content.size)
+                    : content.figures ? LedgerUI.font(content.size).ledgerMonospacedDigits : LedgerUI.font(content.size),
                 .foregroundColor: UIColor.ledgerThemed(content.token),
             ])
             words.textAlignment = content.centered ? .center : .natural
