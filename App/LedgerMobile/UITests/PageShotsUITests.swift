@@ -328,6 +328,94 @@ final class PageShotsUITests: XCTestCase {
         }
     }
 
+    // MARK: 搜索
+
+    private func searchField(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "placeholderValue == '搜索整个账本' OR label == '搜索整个账本'")).firstMatch
+    }
+
+    private func openSearch(_ app: XCUIApplication) {
+        app.compactTab("搜索").tap()
+        XCTAssertTrue(app.staticTexts["可以搜什么"].waitForExistence(timeout: 10))
+    }
+
+    private func search(_ app: XCUIApplication, _ text: String) {
+        let field = searchField(app)
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(text + "\n")
+    }
+
+    func testSearch() {
+        for (appearance, name) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
+            XCUIDevice.shared.appearance = appearance
+            let app = launch()
+            openSearch(app)
+            shoot("search-\(name)-start", settle: 1.5)
+            if name == "light" { writeTexts(app, name: "search-start-frames") }
+            search(app, "a")
+            shoot("search-\(name)-results", settle: 2)
+            if name == "light" { writeTexts(app, name: "search-results-frames") }
+            app.swipeUp(velocity: .slow)
+            shoot("search-\(name)-results-scrolled")
+            if name == "light" { writeTexts(app, name: "search-results-scrolled-frames") }
+            app.terminate()
+        }
+    }
+
+    func testSearchStates() {
+        XCUIDevice.shared.appearance = .light
+        let app = launch()
+        openSearch(app)
+        search(app, "城市")
+        let row = element(app, "transaction-row-88")
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        shoot("search-transactions", settle: 1.5)
+        writeTexts(app, name: "search-transactions-frames")
+        row.press(forDuration: 1.2)
+        shoot("search-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        row.tap()
+        shoot("search-opened", settle: 1.5)
+        app.navigationBars.buttons.firstMatch.tap()
+        search(app, "learning")
+        let tag = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'global-search-tag-'")).firstMatch
+        if tag.waitForExistence(timeout: 5) {
+            shoot("search-tags")
+            writeTexts(app, name: "search-tags-frames")
+            tag.tap()
+            shoot("search-tag-page", settle: 1.5)
+            writeTexts(app, name: "search-tag-page-frames")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+        search(app, "不存在")
+        shoot("search-empty", settle: 1.5)
+        app.terminate()
+        let again = launch()
+        openSearch(again)
+        shoot("search-recent", settle: 1.5)
+        writeTexts(again, name: "search-recent-frames")
+        element(again, "global-search-filters").tap()
+        shoot("search-filter-sheet", settle: 1.5)
+        writeTexts(again, name: "search-filter-frames")
+        element(again, "global-search-date-filter").switches.firstMatch.tap()
+        shoot("search-filter-sheet-dates")
+        again.terminate()
+    }
+
+    func testSearchLargeText() {
+        XCUIDevice.shared.appearance = .light
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "xxxl"), ("UICTContentSizeCategoryAccessibilityL", "ax")] {
+            let app = launch(size)
+            openSearch(app)
+            shoot("search-\(name)-start", settle: 1.5)
+            search(app, "城市")
+            shoot("search-\(name)-results", settle: 2)
+            app.terminate()
+        }
+    }
+
     /// Along the right edge: a swipe that starts on the chart picks a day.
     private func swipeUpBesideChart(_ app: XCUIApplication) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
