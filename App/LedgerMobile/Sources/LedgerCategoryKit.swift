@@ -257,7 +257,7 @@ struct LedgerUIInputBox: LedgerUIFormContent {
 
     private final class BoxView: LedgerUIFormContentView<LedgerUIInputBox>, LedgerUIFormWriting, UITextFieldDelegate {
         private let field = UITextField()
-        var isWriting: Bool { field.isFirstResponder }
+        var writing: UIView? { field.isFirstResponder ? self : nil }
 
         override func build() {
             layer.cornerRadius = content.sunken ? LedgerRound.small : LedgerRound.inset
@@ -385,7 +385,7 @@ struct LedgerUIWritingBox: LedgerUIFormContent {
         private let editor = UITextView()
         private let hint = UILabel()
         private var height: NSLayoutConstraint!
-        var isWriting: Bool { editor.isFirstResponder }
+        var writing: UIView? { editor.isFirstResponder ? self : nil }
 
         override func build() {
             layer.cornerRadius = LedgerRound.card

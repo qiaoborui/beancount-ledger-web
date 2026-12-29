@@ -230,7 +230,7 @@ private struct CategoryPathCard: LedgerUIFormContent {
         private let back = LedgerUIPressable()
         private let inside = UIStackView()
 
-        var isWriting: Bool { (box as? any LedgerUIFormWriting)?.isWriting ?? false }
+        var writing: UIView? { (box as? any LedgerUIFormWriting)?.writing }
 
         private var field: LedgerUIInputBox {
             LedgerUIInputBox(id: "category-add-path", placeholder: String(localized: "Beancount 路径"), text: content.path, size: LedgerType.note,

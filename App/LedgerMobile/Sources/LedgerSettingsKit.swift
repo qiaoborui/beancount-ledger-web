@@ -657,7 +657,8 @@ final class LedgerUISegments<Value: Hashable>: UIView {
                 button.titleLabel?.minimumScaleFactor = 0.8
                 button.titleLabel?.lineBreakMode = .byTruncatingTail
                 button.accessibilityIdentifier = identifier(option)
-                button.heightAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
+                // The words' own line, without what the button adds around it.
+                button.heightAnchor.constraint(equalToConstant: max(32, LedgerUI.font(LedgerType.note).lineHeight.rounded(.up))).isActive = true
                 button.addAction(UIAction { [weak self] _ in self?.tapped(option) }, for: .touchUpInside)
                 row.addArrangedSubview(button)
                 return button

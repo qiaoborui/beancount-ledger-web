@@ -682,7 +682,7 @@ final class PageShotsUITests: XCTestCase {
     private func shootRecurring(_ name: String, textSize: String) {
         XCUIDevice.shared.appearance = .light
         let app = openSettings(textSize)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == '返回上一页'")).firstMatch.tap()
         let entry = app.descendants(matching: .any)["more-recurring"].firstMatch
         for _ in 0..<6 where !(entry.exists && entry.isHittable && entry.frame.maxY < app.frame.height - 110) { app.swipeUp(velocity: .slow) }
         entry.tap()
@@ -750,7 +750,7 @@ final class PageShotsUITests: XCTestCase {
             for _ in 0..<6 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 110) { app.swipeUp(velocity: .slow) }
         }
         func top() { for _ in 0..<3 { app.swipeDown(velocity: .fast) } }
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == '返回上一页'")).firstMatch.tap()
         reveal("more-categories")
         find("more-categories").tap()
         XCTAssertTrue(find("category-search").waitForExistence(timeout: 10))
