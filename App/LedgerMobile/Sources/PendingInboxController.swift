@@ -12,7 +12,8 @@ enum PendingInboxItem: Hashable {
 }
 
 enum PendingInboxContent: Equatable {
-    case day(String, count: Int)
+    /// `first`: under the filters, where a plain list keeps room over it.
+    case day(String, count: Int, first: Bool)
     case row(Row)
     case more(loading: Bool)
 
@@ -61,8 +62,8 @@ final class PendingInboxController: LedgerUIEntriesController<PendingInboxItem, 
     private let nothing = PendingInboxNothingView()
 
     private lazy var day = register(PendingInboxDayCell.self) { [weak self] cell, content, _ in
-        guard let self, case .day(let date, let count) = content else { return }
-        cell.show(date, count: count, insets: rowInsets(LedgerSpace.page))
+        guard let self, case .day(let date, let count, let first) = content else { return }
+        cell.show(date, count: count, first: first, insets: rowInsets(LedgerSpace.page))
     }
     private lazy var row = register(PendingInboxRowCell.self) { [weak self] cell, content, _ in
         guard let self, case .row(let row) = content else { return }
@@ -216,8 +217,10 @@ private final class PendingInboxHeadView: UIView {
             column.topAnchor.constraint(equalTo: topAnchor, constant: 10),
             column.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
-        setContentHuggingPriority(.required, for: .vertical)
-        setContentCompressionResistancePriority(.required, for: .vertical)
+        // As low as its content: the filters scroll, and would take the page.
+        let height = heightAnchor.constraint(equalToConstant: 0)
+        height.priority = .defaultLow
+        height.isActive = true
     }
 
     required init?(coder: NSCoder) { nil }
@@ -310,11 +313,11 @@ private final class PendingInboxDayCell: UICollectionViewListCell {
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ day: String, count: Int, insets: NSDirectionalEdgeInsets) {
+    func show(_ day: String, count: Int, first: Bool, insets: NSDirectionalEdgeInsets) {
         let font = LedgerUI.font(LedgerType.note).ledgerMonospacedDigits
         LedgerUI.set(date, day, font: font, color: .ledgerThemed(.meta))
         LedgerUI.set(self.count, String(localized: "\(count) 笔"), font: font, color: .ledgerThemed(.meta))
-        pins.set(insets)
+        pins.set(insets, top: first ? 22 : 0)
     }
 }
 

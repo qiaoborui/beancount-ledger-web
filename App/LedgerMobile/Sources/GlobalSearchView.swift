@@ -220,6 +220,10 @@ struct GlobalSearchView: View {
         } else {
             entries += resultEntries + transactionEntries + documentEntries
         }
+        for index in entries.indices.dropFirst() {
+            guard case .heading(let section, let aside, _) = entries[index].content else { continue }
+            entries[index].content = .heading(section, aside: aside, gap: GlobalSearchMetrics.sectionGap)
+        }
         return entries
     }
 
