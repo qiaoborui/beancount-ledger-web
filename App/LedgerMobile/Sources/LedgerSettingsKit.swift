@@ -39,10 +39,9 @@ enum LedgerUI {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
         paragraph.lineBreakMode = label.numberOfLines == 1 ? .byTruncatingTail : .byWordWrapping
-        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: paragraph]
-        // A kern of nought would undo the font's own kerning.
-        if tracking != 0 { attributes[.kern] = tracking }
-        label.attributedText = NSAttributedString(string: text, attributes: attributes)
+        label.attributedText = NSAttributedString(string: text, attributes: [
+            .font: font, .foregroundColor: color, .paragraphStyle: paragraph, .kern: tracking,
+        ])
     }
 
     static func symbol(_ name: String, size: CGFloat, weight: UIImage.SymbolWeight = .regular, color: UIColor) -> UIImageView {

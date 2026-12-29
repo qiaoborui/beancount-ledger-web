@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// A page 设置 pushes.
-private enum SettingsPage: Hashable {
-    case reminders, files, prices, storage, backup, diagnostics, acknowledgements
-}
-
 struct SettingsView: View {
     @EnvironmentObject private var session: LedgerSession
     @ObservedObject private var reminders = LedgerLocalReminders.shared
@@ -21,16 +16,232 @@ struct SettingsView: View {
     @State private var appLanguage = LedgerAppLanguage.current()
     @State private var languageChangePending = false
     @State private var replayingIntro = false
-    @State private var opened: SettingsPage?
     var isRoot = true
 
     var body: some View {
-        LedgerUIFormPage(sections: sections, host: { _ in AnyView(LedgerTextSizePicker().padding(.vertical, 8)) })
-        .background(BalancedPalette.page.ignoresSafeArea())
-        // The pages settings opens use the system bar without the page
-        // chrome's column, so they keep the same centred column here.
-        .navigationDestination(item: $opened) { page in
-            self.page(page).ledgerReadableWidth(LedgerWideLayout.settingsContentWidth)
+        List {
+            if session.isDemoMode { demoSection }
+            Section {
+                if session.agentIsTab {
+                    launchPageRow
+                }
+                // A Mac window always has the sidebar, never the bottom tab bar.
+                #if !targetEnvironment(macCatalyst)
+                SettingsRow(icon: "dock.rectangle", title: String(localized: "底部标签栏"), value: compactTabSummary) {
+                    compactTabConfigurationPresented = true
+                }
+                .accessibilityIdentifier("settings-compact-tabs")
+                #endif
+                SettingsRow(icon: "square.grid.2x2", title: String(localized: "首页模块"), value: String(localized: "已显示 \(session.overviewSections.count)/\(OverviewSection.allCases.count)")) {
+                    overviewSectionsPresented = true
+                }
+                .accessibilityIdentifier("settings-overview-sections")
+            } header: { TerminalSectionLabel(text: String(localized: "导航")).listRowBackground(BalancedPalette.page)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)) }
+
+            Section {
+                SettingsRow(icon: "globe", title: String(localized: "语言"), value: appLanguage.title) {
+                    showingLanguagePicker = true
+                }
+                .accessibilityIdentifier("settings-app-language")
+            } header: {
+                TerminalSectionLabel(text: String(localized: "语言")).listRowBackground(BalancedPalette.page)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            } footer: {
+                if languageChangePending {
+                    Text("完全退出并重新打开应用后生效。小组件和分享扩展跟随系统语言。")
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                        .listRowBackground(BalancedPalette.page)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                }
+            }
+            // 文字与界面大小: on a Mac and an iPad (LedgerTextSizeCenter).
+            if LedgerTextSizeCenter.isOffered {
+                Section {
+                    LedgerTextSizePicker()
+                        .padding(.vertical, 8)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .listRowBackground(BalancedPalette.sunken)
+                } header: {
+                    TerminalSectionLabel(text: String(localized: "显示")).listRowBackground(BalancedPalette.page)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                }
+            }
+            Section {
+                if session.isLocal {
+                    Toggle(isOn: Binding(
+                        get: { session.localPrivacyProtectionEnabled },
+                        set: { enabled in Task { await session.setLocalPrivacyProtectionEnabled(enabled) } }
+                    )) {
+                        // "设备密码" is Chinese, so it takes no space; "Face ID 保护" keeps one.
+                        SettingsRowLabel(icon: session.unlockKind == .unavailable ? "lock.shield" : "faceid", title: session.unlockKind == .unavailable ? String(localized: "设备密码保护") : String(localized: "\(session.biometricTitle) 保护"), detail: String(localized: "打开账本时验证身份"))
+                    }
+                    .disabled(session.isBiometricSettingBusy || session.isAuthenticationBusy)
+                    .accessibilityIdentifier("settings-local-authentication")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowBackground(BalancedPalette.sunken)
+                    Toggle(isOn: Binding(
+                        get: { session.localPrivacyCoverEnabled },
+                        set: { session.setLocalPrivacyCoverEnabled($0) }
+                    )) {
+                        SettingsRowLabel(icon: "eye.slash", title: String(localized: "隐私遮罩"), detail: String(localized: "切换应用时遮住内容"))
+                    }
+                    .disabled(session.isBiometricSettingBusy || session.isAuthenticationBusy)
+                    .accessibilityIdentifier("settings-local-privacy-cover")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowBackground(BalancedPalette.sunken)
+                    Toggle(isOn: Binding(
+                        get: { session.shortcutRecordingEnabled },
+                        set: { enabled in Task { await session.setShortcutRecordingEnabled(enabled) } }
+                    )) {
+                        SettingsRowLabel(icon: "bolt", title: String(localized: "快捷指令记账"), detail: String(localized: "不打开 App 直接记入本账本，并标记为待核对"))
+                    }
+                    .disabled(session.isBiometricSettingBusy || session.isAuthenticationBusy)
+                    .accessibilityIdentifier("settings-shortcut-recording")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowBackground(BalancedPalette.sunken)
+                } else {
+                    SettingsRowLabel(icon: "lock.shield", title: String(localized: "使用设备密码或生物识别解锁"), detail: nil)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .listRowBackground(BalancedPalette.sunken)
+                }
+
+                if session.localPrivacyProtectionEnabled {
+                    SettingsRow(icon: "lock", title: String(localized: "自动锁定"), value: lockIntervalBinding.wrappedValue.title) {
+                        showingLockIntervalPicker = true
+                    }
+                    Button {
+                        Task { await session.lock() }
+                    } label: {
+                        SettingsIconLabel(icon: "lock.fill", title: String(localized: "立即锁定"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowBackground(BalancedPalette.sunken)
+                }
+            } header: {
+                TerminalSectionLabel(text: String(localized: "隐私与安全")).listRowBackground(BalancedPalette.page)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            } footer: {
+                Text(session.isLocal
+                    ? "身份验证控制打开账本时的验证；隐私遮罩控制切换应用时是否遮住账本。两个开关互不影响，仅用于当前账本。"
+                    : "打开账本需要验证身份，切换应用时隐藏账本。")
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    .listRowBackground(BalancedPalette.page)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            }
+            if session.isLocal {
+                Section {
+                    SettingsNavRow(icon: "bell", title: String(localized: "记账提醒"), value: reminders.settings.bookkeepingSummary) {
+                        LedgerRemindersSettingsView()
+                    }
+                    .accessibilityIdentifier("settings-bookkeeping-reminder")
+                    SettingsNavRow(icon: "tray.and.arrow.down", title: String(localized: "导入账单提醒"), value: reminders.settings.importSummary) {
+                        LedgerRemindersSettingsView()
+                    }
+                    .accessibilityIdentifier("settings-import-reminder")
+                    if reminders.permission == .denied, reminders.settings.anyEnabled {
+                        Text("通知已关闭，去系统设置打开")
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
+                            .listRowBackground(BalancedPalette.page)
+                            .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 0, trailing: 20))
+                    }
+                } header: { TerminalSectionLabel(text: String(localized: "提醒")).listRowBackground(BalancedPalette.page)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)) }
+                Section {
+                    // 演示模式 keeps the files (they show what a Beancount
+                    // ledger is) but not the pages that name the user's
+                    // folders, remotes and backups.
+                    if !session.isDemoMode {
+                        SettingsRow(icon: "pencil", title: String(localized: "名称"), value: session.localLedgerName, showsChevron: false) {
+                            editingCurrentLedger = true
+                        }
+                        .accessibilityIdentifier("settings-edit-current-ledger")
+                    }
+                    SettingsNavRow(icon: "folder", title: String(localized: "浏览、编辑与导出文件")) { LocalLedgerFilesView() }
+                        .accessibilityIdentifier("settings-local-files")
+                    SettingsNavRow(icon: "arrow.left.arrow.right", title: String(localized: "汇率与价格")) { LedgerPricesView() }
+                        .accessibilityIdentifier("settings-prices")
+                    if !session.isDemoMode {
+                        SettingsNavRow(icon: "icloud", title: String(localized: "存储与同步")) { LocalLedgerStorageView() }
+                            .accessibilityIdentifier("local-storage-settings")
+                        SettingsNavRow(icon: "externaldrive", title: String(localized: "备份与恢复"), value: LedgerBackupFolder.current?.displayName ?? String(localized: "未设置")) { LocalLedgerBackupView() }
+                            .accessibilityIdentifier("local-backup-settings")
+                    }
+                } header: { TerminalSectionLabel(text: String(localized: "本地账本")).listRowBackground(BalancedPalette.page)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)) }
+                if !session.isDemoMode { ledgerActionsSection }
+            }
+            if session.isLocal, !session.isDemoMode, LedgerDemoMode.bundled != nil {
+                Section {
+                    Button { Task { await session.enterDemoMode() } } label: {
+                        SettingsIconLabel(icon: "theatermasks", title: String(localized: "演示模式"),
+                                          detail: String(localized: "用虚构的账本和 AI 记录展示全部功能"))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(session.isLocalOperationBusy || session.isAuthenticationBusy)
+                    .accessibilityIdentifier("settings-enter-demo")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowBackground(BalancedPalette.sunken)
+                } header: {
+                    TerminalSectionLabel(text: String(localized: "演示")).listRowBackground(BalancedPalette.page)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                } footer: {
+                    Text("给别人展示时用：只显示演示账本，看不到你的账本、同步和备份，小组件也不更新。退出需要验证身份，演示中的改动会全部丢弃。")
+                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                        .listRowBackground(BalancedPalette.page)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                }
+            }
+            Section {
+                SettingsNavRow(icon: "stethoscope", title: String(localized: "诊断")) { LedgerCrashLogView() }
+                    .accessibilityIdentifier("settings-diagnostics")
+            } header: {
+                TerminalSectionLabel(text: String(localized: "诊断")).listRowBackground(BalancedPalette.page)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            } footer: {
+                Text("遇到意外退出时，这里保留最近的崩溃日志，可以复制或分享给开发者。")
+                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    .listRowBackground(BalancedPalette.page)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            }
+            Section {
+                Button { replayingIntro = true } label: {
+                    SettingsIconLabel(icon: "play.circle", title: String(localized: "重新观看介绍"),
+                                      detail: String(localized: "首次打开时的功能介绍"))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings-replay-intro")
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                .listRowBackground(BalancedPalette.sunken)
+                SettingsNavRow(icon: "heart.text.square", title: String(localized: "开源许可与致谢")) {
+                    AcknowledgementsView()
+                }
+                .accessibilityIdentifier("settings-acknowledgements")
+                HStack(spacing: 12) {
+                    SettingsIcon(name: "info.circle")
+                    Text("版本").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        // The build is the same for local and remote sessions;
+                        // a "本地版" prefix mislabelled remote connections.
+                        Text(verbatim: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"))")
+                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                        // Stamped at build time by scripts/stamp-ios-build-commit.sh.
+                        if let commit = Bundle.main.object(forInfoDictionaryKey: "LedgerGitCommit") as? String {
+                            Text(commit).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                                .textSelection(.enabled)
+                                .accessibilityLabel("构建提交 \(commit)")
+                        }
+                    }
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("settings-app-version")
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                .listRowBackground(BalancedPalette.sunken)
+            }
         }
         .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
         .fullScreenCover(isPresented: $replayingIntro) {
@@ -51,6 +262,14 @@ struct SettingsView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(BalancedPalette.page)
+        // 素白: inset groups on grey wells with hairlines that start at the
+        // titles, the way the mockups draw settings.
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(20)
+        .contentMargins(.top, 12, for: .scrollContent)
+        .environment(\.defaultMinListRowHeight, 52)
         // On an iPad or a Mac: one centred column of grouped rows, the width
         // of a Mac settings window, rather than rows stretched to the edges.
         .ledgerNavigation(String(localized: "设置"), isRoot: isRoot,
@@ -85,6 +304,7 @@ struct SettingsView: View {
         } message: {
             Text("此操作将永久删除该账本在此设备上的所有文件、交易与配置，且不可恢复。")
         }
+        .toggleStyle(BalancedToggleStyle())
     }
 
     private var biometricDetail: String {
@@ -181,6 +401,58 @@ struct SettingsView: View {
             BalancedPalette.expense
         }
     }
+
+    private var ledgerActionsSection: some View {
+        Section {
+            Button { session.chooseLedger() } label: {
+                SettingsIconLabel(icon: "arrow.left.arrow.right", title: String(localized: "切换账本"))
+            }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                .listRowBackground(BalancedPalette.sunken)
+            Button {
+                confirmingDeleteCurrent = true
+            } label: {
+                SettingsIconLabel(icon: "trash", title: String(localized: "删除当前账本"),
+                                  detail: String(localized: "永久抹除所有本地数据"), tint: BalancedPalette.expense)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings-delete-current-ledger")
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowBackground(BalancedPalette.sunken)
+        } footer: {
+            Text("小组件会在本地账本更新后显示新的摘要。切换账本会保留文件；删除账本将永久抹除所有本地数据。")
+                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                .listRowBackground(BalancedPalette.page)
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        }
+    }
+
+    /// First in 演示模式, so whoever shows the demo finds the way out.
+    private var demoSection: some View {
+        Section {
+            Button { Task { await session.exitDemoMode() } } label: {
+                SettingsIconLabel(icon: "rectangle.portrait.and.arrow.right", title: String(localized: "退出演示模式"),
+                                  detail: String(localized: "验证身份后回到你的账本，演示中的改动全部丢弃"))
+            }
+            .buttonStyle(.plain)
+            .disabled(session.isLocalOperationBusy || session.isAuthenticationBusy)
+            .accessibilityIdentifier("settings-exit-demo")
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowBackground(BalancedPalette.sunken)
+        } header: {
+            TerminalSectionLabel(text: String(localized: "演示模式")).listRowBackground(BalancedPalette.page)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        }
+    }
+
+    private var lockIntervalBinding: Binding<LedgerLockInterval> {
+        Binding(
+            get: { session.lockInterval },
+            set: session.setLockInterval
+        )
+    }
+
 }
 
 private struct CompactTabConfigurationView: View {
@@ -633,6 +905,8 @@ private struct OverviewReorderStack<Row: View>: View {
     }
 }
 
+/// `.row row--tap` with a trailing `--ink-3` value and an `--edge` chevron —
+/// the settings rows that open a picker or editor (底部标签栏, 自动锁定, 名称).
 private extension SettingsView {
     /// The bar's tabs as the row lists them; Pilot is always first where it runs.
     var compactTabSummary: String {
@@ -640,207 +914,156 @@ private extension SettingsView {
         return tabs.map(\.barTitle).joined(separator: String(localized: "、"))
     }
 
-    @ViewBuilder func page(_ page: SettingsPage) -> some View {
-        switch page {
-        case .reminders: LedgerRemindersSettingsView()
-        case .files: LocalLedgerFilesView()
-        case .prices: LedgerPricesView()
-        case .storage: LocalLedgerStorageView()
-        case .backup: LocalLedgerBackupView()
-        case .diagnostics: LedgerCrashLogView()
-        case .acknowledgements: AcknowledgementsView()
-        }
-    }
-
-    // MARK: The page's sections
-
-    var sections: [LedgerUIFormSection] {
-        var sections: [LedgerUIFormSection] = []
-        // First in 演示模式, so whoever shows the demo finds the way out.
-        if session.isDemoMode { sections.append(demoSection) }
-        sections += [navigationSection, languageSection]
-        // 文字与界面大小: on a Mac and an iPad (LedgerTextSizeCenter).
-        if LedgerTextSizeCenter.isOffered {
-            sections.append(LedgerUIFormSection(id: "display", header: String(localized: "显示"), items: [.hosted(id: "text-size")]))
-        }
-        sections.append(privacySection)
-        if session.isLocal {
-            sections += [remindersSection, ledgerSection]
-            if !session.isDemoMode {
-                sections.append(ledgerActionsSection)
-                if LedgerDemoMode.bundled != nil { sections.append(enterDemoSection) }
+    /// 启动时打开: Pilot or 账本, as a menu on the row.
+    var launchPageRow: some View {
+        Menu {
+            Picker(selection: Binding(get: { launchPage }, set: { page in
+                launchPage = page
+                page.store()
+            })) {
+                ForEach(LedgerLaunchPage.allCases) { page in
+                    Text(page.title).tag(page)
+                }
+            } label: {
+                Text("启动时打开")
             }
+        } label: {
+            HStack(spacing: 12) {
+                SettingsIcon(name: "arrow.up.forward.app")
+                Text("启动时打开").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+                Spacer(minLength: 8)
+                Text(launchPage.title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(BalancedPalette.meta)
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
         }
-        return sections + [diagnosticsSection, aboutSection]
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        .listRowBackground(BalancedPalette.sunken)
+        .accessibilityIdentifier("settings-launch-page")
+        .accessibilityValue(launchPage.title)
     }
+}
 
-    func open(_ page: SettingsPage) -> LedgerUIFormAction<Void> { LedgerUIFormAction { opened = page } }
+private struct SettingsRow: View {
+    var icon: String? = nil
+    let title: String
+    let value: String
+    var showsChevron = true
+    let action: () -> Void
 
-    var demoSection: LedgerUIFormSection {
-        LedgerUIFormSection(id: "demo", header: String(localized: "演示模式"), items: [.row(LedgerUIFormRow(
-            id: "settings-exit-demo", icon: "rectangle.portrait.and.arrow.right", title: String(localized: "退出演示模式"),
-            detail: String(localized: "验证身份后回到你的账本，演示中的改动全部丢弃"),
-            enabled: !session.isLocalOperationBusy && !session.isAuthenticationBusy,
-            tap: LedgerUIFormAction { Task { await session.exitDemoMode() } }))])
-    }
-
-    var enterDemoSection: LedgerUIFormSection {
-        LedgerUIFormSection(
-            id: "enter-demo", header: String(localized: "演示"),
-            footer: String(localized: "给别人展示时用：只显示演示账本，看不到你的账本、同步和备份，小组件也不更新。退出需要验证身份，演示中的改动会全部丢弃。"),
-            items: [.row(LedgerUIFormRow(
-                id: "settings-enter-demo", icon: "theatermasks", title: String(localized: "演示模式"),
-                detail: String(localized: "用虚构的账本和 AI 记录展示全部功能"),
-                enabled: !session.isLocalOperationBusy && !session.isAuthenticationBusy,
-                tap: LedgerUIFormAction { Task { await session.enterDemoMode() } }))])
-    }
-
-    var navigationSection: LedgerUIFormSection {
-        var items: [LedgerUIFormItem] = []
-        if session.agentIsTab {
-            // 启动时打开: Pilot or 账本, as a menu on the row.
-            let pages = LedgerLaunchPage.allCases
-            items.append(.row(LedgerUIFormRow(
-                id: "settings-launch-page", icon: "arrow.up.forward.app", title: String(localized: "启动时打开"), value: launchPage.title,
-                end: .menu(pages.map(\.title), chosen: pages.firstIndex(of: launchPage) ?? 0),
-                choose: LedgerUIFormAction { index in
-                    launchPage = pages[index]
-                    pages[index].store()
-                })))
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                if let icon { SettingsIcon(name: icon) }
+                Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                Spacer(minLength: 8)
+                Text(value).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    .lineLimit(1)
+                    .multilineTextAlignment(.trailing)
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(BalancedPalette.meta)
+                }
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
         }
-        // A Mac window always has the sidebar, never the bottom tab bar.
-        #if !targetEnvironment(macCatalyst)
-        items.append(.row(LedgerUIFormRow(
-            id: "settings-compact-tabs", icon: "dock.rectangle", title: String(localized: "底部标签栏"), value: compactTabSummary,
-            end: .chevron, tap: LedgerUIFormAction { compactTabConfigurationPresented = true })))
-        #endif
-        items.append(.row(LedgerUIFormRow(
-            id: "settings-overview-sections", icon: "square.grid.2x2", title: String(localized: "首页模块"),
-            value: String(localized: "已显示 \(session.overviewSections.count)/\(OverviewSection.allCases.count)"),
-            end: .chevron, tap: LedgerUIFormAction { overviewSectionsPresented = true })))
-        return LedgerUIFormSection(id: "navigation", header: String(localized: "导航"), items: items)
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        .listRowBackground(BalancedPalette.sunken)
     }
+}
 
-    var languageSection: LedgerUIFormSection {
-        LedgerUIFormSection(
-            id: "language", header: String(localized: "语言"),
-            footer: languageChangePending ? String(localized: "完全退出并重新打开应用后生效。小组件和分享扩展跟随系统语言。") : nil,
-            items: [.row(LedgerUIFormRow(id: "settings-app-language", icon: "globe", title: String(localized: "语言"), value: appLanguage.title,
-                                         end: .chevron, tap: LedgerUIFormAction { showingLanguagePicker = true }))])
+/// `.row` title/sub pair used as a `Toggle` label — the row itself carries no
+/// affordance, so it gets no chevron and no rule (the toggle rows share one).
+private struct SettingsRowLabel: View {
+    var icon: String? = nil
+    let title: String
+    let detail: String?
+
+    var body: some View {
+        SettingsIconLabel(icon: icon, title: title, detail: detail)
     }
+}
 
-    var privacySection: LedgerUIFormSection {
-        var items: [LedgerUIFormItem] = []
-        let enabled = !session.isBiometricSettingBusy && !session.isAuthenticationBusy
-        if session.isLocal {
-            let noFace = session.unlockKind == .unavailable
-            items = [
-                .row(LedgerUIFormRow(
-                    id: "settings-local-authentication", icon: noFace ? "lock.shield" : "faceid",
-                    // "设备密码" is Chinese, so it takes no space; "Face ID 保护" keeps one.
-                    title: noFace ? String(localized: "设备密码保护") : String(localized: "\(session.biometricTitle) 保护"),
-                    detail: String(localized: "打开账本时验证身份"), end: .toggle(session.localPrivacyProtectionEnabled), enabled: enabled,
-                    set: LedgerUIFormAction { on in Task { await session.setLocalPrivacyProtectionEnabled(on) } })),
-                .row(LedgerUIFormRow(
-                    id: "settings-local-privacy-cover", icon: "eye.slash", title: String(localized: "隐私遮罩"),
-                    detail: String(localized: "切换应用时遮住内容"), end: .toggle(session.localPrivacyCoverEnabled), enabled: enabled,
-                    set: LedgerUIFormAction { session.setLocalPrivacyCoverEnabled($0) })),
-                .row(LedgerUIFormRow(
-                    id: "settings-shortcut-recording", icon: "bolt", title: String(localized: "快捷指令记账"),
-                    detail: String(localized: "不打开 App 直接记入本账本，并标记为待核对"), end: .toggle(session.shortcutRecordingEnabled), enabled: enabled,
-                    set: LedgerUIFormAction { on in Task { await session.setShortcutRecordingEnabled(on) } })),
-            ]
-        } else {
-            items = [.row(LedgerUIFormRow(id: "settings-device-unlock", icon: "lock.shield", title: String(localized: "使用设备密码或生物识别解锁")))]
+/// A `.row row--tap` that pushes a destination, with an optional trailing
+/// value (`已启用`, a model id in mono) before the `--edge` chevron.
+private struct SettingsNavRow<Destination: View>: View {
+    var icon: String? = nil
+    let title: String
+    var value: String?
+    var valueMono = false
+    @ViewBuilder let destination: () -> Destination
+
+    var body: some View {
+        // The pages settings opens use the system bar without the page
+        // chrome's column, so they keep the same centred column here.
+        NavigationLink { destination().ledgerReadableWidth(LedgerWideLayout.settingsContentWidth) } label: {
+            HStack(spacing: 12) {
+                if let icon { SettingsIcon(name: icon) }
+                Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                Spacer(minLength: 8)
+                if let value {
+                    if valueMono {
+                        Text(value).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    } else {
+                        Text(value).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                    }
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(BalancedPalette.meta)
+            }
+            .frame(minHeight: 48)
         }
-        if session.localPrivacyProtectionEnabled {
-            items += [
-                .row(LedgerUIFormRow(id: "settings-lock-interval", icon: "lock", title: String(localized: "自动锁定"), value: session.lockInterval.title,
-                                     end: .chevron, tap: LedgerUIFormAction { showingLockIntervalPicker = true })),
-                .row(LedgerUIFormRow(id: "settings-lock-now", icon: "lock.fill", title: String(localized: "立即锁定"),
-                                     tap: LedgerUIFormAction { Task { await session.lock() } })),
-            ]
+        .navigationLinkIndicatorVisibility(.hidden)
+        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        .listRowBackground(BalancedPalette.sunken)
+    }
+}
+
+/// The 素白 settings glyph: a monochrome SF Symbol in a fixed 26pt column so
+/// every title lines up and the row hairline starts at the title.
+private struct SettingsIcon: View {
+    let name: String
+    var tint: Color = BalancedPalette.secondary
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.system(size: 17, weight: .regular))
+            .foregroundStyle(tint)
+            .frame(width: 26, height: 26)
+            .accessibilityHidden(true)
+    }
+}
+
+/// An icon, a 16pt title and an optional detail line, for rows that are a
+/// toggle's label or a plain button.
+private struct SettingsIconLabel: View {
+    let icon: String?
+    let title: String
+    var detail: String?
+    var tint: Color = BalancedPalette.ink
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let icon { SettingsIcon(name: icon, tint: tint == BalancedPalette.ink ? BalancedPalette.secondary : tint) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).balancedFont(size: LedgerType.body).foregroundStyle(tint)
+                if let detail {
+                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+                }
+            }
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        return LedgerUIFormSection(
-            id: "privacy", header: String(localized: "隐私与安全"),
-            footer: session.isLocal
-                ? String(localized: "身份验证控制打开账本时的验证；隐私遮罩控制切换应用时是否遮住账本。两个开关互不影响，仅用于当前账本。")
-                : String(localized: "打开账本需要验证身份，切换应用时隐藏账本。"),
-            items: items)
-    }
-
-    var remindersSection: LedgerUIFormSection {
-        var items: [LedgerUIFormItem] = [
-            .row(LedgerUIFormRow(id: "settings-bookkeeping-reminder", icon: "bell", title: String(localized: "记账提醒"),
-                                 value: reminders.settings.bookkeepingSummary, end: .chevron, tap: open(.reminders))),
-            .row(LedgerUIFormRow(id: "settings-import-reminder", icon: "tray.and.arrow.down", title: String(localized: "导入账单提醒"),
-                                 value: reminders.settings.importSummary, end: .chevron, tap: open(.reminders))),
-        ]
-        if reminders.permission == .denied, reminders.settings.anyEnabled {
-            items.append(.note(id: "reminders-denied", text: String(localized: "通知已关闭，去系统设置打开"), token: .expense))
-        }
-        return LedgerUIFormSection(id: "reminders", header: String(localized: "提醒"), items: items)
-    }
-
-    /// 演示模式 keeps the files (they show what a Beancount ledger is) but not
-    /// the pages that name the user's folders, remotes and backups.
-    var ledgerSection: LedgerUIFormSection {
-        var items: [LedgerUIFormItem] = []
-        if !session.isDemoMode {
-            items.append(.row(LedgerUIFormRow(id: "settings-edit-current-ledger", icon: "pencil", title: String(localized: "名称"),
-                                              value: session.localLedgerName, tap: LedgerUIFormAction { editingCurrentLedger = true })))
-        }
-        items += [
-            .row(LedgerUIFormRow(id: "settings-local-files", icon: "folder", title: String(localized: "浏览、编辑与导出文件"),
-                                 end: .chevron, tap: open(.files))),
-            .row(LedgerUIFormRow(id: "settings-prices", icon: "arrow.left.arrow.right", title: String(localized: "汇率与价格"),
-                                 end: .chevron, tap: open(.prices))),
-        ]
-        if !session.isDemoMode {
-            items += [
-                .row(LedgerUIFormRow(id: "local-storage-settings", icon: "icloud", title: String(localized: "存储与同步"),
-                                     end: .chevron, tap: open(.storage))),
-                .row(LedgerUIFormRow(id: "local-backup-settings", icon: "externaldrive", title: String(localized: "备份与恢复"),
-                                     value: LedgerBackupFolder.current?.displayName ?? String(localized: "未设置"),
-                                     end: .chevron, tap: open(.backup))),
-            ]
-        }
-        return LedgerUIFormSection(id: "ledger", header: String(localized: "本地账本"), items: items)
-    }
-
-    var ledgerActionsSection: LedgerUIFormSection {
-        LedgerUIFormSection(
-            id: "ledger-actions", footer: String(localized: "小组件会在本地账本更新后显示新的摘要。切换账本会保留文件；删除账本将永久抹除所有本地数据。"),
-            items: [
-                .row(LedgerUIFormRow(id: "settings-switch-ledger", icon: "arrow.left.arrow.right", title: String(localized: "切换账本"),
-                                     tap: LedgerUIFormAction { session.chooseLedger() })),
-                .row(LedgerUIFormRow(id: "settings-delete-current-ledger", icon: "trash", title: String(localized: "删除当前账本"),
-                                     detail: String(localized: "永久抹除所有本地数据"), token: .expense,
-                                     tap: LedgerUIFormAction { confirmingDeleteCurrent = true })),
-            ])
-    }
-
-    var diagnosticsSection: LedgerUIFormSection {
-        LedgerUIFormSection(
-            id: "diagnostics", header: String(localized: "诊断"),
-            footer: String(localized: "遇到意外退出时，这里保留最近的崩溃日志，可以复制或分享给开发者。"),
-            items: [.row(LedgerUIFormRow(id: "settings-diagnostics", icon: "stethoscope", title: String(localized: "诊断"),
-                                         end: .chevron, tap: open(.diagnostics)))])
-    }
-
-    var aboutSection: LedgerUIFormSection {
-        // The build is the same for local and remote sessions; a "本地版"
-        // prefix mislabelled remote connections.
-        func info(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
-        let version = "\(info("CFBundleShortVersionString") ?? "?") (\(info("CFBundleVersion") ?? "?"))"
-        return LedgerUIFormSection(id: "about", items: [
-            .row(LedgerUIFormRow(id: "settings-replay-intro", icon: "play.circle", title: String(localized: "重新观看介绍"),
-                                 detail: String(localized: "首次打开时的功能介绍"), tap: LedgerUIFormAction { replayingIntro = true })),
-            .row(LedgerUIFormRow(id: "settings-acknowledgements", icon: "heart.text.square", title: String(localized: "开源许可与致谢"),
-                                 end: .chevron, tap: open(.acknowledgements))),
-            // Stamped at build time by scripts/stamp-ios-build-commit.sh.
-            .row(LedgerUIFormRow(id: "settings-app-version", icon: "info.circle", title: String(localized: "版本"), value: version,
-                                 end: .stamp(info("LedgerGitCommit")))),
-        ])
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
