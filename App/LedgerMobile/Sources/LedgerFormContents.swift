@@ -501,10 +501,11 @@ protocol LedgerUIFormWriting: UIView {
 
 /// A field to write in, under its name where the page gives it one.
 struct LedgerUIFormField: LedgerUIFormContent {
-    enum Kind { case words, code, address, secret, capitals }
+    enum Kind { case words, code, address, secret, capitals, amount }
 
     /// What tests find the field by.
     var id: String
+    /// Over the field.
     var label: String?
     var placeholder: String
     var text: String
@@ -544,19 +545,7 @@ struct LedgerUIFormField: LedgerUIFormContent {
             field.textColor = .ledgerThemed(.ink)
             field.placeholder = content.placeholder
             field.isEnabled = content.enabled
-            field.isSecureTextEntry = content.kind == .secret
-            field.keyboardType = content.kind == .address ? .URL : .default
-            field.textContentType = switch content.kind {
-            case .address: .URL
-            case .secret: .password
-            default: nil
-            }
-            field.autocapitalizationType = switch content.kind {
-            case .words: .sentences
-            case .capitals: .allCharacters
-            default: .none
-            }
-            field.autocorrectionType = content.kind == .words ? .default : .no
+            content.kind.dress(field)
             field.accessibilityIdentifier = content.id
             field.accessibilityLabel = content.label ?? content.placeholder
             // Setting the same words would move the caret and end a word half typed.
@@ -572,6 +561,30 @@ struct LedgerUIFormField: LedgerUIFormContent {
             textField.resignFirstResponder()
             return true
         }
+    }
+}
+
+extension LedgerUIFormField.Kind {
+    /// The keyboard a field of this kind brings up.
+    @MainActor
+    func dress(_ field: UITextField) {
+        field.isSecureTextEntry = self == .secret
+        field.keyboardType = switch self {
+        case .address: .URL
+        case .amount: .decimalPad
+        default: .default
+        }
+        field.textContentType = switch self {
+        case .address: .URL
+        case .secret: .password
+        default: nil
+        }
+        field.autocapitalizationType = switch self {
+        case .words: .sentences
+        case .capitals: .allCharacters
+        default: .none
+        }
+        field.autocorrectionType = self == .words ? .default : .no
     }
 }
 

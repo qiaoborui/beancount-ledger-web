@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 周期记账: rent, subscriptions, salary. What is due waits at the top until
 /// it is recorded (through the change preview) or skipped; nothing is written
@@ -12,6 +13,8 @@ struct LedgerRecurringView: View {
     @State private var recording: RecordTarget?
     @State private var preview: PreparedBookkeepingChange?
     @State private var preparing = false
+    @ObservedObject private var reminders = LedgerLocalReminders.shared
+    @Environment(\.openURL) private var openURL
 
     private struct EditorTarget: Identifiable {
         let id = UUID()
@@ -33,19 +36,11 @@ struct LedgerRecurringView: View {
     private var writable: Bool { !session.isReadOnlyLedger }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if let snapshot { content(snapshot) }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
+        LedgerUICardFormPage(identifier: "recurring-list", margin: 20, parts: snapshot.map(parts) ?? [], host: { id in
+            AnyView(hosted(id))
+        })
         .ledgerToast($errorMessage)
-        .scrollContentBackground(.hidden)
-        .background(BalancedPalette.page)
-        .tint(BalancedPalette.fill)
-        .accessibilityIdentifier("recurring-list")
+        .task { await reminders.refreshPermission() }
         .terminalPageChrome(String(localized: "周期记账"), isRoot: false, showsSync: false, actions: AnyView(
             Button { editor = EditorTarget(rule: nil) } label: {
                 Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44)
@@ -68,58 +63,78 @@ struct LedgerRecurringView: View {
         }
     }
 
-    @ViewBuilder private func content(_ snapshot: LedgerRecurringSnapshot) -> some View {
-        let rules = LedgerRecurringSchedule.sorted(snapshot.rules)
-        let records = LedgerRecurringSchedule.dueRecords(rules, today: today)
-        if snapshot.unreadableCount > 0 {
-            StatusBanner(message: String(localized: "有 \(snapshot.unreadableCount) 条周期账单的写法无法识别，请在账本文件 recurring.bean 里检查。"),
+    /// The views the page still takes from SwiftUI.
+    @ViewBuilder private func hosted(_ id: String) -> some View {
+        if id == "empty" {
+            BalancedEmptyState(glyph: "repeat", title: String(localized: "还没有周期账单"),
+                detail: String(localized: "房租、订阅、工资这类定期收支，设好一次，到期后确认就能入账。"))
+        } else if let count = snapshot?.unreadableCount {
+            StatusBanner(message: String(localized: "有 \(count) 条周期账单的写法无法识别，请在账本文件 recurring.bean 里检查。"),
                          style: .pending).padding(.top, 6)
-        }
-        if rules.isEmpty {
-            emptyState
-        } else {
-            if !records.isEmpty { dueCard(rules, records: records) }
-            LedgerCardLabel(text: String(localized: "全部周期账单"), trailing: "\(rules.count)")
-            LedgerCard {
-                ForEach(rules) { rule in
-                    Button { editor = EditorTarget(rule: rule) } label: { row(rule) }
-                        .buttonStyle(LedgerCardPressStyle(cornerRadius: 0))
-                        .disabled(!writable)
-                        .accessibilityIdentifier("recurring-rule-\(rule.name)")
-                }
-            }
-            LedgerRecurringReminderCard()
         }
     }
 
-    private func dueCard(_ rules: [LedgerRecurringRule], records: [LedgerRecurringRecord]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LedgerCardLabel(text: String(localized: "待记账"), trailing: String(localized: "\(records.count) 笔"))
-                .accessibilityIdentifier("recurring-due-label")
-            LedgerCard {
-                ForEach(rules) { rule in
-                    let periods = LedgerRecurringSchedule.due(rule, today: today)
-                    if let period = periods.first {
-                        Button { recording = RecordTarget(rule: rule, period: period) } label: {
-                            LedgerCardRow(systemImage: rule.kind.systemImage, title: rule.name,
-                                          detail: Self.dueDetail(period, more: periods.count - 1)) { amount(rule) }
-                        }
-                        .buttonStyle(LedgerCardPressStyle(cornerRadius: 0))
-                        .disabled(!writable)
-                        .accessibilityIdentifier("recurring-due-\(rule.name)")
-                    }
-                }
+    private func parts(_ snapshot: LedgerRecurringSnapshot) -> [LedgerUICardPart] {
+        let rules = LedgerRecurringSchedule.sorted(snapshot.rules)
+        var parts: [LedgerUICardPart] = []
+        if snapshot.unreadableCount > 0 { parts.append(.hosted(id: "unreadable", key: "\(snapshot.unreadableCount)")) }
+        guard !rules.isEmpty else {
+            parts.append(.hosted(id: "empty"))
+            if writable {
+                parts.append(.capsule(id: "recurring-empty-add", title: String(localized: "新建周期账单"), tap: LedgerUIFormAction {
+                    editor = EditorTarget(rule: nil)
+                }))
             }
-            if records.count > 1, writable {
-                Button { Task { await prepare(records) } } label: {
-                    PrimaryButtonLabel(title: String(localized: "全部记账（\(records.count) 笔）"), loading: preparing)
-                }
-                .buttonStyle(.plain)
-                .disabled(preparing)
-                .padding(.top, 12)
-                .accessibilityIdentifier("recurring-record-all")
+            return parts
+        }
+        parts += dueParts(rules, records: LedgerRecurringSchedule.dueRecords(rules, today: today))
+        parts.append(.label(String(localized: "全部周期账单"), trailing: "\(rules.count)"))
+        parts.append(.card(id: "rules", rules.map(row)))
+        return parts + reminderParts
+    }
+
+    private func dueParts(_ rules: [LedgerRecurringRule], records: [LedgerRecurringRecord]) -> [LedgerUICardPart] {
+        guard !records.isEmpty else { return [] }
+        let rows: [LedgerUICardItem] = rules.compactMap { rule in
+            let periods = LedgerRecurringSchedule.due(rule, today: today)
+            guard let period = periods.first else { return nil }
+            return entry(rule, id: "recurring-due-\(rule.name)", detail: Self.dueDetail(period, more: periods.count - 1)) {
+                recording = RecordTarget(rule: rule, period: period)
             }
         }
+        var parts: [LedgerUICardPart] = [
+            .label(String(localized: "待记账"), trailing: String(localized: "\(records.count) 笔"), identifier: "recurring-due-label"),
+            .card(id: "due", rows),
+        ]
+        if records.count > 1, writable {
+            parts.append(.primary(id: "recurring-record-all", title: String(localized: "全部记账（\(records.count) 笔）"), busy: preparing,
+                                  tap: LedgerUIFormAction { Task { await prepare(records) } }))
+        }
+        return parts
+    }
+
+    /// 到期提醒, on the page it is about; the setting is kept with 设置 › 提醒.
+    private var reminderParts: [LedgerUICardPart] {
+        let settings = reminders.settings.recurring
+        var items: [LedgerUICardItem] = [.field(LedgerUICardField(
+            id: "recurring-reminder-toggle", title: String(localized: "到期提醒"), control: .toggle(settings.isEnabled), bare: true,
+            set: LedgerUIFormAction { value in reminders.update { $0.recurring.isEnabled = value } }))]
+        if settings.isEnabled {
+            let time = Calendar.current.date(bySettingHour: settings.time.hour, minute: settings.time.minute, second: 0, of: Date()) ?? Date()
+            items.append(.field(LedgerUICardField(
+                id: "recurring-reminder-time", title: String(localized: "时间"), control: .time(time), bare: true,
+                pick: LedgerUIFormAction { date in
+                    let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                    reminders.update { $0.recurring.time = LedgerReminderTime(hour: parts.hour ?? 0, minute: parts.minute ?? 0) }
+                })))
+            if reminders.permission == .denied {
+                items.append(.link(id: "recurring-reminder-denied", title: String(localized: "通知已关闭，去系统设置打开"), token: .expense,
+                                   tap: LedgerUIFormAction {
+                                       if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                                   }))
+            }
+        }
+        return [.label(String(localized: "提醒")), .card(id: "reminder", items, inset: 4, spacing: 8)]
     }
 
     private static func dueDetail(_ period: String, more: Int) -> String {
@@ -127,41 +142,21 @@ struct LedgerRecurringView: View {
         return more > 0 ? String(localized: "\(day) 到期 · 另有 \(more) 期") : String(localized: "\(day) 到期")
     }
 
-    private func row(_ rule: LedgerRecurringRule) -> some View {
+    private func row(_ rule: LedgerRecurringRule) -> LedgerUICardItem {
         let finished = LedgerRecurringSchedule.isFinished(rule)
         let state = finished ? String(localized: "已结束") : rule.paused ? String(localized: "已暂停")
             : String(localized: "下次 \(LedgerRecurringText.day(rule.next))")
-        return LedgerCardRow(systemImage: rule.kind.systemImage, title: rule.name,
-                             detail: LedgerRecurringText.frequency(rule) + " · " + state,
-                             dimmed: finished || rule.paused) { amount(rule) }
+        return entry(rule, id: "recurring-rule-\(rule.name)", detail: LedgerRecurringText.frequency(rule) + " · " + state,
+                     dimmed: finished || rule.paused) { editor = EditorTarget(rule: rule) }
     }
 
-    private func amount(_ rule: LedgerRecurringRule) -> some View {
-        Text(session.amountsVisible ? "\(rule.amount) \(rule.currency)" : "••••••")
-            .balancedFont(size: LedgerType.body, weight: .medium)
-            .monospacedDigit()
-            .foregroundStyle(rule.kind == .income ? BalancedPalette.income : BalancedPalette.ink)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .accessibilityLabel(session.amountsVisible ? "\(rule.amount) \(rule.currency)" : String(localized: "金额已隐藏"))
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 4) {
-            BalancedEmptyState(glyph: "repeat", title: String(localized: "还没有周期账单"),
-                detail: String(localized: "房租、订阅、工资这类定期收支，设好一次，到期后确认就能入账。"))
-            if writable {
-                Button { editor = EditorTarget(rule: nil) } label: {
-                    Text("新建周期账单").balancedFont(size: LedgerType.body, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.onFill)
-                        .padding(.horizontal, 20)
-                        .frame(minHeight: 44)
-                        .background(BalancedPalette.fill, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("recurring-empty-add")
-            }
-        }
+    private func entry(_ rule: LedgerRecurringRule, id: String, detail: String, dimmed: Bool = false,
+                       _ open: @escaping () -> Void) -> LedgerUICardItem {
+        let amount = "\(rule.amount) \(rule.currency)"
+        return .entry(LedgerUICardEntry(
+            id: id, symbol: rule.kind.systemImage, title: rule.name, detail: detail, dimmed: dimmed,
+            value: session.amountsVisible ? amount : "••••••", spokenValue: session.amountsVisible ? amount : String(localized: "金额已隐藏"),
+            token: rule.kind == .income ? .income : .ink, enabled: writable, tap: LedgerUIFormAction(open)))
     }
 
     private func load() async {
@@ -183,48 +178,6 @@ struct LedgerRecurringView: View {
         } catch {
             errorMessage = error.localizedDescription
             await load()
-        }
-    }
-}
-
-/// 到期提醒, on the page it is about; the setting is kept with 设置 › 提醒.
-private struct LedgerRecurringReminderCard: View {
-    @ObservedObject private var reminders = LedgerLocalReminders.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LedgerCardLabel(text: String(localized: "提醒"))
-            LedgerCard {
-                VStack(spacing: 8) {
-                    Toggle(isOn: Binding(get: { reminders.settings.recurring.isEnabled },
-                                         set: { value in reminders.update { $0.recurring.isEnabled = value } })) {
-                        Text("到期提醒").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                    }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("recurring-reminder-toggle")
-                    if reminders.settings.recurring.isEnabled {
-                        DatePicker(selection: time, displayedComponents: .hourAndMinute) {
-                            Text("时间").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                        }
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("recurring-reminder-time")
-                        if reminders.permission == .denied { LedgerReminderDeniedButton() }
-                    }
-                }
-                .padding(.horizontal, LedgerSpace.card)
-                .padding(.vertical, 4)
-            }
-        }
-        .task { await reminders.refreshPermission() }
-    }
-
-    private var time: Binding<Date> {
-        Binding {
-            let time = reminders.settings.recurring.time
-            return Calendar.current.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: Date()) ?? Date()
-        } set: { date in
-            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-            reminders.update { $0.recurring.time = LedgerReminderTime(hour: parts.hour ?? 0, minute: parts.minute ?? 0) }
         }
     }
 }
@@ -270,7 +223,6 @@ private struct LedgerRecurringRecordSheet: View {
     @State private var errorMessage: String?
     @State private var preview: PreparedBookkeepingChange?
     @State private var skipping = false
-    @FocusState private var editing: Bool
 
     init(rule: LedgerRecurringRule, period: String) {
         self.rule = rule
@@ -281,62 +233,13 @@ private struct LedgerRecurringRecordSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    LedgerCardLabel(text: String(localized: "\(LedgerRecurringText.day(period)) 这一期"))
-                    LedgerCard {
-                        LedgerCardField(title: String(localized: "金额")) {
-                            TextField("0.00", text: $amount)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .monospacedDigit()
-                                .focused($editing)
-                                .accessibilityIdentifier("recurring-record-amount")
-                            Text(rule.currency).foregroundStyle(BalancedPalette.meta)
-                        }
-                        LedgerCardField(title: String(localized: "入账日期")) {
-                            DatePicker("入账日期", selection: $date, displayedComponents: .date).labelsHidden().recurringControlSize()
-                                .accessibilityIdentifier("recurring-record-date")
-                        }
-                        LedgerCardRow(systemImage: nil, title: accountName(rule.fromAccount) + " → " + accountName(rule.toAccount)) {
-                            EmptyView()
-                        }
-                    }
-                    Button { Task { await prepare() } } label: {
-                        PrimaryButtonLabel(title: String(localized: "预览并记账"), loading: busy)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(busy)
-                    .padding(.top, 20)
-                    .accessibilityIdentifier("recurring-record-preview")
-                    Button { skipping = true } label: {
-                        Text("跳过这一期").balancedFont(size: LedgerType.body, weight: .medium)
-                            .foregroundStyle(BalancedPalette.ink)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(busy)
-                    .padding(.top, 8)
-                    .accessibilityIdentifier("recurring-record-skip")
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
-            }
+            LedgerUICardFormPage(parts: parts)
             .ledgerToast($errorMessage)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
             .navigationTitle(rule.name)
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() }.disabled(busy) }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("完成") { editing = false }
-                }
             }
             .alert("跳过这一期？", isPresented: $skipping) {
                 Button("跳过", role: .destructive) { Task { await skip() } }
@@ -352,13 +255,31 @@ private struct LedgerRecurringRecordSheet: View {
         }
     }
 
+    private var parts: [LedgerUICardPart] {
+        [
+            .label(String(localized: "\(LedgerRecurringText.day(period)) 这一期")),
+            .card(id: "record", [
+                .field(LedgerUICardField(id: "recurring-record-amount", title: String(localized: "金额"),
+                                         control: .text(amount, placeholder: "0.00", kind: .amount, suffix: rule.currency),
+                                         write: LedgerUIFormAction { amount = $0 })),
+                .field(LedgerUICardField(id: "recurring-record-date", title: String(localized: "入账日期"), control: .date(date),
+                                         pick: LedgerUIFormAction { date = $0 })),
+                .entry(LedgerUICardEntry(id: "recurring-record-accounts",
+                                         title: accountName(rule.fromAccount) + " → " + accountName(rule.toAccount))),
+            ]),
+            .primary(id: "recurring-record-preview", title: String(localized: "预览并记账"), busy: busy, gap: 20,
+                     tap: LedgerUIFormAction { Task { await prepare() } }),
+            .plain(id: "recurring-record-skip", title: String(localized: "跳过这一期"), enabled: !busy, tap: LedgerUIFormAction { skipping = true }),
+        ]
+    }
+
     private func accountName(_ account: String) -> String {
         session.ledger?.accounts.first { $0.account == account }?.displayLabel ?? account
     }
 
     private func prepare() async {
         guard !busy, let repository = session.localRepository else { return }
-        editing = false
+        LedgerUI.endEditing()
         busy = true
         defer { busy = false }
         do {
@@ -409,7 +330,7 @@ private struct LedgerRecurringEditor: View {
     @State private var busy = false
     @State private var errorMessage: String?
     @State private var deleting = false
-    @FocusState private var editing: Bool
+    @State private var picking: Side?
 
     init(rule: LedgerRecurringRule?, session: LedgerSession) {
         self.rule = rule
@@ -435,36 +356,9 @@ private struct LedgerRecurringEditor: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    LedgerCard(padding: 12) {
-                        LedgerCardSegments(options: LedgerRecurringKind.allCases, selection: $kind, title: \.title,
-                                           identifier: { "recurring-kind-\($0.rawValue)" })
-                    }
-                    .padding(.top, 6)
-                    entryCard
-                    scheduleCard
-                    if rule != nil {
-                        Button { deleting = true } label: {
-                            Text("删除周期账单").balancedFont(size: LedgerType.body, weight: .medium)
-                                .foregroundStyle(BalancedPalette.expense)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(busy)
-                        .padding(.top, 20)
-                        .accessibilityIdentifier("recurring-delete")
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
-            }
+            LedgerUICardFormPage(top: 6, parts: parts)
             .ledgerToast($errorMessage)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
+            .navigationDestination(item: $picking) { side in accountPicker(side) }
             .navigationTitle(rule == nil ? "新建周期账单" : "编辑周期账单")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -477,10 +371,6 @@ private struct LedgerRecurringEditor: View {
                         .fontWeight(.semibold)
                         .disabled(busy)
                         .accessibilityIdentifier("recurring-save")
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("完成") { editing = false }
                 }
             }
             .onChange(of: kind) { _, kind in
@@ -499,78 +389,67 @@ private struct LedgerRecurringEditor: View {
         .interactiveDismissDisabled(busy)
     }
 
-    private var entryCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LedgerCardLabel(text: String(localized: "账单"))
-            LedgerCard {
-                LedgerCardField(title: String(localized: "名称")) {
-                    TextField("例如：房租", text: $name)
-                        .multilineTextAlignment(.trailing)
-                        .focused($editing)
-                        .accessibilityIdentifier("recurring-name")
-                }
-                LedgerCardField(title: String(localized: "金额")) {
-                    TextField("0.00", text: $amount)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .monospacedDigit()
-                        .focused($editing)
-                        .accessibilityIdentifier("recurring-amount")
-                }
-                LedgerCardField(title: String(localized: "币种")) {
-                    TextField("CNY", text: $currency)
-                        .multilineTextAlignment(.trailing)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .focused($editing)
-                        .accessibilityIdentifier("recurring-currency")
-                }
-                accountRow(kind.fromTitle, selection: $from, allows: kind.allowsFrom, identifier: "recurring-from")
-                accountRow(kind.toTitle, selection: $to, allows: kind.allowsTo, identifier: "recurring-to")
-                LedgerCardField(title: String(localized: "交易对方")) {
-                    TextField("可不填", text: $payee)
-                        .multilineTextAlignment(.trailing)
-                        .focused($editing)
-                        .accessibilityIdentifier("recurring-payee")
-                }
-            }
+    private enum Side: Hashable { case from, to }
+
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = [
+            .card(id: "kind", [choice("recurring-kind", LedgerRecurringKind.allCases, $kind, title: \.title)]),
+            .label(String(localized: "账单")),
+            .card(id: "entry", entryItems),
+            .label(String(localized: "周期")),
+            .card(id: "schedule", scheduleItems),
+            .note(id: "recurring-schedule-note", scheduleNote),
+        ]
+        if rule != nil {
+            parts.append(.plain(id: "recurring-delete", title: String(localized: "删除周期账单"), token: .expense, enabled: !busy, gap: 20,
+                                tap: LedgerUIFormAction { deleting = true }))
         }
+        return parts
     }
 
-    private var scheduleCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LedgerCardLabel(text: String(localized: "周期"))
-            LedgerCard {
-                LedgerCardSegments(options: LedgerRecurringUnit.allCases, selection: $unit, title: \.title,
-                                   identifier: { "recurring-unit-\($0.rawValue)" })
-                    .padding(12)
-                LedgerCardField(title: LedgerRecurringText.frequency(unit, interval: interval)) {
-                    Stepper("间隔", value: $interval, in: 1...999).labelsHidden()
-                        .accessibilityIdentifier("recurring-interval")
-                }
-                LedgerCardField(title: rule == nil ? String(localized: "首次日期") : String(localized: "下次日期")) {
-                    DatePicker("日期", selection: $date, displayedComponents: .date).labelsHidden().recurringControlSize()
-                        .accessibilityIdentifier("recurring-date")
-                }
-                LedgerCardField(title: String(localized: "设置结束日期")) {
-                    Toggle("设置结束日期", isOn: $ends).labelsHidden().accessibilityIdentifier("recurring-ends")
-                }
-                if ends {
-                    LedgerCardField(title: String(localized: "结束日期")) {
-                        DatePicker("结束日期", selection: $until, displayedComponents: .date).labelsHidden().recurringControlSize()
-                            .accessibilityIdentifier("recurring-until")
-                    }
-                }
-                if rule != nil {
-                    LedgerCardField(title: String(localized: "暂停")) {
-                        Toggle("暂停", isOn: $paused).labelsHidden().accessibilityIdentifier("recurring-paused")
-                    }
-                }
-            }
-            Text(scheduleNote).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .padding(.horizontal, 16).padding(.top, 8)
-                .accessibilityIdentifier("recurring-schedule-note")
-        }
+    private func choice<Value: RawRepresentable & Equatable>(_ id: String, _ values: [Value], _ selection: Binding<Value>,
+                                                             title: (Value) -> String) -> LedgerUICardItem where Value.RawValue == String {
+        .choice(LedgerUICardChoice(id: id, titles: values.map(title), identifiers: values.map { "\(id)-\($0.rawValue)" },
+                                   chosen: values.firstIndex(of: selection.wrappedValue) ?? 0,
+                                   choose: LedgerUIFormAction { selection.wrappedValue = values[$0] }))
+    }
+
+    private func text(_ id: String, _ title: String, _ placeholder: String, _ text: Binding<String>,
+                      _ kind: LedgerUIFormField.Kind = .words) -> LedgerUICardItem {
+        .field(LedgerUICardField(id: id, title: title, control: .text(text.wrappedValue, placeholder: placeholder, kind: kind),
+                                 write: LedgerUIFormAction { text.wrappedValue = $0 }))
+    }
+
+    private func day(_ id: String, _ title: String, _ date: Binding<Date>) -> LedgerUICardItem {
+        .field(LedgerUICardField(id: id, title: title, control: .date(date.wrappedValue), pick: LedgerUIFormAction { date.wrappedValue = $0 }))
+    }
+
+    private func toggle(_ id: String, _ title: String, _ on: Binding<Bool>) -> LedgerUICardItem {
+        .field(LedgerUICardField(id: id, title: title, control: .toggle(on.wrappedValue), set: LedgerUIFormAction { on.wrappedValue = $0 }))
+    }
+
+    private var entryItems: [LedgerUICardItem] {
+        [
+            text("recurring-name", String(localized: "名称"), String(localized: "例如：房租"), $name),
+            text("recurring-amount", String(localized: "金额"), "0.00", $amount, .amount),
+            text("recurring-currency", String(localized: "币种"), "CNY", $currency, .capitals),
+            account("recurring-from", kind.fromTitle, from, .from),
+            account("recurring-to", kind.toTitle, to, .to),
+            text("recurring-payee", String(localized: "交易对方"), String(localized: "可不填"), $payee),
+        ]
+    }
+
+    private var scheduleItems: [LedgerUICardItem] {
+        var items: [LedgerUICardItem] = [
+            choice("recurring-unit", LedgerRecurringUnit.allCases, $unit, title: \.title),
+            .field(LedgerUICardField(id: "recurring-interval", title: LedgerRecurringText.frequency(unit, interval: interval),
+                                     control: .stepper(interval, 1...999), step: LedgerUIFormAction { interval = $0 })),
+            day("recurring-date", rule == nil ? String(localized: "首次日期") : String(localized: "下次日期"), $date),
+            toggle("recurring-ends", String(localized: "设置结束日期"), $ends),
+        ]
+        if ends { items.append(day("recurring-until", String(localized: "结束日期"), $until)) }
+        if rule != nil { items.append(toggle("recurring-paused", String(localized: "暂停"), $paused)) }
+        return items
     }
 
     private var scheduleNote: String {
@@ -579,26 +458,20 @@ private struct LedgerRecurringEditor: View {
             : String(localized: "到期后由你确认入账，不会自动写入。")
     }
 
-    private func accountRow(_ title: String, selection: Binding<String>, allows: @escaping (String) -> Bool,
-                            identifier: String) -> some View {
-        let accounts = session.ledger?.accounts ?? []
-        return NavigationLink {
-            LedgerAccountPicker(title: title, accounts: accounts.filter { $0.active && allows($0.account) }
+    private func account(_ id: String, _ title: String, _ account: String, _ side: Side) -> LedgerUICardItem {
+        let label = session.ledger?.accounts.first { $0.account == account }?.displayLabel
+            ?? (account.isEmpty ? String(localized: "请选择") : account)
+        return .field(LedgerUICardField(id: id, title: title, control: .open(label, chosen: !account.isEmpty),
+                                        tap: LedgerUIFormAction { picking = side }))
+    }
+
+    private func accountPicker(_ side: Side) -> some View {
+        let allows = side == .from ? kind.allowsFrom : kind.allowsTo
+        return LedgerAccountPicker(title: side == .from ? kind.fromTitle : kind.toTitle,
+            accounts: (session.ledger?.accounts ?? []).filter { $0.active && allows($0.account) }
                 .sorted { $0.displayLabel.localizedStandardCompare($1.displayLabel) == .orderedAscending }
                 .map { LedgerAccountChoice(account: $0.account, label: $0.displayLabel, group: $0.group, active: $0.active) },
-                selection: selection)
-        } label: {
-            LedgerCardField(title: title) {
-                Text(accounts.first { $0.account == selection.wrappedValue }?.displayLabel
-                     ?? (selection.wrappedValue.isEmpty ? String(localized: "请选择") : selection.wrappedValue))
-                    .foregroundStyle(selection.wrappedValue.isEmpty ? BalancedPalette.meta : BalancedPalette.ink)
-                    .lineLimit(1)
-                LedgerCardChevron()
-            }
-        }
-        .buttonStyle(LedgerCardPressStyle(cornerRadius: 0))
-        .navigationLinkIndicatorVisibility(.hidden)
-        .accessibilityIdentifier(identifier)
+            selection: side == .from ? $from : $to)
     }
 
     /// The rule the form describes. An unchanged schedule keeps its anchor
@@ -618,7 +491,7 @@ private struct LedgerRecurringEditor: View {
 
     private func save() async {
         guard !busy else { return }
-        editing = false
+        LedgerUI.endEditing()
         var saved = draft
         if saved.id.isEmpty { saved.id = LedgerRecurringRule.newID() }
         let original = rule, result = saved
