@@ -115,8 +115,9 @@ struct LedgerDiskFolderNoticeOverlay: View {
 }
 
 /// Storage settings for a linked Beancount folder: link an empty folder,
-/// show it in Finder, reload, pick the editor, unlink.
-struct LocalDiskFolderSettingsSection: View {
+/// show it in Finder, reload, pick the editor, unlink. 存储与同步 shows
+/// `section` among its own and keeps `dialogs` behind the page.
+struct LocalDiskFolderSettings: DynamicProperty {
     @EnvironmentObject private var session: LedgerSession
     @AppStorage(LedgerEditorURLTemplate.defaultsKey) private var editorTemplate = ""
     @State private var choosingFolder = false
@@ -124,107 +125,90 @@ struct LocalDiskFolderSettingsSection: View {
     @State private var error: String?
     @State private var busy = false
     @State private var editingCustomTemplate = false
+}
 
+@MainActor
+extension LocalDiskFolderSettings {
     private var isCustomTemplate: Bool {
         editingCustomTemplate || !LedgerEditorURLTemplate.presets.contains { $0.template == editorTemplate }
     }
 
-    var body: some View {
-        Section {
-            if let disk = session.localDiskFolderConfiguration {
-                Text(disk.path)
-                    .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
-                    .textSelection(.enabled)
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                if let notice = session.diskFolderNotice {
-                    Text(notice.message)
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(notice.needsAttention ? BalancedPalette.expense : BalancedPalette.secondary)
-                        .textSelection(.enabled)
-                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
+    var dialogs: some View {
+        Color.clear
+            .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
+                switch result {
+                case let .success(url): Task { await link(url) }
+                case let .failure(error): self.error = error.localizedDescription
                 }
-                Button("在 Finder 中显示") {
-                    if let url = session.localDiskFolderURL() { LedgerDiskFolderActions.revealInFinder(url) }
-                }
-                .buttonStyle(.balanced(.outline))
-                .accessibilityIdentifier("disk-folder-reveal")
-                .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                Button("立即从磁盘重新载入") {
-                    if let id = session.currentLocalLedgerDescriptor?.id {
-                        Task { await session.reloadFromDiskFolder(ledgerID: id) }
-                    }
-                }
-                .buttonStyle(.balanced(.quiet))
-                .accessibilityIdentifier("disk-folder-reload")
-                .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                editorPicker
-                Button("取消关联文件夹") { confirmingUnlink = true }
-                    .buttonStyle(.balanced(.quiet))
-                    .accessibilityIdentifier("disk-folder-unlink")
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-            } else {
-                Button("关联磁盘上的空文件夹…") { choosingFolder = true }
-                    .buttonStyle(.balanced(.outline))
-                    .accessibilityIdentifier("disk-folder-link")
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
-                        switch result {
-                        case let .success(url): Task { await link(url) }
-                        case let .failure(error): self.error = error.localizedDescription
-                        }
-                    }
             }
-            if let error {
-                Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense).textSelection(.enabled)
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-            }
-        } header: {
-            TerminalSectionLabel(text: String(localized: "磁盘文件夹")).listRowBackground(BalancedPalette.page)
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-        } footer: {
-            Text(session.localDiskFolderConfiguration == nil
-                 ? String(localized: "账本的文件会写进这个文件夹，之后可以同时用 VS Code、Vim 等编辑器修改。在外部保存后，App 会校验并自动重新载入；两边改了同一个文件时，不会互相覆盖。")
-                 : String(localized: "文件夹是账本的来源。外部编辑器保存后自动校验并重新载入，校验不通过时账本保持上一版；App 里的修改会写回对应文件。"))
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .listRowBackground(BalancedPalette.page)
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-        }
-        .disabled(busy)
-        .confirmationDialog("取消关联这个文件夹？", isPresented: $confirmingUnlink, titleVisibility: .visible) {
-            Button("保留账本和文件夹，停止同步") { Task { await unlink() } }
-        } message: { Text("文件夹里的文件保持原状，账本改为只存在本机。") }
+            .confirmationDialog("取消关联这个文件夹？", isPresented: $confirmingUnlink, titleVisibility: .visible) {
+                Button("保留账本和文件夹，停止同步") { Task { await unlink() } }
+            } message: { Text("文件夹里的文件保持原状，账本改为只存在本机。") }
     }
 
-    @ViewBuilder
-    private var editorPicker: some View {
-        Picker("用编辑器打开", selection: Binding(
-            get: { isCustomTemplate ? "custom" : editorTemplate },
-            set: { value in
-                editingCustomTemplate = value == "custom"
-                if value != "custom" { editorTemplate = value }
-            }
-        )) {
-            ForEach(LedgerEditorURLTemplate.presets) { preset in
-                Text(preset.name).tag(preset.template)
-            }
-            Text("自定义 URL").tag("custom")
+    /// `held` while the page's own work runs.
+    func section(held: Bool) -> LedgerUIFormSection {
+        let held = held || busy
+        var items: [LedgerUIFormItem] = []
+        func button(_ id: String, _ title: String, _ variant: LedgerUIFormButtons.Variant, _ run: @escaping () -> Void) {
+            items.append(.content(id: id, LedgerUIFormButtons(buttons: [
+                .init(id: id, title: title, variant: variant, held: held, tap: LedgerUIFormAction { _ in run() }),
+            ])))
         }
-        .balancedFont(size: LedgerType.body)
-        .accessibilityIdentifier("disk-folder-editor")
-        .listRowBackground(Color.clear).listRowSeparator(.hidden)
+        if let disk = session.localDiskFolderConfiguration {
+            items.append(.content(id: "disk-path", LedgerUIFormWords(text: disk.path, token: .ink, mono: true, selectable: true)))
+            if let notice = session.diskFolderNotice {
+                items.append(.content(id: "disk-notice", LedgerUIFormWords(
+                    text: notice.message, token: notice.needsAttention ? .expense : .secondary, selectable: true)))
+            }
+            button("disk-folder-reveal", String(localized: "在 Finder 中显示"), .outline) {
+                if let url = session.localDiskFolderURL() { LedgerDiskFolderActions.revealInFinder(url) }
+            }
+            button("disk-folder-reload", String(localized: "立即从磁盘重新载入"), .quiet) {
+                if let id = session.currentLocalLedgerDescriptor?.id {
+                    Task { await session.reloadFromDiskFolder(ledgerID: id) }
+                }
+            }
+            items += editorItems(held: held)
+            button("disk-folder-unlink", String(localized: "取消关联文件夹"), .quiet) { confirmingUnlink = true }
+        } else {
+            button("disk-folder-link", String(localized: "关联磁盘上的空文件夹…"), .outline) { choosingFolder = true }
+        }
+        if let error {
+            items.append(.content(id: "disk-error", LedgerUIFormWords(text: error, token: .expense, selectable: true)))
+        }
+        return LedgerUIFormSection(
+            id: "disk", header: String(localized: "磁盘文件夹"),
+            footer: session.localDiskFolderConfiguration == nil
+                ? String(localized: "账本的文件会写进这个文件夹，之后可以同时用 VS Code、Vim 等编辑器修改。在外部保存后，App 会校验并自动重新载入；两边改了同一个文件时，不会互相覆盖。")
+                : String(localized: "文件夹是账本的来源。外部编辑器保存后自动校验并重新载入，校验不通过时账本保持上一版；App 里的修改会写回对应文件。"),
+            items: items)
+    }
+
+    /// The presets, then a template of one's own.
+    private func editorItems(held: Bool) -> [LedgerUIFormItem] {
+        let presets = LedgerEditorURLTemplate.presets
+        var items: [LedgerUIFormItem] = [.row(LedgerUIFormRow(
+            id: "disk-folder-editor", title: String(localized: "用编辑器打开"),
+            end: .picker(presets.map(\.name) + [String(localized: "自定义 URL")],
+                         chosen: isCustomTemplate ? presets.count : presets.firstIndex { $0.template == editorTemplate } ?? 0),
+            enabled: !held,
+            choose: LedgerUIFormAction { index in
+                editingCustomTemplate = index == presets.count
+                if presets.indices.contains(index) { editorTemplate = presets[index].template }
+            }, ruled: false))]
         if isCustomTemplate {
-            VStack(alignment: .leading, spacing: 4) {
-                TextField("myeditor://open?path={path}&line={line}", text: $editorTemplate)
-                    .balancedMono(size: LedgerType.note)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Text(LedgerEditorURLTemplate.isValid(editorTemplate)
-                     ? String(localized: "可用 {path}、{line}、{column} 和 {url}。")
-                     : String(localized: "这个模板生成不了有效的链接。"))
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(LedgerEditorURLTemplate.isValid(editorTemplate) ? BalancedPalette.meta : BalancedPalette.expense)
-            }
-            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            let valid = LedgerEditorURLTemplate.isValid(editorTemplate)
+            items.append(.content(id: "disk-folder-template", LedgerUIFormField(
+                id: "disk-folder-template", placeholder: "myeditor://open?path={path}&line={line}", text: editorTemplate,
+                kind: .code, mono: true, size: LedgerType.note, enabled: !held,
+                insets: NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 2, trailing: 20),
+                change: LedgerUIFormAction { editorTemplate = $0 })))
+            items.append(.content(id: "disk-folder-template-note", LedgerUIFormWords(
+                text: valid ? String(localized: "可用 {path}、{line}、{column} 和 {url}。") : String(localized: "这个模板生成不了有效的链接。"),
+                token: valid ? .meta : .expense, insets: NSDirectionalEdgeInsets(top: 2, leading: 20, bottom: 11, trailing: 20))))
         }
+        return items
     }
 
     private func link(_ url: URL) async {

@@ -53,6 +53,8 @@ struct LedgerUIFormRow: Equatable {
     var pick: LedgerUIFormAction<Date>?
     /// The row can be swiped away.
     var delete: LedgerUIFormAction<Void>?
+    /// Hairlines around the row.
+    var ruled = true
 }
 
 enum LedgerUIFormItem: Equatable {
@@ -72,8 +74,11 @@ enum LedgerUIFormItem: Equatable {
     }
 
     var ruled: Bool {
-        if case let .content(_, _, ruled) = self { return ruled }
-        return true
+        switch self {
+        case let .row(row): row.ruled
+        case let .content(_, _, ruled): ruled
+        case .note, .hosted: true
+        }
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -129,6 +134,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
     private var sections: [LedgerUIFormSection] = []
     private var items: [Item: LedgerUIFormItem] = [:]
     private var typeSize: DynamicTypeSize?
+    private var listHeight: CGFloat = 0
     private var source: UICollectionViewDiffableDataSource<String, Item>!
 
     init(style: LedgerUIFormStyle = LedgerUIFormStyle()) {
@@ -261,6 +267,17 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         snapshot.reloadSections(renamed.map(\.id))
         snapshot.reconfigureItems(redrawn)
         source.apply(snapshot, animatingDifferences: structureChanged && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // The keyboard came up: the field being written in stays in sight.
+        let height = collection.bounds.height
+        defer { listHeight = height }
+        guard height < listHeight, let cell = collection.visibleCells.first(where: {
+            (($0 as? UICollectionViewListCell)?.contentView as? any LedgerUIFormWriting)?.isWriting == true
+        }) else { return }
+        DispatchQueue.main.async { [weak self] in self?.collection.scrollRectToVisible(cell.frame, animated: true) }
     }
 
     /// The row as it was last told, with what it does now.
@@ -424,7 +441,8 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             toggle.onChange = { [weak form, weak toggle] on in
                 form?.row(id)?.set?.run(on)
                 // A page may refuse the change; the row then says so.
-                DispatchQueue.main.async {
+                // It draws again first, so ask a moment later.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     if let row = form?.row(id), case let .toggle(kept) = row.end { toggle?.set(kept, animated: true) }
                 }
             }

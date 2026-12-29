@@ -70,6 +70,8 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     var least: CGFloat = 0
     /// Taller words scroll inside this height.
     var most: CGFloat?
+    /// A hairline under the words, between the row's margins.
+    var underlined = false
 
     func makeContentView() -> any UIView & UIContentView { WordsView(self) }
 
@@ -104,6 +106,7 @@ struct LedgerUIFormWords: LedgerUIFormContent {
                 words.topAnchor.constraint(greaterThanOrEqualTo: box.topAnchor),
             ])
             pin(box, content.insets, least: content.least)
+            if content.underlined { LedgerUIFormLine.under(box, in: self) }
         }
 
         override func fill() {
@@ -195,6 +198,66 @@ extension LedgerUI {
     }
 }
 
+// MARK: - A text to edit
+
+/// A whole text in one field, as `TextEditor` has it.
+@MainActor
+final class LedgerUITextEditorController: UIViewController, LedgerUIKitTopInset, UITextViewDelegate {
+    var swiftUITop: CGFloat = 0 { didSet { if swiftUITop != oldValue { fitTop() } } }
+    var onChange: (String) -> Void = { _ in }
+    private let editor = UITextView()
+    private let identifier: String
+    private var typeSize: DynamicTypeSize?
+
+    init(identifier: String) {
+        self.identifier = identifier
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .ledgerThemed(.page)
+        view.keyboardLayoutGuide.usesBottomSafeArea = false
+        editor.backgroundColor = .clear
+        editor.textColor = .label
+        editor.tintColor = .ledgerThemed(.fill)
+        editor.autocapitalizationType = .none
+        editor.autocorrectionType = .no
+        editor.alwaysBounceVertical = true
+        editor.keyboardDismissMode = .interactive
+        editor.delegate = self
+        editor.accessibilityIdentifier = identifier
+        editor.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(editor)
+        NSLayoutConstraint.activate([
+            editor.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            editor.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            editor.topAnchor.constraint(equalTo: view.topAnchor),
+            editor.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+        ])
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        fitTop()
+    }
+
+    func show(_ text: String, editable: Bool, typeSize: DynamicTypeSize) {
+        loadViewIfNeeded()
+        if self.typeSize != typeSize {
+            self.typeSize = typeSize
+            editor.font = .monospacedSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .body).pointSize, weight: .regular)
+        }
+        // Setting the same text would move the caret and end a word half typed.
+        if editor.markedTextRange == nil, editor.text != text { editor.text = text }
+        if editor.isEditable != editable { editor.isEditable = editable }
+    }
+
+    func textViewDidChange(_ textView: UITextView) { onChange(textView.text) }
+}
+
 // MARK: - Buttons
 
 /// `BalancedButtonStyle`: full-width capsules, one or a few in a line.
@@ -208,6 +271,8 @@ struct LedgerUIFormButtons: LedgerUIFormContent {
         var variant = Variant.outline
         var token: LedgerThemeToken?
         var enabled = true
+        /// Does nothing for now, and looks no different.
+        var held = false
         /// Given the button, for what opens beside it.
         var tap: LedgerUIFormAction<UIView>
     }
@@ -285,12 +350,12 @@ private final class LedgerUIFormCapsule: UIControl {
             line.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
             heightAnchor.constraint(greaterThanOrEqualToConstant: 48),
         ])
-        isEnabled = button.enabled
+        isEnabled = button.enabled && !button.held
         alpha = resting
         isAccessibilityElement = true
         accessibilityLabel = button.title
         accessibilityIdentifier = button.id
-        accessibilityTraits = button.enabled ? .button : [.button, .notEnabled]
+        accessibilityTraits = isEnabled ? .button : [.button, .notEnabled]
         addAction(UIAction { [weak self] _ in
             guard let self else { return }
             tap(self)
@@ -311,6 +376,8 @@ struct LedgerUIFormKeys: LedgerUIFormContent {
         var value: String
         var token = LedgerThemeToken.ink
         var mono = false
+        /// The value's lines; 0 for as many as it takes.
+        var lines = 1
     }
 
     var pairs: [Pair]
@@ -341,7 +408,7 @@ struct LedgerUIFormKeys: LedgerUIFormContent {
             for pair in content.pairs {
                 let label = LedgerUI.label(pair.label, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary), lines: 1)
                 let value = LedgerUI.label(pair.value, font: pair.mono ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.body),
-                                           color: .ledgerThemed(pair.token), lines: 1)
+                                           color: .ledgerThemed(pair.token), lines: pair.lines)
                 label.setContentCompressionResistancePriority(.required, for: .horizontal)
                 let row = LedgerUI.stack([label, LedgerUI.spacer(), value], axis: .horizontal, spacing: 12, alignment: .firstBaseline)
                 let box = LedgerUI.padded(row, UIEdgeInsets(top: 3, left: 0, bottom: 3, right: 0))
@@ -421,6 +488,218 @@ private final class LedgerUIFormChip: UIControl {
 
     required init?(coder: NSCoder) { nil }
 
+    override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : 1 } }
+}
+
+// MARK: - Fields
+
+/// A row that can be written in.
+@MainActor
+protocol LedgerUIFormWriting: UIView {
+    var isWriting: Bool { get }
+}
+
+/// A field to write in, under its name where the page gives it one.
+struct LedgerUIFormField: LedgerUIFormContent {
+    enum Kind { case words, code, address, secret, capitals }
+
+    /// What tests find the field by.
+    var id: String
+    var label: String?
+    var placeholder: String
+    var text: String
+    var kind = Kind.words
+    var mono = false
+    var size: CGFloat = LedgerType.body
+    /// A strong line under the field.
+    var underlined = false
+    var enabled = true
+    var insets = NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+    var change: LedgerUIFormAction<String>
+
+    func makeContentView() -> any UIView & UIContentView { FieldView(self) }
+
+    private final class FieldView: LedgerUIFormContentView<LedgerUIFormField>, LedgerUIFormWriting, UITextFieldDelegate {
+        private let label = UILabel()
+        private let field = UITextField()
+        var isWriting: Bool { field.isFirstResponder }
+
+        override func build() {
+            label.isAccessibilityElement = true
+            let line = LedgerUI.padded(field, UIEdgeInsets(top: 0, left: 0, bottom: content.underlined ? 10 : 0, right: 0))
+            let column = LedgerUI.stack([label, line], spacing: 2)
+            pin(column, content.insets, least: content.label == nil ? 22 : 0)
+            if content.underlined { LedgerUIFormLine.under(column, in: self, strong: true) }
+            field.delegate = self
+            field.addAction(UIAction { [weak self] _ in
+                guard let self else { return }
+                content.change.run(field.text ?? "")
+            }, for: .editingChanged)
+        }
+
+        override func fill() {
+            label.isHidden = content.label == nil
+            LedgerUI.set(label, content.label ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+            field.font = content.mono ? LedgerUI.mono(content.size) : LedgerUI.font(content.size)
+            field.textColor = .ledgerThemed(.ink)
+            field.placeholder = content.placeholder
+            field.isEnabled = content.enabled
+            field.isSecureTextEntry = content.kind == .secret
+            field.keyboardType = content.kind == .address ? .URL : .default
+            field.textContentType = switch content.kind {
+            case .address: .URL
+            case .secret: .password
+            default: nil
+            }
+            field.autocapitalizationType = switch content.kind {
+            case .words: .sentences
+            case .capitals: .allCharacters
+            default: .none
+            }
+            field.autocorrectionType = content.kind == .words ? .default : .no
+            field.accessibilityIdentifier = content.id
+            field.accessibilityLabel = content.label ?? content.placeholder
+            // Setting the same words would move the caret and end a word half typed.
+            if field.text != content.text { field.text = content.text }
+        }
+
+        override func rebind() {
+            // A page may turn a change down; the field then says what it kept.
+            if field.markedTextRange == nil, field.text != content.text { field.text = content.text }
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            textField.resignFirstResponder()
+            return true
+        }
+    }
+}
+
+/// A hairline in the page's own colours, under a row's content.
+@MainActor
+enum LedgerUIFormLine {
+    static func under(_ view: UIView, in box: UIView, strong: Bool = false) {
+        let line = UIView()
+        line.backgroundColor = .ledgerThemed(strong ? .ruleStrong : .rule)
+        line.isUserInteractionEnabled = false
+        line.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(line)
+        NSLayoutConstraint.activate([
+            line.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            line.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            line.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            line.heightAnchor.constraint(equalToConstant: strong ? 1 : 0.5),
+        ])
+    }
+}
+
+// MARK: - Facts
+
+/// `LabeledContent`: a name, and its value in the system's grey.
+struct LedgerUIFormFact: LedgerUIFormContent {
+    var title: String
+    var value: String
+    var mono = false
+    var insets = NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+
+    func makeContentView() -> any UIView & UIContentView { FactView(self) }
+
+    private final class FactView: LedgerUIFormContentView<LedgerUIFormFact> {
+        private let title = UILabel()
+        private let value = UILabel()
+
+        override func build() {
+            title.numberOfLines = 0
+            value.numberOfLines = 0
+            value.textAlignment = .right
+            title.setContentCompressionResistancePriority(.required, for: .horizontal)
+            let row = LedgerUI.stack([title, LedgerUI.spacer(), value], axis: .horizontal, spacing: 8, alignment: .firstBaseline)
+            pin(row, content.insets, least: 22)
+            isAccessibilityElement = true
+            accessibilityTraits = .staticText
+        }
+
+        override func fill() {
+            let font = content.mono ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.body)
+            LedgerUI.set(title, content.title, font: font, color: .label)
+            LedgerUI.set(value, content.value, font: font, color: .secondaryLabel)
+            accessibilityLabel = LedgerUI.spoken([content.title, content.value])
+        }
+    }
+}
+
+// MARK: - Entries
+
+/// `.row row--tap`: a title over its detail, a value or a chevron, and a
+/// hairline between the page's margins.
+struct LedgerUIFormEntry: LedgerUIFormContent {
+    var id: String?
+    var title: String
+    var monoTitle = false
+    var detail: String?
+    var monoDetail = false
+    var value: String?
+    var chevron = false
+    var enabled = true
+    var insets = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+    var tap: LedgerUIFormAction<Void>
+
+    func makeContentView() -> any UIView & UIContentView { EntryView(self) }
+
+    private final class EntryView: LedgerUIFormContentView<LedgerUIFormEntry> {
+        private let press = LedgerUIFormPress()
+        private let title = UILabel()
+        private let detail = UILabel()
+        private let value = UILabel()
+        private let chevron = LedgerUI.symbol("chevron.right", size: 12, weight: .semibold, color: .ledgerThemed(.edge))
+
+        override func build() {
+            let words = LedgerUI.stack([title, detail], spacing: 2)
+            // The value sits on the title's line, not at the middle of both.
+            let line = LedgerUI.stack([words, value], axis: .horizontal, spacing: 12, alignment: .firstBaseline)
+            let row = LedgerUI.stack([line, chevron], axis: .horizontal, spacing: 12, alignment: .center)
+            words.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+            title.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+            for view in [value, chevron] as [UIView] {
+                view.setContentHuggingPriority(.required, for: .horizontal)
+                view.setContentCompressionResistancePriority(.required, for: .horizontal)
+            }
+            title.numberOfLines = 0
+            detail.numberOfLines = 0
+            row.isUserInteractionEnabled = false
+            row.translatesAutoresizingMaskIntoConstraints = false
+            press.addSubview(row)
+            NSLayoutConstraint.activate([
+                row.leadingAnchor.constraint(equalTo: press.leadingAnchor),
+                row.trailingAnchor.constraint(equalTo: press.trailingAnchor),
+                row.centerYAnchor.constraint(equalTo: press.centerYAnchor),
+                row.topAnchor.constraint(greaterThanOrEqualTo: press.topAnchor),
+            ])
+            pin(press, content.insets, least: 44)
+            LedgerUIFormLine.under(press, in: self)
+            press.isAccessibilityElement = true
+            press.addAction(UIAction { [weak self] _ in self?.content.tap.run(()) }, for: .touchUpInside)
+        }
+
+        override func fill() {
+            LedgerUI.set(title, content.title, font: content.monoTitle ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.body),
+                         color: .ledgerThemed(.ink))
+            detail.isHidden = content.detail == nil
+            LedgerUI.set(detail, content.detail ?? "", font: content.monoDetail ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.note),
+                         color: .ledgerThemed(.meta))
+            value.isHidden = content.value == nil
+            LedgerUI.set(value, content.value ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+            chevron.isHidden = !content.chevron
+            press.isEnabled = content.enabled
+            press.accessibilityIdentifier = content.id
+            press.accessibilityLabel = LedgerUI.spoken([content.title, content.detail ?? "", content.value ?? ""])
+            press.accessibilityTraits = content.enabled ? .button : [.button, .notEnabled]
+        }
+    }
+}
+
+@MainActor
+private final class LedgerUIFormPress: UIControl {
     override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : 1 } }
 }
 #endif
