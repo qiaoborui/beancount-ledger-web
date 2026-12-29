@@ -667,7 +667,7 @@ private final class AccountDetailRowCell: UICollectionViewListCell {
     private let title = UILabel()
     private let category = UILabel()
     private let note = UILabel()
-    private let tag = LedgerUI.symbol("tag", size: 10, color: .tertiaryLabel)
+    private let tagMark = LedgerUI.symbol("tag", size: 10, color: .tertiaryLabel)
     private let context: UIStackView
     private let amount = UILabel()
     private let balance = UILabel()
@@ -679,7 +679,7 @@ private final class AccountDetailRowCell: UICollectionViewListCell {
     private var pins: LedgerUIPins!
 
     override init(frame: CGRect) {
-        context = LedgerUI.stack([category, note, tag, LedgerUI.spacer()], axis: .horizontal, spacing: 4, alignment: .center)
+        context = LedgerUI.stack([category, note, tagMark, LedgerUI.spacer()], axis: .horizontal, spacing: 4, alignment: .center)
         let words = LedgerUI.stack([title, context], spacing: 3)
         figures = LedgerUI.stack([amount, balance], spacing: 3, alignment: .trailing)
         columns = LedgerUI.stack([words, figures], axis: .horizontal, spacing: LedgerSpacing.md, alignment: .top)
@@ -731,7 +731,7 @@ private final class AccountDetailRowCell: UICollectionViewListCell {
         note.isHidden = said.isEmpty
         LedgerUI.set(note, "· " + said, font: small, color: .secondaryLabel)
         let tags = (transaction.tags ?? []).map { "#\($0)" }.joined(separator: " ")
-        tag.isHidden = tags.isEmpty
+        tagMark.isHidden = tags.isEmpty
 
         // As in 流水: only money in takes colour, money out keeps ink and a minus.
         let change = LedgerUIFigure(abs(row.change), content.currency, prefix: row.change > 0 ? "+" : row.change < 0 ? "−" : "",
