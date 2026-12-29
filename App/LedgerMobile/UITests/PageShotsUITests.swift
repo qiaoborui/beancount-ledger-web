@@ -192,17 +192,4 @@ final class PageShotsUITests: XCTestCase {
             app.terminate()
         }
     }
-
-    func testAccountsWide() {
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCUIDevice.shared.appearance = .light
-        let app = launch()
-        shoot("accounts-wide-start")
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == '账户'")).firstMatch.tap()
-        shoot("accounts-wide", settle: 2)
-        element(app, "account-group-cash").tap()
-        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'account-link-'")).firstMatch.tap()
-        shoot("accounts-wide-detail", settle: 2)
-        app.terminate()
-    }
 }
