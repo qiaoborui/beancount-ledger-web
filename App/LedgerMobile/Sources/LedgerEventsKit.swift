@@ -449,6 +449,9 @@ struct LedgerUIEventHeading: LedgerUIFormContent {
     var title: String
     var trailing: String?
     var insets = NSDirectionalEdgeInsets.zero
+    /// How VoiceOver says it, and what tests find it by, where that is not its words.
+    var spoken: String?
+    var identifier: String?
 
     func makeContentView() -> any UIView & UIContentView { HeadingView(self) }
 
@@ -470,7 +473,8 @@ struct LedgerUIEventHeading: LedgerUIFormContent {
             LedgerUI.set(title, content.title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(.ink))
             LedgerUI.set(trailing, content.trailing ?? "", font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits, color: .ledgerThemed(.meta))
             trailing.isHidden = content.trailing == nil
-            accessibilityLabel = LedgerUI.spoken([content.title, content.trailing ?? ""])
+            accessibilityLabel = content.spoken ?? LedgerUI.spoken([content.title, content.trailing ?? ""])
+            accessibilityIdentifier = content.identifier
         }
     }
 }

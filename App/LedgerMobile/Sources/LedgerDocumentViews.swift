@@ -358,9 +358,11 @@ struct LedgerDocumentRow: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let document: LedgerDocument
+    /// Opens it for a page of UIKit's, whose rows are outside the stack a link pushes on.
+    var open: (() -> Void)?
 
     var body: some View {
-        NavigationLink { LedgerDocumentDetailView(document: document) } label: {
+        LedgerDocumentLink(document: document, open: open) {
             HStack(spacing: 14) {
                 LedgerDocumentThumbnail(source: .init(document))
                 let layout = dynamicTypeSize.isAccessibilitySize
@@ -395,6 +397,21 @@ struct LedgerDocumentRow: View {
     }
 }
 
+/// To a document's page: a link, or a button where the caller opens it.
+private struct LedgerDocumentLink<Label: View>: View {
+    let document: LedgerDocument
+    let open: (() -> Void)?
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        if let open {
+            Button(action: open, label: label)
+        } else {
+            NavigationLink { LedgerDocumentDetailView(document: document) } label: { label() }
+        }
+    }
+}
+
 /// The 附件 section of an event or a transaction: a heading with the count,
 /// thumbnails in a strip, and 添加. It takes the documents from its caller, so
 /// a page reads the snapshot once.
@@ -406,13 +423,23 @@ struct LedgerDocumentStrip: View {
     /// What 添加 starts from (its tags, account, transaction); nil hides 添加.
     var draft: LedgerDocumentDraft?
     var onChange: () -> Void = {}
+    /// Open and add for a page of UIKit's, which pushes and presents itself.
+    var open: ((LedgerDocument) -> Void)?
+    var add: ((LedgerDocumentOrigin) -> Void)?
 
     @State private var adding: LedgerDocumentOrigin?
 
-    init(documents: [LedgerDocument], draft: LedgerDocumentDraft? = nil, onChange: @escaping () -> Void = {}) {
+    init(documents: [LedgerDocument], draft: LedgerDocumentDraft? = nil, open: ((LedgerDocument) -> Void)? = nil,
+         add: ((LedgerDocumentOrigin) -> Void)? = nil, onChange: @escaping () -> Void = {}) {
         self.documents = documents
         self.draft = draft
+        self.open = open
+        self.add = add
         self.onChange = onChange
+    }
+
+    private func start(_ origin: LedgerDocumentOrigin) {
+        if let add { add(origin) } else { adding = origin }
     }
 
     private var addable: Bool { draft != nil && !session.isReadOnlyLedger }
@@ -442,7 +469,7 @@ struct LedgerDocumentStrip: View {
     }
 
     private func tile(_ document: LedgerDocument) -> some View {
-        NavigationLink { LedgerDocumentDetailView(document: document) } label: {
+        LedgerDocumentLink(document: document, open: open.map { open in { open(document) } }) {
             VStack(alignment: .leading, spacing: LedgerSpace.small) {
                 LedgerDocumentThumbnail(source: .init(document), width: nil, height: 98, cornerRadius: 12)
                 caption(session.amountsVisible ? document.name : LedgerDocumentPresentation.hidingAmounts(document.name),
@@ -455,7 +482,7 @@ struct LedgerDocumentStrip: View {
     }
 
     private var addTile: some View {
-        LedgerDocumentOriginMenu { adding = $0 } label: {
+        LedgerDocumentOriginMenu { start($0) } label: {
             VStack(alignment: .leading, spacing: LedgerSpace.small) {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(BalancedPalette.edge, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
@@ -480,7 +507,7 @@ struct LedgerDocumentStrip: View {
     }
 
     private var emptyRow: some View {
-        LedgerDocumentOriginMenu { adding = $0 } label: {
+        LedgerDocumentOriginMenu { start($0) } label: {
             LedgerCard {
                 LedgerCardRow(systemImage: "paperclip", title: String(localized: "添加附件"), detail: String(localized: "拍照或选文件")) {
                     Image(systemName: "plus").font(.system(size: 14)).foregroundStyle(BalancedPalette.secondary)
