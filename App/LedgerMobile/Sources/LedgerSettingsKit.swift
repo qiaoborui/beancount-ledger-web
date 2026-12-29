@@ -168,17 +168,25 @@ final class LedgerUICard: LedgerAgentCardSurface {
     required init?(coder: NSCoder) { nil }
 }
 
-/// A plain rounded fill (a `sunken` well, a band).
+/// A plain rounded fill (a `sunken` well, a band); a capsule without `radius`.
 @MainActor
 final class LedgerUIWell: UIView {
-    init(color: UIColor = .ledgerThemed(.sunken), radius: CGFloat) {
+    private let radius: CGFloat?
+
+    init(color: UIColor = .ledgerThemed(.sunken), radius: CGFloat?) {
+        self.radius = radius
         super.init(frame: .zero)
         backgroundColor = color
-        layer.cornerRadius = radius
+        layer.cornerRadius = radius ?? 0
         layer.cornerCurve = .continuous
     }
 
     required init?(coder: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if radius == nil { layer.cornerRadius = bounds.height / 2 }
+    }
 }
 
 /// `LedgerIconWell`: a symbol in a rounded square.
