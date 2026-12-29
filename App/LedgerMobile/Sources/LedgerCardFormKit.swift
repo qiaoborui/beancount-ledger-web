@@ -216,7 +216,11 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
         band.addSubview(button)
         let rest = button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12)
         rest.priority = .defaultHigh
+        // No taller than its words need: the page above has no height of its own.
+        let least = button.heightAnchor.constraint(equalToConstant: 0)
+        least.priority = .defaultLow
         NSLayoutConstraint.activate([
+            least,
             button.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
             button.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
             button.topAnchor.constraint(equalTo: band.topAnchor, constant: 12),
@@ -276,8 +280,7 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
         let height = scroll.bounds.height - keyboard
         defer { pageHeight = height }
         guard height < pageHeight, let row = views.values.lazy.compactMap({ kept -> UIView? in
-            if (kept.view as? any LedgerUIFormWriting)?.isWriting == true { return kept.view }
-            return (kept.view as? LedgerUICardView)?.writing
+            (kept.view as? any LedgerUIFormWriting)?.writing ?? (kept.view as? LedgerUICardView)?.writing
         }).first else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, row.window != nil else { return }
@@ -872,7 +875,7 @@ private final class LedgerUICardButton: UIControl {
 
     required init?(coder: NSCoder) { nil }
 
-    override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.7 : 1 } }
+    override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.7 : isEnabled ? 1 : 0.5 } }
 
     private func fill(_ view: UIView) {
         view.isUserInteractionEnabled = false
@@ -901,6 +904,8 @@ private final class LedgerUICardButton: UIControl {
 
     private func finish(id: String, title: String, least: CGFloat, enabled: Bool, tap: LedgerUIFormAction<Void>) {
         self.tap = tap
+        // As SwiftUI's plain button looks while it is disabled.
+        alpha = enabled ? 1 : 0.5
         heightAnchor.constraint(greaterThanOrEqualToConstant: least).isActive = true
         isEnabled = enabled
         isAccessibilityElement = true
