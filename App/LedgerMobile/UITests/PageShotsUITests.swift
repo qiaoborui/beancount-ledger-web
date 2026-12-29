@@ -631,6 +631,47 @@ final class PageShotsUITests: XCTestCase {
         writeTexts(app, name: "reminders-frames")
     }
 
+    /// The local ledger's own pages with something in them: a Git address
+    /// saved, a file open, and the sheet that renames the ledger.
+    func testLocalLedgerPages() {
+        XCUIDevice.shared.appearance = .light
+        let app = openSettings()
+        func open(_ identifier: String) {
+            let row = app.descendants(matching: .any)[identifier].firstMatch
+            for _ in 0..<6 where !(row.exists && row.isHittable && row.frame.maxY < app.frame.height - 110) { app.swipeUp(velocity: .slow) }
+            row.tap()
+        }
+        func back() {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        open("settings-local-files")
+        app.buttons["main.bean"].firstMatch.tap()
+        shoot("local-file-editor", settle: 1.5)
+        back()
+        app.buttons["准备导出账本"].firstMatch.tap()
+        shootDown(app, "local-files-exported", pages: 1)
+        back()
+        open("local-storage-settings")
+        let address = app.textFields["local-git-url"].firstMatch
+        address.tap()
+        shoot("local-storage-keyboard", settle: 1.5)
+        address.typeText("https://example.invalid/ledger.git\n")
+        shoot("local-storage-filled", settle: 1.5)
+        let save = app.buttons["local-git-save"].firstMatch
+        for _ in 0..<4 where !(save.isHittable && save.frame.maxY < app.frame.height - 110) { app.swipeUp(velocity: .slow) }
+        save.tap()
+        Thread.sleep(forTimeInterval: 2)
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        shootDown(app, "local-storage-saved", pages: 4)
+        back()
+        for _ in 0..<4 { app.swipeDown(velocity: .fast) }
+        open("settings-edit-current-ledger")
+        shootDown(app, "local-edit-ledger", pages: 1)
+        app.textFields["edit-ledger-name"].firstMatch.tap()
+        shoot("local-edit-ledger-keyboard", settle: 1.5)
+    }
+
     /// Along the right edge: a swipe that starts on the chart picks a day.
     private func swipeUpBesideChart(_ app: XCUIApplication) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
