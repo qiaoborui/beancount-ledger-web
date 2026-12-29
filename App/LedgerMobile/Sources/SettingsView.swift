@@ -207,99 +207,11 @@ private struct CompactTabConfigurationView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    ForEach(destinations) { destination in
-                        HStack(spacing: 12) {
-                            Image(systemName: destination.systemImage)
-                                .font(.system(size: 15))
-                                .foregroundStyle(BalancedPalette.ink)
-                                .frame(width: 24)
-                            Text(destination.title)
-                                .balancedFont(size: LedgerType.body, weight: .text)
-                                .foregroundStyle(BalancedPalette.ink)
-                            Spacer(minLength: 8)
-                            Button {
-                                remove(destination)
-                            } label: {
-                                Image(systemName: "minus.circle.fill")
-                                    .font(.system(size: 17, weight: .medium))
-                                    .foregroundStyle(destinations.count > 1 ? BalancedPalette.expense : BalancedPalette.meta)
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(destinations.count <= 1)
-                            .accessibilityLabel("移除\(destination.title)")
-                            .accessibilityIdentifier("compact-tab-remove-\(destination.rawValue)")
-                        }
-                        .frame(minHeight: 44)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    }
-                    .onMove { source, destination in
-                        destinations.move(fromOffsets: source, toOffset: destination)
-                    }
-                } header: {
-                    TerminalSectionLabel(text: String(localized: "已显示 \(destinations.count)/\(LedgerDestination.compactTabLimit)"))
-                        .listRowBackground(BalancedPalette.page)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                } footer: {
-                    Text(agentIsTab
-                         ? String(localized: "拖动右侧排序控件调整显示顺序。底栏最左边固定是 Pilot，最右边固定是“更多”。")
-                         : String(localized: "拖动右侧排序控件调整显示顺序，底栏固定保留“更多”和右侧的浮出按钮。"))
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                }
-
-                Section {
-                    ForEach(availableDestinations) { destination in
-                        Button {
-                            add(destination)
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: destination.systemImage)
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(BalancedPalette.ink)
-                                    .frame(width: 24)
-                                Text(destination.title)
-                                    .balancedFont(size: LedgerType.body)
-                                    .foregroundStyle(BalancedPalette.ink)
-                                Spacer(minLength: 8)
-                                Image(systemName: "plus.circle.fill")
-                                    .font(.system(size: 17, weight: .medium))
-                                    .foregroundStyle(BalancedPalette.ink)
-                            }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(destinations.count >= LedgerDestination.compactTabLimit)
-                        .accessibilityIdentifier("compact-tab-add-\(destination.rawValue)")
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    }
-                } header: { TerminalSectionLabel(text: String(localized: "可添加")).listRowBackground(BalancedPalette.page)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
-
-                Section {
-                    Button("恢复默认") {
-                        destinations = LedgerDestination.defaultCompactTabs
-                    }
-                    .balancedFont(size: LedgerType.body)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .accessibilityIdentifier("compact-tab-reset")
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
-            }
-            .accessibilityIdentifier("compact-tab-list")
-            .environment(\.editMode, .constant(.active))
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
+            LedgerUIArrangePage(identifier: "compact-tab-list", arrangement: arrangement, actions: LedgerUIArrangeActions(
+                order: { order in destinations = order.compactMap(LedgerDestination.init(rawValue:)) },
+                remove: { id in if let destination = LedgerDestination(rawValue: id) { remove(destination) } },
+                add: { id in if let destination = LedgerDestination(rawValue: id) { add(destination) } },
+                reset: { destinations = LedgerDestination.defaultCompactTabs }))
             .navigationTitle("底部标签栏")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -320,6 +232,21 @@ private struct CompactTabConfigurationView: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private var arrangement: LedgerUIArrangement {
+        LedgerUIArrangement(
+            heading: String(localized: "已显示 \(destinations.count)/\(LedgerDestination.compactTabLimit)"),
+            footnote: agentIsTab
+                ? String(localized: "拖动右侧排序控件调整显示顺序。底栏最左边固定是 Pilot，最右边固定是“更多”。")
+                : String(localized: "拖动右侧排序控件调整显示顺序，底栏固定保留“更多”和右侧的浮出按钮。"),
+            shown: destinations.map { row($0, verb: "remove") }, hidden: availableDestinations.map { row($0, verb: "add") },
+            takesMore: destinations.count < LedgerDestination.compactTabLimit, resetIdentifier: "compact-tab-reset")
+    }
+
+    private func row(_ destination: LedgerDestination, verb: String) -> LedgerUIArrangeRow {
+        LedgerUIArrangeRow(id: destination.rawValue, symbol: destination.systemImage, title: destination.title,
+                           identifier: "compact-tab-\(verb)-\(destination.rawValue)", spoken: String(localized: "移除\(destination.title)"))
     }
 
     private func add(_ destination: LedgerDestination) {
@@ -343,12 +270,6 @@ struct OverviewSectionConfigurationView: View {
     @State private var entries: [OverviewEntry]
     /// Saved native artifacts, newest first, by id: what can be pinned.
     @State private var artifacts: [LedgerAgentArtifactRecord] = []
-    /// The List's reorder controls, everywhere but a Mac (OverviewReorderStack).
-    #if targetEnvironment(macCatalyst)
-    @State private var editMode: EditMode = .inactive
-    #else
-    @State private var editMode: EditMode = .active
-    #endif
 
     let onSave: ([OverviewEntry]) -> Void
 
@@ -367,78 +288,13 @@ struct OverviewSectionConfigurationView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    #if targetEnvironment(macCatalyst)
-                    // A Mac's pointer never starts the List's reorder drag, so the
-                    // rows sit in one stack with grips of their own.
-                    OverviewReorderStack(entries: $entries) { entry in shownRow(entry) }
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 8))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    #else
-                    ForEach(entries) { entry in
-                        shownRow(entry)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                    }
-                    .onMove { source, destination in
-                        entries.move(fromOffsets: source, toOffset: destination)
-                    }
-                    #endif
-                } header: {
-                    TerminalSectionLabel(text: String(localized: "已显示 \(shownSections)/\(OverviewSection.allCases.count)"))
-                        .listRowBackground(BalancedPalette.page)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                } footer: {
-                    Text("拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。让 Pilot 做的图表和产物也能放到首页，跟着时间范围更新。")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                }
-
-                if !hiddenEntries.isEmpty {
-                    Section {
-                        ForEach(hiddenEntries) { entry in
-                            Button {
-                                if !entries.contains(entry) { entries.append(entry) }
-                            } label: {
-                                HStack(spacing: 12) {
-                                    label(entry)
-                                    Spacer(minLength: 8)
-                                    Image(systemName: "plus.circle.fill")
-                                        .font(.system(size: 17, weight: .medium))
-                                        .foregroundStyle(BalancedPalette.ink)
-                                }
-                                .frame(minHeight: 48)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("overview-section-add-\(entry.rawValue)")
-                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                        }
-                    } header: { TerminalSectionLabel(text: String(localized: "可添加")).listRowBackground(BalancedPalette.page)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
-                }
-
-                Section {
-                    Button("恢复默认") {
-                        entries = OverviewEntry.defaultEntries
-                    }
-                    .balancedFont(size: LedgerType.body)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .accessibilityIdentifier("overview-section-reset")
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
-            }
-            .accessibilityIdentifier("overview-section-list")
-            .environment(\.editMode, $editMode)
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
+            LedgerUIArrangePage(identifier: "overview-section-list", arrangement: arrangement, actions: LedgerUIArrangeActions(
+                order: { order in entries = order.compactMap { id in entries.first { $0.rawValue == id } } },
+                remove: { id in if entries.count > 1 { entries.removeAll { $0.rawValue == id } } },
+                add: { id in
+                    if let entry = hiddenEntries.first(where: { $0.rawValue == id }) { entries.append(entry) }
+                },
+                reset: { entries = OverviewEntry.defaultEntries }))
             .navigationTitle("自定义首页")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -484,152 +340,17 @@ struct OverviewSectionConfigurationView: View {
         }
     }
 
-    /// A shown section: its label and the button that hides it.
-    private func shownRow(_ entry: OverviewEntry) -> some View {
-        HStack(spacing: 12) {
-            label(entry)
-            Spacer(minLength: 8)
-            Button {
-                guard entries.count > 1 else { return }
-                entries.removeAll { $0 == entry }
-            } label: {
-                Image(systemName: "minus.circle.fill")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(entries.count > 1 ? BalancedPalette.expense : BalancedPalette.meta)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(entries.count <= 1)
-            .accessibilityLabel("隐藏\(title(entry))")
-            .accessibilityIdentifier("overview-section-remove-\(entry.rawValue)")
-        }
-        .frame(minHeight: 48)
+    private var arrangement: LedgerUIArrangement {
+        LedgerUIArrangement(
+            heading: String(localized: "已显示 \(shownSections)/\(OverviewSection.allCases.count)"),
+            footnote: String(localized: "拖动右侧排序控件调整顺序。本期没有数据的模块会自动隐藏。让 Pilot 做的图表和产物也能放到首页，跟着时间范围更新。"),
+            shown: entries.map { row($0, verb: "remove") }, hidden: hiddenEntries.map { row($0, verb: "add") },
+            resetIdentifier: "overview-section-reset", least: 48)
     }
 
-    private func label(_ entry: OverviewEntry) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: entry.section?.systemImage ?? "rectangle.stack")
-                .font(.system(size: 15))
-                .foregroundStyle(BalancedPalette.ink)
-                .frame(width: 24)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title(entry)).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                Text(detail(entry)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// 自定义首页's shown sections on a Mac. The List's reorder controls (edit
-/// mode and `onMove`) never start a drag under a pointer there, so the rows
-/// sit in one List row and each grip takes a plain drag instead: the dragged
-/// row follows the pointer and trades places with a neighbour once it is
-/// past half of it. 上移 / 下移 are in each row's context menu and its
-/// accessibility actions as well.
-private struct OverviewReorderStack<Row: View>: View {
-    @Binding var entries: [OverviewEntry]
-    @ViewBuilder let row: (OverviewEntry) -> Row
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dragged: OverviewEntry?
-    /// The dragged row's distance from its current slot.
-    @State private var offset: CGFloat = 0
-    /// How far the dragged row's slot has moved since the drag began.
-    @State private var slotShift: CGFloat = 0
-    @State private var heights: [OverviewEntry: CGFloat] = [:]
-
-    private static var fallbackHeight: CGFloat { 52 }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(entries) { entry in
-                let isDragged = dragged == entry
-                HStack(spacing: 4) {
-                    row(entry)
-                    grip(entry)
-                }
-                .background(isDragged ? BalancedPalette.sunken : Color.clear,
-                            in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-                .offset(y: isDragged ? offset : 0)
-                .zIndex(isDragged ? 1 : 0)
-                // The dragged row's slot jumps with each trade while its offset
-                // takes the jump back, so it must not animate.
-                .transaction { if isDragged { $0.animation = nil } }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[entry] = $0 }
-                .contextMenu {
-                    Button("上移", systemImage: "arrow.up") { move(entry, by: -1) }
-                        .disabled(entries.first == entry)
-                    Button("下移", systemImage: "arrow.down") { move(entry, by: 1) }
-                        .disabled(entries.last == entry)
-                }
-                .accessibilityAction(named: Text("上移")) { move(entry, by: -1) }
-                .accessibilityAction(named: Text("下移")) { move(entry, by: 1) }
-            }
-        }
-    }
-
-    private func grip(_ entry: OverviewEntry) -> some View {
-        Image(systemName: "line.3.horizontal")
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(BalancedPalette.meta)
-            .frame(width: 36, height: 44)
-            .contentShape(Rectangle())
-            // Global space: the grip itself moves as rows trade places.
-            .gesture(
-                DragGesture(minimumDistance: 2, coordinateSpace: .global)
-                    .onChanged { value in drag(entry, translation: value.translation.height) }
-                    .onEnded { _ in endDrag() }
-            )
-            .accessibilityHidden(true)
-            .accessibilityIdentifier("overview-section-grip-\(entry.rawValue)")
-    }
-
-    private func height(_ entry: OverviewEntry) -> CGFloat {
-        heights[entry] ?? Self.fallbackHeight
-    }
-
-    private func drag(_ entry: OverviewEntry, translation: CGFloat) {
-        if dragged != entry {
-            dragged = entry
-            slotShift = 0
-        }
-        guard var index = entries.firstIndex(of: entry) else { return }
-        var distance = translation - slotShift
-        var reordered = entries
-        while distance > 0, index + 1 < reordered.count, distance > height(reordered[index + 1]) / 2 {
-            let step = height(reordered[index + 1])
-            reordered.swapAt(index, index + 1)
-            slotShift += step
-            distance -= step
-            index += 1
-        }
-        while distance < 0, index > 0, -distance > height(reordered[index - 1]) / 2 {
-            let step = height(reordered[index - 1])
-            reordered.swapAt(index, index - 1)
-            slotShift -= step
-            distance += step
-            index -= 1
-        }
-        if reordered != entries {
-            withAnimation(reduceMotion ? nil : LedgerMotion.segment) { entries = reordered }
-        }
-        offset = distance
-    }
-
-    private func endDrag() {
-        withAnimation(reduceMotion ? nil : LedgerMotion.segment) {
-            dragged = nil
-            offset = 0
-        }
-        slotShift = 0
-    }
-
-    private func move(_ entry: OverviewEntry, by step: Int) {
-        guard let index = entries.firstIndex(of: entry) else { return }
-        let target = index + step
-        guard entries.indices.contains(target) else { return }
-        withAnimation(reduceMotion ? nil : LedgerMotion.segment) { entries.swapAt(index, target) }
+    private func row(_ entry: OverviewEntry, verb: String) -> LedgerUIArrangeRow {
+        LedgerUIArrangeRow(id: entry.rawValue, symbol: entry.section?.systemImage ?? "rectangle.stack", title: title(entry), detail: detail(entry),
+                           identifier: "overview-section-\(verb)-\(entry.rawValue)", spoken: String(localized: "隐藏\(title(entry))"))
     }
 }
 
