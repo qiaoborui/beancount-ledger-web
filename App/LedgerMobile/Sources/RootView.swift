@@ -213,8 +213,7 @@ struct RootView: View {
             if testingPaginationReady {
                 Text("Fixture ready").font(.system(size: 1)).foregroundStyle(.clear).accessibilityIdentifier("pagination-fixture-ready")
             }
-            if ProcessInfo.processInfo.arguments.contains("--local-ui-testing"),
-               ProcessInfo.processInfo.arguments.contains("--pending-ui-testing"), session.phase == .ready {
+            if ProcessInfo.processInfo.arguments.contains("--pending-ui-testing"), session.phase == .ready {
                 Button { testingPendingInbox = true } label: {
                     Text("测试待整理入口").foregroundStyle(.clear)
                         .frame(width: 44, height: 44, alignment: .leading)

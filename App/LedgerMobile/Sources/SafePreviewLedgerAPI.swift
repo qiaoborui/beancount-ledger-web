@@ -587,6 +587,14 @@ private enum SafePreviewLedgerData {
         transaction(date: "2026-05-09", payee: "教育储备", narration: "五月定期转入", postings: [("Assets:Bank:FamilyEducationReserve", 1_260_000, "CNY"), ("Assets:Bank:Daily", -1_260_000, "CNY")], line: 73),
         transaction(date: "2026-04-16", payee: "教育储备", narration: "春季计划转入", postings: [("Assets:Bank:FamilyEducationReserve", 1_880_000, "CNY"), ("Assets:Bank:Daily", -1_880_000, "CNY")], line: 51),
         transaction(date: "2026-03-08", payee: "教育储备", narration: "年度储备启动", postings: [("Assets:Bank:FamilyEducationReserve", 3_420_000, "CNY"), ("Assets:Bank:Daily", -3_420_000, "CNY")], line: 27),
+    ] + (ProcessInfo.processInfo.arguments.contains("--pending-ui-testing") ? pendingTransactions : [])
+
+    /// Rows for 待整理, which the preview's own ledger has none of.
+    private static let pendingTransactions = [
+        transaction(date: "2026-08-27", payee: "街角小店", narration: "", postings: [("Expenses:Unknown", 4_580, "CNY"), ("Assets:Bank:Daily", -4_580, "CNY")], line: 201),
+        transaction(date: "2026-08-27", payee: "商户", narration: "", postings: [("Expenses:Food:Dining", 12_900, "CNY"), ("Liabilities:CreditCard", -12_900, "CNY")], line: 202),
+        transaction(date: "2026-08-20", payee: "一家名字特别特别长的线上综合生活超市旗舰店", narration: "核对金额", postings: [("Expenses:Food:Groceries", 1_234_567, "CNY"), ("Liabilities:CreditCard", -1_234_567, "CNY")], line: 203, tags: ["待确认"]),
+        transaction(date: "2026-08-11", payee: "退回款", narration: "", postings: [("Assets:Bank:Daily", 30_000, "CNY"), ("Income:Unknown", -30_000, "CNY")], line: 204),
     ]
 
     static let reconciliationRows = [
