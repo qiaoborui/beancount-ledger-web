@@ -783,6 +783,8 @@ private final class LedgerUIDocumentDashes: UIView {
 
 /// A content of UIKit's on a page that is still SwiftUI's.
 struct LedgerUIFormContentHost<Content: LedgerUIFormContent>: UIViewRepresentable {
+    /// As wide as what it holds, where that is less than the room.
+    var hugs = false
     let content: Content
 
     func makeUIView(context: Context) -> LedgerUIFormContentBox { LedgerUIFormContentBox(content.makeContentView()) }
@@ -798,7 +800,8 @@ struct LedgerUIFormContentHost<Content: LedgerUIFormContent>: UIViewRepresentabl
         uiView.held.layoutIfNeeded()
         let size = uiView.held.systemLayoutSizeFitting(CGSize(width: width, height: 0), withHorizontalFittingPriority: .required,
                                                        verticalFittingPriority: .fittingSizeLevel)
-        return CGSize(width: width, height: size.height)
+        guard hugs else { return CGSize(width: width, height: size.height) }
+        return CGSize(width: min(width, uiView.held.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width), height: size.height)
     }
 }
 
