@@ -40,7 +40,8 @@ enum GlobalSearchContent: Equatable {
     /// Why a read failed, over a button that tries again.
     case message(String, retry: String)
     case blank(title: String, detail: String)
-    case heading(GlobalSearchSection, aside: String?)
+    /// `gap` is the room over it, after the rows of another section.
+    case heading(GlobalSearchSection, aside: String?, gap: CGFloat = 0)
     case recent(String)
     case hint(label: String, value: String, mono: Bool)
     case line(Line)
@@ -111,7 +112,7 @@ final class GlobalSearchController: LedgerUIEntriesController<GlobalSearchItem, 
     private lazy var hosted = register(UICollectionViewListCell.self) { [weak self] cell, content, _ in
         guard let self else { return }
         cell.backgroundConfiguration = .clear()
-        let sides = rowInsets(LedgerSpace.page)
+        let sides = rowInsets(GlobalSearchMetrics.side)
         if case .blank(let title, let detail) = content {
             cell.contentConfiguration = UIHostingConfiguration { BalancedEmptyState(glyph: "magnifyingglass", title: title, detail: detail) }
                 .margins(.vertical, GlobalSearchMetrics.pad).margins(.leading, sides.leading).margins(.trailing, sides.trailing)
@@ -124,30 +125,30 @@ final class GlobalSearchController: LedgerUIEntriesController<GlobalSearchItem, 
     }
     private lazy var message = register(GlobalSearchMessageCell.self) { [weak self] cell, content, item in
         guard let self, case .message(let text, let retry) = content else { return }
-        cell.show(text, retry: retry, insets: rowInsets(LedgerSpace.page)) { [weak self] in
+        cell.show(text, retry: retry, insets: rowInsets(GlobalSearchMetrics.side)) { [weak self] in
             if item == .message { self?.actions.retry() } else { self?.actions.retryDocuments() }
         }
     }
     private lazy var heading = register(GlobalSearchHeadingCell.self) { [weak self] cell, content, _ in
-        guard let self, case .heading(let section, let aside) = content else { return }
-        cell.show(section, aside: aside, insets: rowInsets(LedgerSpace.page)) { [weak self] in self?.actions.clearRecent() }
+        guard let self, case .heading(let section, let aside, let gap) = content else { return }
+        cell.show(section, aside: aside, gap: gap, insets: rowInsets(GlobalSearchMetrics.side)) { [weak self] in self?.actions.clearRecent() }
     }
     private lazy var line = register(GlobalSearchLineCell.self) { [weak self] cell, content, _ in
         guard let self else { return }
-        let insets = rowInsets(LedgerSpace.page)
+        let insets = rowInsets(GlobalSearchMetrics.side)
         switch content {
-        case .recent(let text): cell.show(.init(title: text), insets: insets)
+        case .recent(let text): cell.show(.init(title: text), recent: true, insets: insets)
         case .line(let line): cell.show(line, insets: insets)
         default: break
         }
     }
     private lazy var hint = register(GlobalSearchHintCell.self) { [weak self] cell, content, _ in
         guard let self, case .hint(let label, let value, let mono) = content else { return }
-        cell.show(label, value: value, mono: mono, insets: rowInsets(LedgerSpace.page))
+        cell.show(label, value: value, mono: mono, insets: rowInsets(GlobalSearchMetrics.side))
     }
     private lazy var columns = register(GlobalSearchColumnsCell.self) { [weak self] cell, content, _ in
         guard let self else { return }
-        let insets = rowInsets(LedgerSpace.page)
+        let insets = rowInsets(GlobalSearchMetrics.side)
         switch content {
         case .columns(let columns, let chevron): cell.show(columns, chevron: chevron, insets: insets)
         case .columnTitles(let columns): cell.showTitles(columns, insets: insets)
@@ -157,11 +158,11 @@ final class GlobalSearchController: LedgerUIEntriesController<GlobalSearchItem, 
     }
     private lazy var transaction = register(GlobalSearchTransactionCell.self) { [weak self] cell, content, _ in
         guard let self, case .transaction(let transaction) = content else { return }
-        cell.show(transaction, insets: rowInsets(LedgerSpace.page))
+        cell.show(transaction, insets: rowInsets(GlobalSearchMetrics.side))
     }
     private lazy var pages = register(GlobalSearchPagesCell.self) { [weak self] cell, content, _ in
         guard let self else { return }
-        let insets = rowInsets(LedgerSpace.page)
+        let insets = rowInsets(GlobalSearchMetrics.side)
         if case .pages(let index, let back, let forward) = content {
             cell.show(index: index, back: back, forward: forward, insets: insets) { [weak self] in self?.actions.turn($0) }
         } else {
@@ -213,34 +214,63 @@ final class GlobalSearchController: LedgerUIEntriesController<GlobalSearchItem, 
 // MARK: - Rows
 
 enum GlobalSearchMetrics {
+    /// A plain list's own side margins.
+    static let side: CGFloat = 16
     /// The room a plain list keeps above and below a row's content.
     static let pad: CGFloat = 15
-    /// The least height of a plain list's row.
-    static let least: CGFloat = 52
+    /// The least height of a plain list's row, which grows with the text up
+    /// to the accessibility sizes: 52.33 points, 59.33 at the largest other.
+    @MainActor
+    static var least: CGFloat { min(60, pad * 2 + LedgerTextSizeOverride.scaledValue(22.33, style: .body)) }
+    /// Between a section's last row and the next section's name.
+    static let sectionGap: CGFloat = 22
+
+    /// Keeps a cell no higher than its content: with only least heights in
+    /// it, a cell stays at the list's estimate of 52 points.
+    @MainActor
+    static func shrink(_ view: UIView) {
+        let height = view.heightAnchor.constraint(equalToConstant: 0)
+        height.priority = .fittingSizeLevel + 10
+        height.isActive = true
+    }
 }
 
-/// A row's content between the page's sides, over a hairline, centred when
-/// it is lower than a list's row. Grey while it is held.
+/// A row's content between the page's sides, over a list's separator,
+/// centred when it is lower than a list's row. Grey while it is held.
 @MainActor
 private class GlobalSearchRowCell: UICollectionViewListCell {
     let body = UIView()
+    /// The row's own hairline, above the room a list keeps under its content.
     let rule = LedgerUIRule()
+    let separator = UIView()
+    private var separatorLeading: NSLayoutConstraint!
+    private var top: NSLayoutConstraint?
+    private let least: NSLayoutConstraint
     private var pins: LedgerUIPins!
-    private var insets = NSDirectionalEdgeInsets.zero
 
     override init(frame: CGRect) {
+        least = body.heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
         super.init(frame: frame)
         backgroundConfiguration = .clear()
         pins = LedgerUIPins(body, in: contentView)
-        let least = body.heightAnchor.constraint(greaterThanOrEqualToConstant: GlobalSearchMetrics.least)
         least.priority = .init(998)
         least.isActive = true
-        rule.translatesAutoresizingMaskIntoConstraints = false
-        body.addSubview(rule)
+        GlobalSearchMetrics.shrink(body)
+        rule.isHidden = true
+        separator.backgroundColor = .separator
+        separator.isUserInteractionEnabled = false
+        for line in [rule, separator] {
+            line.translatesAutoresizingMaskIntoConstraints = false
+            body.addSubview(line)
+            line.trailingAnchor.constraint(equalTo: body.trailingAnchor).isActive = true
+        }
+        separatorLeading = separator.leadingAnchor.constraint(equalTo: body.leadingAnchor)
         NSLayoutConstraint.activate([
             rule.leadingAnchor.constraint(equalTo: body.leadingAnchor),
-            rule.trailingAnchor.constraint(equalTo: body.trailingAnchor),
-            rule.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+            rule.bottomAnchor.constraint(equalTo: body.bottomAnchor, constant: -GlobalSearchMetrics.pad),
+            separatorLeading,
+            separator.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+            separator.heightAnchor.constraint(equalToConstant: 1),
         ])
     }
 
@@ -249,15 +279,28 @@ private class GlobalSearchRowCell: UICollectionViewListCell {
     func hold(_ view: UIView, pad: CGFloat = GlobalSearchMetrics.pad) {
         view.translatesAutoresizingMaskIntoConstraints = false
         body.addSubview(view)
+        let top = view.topAnchor.constraint(greaterThanOrEqualTo: body.topAnchor, constant: pad)
+        self.top = top
         NSLayoutConstraint.activate([
             view.leadingAnchor.constraint(equalTo: body.leadingAnchor),
             view.trailingAnchor.constraint(equalTo: body.trailingAnchor),
             view.centerYAnchor.constraint(equalTo: body.centerYAnchor),
-            view.topAnchor.constraint(greaterThanOrEqualTo: body.topAnchor, constant: pad),
+            top,
         ])
     }
 
-    func fit(_ insets: NSDirectionalEdgeInsets) { pins.set(insets) }
+    /// The least room over and under the content, and the lines beneath.
+    func draw(pad: CGFloat = GlobalSearchMetrics.pad, rule: Bool = false, separator: Bool = true, from leading: CGFloat = 0) {
+        top?.constant = pad
+        self.rule.isHidden = !rule
+        self.separator.isHidden = !separator
+        separatorLeading.constant = leading
+    }
+
+    func fit(_ insets: NSDirectionalEdgeInsets) {
+        pins.set(insets)
+        least.constant = GlobalSearchMetrics.least
+    }
 
     /// The row does something when tapped, and reads as one button.
     func setButton(_ enabled: Bool) {
@@ -274,26 +317,56 @@ private class GlobalSearchRowCell: UICollectionViewListCell {
 
 @MainActor
 private final class GlobalSearchLineCell: GlobalSearchRowCell {
+    private static let symbolSpacing: CGFloat = 16
     private let symbol = UIImageView()
     private let title = UILabel()
     private let detail = UILabel()
+    private let chevron = LedgerUI.chevron()
+    private let line: UIStackView
+    private let symbolWidth, symbolHeight, chevronHeight: NSLayoutConstraint
+    private let least: NSLayoutConstraint
+    /// Kept, as no one else holds it.
+    private lazy var button = UIAccessibilityElement(accessibilityContainer: self)
 
     override init(frame: CGRect) {
+        let words = LedgerUI.stack([title, detail], spacing: 2)
+        line = LedgerUI.stack([symbol, words, chevron], axis: .horizontal, spacing: 16, alignment: .center)
+        symbolWidth = symbol.widthAnchor.constraint(equalToConstant: 24)
+        symbolHeight = symbol.heightAnchor.constraint(equalToConstant: 0)
+        chevronHeight = chevron.heightAnchor.constraint(equalToConstant: 0)
+        least = line.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         super.init(frame: frame)
         symbol.contentMode = .center
-        symbol.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        NSLayoutConstraint.activate([symbolWidth, symbolHeight, chevronHeight])
         title.numberOfLines = 0
-        let words = LedgerUI.stack([title, detail], spacing: 2)
-        let chevron = LedgerUI.chevron()
-        hold(LedgerUI.stack([symbol, words, chevron], axis: .horizontal, spacing: 8, alignment: .center))
+        line.isLayoutMarginsRelativeArrangement = true
+        line.insetsLayoutMarginsFromSafeArea = false
+        hold(line)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ line: GlobalSearchContent.Line, insets: NSDirectionalEdgeInsets) {
+    func show(_ line: GlobalSearchContent.Line, recent: Bool = false, insets: NSDirectionalEdgeInsets) {
+        least.isActive = recent
+        // The system's disclosure mark, which grows with the text; a search
+        // made before has the app's own.
+        let size = LedgerTextSizeOverride.scaledValue(17, style: .body)
+        chevron.image = recent ? LedgerAgentRowType.symbol("chevron.right", size: 12, weight: .semibold)
+            : UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .semibold, scale: .small))
+        // A symbol is as high as it is drawn, not as a line of its size.
+        chevronHeight.constant = chevron.image?.size.height ?? 0
+        chevron.tintColor = recent ? .ledgerThemed(.edge) : .tertiaryLabel
+        self.line.directionalLayoutMargins = .init(top: 0, leading: 0, bottom: 0, trailing: recent ? 0 : size / 10)
+        // At accessibility sizes a list draws a label's symbol smaller, and
+        // its separator from the side.
+        let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        symbolWidth.constant = LedgerTextSizeOverride.scaledValue(24, style: .body)
+        draw(rule: recent, separator: !recent, from: line.symbol == nil || large ? 0 : symbolWidth.constant + Self.symbolSpacing)
         symbol.isHidden = line.symbol == nil
         if let name = line.symbol {
-            symbol.image = LedgerAgentRowType.symbol(name, size: LedgerType.body)
+            symbol.image = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(
+                pointSize: LedgerUI.font(LedgerType.body).pointSize, weight: .regular, scale: large ? .medium : .large))
+            symbolHeight.constant = symbol.image?.size.height ?? 0
             symbol.tintColor = .ledgerThemed(.ink)
         }
         LedgerUI.set(title, line.title, font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.ink))
@@ -306,9 +379,17 @@ private final class GlobalSearchLineCell: GlobalSearchRowCell {
         accessibilityLabel = LedgerUI.spoken([line.title, line.detail ?? ""])
     }
 
-    /// VoiceOver reads the row as one button; tests still find its parts.
+    /// VoiceOver reads the row as one button; tests still find its parts,
+    /// and a search made before as the button it was: a cell is a cell to them.
     override var automationElements: [Any]? {
-        get { [title, detail].filter { !$0.isHidden } }
+        get {
+            let parts: [Any] = [title, detail].filter { !$0.isHidden }
+            guard least.isActive else { return parts }
+            button.accessibilityLabel = accessibilityLabel
+            button.accessibilityTraits = .button
+            button.accessibilityFrameInContainerSpace = bounds
+            return [button] + parts
+        }
         set {}
     }
 }
@@ -341,6 +422,7 @@ private final class GlobalSearchHeadingCell: UICollectionViewListCell {
     private let aside = UILabel()
     private let clear = UIButton(type: .system)
     private var onClear: () -> Void = {}
+    private var least: NSLayoutConstraint!
     private var pins: LedgerUIPins!
 
     override init(frame: CGRect) {
@@ -349,7 +431,9 @@ private final class GlobalSearchHeadingCell: UICollectionViewListCell {
         title.accessibilityTraits = .header
         clear.addAction(UIAction { [weak self] _ in self?.onClear() }, for: .touchUpInside)
         clear.setContentHuggingPriority(.required, for: .horizontal)
-        let line = LedgerUI.stack([title, LedgerUI.spacer(), aside, clear], axis: .horizontal, spacing: 10, alignment: .lastBaseline)
+        clear.configuration = .plain()
+        clear.configuration?.contentInsets = .zero
+        let line = LedgerUI.stack([title, LedgerUI.spacer(), aside, clear], axis: .horizontal, spacing: 10, alignment: .center)
         let box = UIView()
         line.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(line)
@@ -358,24 +442,27 @@ private final class GlobalSearchHeadingCell: UICollectionViewListCell {
             line.trailingAnchor.constraint(equalTo: box.trailingAnchor),
             line.bottomAnchor.constraint(equalTo: box.bottomAnchor),
             line.topAnchor.constraint(greaterThanOrEqualTo: box.topAnchor),
-            box.heightAnchor.constraint(greaterThanOrEqualToConstant: 28),
         ])
-        pins = LedgerUIPins(box, in: contentView, top: 6, bottom: 6)
+        least = box.heightAnchor.constraint(greaterThanOrEqualToConstant: 28)
+        GlobalSearchMetrics.shrink(box)
+        pins = LedgerUIPins(box, in: contentView, top: 10, bottom: 10)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ section: GlobalSearchSection, aside count: String?, insets: NSDirectionalEdgeInsets, clear: @escaping () -> Void) {
+    func show(_ section: GlobalSearchSection, aside count: String?, gap: CGFloat, insets: NSDirectionalEdgeInsets,
+              clear: @escaping () -> Void) {
         onClear = clear
         let font = LedgerUI.font(LedgerType.note, section == .recent ? .medium : .regular)
         LedgerUI.set(title, section.title, font: font, color: .ledgerThemed(.meta))
         aside.isHidden = count == nil
         LedgerUI.set(aside, count ?? "", font: font, color: .ledgerThemed(.meta))
         self.clear.isHidden = section != .recent
-        self.clear.setAttributedTitle(NSAttributedString(string: String(localized: "清除"), attributes: [
+        self.clear.configuration?.attributedTitle = AttributedString(String(localized: "清除"), attributes: AttributeContainer([
             .font: LedgerUI.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.secondary),
-        ]), for: .normal)
-        pins.set(insets)
+        ]))
+        least.isActive = section != .recent
+        pins.set(insets, top: 10 + gap)
     }
 }
 
@@ -413,6 +500,11 @@ private final class GlobalSearchTransactionCell: GlobalSearchRowCell {
     private let context = UIStackView()
     private let amount = UILabel()
     private let spinner = UIActivityIndicatorView(style: .medium)
+    private var insets = NSDirectionalEdgeInsets.zero
+    private var contextWidths: [NSLayoutConstraint] = []
+    private static let dayWidth: CGFloat = 34
+    private static let spacing: CGFloat = 12
+    private static let amountSpacing: CGFloat = 32
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -420,16 +512,19 @@ private final class GlobalSearchTransactionCell: GlobalSearchRowCell {
         title.numberOfLines = 1
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         context.spacing = 6
-        context.alignment = .firstBaseline
+        context.alignment = .center
         amount.numberOfLines = 1
         amount.adjustsFontSizeToFitWidth = true
         amount.minimumScaleFactor = 0.45
         amount.setContentHuggingPriority(.required, for: .horizontal)
         amount.setContentCompressionResistancePriority(.defaultHigh + 10, for: .horizontal)
         let lede = LedgerUI.padded(day, UIEdgeInsets(top: 2, left: 0, bottom: 0, right: 0))
-        lede.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        lede.widthAnchor.constraint(equalToConstant: Self.dayWidth).isActive = true
         let words = LedgerUI.stack([title, LedgerUI.stack([context, LedgerUI.spacer()], axis: .horizontal)], spacing: 3)
-        hold(LedgerUI.stack([lede, words, amount], axis: .horizontal, spacing: 12, alignment: .top), pad: 11 + GlobalSearchMetrics.pad)
+        let line = LedgerUI.stack([lede, words, amount], axis: .horizontal, spacing: Self.spacing, alignment: .top)
+        line.setCustomSpacing(Self.amountSpacing, after: words)
+        hold(line)
+        draw(pad: 11 + GlobalSearchMetrics.pad, rule: true)
         spinner.hidesWhenStopped = true
         spinner.accessibilityLabel = String(localized: "正在读取交易")
         spinner.translatesAutoresizingMaskIntoConstraints = false
@@ -448,18 +543,50 @@ private final class GlobalSearchTransactionCell: GlobalSearchRowCell {
         LedgerUI.set(title, row.title, font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.ink))
         context.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for text in [row.category] + row.tags.map({ "#" + $0 }) {
-            context.addArrangedSubview(LedgerUI.label(text, font: note, color: .ledgerThemed(.meta), lines: 1))
+            let label = LedgerUI.label(text, font: note, color: .ledgerThemed(.meta))
+            context.addArrangedSubview(label)
         }
+        contextWidths = context.arrangedSubviews.map { $0.widthAnchor.constraint(equalToConstant: 0) }
+        contextWidths.forEach { $0.priority = .init(999) }
+        NSLayoutConstraint.activate(contextWidths)
         amount.attributedText = row.amountsVisible
             ? LedgerUI.amount(row.minorUnits, row.currency, size: LedgerType.body, currencyScale: 0.78, token: row.amount.token)
             : NSAttributedString(string: row.amount.text, attributes: [
                 .font: LedgerUI.font(LedgerType.body), .foregroundColor: UIColor.ledgerThemed(row.amount.token),
             ])
         if row.preparing { spinner.startAnimating() } else { spinner.stopAnimating() }
+        self.insets = insets
         fit(insets)
+        fitContext(in: bounds.width)
         setButton(row.enabled)
         accessibilityIdentifier = "transaction-row-\(row.transaction.source.line)"
         accessibilityLabel = LedgerUI.spoken([row.day, row.title, row.category] + row.tags.map { "#" + $0 } + [row.amount.spoken])
+    }
+
+    override func preferredLayoutAttributesFitting(_ attributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
+        fitContext(in: attributes.size.width)
+        return super.preferredLayoutAttributesFitting(attributes)
+    }
+
+    /// Shares the second line out as SwiftUI does: each text, the shortest
+    /// first, takes its own width or an even share of what is left, and wraps
+    /// in it. Labels that wrap do not agree on this by themselves.
+    private func fitContext(in width: CGFloat) {
+        let scale = max(1, traitCollection.displayScale)
+        let texts = context.arrangedSubviews.compactMap { view in
+            (view as? UILabel)?.attributedText.map { ($0.size().width * scale).rounded(.up) / scale }
+        }
+        guard width > 0, texts.count == contextWidths.count else { return }
+        let taken = insets.leading + insets.trailing + Self.dayWidth + Self.spacing + Self.amountSpacing + amount.intrinsicContentSize.width
+        // A very long amount shrinks before the words are gone.
+        var left = max(60, width - taken) - context.spacing * CGFloat(texts.count - 1)
+        for (place, index) in texts.indices.sorted(by: { texts[$0] < texts[$1] }).enumerated() {
+            // A point over is let through: the widths are rounded up.
+            let even = left / CGFloat(texts.count - place)
+            let share = max(0, texts[index] <= even + 1 ? texts[index] : even)
+            left -= share
+            if contextWidths[index].constant != share { contextWidths[index].constant = share }
+        }
     }
 
     override var automationElements: [Any]? {
@@ -473,18 +600,22 @@ private final class GlobalSearchTransactionCell: GlobalSearchRowCell {
 private final class GlobalSearchColumnsCell: GlobalSearchRowCell {
     private let row = UIStackView()
     private var labels: [UILabel] = []
+    private var least: NSLayoutConstraint!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         row.alignment = .firstBaseline
         row.spacing = GlobalSearchColumns.spacing
-        hold(row, pad: 9)
+        hold(row)
+        least = row.heightAnchor.constraint(greaterThanOrEqualToConstant: 36)
     }
 
     required init?(coder: NSCoder) { nil }
 
     func show(_ columns: [GlobalSearchContent.Column], chevron: Bool, insets: NSDirectionalEdgeInsets) {
         fill(columns)
+        least.isActive = true
+        draw()
         if chevron { row.addArrangedSubview(LedgerUI.chevron()) }
         fit(insets)
         setButton(true)
@@ -493,6 +624,8 @@ private final class GlobalSearchColumnsCell: GlobalSearchRowCell {
 
     func showTitles(_ columns: [GlobalSearchContent.Column], insets: NSDirectionalEdgeInsets) {
         fill(columns)
+        least.isActive = false
+        draw(pad: 2 + GlobalSearchMetrics.pad, rule: true, separator: false)
         fit(insets)
         isAccessibilityElement = false
         accessibilityElementsHidden = true
@@ -501,6 +634,8 @@ private final class GlobalSearchColumnsCell: GlobalSearchRowCell {
 
     func show(_ transaction: GlobalSearchContent.Transaction, insets: NSDirectionalEdgeInsets) {
         fill(transaction.columns ?? [])
+        least.isActive = false
+        draw(pad: 9 + GlobalSearchMetrics.pad, rule: true)
         fit(insets)
         setButton(transaction.enabled)
         accessibilityIdentifier = "transaction-row-\(transaction.transaction.source.line)"
@@ -564,7 +699,7 @@ private final class GlobalSearchPagesCell: GlobalSearchRowCell {
     override init(frame: CGRect) {
         super.init(frame: frame)
         row.alignment = .center
-        row.distribution = .fillEqually
+        row.distribution = .equalSpacing
         row.spacing = 8
         hold(row)
     }
