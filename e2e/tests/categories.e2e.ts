@@ -62,6 +62,12 @@ test('分类管理 adds a category, searches and switches between 支出 and 收
   await expect(screen.getByTestId(/^category-row-Expenses:/).first()).toBeVisible();
   shot('categories-added');
 
+  // The page is listed again before the sheet has finished closing, and its
+  // field cannot be written in until then: the sheet takes its keyboard with
+  // it, and a tap on the field then brings the field's own.
+  await expect.poll(() => device.isKeyboardShown(), { timeout: 5_000 }).toBe(false);
+  await tapUntil(search, () => device.isKeyboardShown());
+
   // Search finds it by its name; 收入 does not list it.
   await search.fill('私教');
   await expect(screen.getByText('私教课')).toBeVisible();
