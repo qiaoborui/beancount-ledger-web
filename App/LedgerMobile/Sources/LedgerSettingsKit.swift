@@ -628,7 +628,8 @@ final class LedgerUIListCardRow: UIView {
     }
 }
 
-/// `LedgerCardSegments`: a full-width choice, the selected segment in ink.
+/// `LedgerCardSegments`: a full-width choice, the selected segment in ink, or
+/// `marked` as a chosen thing on a page is.
 @MainActor
 final class LedgerUISegments<Value: Hashable>: UIView {
     private var options: [Value] = []
@@ -637,9 +638,11 @@ final class LedgerUISegments<Value: Hashable>: UIView {
     private var selection: Value?
     private let title: (Value) -> String
     private let identifier: (Value) -> String?
+    private let marked: Bool
     var onSelect: ((Value) -> Void)?
 
-    init(title: @escaping (Value) -> String, identifier: @escaping (Value) -> String? = { _ in nil }) {
+    init(marked: Bool = false, title: @escaping (Value) -> String, identifier: @escaping (Value) -> String? = { _ in nil }) {
+        self.marked = marked
         self.title = title
         self.identifier = identifier
         super.init(frame: .zero)
@@ -694,10 +697,10 @@ final class LedgerUISegments<Value: Hashable>: UIView {
         let apply = {
             for (option, button) in zip(self.options, self.buttons) {
                 let selected = option == selection
-                button.backgroundColor = selected ? .ledgerThemed(.ink) : .clear
+                button.backgroundColor = selected ? .ledgerThemed(self.marked ? .mark : .ink) : .clear
                 button.setAttributedTitle(NSAttributedString(string: self.title(option), attributes: [
                     .font: LedgerUI.font(LedgerType.note, selected ? .semibold : .regular),
-                    .foregroundColor: selected ? UIColor.ledgerThemed(.page) : .ledgerThemed(.meta),
+                    .foregroundColor: selected ? UIColor.ledgerThemed(self.marked ? .onMark : .page) : .ledgerThemed(.meta),
                 ]), for: .normal)
                 button.accessibilityTraits = selected ? [.button, .selected] : .button
             }

@@ -123,7 +123,7 @@ struct LedgerUIEventYear: LedgerUIFormContent {
         private let total = LedgerUIEventMoney.label()
         private let words = UIView()
         private let last = YearView.button("chevron.left", String(localized: "上一年"))
-        private let next = YearView.button("chevron.right", String(localized: "下一年"))
+        private let later = YearView.button("chevron.right", String(localized: "下一年"))
         private let ring = UIView()
 
         private static func button(_ symbol: String, _ label: String) -> UIButton {
@@ -138,8 +138,9 @@ struct LedgerUIEventYear: LedgerUIFormContent {
             column.translatesAutoresizingMaskIntoConstraints = false
             words.addSubview(column)
             words.isAccessibilityElement = true
-            let turns = LedgerUI.stack([last, next], axis: .horizontal)
-            ring.layer.cornerRadius = 18
+            let turns = LedgerUI.stack([last, later], axis: .horizontal)
+            ring.layer.cornerRadius = 18.5
+            ring.layer.cornerCurve = .continuous
             ring.layer.borderWidth = 1
             ring.isUserInteractionEnabled = false
             ring.translatesAutoresizingMaskIntoConstraints = false
@@ -152,15 +153,16 @@ struct LedgerUIEventYear: LedgerUIFormContent {
                 column.trailingAnchor.constraint(equalTo: words.trailingAnchor),
                 column.topAnchor.constraint(equalTo: words.topAnchor),
                 column.bottomAnchor.constraint(equalTo: words.bottomAnchor),
-                ring.leadingAnchor.constraint(equalTo: turns.leadingAnchor),
-                ring.trailingAnchor.constraint(equalTo: turns.trailingAnchor),
+                // The line runs along the outline, half of it outside.
+                ring.leadingAnchor.constraint(equalTo: turns.leadingAnchor, constant: -0.5),
+                ring.trailingAnchor.constraint(equalTo: turns.trailingAnchor, constant: 0.5),
                 ring.centerYAnchor.constraint(equalTo: turns.centerYAnchor),
-                ring.heightAnchor.constraint(equalToConstant: 36),
+                ring.heightAnchor.constraint(equalToConstant: 37),
                 last.widthAnchor.constraint(equalToConstant: 44), last.heightAnchor.constraint(equalToConstant: 44),
-                next.widthAnchor.constraint(equalToConstant: 44), next.heightAnchor.constraint(equalToConstant: 44),
+                later.widthAnchor.constraint(equalToConstant: 44), later.heightAnchor.constraint(equalToConstant: 44),
             ])
             last.addAction(UIAction { [weak self] _ in self?.content.turn.run(-1) }, for: .touchUpInside)
-            next.addAction(UIAction { [weak self] _ in self?.content.turn.run(1) }, for: .touchUpInside)
+            later.addAction(UIAction { [weak self] _ in self?.content.turn.run(1) }, for: .touchUpInside)
             drawRing()
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: YearView, _: UITraitCollection) in view.drawRing() }
         }
@@ -171,7 +173,7 @@ struct LedgerUIEventYear: LedgerUIFormContent {
             LedgerUI.set(title, content.title, font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits, color: .ledgerThemed(.meta))
             total.attributedText = content.total.text(size: LedgerType.hero, showsCurrency: true, currencyScale: 0.62)
             words.accessibilityLabel = LedgerUI.spoken([content.title, content.total.spoken])
-            for (button, on) in [(last, content.hasLast), (next, content.hasNext)] {
+            for (button, on) in [(last, content.hasLast), (later, content.hasNext)] {
                 button.isEnabled = on
                 button.tintColor = .ledgerThemed(on ? .ink : .edge)
             }
@@ -399,7 +401,15 @@ private final class LedgerUIEventBars: UIView {
         for bar in bars.sorted(by: { $0.width > $1.width }) {
             let frame = CGRect(x: bar.x, y: bounds.height - bar.height, width: bar.width, height: bar.height)
             let radius = min(4, frame.width / 2, frame.height)
-            let outline = UIBezierPath(roundedRect: frame, byRoundingCorners: [.topLeft, .topRight], cornerRadii: CGSize(width: radius, height: radius))
+            // `byRoundingCorners` would round more of so narrow a bar.
+            let outline = UIBezierPath()
+            outline.move(to: CGPoint(x: frame.minX, y: frame.maxY))
+            outline.addArc(withCenter: CGPoint(x: frame.minX + radius, y: frame.minY + radius), radius: radius,
+                           startAngle: .pi, endAngle: -.pi / 2, clockwise: true)
+            outline.addArc(withCenter: CGPoint(x: frame.maxX - radius, y: frame.minY + radius), radius: radius,
+                           startAngle: -.pi / 2, endAngle: 0, clockwise: true)
+            outline.addLine(to: CGPoint(x: frame.maxX, y: frame.maxY))
+            outline.close()
             let color = UIColor.ledgerThemed(bar.id == content.chosen ? .ink : .chartMuted)
             if open.contains(bar.id) {
                 context.saveGState()
@@ -459,9 +469,7 @@ struct LedgerUIEventHeading: LedgerUIFormContent {
         override func build() {
             title.numberOfLines = 0
             trailing.numberOfLines = 0
-            trailing.textAlignment = .right
-            trailing.setContentHuggingPriority(.defaultHigh, for: .horizontal)
-            pin(LedgerUI.stack([title, trailing], axis: .horizontal, spacing: LedgerSpace.small, alignment: .firstBaseline), content.insets)
+            pin(LedgerUI.stack([title, LedgerUI.spacer(), trailing], axis: .horizontal, spacing: LedgerSpace.small / 2, alignment: .firstBaseline), content.insets)
             isAccessibilityElement = true
             accessibilityTraits = .header
         }
@@ -529,7 +537,7 @@ struct LedgerUIEventRow: LedgerUIFormContent {
             money.alignment = .trailing
             let line: UIStackView
             if large {
-                line = LedgerUI.stack([lead, words, money], spacing: 4, alignment: .leading)
+                line = LedgerUI.stack([lead, words, LedgerUI.stack([money, LedgerUI.spacer()], axis: .horizontal)], spacing: 4)
             } else {
                 line = LedgerUI.stack([lead, words, money], axis: .horizontal, spacing: LedgerSpace.medium, alignment: .center)
                 lead.widthAnchor.constraint(equalToConstant: LedgerTextSizeOverride.scaledValue(44, style: .body)).isActive = true
