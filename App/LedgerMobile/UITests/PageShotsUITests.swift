@@ -533,6 +533,86 @@ final class PageShotsUITests: XCTestCase {
         shoot("more-reset")
     }
 
+    /// 设置 of a fresh local ledger: the previews' session has no local rows.
+    private func openSettings(_ textSize: String = "UICTContentSizeCategoryL") -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-ui-testing", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+                               "-UIPreferredContentSizeCategoryName", textSize]
+        app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
+        app.launch()
+        XCTAssertTrue(app.revealLedgerSetupMenu())
+        app.buttons["local-ledger-create"].tap()
+        app.buttons["local-ledger-confirm-create"].tap()
+        XCTAssertTrue(app.staticTexts["财务概览"].firstMatch.waitForExistence(timeout: 40))
+        app.compactTab("更多").tap()
+        let settings = app.descendants(matching: .any)["more-settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        settings.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["settings-overview-sections"].firstMatch.waitForExistence(timeout: 10))
+        return app
+    }
+
+    /// Pictures of a page from its top to its end, `pages` screens at most.
+    private func shootDown(_ app: XCUIApplication, _ name: String, pages: Int) {
+        shoot("\(name)-0")
+        writeTexts(app, name: "\(name)-frames-0")
+        for page in 1..<max(pages, 1) {
+            app.swipeUp(velocity: .slow)
+            shoot("\(name)-\(page)", settle: 1.5)
+            writeTexts(app, name: "\(name)-frames-\(page)")
+        }
+    }
+
+    func testSettings() {
+        XCUIDevice.shared.appearance = .light
+        var app = openSettings()
+        shootDown(app, "settings-light", pages: 5)
+        app.terminate()
+        XCUIDevice.shared.appearance = .dark
+        app = openSettings()
+        shootDown(app, "settings-dark", pages: 2)
+        app.terminate()
+        XCUIDevice.shared.appearance = .light
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "xxxl"), ("UICTContentSizeCategoryAccessibilityL", "ax")] {
+            app = openSettings(size)
+            shootDown(app, "settings-\(name)", pages: 3)
+            app.terminate()
+        }
+    }
+
+    /// The rows that change in place: a switch, the menu, and a picker's sheet.
+    func testSettingsStates() {
+        XCUIDevice.shared.appearance = .light
+        let app = openSettings()
+        let cover = app.descendants(matching: .any)["settings-local-privacy-cover"].firstMatch
+        cover.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        shoot("settings-switch-off")
+        cover.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let launchPage = app.descendants(matching: .any)["settings-launch-page"].firstMatch
+        if launchPage.exists {
+            launchPage.tap()
+            shoot("settings-launch-menu")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        }
+        app.descendants(matching: .any)["settings-app-language"].firstMatch.tap()
+        shoot("settings-language-sheet")
+    }
+
+    /// The pages 设置 opens, each from its row.
+    func testSettingsPages() {
+        XCUIDevice.shared.appearance = .light
+        let app = openSettings()
+        for identifier in ["settings-bookkeeping-reminder", "settings-local-files", "settings-prices", "local-storage-settings",
+                           "local-backup-settings", "settings-diagnostics", "settings-acknowledgements"] {
+            let row = app.descendants(matching: .any)[identifier].firstMatch
+            for _ in 0..<6 where !(row.exists && row.isHittable && row.frame.maxY < app.frame.height - 110) { app.swipeUp(velocity: .slow) }
+            row.tap()
+            shootDown(app, "page-\(identifier)", pages: 3)
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
     /// Along the right edge: a swipe that starts on the chart picks a day.
     private func swipeUpBesideChart(_ app: XCUIApplication) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
