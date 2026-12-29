@@ -361,6 +361,7 @@ final class ReconciliationFormController: LedgerUIColumnController {
     private let dateTitle = UILabel()
     private let date = UILabel()
     private let dateRow = LedgerUIPressable()
+    private var dateField: UIView?
     private let written = UIStackView()
     private let error = UILabel()
     private let buttons = UIStackView()
@@ -400,6 +401,7 @@ final class ReconciliationFormController: LedgerUIColumnController {
         add(retry, gap: 8)
         add(field(amountTitle, amount), gap: 18)
         add(field(dateTitle, dateRow), gap: 18)
+        dateField = column.arrangedSubviews.last
         add(written, gap: 20)
         add(error, gap: 10)
         add(buttons, gap: 20)
@@ -456,6 +458,18 @@ final class ReconciliationFormController: LedgerUIColumnController {
         error.isHidden = content.error == nil
         LedgerUI.set(error, content.error ?? "", font: small, color: .ledgerThemed(.expense))
         showButtons(content)
+        fitGaps()
+    }
+
+    /// The gap under a row depends on which row is next: a hidden one still
+    /// leaves the small gap it asked for.
+    private func fitGaps() {
+        let explained = !hint.isHidden || !retry.isHidden
+        column.setCustomSpacing(explained ? 8 : 18, after: note)
+        column.setCustomSpacing(18, after: hint)
+        let foot: CGFloat = error.isHidden ? 20 : 10
+        column.setCustomSpacing(foot, after: written)
+        if let dateField { column.setCustomSpacing(written.isHidden ? 20 + foot : 20, after: dateField) }
     }
 
     private func showKeys(_ content: ReconciliationFormContent) {
