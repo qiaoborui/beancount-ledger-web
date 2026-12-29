@@ -3,6 +3,7 @@ import SwiftUI
 struct PendingInboxView: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     enum FilterTab: String, CaseIterable, Identifiable {
         case all = "全部"
@@ -79,7 +80,6 @@ struct PendingInboxView: View {
             && completedRequest.range == request.range && completedRequest.filter == request.filter && request.readable
     }
     private var totalCount: Int { session.isLocal ? (windowCurrent ? localWindow?.result.totalCount ?? 0 : 0) : pendingItems.count }
-    private var filteredCount: Int { session.isLocal ? (localWindow?.result.counts[selectedTab.filter] ?? 0) : filteredItems.count }
 
     private var allTransactions: [LedgerTransaction] {
         session.isLocal ? (windowCurrent ? accumulated : []) : session.visibleTransactions
@@ -258,71 +258,67 @@ struct PendingInboxView: View {
     }
 
     private var inboxContent: some View {
-        VStack(spacing: 0) {
-            if session.isLocal, let loadError {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(loadError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    Button("重新读取待整理账单") { reload += 1 }.buttonStyle(.balanced(.quiet))
-                }
-                .padding(.horizontal, 20).padding(.top, 8)
-            }
+        LedgerUIListPage(make: { PendingInboxController() }, update: { controller in
+            controller.actions = PendingInboxActions(
+                retry: { reload += 1 },
+                selectFilter: { index in
+                    LedgerFeedback.selection()
+                    selectedTab = FilterTab.allCases[index]
+                },
+                categorize: { prepare($0, action: .category) },
+                editPayee: { prepare($0, action: .payee) },
+                verify: { prepare($0, action: .verify) },
+                edit: { prepare($0, action: .full) },
+                loadMore: { if !busy { Task { await loadWindow() } } })
+            let entries = entries
+            controller.show(head, empty: entries.isEmpty)
+            controller.show(entries, textSize: LedgerTextSizeOverride.scaledValue(100, style: .body), typeSize: dynamicTypeSize)
+        })
+        .ledgerToast(pageToast)
+        // The primary action docks under the list; paging is the list's own
+        // tail, so rows append in place.
+        .safeAreaInset(edge: .bottom, spacing: 0) { footerBar }
+    }
 
-            summaryBand
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
+    /// Something is being read or written: no row can be changed meanwhile.
+    private var busy: Bool { loading || updating || actionID != nil }
 
-            statusTabs
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
+    /// What stays above the list: how much is unsettled, and the filters.
+    private var head: PendingInboxHead {
+        let totals = pendingTotalsByCurrency
+        return PendingInboxHead(
+            error: session.isLocal ? loadError : nil,
+            totals: totals.isEmpty
+                ? [LedgerUIFigure(0, "CNY", token: .expense, showsCurrency: false, amountsVisible: session.amountsVisible)]
+                : totals.map {
+                    LedgerUIFigure($0.minorUnits, $0.currency, token: .expense, showsCurrency: totals.count > 1, amountsVisible: session.amountsVisible)
+                },
+            count: totalCount,
+            filters: FilterTab.allCases.map { tab in
+                .init(title: tab.title, count: session.isLocal ? (localWindow?.result.counts[tab.filter] ?? 0) : countFor(tab),
+                      selected: selectedTab == tab)
+            },
+            textSize: LedgerTextSizeOverride.scaledValue(100, style: .body))
+    }
 
-            if filteredItems.isEmpty {
-                VStack(spacing: 14) {
-                    Spacer()
-                    Image(systemName: "checkmark.circle").font(.system(size: 30, weight: .regular)).foregroundStyle(BalancedPalette.meta)
-                    Text("该分类下没有待整理账单").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .ledgerToast(pageToast)
-                footerBar
-            } else {
-                List {
-                    ForEach(groupedByDate, id: \.date) { group in
-                        Section {
-                            ForEach(group.items, id: \.transaction.id) { item in pendingRow(item) }
-                        } header: {
-                            HStack {
-                                Text(group.date).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                                Spacer()
-                                Text("\(group.items.count) 笔").balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                            }
-                            .padding(.top, 12).padding(.bottom, 5)
-                            .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-                            .textCase(nil)
-                        }
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                    }
-                    if session.isLocal, hasMore {
-                        Section {
-                            loadMoreFooter
-                        }
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    }
-                }
-                .ledgerToast(pageToast)
-                .listStyle(.plain)
-                .listSectionSpacing(0)
-                .scrollContentBackground(.hidden)
-                // The primary action docks under the list; paging is the list's
-                // own tail so rows append in place, the same way `TransactionsView`
-                // scrolls through its bounded windows.
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    footerBar
-                }
+    /// The rows by day, newest first.
+    private var entries: [LedgerUIEntry<PendingInboxItem, PendingInboxContent>] {
+        let labels = accountLabels
+        let enabled = !updating && actionID == nil && !(session.isLocal && loading) && !session.isReadOnlyLedger
+        var entries: [LedgerUIEntry<PendingInboxItem, PendingInboxContent>] = []
+        for group in groupedByDate {
+            entries.append(.init(item: .day(group.date), content: .day(group.date, count: group.items.count)))
+            for (transaction, reasons) in group.items {
+                let shown = TransactionPresentation(transaction: transaction)
+                let visual = TransactionVisualCategory.resolve(transaction: transaction, presentation: shown, accountLabels: labels)
+                entries.append(.init(item: .row(transaction.id), content: .row(.init(
+                    transaction: transaction, title: shown.title, reason: reasons.first?.badgeText ?? "", category: visual.categoryLabel,
+                    minorUnits: shown.minorUnits, currency: shown.currency, income: shown.kind == .income,
+                    amountsVisible: session.amountsVisible, flagged: isFlagged(reasons), enabled: enabled))))
             }
         }
+        if !filteredItems.isEmpty, hasMore { entries.append(.init(item: .more, content: .more(loading: busy))) }
+        return entries
     }
 
     private var footerBar: some View {
@@ -336,64 +332,6 @@ struct PendingInboxView: View {
         .ledgerGlassDock()
     }
 
-    /// `.band`: 待整理金额 (`--out` — unresolved money), 涉及笔数 (ink), then a
-    /// note explaining that classification is incomplete, not the amounts.
-    private var summaryBand: some View {
-        let totals = pendingTotalsByCurrency
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("待整理金额").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                Spacer()
-                // One line per currency; the symbol is shown once there is more
-                // than one, so USD and CNY are never read as one figure.
-                VStack(alignment: .trailing, spacing: 2) {
-                    if totals.isEmpty {
-                        BalancedAmount(minorUnits: 0, currency: "CNY", size: LedgerType.body, color: BalancedPalette.expense)
-                    } else {
-                        ForEach(totals, id: \.currency) { total in
-                            BalancedAmount(minorUnits: total.minorUnits, currency: total.currency, size: LedgerType.body,
-                                color: BalancedPalette.expense, showsCurrency: totals.count > 1)
-                        }
-                    }
-                }
-            }
-            .padding(.vertical, 3)
-            HStack(alignment: .firstTextBaseline) {
-                Text("涉及笔数").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                Spacer()
-                Text("\(totalCount)").balancedFont(size: LedgerType.body, weight: .text).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-            }
-            .padding(.vertical, 3)
-            Text("这些流水已经写入，只是分类或商户还空着。补全不会改变金额。")
-                .balancedFont(size: LedgerType.note)
-                .foregroundStyle(BalancedPalette.meta)
-                .lineSpacing(2)
-                .padding(.top, 8)
-        }
-        .balancedBand()
-    }
-
-    /// The filters with their counts.
-    private var statusTabs: some View {
-        // Scrolls when the counts or large text make it wider than the page.
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: LedgerSpace.page) {
-                ForEach(FilterTab.allCases) { tab in
-                    let count = session.isLocal ? (localWindow?.result.counts[tab.filter] ?? 0) : countFor(tab)
-                    Button {
-                        LedgerFeedback.selection()
-                        withLedgerAnimation(LedgerMotion.segment) { selectedTab = tab }
-                    } label: {
-                        LedgerFilterTab(title: tab.title, count: count, selected: selectedTab == tab)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
-                }
-            }
-        }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-    }
-
     private func countFor(_ tab: FilterTab) -> Int {
         switch tab {
         case .all: return pendingItems.count
@@ -404,108 +342,6 @@ struct PendingInboxView: View {
         }.count
         case .missingPayee: return pendingItems.filter { $0.reasons.contains { if case .missingPayee = $0 { return true }; return false } }.count
         }
-    }
-
-    /// `.txn`: a 34pt-equivalent leading gutter (20pt, since `LedgerTransaction`
-    /// carries a date and no time of day), payee over metadata, amount flush to
-    /// the right page edge in `--out` with a scaled `¥` and no minus sign.
-    ///
-    /// The pencil is an app addition the design has no equivalent for, kept
-    /// because `testLocalPendingInboxHydratesPayeeCancelReopenAndCommit` taps it
-    /// without a swipe. It sits inline after the payee — it edits the payee, so
-    /// that is where it belongs — rather than in the trailing flow, which would
-    /// push the amount 44pt off the page edge the design puts it on. It stays a
-    /// 44×44 target per the hit-target rule.
-    private func pendingRow(_ item: (transaction: LedgerTransaction, reasons: [PendingTransactionReason])) -> some View {
-        let p = TransactionPresentation(transaction: item.transaction)
-        let visual = TransactionVisualCategory.resolve(transaction: item.transaction, presentation: p, accountLabels: accountLabels)
-        let tagText = item.reasons.first?.badgeText ?? ""
-        let flagged = isFlagged(item.reasons)
-        return HStack(alignment: .top, spacing: 0) {
-            Color.clear.frame(width: 20, height: 1)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 0) {
-                    Text(p.title).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                    Button { prepare(item.transaction, action: .payee) } label: {
-                        Image(systemName: "pencil").font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(BalancedPalette.edge)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("pending-edit-payee-" + item.transaction.id)
-                    .accessibilityLabel("补充商户")
-                }
-                .frame(height: 22)
-                HStack(spacing: 6) {
-                    if !tagText.isEmpty { BalancedTag(text: tagText, kind: .pending) }
-                    Text(visual.categoryLabel).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-            }
-            Spacer(minLength: 8)
-            // A fixed *minimum* amount column keeps every row's figure on the
-            // same right edge (`.txn .amt`), but lets the text grow past it
-            // rather than clip when Dynamic Type scales the amount up.
-            BalancedAmount(minorUnits: p.minorUnits, currency: p.currency, size: LedgerType.body, color: amountColor(p.kind), showsCurrency: true, currencyScale: 0.78)
-                .frame(minWidth: 78, alignment: .trailing)
-                .fixedSize(horizontal: true, vertical: false)
-        }
-        .padding(.vertical, 11)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .contentShape(Rectangle())
-        .onTapGesture { prepare(item.transaction, action: .category) }
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-        .disabled(updating || actionID != nil || (session.isLocal && loading) || session.isReadOnlyLedger)
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button("补商户") { prepare(item.transaction, action: .payee) }.tint(BalancedPalette.fill)
-            if flagged {
-                // Through `prepare` so a local ledger reads the editable original
-                // and holds the write action before `markVerified` saves.
-                Button("已核对") { prepare(item.transaction, action: .verify) }.tint(BalancedPalette.income)
-            }
-        }
-        .contextMenu {
-            Button("改分类") { prepare(item.transaction, action: .category) }
-            Button("补商户") { prepare(item.transaction, action: .payee) }
-            if flagged { Button("标为已核对") { prepare(item.transaction, action: .verify) } }
-            Button("完整编辑") { prepare(item.transaction, action: .full) }
-        }
-    }
-
-    /// Tail of the list. Appearing appends the next window; tapping retries a
-    /// stalled fetch. Rows are appended, never replaced, so the scroll position holds.
-    private var loadMoreFooter: some View {
-        let busy = loading || updating || actionID != nil
-        return Button {
-            guard !busy else { return }
-            Task { await loadWindow() }
-        } label: {
-            HStack(spacing: 8) {
-                if busy {
-                    ProgressView().controlSize(.small).tint(BalancedPalette.meta)
-                    Text("正在加载更多待整理账单…")
-                } else {
-                    Image(systemName: "arrow.down.circle").font(.system(size: 14))
-                    Text("继续加载")
-                }
-            }
-            .balancedFont(size: LedgerType.note)
-            .foregroundStyle(BalancedPalette.meta)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
-        .padding(.top, 6)
-        .padding(.bottom, 16)
-        .onAppear {
-            guard !busy else { return }
-            Task { await loadWindow() }
-        }
-        .accessibilityIdentifier("pending-inbox-load-more")
-        .accessibilityLabel(busy ? "正在加载更多待整理账单" : "继续加载更多待整理账单")
     }
 
     private func resetAccumulation() {
