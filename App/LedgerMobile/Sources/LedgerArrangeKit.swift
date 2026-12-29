@@ -58,20 +58,27 @@ final class LedgerUIArrangeController: LedgerUIPlainListController {
     required init?(coder: NSCoder) { nil }
 
     override func makeLayout() -> UICollectionViewLayout {
-        UICollectionViewCompositionalLayout { [weak self] index, environment in
-            var list = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
+        let whole = UICollectionViewCompositionalLayoutConfiguration()
+        whole.interSectionSpacing = 8
+        return UICollectionViewCompositionalLayout(sectionProvider: { [weak self] index, environment in
+            var list = UICollectionLayoutListConfiguration(appearance: .plain)
             list.backgroundColor = .clear
             list.showsSeparators = false
             let part = self?.source?.sectionIdentifier(for: index)
             list.headerMode = part == .reset ? .none : .supplementary
             list.footerMode = part == .shown ? .supplementary : .none
-            return .list(using: list, layoutEnvironment: environment)
-        }
+            list.headerTopPadding = 0
+            let section = NSCollectionLayoutSection.list(using: list, layoutEnvironment: environment)
+            // The words scroll with their rows.
+            section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = false }
+            return section
+        }, configuration: whole)
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         collection.accessibilityIdentifier = identifier
+        collection.contentInset.top = 22
         let rows = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, item in self?.fill(cell, item) }
         let captions = { [weak self] (kind: String) in
             UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: kind) { [weak self] cell, kind, index in
@@ -133,18 +140,27 @@ final class LedgerUIArrangeController: LedgerUIPlainListController {
         guard let arrangement else { return }
         let text = footer ? arrangement.footnote
             : source.sectionIdentifier(for: section) == .shown ? arrangement.heading : String(localized: "可添加")
-        cell.contentConfiguration = LedgerUIFormWords(text: text, insets: NSDirectionalEdgeInsets(top: 7, leading: 20, bottom: 7, trailing: 20))
+        cell.contentConfiguration = LedgerUIFormWords(text: text, insets: NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20),
+                                                       least: footer ? leastRow : 26)
         cell.backgroundConfiguration = .clear()
+    }
+
+    /// A system list's row: a line of body text and its margins.
+    private var leastRow: CGFloat {
+        let line = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection).lineHeight
+        return line + (traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 20 : 32)
     }
 
     private func fill(_ cell: UICollectionViewListCell, _ item: Item) {
         guard let arrangement else { return }
         cell.backgroundConfiguration = .clear()
         cell.accessories = []
+        // What VoiceOver calls the row by when it speaks of its grip.
+        cell.accessibilityLabel = arrangement.shown.first { $0.id == item.id }?.title
         switch item.part {
         case .shown:
             guard let row = arrangement.shown.first(where: { $0.id == item.id }) else { return }
-            cell.contentConfiguration = ArrangeRow(row: row, shown: true, enabled: arrangement.shown.count > 1, least: arrangement.least,
+            cell.contentConfiguration = ArrangeRow(row: row, shown: true, enabled: arrangement.shown.count > 1, least: max(arrangement.least, leastRow),
                                                    tap: LedgerUIFormAction { [weak self] in self?.actions?.remove(row.id) })
             #if targetEnvironment(macCatalyst)
             cell.accessories = [grip(row.id)]
@@ -153,10 +169,10 @@ final class LedgerUIArrangeController: LedgerUIPlainListController {
             #endif
         case .hidden:
             guard let row = arrangement.hidden.first(where: { $0.id == item.id }) else { return }
-            cell.contentConfiguration = ArrangeRow(row: row, shown: false, enabled: arrangement.takesMore, least: arrangement.least,
+            cell.contentConfiguration = ArrangeRow(row: row, shown: false, enabled: arrangement.takesMore, least: max(arrangement.least, leastRow),
                                                    tap: LedgerUIFormAction { [weak self] in self?.actions?.add(row.id) })
         case .reset:
-            cell.contentConfiguration = ArrangeReset(identifier: arrangement.resetIdentifier,
+            cell.contentConfiguration = ArrangeReset(identifier: arrangement.resetIdentifier, least: leastRow,
                                                      tap: LedgerUIFormAction { [weak self] in self?.actions?.reset() })
         }
     }
@@ -268,7 +284,8 @@ private struct ArrangeRow: LedgerUIFormContent {
 
         /// A shown row and a hidden one are laid out differently.
         override func supports(_ configuration: any UIContentConfiguration) -> Bool {
-            (configuration as? ArrangeRow)?.shown == content.shown
+            guard let next = configuration as? ArrangeRow else { return false }
+            return next.shown == content.shown && next.least == content.least
         }
 
         override func build() {
@@ -295,8 +312,13 @@ private struct ArrangeRow: LedgerUIFormContent {
                 button.widthAnchor.constraint(equalToConstant: 44).isActive = true
                 button.heightAnchor.constraint(equalToConstant: 44).isActive = true
                 button.addAction(UIAction { [weak self] _ in self?.content.tap.run(()) }, for: .touchUpInside)
+                #if targetEnvironment(macCatalyst)
+                let beforeGrip: CGFloat = 4
+                #else
+                let beforeGrip: CGFloat = 20
+                #endif
                 pin(LedgerUI.stack([words, button], axis: .horizontal, spacing: 8, alignment: .center),
-                    NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 0), least: content.least)
+                    NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: beforeGrip), least: content.least)
             } else {
                 let plus = LedgerUI.symbol("plus.circle.fill", size: 17, weight: .medium, color: .ledgerThemed(.ink))
                 press.pressedFill = .clear
@@ -325,6 +347,7 @@ private struct ArrangeRow: LedgerUIFormContent {
             button.setImage(LedgerAgentRowType.symbol("minus.circle.fill", size: 17, weight: .medium), for: .normal)
             button.tintColor = .ledgerThemed(content.enabled ? .expense : .meta)
             button.isEnabled = content.enabled
+            button.alpha = content.enabled ? 1 : 0.5
             button.accessibilityIdentifier = row.identifier
             button.accessibilityLabel = row.spoken
         }
@@ -333,6 +356,7 @@ private struct ArrangeRow: LedgerUIFormContent {
 
 private struct ArrangeReset: LedgerUIFormContent {
     var identifier: String
+    var least: CGFloat
     var tap: LedgerUIFormAction<Void>
 
     func makeContentView() -> any UIView & UIContentView { ResetView(self) }
@@ -341,11 +365,15 @@ private struct ArrangeReset: LedgerUIFormContent {
         private let press = LedgerUIPressable()
         private let label = UILabel()
 
+        override func supports(_ configuration: any UIContentConfiguration) -> Bool {
+            (configuration as? ArrangeReset)?.least == content.least
+        }
+
         override func build() {
             press.pressedFill = .clear
             press.onTap = { [weak self] in self?.content.tap.run(()) }
-            press.hold(label)
-            pin(press, NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20), least: 44)
+            press.hold(label, insets: UIEdgeInsets(top: 15, left: 0, bottom: 15, right: 0))
+            pin(press, NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16), least: content.least)
         }
 
         override func fill() {
