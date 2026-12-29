@@ -58,7 +58,8 @@ async function openImportSummary(screen: Screen) {
 /** The safe import's list of every entry. */
 async function openImports(screen: Screen) {
   await openImportSummary(screen);
-  await screen.getByTestId('import-open-list').tap();
+  // The import page is still coming up: a tap in its last moments is lost.
+  await tapUntil(screen.getByTestId('import-open-list'), () => reviewTitle(screen).isVisible(), 2_500);
   await expect(reviewTitle(screen)).toBeVisible({ timeout: 4_000 });
 }
 
