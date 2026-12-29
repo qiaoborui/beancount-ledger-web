@@ -841,6 +841,63 @@ final class PageShotsUITests: XCTestCase {
         shootDown(app, "\(name)-home-hidden", pages: 3)
     }
 
+    func testManualEntry() { shootEntry("entry", textSize: "UICTContentSizeCategoryL") }
+
+    func testManualEntryLarge() { shootEntry("entry-large", textSize: "UICTContentSizeCategoryAccessibilityL") }
+
+    func testManualEntryDark() {
+        XCUIDevice.shared.appearance = .dark
+        let app = openEntry("UICTContentSizeCategoryL")
+        shoot("entry-dark")
+        app.buttons["manual-entry-split"].firstMatch.tap()
+        shoot("entry-dark-split")
+    }
+
+    /// 记一笔 over the made-up ledger.
+    private func openEntry(_ textSize: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--safe-preview", "--open-create-transaction", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+                               "-UIPreferredContentSizeCategoryName", textSize]
+        app.launch()
+        XCTAssertTrue(app.buttons["manual-entry-amount"].firstMatch.waitForExistence(timeout: 30))
+        return app
+    }
+
+    private func shootEntry(_ name: String, textSize: String) {
+        XCUIDevice.shared.appearance = .light
+        let app = openEntry(textSize)
+        func tap(_ identifier: String) { app.descendants(matching: .any)[identifier].firstMatch.tap() }
+        func type(_ keys: [String]) { for key in keys { tap("manual-entry-key-\(key)") } }
+        shoot(name)
+        writeFrames(app, prefix: "manual-entry-", name: "\(name)-frames")
+        tap("transaction-edit-save")
+        shoot("\(name)-refused")
+        type(["3", "2", "plus", "6", ".", "5"])
+        shoot("\(name)-sum")
+        writeFrames(app, prefix: "manual-entry-", name: "\(name)-sum-frames")
+        tap("transaction-edit-save")
+        tap("manual-entry-from")
+        shoot("\(name)-from")
+        writeFrames(app, prefix: "manual-entry-", name: "\(name)-from-frames")
+        tap("manual-entry-kind-income")
+        shoot("\(name)-income")
+        tap("manual-entry-kind-transfer")
+        shoot("\(name)-transfer")
+        tap("manual-entry-kind-expense")
+        tap("manual-entry-note")
+        XCTAssertTrue(app.textFields["manual-entry-payee"].firstMatch.waitForExistence(timeout: 5))
+        shoot("\(name)-note", settle: 1.5)
+        writeFrames(app, prefix: "manual-entry-", name: "\(name)-note-frames")
+        // The keyboard is up without a tap on the field.
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        tap("manual-entry-note-done")
+        XCTAssertTrue(app.buttons["manual-entry-split"].firstMatch.waitForExistence(timeout: 5))
+        tap("manual-entry-split")
+        type(["2", "0"])
+        shoot("\(name)-split")
+        writeFrames(app, prefix: "manual-entry-", name: "\(name)-split-frames")
+    }
+
     /// Along the right edge: a swipe that starts on the chart picks a day.
     private func swipeUpBesideChart(_ app: XCUIApplication) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
