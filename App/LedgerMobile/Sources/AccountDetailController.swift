@@ -288,7 +288,7 @@ private final class AccountDetailHero: UIView {
     private let balance = UILabel()
     private let arrow = UIImageView()
     private let change = UILabel()
-    private let changePill = LedgerUIWell(color: .clear, radius: 12)
+    private let changePill = LedgerUIWell(color: .clear, radius: nil)
     private let openingTitle = UILabel()
     private let opening = UILabel()
     private let openingLine: UIStackView
@@ -300,7 +300,7 @@ private final class AccountDetailHero: UIView {
     private let small = UIButton(type: .custom)
 
     init() {
-        closedPill = LedgerUIWell(color: .ledgerThemed(.page), radius: 12)
+        closedPill = LedgerUIWell(color: .ledgerThemed(.page), radius: nil)
         openingLine = LedgerUI.stack([openingTitle, opening], axis: .horizontal, spacing: 4, alignment: .firstBaseline)
         assertions.axis = .vertical
         assertions.spacing = 8
@@ -392,11 +392,6 @@ private final class AccountDetailHero: UIView {
             view.topAnchor.constraint(greaterThanOrEqualTo: box.topAnchor),
             box.heightAnchor.constraint(greaterThanOrEqualToConstant: height),
         ])
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        for pill in [closedPill, changePill] { pill.layer.cornerRadius = pill.bounds.height / 2 }
     }
 
     func show(_ content: AccountDetailHeroContent) {
