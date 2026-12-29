@@ -258,4 +258,73 @@ final class PageShotsUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    // MARK: 对账
+
+    private func writeTexts(_ app: XCUIApplication, name: String) {
+        let elements = app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex + app.textFields.allElementsBoundByIndex
+        let lines = elements.map { "\($0.identifier)\t\($0.label)\t\($0.frame)" }
+        XCTAssertNoThrow(try lines.joined(separator: "\n").write(
+            to: directory.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8))
+    }
+
+    private func openReconciliation(_ app: XCUIApplication) {
+        openAccounts(app)
+        app.buttons["账户操作"].firstMatch.tap()
+        app.buttons["账户对账"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'reconciliation-row-'"))
+            .firstMatch.waitForExistence(timeout: 10))
+    }
+
+    func testReconciliation() {
+        for (appearance, name) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
+            XCUIDevice.shared.appearance = appearance
+            let app = launch()
+            openReconciliation(app)
+            shoot("reconcile-\(name)", settle: 1.5)
+            if name == "light" { writeTexts(app, name: "reconcile-frames") }
+            element(app, "reconciliation-row-Assets:Bank:Daily").tap()
+            shoot("reconcile-\(name)-form", settle: 2)
+            if name == "light" { writeTexts(app, name: "reconcile-form-frames") }
+            app.swipeUp(velocity: .slow)
+            shoot("reconcile-\(name)-form-scrolled")
+            app.terminate()
+        }
+    }
+
+    func testReconciliationStates() {
+        XCUIDevice.shared.appearance = .light
+        let app = launch()
+        openReconciliation(app)
+        element(app, "reconciliation-filter-待对账").tap()
+        shoot("reconcile-pending")
+        element(app, "reconciliation-filter-异常").tap()
+        shoot("reconcile-error")
+        element(app, "reconciliation-filter-全部").tap()
+        app.swipeDown(velocity: .slow)
+        shoot("reconcile-pulled")
+        element(app, "reconciliation-row-Assets:Bank:Daily").tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("1")
+        shoot("reconcile-form-typing")
+        app.swipeDown()
+        shoot("reconcile-form-changed")
+        app.swipeUp(velocity: .slow)
+        shoot("reconcile-form-changed-scrolled")
+        app.terminate()
+    }
+
+    func testReconciliationLargeText() {
+        XCUIDevice.shared.appearance = .light
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "xxxl"), ("UICTContentSizeCategoryAccessibilityL", "ax")] {
+            let app = launch(size)
+            openReconciliation(app)
+            shoot("reconcile-\(name)")
+            element(app, "reconciliation-row-Assets:Bank:Daily").tap()
+            shoot("reconcile-\(name)-form", settle: 1.5)
+            app.terminate()
+        }
+    }
 }
