@@ -30,7 +30,11 @@ struct LedgerUIEntryPage: View {
     let parts: [LedgerUIEntryPart]
     let foot: [LedgerUIEntryPart]
     var enabled = true
+    /// The room under the last piece, at the end of the scroll.
+    var end = LedgerSpace.card
     @Binding var errorMessage: String?
+    /// Whether the caret is in one of the page's fields.
+    var writing: (Bool) -> Void = { _ in }
     /// The foot's height with the keyboard under it: the toast stays over it.
     @State private var footHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -39,6 +43,8 @@ struct LedgerUIEntryPage: View {
         ZStack {
             LedgerUIKitPage(make: { LedgerUIEntryController() }, update: { controller in
                 controller.measured = { footHeight = $0 }
+                controller.writing = writing
+                controller.end = end
                 controller.show(bar: bar, parts: parts, foot: foot, typeSize: dynamicTypeSize)
                 controller.view.isUserInteractionEnabled = enabled
             })
@@ -59,6 +65,8 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
 
     var swiftUISides = LedgerUIListInsets() { didSet { if swiftUISides != oldValue { fitSides() } } }
     var measured: (CGFloat) -> Void = { _ in }
+    var writing: (Bool) -> Void = { _ in }
+    var end = LedgerSpace.card { didSet { if end != oldValue { scroll.contentInset.bottom = end } } }
     private let scroll = EntryScrollView()
     private let bar = UIStackView()
     private let column = UIStackView()
@@ -66,6 +74,8 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
     private var views: [String: any UIView & UIContentView] = [:]
     private var typeSize: DynamicTypeSize?
     private var footHeight: CGFloat = -1
+    private var scrollHeight: CGFloat = 0
+    private weak var field: UITextField?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -73,6 +83,7 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
         view.tintColor = .ledgerThemed(.ink)
         view.keyboardLayoutGuide.usesBottomSafeArea = false
         scroll.keyboardDismissMode = .interactive
+        scroll.contentInset.bottom = end
         let middle = UILayoutGuide()
         view.addLayoutGuide(middle)
         for stack in [bar, column, foot] {
@@ -86,7 +97,8 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
         view.addSubview(foot)
         let safe = view.safeAreaLayoutGuide
         let across = middle.widthAnchor.constraint(equalTo: safe.widthAnchor)
-        across.priority = .defaultHigh
+        // Over what any piece of the page would rather measure.
+        across.priority = .init(999)
         let rest = foot.bottomAnchor.constraint(equalTo: safe.bottomAnchor)
         rest.priority = .defaultHigh
         NSLayoutConstraint.activate([
@@ -104,7 +116,7 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
             column.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             column.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
             column.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -LedgerSpace.card),
+            column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
             column.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
             foot.leadingAnchor.constraint(equalTo: middle.leadingAnchor),
             foot.trailingAnchor.constraint(equalTo: middle.trailingAnchor),
@@ -112,6 +124,25 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
             foot.bottomAnchor.constraint(lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor),
             rest,
         ])
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(began), name: UITextField.textDidBeginEditingNotification, object: nil)
+        center.addObserver(self, selector: #selector(ended), name: UITextField.textDidEndEditingNotification, object: nil)
+    }
+
+    @objc private func began(_ note: Notification) {
+        guard let field = note.object as? UITextField, field.isDescendant(of: view) else { return }
+        if self.field == nil { writing(true) }
+        self.field = field
+    }
+
+    @objc private func ended(_ note: Notification) {
+        guard let left = note.object as? UITextField, left === field else { return }
+        // Moving from one field to another passes straight through.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let field, !field.isFirstResponder else { return }
+            self.field = nil
+            writing(false)
+        }
     }
 
     func show(bar nextBar: LedgerUIEntryPart, parts: [LedgerUIEntryPart], foot nextFoot: [LedgerUIEntryPart], typeSize: DynamicTypeSize) {
@@ -174,6 +205,14 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        if scroll.bounds.height < scrollHeight, let field, field.isDescendant(of: column) {
+            // The keyboard came up: the field being written in stays in sight.
+            DispatchQueue.main.async { [weak self, weak field] in
+                guard let self, let field, field.window != nil else { return }
+                scroll.scrollRectToVisible(field.convert(field.bounds, to: scroll).insetBy(dx: 0, dy: -16), animated: true)
+            }
+        }
+        scrollHeight = scroll.bounds.height
         let height = max(0, view.safeAreaLayoutGuide.layoutFrame.maxY - scroll.frame.maxY)
         guard abs(height - footHeight) > 0.5 else { return }
         footHeight = height
@@ -249,7 +288,7 @@ class LedgerUIEntryControl: UIControl {
     }
 }
 
-/// `ManualEntryRoundGlyph`: a 44pt round button of the page's bar.
+/// A 44pt round button of the page's bar.
 @MainActor
 final class LedgerUIRoundButton: UIButton {
     init(_ symbol: String, id: String, spoken: String) {
@@ -1048,31 +1087,49 @@ struct LedgerUIEntryKeypad: LedgerUIFormContent {
     }
 }
 
-/// `.balanced(.primary)` across the page.
+/// `.balanced(.primary)` or `.balanced(.outline)` across the page.
 struct LedgerUIEntryButton: LedgerUIFormContent {
     var id: String
     var title: String
+    var spoken: String?
+    var quiet = false
+    var busy = false
     var tap: LedgerUIFormAction<Void>
 
     func makeContentView() -> any UIView & UIContentView { ButtonView(self) }
 
     private final class ButtonView: LedgerUIFormContentView<LedgerUIEntryButton> {
         private let press = LedgerUIEntryControl()
+        private let ground = LedgerUIWell(radius: nil)
         private let label = UILabel()
+        private let wheel = UIActivityIndicatorView(style: .medium)
 
         override func build() {
-            press.hold(LedgerUIWell(color: .ledgerThemed(.fill), radius: nil))
-            press.hold(label, NSDirectionalEdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18), centered: true)
+            press.hold(ground)
+            let row = LedgerUI.stack([wheel, label], axis: .horizontal, spacing: LedgerSpace.small, alignment: .center)
+            row.isUserInteractionEnabled = false
+            row.translatesAutoresizingMaskIntoConstraints = false
+            press.addSubview(row)
+            wheel.color = .ledgerThemed(.onFill)
             pin(press, NSDirectionalEdgeInsets(top: LedgerSpace.small, leading: LedgerSpace.page, bottom: LedgerSpace.small, trailing: LedgerSpace.page),
                 least: 48)
+            NSLayoutConstraint.activate([
+                row.centerXAnchor.constraint(equalTo: press.centerXAnchor),
+                row.centerYAnchor.constraint(equalTo: press.centerYAnchor),
+                row.topAnchor.constraint(greaterThanOrEqualTo: press.topAnchor),
+                row.leadingAnchor.constraint(greaterThanOrEqualTo: press.leadingAnchor, constant: 18),
+            ])
             press.tap = { [weak self] in self?.content.tap.run(()) }
         }
 
         override func fill() {
-            LedgerUI.set(label, content.title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.onFill))
-            label.textAlignment = .center
+            ground.backgroundColor = .ledgerThemed(content.quiet ? .sunken : .fill)
+            LedgerUI.set(label, content.title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(content.quiet ? .ink : .onFill))
+            if content.busy { wheel.startAnimating() } else { wheel.stopAnimating() }
+            press.isEnabled = !content.busy
+            press.accessibilityTraits = content.busy ? [.button, .notEnabled] : .button
             press.accessibilityIdentifier = content.id
-            press.accessibilityLabel = content.title
+            press.accessibilityLabel = content.spoken ?? content.title
         }
     }
 }
