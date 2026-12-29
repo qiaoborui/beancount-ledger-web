@@ -26,7 +26,7 @@ struct LedgerUICardField: Equatable {
     var title: String
     var control: Control
     var enabled = true
-    /// Without a hairline over it, and a little lower.
+    /// Without a hairline over it, a little lower, and on one line at every text size.
     var bare = false
     var write: LedgerUIFormAction<String>?
     var pick: LedgerUIFormAction<Date>?
@@ -161,6 +161,10 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     private var contentHeight: CGFloat = 0
     /// A page measured for its sheet does not bounce while it fits.
     var measured: ((CGFloat) -> Void)? { didSet { scroll.alwaysBounceVertical = measured == nil } }
+    /// From the keyboard's top to the page's foot.
+    private let covered = UIView()
+    private var keyboard: CGFloat = 0
+    private var room: CGFloat = 0
 
     init(identifier: String? = nil, margin: CGFloat = 16, top: CGFloat = 0, bottom: CGFloat = 24, docked: Bool = false) {
         self.identifier = identifier
@@ -173,10 +177,19 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     override func build() {
         scroll.accessibilityIdentifier = identifier
         view.tintColor = .ledgerThemed(.fill)
+        covered.isHidden = true
+        covered.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(covered)
+        NSLayoutConstraint.activate([
+            covered.topAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            covered.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            covered.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            covered.widthAnchor.constraint(equalToConstant: 0),
+        ])
     }
 
     override var footAnchor: NSLayoutYAxisAnchor {
-        guard let band else { return super.footAnchor }
+        guard let band else { return view.bottomAnchor }
         if band.superview == nil {
             band.backgroundColor = .ledgerThemed(.page)
             band.translatesAutoresizingMaskIntoConstraints = false
@@ -230,7 +243,13 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     /// Room under the page's end, such as for a toast over it.
     func leave(_ room: CGFloat) {
         loadViewIfNeeded()
-        if scroll.contentInset.bottom != room { scroll.contentInset.bottom = room }
+        self.room = room
+        clearFoot()
+    }
+
+    private func clearFoot() {
+        if scroll.contentInset.bottom != room + keyboard { scroll.contentInset.bottom = room + keyboard }
+        if scroll.verticalScrollIndicatorInsets.bottom != keyboard { scroll.verticalScrollIndicatorInsets.bottom = keyboard }
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -240,14 +259,21 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // The keyboard came up: the field being written in stays in sight.
+        // The page runs on behind the keyboard, and scrolls clear of it; with
+        // a band at its foot it ends there, over the keyboard.
+        let inset = band == nil ? max(0, covered.frame.height - view.safeAreaInsets.bottom) : 0
+        if abs(inset - keyboard) > 0.5 {
+            keyboard = inset
+            clearFoot()
+        }
         let content = scroll.contentSize.height
         if measured != nil, content > 0, abs(content - contentHeight) > 0.5 {
             contentHeight = content
             // Not while SwiftUI is still updating.
             DispatchQueue.main.async { [weak self] in self?.measured?(content) }
         }
-        let height = scroll.bounds.height
+        // The keyboard came up: the field being written in stays in sight.
+        let height = scroll.bounds.height - keyboard
         defer { pageHeight = height }
         guard height < pageHeight, let row = views.values.lazy.compactMap({ kept -> UIView? in
             if (kept.view as? any LedgerUIFormWriting)?.isWriting == true { return kept.view }
@@ -630,7 +656,7 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
         controls.alignment = .center
         build()
         let line: UIStackView
-        if large {
+        if large, !field.bare {
             line = LedgerUI.stack([title, LedgerUI.stack([LedgerUI.spacer(), controls], axis: .horizontal, spacing: 0, alignment: .center)], spacing: 4)
         } else {
             title.setContentHuggingPriority(.defaultHigh, for: .horizontal)
@@ -713,7 +739,7 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
             if case .time = field.control { picker.datePickerMode = .time } else { picker.datePickerMode = .date }
             picker.preferredDatePickerStyle = .compact
             // The system's date button does not wrap: larger, it is wider than the screen.
-            picker.maximumContentSizeCategory = .accessibilityMedium
+            if !field.bare { picker.maximumContentSizeCategory = .accessibilityMedium }
             picker.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 field.pick?.run(picker.date)
