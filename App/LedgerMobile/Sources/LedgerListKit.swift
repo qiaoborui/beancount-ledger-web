@@ -29,6 +29,9 @@ class LedgerUIPlainListController: UIViewController, UICollectionViewDelegate {
     var onRest: (Bool) -> Void = { _ in }
     private var insets = LedgerUIListInsets()
 
+    /// Where the list begins: under the page's head, where a page has one.
+    var headAnchor: NSLayoutYAxisAnchor { view.topAnchor }
+
     /// The list's layout.
     func makeLayout() -> UICollectionViewLayout { UICollectionViewCompositionalLayout.list(using: .init(appearance: .plain)) }
 
@@ -57,7 +60,7 @@ class LedgerUIPlainListController: UIViewController, UICollectionViewDelegate {
         NSLayoutConstraint.activate([
             collection.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collection.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            collection.topAnchor.constraint(equalTo: view.topAnchor),
+            collection.topAnchor.constraint(equalTo: headAnchor),
             collection.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
     }

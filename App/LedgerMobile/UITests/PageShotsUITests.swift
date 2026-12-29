@@ -23,10 +23,10 @@ final class PageShotsUITests: XCTestCase {
         XCUIDevice.shared.appearance = .light
     }
 
-    private func launch(_ textSize: String = "UICTContentSizeCategoryL") -> XCUIApplication {
+    private func launch(_ textSize: String = "UICTContentSizeCategoryL", _ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--safe-preview", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-                               "-UIPreferredContentSizeCategoryName", textSize]
+                               "-UIPreferredContentSizeCategoryName", textSize] + extra
         app.launch()
         XCTAssertTrue(app.staticTexts["财务概览"].firstMatch.waitForExistence(timeout: 30))
         return app
@@ -432,6 +432,48 @@ final class PageShotsUITests: XCTestCase {
             shoot("search-\(name)-results", settle: 2)
             search(app, "a")
             shoot("search-\(name)-kinds", settle: 2)
+            app.terminate()
+        }
+    }
+
+    // MARK: 待整理
+
+    private func openPending(_ textSize: String = "UICTContentSizeCategoryL") -> XCUIApplication {
+        let app = launch(textSize, ["--pending-ui-testing"])
+        app.buttons["test-open-pending-inbox"].tap()
+        XCTAssertTrue(app.staticTexts["待整理金额"].waitForExistence(timeout: 10))
+        return app
+    }
+
+    func testPending() {
+        for (appearance, name) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
+            XCUIDevice.shared.appearance = appearance
+            let app = openPending()
+            shoot("pending-\(name)", settle: 1.5)
+            if name == "light" { writeTexts(app, name: "pending-frames") }
+            app.staticTexts["街角小店"].press(forDuration: 1.2)
+            shoot("pending-\(name)-menu")
+            app.terminate()
+        }
+    }
+
+    func testPendingStates() {
+        XCUIDevice.shared.appearance = .light
+        let app = openPending()
+        for filter in ["未分类", "待核对", "缺商户"] {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filter)).firstMatch.tap()
+            shoot("pending-\(filter)")
+        }
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '全部'")).firstMatch.tap()
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '一家名字'")).firstMatch.swipeLeft(velocity: .slow)
+        shoot("pending-swiped")
+        app.staticTexts["退回款"].tap()
+        app.staticTexts["退回款"].tap()
+        shoot("pending-category-sheet", settle: 1.5)
+        app.terminate()
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "xxxl"), ("UICTContentSizeCategoryAccessibilityL", "ax")] {
+            let app = openPending(size)
+            shoot("pending-\(name)", settle: 1.5)
             app.terminate()
         }
     }
