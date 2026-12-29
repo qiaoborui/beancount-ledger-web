@@ -34575,6 +34575,16 @@
         }
       }
     },
+    "调整顺序" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reorder"
+          }
+        }
+      }
+    },
     "调整首页分区和底部标签，设置记账提醒" : {
       "localizations" : {
         "en" : {
