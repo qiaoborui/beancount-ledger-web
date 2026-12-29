@@ -141,8 +141,7 @@ private final class ReconciliationSummaryCell: UICollectionViewListCell {
         super.init(frame: frame)
         backgroundConfiguration = .clear()
         rows.axis = .vertical
-        rows.spacing = 6
-        pins = LedgerUIPins(reconciliationBand(LedgerUI.padded(rows, UIEdgeInsets(top: 3, left: 0, bottom: 3, right: 0))), in: contentView, top: 10)
+        pins = LedgerUIPins(reconciliationBand(rows), in: contentView, top: 10)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -154,7 +153,8 @@ private final class ReconciliationSummaryCell: UICollectionViewListCell {
             let value = LedgerUI.label(count.count.map { String(localized: "\($0) 个账户") } ?? "–",
                                        font: LedgerUI.font(LedgerType.body).ledgerMonospacedDigits,
                                        color: .ledgerThemed(count.count == nil ? .meta : count.token))
-            rows.addArrangedSubview(LedgerUI.stack([title, LedgerUI.spacer(), value], axis: .horizontal, spacing: 8, alignment: .firstBaseline))
+            let line = LedgerUI.stack([title, LedgerUI.spacer(), value], axis: .horizontal, spacing: 8, alignment: .firstBaseline)
+            rows.addArrangedSubview(LedgerUI.padded(line, UIEdgeInsets(top: 3, left: 0, bottom: 3, right: 0)))
         }
         pins.set(insets)
     }
@@ -170,7 +170,8 @@ private final class ReconciliationFilterCell: UICollectionViewListCell {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundConfiguration = .clear()
-        pins = LedgerUIPins(bar, in: contentView, top: 4)
+        // A list's row is at least 52 points high; the tabs' own are 44.
+        pins = LedgerUIPins(bar, in: contentView, top: 6, bottom: 2)
     }
 
     required init?(coder: NSCoder) { nil }

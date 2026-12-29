@@ -523,15 +523,17 @@ extension LedgerUI {
     /// `BalancedKeyTotalText`: a figure after a smaller, quieter symbol.
     static func total(_ minorUnits: Int, _ currency: String, size: CGFloat, currencyScale: CGFloat, tracking: CGFloat = 0,
                       prefix: String = "", token: LedgerThemeToken = .ink, amountsVisible: Bool) -> NSAttributedString {
-        let figure: [NSAttributedString.Key: Any] = [
-            .font: LedgerAgentRowType.font(size, .medium, relativeTo: .title2), .foregroundColor: UIColor.ledgerThemed(token), .kern: tracking,
-        ]
+        func attributes(_ font: UIFont, _ token: LedgerThemeToken) -> [NSAttributedString.Key: Any] {
+            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.ledgerThemed(token)]
+            // A kern of nought would undo the font's own kerning.
+            if tracking != 0 { attributes[.kern] = tracking }
+            return attributes
+        }
+        let figure = attributes(LedgerAgentRowType.font(size, .medium, relativeTo: .title2), token)
         guard amountsVisible else { return NSAttributedString(string: "••••••", attributes: figure) }
         let text = NSMutableAttributedString(string: prefix, attributes: figure)
-        text.append(NSAttributedString(string: MoneyText.currencySymbol(for: currency), attributes: [
-            .font: LedgerAgentRowType.font(size * currencyScale, relativeTo: .title2),
-            .foregroundColor: UIColor.ledgerThemed(.meta), .kern: tracking,
-        ]))
+        text.append(NSAttributedString(string: MoneyText.currencySymbol(for: currency), attributes:
+            attributes(LedgerAgentRowType.font(size * currencyScale, relativeTo: .title2), .meta)))
         text.append(NSAttributedString(string: MoneyText.format(minorUnits: abs(minorUnits), currency: currency, showsCurrency: false),
                                        attributes: figure))
         return text
