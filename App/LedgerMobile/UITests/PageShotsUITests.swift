@@ -478,6 +478,61 @@ final class PageShotsUITests: XCTestCase {
         }
     }
 
+    private func openMore(_ textSize: String = "UICTContentSizeCategoryL") -> XCUIApplication {
+        let app = launch(textSize)
+        app.compactTab("更多").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["more-settings"].firstMatch.waitForExistence(timeout: 10))
+        return app
+    }
+
+    private func scrollToMoreEnd(_ app: XCUIApplication) {
+        for _ in 0..<4 { app.swipeUp() }
+    }
+
+    func testMore() {
+        for (appearance, name) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
+            XCUIDevice.shared.appearance = appearance
+            let app = openMore()
+            shoot("more-\(name)-top")
+            if name == "light" { writeTexts(app, name: "more-frames") }
+            scrollToMoreEnd(app)
+            shoot("more-\(name)-end")
+            app.terminate()
+        }
+        XCUIDevice.shared.appearance = .light
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "xxxl"), ("UICTContentSizeCategoryAccessibilityL", "ax")] {
+            let app = openMore(size)
+            shoot("more-\(name)-top")
+            app.swipeUp(velocity: .slow)
+            shoot("more-\(name)-scrolled")
+            app.terminate()
+        }
+    }
+
+    /// Editing the page: hide, pin, unpin, and the standard layout again.
+    func testMoreEditing() {
+        XCUIDevice.shared.appearance = .light
+        let app = openMore()
+        func tap(_ identifier: String) { app.descendants(matching: .any)[identifier].firstMatch.tap() }
+        scrollToMoreEnd(app)
+        tap("more-edit")
+        shoot("more-editing-end")
+        tap("more-hide-query")
+        tap("more-pin-categories")
+        shoot("more-editing-changed")
+        for _ in 0..<4 { app.swipeDown() }
+        shoot("more-editing-top")
+        writeTexts(app, name: "more-editing-frames")
+        tap("more-edit-done")
+        shoot("more-three-across")
+        scrollToMoreEnd(app)
+        shoot("more-hidden-count")
+        tap("more-edit")
+        tap("more-reset-layout")
+        tap("more-edit")
+        shoot("more-reset")
+    }
+
     /// Along the right edge: a swipe that starts on the chart picks a day.
     private func swipeUpBesideChart(_ app: XCUIApplication) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))

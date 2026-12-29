@@ -400,36 +400,4 @@ extension LedgerAssistantAccess {
     }
 }
 
-/// The page's entrance in 更多 (`prominent`, a row under 设置) and
-/// in the assistant's settings (a row in a card). It always shows where the
-/// purchase stands, so the assistant's one price is never hidden away.
-struct LedgerAssistantEntryLink: View {
-    var prominent = false
-    @ObservedObject private var store = LedgerAssistantStore.shared
-
-    var body: some View {
-        // The purchase is switched off: no entrance to it anywhere.
-        if LedgerAssistantAccess.purchasesEnabled { link }
-    }
-
-    private var link: some View {
-        NavigationLink { LedgerAssistantUnlockView() } label: {
-            if prominent {
-                row
-            } else {
-                LedgerCard { row }
-            }
-        }
-        .buttonStyle(LedgerCardPressStyle(cornerRadius: prominent ? 0 : LedgerRound.card))
-        .navigationLinkIndicatorVisibility(.hidden)
-        .task { await store.refreshAllowanceIfStale() }
-        .accessibilityIdentifier("assistant-entry")
-    }
-
-    private var row: some View {
-        LedgerCardRow(systemImage: "sparkles", title: String(localized: "Pilot"), detail: store.access.shortStatus,
-                      symbolWidth: prominent ? 40 : 26) { LedgerCardChevron() }
-    }
-}
-
 #endif
