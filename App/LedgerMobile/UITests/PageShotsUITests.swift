@@ -172,12 +172,12 @@ final class PageShotsUITests: XCTestCase {
         app.swipeUp(velocity: .slow)
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'account-link-'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.swipeLeft(velocity: .slow)
-        shoot("accounts-swipe-left")
-        app.staticTexts["账户"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 0.6)
         row.press(forDuration: 1)
         shoot("accounts-context-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.75)).tap()
+        Thread.sleep(forTimeInterval: 0.6)
+        row.swipeLeft(velocity: .slow)
+        shoot("accounts-swipe-left")
         app.terminate()
     }
 

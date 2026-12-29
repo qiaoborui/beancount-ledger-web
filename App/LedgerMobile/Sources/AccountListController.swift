@@ -474,7 +474,19 @@ private final class AccountListRangeCell: UICollectionViewListCell {
         }
         let row = LedgerUI.stack(buttons, axis: .horizontal)
         row.distribution = .fillEqually
-        pins = LedgerUIPins(row, in: contentView, top: 10)
+        // Ten points under the chart, in the middle of a system row's height.
+        let box = LedgerUI.padded(row, UIEdgeInsets(top: 10, left: 0, bottom: 0, right: 0))
+        let line = UIView()
+        box.translatesAutoresizingMaskIntoConstraints = false
+        line.addSubview(box)
+        NSLayoutConstraint.activate([
+            line.heightAnchor.constraint(greaterThanOrEqualToConstant: 52),
+            box.leadingAnchor.constraint(equalTo: line.leadingAnchor),
+            box.trailingAnchor.constraint(equalTo: line.trailingAnchor),
+            box.centerYAnchor.constraint(equalTo: line.centerYAnchor),
+            box.topAnchor.constraint(greaterThanOrEqualTo: line.topAnchor),
+        ])
+        pins = LedgerUIPins(line, in: contentView)
     }
 
     required init?(coder: NSCoder) { nil }
