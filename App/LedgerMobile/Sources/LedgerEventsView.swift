@@ -1,10 +1,12 @@
 import SwiftUI
+import UIKit
 
 /// 事件: a year of trips, moves and the like, standing where they were, and
 /// under them the tags that run on. Pushed from 更多 and 收支分析; a sheet
 /// wraps it in its own stack and passes `barless: false`.
 struct EventTagListView: View {
     @EnvironmentObject private var session: LedgerSession
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The page under it hides the system bar, so this one draws the app's.
     var barless = true
 
@@ -17,7 +19,6 @@ struct EventTagListView: View {
     @State private var query = ""
     @State private var editing = false
     @State private var openTag: String?
-    @FocusState private var searchFocused: Bool
 
     private var today: String { LedgerDateRange.today(now: session.now) }
     private var readable: Bool { session.phase == .ready && !session.privacyShielded }
@@ -34,38 +35,11 @@ struct EventTagListView: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if searching { searchField }
-                    if unreadableCount > 0 {
-                        StatusBanner(message: String(localized: "有 \(unreadableCount) 个事件的写法无法识别，请在账本文件 events.bean 里检查。"),
-                                     style: .pending).padding(.top, 6)
-                    }
-                    if !readable {
-                        EmptyView()
-                    } else if session.isLocal, let error = session.localEventTagSummaryError {
-                        EventReportErrorPanel(title: String(localized: "标签汇总读取失败"), detail: error, action: String(localized: "重试")) {
-                            Task { await session.loadLocalEventTagSummaries(force: true) }
-                        }
-                    } else if session.isLocal && session.localEventTagSummaries == nil {
-                        LedgerLoadingView(title: String(localized: "正在统计全部标签…"))
-                    } else {
-                        let catalog = catalog
-                        if catalog.isEmpty { emptyState } else if !trimmedQuery.isEmpty { results(catalog) } else { content(catalog, proxy) }
-                    }
-                }
-                .padding(.horizontal, LedgerSpace.page)
-                .padding(.bottom, LedgerSpace.section)
-                .frame(maxWidth: LedgerLayout.readableContentWidth, alignment: .leading)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollDismissesKeyboard(.interactively)
-        }
-        .scrollContentBackground(.hidden)
-        .background(BalancedPalette.page)
-        .tint(BalancedPalette.fill)
-        .accessibilityIdentifier("events-list")
+        LedgerUICardFormPage(identifier: "events-list", margin: LedgerSpace.page, bottom: LedgerSpace.section, parts: parts,
+                             bring: selection.map { "event-" + $0 }, host: { id in AnyView(hosted(id)) })
+        .frame(maxWidth: LedgerLayout.readableContentWidth)
+        .frame(maxWidth: .infinity)
+        .background(BalancedPalette.page.ignoresSafeArea())
         .ledgerSubpageChrome(String(localized: "事件"), actions: AnyView(actions))
         .environment(\.ledgerBarlessPush, barless)
         .task(id: readKey) { await load() }
@@ -81,7 +55,7 @@ struct EventTagListView: View {
         HStack(spacing: 0) {
             Button {
                 withLedgerAnimation(.easeOut(duration: 0.2)) { searching.toggle() }
-                if searching { searchFocused = true } else { query = "" }
+                if !searching { query = "" }
             } label: {
                 Image(systemName: "magnifyingglass").font(.system(size: 16)).frame(width: 44, height: 44)
                     .foregroundStyle(BalancedPalette.ink)
@@ -100,27 +74,36 @@ struct EventTagListView: View {
         }
     }
 
-    private var searchField: some View {
-        HStack(spacing: LedgerSpace.small) {
-            Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
-                .accessibilityHidden(true)
-            TextField("搜索事件和标签", text: $query)
-                .balancedFont(size: LedgerType.body)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .focused($searchFocused)
-                .accessibilityIdentifier("events-search-field")
-        }
-        .padding(.horizontal, LedgerSpace.card)
-        .frame(minHeight: 44)
-        .background(BalancedPalette.sunken, in: Capsule())
-        .padding(.bottom, LedgerSpace.medium)
-    }
-
     // MARK: Content
 
-    @ViewBuilder private func content(_ catalog: LedgerEventCatalog, _ proxy: ScrollViewProxy) -> some View {
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = []
+        if searching { parts.append(.content(id: "search", LedgerUIEventSearch(text: query, change: LedgerUIFormAction { query = $0 }))) }
+        if unreadableCount > 0 { parts.append(.hosted(id: "unreadable", key: "\(unreadableCount)")) }
+        guard readable else { return parts }
+        if session.isLocal, let error = session.localEventTagSummaryError { return parts + [.hosted(id: "error", key: error)] }
+        if session.isLocal, session.localEventTagSummaries == nil { return parts + [.hosted(id: "loading")] }
+        let catalog = catalog
+        if catalog.isEmpty { return parts + emptyParts }
+        return parts + (trimmedQuery.isEmpty ? content(catalog) : results(catalog))
+    }
+
+    /// What the kit does not draw: the states of reading the ledger.
+    @ViewBuilder private func hosted(_ id: String) -> some View {
+        switch id {
+        case "unreadable":
+            StatusBanner(message: String(localized: "有 \(unreadableCount) 个事件的写法无法识别，请在账本文件 events.bean 里检查。"),
+                         style: .pending).padding(.top, 6)
+        case "error":
+            EventReportErrorPanel(title: String(localized: "标签汇总读取失败"), detail: session.localEventTagSummaryError ?? "",
+                                  action: String(localized: "重试")) {
+                Task { await session.loadLocalEventTagSummaries(force: true) }
+            }
+        default: LedgerLoadingView(title: String(localized: "正在统计全部标签…"))
+        }
+    }
+
+    private func content(_ catalog: LedgerEventCatalog) -> [LedgerUICardPart] {
         let today = today
         let year = year ?? catalog.startingYear(today: today)
         let events = catalog.events(in: year)
@@ -129,114 +112,89 @@ struct EventTagListView: View {
             ?? session.ledger?.valuationCurrency ?? "CNY"
         let selected = events.contains { $0.id == selection } ? selection
             : events.max { $0.amount(shown).net < $1.amount(shown).net }?.id
-        header(year: year, count: events.count, years: catalog.years(today: today), total: totals.first { $0.currency == shown }?.net ?? 0,
-               currency: shown)
-        LedgerEventCurrencyPicker(amounts: totals, selection: shown) { currency = $0 }
-        if events.isEmpty {
-            Text(catalog.events.isEmpty ? "还没有带日期的事件。打开一个标签，可以把它设成事件。" : "这一年没有事件。")
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .padding(.vertical, LedgerSpace.section)
-        } else {
-            LedgerEventSkylineChart(events: events, year: year, currency: shown, today: today, selection: selected) { id in
+        let years = catalog.years(today: today)
+        var parts: [LedgerUICardPart] = [.content(id: "year", LedgerUIEventYear(
+            title: String(localized: "\(String(year)) 年 · \(events.count) 个事件"),
+            total: LedgerUIEventMoney(net: totals.first { $0.currency == shown }?.net ?? 0, currency: shown, visible: session.amountsVisible),
+            hasLast: years.contains(year - 1), hasNext: years.contains(year + 1),
+            turn: LedgerUIFormAction { step in
                 LedgerFeedback.selection()
-                withLedgerAnimation(.easeOut(duration: 0.2)) {
-                    selection = id
-                    proxy.scrollTo(id)
-                }
-            }
-            .padding(.top, LedgerSpace.small)
-            .padding(.bottom, LedgerSpace.medium)
-            LazyVStack(spacing: 0) {
-                ForEach(events) { event in
-                    row(event, currency: shown, selected: event.id == selected).id(event.id)
-                }
-            }
+                self.year = year + step
+                selection = nil
+            }))]
+        if totals.count > 1 {
+            parts.append(.content(id: "currencies", LedgerUIEventCurrencies(
+                amounts: totals.map(money), chosen: shown, choose: LedgerUIFormAction { currency = $0 })))
+        }
+        if events.isEmpty {
+            let words = catalog.events.isEmpty ? String(localized: "还没有带日期的事件。打开一个标签，可以把它设成事件。") : String(localized: "这一年没有事件。")
+            parts.append(.content(id: "none", LedgerUIFormWords(text: words, insets: NSDirectionalEdgeInsets(
+                top: LedgerSpace.section, leading: 0, bottom: LedgerSpace.section, trailing: 0))))
+        } else {
+            parts.append(.content(id: "skyline", skyline(events, year: year, currency: shown, selected: selected)))
+            parts += events.map { row($0, currency: shown, selected: $0.id == selected) }
         }
         if !catalog.tags.isEmpty {
-            LedgerEventHeading(title: String(localized: "长期标签"), trailing: String(localized: "不按起止日期算"))
-                .padding(.top, LedgerSpace.section)
-                .padding(.bottom, LedgerSpace.small)
-            LazyVStack(spacing: 0) {
-                ForEach(catalog.tags) { row($0, currency: nil, selected: false) }
+            parts.append(.content(id: "tags", LedgerUIEventHeading(
+                title: String(localized: "长期标签"), trailing: String(localized: "不按起止日期算"),
+                insets: NSDirectionalEdgeInsets(top: LedgerSpace.section, leading: 0, bottom: LedgerSpace.small, trailing: 0))))
+            parts += catalog.tags.map { row($0, currency: nil, selected: false) }
+        }
+        return parts
+    }
+
+    private func money(_ amount: EventTagAmount) -> LedgerUIEventMoney {
+        LedgerUIEventMoney(net: amount.net, currency: amount.currency, visible: session.amountsVisible)
+    }
+
+    private func skyline(_ events: [LedgerEvent], year: Int, currency: String, selected: String?) -> LedgerUIEventSkyline {
+        LedgerUIEventSkyline(
+            source: events,
+            events: events.map { event in
+                let amount = money(event.amount(currency))
+                let when = event.start.map { LedgerEventText.range($0, event.end) } ?? ""
+                return LedgerUIEventSkyline.Event(id: event.id, name: event.name, money: amount,
+                                                  open: event.isOngoing(today: today) || event.isUpcoming(today: today),
+                                                  spoken: "\(event.name), \(when), \(amount.spoken)")
+            },
+            year: year, currency: currency, today: today, chosen: selected, large: dynamicTypeSize.isAccessibilitySize,
+            choose: LedgerUIFormAction { id in
+                LedgerFeedback.selection()
+                selection = id
+            })
+    }
+
+    private func row(_ event: LedgerEvent, currency: String?, selected: Bool) -> LedgerUICardPart {
+        var end: String?
+        if let start = event.start {
+            if event.isOngoing(today: today) {
+                end = String(localized: "今天")
+            } else if let last = event.end, last != start {
+                end = LedgerEventText.short(last)
             }
         }
+        // The page's currency first.
+        let first = event.amounts.filter { $0.currency == currency }
+        let amounts = first + event.amounts.filter { $0.currency != currency }
+        return .content(id: "event-" + event.id, LedgerUIEventRow(
+            id: event.tag, start: event.start.map(LedgerEventText.short), end: end, name: event.name,
+            detail: LedgerEventText.detail(event, today: today), amounts: amounts.map(money), chosen: selected,
+            large: dynamicTypeSize.isAccessibilitySize, tap: LedgerUIFormAction { openTag = event.tag }))
     }
 
-    private func header(year: Int, count: Int, years: ClosedRange<Int>, total: Int, currency: String) -> some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(String(year)) 年 · \(count) 个事件").balancedFont(size: LedgerType.note).monospacedDigit()
-                    .foregroundStyle(BalancedPalette.meta)
-                LedgerEventAmount(net: total, currency: currency, size: LedgerType.hero, showsCurrency: true, currencyScale: 0.62)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: LedgerSpace.small)
-            HStack(spacing: 0) {
-                turn(to: year - 1, "chevron.left", label: String(localized: "上一年"), in: years)
-                turn(to: year + 1, "chevron.right", label: String(localized: "下一年"), in: years)
-            }
-            .overlay(Capsule().stroke(BalancedPalette.rule, lineWidth: 1).frame(height: 36))
-        }
-        .padding(.top, LedgerSpace.medium)
-    }
-
-    private func turn(to target: Int, _ symbol: String, label: String, in years: ClosedRange<Int>) -> some View {
-        Button {
-            LedgerFeedback.selection()
-            year = target
-            selection = nil
-        } label: {
-            Image(systemName: symbol).font(.system(size: 13, weight: .medium))
-                .foregroundStyle(years.contains(target) ? BalancedPalette.ink : BalancedPalette.edge)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!years.contains(target))
-        .accessibilityLabel(label)
-    }
-
-    private func row(_ event: LedgerEvent, currency: String?, selected: Bool) -> some View {
-        Button { openTag = event.tag } label: {
-            LedgerEventRow(event: event, currency: currency, today: today)
-                .padding(.horizontal, LedgerSpace.medium)
-                .background(selected ? BalancedPalette.sunken : .clear, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(LedgerCardPressStyle())
-        // The fill reaches past the page's margin; the text stays on it.
-        .padding(.horizontal, -LedgerSpace.medium)
-        .accessibilityIdentifier("event-tag-summary-" + event.tag)
-    }
-
-    @ViewBuilder private func results(_ catalog: LedgerEventCatalog) -> some View {
+    private func results(_ catalog: LedgerEventCatalog) -> [LedgerUICardPart] {
         let found = catalog.matching(trimmedQuery)
-        if found.isEmpty {
-            BalancedEmptyState(glyph: "magnifyingglass", title: String(localized: "没有找到"),
-                               detail: String(localized: "换个名称或标签试试。"))
-        } else {
-            LazyVStack(spacing: 0) {
-                ForEach(found) { row($0, currency: nil, selected: false) }
-            }
-        }
+        guard found.isEmpty else { return found.map { row($0, currency: nil, selected: false) } }
+        return [.content(id: "unfound", LedgerUIEmptyNote(symbol: "magnifyingglass", title: String(localized: "没有找到"),
+                                                          detail: String(localized: "换个名称或标签试试。")))]
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 4) {
-            BalancedEmptyState(glyph: "flag", title: String(localized: "还没有事件"),
-                detail: String(localized: "旅行、搬家、装修这类有始有终的事，给相关交易加上同一个标签，就能在这里单独核算。"))
-            if session.canEditEvents {
-                Button { editing = true } label: {
-                    Text("新建事件").balancedFont(size: LedgerType.body, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.onFill)
-                        .padding(.horizontal, 20)
-                        .frame(minHeight: 44)
-                        .background(BalancedPalette.fill, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("events-empty-add")
-            }
-        }
+    private var emptyParts: [LedgerUICardPart] {
+        let note = LedgerUICardPart.content(id: "empty", LedgerUIEmptyNote(
+            symbol: "flag", title: String(localized: "还没有事件"),
+            detail: String(localized: "旅行、搬家、装修这类有始有终的事，给相关交易加上同一个标签，就能在这里单独核算。")))
+        guard session.canEditEvents else { return [note] }
+        return [note, .capsule(id: "events-empty-add", title: String(localized: "新建事件"), tap: LedgerUIFormAction { editing = true })]
     }
 
     private func load() async {

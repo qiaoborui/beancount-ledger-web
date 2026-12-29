@@ -28,6 +28,10 @@ struct LedgerUICardField: Equatable {
     var enabled = true
     /// Without a hairline over it, a little lower, and on one line at every text size.
     var bare = false
+    /// The first day a date can be.
+    var earliest: Date?
+    /// What a value is written in.
+    var token = LedgerThemeToken.meta
     var write: LedgerUIFormAction<String>?
     var pick: LedgerUIFormAction<Date>?
     var step: LedgerUIFormAction<Int>?
@@ -143,6 +147,10 @@ struct LedgerUICardDock: Equatable {
     var id: String
     var title: String
     var enabled = true
+    var busy = false
+    /// The page's main button as a card's, which the keyboard covers: its
+    /// 完成 stands there. Else a capsule that rides on the keyboard.
+    var covered = false
     var tap: LedgerUIFormAction<Void>
 }
 
@@ -158,6 +166,7 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     private var dock: (part: LedgerUICardDock, button: LedgerUICardButton)?
     private let band: UIView?
     private var revealed: String?
+    private var brought: String?
     private var contentHeight: CGFloat = 0
     /// A page measured for its sheet does not bounce while it fits.
     var measured: ((CGFloat) -> Void)? { didSet { scroll.alwaysBounceVertical = measured == nil } }
@@ -211,10 +220,14 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
             return
         }
         dock?.button.removeFromSuperview()
-        let button = LedgerUICardButton(id: next.id, wide: next.title, enabled: next.enabled, tap: next.tap)
+        let button = next.covered
+            ? LedgerUICardButton(id: next.id, title: next.title, busy: next.busy, enabled: next.enabled, tap: next.tap)
+            : LedgerUICardButton(id: next.id, wide: next.title, enabled: next.enabled, tap: next.tap)
+        if next.covered, !next.enabled { button.alpha *= 0.4 }
+        let space: CGFloat = next.covered ? LedgerSpace.small : 12
         button.translatesAutoresizingMaskIntoConstraints = false
         band.addSubview(button)
-        let rest = button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12)
+        let rest = button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -space)
         rest.priority = .defaultHigh
         // No taller than its words need: the page above has no height of its own.
         let least = button.heightAnchor.constraint(equalToConstant: 0)
@@ -223,11 +236,11 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
             least,
             button.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
             button.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
-            button.topAnchor.constraint(equalTo: band.topAnchor, constant: 12),
-            button.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
-            button.bottomAnchor.constraint(lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor, constant: -12),
+            button.topAnchor.constraint(equalTo: band.topAnchor, constant: space),
+            button.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -space),
             rest,
         ])
+        if !next.covered { button.bottomAnchor.constraint(lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor, constant: -space).isActive = true }
         dock = (next, button)
     }
 
@@ -241,6 +254,18 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
             let inset = scroll.adjustedContentInset
             let most = max(-inset.top, scroll.contentSize.height + inset.bottom - scroll.bounds.height)
             scroll.setContentOffset(CGPoint(x: 0, y: min(most, part.convert(part.bounds, to: scroll).minY - inset.top)), animated: true)
+        }
+    }
+
+    /// Scrolls no further than a part needs to be in sight, once each time
+    /// another is asked for.
+    func bring(_ id: String?) {
+        defer { brought = id }
+        guard let id, id != brought else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let part = views[id]?.view, part.window != nil else { return }
+            view.layoutIfNeeded()
+            scroll.scrollRectToVisible(part.convert(part.bounds, to: scroll), animated: !UIAccessibility.isReduceMotionEnabled)
         }
     }
 
@@ -264,8 +289,12 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // The page runs on behind the keyboard, and scrolls clear of it; with
-        // a band at its foot it ends there, over the keyboard.
-        let inset = band == nil ? max(0, covered.frame.height - view.safeAreaInsets.bottom) : 0
+        // a band at its foot it ends there, over the keyboard or behind it.
+        let inset = if let band {
+            dock?.part.covered == true ? max(0, covered.frame.height - band.frame.height) : 0
+        } else {
+            max(0, covered.frame.height - view.safeAreaInsets.bottom)
+        }
         if abs(inset - keyboard) > 0.5 {
             keyboard = inset
             clearFoot()
@@ -385,6 +414,8 @@ struct LedgerUICardFormPage: View {
     /// The part to bring to the top, and room under the page's end.
     var reveal: String?
     var room: CGFloat = 0
+    /// The part to scroll into sight.
+    var bring: String?
     /// Told the height of the page's content, for a sheet no taller than it.
     var measured: ((CGFloat) -> Void)?
     var host: (String) -> AnyView = { _ in AnyView(EmptyView()) }
@@ -399,6 +430,7 @@ struct LedgerUICardFormPage: View {
             controller.show(dock: dock)
             controller.leave(room)
             controller.reveal(reveal)
+            controller.bring(bring)
             controller.measured = measured
         })
         .background(BalancedPalette.page.ignoresSafeArea())
@@ -782,6 +814,7 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
             suffix.isHidden = unit == nil
             LedgerUI.set(suffix, unit ?? "", font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.meta))
         case let .date(date), let .time(date):
+            if picker.minimumDate != next.earliest { picker.minimumDate = next.earliest }
             if picker.date != date { picker.date = date }
         case let .stepper(number, range):
             stepper.minimumValue = Double(range.lowerBound)
@@ -795,7 +828,7 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
             press.accessibilityIdentifier = next.id
             press.accessibilityLabel = LedgerUI.spoken([next.title, text])
         case let .value(text):
-            LedgerUI.set(value, text, font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.meta))
+            LedgerUI.set(value, text, font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(next.token))
             value.accessibilityIdentifier = next.id
         }
     }

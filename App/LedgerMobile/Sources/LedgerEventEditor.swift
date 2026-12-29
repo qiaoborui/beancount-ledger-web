@@ -18,7 +18,6 @@ struct LedgerEventEditor: View {
     @State private var prepared = false
     @State private var busy = false
     @State private var errorMessage: String?
-    @FocusState private var focused: Bool
 
     private var record: LedgerEventRecord {
         let first = LedgerDateRange.format(start)
@@ -31,34 +30,10 @@ struct LedgerEventEditor: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: LedgerSpace.card) {
-                    nameCard
-                    dateCard
-                    preview
-                }
-                .padding(.horizontal, LedgerSpace.page)
-                .padding(.top, 6)
-                .padding(.bottom, LedgerSpace.section)
-            }
+            LedgerUICardFormPage(margin: LedgerSpace.page, top: 6, bottom: LedgerSpace.section, parts: parts, dock: LedgerUICardDock(
+                id: "event-save", title: String(localized: "保存"), enabled: !record.tag.isEmpty, busy: busy, covered: true,
+                tap: LedgerUIFormAction { Task { await save() } }))
             .ledgerToast($errorMessage)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
-            .safeAreaInset(edge: .bottom) {
-                // The keyboard's 完成 floats over this place.
-                if !focused {
-                    Button { Task { await save() } } label: { PrimaryButtonLabel(title: String(localized: "保存"), loading: busy) }
-                        .buttonStyle(.plain)
-                        .disabled(busy || record.tag.isEmpty)
-                        .opacity(record.tag.isEmpty ? 0.4 : 1)
-                        .padding(.horizontal, LedgerSpace.page)
-                        .padding(.vertical, LedgerSpace.small)
-                        .background(BalancedPalette.page)
-                        .accessibilityIdentifier("event-save")
-                }
-            }
             .navigationTitle(event == nil ? "新建事件" : "编辑事件")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -66,10 +41,6 @@ struct LedgerEventEditor: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.disabled(busy)
                         .accessibilityLabel("取消").accessibilityIdentifier("event-cancel")
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("完成") { focused = false }
                 }
             }
         }
@@ -82,56 +53,49 @@ struct LedgerEventEditor: View {
         }
     }
 
-    private var nameCard: some View {
-        LedgerCard {
-            LedgerCardField(title: String(localized: "名称")) {
-                TextField("例如：东京", text: $name)
-                    .multilineTextAlignment(.trailing)
-                    .focused($focused)
-                    .accessibilityIdentifier("event-name")
-            }
-            LedgerCardField(title: String(localized: "标签")) {
-                if let event {
-                    Text(verbatim: "#" + event.tag).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
-                } else {
-                    TextField("例如：tokyo-trip", text: $tag)
-                        .multilineTextAlignment(.trailing)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.asciiCapable)
-                        .focused($focused)
-                        .accessibilityIdentifier("event-tag")
-                }
-            }
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = [
+            .card(id: "names", [nameField, tagField]),
+            .card(id: "dates", dateItems, gap: LedgerSpace.card),
+            .note(id: "event-hint", hint),
+        ]
+        if !record.tag.isEmpty {
+            parts.append(.content(id: "directive", LedgerUIEventDirective(text: LedgerEventsFile.directive(record).joined(separator: "\n")),
+                                  gap: LedgerSpace.card))
         }
+        return parts
     }
 
-    private var dateCard: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.small) {
-            LedgerCard {
-                LedgerCardSegments(options: LedgerEventKind.allCases, selection: $kind, title: \.title,
-                                   identifier: { "event-kind-\($0.rawValue)" })
-                    .padding(LedgerSpace.medium)
-                if kind == .event {
-                    LedgerCardField(title: String(localized: "开始")) {
-                        DatePicker("开始", selection: $start, displayedComponents: .date).labelsHidden().recurringControlSize()
-                            .accessibilityIdentifier("event-start")
-                    }
-                    LedgerCardField(title: String(localized: "已定结束日期")) {
-                        Toggle("已定结束日期", isOn: $ended).labelsHidden().accessibilityIdentifier("event-has-end")
-                    }
-                    if ended {
-                        LedgerCardField(title: String(localized: "结束")) {
-                            DatePicker("结束", selection: $end, in: start..., displayedComponents: .date).labelsHidden().recurringControlSize()
-                                .accessibilityIdentifier("event-end")
-                        }
-                    }
-                }
-            }
-            Text(hint).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, LedgerSpace.card)
+    private var nameField: LedgerUICardItem {
+        .field(LedgerUICardField(id: "event-name", title: String(localized: "名称"),
+                                 control: .text(name, placeholder: String(localized: "例如：东京"), kind: .words),
+                                 write: LedgerUIFormAction { name = $0 }))
+    }
+
+    private var tagField: LedgerUICardItem {
+        if let event {
+            return .field(LedgerUICardField(id: "event-tag", title: String(localized: "标签"), control: .value("#" + event.tag), token: .secondary))
         }
+        return .field(LedgerUICardField(id: "event-tag", title: String(localized: "标签"),
+                                        control: .text(tag, placeholder: String(localized: "例如：tokyo-trip"), kind: .ascii),
+                                        write: LedgerUIFormAction { tag = $0 }))
+    }
+
+    private var dateItems: [LedgerUICardItem] {
+        let kinds = LedgerEventKind.allCases
+        var items: [LedgerUICardItem] = [.choice(LedgerUICardChoice(
+            id: "event-kind", titles: kinds.map(\.title), identifiers: kinds.map { "event-kind-\($0.rawValue)" },
+            chosen: kinds.firstIndex(of: kind) ?? 0, choose: LedgerUIFormAction { kind = kinds[$0] }))]
+        guard kind == .event else { return items }
+        items.append(.field(LedgerUICardField(id: "event-start", title: String(localized: "开始"), control: .date(start),
+                                              pick: LedgerUIFormAction { start = $0 })))
+        items.append(.field(LedgerUICardField(id: "event-has-end", title: String(localized: "已定结束日期"), control: .toggle(ended),
+                                              set: LedgerUIFormAction { ended = $0 })))
+        if ended {
+            items.append(.field(LedgerUICardField(id: "event-end", title: String(localized: "结束"), control: .date(end), earliest: start,
+                                                  pick: LedgerUIFormAction { end = $0 })))
+        }
+        return items
     }
 
     private var hint: String {
@@ -139,21 +103,6 @@ struct LedgerEventEditor: View {
         let trip = LedgerEventGuess.isTrip(tag: record.tag, name: record.name)
         let before = trip ? String(localized: "开始日之前的交易算「出发前」，不计入日均。") : String(localized: "开始日之前的交易算「开始前」，不计入日均。")
         return event?.isGuessed == true ? String(localized: "日期按最密集的几天猜出，可以改。") + before : before
-    }
-
-    @ViewBuilder private var preview: some View {
-        if !record.tag.isEmpty {
-            LedgerCard(padding: LedgerSpace.card) {
-                VStack(alignment: .leading, spacing: LedgerSpace.small) {
-                    Text("写入 events.bean").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    Text(verbatim: LedgerEventsFile.directive(record).joined(separator: "\n"))
-                        .balancedMono(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
     }
 
     private func prepare() {
@@ -170,7 +119,7 @@ struct LedgerEventEditor: View {
 
     private func save() async {
         guard !busy else { return }
-        focused = false
+        LedgerUI.endEditing()
         busy = true
         defer { busy = false }
         do {

@@ -532,7 +532,7 @@ protocol LedgerUIFormWriting: UIView {
 
 /// A field to write in, under its name where the page gives it one.
 struct LedgerUIFormField: LedgerUIFormContent {
-    enum Kind { case words, code, address, secret, capitals, amount }
+    enum Kind { case words, code, address, secret, capitals, amount, ascii }
 
     /// What tests find the field by.
     var id: String
@@ -603,6 +603,7 @@ extension LedgerUIFormField.Kind {
         field.keyboardType = switch self {
         case .address: .URL
         case .amount: .decimalPad
+        case .ascii: .asciiCapable
         default: .default
         }
         field.textContentType = switch self {
