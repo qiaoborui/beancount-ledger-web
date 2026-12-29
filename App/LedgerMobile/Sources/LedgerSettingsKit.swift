@@ -39,9 +39,10 @@ enum LedgerUI {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
         paragraph.lineBreakMode = label.numberOfLines == 1 ? .byTruncatingTail : .byWordWrapping
-        label.attributedText = NSAttributedString(string: text, attributes: [
-            .font: font, .foregroundColor: color, .paragraphStyle: paragraph, .kern: tracking,
-        ])
+        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: paragraph]
+        // A kern of nought would undo the font's own kerning.
+        if tracking != 0 { attributes[.kern] = tracking }
+        label.attributedText = NSAttributedString(string: text, attributes: attributes)
     }
 
     static func symbol(_ name: String, size: CGFloat, weight: UIImage.SymbolWeight = .regular, color: UIColor) -> UIImageView {
@@ -534,7 +535,7 @@ final class LedgerUICardRow: UIView {
 /// symbol, title over one line of detail, what ends the row, and a hairline
 /// over it, which the card cuts off the first row.
 @MainActor
-final class LedgerUIListRow: UIView {
+final class LedgerUIListCardRow: UIView {
     let press = LedgerUIPressable()
     private let title: UILabel
     private let detail: UILabel

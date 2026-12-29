@@ -218,12 +218,12 @@ final class MoreController: LedgerUIColumnController, LedgerUIKitSideInsets {
                                        identifier: "more-hide-\(entry.id.rawValue)") { [weak self] in self?.actions.toggleHidden(entry.id) }
             let pin = entry.hidden ? nil : MoreRoundButton("plus", filled: true, label: String(localized: "固定\(entry.title)到常用"),
                                                            identifier: "more-pin-\(entry.id.rawValue)") { [weak self] in self?.actions.pin(entry.id) }
-            view = LedgerUIListRow(symbol: entry.symbol, title: entry.title, detail: entry.hidden ? String(localized: "已隐藏") : nil,
+            view = LedgerUIListCardRow(symbol: entry.symbol, title: entry.title, detail: entry.hidden ? String(localized: "已隐藏") : nil,
                                    large: large, dimmed: entry.hidden,
                                    trailing: LedgerUI.stack([hide, pin].compactMap { $0 }, axis: .horizontal, spacing: 6))
             view.accessibilityIdentifier = entry.identifier
         } else {
-            let row = LedgerUIListRow(symbol: entry.symbol, title: entry.title, large: large) { [weak self] in self?.actions.open(entry.id) }
+            let row = LedgerUIListCardRow(symbol: entry.symbol, title: entry.title, large: large) { [weak self] in self?.actions.open(entry.id) }
             row.press.accessibilityIdentifier = entry.identifier
             row.press.accessibilityHint = entry.detail
             view = row
@@ -279,11 +279,11 @@ final class MoreController: LedgerUIColumnController, LedgerUIKitSideInsets {
 @MainActor
 private final class MoreAssistantRow: UIView {
     private let store = LedgerAssistantStore.shared
-    private let row: LedgerUIListRow
+    private let row: LedgerUIListCardRow
     private var watching: AnyCancellable?
 
     init(large: Bool, enabled: Bool, open: @escaping () -> Void) {
-        row = LedgerUIListRow(symbol: "sparkles", title: String(localized: "Pilot"), detail: "", symbolWidth: 40, large: large, onTap: open)
+        row = LedgerUIListCardRow(symbol: "sparkles", title: String(localized: "Pilot"), detail: "", symbolWidth: 40, large: large, onTap: open)
         super.init(frame: .zero)
         row.press.isEnabled = enabled
         row.press.accessibilityIdentifier = "assistant-entry"
@@ -325,6 +325,8 @@ private final class MoreCapsuleButton: UIControl {
         let capsule = LedgerUIWell(color: fill, radius: nil)
         capsule.isUserInteractionEnabled = false
         let label = LedgerUI.label(title, font: LedgerUI.font(size, weight), color: color, lines: 1)
+        // Wider than its text where the capsule is.
+        label.textAlignment = .center
         label.isAccessibilityElement = false
         for view in [capsule, label] {
             view.translatesAutoresizingMaskIntoConstraints = false
