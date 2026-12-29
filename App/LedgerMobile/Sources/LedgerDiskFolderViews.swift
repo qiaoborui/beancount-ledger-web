@@ -125,6 +125,8 @@ struct LocalDiskFolderSettings: DynamicProperty {
     @State private var error: String?
     @State private var busy = false
     @State private var editingCustomTemplate = false
+
+    @MainActor init() {}
 }
 
 @MainActor
@@ -202,11 +204,11 @@ extension LocalDiskFolderSettings {
             items.append(.content(id: "disk-folder-template", LedgerUIFormField(
                 id: "disk-folder-template", placeholder: "myeditor://open?path={path}&line={line}", text: editorTemplate,
                 kind: .code, mono: true, size: LedgerType.note, enabled: !held,
-                insets: NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 2, trailing: 20),
+                insets: NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 2, trailing: 16),
                 change: LedgerUIFormAction { editorTemplate = $0 })))
             items.append(.content(id: "disk-folder-template-note", LedgerUIFormWords(
                 text: valid ? String(localized: "可用 {path}、{line}、{column} 和 {url}。") : String(localized: "这个模板生成不了有效的链接。"),
-                token: valid ? .meta : .expense, insets: NSDirectionalEdgeInsets(top: 2, leading: 20, bottom: 11, trailing: 20))))
+                token: valid ? .meta : .expense, insets: NSDirectionalEdgeInsets(top: 2, leading: 16, bottom: 15, trailing: 16))))
         }
         return items
     }
