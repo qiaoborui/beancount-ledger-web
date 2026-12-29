@@ -168,6 +168,8 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         fitFoot()
+        // A short page scrolls too while the keyboard is up: a pull puts it away.
+        scroll.alwaysBounceVertical = view.keyboardLayoutGuide.layoutFrame.minY < view.safeAreaLayoutGuide.layoutFrame.maxY - 1
     }
 
     override func viewDidLayoutSubviews() {
@@ -228,6 +230,11 @@ class LedgerUIEntryControl: UIControl {
     func hold(_ view: UIView, _ insets: NSDirectionalEdgeInsets = .zero, centered: Bool = false) {
         view.isUserInteractionEnabled = false
         view.translatesAutoresizingMaskIntoConstraints = false
+        if let image = view as? UIImageView {
+            // A symbol keeps to its own width, and a key is wider than it.
+            image.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            image.contentMode = .center
+        }
         addSubview(view)
         NSLayoutConstraint.activate([
             view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: insets.leading),
@@ -463,7 +470,7 @@ struct LedgerUIEntryAmount: LedgerUIFormContent {
                 caret.heightAnchor.constraint(equalToConstant: 34),
                 caret.bottomAnchor.constraint(equalTo: digits.lastBaselineAnchor),
                 caret.trailingAnchor.constraint(equalTo: press.trailingAnchor),
-                menu.leadingAnchor.constraint(greaterThanOrEqualTo: press.trailingAnchor, constant: LedgerSpace.small),
+                menu.leadingAnchor.constraint(greaterThanOrEqualTo: press.trailingAnchor, constant: LedgerSpace.small * 3),
                 menu.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -LedgerSpace.page - 4),
                 menu.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: LedgerSpace.medium),
                 menu.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
@@ -475,7 +482,7 @@ struct LedgerUIEntryAmount: LedgerUIFormContent {
                 name.topAnchor.constraint(greaterThanOrEqualTo: menu.topAnchor),
                 result.topAnchor.constraint(equalTo: menu.bottomAnchor),
                 result.trailingAnchor.constraint(equalTo: menu.trailingAnchor),
-                result.leadingAnchor.constraint(greaterThanOrEqualTo: press.trailingAnchor, constant: LedgerSpace.small),
+                result.leadingAnchor.constraint(greaterThanOrEqualTo: press.trailingAnchor, constant: LedgerSpace.small * 3),
             ])
             let snug = menu.heightAnchor.constraint(equalToConstant: 32)
             snug.priority = .defaultHigh
@@ -487,10 +494,6 @@ struct LedgerUIEntryAmount: LedgerUIFormContent {
         override func fill() {
             LedgerUI.set(symbol, content.symbol, font: LedgerAgentRowType.font(LedgerType.title, .medium, relativeTo: .title1),
                          color: .ledgerThemed(.meta))
-            digits.roll(to: NSAttributedString(string: content.digits, attributes: [
-                .font: LedgerAgentRowType.font(LedgerType.entry, .semibold, relativeTo: .largeTitle).ledgerMonospacedDigits,
-                .foregroundColor: UIColor.ledgerThemed(content.token), .kern: -1,
-            ]))
             caret.isHidden = !content.caret
             press.accessibilityLabel = content.spoken
             LedgerUI.set(currency, content.currency, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
@@ -501,6 +504,7 @@ struct LedgerUIEntryAmount: LedgerUIFormContent {
             onCurrency.isActive = false
             onResult.isActive = false
             (content.result == nil ? onCurrency : onResult).isActive = true
+            digits.roll(to: figure())
             setNeedsLayout()
             rebind()
         }
@@ -511,7 +515,28 @@ struct LedgerUIEntryAmount: LedgerUIFormContent {
             })
         }
 
+        /// The digits, in a smaller font where the row is too narrow for them:
+        /// the row is then lower too.
+        private func figure() -> NSAttributedString {
+            let font = LedgerAgentRowType.font(LedgerType.entry, .semibold, relativeTo: .largeTitle).ledgerMonospacedDigits
+            func text(_ font: UIFont) -> NSAttributedString {
+                NSAttributedString(string: content.digits, attributes: [
+                    .font: font, .foregroundColor: UIColor.ledgerThemed(content.token), .kern: -1,
+                ])
+            }
+            let full = text(font)
+            guard bounds.width > 0 else { return full }
+            let side = max(44, currency.intrinsicContentSize.width + 20, content.result == nil ? 0 : result.intrinsicContentSize.width)
+            let room = bounds.width - 2 * (LedgerSpace.page + 4) - symbol.intrinsicContentSize.width - 10 - LedgerSpace.small * 3 - side
+            // The kern stays as it is.
+            let kerns = CGFloat(content.digits.count)
+            let scale = (room + kerns) / (full.size().width + kerns)
+            return scale < 1 ? text(font.withSize((font.pointSize * max(0.4, scale) * 4).rounded(.down) / 4)) : full
+        }
+
         override func layoutSubviews() {
+            let next = figure()
+            if digits.attributedText?.size() != next.size() { digits.attributedText = next }
             super.layoutSubviews()
             press.layoutIfNeeded()
             digits.play()
@@ -541,7 +566,8 @@ final class LedgerUIRollingLabel: UILabel {
         self.last = nil
         sweep()
         // Digits made smaller to fit just change.
-        guard bounds.width > 0, next.size().width <= bounds.width + 1 else { return }
+        func font(_ text: NSAttributedString) -> UIFont? { text.length == 0 ? nil : text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont }
+        guard bounds.width > 0, next.size().width <= bounds.width + 1, font(last) == font(next) else { return }
         let shared = zip(last.string, next.string).prefix { $0 == $1 }.count
         func piece(_ text: NSAttributedString, from start: Int, to end: Int) -> UILabel? {
             guard end > start else { return nil }
