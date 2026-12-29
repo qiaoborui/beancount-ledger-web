@@ -135,6 +135,8 @@ private final class LedgerUIDocumentFile: UIView {
     private let paper = LedgerUIDocumentThumbnail(size: CGSize(width: 200, height: 260), radius: 9)
     private var waiting: UIView?
     private var url: URL?
+    /// Read, and not shown until the view has its size.
+    private var book: PDFDocument?
     private var loading: Task<Void, Never>?
 
     init(_ kind: LedgerDocumentKind) {
@@ -176,8 +178,8 @@ private final class LedgerUIDocumentFile: UIView {
             loading = Task { [weak self] in
                 let data = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: url, options: .mappedIfSafe) }.value
                 guard !Task.isCancelled, let self, let data else { return }
-                pages.document = PDFDocument(data: data)
-                pages.autoScales = true
+                book = PDFDocument(data: data)
+                setNeedsLayout()
             }
         case .image:
             loading = Task { [weak self] in
@@ -198,7 +200,15 @@ private final class LedgerUIDocumentFile: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if kind == .pdf { pages.frame = bounds }
+        if kind == .pdf {
+            pages.frame = bounds
+            // Given to a view of no size yet, the first page would stand a little low.
+            if let book, bounds.width > 0, bounds.height > 0 {
+                self.book = nil
+                pages.document = book
+                pages.autoScales = true
+            }
+        }
         waiting?.frame = bounds
         let size = paper.intrinsicContentSize
         paper.frame = CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
@@ -781,6 +791,11 @@ struct LedgerUIFormContentHost<Content: LedgerUIFormContent>: UIViewRepresentabl
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: LedgerUIFormContentBox, context: Context) -> CGSize? {
         guard let width = proposal.width, width > 0, width.isFinite else { return nil }
+        // What is inside breaks its lines by the width it is laid out at.
+        if uiView.held.bounds.width != width {
+            uiView.held.frame.size = CGSize(width: width, height: max(uiView.held.bounds.height, 1))
+        }
+        uiView.held.layoutIfNeeded()
         let size = uiView.held.systemLayoutSizeFitting(CGSize(width: width, height: 0), withHorizontalFittingPriority: .required,
                                                        verticalFittingPriority: .fittingSizeLevel)
         return CGSize(width: width, height: size.height)
