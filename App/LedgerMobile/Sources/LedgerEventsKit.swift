@@ -488,6 +488,12 @@ struct LedgerUIEventHeading: LedgerUIFormContent {
         private let title = UILabel()
         private let trailing = UILabel()
 
+        /// UI tests find the two texts by themselves.
+        override var automationElements: [Any]? {
+            get { [title, trailing].filter { !$0.isHidden } }
+            set { super.automationElements = newValue }
+        }
+
         override func build() {
             title.numberOfLines = 0
             trailing.numberOfLines = 0
