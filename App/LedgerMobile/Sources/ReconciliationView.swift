@@ -84,6 +84,17 @@ struct ReconciliationView: View {
 
     @State private var selectedStatus: ReconciliationStatusFilter = .all
     @State private var searchText = ""
+    @State private var opened: OpenedRow?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The account whose form is pushed, as it was when it was tapped.
+    private struct OpenedRow: Hashable {
+        let row: LedgerReconciliationRow
+        let status: LedgerAccountStatus?
+
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.row.account == rhs.row.account }
+        func hash(into hasher: inout Hasher) { hasher.combine(row.account) }
+    }
     @State private var successFeedback = 0
     @State private var successMessage: String?
     @State private var isRefreshing = false
@@ -201,58 +212,24 @@ struct ReconciliationView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                summaryBand
-                    .listRowInsets(EdgeInsets(top: 10, leading: 20, bottom: 0, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                statusTabs
-                    .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 0, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-
-            if localReadable, let localError {
-                Section {
-                    Text("对账读取失败：\(localError)").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    Button("重试") { Task { await loadLocalRows() } }.buttonStyle(.balanced(.quiet))
-                }
-                .listRowBackground(Color.clear)
-            } else if session.isLocal && !localRowsCurrent {
-                Section { LedgerLoadingView(title: String(localized: "正在读取对账账户…")) }
-                    .listRowBackground(Color.clear)
-            } else if filteredRows.isEmpty {
-                Section {
-                    BalancedEmptyState(
-                        glyph: "checkmark.seal",
-                        title: allRows.isEmpty ? String(localized: "暂无可对账账户") : String(localized: "没有匹配的账户"),
-                        detail: String(localized: "调整筛选条件后再试一次。")
-                    )
-                }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            } else {
-                ForEach(groupedRows, id: \.title) { group in
-                    Section {
-                        ForEach(group.rows) { row in reconciliationRow(row) }
-                    } header: {
-                        HStack {
-                            Text(group.title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                            Spacer()
-                            Text("\(group.rows.count) 个").balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                        }
-                        .textCase(nil)
-                    }
-                }
-            }
-        }
+        LedgerUIListPage(make: { ReconciliationListController() }, update: { controller in
+            let rows = Dictionary(allRows.map { ($0.account, $0) }, uniquingKeysWith: { first, _ in first })
+            controller.actions = ReconciliationListActions(
+                selectFilter: { index in
+                    LedgerFeedback.selection()
+                    selectedStatus = ReconciliationStatusFilter.allCases[index]
+                },
+                retry: { Task { await loadLocalRows() } },
+                open: { path in
+                    if let row = rows[path] { opened = OpenedRow(row: row, status: status(for: row)) }
+                })
+            controller.show(entries, textSize: LedgerTextSizeOverride.scaledValue(100, style: .body), typeSize: dynamicTypeSize)
+        })
         .ledgerToast($successMessage, style: .confirmed)
-        .listStyle(.plain)
-        .listSectionSpacing(0)
-        .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
-        .accessibilityIdentifier("reconciliation-list")
+        .navigationDestination(item: $opened) { opened in
+            ReconciliationAccountDetailPage(row: opened.row, accountStatus: opened.status, onReconcileSuccess: handleReconcileSuccess)
+        }
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索账户名或路径")
         .terminalPageChrome(String(localized: "对账"), isRoot: isRoot, showsSync: false, actions: AnyView(
             Button {
@@ -278,77 +255,45 @@ struct ReconciliationView: View {
         }
     }
 
-    /// `.band` with three `.key` rows: 已核平 in `--in`, 待对账 in ink (neutral —
-    /// not yet classified one way or the other), 异常 in `--out`.
-    private var summaryBand: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            summaryRow(title: String(localized: "已核平"), count: summaryMetrics.asserted, color: BalancedPalette.income)
-            summaryRow(title: String(localized: "待对账"), count: summaryMetrics.pending, color: BalancedPalette.ink)
-            summaryRow(title: String(localized: "异常"), count: summaryMetrics.error, color: BalancedPalette.expense)
-        }
-        .balancedBand()
-    }
-
-    private func summaryRow(title: String, count: Int, color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-            Spacer()
-            Text(countsReady ? String(localized: "\(count) 个账户") : "–")
-                .balancedFont(size: LedgerType.body, weight: .text).monospacedDigit()
-                .foregroundStyle(countsReady ? color : BalancedPalette.meta)
-        }
-        .padding(.vertical, 3)
-    }
-
-    /// The status filters.
-    private var statusTabs: some View {
-        // Scrolls when the counts or large text make it wider than the page.
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: LedgerSpace.page) {
-                ForEach(ReconciliationStatusFilter.allCases) { filter in
-                    Button {
-                        LedgerFeedback.selection()
-                        withLedgerAnimation(LedgerMotion.segment) { selectedStatus = filter }
-                    } label: {
-                        LedgerFilterTab(title: filter.title, count: countsReady ? count(for: filter) : nil, selected: selectedStatus == filter)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("reconciliation-filter-\(filter.rawValue)")
-                    .accessibilityAddTraits(selectedStatus == filter ? .isSelected : [])
-                }
+    /// The list's rows, top to bottom.
+    private var entries: [LedgerUIEntry<ReconciliationListItem, ReconciliationListContent>] {
+        let metrics = summaryMetrics, ready = countsReady
+        var entries: [LedgerUIEntry<ReconciliationListItem, ReconciliationListContent>] = [
+            .init(item: .summary, content: .summary([
+                .init(title: String(localized: "已核平"), count: ready ? metrics.asserted : nil, token: .income),
+                .init(title: String(localized: "待对账"), count: ready ? metrics.pending : nil, token: .ink),
+                .init(title: String(localized: "异常"), count: ready ? metrics.error : nil, token: .expense),
+            ])),
+            .init(item: .filters, content: .filters(ReconciliationStatusFilter.allCases.map { filter in
+                .init(title: filter.title, count: ready ? count(for: filter) : nil, selected: selectedStatus == filter,
+                      identifier: "reconciliation-filter-\(filter.rawValue)")
+            })),
+        ]
+        if localReadable, let localError {
+            entries.append(.init(item: .message, content: .message(String(localized: "对账读取失败：\(localError)"))))
+        } else if session.isLocal && !localRowsCurrent {
+            entries.append(.init(item: .loading, content: .loading))
+        } else if filteredRows.isEmpty {
+            entries.append(.init(item: .empty, content: .empty(
+                allRows.isEmpty ? String(localized: "暂无可对账账户") : String(localized: "没有匹配的账户"))))
+        } else {
+            for group in groupedRows {
+                entries.append(.init(item: .group(group.title), content: .group(title: group.title, count: group.rows.count)))
+                entries += group.rows.map { .init(item: .account($0.account), content: .account(account($0))) }
             }
         }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
+        return entries
     }
 
     /// The account over its standing, as 账户's list reads, and its balance at
     /// the right: in ink, `expense` only for an unresolved discrepancy.
-    private func reconciliationRow(_ row: LedgerReconciliationRow) -> some View {
-        let st = status(for: row)
-        let state = row.reconciliationState(status: st)
-        let cur = row.currency.isEmpty ? "CNY" : row.currency
-
-        return NavigationLink {
-            ReconciliationAccountDetailPage(row: row, accountStatus: st, onReconcileSuccess: handleReconcileSuccess)
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(row.label).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                    AccountStandingLabel(standing: row.standing(status: st), currency: cur, amountsVisible: session.amountsVisible)
-                }
-                Spacer(minLength: 8)
-                BalancedAmount(minorUnits: row.ledgerBalance, currency: cur, size: LedgerType.body, color: state == .error ? BalancedPalette.expense : BalancedPalette.ink,
-                               showsCurrency: cur != session.ledger?.valuationCurrency)
-            }
-            .padding(.vertical, 11)
-            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-            .contentShape(Rectangle())
-        }
-        .navigationLinkIndicatorVisibility(.hidden)
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-        .accessibilityIdentifier("reconciliation-row-" + row.account)
+    private func account(_ row: LedgerReconciliationRow) -> ReconciliationListContent.Account {
+        let status = status(for: row), standing = row.standing(status: status)
+        let currency = row.currency.isEmpty ? "CNY" : row.currency
+        return .init(path: row.account, title: row.label, symbol: standing.symbol, token: standing.token,
+                     standing: standing.text(currency: currency, amountsVisible: session.amountsVisible),
+                     balance: LedgerUIFigure(row.ledgerBalance, currency, token: row.reconciliationState(status: status) == .error ? .expense : .ink,
+                                             showsCurrency: currency != session.ledger?.valuationCurrency, amountsVisible: session.amountsVisible))
     }
 
     private func handleReconcileSuccess(_ message: String) {
@@ -383,10 +328,8 @@ private struct ReconciliationAccountDetailPage: View {
     let onReconcileSuccess: (String) -> Void
 
     var body: some View {
-        ScrollView {
-            ReconciliationFormBody(row: row, accountStatus: accountStatus, onReconcileSuccess: onReconcileSuccess).id("\(row.account)-\(row.ledgerBalance)")
-        }
-        .scrollContentBackground(.hidden)
+        ReconciliationFormBody(row: row, accountStatus: accountStatus, onReconcileSuccess: onReconcileSuccess)
+            .id("\(row.account)-\(row.ledgerBalance)")
         .background(BalancedPalette.page)
         .terminalPageChrome(row.label, isRoot: false, showsSync: false)
     }
@@ -401,6 +344,7 @@ private struct ReconciliationAccountDetailPage: View {
 struct ReconciliationFormBody: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let row: LedgerReconciliationRow
     let accountStatus: LedgerAccountStatus?
@@ -413,7 +357,6 @@ struct ReconciliationFormBody: View {
     @State private var balanceDate: String = LedgerReconciliationDates.todayString()
     @State private var isSubmitting = false
     @State private var errorMessage: String?
-    @State private var showingDatePicker = false
     /// The balance the write diffs against for `balanceDate` — only transactions
     /// before that day, which `row.ledgerBalance` (all-time) is not. Until it
     /// arrives the form cannot show the 差异 the write will produce, so
@@ -505,114 +448,34 @@ struct ReconciliationFormBody: View {
         ]
     }
 
+    private var content: ReconciliationFormContent {
+        let diff = diffCents ?? 0
+        return ReconciliationFormContent(
+            account: row.account, currency: currency, amountsVisible: session.amountsVisible,
+            keys: [
+                .init(title: String(localized: "账本余额"), minorUnits: bookBalance ?? row.ledgerBalance, token: bookBalance == nil ? .meta : .ink),
+                .init(title: String(localized: "实际余额"), minorUnits: actualCents ?? row.ledgerBalance),
+                .init(title: String(localized: "差异"), minorUnits: abs(diff), prefix: diff > 0 ? "+" : diff < 0 ? "−" : "",
+                      token: diff == 0 ? .meta : diff > 0 ? .income : .expense),
+            ],
+            total: .init(title: String(localized: "断言后余额"), minorUnits: actualCents ?? row.ledgerBalance),
+            note: noteText, hint: asOfHint, showsRetry: asOfError != nil, amount: actualAmount, date: balanceDate,
+            preview: previewLines, error: errorMessage, submitting: isSubmitting,
+            canSubmit: diffCents != nil && !isSubmitting && !session.isReadOnlyLedger,
+            textSize: LedgerTextSizeOverride.scaledValue(100, style: .body))
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(row.account)
-                .balancedMono(size: LedgerType.note)
-                .foregroundStyle(BalancedPalette.meta)
-                .padding(.bottom, 14)
-
-            VStack(spacing: 0) {
-                BalancedKeyRow(label: String(localized: "账本余额"), minorUnits: bookBalance ?? row.ledgerBalance, currency: currency,
-                    color: bookBalance == nil ? BalancedPalette.meta : BalancedPalette.ink)
-                BalancedKeyRow(label: String(localized: "实际余额"), minorUnits: actualCents ?? row.ledgerBalance, currency: currency, color: BalancedPalette.ink)
-                BalancedKeyRow(label: String(localized: "差异"), minorUnits: abs(diffCents ?? 0), currency: currency,
-                    prefix: (diffCents ?? 0) > 0 ? "+" : (diffCents ?? 0) < 0 ? "−" : "",
-                    color: (diffCents ?? 0) == 0 ? BalancedPalette.meta : ((diffCents ?? 0) > 0 ? BalancedPalette.income : BalancedPalette.expense))
-                Rectangle().fill(BalancedPalette.rule).frame(height: 1).padding(.vertical, 12)
-                BalancedKeyRow(label: String(localized: "断言后余额"), minorUnits: actualCents ?? row.ledgerBalance, currency: currency,
-                    color: BalancedPalette.ink, isTotal: true, settle: true)
-            }
-            .balancedBand()
-
-            Text(noteText)
-                .balancedFont(size: LedgerType.note)
-                .foregroundStyle(BalancedPalette.meta)
-                .lineSpacing(2)
-                .padding(.bottom, asOfHint == nil && asOfError == nil ? 18 : 8)
-
-            if let asOfHint {
-                Text(asOfHint)
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .lineSpacing(2)
-                    .padding(.bottom, 18)
-            } else if asOfError != nil {
-                Button("重试") { asOfReload += 1 }
-                    .buttonStyle(.balanced(.quiet))
-                    .padding(.bottom, 18)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("实际余额").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                TextField("输入实际金额", text: $actualAmount)
-                    .keyboardType(.decimalPad)
-                    .balancedFont(size: LedgerType.body)
-                    .foregroundStyle(BalancedPalette.ink)
-            }
-            .padding(.vertical, 8)
-            .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-            .padding(.bottom, 18)
-            .accessibilityIdentifier("reconciliation-actual-amount")
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("对账日期").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                Button {
-                    showingDatePicker = true
-                } label: {
-                    HStack {
-                        Text(balanceDate).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
-                    }
-                    .frame(minHeight: 28)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("reconciliation-balance-date")
-            }
-            .padding(.vertical, 8)
-            .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-            .padding(.bottom, 20)
-            .sheet(isPresented: $showingDatePicker) {
-                ReconciliationDatePickerSheet(
-                    selection: Binding(
-                        get: { LedgerReconciliationDates.date(from: balanceDate) ?? Date() },
-                        set: { balanceDate = LedgerReconciliationDates.string(from: $0) }
-                    )
-                )
-                .presentationDetents([.medium])
-            }
-
-            if !previewLines.isEmpty {
-                BalancedSectionLabel(text: String(localized: "将写入"), aside: "main.bean")
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(previewLines, id: \.self) { line in
-                        Text(line).balancedMono(size: LedgerType.note, weight: .regular).foregroundStyle(BalancedPalette.ink)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .balancedBand()
-            }
-
-            if let errorMessage {
-                Text(errorMessage).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense).padding(.top, 10)
-            }
-
-            HStack(spacing: 12) {
-                Button("稍后") { dismiss() }
-                    .buttonStyle(.balanced(.quiet))
-                Button(isSubmitting ? "正在写入…" : "写入断言") { Task { await submit() } }
-                    .buttonStyle(.balanced(.primary, disabled: diffCents == nil || isSubmitting || session.isReadOnlyLedger))
-                    .disabled(diffCents == nil || isSubmitting || session.isReadOnlyLedger)
-                    .accessibilityIdentifier("reconciliation-submit")
-            }
-            .padding(.top, 20)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
-        .padding(.bottom, 32)
-        .accessibilityIdentifier("reconciliation-card-" + row.account)
+        let _ = dynamicTypeSize
+        LedgerUIKitPage(make: { ReconciliationFormController() }, update: { controller in
+            controller.actions = ReconciliationFormActions(
+                amount: { actualAmount = $0 },
+                date: { balanceDate = $0 },
+                retry: { asOfReload += 1 },
+                later: { dismiss() },
+                submit: { Task { await submit() } })
+            controller.show(content)
+        })
         .task(id: "\(balanceDate)/\(asOfReload)") { await loadAsOfBalance() }
     }
 
@@ -677,33 +540,6 @@ struct ReconciliationFormBody: View {
     }
 }
 
-/// Presented by the `对账日期` `.field` row: a graphical DatePicker with a
-/// `完成` toolbar button, replacing the native compact DatePicker's grey
-/// capsule, which does not exist in this design language.
-private struct ReconciliationDatePickerSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Binding var selection: Date
-
-    var body: some View {
-        NavigationStack {
-            DatePicker("对账日期", selection: $selection, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .tint(BalancedPalette.fill)
-                .labelsHidden()
-                .padding(.horizontal, 20)
-                .background(BalancedPalette.page)
-                .navigationTitle("对账日期")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("完成") { dismiss() }
-                    }
-                }
-        }
-        .tint(BalancedPalette.fill)
-    }
-}
-
 // MARK: - 单账户对账专用弹窗
 
 struct SingleAccountReconciliationSheet: View {
@@ -744,18 +580,20 @@ struct SingleAccountReconciliationSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                if session.isLocal {
-                    if readable, completedKey == readKey, let localRow {
-                        ReconciliationFormBody(row: localRow, accountStatus: localRow.snapshotStatus, onReconcileSuccess: { _ in dismiss() }).id("\(localRow.account)-\(localRow.ledgerBalance)")
-                    } else if readable, let readError {
-                        Text(readError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(20)
-                        Button("重试") { reload += 1 }.buttonStyle(.balanced(.quiet)).padding(.horizontal, 20)
-                    } else {
-                        LedgerLoadingView(title: String(localized: "正在读取账户对账快照…")).padding(20)
-                    }
+            Group {
+                if !session.isLocal {
+                    form(resolvedRow, status: session.accountStatus(for: account))
+                } else if readable, completedKey == readKey, let localRow {
+                    form(localRow, status: localRow.snapshotStatus)
                 } else {
-                    ReconciliationFormBody(row: resolvedRow, accountStatus: session.accountStatus(for: account), onReconcileSuccess: { _ in dismiss() }).id("\(resolvedRow.account)-\(resolvedRow.ledgerBalance)")
+                    ScrollView {
+                        if readable, let readError {
+                            Text(readError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(20)
+                            Button("重试") { reload += 1 }.buttonStyle(.balanced(.quiet)).padding(.horizontal, 20)
+                        } else {
+                            LedgerLoadingView(title: String(localized: "正在读取账户对账快照…")).padding(20)
+                        }
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -775,6 +613,12 @@ struct SingleAccountReconciliationSheet: View {
             if session.isLocal && !allowed { readID = UUID(); localRow = nil; completedKey = nil; readError = nil }
         }
     }
+
+    private func form(_ row: LedgerReconciliationRow, status: LedgerAccountStatus?) -> some View {
+        ReconciliationFormBody(row: row, accountStatus: status, onReconcileSuccess: { _ in dismiss() })
+            .id("\(row.account)-\(row.ledgerBalance)")
+    }
+
     private func loadSnapshot() async {
         let id = UUID(), key = readKey
         readID = id; localRow = nil; completedKey = nil; readError = nil
