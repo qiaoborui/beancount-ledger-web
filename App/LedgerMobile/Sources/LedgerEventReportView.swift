@@ -248,7 +248,7 @@ struct EventTagReportView: View {
         return parts + [aggregateError.map { LedgerUICardPart.hosted(id: "error", key: $0) } ?? .hosted(id: "loading")]
     }
 
-    /// What the kit does not draw: the states of reading, and the attachments.
+    /// The states of reading, which the kit does not draw.
     @ViewBuilder private func hosted(_ id: String) -> some View {
         switch id {
         case "export-error":
@@ -259,9 +259,6 @@ struct EventTagReportView: View {
         case "diary-error":
             EventReportErrorPanel(title: String(localized: "事件流水读取失败"), detail: windowError ?? "", action: String(localized: "重试流水")) { reload += 1 }
         case "diary-loading": LedgerLoadingView(title: String(localized: "正在读取事件流水…"))
-        case "documents":
-            LedgerDocumentStrip(documents: relatedDocuments, draft: draft(event), open: { selectedDocument = $0 }, add: { adding = $0 })
-                .environmentObject(session)
         default: LedgerLoadingView(title: String(localized: "正在核算完整事件…"))
         }
     }
@@ -279,7 +276,9 @@ struct EventTagReportView: View {
         let related = relatedDocuments
         let draft = draft(event)
         if documents != nil, draft != nil || !related.isEmpty {
-            parts.append(.hosted(id: "documents", key: "\(related)\(String(describing: draft))", gap: LedgerSpace.section))
+            parts.append(.content(id: "documents", LedgerUIDocumentStrip(
+                related, in: session, large: dynamicTypeSize.isAccessibilitySize, open: { selectedDocument = $0 },
+                add: draft == nil || session.isReadOnlyLedger ? nil : { adding = $0 }), gap: LedgerSpace.section))
         }
         parts.append(.content(id: "count", LedgerUIEventHeading(
             title: String(localized: "流水"), trailing: String(localized: "\(event.transactionCount) 笔"),

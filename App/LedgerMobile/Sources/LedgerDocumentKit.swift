@@ -11,7 +11,10 @@ import UIKit
 struct LedgerUIDocumentHeading: LedgerUIFormContent {
     var title: String
     var trailing: String?
+    var top: CGFloat = 28
     var bottom: CGFloat = LedgerSpace.tight
+    /// The page's margin, where the page has none itself.
+    var side: CGFloat = LedgerSpace.page
 
     func makeContentView() -> any UIView & UIContentView { HeadingView(self) }
 
@@ -25,7 +28,7 @@ struct LedgerUIDocumentHeading: LedgerUIFormContent {
             for label in [title, trailing] { label.numberOfLines = 0 }
             trailing.setContentHuggingPriority(.defaultHigh, for: .horizontal)
             line = LedgerUI.stack([title, trailing])
-            pin(line, NSDirectionalEdgeInsets(top: 28, leading: LedgerSpace.page, bottom: content.bottom, trailing: LedgerSpace.page))
+            pin(line, NSDirectionalEdgeInsets(top: content.top, leading: content.side, bottom: content.bottom, trailing: content.side))
             isAccessibilityElement = true
             accessibilityTraits = .header
         }
@@ -43,7 +46,7 @@ struct LedgerUIDocumentHeading: LedgerUIFormContent {
             guard width > 0, width != fitted else { return }
             fitted = width
             let words = ceil(title.intrinsicContentSize.width) + LedgerSpace.medium + ceil(trailing.intrinsicContentSize.width)
-            let beside = trailing.isHidden || words <= width - LedgerSpace.page * 2
+            let beside = trailing.isHidden || words <= width - content.side * 2
             line.axis = beside ? .horizontal : .vertical
             line.alignment = beside ? .firstBaseline : .leading
             line.spacing = beside ? LedgerSpace.medium : LedgerSpace.tight
@@ -481,7 +484,7 @@ struct LedgerUIDocumentNothing: LedgerUIFormContent {
     }
 }
 
-/// `LedgerDocumentPill`: a round button on a well, for one action in a row.
+/// A round button on a well, for one action in a row.
 @MainActor
 final class LedgerUIDocumentPill: UIButton {
     init(_ title: String, fill: UIColor = LedgerUIPalette.well, expands: Bool = false) {
@@ -511,7 +514,15 @@ final class LedgerUIDocumentPill: UIButton {
     /// Asks first where the file comes from.
     func offerOrigins(_ choose: @escaping (LedgerDocumentOrigin) -> Void) {
         showsMenuAsPrimaryAction = true
-        menu = UIMenu(children: LedgerDocumentOrigin.available.map { origin in
+        menu = LedgerDocumentOrigin.menu(choose)
+    }
+}
+
+extension LedgerDocumentOrigin {
+    /// Where a file can come from, as a button's menu.
+    @MainActor
+    static func menu(_ choose: @escaping (LedgerDocumentOrigin) -> Void) -> UIMenu {
+        UIMenu(children: available.map { origin in
             let action = UIAction(title: origin.title, image: UIImage(systemName: origin.systemImage)) { _ in choose(origin) }
             action.accessibilityIdentifier = "documents-origin-" + origin.rawValue
             return action

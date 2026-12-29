@@ -55,6 +55,9 @@ struct LedgerUIEventSearch: LedgerUIFormContent {
     var side: CGFloat = 0
     /// A cross empties it.
     var clears = false
+    /// Written in as soon as it is on the page.
+    var begins = true
+    var bottom = LedgerSpace.medium
     var change: LedgerUIFormAction<String>
 
     func makeContentView() -> any UIView & UIContentView { SearchView(self) }
@@ -95,7 +98,7 @@ struct LedgerUIEventSearch: LedgerUIFormContent {
                 row.bottomAnchor.constraint(equalTo: well.bottomAnchor),
                 field.heightAnchor.constraint(equalTo: row.heightAnchor),
             ])
-            pin(well, NSDirectionalEdgeInsets(top: 0, leading: content.side, bottom: LedgerSpace.medium, trailing: content.side), least: content.height)
+            pin(well, NSDirectionalEdgeInsets(top: 0, leading: content.side, bottom: content.bottom, trailing: content.side), least: content.height)
         }
 
         override func fill() {
@@ -110,7 +113,7 @@ struct LedgerUIEventSearch: LedgerUIFormContent {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            guard window != nil, !began else { return }
+            guard window != nil, content.begins, !began else { return }
             began = true
             DispatchQueue.main.async { [weak self] in self?.field.becomeFirstResponder() }
         }

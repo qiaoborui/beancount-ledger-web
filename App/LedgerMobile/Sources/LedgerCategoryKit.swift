@@ -378,11 +378,17 @@ struct LedgerUISearchBox: LedgerUIFormContent {
     }
 }
 
-/// Three to six lines to write in; more scroll inside.
+/// A few lines to write in; more than `lines` scroll inside.
 struct LedgerUIWritingBox: LedgerUIFormContent {
     var id: String
     var placeholder: String
     var text: String
+    var lines = 3...6
+    var padding: CGFloat = 14
+    /// Kept as it is typed, without capitals and corrections.
+    var code = false
+    /// Written in as soon as it is on the page.
+    var begins = false
     var change: LedgerUIFormAction<String>
 
     func makeContentView() -> any UIView & UIContentView { WritingView(self) }
@@ -391,6 +397,7 @@ struct LedgerUIWritingBox: LedgerUIFormContent {
         private let editor = UITextView()
         private let hint = UILabel()
         private var height: NSLayoutConstraint!
+        private var began = false
         var writing: UIView? { editor.isFirstResponder ? self : nil }
 
         override func build() {
@@ -402,12 +409,16 @@ struct LedgerUIWritingBox: LedgerUIFormContent {
             editor.textContainerInset = .zero
             editor.textContainer.lineFragmentPadding = 0
             editor.delegate = self
+            if content.code {
+                editor.autocapitalizationType = .none
+                editor.autocorrectionType = .no
+            }
             hint.numberOfLines = 0
             hint.isAccessibilityElement = false
-            pin(editor, NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+            pin(editor, NSDirectionalEdgeInsets(top: content.padding, leading: content.padding, bottom: content.padding, trailing: content.padding))
             hint.translatesAutoresizingMaskIntoConstraints = false
             addSubview(hint)
-            height = editor.heightAnchor.constraint(equalToConstant: 60)
+            height = editor.heightAnchor.constraint(equalToConstant: CGFloat(content.lines.lowerBound) * 20)
             NSLayoutConstraint.activate([
                 height,
                 hint.leadingAnchor.constraint(equalTo: editor.leadingAnchor),
@@ -434,11 +445,18 @@ struct LedgerUIWritingBox: LedgerUIFormContent {
             fit()
         }
 
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, content.begins, !began else { return }
+            began = true
+            DispatchQueue.main.async { [weak self] in self?.editor.becomeFirstResponder() }
+        }
+
         private func fit() {
             hint.isHidden = !editor.text.isEmpty
             guard editor.bounds.width > 0, let line = editor.font?.lineHeight else { return }
             let words = editor.sizeThatFits(CGSize(width: editor.bounds.width, height: .greatestFiniteMagnitude)).height
-            let next = min(max(words, line * 3), line * 6)
+            let next = min(max(words, line * CGFloat(content.lines.lowerBound)), line * CGFloat(content.lines.upperBound))
             if abs(height.constant - next) > 0.2 { height.constant = next }
         }
 

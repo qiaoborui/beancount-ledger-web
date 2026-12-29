@@ -76,6 +76,8 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     var most: CGFloat?
     /// A hairline under the words, between the row's margins.
     var underlined = false
+    var size = LedgerType.note
+    var centered = false
 
     func makeContentView() -> any UIView & UIContentView { WordsView(self) }
 
@@ -117,9 +119,10 @@ struct LedgerUIFormWords: LedgerUIFormContent {
             words.isSelectable = content.selectable
             words.isUserInteractionEnabled = content.selectable
             words.attributedText = NSAttributedString(string: content.text, attributes: [
-                .font: content.mono ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.note),
+                .font: content.mono ? LedgerUI.mono(content.size) : LedgerUI.font(content.size),
                 .foregroundColor: UIColor.ledgerThemed(content.token),
             ])
+            words.textAlignment = content.centered ? .center : .natural
             words.accessibilityLabel = content.text
             words.accessibilityValue = ""
             words.accessibilityTraits = .staticText

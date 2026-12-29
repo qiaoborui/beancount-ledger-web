@@ -151,6 +151,8 @@ struct LedgerUICardDock: Equatable {
     /// The page's main button as a card's, which the keyboard covers: its
     /// 完成 stands there. Else a capsule that rides on the keyboard.
     var covered = false
+    /// The capsule keeps its colours and fades while it is off.
+    var fades = false
     var tap: LedgerUIFormAction<Void>
 }
 
@@ -202,7 +204,11 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
             band.backgroundColor = .ledgerThemed(.page)
             band.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(band)
+            // Nothing at all until it has its button.
+            let none = band.heightAnchor.constraint(equalToConstant: 0)
+            none.priority = .init(1)
             NSLayoutConstraint.activate([
+                none,
                 band.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 band.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                 band.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -213,7 +219,12 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
 
     func show(dock next: LedgerUICardDock?) {
         loadViewIfNeeded()
-        guard let band, let next else { return }
+        guard let band else { return }
+        guard let next else {
+            dock?.button.removeFromSuperview()
+            dock = nil
+            return
+        }
         if let dock, dock.part == next {
             dock.button.tap = next.tap
             return
@@ -221,13 +232,13 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
         dock?.button.removeFromSuperview()
         let button = next.covered
             ? LedgerUICardButton(id: next.id, title: next.title, busy: next.busy, enabled: next.enabled, tap: next.tap)
-            : LedgerUICardButton(id: next.id, wide: next.title, enabled: next.enabled, tap: next.tap)
+            : LedgerUICardButton(id: next.id, wide: next.title, busy: next.busy, enabled: next.enabled, fades: next.fades, tap: next.tap)
         if next.covered, !next.enabled {
             button.alpha *= 0.4
             // Its words fade over its ground, as SwiftUI's do.
             button.layer.allowsGroupOpacity = false
         }
-        let space: CGFloat = next.covered ? LedgerSpace.small : 12
+        let space: CGFloat = next.covered || next.fades ? LedgerSpace.small : 12
         button.translatesAutoresizingMaskIntoConstraints = false
         band.addSubview(button)
         let rest = button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -space)
@@ -404,6 +415,8 @@ struct LedgerUICardFormPage: View {
     var bottom: CGFloat = 24
     let parts: [LedgerUICardPart]
     var dock: LedgerUICardDock?
+    /// The page has a dock, though maybe not from the start.
+    var docks = false
     /// The part to bring to the top, and room under the page's end.
     var reveal: String?
     var room: CGFloat = 0
@@ -413,7 +426,7 @@ struct LedgerUICardFormPage: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        LedgerUIKitPage(make: { [identifier, margin, top, bottom, docked = dock != nil] in
+        LedgerUIKitPage(make: { [identifier, margin, top, bottom, docked = docks || dock != nil] in
             LedgerUICardFormController(identifier: identifier, margin: margin, top: top, bottom: bottom, docked: docked)
         }, update: { controller in
             controller.host = host
@@ -887,13 +900,25 @@ private final class LedgerUICardButton: UIControl {
     }
 
     /// `CategoryCapsuleLabel` across the page.
-    init(id: String, wide title: String, enabled: Bool, tap: LedgerUIFormAction<Void>) {
+    init(id: String, wide title: String, busy: Bool = false, enabled: Bool, fades: Bool = false, tap: LedgerUIFormAction<Void>) {
         super.init(frame: .zero)
-        fill(LedgerUIWell(color: enabled ? .ledgerThemed(.fill) : LedgerUIPalette.well, radius: nil))
-        let label = LedgerUI.label(title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(enabled ? .onFill : .meta))
+        let lit = enabled || fades
+        fill(LedgerUIWell(color: lit ? .ledgerThemed(.fill) : LedgerUIPalette.well, radius: nil))
+        let label = LedgerUI.label(title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(lit ? .onFill : .meta))
         label.textAlignment = .center
         put(label, sides: 20)
+        if fades, busy {
+            label.alpha = 0
+            let wheel = UIActivityIndicatorView(style: .medium)
+            wheel.color = .ledgerThemed(.onFill)
+            wheel.startAnimating()
+            put(wheel, sides: 0)
+        }
         finish(id: id, title: title, least: 50, enabled: enabled, tap: tap)
+        guard fades, !enabled else { return }
+        // On top of what a plain button of SwiftUI's loses while it is off.
+        alpha *= busy ? 1 : 0.35
+        layer.allowsGroupOpacity = false
     }
 
     required init?(coder: NSCoder) { nil }

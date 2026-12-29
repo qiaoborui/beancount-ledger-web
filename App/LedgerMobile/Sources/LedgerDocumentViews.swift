@@ -266,24 +266,21 @@ struct LedgerDocumentAccountView: View {
     }
 }
 
-/// To a document's page: a link, or a button where the caller opens it.
-private struct LedgerDocumentLink<Label: View>: View {
-    let document: LedgerDocument
-    let open: (() -> Void)?
-    @ViewBuilder let label: () -> Label
-
-    var body: some View {
-        if let open {
-            Button(action: open, label: label)
-        } else {
-            NavigationLink { LedgerDocumentDetailView(document: document) } label: { label() }
-        }
+extension LedgerUIDocumentStrip {
+    /// Without `add` it only shows what there is.
+    @MainActor
+    init(_ documents: [LedgerDocument], in session: LedgerSession, large: Bool, open: @escaping (LedgerDocument) -> Void,
+         add: ((LedgerDocumentOrigin) -> Void)?) {
+        self.init(tiles: documents.map { document in
+            Tile(document: document, paper: LedgerUIDocumentPaper(.init(document), in: session),
+                 name: session.amountsVisible ? document.name : LedgerDocumentPresentation.hidingAmounts(document.name),
+                 detail: document.exists ? document.kind.title : String(localized: "找不到文件"))
+        }, large: large, open: LedgerUIFormAction(open), add: add.map { LedgerUIFormAction($0) })
     }
 }
 
-/// The 附件 section of an event or a transaction: a heading with the count,
-/// thumbnails in a strip, and 添加. It takes the documents from its caller, so
-/// a page reads the snapshot once.
+/// The strip on a page of SwiftUI's. It takes the documents from its caller,
+/// so a page reads the snapshot once.
 struct LedgerDocumentStrip: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -292,99 +289,22 @@ struct LedgerDocumentStrip: View {
     /// What 添加 starts from (its tags, account, transaction); nil hides 添加.
     var draft: LedgerDocumentDraft?
     var onChange: () -> Void = {}
-    /// Open and add for a page of UIKit's, which pushes and presents itself.
-    var open: ((LedgerDocument) -> Void)?
-    var add: ((LedgerDocumentOrigin) -> Void)?
 
     @State private var adding: LedgerDocumentOrigin?
-
-    init(documents: [LedgerDocument], draft: LedgerDocumentDraft? = nil, open: ((LedgerDocument) -> Void)? = nil,
-         add: ((LedgerDocumentOrigin) -> Void)? = nil, onChange: @escaping () -> Void = {}) {
-        self.documents = documents
-        self.draft = draft
-        self.open = open
-        self.add = add
-        self.onChange = onChange
-    }
-
-    private func start(_ origin: LedgerDocumentOrigin) {
-        if let add { add(origin) } else { adding = origin }
-    }
+    @State private var opened: LedgerDocument?
 
     private var addable: Bool { draft != nil && !session.isReadOnlyLedger }
 
     var body: some View {
         if !documents.isEmpty || addable {
-            VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-                if documents.isEmpty {
-                    emptyRow
-                } else {
-                    LedgerDocumentHeading(title: String(localized: "附件"), trailing: String(localized: "\(documents.count) 份"))
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 140 : 80, maximum: 180),
-                                                 spacing: LedgerSpace.small, alignment: .top)],
-                              alignment: .leading, spacing: LedgerSpace.medium) {
-                        ForEach(documents) { tile($0) }
-                        if addable { addTile }
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("documents-strip")
+            LedgerUIFormContentHost(content: LedgerUIDocumentStrip(
+                documents, in: session, large: dynamicTypeSize.isAccessibilitySize, open: { opened = $0 }, add: addable ? { adding = $0 } : nil))
+            // Its fonts are made for one text size.
+            .id(dynamicTypeSize)
+            .modifier(LedgerDocumentPush(value: $opened) { LedgerDocumentDetailView(document: $0) })
             .sheet(item: $adding) { origin in
                 LedgerDocumentAddSheet(origin: origin, base: draft, onAdded: onChange).ledgerPrivacyProtectedSheet()
             }
         }
-    }
-
-    private func tile(_ document: LedgerDocument) -> some View {
-        LedgerDocumentLink(document: document, open: open.map { open in { open(document) } }) {
-            VStack(alignment: .leading, spacing: LedgerSpace.small) {
-                LedgerDocumentThumbnail(source: .init(document), width: nil, height: 98, cornerRadius: 12)
-                caption(session.amountsVisible ? document.name : LedgerDocumentPresentation.hidingAmounts(document.name),
-                        document.exists ? document.kind.title : String(localized: "找不到文件"))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("documents-tile-\(document.name)")
-    }
-
-    private var addTile: some View {
-        LedgerDocumentOriginMenu { start($0) } label: {
-            VStack(alignment: .leading, spacing: LedgerSpace.small) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(BalancedPalette.edge, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .frame(height: 98)
-                    .overlay { Image(systemName: "plus").font(.system(size: 17)).foregroundStyle(BalancedPalette.secondary) }
-                    .contentShape(Rectangle())
-                caption(String(localized: "添加"), String(localized: "拍照或选文件"))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("添加附件")
-        .accessibilityIdentifier("documents-strip-add")
-    }
-
-    private func caption(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(2)
-            Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-        }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var emptyRow: some View {
-        LedgerDocumentOriginMenu { start($0) } label: {
-            LedgerCard {
-                LedgerCardRow(systemImage: "paperclip", title: String(localized: "添加附件"), detail: String(localized: "拍照或选文件")) {
-                    Image(systemName: "plus").font(.system(size: 14)).foregroundStyle(BalancedPalette.secondary)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("添加附件")
-        .accessibilityIdentifier("documents-strip-add")
     }
 }

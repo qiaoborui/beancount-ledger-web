@@ -15,12 +15,12 @@ struct LedgerUIEventFigure: Equatable {
     var visible: Bool
 
     @MainActor
-    func show(in label: UILabel, size: CGFloat = LedgerType.body) {
+    func show(in label: UILabel, size: CGFloat = LedgerType.body, weight: UIFont.Weight = .regular) {
         let text = visible
             ? prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency).replacingOccurrences(of: "-", with: "−")
             : "••••••"
         label.attributedText = NSAttributedString(string: text, attributes: [
-            .font: LedgerUI.font(size).ledgerMonospacedDigits, .foregroundColor: UIColor.ledgerThemed(token),
+            .font: LedgerUI.font(size, weight).ledgerMonospacedDigits, .foregroundColor: UIColor.ledgerThemed(token),
         ])
     }
 
