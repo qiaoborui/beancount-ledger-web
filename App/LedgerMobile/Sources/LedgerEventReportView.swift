@@ -159,7 +159,7 @@ struct EventTagReportView: View {
                 }
                 .sheet(item: view.$export, onDismiss: view.cancelExport) { value in
                     NavigationStack {
-                        LedgerUIFormContentHost(content: LedgerUIShareFile(
+                        LedgerUIFormContentHost(hugs: true, content: LedgerUIShareFile(
                             id: "event-report-file-share", title: String(localized: "完整事件 Markdown"),
                             detail: String(localized: "共 \(value.count) 笔流水，包含全部分类与核算结果。"), button: String(localized: "分享完整文件"),
                             tap: LedgerUIFormAction { LedgerUI.share([value.url], from: $0) }))

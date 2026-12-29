@@ -213,13 +213,15 @@ struct TransactionTextExportSheet: View {
                     .content(id: "title", LedgerUIShareLine(text: String(localized: "完整文字文件已准备"), symbol: "doc.text"), ruled: true),
                     .content(id: "count", LedgerUIShareLine(
                         text: String(localized: "共 \(export.count) 笔，包含当前筛选范围内的全部已选交易，不限于本页。"), secondary: true), ruled: true),
-                ]),
-                LedgerUIFormSection(id: "share", footer: String(localized: "这是完整的 UTF-8 文字文件。关闭此窗口或锁定账本后，会清除本机临时文件；已交给其他应用的副本不受此清理影响。"), items: [
+                ], ground: .systemBackground, rule: LedgerUIShareLine.text),
+                LedgerUIFormSection(id: "share", items: [
                     .content(id: "share", LedgerUIShareLine(
                         id: "transaction-text-export-share", text: String(localized: "分享文字文件"), symbol: "square.and.arrow.up",
                         enabled: session.phase == .ready && !session.privacyShielded,
                         tap: LedgerUIFormAction { LedgerUI.share([export.url], from: $0) }), ruled: true),
-                ]),
+                    .content(id: "note", LedgerUIShareLine(
+                        text: String(localized: "这是完整的 UTF-8 文字文件。关闭此窗口或锁定账本后，会清除本机临时文件；已交给其他应用的副本不受此清理影响。")), ruled: true),
+                ], ground: .systemBackground, rule: LedgerUIShareLine.text),
             ])
             .navigationTitle("导出流水文字")
             .terminalNativeChrome()
