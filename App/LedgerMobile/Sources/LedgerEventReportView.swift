@@ -484,10 +484,12 @@ struct EventTagReportView: View {
         return LedgerUIEventDay(
             title: title, detail: detail, spend: spend == 0 ? nil : figure(spend, currency),
             rows: group.transactions.map { row($0, currency: currency, labels: labels, dated: dated) },
-            enabled: !(session.isLocal && windowLoading), documents: group.documents, large: dynamicTypeSize.isAccessibilitySize,
-            host: LedgerUIEventDocumentHost { [session] document in
-                AnyView(LedgerDocumentRow(document: document, open: { selectedDocument = document }).environmentObject(session))
-            })
+            enabled: !(session.isLocal && windowLoading),
+            documents: group.documents.map { document in
+                LedgerUIDocumentRow(document, in: session, labels: labels, today: today, side: 0, large: dynamicTypeSize.isAccessibilitySize) {
+                    selectedDocument = document
+                }
+            }, large: dynamicTypeSize.isAccessibilitySize)
     }
 
     /// `dated`: the row says its day, which the rail does not.

@@ -130,10 +130,19 @@ struct LedgerUIFormStyle {
     var captionSide: CGFloat?
     /// A form in the system's own colours rather than the app's.
     var native = false
+    /// Contents alone on the page, which draw their own hairlines and margins.
+    var bare = false
+    /// Under the last section of a page without cards.
+    var foot: CGFloat = 0
 
     /// `Form` as SwiftUI draws it.
     static var system: LedgerUIFormStyle {
         LedgerUIFormStyle(side: 20, leastRow: 52, gap: 0, top: 0, leastHeader: 40 + 1 / 3, leastFooter: 28, headerPad: 10, footerPad: 5, native: true)
+    }
+
+    /// A page of the app's that draws all it shows, in a list that makes a row as it comes.
+    static var page: LedgerUIFormStyle {
+        LedgerUIFormStyle(cards: false, side: LedgerSpace.page, leastRow: 0, gap: 0, top: 6, bare: true, foot: 24)
     }
 
     /// Rows edge to edge on the page, as a plain list has them.
@@ -188,7 +197,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             list.itemSeparatorHandler = { [weak self] index, separator in
                 guard let self, let item = source.itemIdentifier(for: index) else { return separator }
                 var separator = separator
-                if items[item]?.ruled == false {
+                if style.bare || items[item]?.ruled == false {
                     separator.topSeparatorVisibility = .hidden
                     separator.bottomSeparatorVisibility = .hidden
                 } else if !style.cards {
@@ -238,7 +247,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             ground.accessibilityElementsHidden = true
             view.insertSubview(ground, at: 0)
         }
-        collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.cards ? style.gap : 0, right: 0)
+        collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.cards ? style.gap : style.foot, right: 0)
         collection.selfSizingInvalidation = .enabledIncludingConstraints
         let rows = UICollectionView.CellRegistration<LedgerUIFormCell, Item> { [weak self] cell, _, item in
             guard let self, case let .row(row) = items[item] else { return }
@@ -252,7 +261,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             guard let self else { return }
             cell.contentConfiguration = UIHostingConfiguration { self.host(item.id) }
                 .margins(.horizontal, style.side).margins(.vertical, 0)
-            cell.backgroundConfiguration = LedgerUIFormCell.ground
+            cell.backgroundConfiguration = style.bare ? .clear() : LedgerUIFormCell.ground
         }
         let contents = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, index, item in
             guard let self, case let .content(_, content, _) = items[item] else { return }
@@ -387,6 +396,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
 /// A form in SwiftUI's stack.
 struct LedgerUIFormPage: View {
     var style = LedgerUIFormStyle()
+    /// What tests find the list by.
+    var identifier: String?
     var refresh: (() async -> Void)?
     let sections: [LedgerUIFormSection]
     var host: (String) -> AnyView = { _ in AnyView(EmptyView()) }
@@ -395,6 +406,7 @@ struct LedgerUIFormPage: View {
     var body: some View {
         LedgerUIListPage(make: { [style] in LedgerUIFormController(style: style) }, update: { controller in
             controller.host = host
+            if let identifier { controller.collection.accessibilityIdentifier = identifier }
             if (controller.onRefresh == nil) != (refresh == nil) || refresh != nil { controller.onRefresh = refresh }
             controller.show(sections, typeSize: dynamicTypeSize)
         })

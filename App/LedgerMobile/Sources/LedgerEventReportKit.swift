@@ -1,5 +1,4 @@
 #if os(iOS)
-import SwiftUI
 import UIKit
 
 // What an event's own page shows, in UIKit: what it cost, before and during
@@ -377,10 +376,8 @@ struct LedgerUIEventDay: LedgerUIFormContent {
     var spend: LedgerUIEventMoney?
     var rows: [Row]
     var enabled: Bool
-    var documents: [LedgerDocument]
+    var documents: [LedgerUIDocumentRow]
     var large: Bool
-    /// A document's row, still SwiftUI's.
-    var host: LedgerUIEventDocumentHost
 
     func makeContentView() -> any UIView & UIContentView { DayView(self) }
 
@@ -437,11 +434,7 @@ struct LedgerUIEventDay: LedgerUIFormContent {
                 return press
             }
             guard !content.documents.isEmpty else { return }
-            let papers = LedgerUI.stack(content.documents.map { [host = content.host] document in
-                let view = UIHostingConfiguration { host.make(document) }.margins(.all, 0).makeContentView()
-                view.backgroundColor = .clear
-                return view
-            }, spacing: 6)
+            let papers = LedgerUI.stack(content.documents.map { $0.makeContentView() }, spacing: 6)
             if let last = column.arrangedSubviews.last { column.setCustomSpacing(LedgerSpace.small, after: last) }
             let foot = column.arrangedSubviews.isEmpty
                 ? LedgerUI.padded(papers, UIEdgeInsets(top: LedgerSpace.small, left: 0, bottom: 0, right: 0)) : papers
@@ -483,14 +476,6 @@ struct LedgerUIEventDay: LedgerUIFormContent {
             return press
         }
     }
-}
-
-/// Makes a document's row. It keeps up with the session by itself, so one
-/// made before is as good as a new one.
-struct LedgerUIEventDocumentHost: Equatable {
-    var make: @MainActor (LedgerDocument) -> AnyView
-
-    static func == (lhs: Self, rhs: Self) -> Bool { true }
 }
 
 /// To the page of rows before and after.

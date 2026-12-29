@@ -46,13 +46,22 @@ struct LedgerUIEventMoney: Equatable {
 
 /// The search field under the bar. It takes the keyboard as it comes.
 struct LedgerUIEventSearch: LedgerUIFormContent {
+    var identifier = "events-search-field"
+    var placeholder = String(localized: "搜索事件和标签")
     var text: String
+    var height: CGFloat = 44
+    /// Between its edge and its words, and the page's margin where the page has none.
+    var inset = LedgerSpace.card
+    var side: CGFloat = 0
+    /// A cross empties it.
+    var clears = false
     var change: LedgerUIFormAction<String>
 
     func makeContentView() -> any UIView & UIContentView { SearchView(self) }
 
     private final class SearchView: LedgerUIFormContentView<LedgerUIEventSearch>, UITextFieldDelegate {
         private let field = UITextField()
+        private let clear = UIButton(type: .system)
         private var began = false
 
         override func build() {
@@ -60,31 +69,38 @@ struct LedgerUIEventSearch: LedgerUIFormContent {
             let glass = LedgerUI.symbol("magnifyingglass", size: 14, color: .ledgerThemed(.meta))
             field.delegate = self
             field.textColor = .ledgerThemed(.ink)
-            field.placeholder = String(localized: "搜索事件和标签")
+            field.placeholder = content.placeholder
             field.autocapitalizationType = .none
             field.autocorrectionType = .no
             field.returnKeyType = .search
-            field.accessibilityIdentifier = "events-search-field"
+            field.accessibilityIdentifier = content.identifier
             field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             field.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 content.change.run(field.text ?? "")
             }, for: .editingChanged)
-            let row = LedgerUI.stack([glass, field], axis: .horizontal, spacing: LedgerSpace.small, alignment: .center)
+            clear.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
+            clear.tintColor = .ledgerThemed(.meta)
+            clear.accessibilityLabel = String(localized: "清除")
+            clear.addAction(UIAction { [weak self] _ in self?.content.change.run("") }, for: .touchUpInside)
+            let row = LedgerUI.stack([glass, field, clear], axis: .horizontal, spacing: LedgerSpace.small, alignment: .center)
             row.translatesAutoresizingMaskIntoConstraints = false
             well.addSubview(row)
             NSLayoutConstraint.activate([
-                row.leadingAnchor.constraint(equalTo: well.leadingAnchor, constant: LedgerSpace.card),
-                row.trailingAnchor.constraint(equalTo: well.trailingAnchor, constant: -LedgerSpace.card),
+                clear.widthAnchor.constraint(equalToConstant: 32),
+                clear.heightAnchor.constraint(equalToConstant: 32),
+                row.leadingAnchor.constraint(equalTo: well.leadingAnchor, constant: content.inset),
+                row.trailingAnchor.constraint(equalTo: well.trailingAnchor, constant: -content.inset),
                 row.topAnchor.constraint(equalTo: well.topAnchor),
                 row.bottomAnchor.constraint(equalTo: well.bottomAnchor),
                 field.heightAnchor.constraint(equalTo: row.heightAnchor),
             ])
-            pin(well, NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: LedgerSpace.medium, trailing: 0), least: 44)
+            pin(well, NSDirectionalEdgeInsets(top: 0, leading: content.side, bottom: LedgerSpace.medium, trailing: content.side), least: content.height)
         }
 
         override func fill() {
             field.font = LedgerUI.font(LedgerType.body)
+            clear.isHidden = !content.clears || content.text.isEmpty
             rebind()
         }
 
