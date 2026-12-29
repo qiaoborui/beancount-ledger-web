@@ -227,8 +227,14 @@ struct LedgerDocumentAccountView: View {
     @State private var errorMessage: String?
     @State private var opened: LedgerDocument?
 
+    private static var style: LedgerUIFormStyle {
+        var style = LedgerUIFormStyle.page
+        style.top = 0
+        return style
+    }
+
     var body: some View {
-        LedgerUIFormPage(style: .page, identifier: "documents-account", sections: [LedgerUIFormSection(id: "documents", items: items)],
+        LedgerUIFormPage(style: Self.style, identifier: "documents-account", sections: [LedgerUIFormSection(id: "documents", items: items)],
                          host: { id in AnyView(hosted(id)) })
         .background(BalancedPalette.page.ignoresSafeArea())
         .modifier(LedgerDocumentPush(value: $opened) { LedgerDocumentDetailView(document: $0) })

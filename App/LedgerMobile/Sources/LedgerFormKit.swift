@@ -352,7 +352,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         guard structureChanged || !redrawn.isEmpty || !renamed.isEmpty else { return }
         snapshot.reloadSections(renamed.map(\.id))
         snapshot.reconfigureItems(redrawn)
-        source.apply(snapshot, animatingDifferences: structureChanged && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+        // A page of contents changes at once, as it did in SwiftUI.
+        source.apply(snapshot, animatingDifferences: structureChanged && !style.bare && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
     }
 
     override func viewDidLayoutSubviews() {

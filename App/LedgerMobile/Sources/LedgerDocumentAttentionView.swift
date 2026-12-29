@@ -25,7 +25,10 @@ struct LedgerDocumentAttentionView: View {
         .background(BalancedPalette.page.ignoresSafeArea())
         .overlay { if busy { ProgressView().controlSize(.large) } }
         .terminalPageChrome(String(localized: "待处理"), isRoot: false, showsSync: false)
-        .task(id: LedgerDocumentLoadKey(session)) { await load() }
+        .task(id: LedgerDocumentLoadKey(session)) {
+            // The sheet's own change shows once it is away (`onDismiss`), not under it.
+            if registering == nil { await load() }
+        }
         .sheet(item: $registering, onDismiss: { Task { await load() } }) { file in
             LedgerDocumentAddSheet(existing: file).ledgerPrivacyProtectedSheet()
         }

@@ -21,6 +21,11 @@ struct LedgerUIDocumentHeading: LedgerUIFormContent {
         private var line: UIStackView!
         private var fitted: CGFloat = 0
 
+        /// Its insets are laid once, so a cell of others makes a new one.
+        override func supports(_ configuration: any UIContentConfiguration) -> Bool {
+            (configuration as? LedgerUIDocumentHeading)?.bottom == content.bottom
+        }
+
         override func build() {
             for label in [title, trailing] { label.numberOfLines = 0 }
             trailing.setContentHuggingPriority(.defaultHigh, for: .horizontal)
@@ -44,6 +49,8 @@ struct LedgerUIDocumentHeading: LedgerUIFormContent {
             fitted = width
             let words = ceil(title.intrinsicContentSize.width) + LedgerSpace.medium + ceil(trailing.intrinsicContentSize.width)
             let beside = trailing.isHidden || words <= width - LedgerSpace.page * 2
+            // Of labels that may wrap, the stack would give each half the line.
+            for label in [title, trailing] { label.numberOfLines = beside ? 1 : 0 }
             line.axis = beside ? .horizontal : .vertical
             line.alignment = beside ? .firstBaseline : .leading
             line.spacing = beside ? LedgerSpace.medium : LedgerSpace.tight
