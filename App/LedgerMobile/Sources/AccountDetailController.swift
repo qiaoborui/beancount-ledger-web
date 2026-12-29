@@ -275,6 +275,15 @@ private final class AccountDetailSummaryCell: UICollectionViewListCell {
     }
 }
 
+/// A name and its figure, which VoiceOver reads as one; tests still find both.
+@MainActor
+private final class AccountDetailPart: UIStackView {
+    override var automationElements: [Any]? {
+        get { arrangedSubviews }
+        set {}
+    }
+}
+
 @MainActor
 private final class AccountDetailHero: UIView {
     var onReconcile: () -> Void = {}
@@ -291,7 +300,7 @@ private final class AccountDetailHero: UIView {
     private let changePill = LedgerUIWell(color: .clear, radius: nil)
     private let openingTitle = UILabel()
     private let opening = UILabel()
-    private let openingLine: UIStackView
+    private let openingLine: AccountDetailPart
     private let assertions = UIStackView()
     private let assertionBlock: UIStackView
     private let main = UIView()
@@ -301,7 +310,9 @@ private final class AccountDetailHero: UIView {
 
     init() {
         closedPill = LedgerUIWell(color: .ledgerThemed(.page), radius: nil)
-        openingLine = LedgerUI.stack([openingTitle, opening], axis: .horizontal, spacing: 4, alignment: .firstBaseline)
+        openingLine = AccountDetailPart(arrangedSubviews: [openingTitle, opening])
+        openingLine.spacing = 4
+        openingLine.alignment = .firstBaseline
         assertions.axis = .vertical
         assertions.spacing = 8
         let rule = LedgerUI.padded(LedgerUIRule(), UIEdgeInsets(top: 16, left: 0, bottom: 16, right: 0))
@@ -332,6 +343,7 @@ private final class AccountDetailHero: UIView {
         let changeLine = LedgerUI.stack([arrow, change], axis: .horizontal, spacing: 3, alignment: .center)
         fill(changePill, with: changeLine, horizontal: 9, height: 24)
         changePill.isAccessibilityElement = true
+        changePill.accessibilityTraits = .staticText
         openingLine.isAccessibilityElement = true
         for view in [arrow, change, openingTitle, opening] {
             view.setContentHuggingPriority(.required, for: .horizontal)
