@@ -446,6 +446,9 @@ private final class AccountDetailHero: UIView {
         path.attributedText = NSAttributedString(string: content.path, attributes: [
             .font: LedgerUI.mono(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.meta),
         ])
+        // Read as text, not as the contents of a nameless field.
+        path.accessibilityLabel = content.path
+        path.accessibilityValue = ""
         small.isHidden = content.reconcile != .small
         var configuration = UIButton.Configuration.plain()
         configuration.attributedTitle = AttributedString(String(localized: "校对"), attributes: AttributeContainer([
