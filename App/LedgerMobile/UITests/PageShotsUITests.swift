@@ -672,6 +672,68 @@ final class PageShotsUITests: XCTestCase {
         shoot("local-edit-ledger-keyboard", settle: 1.5)
     }
 
+    /// 周期记账: empty, the form, two due bills, one of them open, and the
+    /// form of a kept bill; `large` at an accessibility text size.
+    func testRecurring() { shootRecurring("recurring", textSize: "UICTContentSizeCategoryL") }
+
+    func testRecurringLarge() { shootRecurring("recurring-large", textSize: "UICTContentSizeCategoryAccessibilityL") }
+
+    private func shootRecurring(_ name: String, textSize: String) {
+        XCUIDevice.shared.appearance = .light
+        let app = openSettings(textSize)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let entry = app.descendants(matching: .any)["more-recurring"].firstMatch
+        for _ in 0..<6 where !(entry.exists && entry.isHittable && entry.frame.maxY < app.frame.height - 110) { app.swipeUp(velocity: .slow) }
+        entry.tap()
+        XCTAssertTrue(app.buttons["recurring-empty-add"].firstMatch.waitForExistence(timeout: 10))
+        shootDown(app, "\(name)-empty", pages: 1)
+        func reveal(_ element: XCUIElement) {
+            for _ in 0..<6 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 60) { app.swipeUp(velocity: .slow) }
+        }
+        for (index, bill) in [("房租", "3500"), ("视频会员", "25")].enumerated() {
+            app.descendants(matching: .any)["recurring-add"].firstMatch.tap()
+            let field = app.textFields["recurring-name"].firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 10))
+            if index == 0 { shootDown(app, "\(name)-form", pages: 2) }
+            for _ in 0..<2 where index == 0 { app.swipeDown(velocity: .slow) }
+            field.tap()
+            field.typeText(bill.0)
+            if index == 0 { shoot("\(name)-keyboard", settle: 1.5) }
+            let amount = app.textFields["recurring-amount"].firstMatch
+            amount.tap()
+            amount.typeText(bill.1)
+            app.toolbars.buttons["完成"].firstMatch.tap()
+            let to = app.descendants(matching: .any)["recurring-to"].firstMatch
+            reveal(to)
+            to.tap()
+            let choice = app.descendants(matching: .any)["account-choice-Expenses:Food"].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 10))
+            choice.tap()
+            app.descendants(matching: .any)["recurring-save"].firstMatch.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["recurring-due-\(bill.0)"].firstMatch.waitForExistence(timeout: 30))
+        }
+        shootDown(app, "\(name)-list", pages: 2)
+        let reminder = app.switches["recurring-reminder-toggle"].firstMatch
+        reveal(reminder)
+        reminder.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        app.swipeUp(velocity: .slow)
+        shootDown(app, "\(name)-reminder", pages: 1)
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        app.descendants(matching: .any)["recurring-due-房租"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["recurring-record-amount"].firstMatch.waitForExistence(timeout: 10))
+        shootDown(app, "\(name)-record", pages: 1)
+        app.navigationBars.buttons["取消"].firstMatch.tap()
+        let rule = app.descendants(matching: .any)["recurring-rule-视频会员"].firstMatch
+        reveal(rule)
+        rule.tap()
+        let ends = app.switches["recurring-ends"].firstMatch
+        XCTAssertTrue(app.textFields["recurring-name"].firstMatch.waitForExistence(timeout: 10))
+        reveal(ends)
+        ends.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        app.swipeUp(velocity: .slow)
+        shootDown(app, "\(name)-edit", pages: 1)
+    }
+
     /// Along the right edge: a swipe that starts on the chart picks a day.
     private func swipeUpBesideChart(_ app: XCUIApplication) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
