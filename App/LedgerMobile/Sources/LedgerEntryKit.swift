@@ -643,6 +643,8 @@ struct LedgerUIEntryFields: LedgerUIFormContent {
             narration.accessibilityIdentifier = "manual-entry-narration"
             for (field, value) in [(payee, Field.payee), (narration, .narration)] {
                 field.delegate = self
+                // The caret is the system's, not the page's ink.
+                field.tintColor = .systemBlue
                 field.addAction(UIAction { [weak self, weak field] _ in
                     self?.content.write.run((value, field?.text ?? ""))
                 }, for: .editingChanged)
