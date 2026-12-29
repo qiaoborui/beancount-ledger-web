@@ -45,7 +45,7 @@ struct LedgerUITagField: LedgerUIFormContent {
         private let field = UITextField()
         private let add = LedgerUIEntryControl()
         private let label = UILabel()
-        var isWriting: Bool { field.isFirstResponder }
+        var writing: UIView? { field.isFirstResponder ? field : nil }
 
         override func build() {
             backgroundColor = LedgerUIPalette.surface
