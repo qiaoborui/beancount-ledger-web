@@ -11,16 +11,10 @@ struct ManualEntryDateSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                DatePicker("日期", selection: $date, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .tint(BalancedPalette.ink)
-                    .labelsHidden()
-                    .padding(.horizontal, LedgerSpace.page)
-                    .onChange(of: date) { dismiss() }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .background(BalancedPalette.page)
+            LedgerUICardFormPage(margin: LedgerSpace.page, bottom: 0, parts: [
+                .content(id: "day", LedgerUIDayCalendar(date: date, pick: LedgerUIFormAction { date = $0 })),
+            ])
+            .onChange(of: date) { dismiss() }
             .navigationTitle("选择日期")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -41,6 +35,8 @@ struct ManualEntryTagSheet: View {
     @Binding var tags: [String]
     /// Most used first.
     let known: [String]
+    /// For a page whose carets are in its ink.
+    var inked = false
 
     @State private var text = ""
     @State private var errorMessage: String?
@@ -49,53 +45,7 @@ struct ManualEntryTagSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: LedgerSpace.card) {
-                    HStack(spacing: LedgerSpace.small) {
-                        TextField("新标签", text: $text)
-                            .balancedFont(size: LedgerType.body)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .submitLabel(.done)
-                            .onSubmit { add() }
-                            .accessibilityIdentifier("manual-entry-tag-field")
-                        if !text.isEmpty {
-                            Button("添加") { add() }.buttonStyle(.plain)
-                                .balancedFont(size: LedgerType.body, weight: .medium)
-                                .frame(minWidth: 44, minHeight: 44)
-                        }
-                    }
-                    .foregroundStyle(BalancedPalette.ink)
-                    .padding(.horizontal, LedgerSpace.card)
-                    .frame(minHeight: 52)
-                    .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-                    if let errorMessage {
-                        Text(errorMessage).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
-                    }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], alignment: .leading, spacing: 8) {
-                        ForEach(choices, id: \.self) { tag in
-                            let selected = tags.contains(tag)
-                            Button {
-                                LedgerFeedback.selection()
-                                if selected { tags.removeAll { $0 == tag } } else { set(tags + [tag]) }
-                            } label: {
-                                Text(verbatim: "#\(tag)")
-                                    .balancedFont(size: LedgerType.body, weight: selected ? .medium : .regular)
-                                    .lineLimit(1)
-                                    .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.ink)
-                                    .padding(.horizontal, 12)
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .background(selected ? BalancedPalette.mark : BalancedPalette.sunken, in: Capsule())
-                                    .contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
-                    }
-                }
-                .padding(LedgerSpace.page)
-            }
-            .background(BalancedPalette.page)
+            LedgerUICardFormPage(margin: LedgerSpace.page, top: LedgerSpace.page, bottom: LedgerSpace.page, parts: parts)
             .navigationTitle("标签")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -107,6 +57,20 @@ struct ManualEntryTagSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = [
+            .content(id: "field", LedgerUITagField(text: text, inked: inked, change: LedgerUIFormAction { text = $0 }, add: LedgerUIFormAction { add() })),
+        ]
+        if let errorMessage {
+            parts.append(.content(id: "error", LedgerUIFormWords(text: errorMessage, token: .expense, insets: .zero), gap: LedgerSpace.card))
+        }
+        parts.append(.content(id: "tags", LedgerUITagGrid(tags: choices, chosen: Set(tags), toggle: LedgerUIFormAction { tag in
+            LedgerFeedback.selection()
+            if tags.contains(tag) { tags.removeAll { $0 == tag } } else { set(tags + [tag]) }
+        }), gap: LedgerSpace.card))
+        return parts
     }
 
     @discardableResult
@@ -169,94 +133,51 @@ struct ManualEntryConfirmView: View {
     @State private var height: CGFloat = 460
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if confirmation.preview != nil {
-                    Label("账本校验通过", systemImage: "checkmark")
-                        .balancedFont(size: LedgerType.body, weight: .medium)
-                        .foregroundStyle(BalancedPalette.income)
-                        .padding(.bottom, LedgerSpace.card)
-                }
-                summary
-                if let errorMessage {
-                    StatusBanner(message: errorMessage).padding(.top, LedgerSpace.card)
-                }
-                ForEach(files, id: \.path) { file in
-                    source(file.path, file.lines).padding(.top, LedgerSpace.medium)
-                }
-                Button(action: { Task { await save() } }) {
-                    HStack(spacing: LedgerSpace.small) {
-                        if saving { ProgressView().tint(BalancedPalette.onFill) }
-                        Text(saving ? "保存中…" : "写入账本")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.balanced(.primary))
-                .disabled(saving || spent || session.privacyShielded || session.phase != .ready)
-                .accessibilityIdentifier("bookkeeping-confirm-save")
-                .padding(.top, LedgerSpace.page)
-                Button("返回修改") { dismiss() }
-                    .buttonStyle(.plain)
-                    .balancedFont(size: LedgerType.body)
-                    .foregroundStyle(BalancedPalette.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .disabled(saving)
-                    .accessibilityIdentifier("bookkeeping-confirm-back")
-            }
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.top, 32)
+        LedgerUICardFormPage(
+            margin: LedgerSpace.page, top: 32, bottom: 0, parts: parts, measured: { height = $0 },
+            host: { _ in AnyView(StatusBanner(message: errorMessage ?? "")) })
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .background(BalancedPalette.page.ignoresSafeArea())
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(saving)
-        .onDisappear {
-            if let preview = confirmation.preview, let repository = session.localRepository {
-                Task { await repository.discardPrepared(preview) }
+            .background(BalancedPalette.page.ignoresSafeArea())
+            .presentationDetents([.height(height)])
+            .presentationDragIndicator(.visible)
+            .interactiveDismissDisabled(saving)
+            .onDisappear {
+                if let preview = confirmation.preview, let repository = session.localRepository {
+                    Task { await repository.discardPrepared(preview) }
+                }
             }
-        }
     }
 
-    @ViewBuilder
-    private var summary: some View {
-        let entry = confirmation.entry
-        VStack(alignment: .leading, spacing: 4) {
-            if let route = confirmation.route {
-                HStack(alignment: .lastTextBaseline, spacing: 4) {
-                    Text(ManualEntryDefaults.currencySymbol(route.currency))
-                        .balancedFont(size: LedgerType.title, weight: .medium, relativeTo: .title)
-                        .foregroundStyle(BalancedPalette.meta)
-                    Text(ManualEntryView.amountText(route.amount))
-                        .balancedFont(size: LedgerType.entry, weight: .semibold, relativeTo: .largeTitle)
-                        .monospacedDigit()
-                        .tracking(-1)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.4)
-                }
-                HStack(spacing: 6) {
-                    Text(route.from)
-                    Image(systemName: "arrow.right").font(.system(size: 11, weight: .semibold)).accessibilityLabel("到")
-                    Text(route.to)
-                }
-                .balancedFont(size: LedgerType.body, weight: .semibold)
-                .foregroundStyle(BalancedPalette.ink)
-                Text([entry.date, entry.payee, route.to == entry.narration ? "" : entry.narration]
-                    .filter { !$0.isEmpty }.joined(separator: " · "))
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            } else {
-                Text([entry.payee, entry.narration].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .balancedFont(size: LedgerType.title, weight: .semibold)
-                    .foregroundStyle(BalancedPalette.ink)
-                Text("\(entry.date) · \(entry.postings.count) 条分录")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = []
+        if confirmation.preview != nil { parts.append(.content(id: "checked", LedgerUIEntryVerdict(text: String(localized: "账本校验通过")))) }
+        parts.append(.content(id: "summary", summary, gap: LedgerSpace.card))
+        if let errorMessage { parts.append(.hosted(id: "error", key: errorMessage, gap: LedgerSpace.card)) }
+        for file in files {
+            parts.append(.content(id: "file-" + file.path, LedgerUIEntrySource(path: file.path, lines: file.lines), gap: LedgerSpace.medium))
         }
-        .accessibilityElement(children: .combine)
+        parts.append(.content(id: "save", LedgerUIEntryButton(
+            id: "bookkeeping-confirm-save", title: saving ? String(localized: "保存中…") : String(localized: "写入账本"), busy: saving,
+            enabled: !spent && !session.privacyShielded && session.phase == .ready, insets: .zero,
+            tap: LedgerUIFormAction { Task { await save() } }), gap: LedgerSpace.page))
+        parts.append(.content(id: "back", LedgerUIEntryButton(
+            id: "bookkeeping-confirm-back", title: String(localized: "返回修改"), look: .words, enabled: !saving, insets: .zero,
+            tap: LedgerUIFormAction { dismiss() })))
+        return parts
+    }
+
+    private var summary: LedgerUIEntrySummary {
+        let entry = confirmation.entry
+        func line(_ words: [String]) -> String { words.filter { !$0.isEmpty }.joined(separator: " · ") }
+        guard let route = confirmation.route else {
+            return LedgerUIEntrySummary(title: line([entry.payee, entry.narration]),
+                                        caption: String(localized: "\(entry.date) · \(entry.postings.count) 条分录"))
+        }
+        return LedgerUIEntrySummary(
+            route: .init(symbol: ManualEntryDefaults.currencySymbol(route.currency), amount: ManualEntryView.amountText(route.amount),
+                         from: route.from, to: route.to),
+            title: "", caption: line([entry.date, entry.payee, route.to == entry.narration ? "" : entry.narration]))
     }
 
     private var files: [(path: String, lines: String)] {
@@ -280,20 +201,6 @@ struct ManualEntryConfirmView: View {
             guard let match = line.wholeMatch(of: posting) else { return line }
             return String(match.1 + match.2.dropLast(surplus) + match.3)
         }.joined(separator: "\n")
-    }
-
-    private func source(_ path: String, _ lines: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(path).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            ScrollView(.horizontal, showsIndicators: false) {
-                Text(lines).balancedMono(size: LedgerType.note).lineSpacing(4).foregroundStyle(BalancedPalette.ink)
-                    .fixedSize()
-                    .accessibilityIdentifier("bookkeeping-file-diff")
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
     }
 
     private func save() async {

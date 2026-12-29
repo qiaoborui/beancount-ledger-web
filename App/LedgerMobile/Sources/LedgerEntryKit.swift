@@ -1087,14 +1087,18 @@ struct LedgerUIEntryKeypad: LedgerUIFormContent {
     }
 }
 
-/// `.balanced(.primary)` or `.balanced(.outline)` across the page.
+/// `.balanced(.primary)`, `.balanced(.outline)` or bare words across the page.
 struct LedgerUIEntryButton: LedgerUIFormContent {
     var id: String
     var title: String
     var spoken: String?
-    var quiet = false
+    var look = Look.primary
     var busy = false
+    var enabled = true
+    var insets = NSDirectionalEdgeInsets(top: LedgerSpace.small, leading: LedgerSpace.page, bottom: LedgerSpace.small, trailing: LedgerSpace.page)
     var tap: LedgerUIFormAction<Void>
+
+    enum Look { case primary, outline, words }
 
     func makeContentView() -> any UIView & UIContentView { ButtonView(self) }
 
@@ -1111,8 +1115,7 @@ struct LedgerUIEntryButton: LedgerUIFormContent {
             row.translatesAutoresizingMaskIntoConstraints = false
             press.addSubview(row)
             wheel.color = .ledgerThemed(.onFill)
-            pin(press, NSDirectionalEdgeInsets(top: LedgerSpace.small, leading: LedgerSpace.page, bottom: LedgerSpace.small, trailing: LedgerSpace.page),
-                least: 48)
+            pin(press, content.insets, least: 48)
             NSLayoutConstraint.activate([
                 row.centerXAnchor.constraint(equalTo: press.centerXAnchor),
                 row.centerYAnchor.constraint(equalTo: press.centerYAnchor),
@@ -1123,11 +1126,17 @@ struct LedgerUIEntryButton: LedgerUIFormContent {
         }
 
         override func fill() {
-            ground.backgroundColor = .ledgerThemed(content.quiet ? .sunken : .fill)
-            LedgerUI.set(label, content.title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(content.quiet ? .ink : .onFill))
+            let enabled = content.enabled && !content.busy
+            let color: LedgerThemeToken = switch content.look {
+            case .primary: .onFill
+            case .outline: .ink
+            case .words: .secondary
+            }
+            ground.backgroundColor = content.look == .words ? .clear : .ledgerThemed(content.look == .primary ? .fill : .sunken)
+            LedgerUI.set(label, content.title, font: LedgerUI.font(LedgerType.body, content.look == .words ? .regular : .medium), color: .ledgerThemed(color))
             if content.busy { wheel.startAnimating() } else { wheel.stopAnimating() }
-            press.isEnabled = !content.busy
-            press.accessibilityTraits = content.busy ? [.button, .notEnabled] : .button
+            press.isEnabled = enabled
+            press.accessibilityTraits = enabled ? .button : [.button, .notEnabled]
             press.accessibilityIdentifier = content.id
             press.accessibilityLabel = content.spoken ?? content.title
         }
