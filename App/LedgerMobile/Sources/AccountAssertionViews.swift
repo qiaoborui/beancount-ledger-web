@@ -12,13 +12,15 @@ extension LedgerAssertionStanding {
         }
     }
 
-    var color: Color {
+    var token: LedgerThemeToken {
         switch self {
-        case .failed: BalancedPalette.expense
-        case .balanced: BalancedPalette.income
-        case .unverified, .neverAsserted: BalancedPalette.secondary
+        case .failed: .expense
+        case .balanced: .income
+        case .unverified, .neverAsserted: .secondary
         }
     }
+
+    var color: Color { Color(uiColor: .ledgerThemed(token)) }
 
     func text(currency: String, amountsVisible: Bool) -> String {
         switch self {

@@ -596,40 +596,16 @@ private final class TransactionListHead: UIView, UITextFieldDelegate {
     }
 }
 
-/// Pins a view inside a cell's content with insets that can change.
-@MainActor
-private final class TransactionListPins {
-    private let leading, trailing, top, bottom: NSLayoutConstraint
-
-    init(_ view: UIView, in box: UIView, top: CGFloat = 0, bottom: CGFloat = 0) {
-        view.translatesAutoresizingMaskIntoConstraints = false
-        box.addSubview(view)
-        leading = view.leadingAnchor.constraint(equalTo: box.leadingAnchor)
-        trailing = box.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-        self.top = view.topAnchor.constraint(equalTo: box.topAnchor, constant: top)
-        self.bottom = box.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: bottom)
-        // The cell's first, estimated height is not a conflict.
-        self.bottom.priority = .init(999)
-        trailing.priority = .init(999)
-        NSLayoutConstraint.activate([leading, trailing, self.top, self.bottom])
-    }
-
-    func set(_ insets: NSDirectionalEdgeInsets) {
-        if leading.constant != insets.leading { leading.constant = insets.leading }
-        if trailing.constant != insets.trailing { trailing.constant = insets.trailing }
-    }
-}
-
 @MainActor
 private final class TransactionListHeadCell: UICollectionViewListCell {
-    private var pins: TransactionListPins?
+    private var pins: LedgerUIPins?
 
     func hold(_ head: UIView, insets: NSDirectionalEdgeInsets) {
         backgroundConfiguration = .clear()
         if head.superview !== contentView {
             contentView.subviews.forEach { $0.removeFromSuperview() }
             head.removeFromSuperview()
-            pins = TransactionListPins(head, in: contentView, top: 6, bottom: 2)
+            pins = LedgerUIPins(head, in: contentView, top: 6, bottom: 2)
         }
         pins?.set(insets)
     }
@@ -699,7 +675,7 @@ private final class TransactionListRowCell: UICollectionViewListCell {
     private let badgeImage = UIImageView()
     private let badgeText = UILabel()
     private let spinner = UIActivityIndicatorView(style: .medium)
-    private var pins: TransactionListPins!
+    private var pins: LedgerUIPins!
     private var ticked = false
 
     override init(frame: CGRect) {
@@ -757,7 +733,7 @@ private final class TransactionListRowCell: UICollectionViewListCell {
         badge.isAccessibilityElement = false
         badgeText.accessibilityIdentifier = "transaction-mutation-state"
         let column = LedgerUI.stack([line, badge])
-        pins = TransactionListPins(column, in: contentView)
+        pins = LedgerUIPins(column, in: contentView)
 
         spinner.hidesWhenStopped = true
         spinner.accessibilityLabel = String(localized: "正在读取交易")
@@ -857,7 +833,7 @@ private final class TransactionListDayCell: UICollectionViewListCell {
     var generation = -1
     private let date = UILabel()
     private let total = UILabel()
-    private var pins: TransactionListPins!
+    private var pins: LedgerUIPins!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -879,7 +855,7 @@ private final class TransactionListDayCell: UICollectionViewListCell {
             rule.bottomAnchor.constraint(equalTo: body.bottomAnchor),
         ])
         date.accessibilityTraits = .header
-        pins = TransactionListPins(body, in: contentView)
+        pins = LedgerUIPins(body, in: contentView)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -909,7 +885,7 @@ private final class TransactionListDayCell: UICollectionViewListCell {
 @MainActor
 private final class TransactionListMoreCell: UICollectionViewListCell {
     private let button = UIButton()
-    private var pins: TransactionListPins!
+    private var pins: LedgerUIPins!
     private var perform: () -> Void = {}
     private var watching: AnyCancellable?
 
@@ -918,7 +894,7 @@ private final class TransactionListMoreCell: UICollectionViewListCell {
         button.accessibilityIdentifier = "transaction-load-more"
         button.addAction(UIAction { [weak self] _ in self?.perform() }, for: .touchUpInside)
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        pins = TransactionListPins(button, in: contentView, top: 6, bottom: 16)
+        pins = LedgerUIPins(button, in: contentView, top: 6, bottom: 16)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -949,12 +925,12 @@ private final class TransactionListMoreCell: UICollectionViewListCell {
 @MainActor
 private final class TransactionListNoteCell: UICollectionViewListCell {
     private let label = UILabel()
-    private var pins: TransactionListPins!
+    private var pins: LedgerUIPins!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         label.numberOfLines = 0
-        pins = TransactionListPins(label, in: contentView, top: 12, bottom: 20)
+        pins = LedgerUIPins(label, in: contentView, top: 12, bottom: 20)
     }
 
     required init?(coder: NSCoder) { nil }

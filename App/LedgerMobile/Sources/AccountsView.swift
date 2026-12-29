@@ -61,6 +61,8 @@ struct AccountsView: View {
     @State private var pageWidth: CGFloat = 0
     /// The account shown beside the list; nil shows the net-worth overview.
     @State private var selectedAccount: AccountSelection?
+    /// The account pushed from the list, when it fills the page.
+    @State private var openedAccount: AccountSelection?
     var isRoot = true
 
     private struct AccountSelection: Hashable {
@@ -74,13 +76,6 @@ struct AccountsView: View {
     private var splits: Bool {
         LedgerWideLayout.splitsAccounts(width: pageWidth, isPhone: LedgerWideLayout.isPhone)
     }
-
-    /// Outer margin of a group card, and the inner padding of its content.
-    private static let cardMargin: CGFloat = 20
-    private static let cardPadding: CGFloat = 16
-    private static let cardGap: CGFloat = 8
-    private static let iconSize: CGFloat = 36
-    private static let iconSpacing: CGFloat = 12
 
     private var allSections: [AccountBalanceSection] {
         guard let ledger = session.ledger else { return [] }
@@ -154,6 +149,9 @@ struct AccountsView: View {
         .navigationDestination(item: splits ? Binding<LedgerExternalAccount?>.constant(nil) : $session.externalAccount) { account in
             AccountDetailView(account: account.account, currency: account.currency)
         }
+        .navigationDestination(item: $openedAccount) { opened in
+            AccountDetailView(account: opened.account, currency: opened.currency)
+        }
         .onChange(of: session.externalAccount, initial: true) { _, target in selectExternal(target) }
         .onChange(of: splits) { _, _ in selectExternal(session.externalAccount) }
         .sheet(isPresented: $showingAddAccount) { AddAccountView().ledgerPrivacyProtectedSheet() }
@@ -176,100 +174,125 @@ struct AccountsView: View {
     private func accountList(history: [LedgerNetWorthPoint], allSections: [AccountBalanceSection],
                              sections: [AccountBalanceSection], totals: BalanceSheetTotals,
                              sidebar: Bool) -> some View {
-        List {
-            if sidebar {
-                Section {
-                    overviewRow(totals, accountCount: allSections.reduce(0) { $0 + $1.rows.count })
-                }
-            } else {
-                Section {
-                    netWorthHeader(totals)
-                        .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 12, trailing: 12))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    if history.count >= 2 {
-                        AccountsNetWorthChart(points: trendRange.series(history), currency: valuationCurrency,
-                                              amountsVisible: session.amountsVisible)
-                            .frame(height: 168)
-                            .frame(maxWidth: .infinity)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12))
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                        trendRangePicker
-                            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 0, trailing: 16))
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                    }
-                }
-            }
-
-            Section {
-                filterBar(allSections, sidebar: sidebar)
-                    .listRowInsets(EdgeInsets(top: sidebar ? 4 : 12, leading: 0, bottom: 0, trailing: 0))
-            }
-            .listRowBackground(Color.clear).listRowSeparator(.hidden)
-
-            // One card per account group. Each card is a run of plain List rows
-            // (header + one row per account) whose backgrounds join into a single
-            // rounded surface, so every account keeps its native swipe actions.
-            Section {
-                ForEach(sections) { section in
-                    groupCard(section, assets: totals.assets, sidebar: sidebar)
-                }
-            }
-            if sections.isEmpty {
-                BalancedEmptyState(glyph: "building.columns", title: String(localized: "暂无账户"), detail: String(localized: "当前筛选分类下暂无账户。"))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-        }
-        .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
-        .scrollContentBackground(.hidden)
-        .background(BalancedPalette.page)
-        .listStyle(.plain)
-        .listSectionSpacing(0)
-        .tint(BalancedPalette.fill)
-        .accessibilityIdentifier("accounts-list")
-        .refreshable { await session.refresh() }
-    }
-
-    /// The filters in one line: closer together when they would not fit, and
-    /// scrolling when that is not enough (large text, many accounts, the
-    /// narrow list beside the detail).
-    private func filterBar(_ allSections: [AccountBalanceSection], sidebar: Bool) -> some View {
-        ViewThatFits(in: .horizontal) {
-            if !sidebar {
-                filterRow(allSections, spacing: 24).padding(.horizontal, LedgerSpace.page)
-            }
-            filterRow(allSections, spacing: LedgerSpace.card).padding(.horizontal, LedgerSpace.page)
-            ScrollView(.horizontal, showsIndicators: false) {
-                filterRow(allSections, spacing: LedgerSpace.page).padding(.horizontal, LedgerSpace.page)
-            }
-        }
-    }
-
-    private func filterRow(_ allSections: [AccountBalanceSection], spacing: CGFloat) -> some View {
-        HStack(spacing: spacing) {
-            ForEach(AccountFilterCategory.allCases) { filter in
-                let count = filter == .all
-                    ? allSections.reduce(0) { $0 + $1.rows.count }
-                    : allSections.filter { filter.matches(section: $0) }.reduce(0) { $0 + $1.rows.count }
-                Button {
+        LedgerUIListPage(make: { AccountListController() }, update: { controller in
+            let rows = Dictionary(sections.flatMap(\.rows).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            controller.canReconcile = !session.isReadOnlyLedger
+            controller.onRefresh = { [session] in await session.refresh() }
+            controller.actions = AccountListActions(
+                toggleAmounts: { session.toggleAmounts() },
+                selectRange: { range in
                     LedgerFeedback.selection()
-                    withLedgerAnimation(LedgerMotion.segment) {
-                        selectedFilter = filter
-                        // Picking one category means looking at its accounts:
-                        // open the groups it shows. 全部 leaves them as they are.
-                        if filter != .all {
-                            groupExpansion.expand(allSections.filter { filter.matches(section: $0) }.map(\.id))
-                        }
+                    trendRange = range
+                },
+                selectFilter: { select(AccountFilterCategory.allCases[$0], in: allSections) },
+                openOverview: { withLedgerAnimation(LedgerMotion.selection) { selectedAccount = nil } },
+                toggleGroup: { groupExpansion.toggle($0) },
+                open: { id in
+                    guard let row = rows[id] else { return }
+                    let selection = AccountSelection(account: row.account, currency: row.nativeCurrency)
+                    if sidebar {
+                        withLedgerAnimation(LedgerMotion.selection) { selectedAccount = selection }
+                    } else {
+                        openedAccount = selection
                     }
-                } label: {
-                    LedgerFilterTab(title: filter.title, count: count, selected: selectedFilter == filter)
-                }.buttonStyle(.plain)
-                .accessibilityAddTraits(selectedFilter == filter ? .isSelected : [])
+                },
+                reconcile: { selectedAccountForReconciliation = rows[$0] })
+            controller.show(listEntries(history: history, allSections: allSections, sections: sections, totals: totals, sidebar: sidebar),
+                            textSize: LedgerTextSizeOverride.scaledValue(100, style: .body), typeSize: dynamicTypeSize)
+        })
+        .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
+    }
+
+    private func select(_ filter: AccountFilterCategory, in allSections: [AccountBalanceSection]) {
+        LedgerFeedback.selection()
+        selectedFilter = filter
+        // Picking one category means looking at its accounts: open the groups
+        // it shows. 全部 leaves them as they are.
+        if filter != .all {
+            groupExpansion.expand(allSections.filter { filter.matches(section: $0) }.map(\.id))
+        }
+    }
+
+    /// The rows of the list, top to bottom. A group is a header and, once
+    /// open, one row per account, so every account keeps its swipe actions.
+    private func listEntries(history: [LedgerNetWorthPoint], allSections: [AccountBalanceSection],
+                             sections: [AccountBalanceSection], totals: BalanceSheetTotals, sidebar: Bool) -> [AccountListEntry] {
+        var entries: [AccountListEntry] = []
+        func add(_ item: AccountListItem, _ content: AccountListContent) { entries.append(.init(item: item, content: content)) }
+        if sidebar {
+            add(.overview, .row(overviewRow(totals, accountCount: allSections.reduce(0) { $0 + $1.rows.count })))
+        } else {
+            add(.worth, .worth(.init(title: netWorthTitle, minorUnits: totals.netWorth, currency: valuationCurrency,
+                                     subtotal: balanceSheetSubtotalText(totals), amountsVisible: session.amountsVisible)))
+            if history.count >= 2 {
+                add(.trend, .trend(.init(points: trendRange.series(history), currency: valuationCurrency, amountsVisible: session.amountsVisible)))
+                add(.range, .range(trendRange))
             }
         }
+        add(.filters, .filters(AccountFilterCategory.allCases.map { filter in
+            .init(title: filter.title,
+                  count: allSections.filter { filter.matches(section: $0) }.reduce(0) { $0 + $1.rows.count },
+                  selected: selectedFilter == filter)
+        }, sidebar: sidebar))
+        for section in sections {
+            let expanded = groupExpansion.isExpanded(section.id)
+            let total = groupTotal(section)
+            add(.group(section.id), .group(.init(
+                title: section.title, amount: session.amountsVisible ? groupAmount(total) : "••••••",
+                share: holdsAssets(section) ? assetShareText(total, assets: totals.assets) : nil,
+                expanded: expanded, sidebar: sidebar)))
+            guard expanded else { continue }
+            for (index, row) in section.rows.enumerated() {
+                let selection = AccountSelection(account: row.account, currency: row.nativeCurrency)
+                add(.account(row.id), .row(accountRow(row, place: sidebar
+                    ? .sidebar(selected: selectedAccount == selection) : .card(last: index == section.rows.count - 1))))
+            }
+        }
+        if sections.isEmpty { add(.empty, .empty) }
+        return entries
+    }
+
+    private func accountRow(_ row: AccountBalanceRow, place: AccountListContent.Row.Place) -> AccountListContent.Row {
+        let look = AccountRowLook(row: row)
+        let period = row.periodBalancesAvailable
+        var minHeight: CGFloat = 56
+        if case .sidebar = place { minHeight = 48 }
+        var content = AccountListContent.Row(
+            identifier: "account-link-" + row.account + "-" + row.nativeCurrency, symbol: look.symbol, title: row.label,
+            amount: figure(period ? row.closingValuation : row.valuation, row.valuationCurrency, showsCurrency: false),
+            place: place, minHeight: minHeight)
+        // The symbol already tells the kind of account; the line under the
+        // name says whether its balance can be trusted.
+        if let standing = session.accountStatus(for: row.account)?.standing {
+            content.note = standing.text(currency: row.nativeCurrency, amountsVisible: session.amountsVisible)
+            content.noteSymbol = standing.symbol
+            content.noteToken = standing.token
+        } else {
+            content.note = look.kind ?? ""
+        }
+        if period, row.periodValuationMissing {
+            let missing = String(localized: "缺少期间汇率")
+            content.amount = .init(text: missing, spoken: missing, token: .expense)
+            content.amountIsNote = true
+        }
+        if row.nativeCurrency != row.valuationCurrency {
+            content.second = figure(period ? row.closingNativeAmount : row.nativeAmount, row.nativeCurrency, token: .meta)
+        } else if period, !row.periodValuationMissing, row.periodValuationChange != 0 {
+            let up = row.periodValuationChange > 0
+            content.second = figure(row.periodValuationChange, row.valuationCurrency, prefix: up ? "+" : "",
+                                    token: up ? .income : .ink, showsCurrency: false)
+        }
+        return content
+    }
+
+    /// `AmountLabel`'s words: the symbol left out is still spoken.
+    private func figure(_ minorUnits: Int, _ currency: String, prefix: String = "", token: LedgerThemeToken = .ink,
+                        showsCurrency: Bool = true) -> AccountListContent.Row.Figure {
+        guard session.amountsVisible else {
+            return .init(text: prefix + "••••••", spoken: prefix + String(localized: "金额已隐藏"), token: token)
+        }
+        let text = MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency).replacingOccurrences(of: "-", with: "−")
+        return .init(text: prefix + text, spoken: prefix + MoneyText.format(minorUnits: minorUnits, currency: currency), token: token)
     }
 
     // MARK: Split (iPad and Mac)
@@ -281,45 +304,13 @@ struct AccountsView: View {
 
     /// The list's first row beside the detail: net worth, selecting the
     /// overview (trend and groups) in the detail pane.
-    private func overviewRow(_ totals: BalanceSheetTotals, accountCount: Int) -> some View {
-        let selected = selectedAccount == nil
-        return Button {
-            withLedgerAnimation(LedgerMotion.selection) { selectedAccount = nil }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(BalancedPalette.ink)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(BalancedPalette.well))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(netWorthTitle).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                        .lineLimit(1)
-                    Text("\(accountCount) 个账户").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(session.amountsVisible ? MoneyText.format(minorUnits: totals.netWorth, currency: valuationCurrency) : "••••••")
-                    .balancedFont(size: LedgerType.body, weight: .medium)
-                    .monospacedDigit()
-                    .foregroundStyle(BalancedPalette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .accessibilityLabel(session.amountsVisible
-                        ? MoneyText.format(minorUnits: totals.netWorth, currency: valuationCurrency)
-                        : String(localized: "金额已隐藏"))
-            }
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-        .listRowBackground(selectionBackground(selected))
-        .listRowSeparator(.hidden)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("accounts-overview-row")
+    private func overviewRow(_ totals: BalanceSheetTotals, accountCount: Int) -> AccountListContent.Row {
+        let worth = MoneyText.format(minorUnits: totals.netWorth, currency: valuationCurrency)
+        return .init(identifier: "accounts-overview-row", symbol: "chart.line.uptrend.xyaxis", title: netWorthTitle,
+                     note: String(localized: "\(accountCount) 个账户"),
+                     amount: .init(text: session.amountsVisible ? worth : "••••••",
+                                   spoken: session.amountsVisible ? worth : String(localized: "金额已隐藏")),
+                     amountIsMedium: true, place: .sidebar(selected: selectedAccount == nil), minHeight: 0)
     }
 
     @ViewBuilder
@@ -421,7 +412,7 @@ struct AccountsView: View {
     private func netWorthHeader(_ totals: BalanceSheetTotals) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(session.accountPeriodBalancesAvailable && (session.ledger?.periodAccountBalancesAvailable ?? false) ? "期末净资产" : "当前净资产")
+                Text(netWorthTitle)
                     .balancedFont(size: LedgerType.note)
                     .foregroundStyle(BalancedPalette.meta)
                 Spacer()
@@ -503,182 +494,6 @@ struct AccountsView: View {
         return String(localized: "占资产") + " " + String(format: "%.1f%%", Double(total) / Double(assets) * 100)
     }
 
-    /// A group card: the header row, then, once expanded, one List row per
-    /// account. The header always rounds both ends: a List swaps a row's
-    /// background without animating it, so corners that changed with the group
-    /// would snap. The first account row squares them off instead (`cardBackground`).
-    /// Beside the detail (`sidebar`) the groups are plain headed runs of rows
-    /// on the page, with the selected account on a `sunken` ground, as a
-    /// source list reads.
-    @ViewBuilder
-    private func groupCard(_ section: AccountBalanceSection, assets: Int, sidebar: Bool = false) -> some View {
-        let expanded = groupExpansion.isExpanded(section.id)
-        if sidebar {
-            groupHeader(section, assets: assets, expanded: expanded, compact: true)
-                .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 0, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            if expanded {
-                sidebarAccountRows(section)
-            }
-        } else {
-            groupHeader(section, assets: assets, expanded: expanded)
-                .listRowInsets(EdgeInsets(top: Self.cardGap, leading: Self.cardMargin + Self.cardPadding,
-                                          bottom: 0, trailing: Self.cardMargin + Self.cardPadding))
-                .listRowBackground(cardBackground(top: true, bottom: true, topGap: Self.cardGap))
-                .listRowSeparator(.hidden)
-            if expanded {
-                accountRows(section)
-            }
-        }
-    }
-
-    /// The selected row's ground in the list beside the detail.
-    private func selectionBackground(_ selected: Bool) -> some View {
-        RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
-            .fill(selected ? BalancedPalette.sunken : Color.clear)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 1)
-    }
-
-    @ViewBuilder
-    private func sidebarAccountRows(_ section: AccountBalanceSection) -> some View {
-        ForEach(section.rows, id: \.id) { row in
-            let selection = AccountSelection(account: row.account, currency: row.nativeCurrency)
-            let selected = selectedAccount == selection
-            Button {
-                withLedgerAnimation(LedgerMotion.selection) { selectedAccount = selection }
-            } label: {
-                AccountRowView(row: row)
-                    .frame(minHeight: 48)
-            }
-            .buttonStyle(.plain)
-            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-            .listRowBackground(selectionBackground(selected))
-            .listRowSeparator(.hidden)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityIdentifier("account-link-" + row.account + "-" + row.nativeCurrency)
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button { selectedAccountForReconciliation = row } label: {
-                    Label("校对余额", systemImage: "checkmark.seal")
-                }.tint(BalancedPalette.fill).disabled(session.isReadOnlyLedger)
-            }
-            .contextMenu {
-                Button { selectedAccountForReconciliation = row } label: {
-                    Label("校对余额 (对账)", systemImage: "checkmark.seal")
-                }.disabled(session.isReadOnlyLedger)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func accountRows(_ section: AccountBalanceSection) -> some View {
-        ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
-            let isLast = index == section.rows.count - 1
-            NavigationLink(destination: AccountDetailView(account: row.account, currency: row.nativeCurrency)) {
-                AccountRowView(row: row)
-                    .frame(minHeight: 56)
-                    .overlay(alignment: .bottom) {
-                        if !isLast {
-                            BalancedPalette.rule.frame(height: 0.5)
-                                .padding(.leading, Self.iconSize + Self.iconSpacing)
-                        }
-                    }
-                    .padding(.bottom, isLast ? 6 : 0)
-            }
-            .navigationLinkIndicatorVisibility(.hidden)
-            .listRowInsets(EdgeInsets(top: 0, leading: Self.cardMargin + Self.cardPadding,
-                                      bottom: 0, trailing: Self.cardMargin + Self.cardPadding))
-            .listRowBackground(cardBackground(top: false, bottom: isLast, joinsHeader: index == 0))
-            .listRowSeparator(.hidden)
-            .accessibilityIdentifier("account-link-" + row.account + "-" + row.nativeCurrency)
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button { selectedAccountForReconciliation = row } label: {
-                    Label("校对余额", systemImage: "checkmark.seal")
-                }.tint(BalancedPalette.fill).disabled(session.isReadOnlyLedger)
-            }
-            .contextMenu {
-                Button { selectedAccountForReconciliation = row } label: {
-                    Label("校对余额 (对账)", systemImage: "checkmark.seal")
-                }.disabled(session.isReadOnlyLedger)
-            }
-        }
-    }
-
-    private func groupHeader(_ section: AccountBalanceSection, assets: Int, expanded: Bool,
-                             compact: Bool = false) -> some View {
-        let total = groupTotal(section)
-        let share = holdsAssets(section) ? assetShareText(total, assets: assets) : nil
-        return Button {
-            withLedgerAnimation(LedgerMotion.disclose) { groupExpansion.toggle(section.id) }
-        } label: {
-            groupHeaderLabel(section, total: total, share: share, expanded: expanded, compact: compact)
-        }
-        .buttonStyle(.plain)
-        .accessibilityValue(expanded ? Text("已展开") : Text("已收起"))
-        .accessibilityIdentifier("account-group-\(section.id)")
-    }
-
-    private func groupHeaderLabel(_ section: AccountBalanceSection, total: Int, share: String?, expanded: Bool,
-                                  compact: Bool = false) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Text(section.title)
-                .balancedFont(size: LedgerType.body, weight: .medium)
-                .foregroundStyle(BalancedPalette.ink)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(session.amountsVisible ? groupAmount(total) : "••••••")
-                    .balancedFont(size: LedgerType.body, weight: .medium)
-                    .monospacedDigit()
-                    .foregroundStyle(BalancedPalette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                if let share {
-                    Text(share)
-                        .balancedFont(size: LedgerType.note)
-                        .monospacedDigit()
-                        .foregroundStyle(BalancedPalette.meta)
-                        .lineLimit(1)
-                }
-            }
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(BalancedPalette.edge)
-                .rotationEffect(.degrees(expanded ? 90 : 0))
-                .accessibilityHidden(true)
-        }
-        .frame(minHeight: compact ? 48 : 64)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-
-    /// `joinsHeader` fills the header's two rounded bottom corners from the row
-    /// below it, so they fill and clear as that row fades in and out.
-    private func cardBackground(top: Bool, bottom: Bool, topGap: CGFloat = 0, joinsHeader: Bool = false) -> some View {
-        let radius = LedgerRound.card
-        return UnevenRoundedRectangle(
-            topLeadingRadius: top ? radius : 0,
-            bottomLeadingRadius: bottom ? radius : 0,
-            bottomTrailingRadius: bottom ? radius : 0,
-            topTrailingRadius: top ? radius : 0,
-            style: .continuous
-        )
-        .fill(AccountCardPalette.background)
-        .overlay(alignment: .top) {
-            if joinsHeader {
-                HStack(spacing: 0) {
-                    AccountCardPalette.background.frame(width: radius)
-                    Spacer(minLength: 0)
-                    AccountCardPalette.background.frame(width: radius)
-                }
-                .frame(height: radius)
-                .offset(y: -radius)
-            }
-        }
-        .padding(.horizontal, Self.cardMargin)
-        .padding(.top, topGap)
-    }
 }
 
 /// Which account group cards are open. Every group starts collapsed, and the
@@ -701,17 +516,12 @@ final class AccountGroupExpansion: ObservableObject {
     }
 }
 
-private enum AccountCardPalette {
-    /// The card tone on the page.
-    static let background = BalancedPalette.sunken
-}
-
 /// Net-worth line for the accounts page: an area and a smoothed line, a dashed
 /// baseline at the first visible value, and just enough labels to read the
 /// scale and the span. The series is thinned per window before it arrives here,
 /// so a wide range stays a shape instead of a dense ribbon. Labels mask with the
 /// amounts — the silhouette still draws.
-private struct AccountsNetWorthChart: View {
+struct AccountsNetWorthChart: View {
     private struct Point: Identifiable {
         let id: String
         let date: Date
@@ -858,21 +668,6 @@ enum AccountGroupSymbol {
         case "income": "arrow.down.circle"
         case "equity": "scalemass"
         default: "folder"
-        }
-    }
-
-    static func color(for group: String) -> Color {
-        switch group {
-        case "cash": Color(red: 0.12, green: 0.68, blue: 0.36)
-        case "credit": Color(red: 0.96, green: 0.55, blue: 0.18)
-        case "liability": Color(red: 0.88, green: 0.32, blue: 0.28)
-        case "wealth": Color(red: 0.65, green: 0.36, blue: 0.88)
-        case "receivable": Color(red: 0.16, green: 0.62, blue: 0.88)
-        case "asset": Color(red: 0.16, green: 0.54, blue: 0.95)
-        case "expense": Color(red: 0.95, green: 0.45, blue: 0.22)
-        case "income": Color(red: 0.10, green: 0.72, blue: 0.44)
-        case "equity": Color(red: 0.45, green: 0.55, blue: 0.68)
-        default: BalancedPalette.ink
         }
     }
 
@@ -1822,37 +1617,36 @@ private struct AccountHistoryDayHeader: View {
     }
 }
 
-private struct AccountRowView: View {
-    @EnvironmentObject private var session: LedgerSession
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+/// An account's symbol and kind, guessed from its path, name and group.
+private struct AccountRowLook {
     let row: AccountBalanceRow
 
-    private var accountIcon: (name: String, color: Color) {
+    var symbol: String {
         let act = row.account.lowercased()
         if act.contains("alipay") || row.label.contains("支付宝") {
-            return ("a.square.fill", Color(red: 0.08, green: 0.52, blue: 0.95))
+            return "a.square.fill"
         }
         if act.contains("wechat") || act.contains("wx") || row.label.contains("微信") {
-            return ("message.fill", Color(red: 0.12, green: 0.75, blue: 0.38))
+            return "message.fill"
         }
         if act.contains("card") || act.contains("credit") || row.label.contains("信用卡") {
-            return ("creditcard.fill", Color(red: 0.96, green: 0.55, blue: 0.18))
+            return "creditcard.fill"
         }
         if act.contains("bank") || row.label.contains("银行") || row.label.contains("储蓄") {
-            return ("building.columns.fill", Color(red: 0.16, green: 0.54, blue: 0.95))
+            return "building.columns.fill"
         }
         if act.contains("cash") || row.label.contains("现金") {
-            return ("banknote.fill", Color(red: 0.12, green: 0.68, blue: 0.36))
+            return "banknote.fill"
         }
         if act.contains("invest") || act.contains("stock") || act.contains("fund") || row.label.contains("基金") || row.label.contains("股票") {
-            return ("chart.line.uptrend.xyaxis", Color(red: 0.65, green: 0.36, blue: 0.88))
+            return "chart.line.uptrend.xyaxis"
         }
-        return (AccountGroupSymbol.symbol(for: row.group), AccountGroupSymbol.color(for: row.group))
+        return AccountGroupSymbol.symbol(for: row.group)
     }
 
     /// A short Chinese account type, guessed from the same path/label/group
-    /// signals the icon uses. `nil` hides the subtitle line.
-    private var accountType: String? {
+    /// signals the symbol uses. `nil` hides the subtitle line.
+    var kind: String? {
         let act = row.account.lowercased(), label = row.label
         func has(_ keys: String...) -> Bool { keys.contains { act.contains($0) } }
         if has("huabei", "baitiao") || label.contains("花呗") || label.contains("白条") { return String(localized: "信用支付") }
@@ -1873,81 +1667,5 @@ private struct AccountRowView: View {
         case "wealth": return String(localized: "理财")
         default: return nil
         }
-    }
-
-    /// Icon well: `sunken` in light mode, `rule` in dark (sunken is the card colour there).
-    private static let iconBackground = BalancedPalette.well
-
-    private var balance: Int { row.periodBalancesAvailable ? row.closingValuation : row.valuation }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: accountIcon.name)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(BalancedPalette.ink)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(Self.iconBackground))
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.label)
-                    .balancedFont(size: LedgerType.body, weight: .text)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .lineLimit(1)
-                // The symbol already tells the kind of account; the line under
-                // the name says whether its balance can be trusted.
-                if let status = session.accountStatus(for: row.account) {
-                    AccountStandingLabel(standing: status.standing, currency: row.nativeCurrency,
-                                         amountsVisible: session.amountsVisible)
-                } else if let accountType {
-                    Text(accountType)
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .trailing, spacing: 2) {
-                if row.periodBalancesAvailable && row.periodValuationMissing {
-                    Text("缺少期间汇率")
-                        .balancedFont(size: LedgerType.note, weight: .medium)
-                        .foregroundStyle(BalancedPalette.expense)
-                } else {
-                    AmountLabel(
-                        minorUnits: balance,
-                        currency: row.valuationCurrency,
-                        font: BalancedWeight.text.font(size: LedgerType.body, relativeTo: .body),
-                        color: BalancedPalette.ink,
-                        showsCurrency: false
-                    )
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                }
-                if row.nativeCurrency != row.valuationCurrency {
-                    AmountLabel(
-                        minorUnits: row.periodBalancesAvailable ? row.closingNativeAmount : row.nativeAmount,
-                        currency: row.nativeCurrency,
-                        font: BalancedWeight.text.font(size: LedgerType.note, relativeTo: .caption),
-                        color: BalancedPalette.meta
-                    )
-                    .lineLimit(1)
-                } else if row.periodBalancesAvailable && !row.periodValuationMissing && row.periodValuationChange != 0 {
-                    AmountLabel(
-                        minorUnits: row.periodValuationChange,
-                        currency: row.valuationCurrency,
-                        prefix: row.periodValuationChange > 0 ? "+" : "",
-                        font: BalancedWeight.text.font(size: LedgerType.note, relativeTo: .caption),
-                        color: row.periodValuationChange >= 0 ? BalancedPalette.income : BalancedPalette.ink,
-                        showsCurrency: false
-                    )
-                    .lineLimit(1)
-                }
-            }
-            .layoutPriority(1)
-        }
-        .padding(.vertical, 10)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }
