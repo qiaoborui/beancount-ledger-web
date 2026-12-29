@@ -26,7 +26,7 @@ struct LedgerUICardField: Equatable {
     var title: String
     var control: Control
     var enabled = true
-    /// Without a hairline over it, and a little lower.
+    /// Without a hairline over it, a little lower, and on one line at every text size.
     var bare = false
     var write: LedgerUIFormAction<String>?
     var pick: LedgerUIFormAction<Date>?
@@ -121,7 +121,10 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     private var parts: [LedgerUICardPart] = []
     private var views: [String: (part: LedgerUICardPart, view: UIView)] = [:]
     private var typeSize: DynamicTypeSize?
-    private var pageHeight: CGFloat = 0
+    /// From the keyboard's top to the page's foot.
+    private let covered = UIView()
+
+    override var footAnchor: NSLayoutYAxisAnchor { view.bottomAnchor }
 
     init(identifier: String? = nil, margin: CGFloat = 16, top: CGFloat = 0, bottom: CGFloat = 24) {
         self.identifier = identifier
@@ -133,6 +136,15 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     override func build() {
         scroll.accessibilityIdentifier = identifier
         view.tintColor = .ledgerThemed(.fill)
+        covered.isHidden = true
+        covered.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(covered)
+        NSLayoutConstraint.activate([
+            covered.topAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            covered.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            covered.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            covered.widthAnchor.constraint(equalToConstant: 0),
+        ])
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -142,10 +154,14 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        // The page runs on behind the keyboard, and scrolls clear of it.
+        let inset = max(0, covered.frame.height - view.safeAreaInsets.bottom)
+        let before = scroll.contentInset.bottom
+        guard abs(inset - before) > 0.5 else { return }
+        scroll.contentInset.bottom = inset
+        scroll.verticalScrollIndicatorInsets.bottom = inset
         // The keyboard came up: the field being written in stays in sight.
-        let height = scroll.bounds.height
-        defer { pageHeight = height }
-        guard height < pageHeight, let row = views.values.lazy.compactMap({ ($0.view as? LedgerUICardView)?.writing }).first else { return }
+        guard inset > before, let row = views.values.lazy.compactMap({ ($0.view as? LedgerUICardView)?.writing }).first else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, row.window != nil else { return }
             scroll.scrollRectToVisible(row.convert(row.bounds, to: scroll).insetBy(dx: 0, dy: -8), animated: true)
@@ -479,7 +495,7 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
         controls.alignment = .center
         build()
         let line: UIStackView
-        if large {
+        if large, !field.bare {
             line = LedgerUI.stack([title, LedgerUI.stack([LedgerUI.spacer(), controls], axis: .horizontal, spacing: 0, alignment: .center)], spacing: 4)
         } else {
             title.setContentHuggingPriority(.defaultHigh, for: .horizontal)
@@ -562,7 +578,7 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
             if case .time = field.control { picker.datePickerMode = .time } else { picker.datePickerMode = .date }
             picker.preferredDatePickerStyle = .compact
             // The system's date button does not wrap: larger, it is wider than the screen.
-            picker.maximumContentSizeCategory = .accessibilityMedium
+            if !field.bare { picker.maximumContentSizeCategory = .accessibilityMedium }
             picker.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 field.pick?.run(picker.date)

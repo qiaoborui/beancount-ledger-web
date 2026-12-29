@@ -681,7 +681,7 @@ final class PageShotsUITests: XCTestCase {
     private func shootRecurring(_ name: String, textSize: String) {
         XCUIDevice.shared.appearance = .light
         let app = openSettings(textSize)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == '返回上一页'")).firstMatch.tap()
         let entry = app.descendants(matching: .any)["more-recurring"].firstMatch
         for _ in 0..<6 where !(entry.exists && entry.isHittable && entry.frame.maxY < app.frame.height - 110) { app.swipeUp(velocity: .slow) }
         entry.tap()
