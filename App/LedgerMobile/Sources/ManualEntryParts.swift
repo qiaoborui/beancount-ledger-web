@@ -35,6 +35,8 @@ struct ManualEntryTagSheet: View {
     @Binding var tags: [String]
     /// Most used first.
     let known: [String]
+    /// For a page whose carets are in its ink.
+    var inked = false
 
     @State private var text = ""
     @State private var errorMessage: String?
@@ -59,7 +61,7 @@ struct ManualEntryTagSheet: View {
 
     private var parts: [LedgerUICardPart] {
         var parts: [LedgerUICardPart] = [
-            .content(id: "field", LedgerUITagField(text: text, change: LedgerUIFormAction { text = $0 }, add: LedgerUIFormAction { add() })),
+            .content(id: "field", LedgerUITagField(text: text, inked: inked, change: LedgerUIFormAction { text = $0 }, add: LedgerUIFormAction { add() })),
         ]
         if let errorMessage {
             parts.append(.content(id: "error", LedgerUIFormWords(text: errorMessage, token: .expense, insets: .zero), gap: LedgerSpace.card))

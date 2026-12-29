@@ -36,6 +36,8 @@ struct LedgerUIDayCalendar: LedgerUIFormContent {
 /// A new tag, and 添加 once something is written.
 struct LedgerUITagField: LedgerUIFormContent {
     var text: String
+    /// The caret in the page's ink rather than the system's colour.
+    var inked = false
     var change: LedgerUIFormAction<String>
     var add: LedgerUIFormAction<Void>
 
@@ -80,6 +82,7 @@ struct LedgerUITagField: LedgerUIFormContent {
 
         override func fill() {
             field.font = LedgerUI.font(LedgerType.body)
+            field.tintColor = content.inked ? .ledgerThemed(.ink) : .systemBlue
             LedgerUI.set(label, String(localized: "添加"), font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink))
             label.textAlignment = .center
             add.isHidden = content.text.isEmpty
@@ -192,15 +195,18 @@ struct LedgerUIEntryVerdict: LedgerUIFormContent {
 
     private final class VerdictView: LedgerUIFormContentView<LedgerUIEntryVerdict> {
         private let label = UILabel()
+        private let check = LedgerUI.symbol("checkmark", size: LedgerType.body, weight: .medium, color: .ledgerThemed(.income))
 
         override func build() {
             label.numberOfLines = 0
-            let check = LedgerUI.symbol("checkmark", size: LedgerType.body, weight: .medium, color: .ledgerThemed(.income))
             pin(LedgerUI.stack([check, label], axis: .horizontal, spacing: 8, alignment: .center), .zero)
         }
 
         override func fill() {
-            LedgerUI.set(label, content.text, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.income))
+            let font = LedgerUI.font(LedgerType.body, .medium)
+            // Grows with the words beside it.
+            check.image = UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(font: font))
+            LedgerUI.set(label, content.text, font: font, color: .ledgerThemed(.income))
         }
     }
 }

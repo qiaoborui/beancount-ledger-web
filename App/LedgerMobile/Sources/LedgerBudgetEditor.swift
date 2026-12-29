@@ -300,7 +300,7 @@ struct LedgerBudgetEditor: View {
                     selection: Binding(get: { "" }, set: { add($0, to: \.paidFrom, prefixes: ["Assets:", "Liabilities:"]) }))
             }
         case .tags:
-            ManualEntryTagSheet(tags: $draft.tags, known: ManualEntryHistoryCache.current(session).tags)
+            ManualEntryTagSheet(tags: $draft.tags, known: ManualEntryHistoryCache.current(session).tags, inked: true)
         }
     }
 
