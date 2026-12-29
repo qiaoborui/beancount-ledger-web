@@ -212,7 +212,7 @@ final class PageShotsUITests: XCTestCase {
             openDaily(app)
             shoot("detail-\(name)-top", settle: 1.5)
             if name == "light" { writeFrames(app, prefix: "account-", name: "detail-frames") }
-            app.swipeUp(velocity: .slow)
+            swipeUpBesideChart(app)
             shoot("detail-\(name)-scrolled")
             if name == "light" {
                 writeFrames(app, prefix: "account-", name: "detail-scrolled-frames")
@@ -234,7 +234,7 @@ final class PageShotsUITests: XCTestCase {
         let app = launch()
         openAccounts(app)
         app.buttons.matching(NSPredicate(format: "label == '隐藏金额'")).firstMatch.tap()
-        app.swipeUp(velocity: .slow)
+        swipeUpBesideChart(app)
         element(app, "account-group-credit").tap()
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'account-link-Liabilities'")).firstMatch.tap()
         shoot("detail-hidden", settle: 2)
@@ -253,9 +253,15 @@ final class PageShotsUITests: XCTestCase {
             let app = launch(size)
             openDaily(app)
             shoot("detail-\(name)", settle: 1.5)
-            app.swipeUp()
+            swipeUpBesideChart(app)
             shoot("detail-\(name)-scrolled")
             app.terminate()
         }
+    }
+
+    /// Along the right edge: a swipe that starts on the chart picks a day.
+    private func swipeUpBesideChart(_ app: XCUIApplication) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.3)))
     }
 }
