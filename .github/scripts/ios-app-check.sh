@@ -269,7 +269,7 @@ for runtime, entries in json.load(sys.stdin)["devices"].items():
     version = (int(match[1]), int(match[2]))
     for device in entries:
         names.add(device["name"])
-        if device["name"] == model:
+        if device["name"].startswith("iPad Pro") or device["name"].startswith("iPad Air"):
             best = max(best or (version, ""), (version, device["udid"]))
 if not best:
     sys.exit("No available %s simulator (have: %s); add one in Xcode or set IOS_SIMULATOR_MODEL." % (model, ", ".join(sorted(names)) or "none"))
