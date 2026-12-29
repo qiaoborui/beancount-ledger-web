@@ -25,7 +25,7 @@ struct ManualEntryPostingsView: View {
     @State private var writing = false
 
     var body: some View {
-        LedgerUIEntryPage(bar: LedgerUIEntryPart("bar", bar), parts: parts, foot: [foot], enabled: !saving, errorMessage: $errorMessage,
+        LedgerUIEntryPage(bar: LedgerUIEntryPart("bar", bar), parts: parts, foot: [foot], enabled: !saving, end: LedgerSpace.medium, errorMessage: $errorMessage,
                           writing: { writing = $0 })
             .sheet(item: $accountTarget) { target in
                 NavigationStack {

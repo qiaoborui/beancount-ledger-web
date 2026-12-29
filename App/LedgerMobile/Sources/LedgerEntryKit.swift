@@ -30,6 +30,8 @@ struct LedgerUIEntryPage: View {
     let parts: [LedgerUIEntryPart]
     let foot: [LedgerUIEntryPart]
     var enabled = true
+    /// The room under the last piece, at the end of the scroll.
+    var end = LedgerSpace.card
     @Binding var errorMessage: String?
     /// Whether the caret is in one of the page's fields.
     var writing: (Bool) -> Void = { _ in }
@@ -42,6 +44,7 @@ struct LedgerUIEntryPage: View {
             LedgerUIKitPage(make: { LedgerUIEntryController() }, update: { controller in
                 controller.measured = { footHeight = $0 }
                 controller.writing = writing
+                controller.end = end
                 controller.show(bar: bar, parts: parts, foot: foot, typeSize: dynamicTypeSize)
                 controller.view.isUserInteractionEnabled = enabled
             })
@@ -63,6 +66,7 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
     var swiftUISides = LedgerUIListInsets() { didSet { if swiftUISides != oldValue { fitSides() } } }
     var measured: (CGFloat) -> Void = { _ in }
     var writing: (Bool) -> Void = { _ in }
+    var end = LedgerSpace.card { didSet { if end != oldValue { scroll.contentInset.bottom = end } } }
     private let scroll = EntryScrollView()
     private let bar = UIStackView()
     private let column = UIStackView()
@@ -79,6 +83,7 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
         view.tintColor = .ledgerThemed(.ink)
         view.keyboardLayoutGuide.usesBottomSafeArea = false
         scroll.keyboardDismissMode = .interactive
+        scroll.contentInset.bottom = end
         let middle = UILayoutGuide()
         view.addLayoutGuide(middle)
         for stack in [bar, column, foot] {
@@ -92,7 +97,8 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
         view.addSubview(foot)
         let safe = view.safeAreaLayoutGuide
         let across = middle.widthAnchor.constraint(equalTo: safe.widthAnchor)
-        across.priority = .defaultHigh
+        // Over what any piece of the page would rather measure.
+        across.priority = .init(999)
         let rest = foot.bottomAnchor.constraint(equalTo: safe.bottomAnchor)
         rest.priority = .defaultHigh
         NSLayoutConstraint.activate([
@@ -110,7 +116,7 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
             column.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             column.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
             column.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -LedgerSpace.card),
+            column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
             column.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
             foot.leadingAnchor.constraint(equalTo: middle.leadingAnchor),
             foot.trailingAnchor.constraint(equalTo: middle.trailingAnchor),

@@ -63,11 +63,14 @@ struct LedgerUIEntryHeading: LedgerUIFormContent {
     private final class HeadingView: LedgerUIFormContentView<LedgerUIEntryHeading> {
         private let title = UILabel()
         private let aside = UILabel()
+        private let row = UIStackView()
 
         override func build() {
             title.accessibilityTraits = .header
             title.setContentCompressionResistancePriority(.required, for: .horizontal)
-            pin(LedgerUI.stack([title, LedgerUI.spacer(), aside], axis: .horizontal, spacing: LedgerSpace.small, alignment: .firstBaseline),
+            row.spacing = LedgerSpace.small
+            for view in [title, LedgerUI.spacer(), aside] { row.addArrangedSubview(view) }
+            pin(row,
                 NSDirectionalEdgeInsets(top: 22, leading: LedgerSpace.page + 4, bottom: 10, trailing: LedgerSpace.page + 4))
         }
 
@@ -75,6 +78,8 @@ struct LedgerUIEntryHeading: LedgerUIFormContent {
             LedgerUI.set(title, content.title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(.ink))
             LedgerUI.set(aside, content.aside ?? "", font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits, color: .ledgerThemed(content.token))
             aside.isHidden = content.aside == nil
+            // Against a bare spacer a baseline would add height.
+            row.alignment = content.aside == nil ? .center : .firstBaseline
         }
     }
 }
@@ -93,6 +98,8 @@ struct LedgerUIEntryAdd: LedgerUIFormContent {
 
         override func build() {
             let plus = LedgerUI.symbol("plus", size: LedgerType.body, color: .ledgerThemed(.secondary))
+            // Grows with the words beside it.
+            plus.image = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(font: LedgerUI.font(LedgerType.body)))
             press.hold(LedgerUI.stack([plus, label], axis: .horizontal, spacing: 8, alignment: .center),
                        NSDirectionalEdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4), centered: true)
             press.translatesAutoresizingMaskIntoConstraints = false
@@ -127,6 +134,8 @@ private final class WellField: UITextField, UITextFieldDelegate {
 
     init(end: Bool = false) {
         super.init(frame: .zero)
+        // The system's caret, not the page's ink.
+        tintColor = .systemBlue
         autocorrectionType = .no
         autocapitalizationType = .none
         textAlignment = end ? .right : .natural
