@@ -158,6 +158,9 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     private var dock: (part: LedgerUICardDock, button: LedgerUICardButton)?
     private let band: UIView?
     private var revealed: String?
+    private var contentHeight: CGFloat = 0
+    /// A page measured for its sheet does not bounce while it fits.
+    var measured: ((CGFloat) -> Void)? { didSet { scroll.alwaysBounceVertical = measured == nil } }
 
     init(identifier: String? = nil, margin: CGFloat = 16, top: CGFloat = 0, bottom: CGFloat = 24, docked: Bool = false) {
         self.identifier = identifier
@@ -238,6 +241,12 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // The keyboard came up: the field being written in stays in sight.
+        let content = scroll.contentSize.height
+        if measured != nil, content > 0, abs(content - contentHeight) > 0.5 {
+            contentHeight = content
+            // Not while SwiftUI is still updating.
+            DispatchQueue.main.async { [weak self] in self?.measured?(content) }
+        }
         let height = scroll.bounds.height
         defer { pageHeight = height }
         guard height < pageHeight, let row = views.values.lazy.compactMap({ kept -> UIView? in
@@ -347,6 +356,8 @@ struct LedgerUICardFormPage: View {
     /// The part to bring to the top, and room under the page's end.
     var reveal: String?
     var room: CGFloat = 0
+    /// Told the height of the page's content, for a sheet no taller than it.
+    var measured: ((CGFloat) -> Void)?
     var host: (String) -> AnyView = { _ in AnyView(EmptyView()) }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -359,6 +370,7 @@ struct LedgerUICardFormPage: View {
             controller.show(dock: dock)
             controller.leave(room)
             controller.reveal(reveal)
+            controller.measured = measured
         })
         .background(BalancedPalette.page.ignoresSafeArea())
         .tint(BalancedPalette.fill)

@@ -68,7 +68,7 @@ struct ManualEntryPostingsView: View {
     /// would cover the page for VoiceOver.
     private var foot: LedgerUIEntryPart {
         if writing {
-            return LedgerUIEntryPart("done", LedgerUIEntryButton(id: "transaction-edit-keyboard-done", title: String(localized: "完成"), quiet: true,
+            return LedgerUIEntryPart("done", LedgerUIEntryButton(id: "transaction-edit-keyboard-done", title: String(localized: "完成"), look: .outline,
                                                                  tap: LedgerUIFormAction { LedgerUI.endEditing() }))
         }
         let title = isNew ? String(localized: "预览并保存") : String(localized: "保存修改")
