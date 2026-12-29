@@ -154,12 +154,13 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     private var parts: [LedgerUICardPart] = []
     private var views: [String: (part: LedgerUICardPart, view: UIView)] = [:]
     private var typeSize: DynamicTypeSize?
+    private var pageHeight: CGFloat = 0
     private var dock: (part: LedgerUICardDock, button: LedgerUICardButton)?
     private let band: UIView?
     private var revealed: String?
     /// From the keyboard's top to the page's foot.
     private let covered = UIView()
-    private var coveredHeight: CGFloat = 0
+    private var keyboard: CGFloat = 0
     private var room: CGFloat = 0
 
     init(identifier: String? = nil, margin: CGFloat = 16, top: CGFloat = 0, bottom: CGFloat = 24, docked: Bool = false) {
@@ -212,7 +213,11 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
         band.addSubview(button)
         let rest = button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12)
         rest.priority = .defaultHigh
+        // No taller than its words need: the page above has no height of its own.
+        let least = button.heightAnchor.constraint(equalToConstant: 0)
+        least.priority = .defaultLow
         NSLayoutConstraint.activate([
+            least,
             button.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
             button.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
             button.topAnchor.constraint(equalTo: band.topAnchor, constant: 12),
@@ -239,15 +244,13 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     /// Room under the page's end, such as for a toast over it.
     func leave(_ room: CGFloat) {
         loadViewIfNeeded()
-        guard room != self.room else { return }
         self.room = room
-        fitFoot()
+        clearFoot()
     }
 
-    private func fitFoot() {
-        let keyboard = band == nil ? max(0, coveredHeight - view.safeAreaInsets.bottom) : 0
-        scroll.contentInset.bottom = keyboard + room
-        scroll.verticalScrollIndicatorInsets.bottom = keyboard
+    private func clearFoot() {
+        if scroll.contentInset.bottom != room + keyboard { scroll.contentInset.bottom = room + keyboard }
+        if scroll.verticalScrollIndicatorInsets.bottom != keyboard { scroll.verticalScrollIndicatorInsets.bottom = keyboard }
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -257,15 +260,17 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // The page runs on behind the keyboard, and scrolls clear of it.
-        // A docked button rides on the keyboard, and the page ends at it.
-        let height = covered.frame.height
-        let before = coveredHeight
-        guard abs(height - before) > 0.5 else { return }
-        coveredHeight = height
-        fitFoot()
+        // The page runs on behind the keyboard, and scrolls clear of it; with
+        // a band at its foot it ends there, over the keyboard.
+        let inset = band == nil ? max(0, covered.frame.height - view.safeAreaInsets.bottom) : 0
+        if abs(inset - keyboard) > 0.5 {
+            keyboard = inset
+            clearFoot()
+        }
         // The keyboard came up: the field being written in stays in sight.
-        guard height > before, let row = views.values.lazy.compactMap({ kept -> UIView? in
+        let height = scroll.bounds.height - keyboard
+        defer { pageHeight = height }
+        guard height < pageHeight, let row = views.values.lazy.compactMap({ kept -> UIView? in
             (kept.view as? any LedgerUIFormWriting)?.writing ?? (kept.view as? LedgerUICardView)?.writing
         }).first else { return }
         DispatchQueue.main.async { [weak self] in
@@ -858,7 +863,7 @@ private final class LedgerUICardButton: UIControl {
 
     required init?(coder: NSCoder) { nil }
 
-    override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.7 : 1 } }
+    override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.7 : isEnabled ? 1 : 0.5 } }
 
     private func fill(_ view: UIView) {
         view.isUserInteractionEnabled = false
@@ -887,6 +892,8 @@ private final class LedgerUICardButton: UIControl {
 
     private func finish(id: String, title: String, least: CGFloat, enabled: Bool, tap: LedgerUIFormAction<Void>) {
         self.tap = tap
+        // As SwiftUI's plain button looks while it is disabled.
+        alpha = enabled ? 1 : 0.5
         heightAnchor.constraint(greaterThanOrEqualToConstant: least).isActive = true
         isEnabled = enabled
         isAccessibilityElement = true

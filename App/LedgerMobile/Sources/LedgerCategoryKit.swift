@@ -22,16 +22,15 @@ final class LedgerUISymbolCircle: UIView {
         backgroundColor = .clear
         isUserInteractionEnabled = false
         contentMode = .redraw
+        // In the middle by the whole picture, as SwiftUI has it: constraints
+        // would go by the symbol's alignment, a point higher.
         image.contentMode = .center
-        image.translatesAutoresizingMaskIntoConstraints = false
+        image.frame = bounds
+        image.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(image)
         let width = widthAnchor.constraint(equalToConstant: size)
         let height = heightAnchor.constraint(equalToConstant: size)
-        NSLayoutConstraint.activate([
-            width, height,
-            image.centerXAnchor.constraint(equalTo: centerXAnchor),
-            image.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
+        NSLayoutConstraint.activate([width, height])
     }
 
     required init?(coder: NSCoder) { nil }
@@ -275,7 +274,7 @@ struct LedgerUIInputBox: LedgerUIFormContent {
 
         override func fill() {
             field.font = content.mono ? LedgerUI.mono(content.size) : LedgerUI.font(content.size, content.strong ? .semibold : .regular)
-            field.textColor = .ledgerThemed(.ink)
+            field.textColor = .ledgerThemed(content.sunken ? .secondary : .ink)
             field.textAlignment = content.centered ? .center : .natural
             field.placeholder = content.placeholder
             field.isEnabled = content.enabled
@@ -288,8 +287,15 @@ struct LedgerUIInputBox: LedgerUIFormContent {
 
         override func rebind() {
             // Setting the same words would move the caret and end a word half typed.
-            if field.markedTextRange == nil, field.text != content.text { field.text = content.text }
+            guard field.markedTextRange == nil, field.text != content.text else { return }
+            // An emptied field stays empty while it is written in, though the
+            // page may already have words of its own for it; so do its spaces.
+            let written = (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if field.isFirstResponder, written.isEmpty || written == content.text { return }
+            field.text = content.text
         }
+
+        func textFieldDidEndEditing(_ textField: UITextField) { rebind() }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
             textField.resignFirstResponder()
@@ -432,8 +438,8 @@ struct LedgerUIWritingBox: LedgerUIFormContent {
             hint.isHidden = !editor.text.isEmpty
             guard editor.bounds.width > 0, let line = editor.font?.lineHeight else { return }
             let words = editor.sizeThatFits(CGSize(width: editor.bounds.width, height: .greatestFiniteMagnitude)).height
-            let next = min(max(words, line * 3), line * 6).rounded(.up)
-            if abs(height.constant - next) > 0.5 { height.constant = next }
+            let next = min(max(words, line * 3), line * 6)
+            if abs(height.constant - next) > 0.2 { height.constant = next }
         }
 
         func textViewDidChange(_ textView: UITextView) {
