@@ -64,6 +64,14 @@ enum LedgerUI {
         stack.axis = axis
         stack.spacing = spacing
         stack.alignment = alignment
+        if alignment == .firstBaseline || alignment == .lastBaseline {
+            // On a baseline the stack is only as high as its first view: a
+            // larger font after it would stand out of the stack.
+            for view in views {
+                view.topAnchor.constraint(greaterThanOrEqualTo: stack.topAnchor).isActive = true
+                view.bottomAnchor.constraint(lessThanOrEqualTo: stack.bottomAnchor).isActive = true
+            }
+        }
         return stack
     }
 
