@@ -19,8 +19,12 @@ struct LedgerUIListInsets: Equatable {
 @MainActor
 class LedgerUIPlainListController: UIViewController, UICollectionViewDelegate {
     private(set) var collection: UICollectionView!
-    /// Reads the page again; the pull's spinner stays until it returns.
-    var onRefresh: (() async -> Void)?
+    /// Reads the page again; the pull's spinner stays until it returns. A
+    /// page without it does not pull.
+    var onRefresh: (() async -> Void)? {
+        didSet { collection?.refreshControl = onRefresh == nil ? nil : refresh }
+    }
+    private let refresh = UIRefreshControl()
     /// The list started or stopped moving.
     var onRest: (Bool) -> Void = { _ in }
     private var insets = LedgerUIListInsets()
@@ -41,14 +45,13 @@ class LedgerUIPlainListController: UIViewController, UICollectionViewDelegate {
         // A tap on a control in a row is not held back to see if it scrolls.
         collection.delaysContentTouches = true
         if #available(iOS 26.0, *) { collection.topEdgeEffect.style = .soft }
-        let refresh = UIRefreshControl()
-        refresh.addAction(UIAction { [weak self, weak refresh] _ in
+        refresh.addAction(UIAction { [weak self] _ in
             Task { @MainActor in
                 await self?.onRefresh?()
-                refresh?.endRefreshing()
+                self?.refresh.endRefreshing()
             }
         }, for: .valueChanged)
-        collection.refreshControl = refresh
+        collection.refreshControl = onRefresh == nil ? nil : refresh
         collection.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(collection)
         NSLayoutConstraint.activate([
@@ -430,6 +433,7 @@ final class LedgerUIFilterBar: UIView {
         var title: String
         var count: Int?
         var selected: Bool
+        var identifier: String?
     }
 
     var onSelect: (Int) -> Void = { _ in }
@@ -496,6 +500,7 @@ final class LedgerUIFilterBar: UIView {
         }
         for (item, view) in zip(items, row.arrangedSubviews) {
             (view as? LedgerUIFilterTab)?.set(title: item.title, count: item.count, selected: item.selected)
+            view.accessibilityIdentifier = item.identifier
         }
         setNeedsLayout()
     }
@@ -515,22 +520,27 @@ final class LedgerUIRule: UIView {
 }
 
 extension LedgerUI {
-    /// `BalancedKeyTotalText`: a large figure after a smaller, quieter symbol.
+    /// `BalancedKeyTotalText`: a figure after a smaller, quieter symbol.
     static func total(_ minorUnits: Int, _ currency: String, size: CGFloat, currencyScale: CGFloat, tracking: CGFloat = 0,
-                      amountsVisible: Bool) -> NSAttributedString {
-        let text = NSMutableAttributedString()
-        if amountsVisible {
-            text.append(NSAttributedString(string: MoneyText.currencySymbol(for: currency), attributes: [
-                .font: LedgerAgentRowType.font(size * currencyScale, relativeTo: .title2),
-                .foregroundColor: UIColor.ledgerThemed(.meta), .kern: tracking,
-            ]))
-        }
-        let number = amountsVisible ? MoneyText.format(minorUnits: abs(minorUnits), currency: currency, showsCurrency: false) : "••••••"
-        text.append(NSAttributedString(string: number, attributes: [
-            .font: LedgerAgentRowType.font(size, .medium, relativeTo: .title2),
-            .foregroundColor: UIColor.ledgerThemed(.ink), .kern: tracking,
+                      prefix: String = "", token: LedgerThemeToken = .ink, amountsVisible: Bool) -> NSAttributedString {
+        let figure: [NSAttributedString.Key: Any] = [
+            .font: LedgerAgentRowType.font(size, .medium, relativeTo: .title2), .foregroundColor: UIColor.ledgerThemed(token), .kern: tracking,
+        ]
+        guard amountsVisible else { return NSAttributedString(string: "••••••", attributes: figure) }
+        let text = NSMutableAttributedString(string: prefix, attributes: figure)
+        text.append(NSAttributedString(string: MoneyText.currencySymbol(for: currency), attributes: [
+            .font: LedgerAgentRowType.font(size * currencyScale, relativeTo: .title2),
+            .foregroundColor: UIColor.ledgerThemed(.meta), .kern: tracking,
         ]))
+        text.append(NSAttributedString(string: MoneyText.format(minorUnits: abs(minorUnits), currency: currency, showsCurrency: false),
+                                       attributes: figure))
         return text
+    }
+
+    /// The quiet button of a pair: words alone, across its width.
+    static func quiet(_ title: String, action: @escaping () -> Void) -> UIButton {
+        capsule(title, font: font(LedgerType.body, .medium), color: .ledgerThemed(.secondary), fill: .clear, height: 48, horizontal: 18,
+                action: action)
     }
 
     /// Parts of one element read as SwiftUI reads a combined element.
