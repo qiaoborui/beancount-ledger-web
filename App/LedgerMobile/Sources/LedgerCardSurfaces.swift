@@ -226,27 +226,3 @@ struct LedgerCardSegments<Value: Hashable>: View {
         .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
     }
 }
-
-/// An entry in a grid of cards: its symbol over its title.
-struct LedgerCardTile: View {
-    let systemImage: String
-    let title: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-            Image(systemName: systemImage)
-                .font(.system(size: 20, weight: .regular))
-                .foregroundStyle(BalancedPalette.ink)
-                .frame(height: 24)
-                .accessibilityHidden(true)
-            Text(title).balancedFont(size: LedgerType.body, weight: .medium)
-                .foregroundStyle(BalancedPalette.ink)
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
-        }
-        .padding(LedgerSpace.card)
-        .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
-        .ledgerCardSurface(cornerRadius: LedgerRound.card)
-        .contentShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-    }
-}

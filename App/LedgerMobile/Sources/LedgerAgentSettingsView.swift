@@ -444,7 +444,7 @@ private final class LedgerAgentPolicyCard: LedgerUIPressable {
     }
 }
 
-/// The purchase's row (`LedgerAssistantEntryLink`): where it stands, and the
+/// The purchase's row: where it stands, and the
 /// way to the purchase page.
 @MainActor
 final class LedgerAgentEntryCard: LedgerUIPressable {

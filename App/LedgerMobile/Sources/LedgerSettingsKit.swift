@@ -176,6 +176,26 @@ final class LedgerUICard: LedgerAgentCardSurface {
     required init?(coder: NSCoder) { nil }
 }
 
+/// `LedgerCard`: rows edge to edge, cut to the card's corners.
+@MainActor
+final class LedgerUIListCard: LedgerAgentCardSurface {
+    init(_ rows: [UIView]) {
+        super.init()
+        clipsToBounds = true
+        let stack = LedgerUI.stack(rows)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { nil }
+}
+
 /// A plain rounded fill (a `sunken` well, a band); a capsule without `radius`.
 @MainActor
 final class LedgerUIWell: UIView {
@@ -363,6 +383,26 @@ final class LedgerUISectionLabel: UIView {
     }
 }
 
+/// `LedgerCardLabel`: the heading above a card, in line with its rows.
+@MainActor
+final class LedgerUIListLabel: UIView {
+    init(_ text: String) {
+        super.init(frame: .zero)
+        let title = LedgerUI.label(text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        title.accessibilityTraits = .header
+        title.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(title)
+        NSLayoutConstraint.activate([
+            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -16),
+            title.topAnchor.constraint(equalTo: topAnchor, constant: 24),
+            title.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+        ])
+    }
+
+    required init?(coder: NSCoder) { nil }
+}
+
 // MARK: - Pressables
 
 /// A control that fills softly while pressed (`LedgerCardPressStyle`) and
@@ -490,6 +530,83 @@ final class LedgerUICardRow: UIView {
     }
 }
 
+/// `LedgerCardRow` as the app's pages draw it, edge to edge on its card:
+/// symbol, title over one line of detail, what ends the row, and a hairline
+/// over it, which the card cuts off the first row.
+@MainActor
+final class LedgerUIListRow: UIView {
+    let press = LedgerUIPressable()
+    private let title: UILabel
+    private let detail: UILabel
+    private var least: NSLayoutConstraint!
+
+    /// At the accessibility sizes (`large`) the symbol gives its room to the text.
+    init(symbol: String?, title: String, detail: String? = nil, symbolWidth: CGFloat = 26, large: Bool = false,
+         dimmed: Bool = false, trailing: UIView? = LedgerUI.chevron(), onTap: (() -> Void)? = nil) {
+        let titleLabel = UILabel()
+        let detailLabel = UILabel()
+        self.title = titleLabel
+        self.detail = detailLabel
+        super.init(frame: .zero)
+        let text = LedgerUI.stack([titleLabel, detailLabel], spacing: 2)
+        let icon = large ? nil : symbol.map { LedgerUI.symbol($0, size: 19, color: .ledgerThemed(.ink)) }
+        icon?.widthAnchor.constraint(equalToConstant: symbolWidth).isActive = true
+        let content = LedgerUI.stack([icon, text, trailing].compactMap { $0 }, axis: .horizontal, spacing: 12, alignment: .center)
+        titleLabel.numberOfLines = 0
+        detailLabel.numberOfLines = large ? 0 : 1
+        for view in [titleLabel, detailLabel, text] {
+            view.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+            view.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
+        }
+        content.alpha = dimmed ? 0.45 : 1
+        press.radius = 0
+        let rule = UIView()
+        rule.backgroundColor = .ledgerThemed(.rule)
+        press.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(press)
+        // What a press shrinks and fills is the whole row.
+        let host: UIView = onTap == nil ? self : press
+        for view in [content, rule] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            host.addSubview(view)
+        }
+        least = heightAnchor.constraint(greaterThanOrEqualToConstant: 48)
+        NSLayoutConstraint.activate([
+            press.leadingAnchor.constraint(equalTo: leadingAnchor),
+            press.trailingAnchor.constraint(equalTo: trailingAnchor),
+            press.topAnchor.constraint(equalTo: topAnchor),
+            press.bottomAnchor.constraint(equalTo: bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: LedgerSpace.card),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -LedgerSpace.card),
+            content.centerYAnchor.constraint(equalTo: centerYAnchor),
+            content.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 10),
+            rule.leadingAnchor.constraint(equalTo: leadingAnchor, constant: LedgerSpace.card),
+            rule.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -LedgerSpace.card),
+            rule.topAnchor.constraint(equalTo: topAnchor, constant: -0.5),
+            rule.heightAnchor.constraint(equalToConstant: 0.5),
+            least,
+        ])
+        if let onTap {
+            press.onTap = onTap
+            content.isUserInteractionEnabled = false
+        } else {
+            press.isUserInteractionEnabled = false
+            press.isAccessibilityElement = false
+        }
+        set(title: title, detail: detail)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func set(title: String, detail: String?) {
+        LedgerUI.set(self.title, title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink))
+        self.detail.isHidden = detail == nil
+        LedgerUI.set(self.detail, detail ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        least.constant = detail == nil ? 48 : 56
+        press.accessibilityLabel = LedgerUI.spoken([title, detail ?? ""])
+    }
+}
+
 /// `LedgerCardSegments`: a full-width choice, the selected segment in ink.
 @MainActor
 final class LedgerUISegments<Value: Hashable>: UIView {
@@ -571,7 +688,7 @@ final class LedgerUISegments<Value: Hashable>: UIView {
     }
 }
 
-/// `LedgerCardTile`: a square entry in a two-column grid.
+/// A square entry in a two-column grid.
 @MainActor
 final class LedgerUICardTile: LedgerUIPressable {
     let badge: UIView
@@ -642,6 +759,7 @@ class LedgerUIColumnController: UIViewController, LedgerUIKitTopInset {
     private let margin: CGFloat
     private let top: CGFloat
     private let bottom: CGFloat
+    private var sides: [NSLayoutConstraint] = []
     /// What the page watches; each change draws it again, once per turn of
     /// the run loop.
     private var watching: Set<AnyCancellable> = []
@@ -676,12 +794,15 @@ class LedgerUIColumnController: UIViewController, LedgerUIKitTopInset {
             scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scroll.topAnchor.constraint(equalTo: view.topAnchor),
             scroll.bottomAnchor.constraint(equalTo: footAnchor),
-            column.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: margin),
-            column.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -margin),
             column.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: top),
             column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -bottom),
-            column.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -2 * margin),
         ])
+        sides = [
+            column.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: margin),
+            column.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -margin),
+            column.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -2 * margin),
+        ]
+        NSLayoutConstraint.activate(sides)
         build()
         apply()
     }
@@ -702,6 +823,14 @@ class LedgerUIColumnController: UIViewController, LedgerUIKitTopInset {
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         fitTop()
+        guard sides.count == 3 else { return }
+        // The column scrolls one way only, so the scroll view does not keep
+        // it clear of the sides (a notch on its side, an iPad's margins).
+        let safe = view.safeAreaInsets
+        let rightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        sides[0].constant = margin + (rightToLeft ? safe.right : safe.left)
+        sides[1].constant = -margin - (rightToLeft ? safe.left : safe.right)
+        sides[2].constant = -2 * margin - safe.left - safe.right
     }
 
     /// Lays the page out once.
@@ -758,7 +887,9 @@ struct LedgerUIKitPage<Controller: UIViewController>: View {
         // The reader keeps SwiftUI's safe area to measure it; the page
         // inside ignores it.
         GeometryReader { proxy in
-            Page(make: make, update: update, top: proxy.safeAreaInsets.top)
+            Page(make: make, update: update, insets: LedgerUIListInsets(
+                top: proxy.safeAreaInsets.top, leading: proxy.safeAreaInsets.leading,
+                bottom: proxy.safeAreaInsets.bottom, trailing: proxy.safeAreaInsets.trailing))
                 .ignoresSafeArea()
         }
         .ignoresSafeArea(.keyboard)
@@ -767,12 +898,13 @@ struct LedgerUIKitPage<Controller: UIViewController>: View {
     private struct Page: UIViewControllerRepresentable {
         let make: () -> Controller
         let update: (Controller) -> Void
-        let top: CGFloat
+        let insets: LedgerUIListInsets
 
         func makeUIViewController(context: Context) -> Controller { make() }
 
         func updateUIViewController(_ controller: Controller, context: Context) {
-            (controller as? LedgerUIKitTopInset)?.swiftUITop = top
+            (controller as? LedgerUIKitTopInset)?.swiftUITop = insets.top
+            (controller as? LedgerUIKitSideInsets)?.swiftUISides = insets
             update(controller)
         }
     }
@@ -782,6 +914,31 @@ struct LedgerUIKitPage<Controller: UIViewController>: View {
 @MainActor
 protocol LedgerUIKitTopInset: UIViewController {
     var swiftUITop: CGFloat { get set }
+}
+
+/// A root page, which keeps clear of the app's tab bar and of an iPad's
+/// margins too: UIKit's safe area knows of neither.
+@MainActor
+protocol LedgerUIKitSideInsets: UIViewController {
+    var swiftUISides: LedgerUIListInsets { get set }
+}
+
+extension LedgerUIKitSideInsets {
+    func fitSides() {
+        guard isViewLoaded else { return }
+        let now = additionalSafeAreaInsets
+        let safe = view.safeAreaInsets
+        let rightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        func extra(_ wanted: CGFloat, _ current: CGFloat, _ added: CGFloat) -> CGFloat { max(0, wanted - (current - added)) }
+        let next = UIEdgeInsets(
+            top: now.top,
+            left: extra(rightToLeft ? swiftUISides.trailing : swiftUISides.leading, safe.left, now.left),
+            bottom: extra(swiftUISides.bottom, safe.bottom, now.bottom),
+            right: extra(rightToLeft ? swiftUISides.leading : swiftUISides.trailing, safe.right, now.right))
+        if abs(next.left - now.left) > 0.5 || abs(next.bottom - now.bottom) > 0.5 || abs(next.right - now.right) > 0.5 {
+            additionalSafeAreaInsets = next
+        }
+    }
 }
 
 extension LedgerUIKitTopInset {
