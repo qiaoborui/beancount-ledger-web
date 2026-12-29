@@ -345,54 +345,11 @@ struct LocalLedgerFilesView: View {
     @State private var files: [String] = []
     @State private var exportURL: URL?
     @State private var error: String?
+    @State private var opened: String?
 
     var body: some View {
-        List {
-            if let error {
-                Section { Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense) }
-            }
-            Section {
-                ForEach(files, id: \.self) { path in
-                    NavigationLink { LocalLedgerFileEditor(path: path) } label: {
-                        HStack {
-                            Text(path).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(BalancedPalette.edge)
-                        }
-                        .frame(minHeight: 44)
-                    }
-                    .navigationLinkIndicatorVisibility(.hidden)
-                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
-            } header: { TerminalSectionLabel(text: String(localized: "账本文件")).listRowBackground(BalancedPalette.page) }
-            Section {
-                Button("准备导出账本") {
-                    Task {
-                        do { exportURL = try await session.localRepository?.exportLedger() }
-                        catch { self.error = error.localizedDescription }
-                    }
-                }
-                .buttonStyle(.balanced(.outline))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                if let exportURL {
-                    ShareLink("导出账本文件夹", item: exportURL)
-                        .buttonStyle(.balanced(.outline))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-            } footer: {
-                Text("共 \(files.count) 个文件。改动会先校验再落盘，失败时回滚到上一个可用版本。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .listRowBackground(BalancedPalette.page)
-            }
-        }
+        LedgerUIFormPage(style: .plain, sections: sections)
+        .navigationDestination(item: $opened) { LocalLedgerFileEditor(path: $0) }
         .navigationTitle("本地文件")
         .terminalNativeChrome()
         .task {
@@ -400,10 +357,39 @@ struct LocalLedgerFilesView: View {
             catch { self.error = error.localizedDescription }
         }
     }
+
+    private var sections: [LedgerUIFormSection] {
+        var sections: [LedgerUIFormSection] = []
+        if let error {
+            sections.append(LedgerUIFormSection(id: "error", items: [
+                .content(id: "error", LedgerUIFormWords(text: error, token: .expense), ruled: true),
+            ], ground: .systemBackground))
+        }
+        sections.append(LedgerUIFormSection(id: "files", header: String(localized: "账本文件"), items: files.map { path in
+            .content(id: "file-\(path)", LedgerUIFormEntry(title: path, monoTitle: true, chevron: true,
+                                                          tap: LedgerUIFormAction { opened = path }))
+        }))
+        var items: [LedgerUIFormItem] = [.content(id: "prepare", LedgerUIFormButtons(buttons: [.init(
+            id: "local-files-prepare-export", title: String(localized: "准备导出账本"), tap: LedgerUIFormAction { _ in
+                Task {
+                    do { exportURL = try await session.localRepository?.exportLedger() }
+                    catch { self.error = error.localizedDescription }
+                }
+            })]))]
+        if let exportURL {
+            items.append(.content(id: "export", LedgerUIFormButtons(buttons: [.init(
+                id: "local-files-export", title: String(localized: "导出账本文件夹"), symbol: "square.and.arrow.up",
+                tap: LedgerUIFormAction { LedgerUI.share([exportURL], from: $0) })])))
+        }
+        sections.append(LedgerUIFormSection(id: "export", footer: String(localized: "共 \(files.count) 个文件。改动会先校验再落盘，失败时回滚到上一个可用版本。"),
+                                            items: items))
+        return sections
+    }
 }
 
 private struct LocalLedgerFileEditor: View {
     @EnvironmentObject private var session: LedgerSession
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let path: String
     @State private var draft: LocalLedgerFileDraft?
     @State private var text = ""
@@ -412,11 +398,10 @@ private struct LocalLedgerFileEditor: View {
     @State private var confirming = false
 
     var body: some View {
-        TextEditor(text: $text)
-            .font(.system(.body, design: .monospaced))
-            .textInputAutocapitalization(.never).autocorrectionDisabled()
-            .accessibilityIdentifier("local-ledger-file-editor")
-            .disabled(draft == nil || saving || session.isReadOnlyLedger)
+        LedgerUIKitPage(make: { LedgerUITextEditorController(identifier: "local-ledger-file-editor") }, update: { controller in
+            controller.onChange = { text = $0 }
+            controller.show(text, editable: draft != nil && !saving && !session.isReadOnlyLedger, typeSize: dynamicTypeSize)
+        })
             .ledgerToast($error)
         .navigationTitle(path)
         .terminalNativeChrome()
@@ -483,49 +468,7 @@ struct EditLedgerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    TextField("账本名称", text: $name)
-                        .balancedFont(size: LedgerType.body)
-                        .accessibilityIdentifier("edit-ledger-name")
-                    TextField("入口文件", text: $entrypoint)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .balancedMono(size: LedgerType.note)
-                        .accessibilityIdentifier("edit-ledger-entrypoint")
-                } header: {
-                    TerminalSectionLabel(text: String(localized: "基本信息")).listRowBackground(BalancedPalette.page)
-                } footer: {
-                    Text("入口文件通常为 main.bean，需位于账本根目录下。")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                }
-
-                Section {
-                    LabeledContent(String(localized: "存储方式"), value: ledger.disk != nil ? String(localized: "磁盘文件夹") : ledger.folder?.isICloudContainer == true ? String(localized: "iCloud 同步") : ledger.folder != nil ? String(localized: "iCloud 云盘文件夹同步") : ledger.git == nil ? String(localized: "本机独立存储") : String(localized: "Git 仓库协同"))
-                        .balancedFont(size: LedgerType.body)
-                    LabeledContent("创建时间", value: ledger.createdAt.formatted(date: .abbreviated, time: .shortened))
-                        .balancedFont(size: LedgerType.body)
-                    LabeledContent("账本标识", value: String(ledger.id.uuidString.prefix(8)))
-                        .balancedMono(size: LedgerType.note)
-                } header: { TerminalSectionLabel(text: String(localized: "账本属性")).listRowBackground(BalancedPalette.page) }
-
-                Section {
-                    Button("删除此账本") {
-                        confirmingDelete = true
-                    }
-                    .buttonStyle(.balanced(.risk))
-                    .accessibilityIdentifier("edit-ledger-delete")
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                } footer: {
-                    Text("删除操作将永久清空此账本在本机的所有数据文件，不可撤销。")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                }
-            }
+            LedgerUIFormPage(style: .plain, sections: sections)
             .ledgerToast($error)
             .navigationTitle("编辑账本")
             .terminalNativeChrome()
@@ -563,6 +506,38 @@ struct EditLedgerSheet: View {
             }
             .interactiveDismissDisabled(saving)
         }
+    }
+
+    private var sections: [LedgerUIFormSection] {
+        func row(_ title: String, _ value: String, mono: Bool = false) -> LedgerUIFormItem {
+            .content(id: title, LedgerUIFormFact(title: title, value: value, mono: mono), ruled: true)
+        }
+        let storage = ledger.disk != nil ? String(localized: "磁盘文件夹")
+            : ledger.folder?.isICloudContainer == true ? String(localized: "iCloud 同步")
+            : ledger.folder != nil ? String(localized: "iCloud 云盘文件夹同步")
+            : ledger.git == nil ? String(localized: "本机独立存储") : String(localized: "Git 仓库协同")
+        return [
+            LedgerUIFormSection(
+                id: "basics", header: String(localized: "基本信息"), footer: String(localized: "入口文件通常为 main.bean，需位于账本根目录下。"),
+                items: [
+                    .content(id: "name", LedgerUIFormField(id: "edit-ledger-name", placeholder: String(localized: "账本名称"), text: name,
+                                                           change: LedgerUIFormAction { name = $0 }), ruled: true),
+                    .content(id: "entrypoint", LedgerUIFormField(
+                        id: "edit-ledger-entrypoint", placeholder: String(localized: "入口文件"), text: entrypoint, kind: .code,
+                        mono: true, size: LedgerType.note, change: LedgerUIFormAction { entrypoint = $0 }), ruled: true),
+                ], ground: .systemBackground),
+            LedgerUIFormSection(id: "facts", header: String(localized: "账本属性"), items: [
+                row(String(localized: "存储方式"), storage),
+                row(String(localized: "创建时间"), ledger.createdAt.formatted(date: .abbreviated, time: .shortened)),
+                row(String(localized: "账本标识"), String(ledger.id.uuidString.prefix(8)), mono: true),
+            ], ground: .systemBackground),
+            LedgerUIFormSection(id: "delete", footer: String(localized: "删除操作将永久清空此账本在本机的所有数据文件，不可撤销。"), items: [
+                .content(id: "delete", LedgerUIFormButtons(buttons: [
+                    .init(id: "edit-ledger-delete", title: String(localized: "删除此账本"), variant: .risk,
+                          tap: LedgerUIFormAction { _ in confirmingDelete = true }),
+                ])),
+            ]),
+        ]
     }
 
     private func save() async {

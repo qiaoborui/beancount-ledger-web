@@ -53,10 +53,10 @@ struct LedgerUIFormRow: Equatable {
     var pick: LedgerUIFormAction<Date>?
     /// The row can be swiped away.
     var delete: LedgerUIFormAction<Void>?
+    /// Hairlines around the row.
+    var ruled = true
     /// Its least height, where that is not the form's.
     var least: CGFloat?
-    /// No hairline under it.
-    var bare = false
     /// Between its edge and its content, where that is not the form's.
     var side: CGFloat?
 }
@@ -79,9 +79,9 @@ enum LedgerUIFormItem: Equatable {
 
     var ruled: Bool {
         switch self {
+        case let .row(row): row.ruled
         case let .content(_, _, ruled): ruled
-        case let .row(row): !row.bare
-        default: true
+        case .note, .hosted: true
         }
     }
 
@@ -101,6 +101,8 @@ struct LedgerUIFormSection: Equatable {
     var header: String?
     var footer: String?
     var items: [LedgerUIFormItem]
+    /// Behind the rows of a page whose rows are not on cards.
+    var ground: UIColor?
 }
 
 /// The measures of a form.
@@ -124,11 +126,23 @@ struct LedgerUIFormStyle {
     var leastFooter: CGFloat = 28
     var headerPad: CGFloat = 0
     var footerPad: CGFloat = 0
+    /// Between a heading's or a footnote's edge and its words, where that is not `side`.
+    var captionSide: CGFloat?
 
     /// Rows edge to edge on the page, as a plain list has them.
     static var plain: LedgerUIFormStyle {
         LedgerUIFormStyle(cards: false, side: 16, leastRow: 52 + 1 / 3, gap: 8, top: 0, pad: 15, leastTap: 74,
                           leastHeader: 0, leastFooter: 52 + 1 / 3, headerPad: 10, footerPad: 15)
+    }
+
+    /// The same, with headings and footnotes in line with a band and its fields.
+    static var banded: LedgerUIFormStyle {
+        var style = plain
+        style.captionSide = 20
+        style.leastHeader = 26
+        style.headerPad = 0
+        style.footerPad = 0
+        return style
     }
 }
 
@@ -146,6 +160,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
     private var sections: [LedgerUIFormSection] = []
     private var items: [Item: LedgerUIFormItem] = [:]
     private var typeSize: DynamicTypeSize?
+    private var listHeight: CGFloat = 0
     private var source: UICollectionViewDiffableDataSource<String, Item>!
 
     init(style: LedgerUIFormStyle = LedgerUIFormStyle()) {
@@ -172,8 +187,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                     // Also over the first row of a page without a heading, and
                     // under a section's last, unless a heading comes next.
                     let last = index.item == collection.numberOfItems(inSection: index.section) - 1
-                    let titled = sections.indices.contains(index.section + 1) && sections[index.section + 1].header != nil
-                    let bare = last && titled && sections[index.section].footer == nil
+                    let bare = last && titled(after: index.section) && sections[index.section].footer == nil
                     separator.bottomSeparatorVisibility = bare ? .hidden : .visible
                     separator.topSeparatorVisibility = index == IndexPath(item: 0, section: 0) && sections[0].header == nil ? .visible : .hidden
                     if last {
@@ -206,7 +220,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.gap, right: 0)
+        collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.cards ? style.gap : 0, right: 0)
         collection.selfSizingInvalidation = .enabledIncludingConstraints
         let rows = UICollectionView.CellRegistration<LedgerUIFormCell, Item> { [weak self] cell, _, item in
             guard let self, case let .row(row) = items[item] else { return }
@@ -222,18 +236,22 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                 .margins(.horizontal, style.side).margins(.vertical, 0)
             cell.backgroundConfiguration = LedgerUIFormCell.ground
         }
-        let contents = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, item in
+        let contents = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, index, item in
             guard let self, case let .content(_, content, _) = items[item] else { return }
             cell.contentConfiguration = content
-            cell.backgroundConfiguration = .clear()
+            // None at all would be the tint.
+            var ground = UIBackgroundConfiguration.clear()
+            ground.backgroundColor = source.sectionIdentifier(for: index.section).flatMap { id in self.sections.first { $0.id == id }?.ground } ?? .clear
+            cell.backgroundConfiguration = ground
         }
         let headers = UICollectionView.SupplementaryRegistration<LedgerUIFormCaption>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] view, _, index in
             guard let self, sections.indices.contains(index.section) else { return }
-            view.fill(sections[index.section].header ?? "", header: true, first: index.section == 0, style: style)
+            view.fill(sections[index.section].header ?? "", header: true, first: index.section == 0, ruled: false, style: style)
         }
         let footers = UICollectionView.SupplementaryRegistration<LedgerUIFormCaption>(elementKind: UICollectionView.elementKindSectionFooter) { [weak self] view, _, index in
             guard let self, sections.indices.contains(index.section) else { return }
-            view.fill(sections[index.section].footer ?? "", header: false, first: false, style: style)
+            // A plain list draws a footnote as one more row, unless a heading comes next.
+            view.fill(sections[index.section].footer ?? "", header: false, first: false, ruled: !style.cards && !titled(after: index.section), style: style)
         }
         source = UICollectionViewDiffableDataSource(collectionView: collection) { collection, index, item in
             switch item.kind {
@@ -248,6 +266,11 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                 ? collection.dequeueConfiguredReusableSupplementary(using: headers, for: index)
                 : collection.dequeueConfiguredReusableSupplementary(using: footers, for: index)
         }
+    }
+
+    /// The section after this one has a heading.
+    private func titled(after section: Int) -> Bool {
+        sections.indices.contains(section + 1) && sections[section + 1].header != nil
     }
 
     func show(_ sections: [LedgerUIFormSection], typeSize: DynamicTypeSize) {
@@ -279,7 +302,9 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         }
         // A heading or a footnote that changed is a section drawn again.
         func caption(_ section: LedgerUIFormSection, _ all: [LedgerUIFormSection]) -> [String?] {
-            [section.header, section.footer, section.id == all.first?.id ? "first" : nil]
+            let index = all.firstIndex(of: section) ?? 0
+            let titled = all.indices.contains(index + 1) && all[index + 1].header != nil
+            return [section.header, section.footer, index == 0 ? "first" : nil, titled ? "titled" : nil]
         }
         let captions = Dictionary(lastSections.map { ($0.id, caption($0, lastSections)) }, uniquingKeysWith: { first, _ in first })
         let renamed = sections.filter { section in captions[section.id].map { $0 != caption(section, sections) } ?? false }
@@ -296,6 +321,20 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         snapshot.reloadSections(renamed.map(\.id))
         snapshot.reconfigureItems(redrawn)
         source.apply(snapshot, animatingDifferences: structureChanged && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // The keyboard came up: the field being written in stays in sight.
+        let height = collection.bounds.height
+        defer { listHeight = height }
+        guard height < listHeight, let field = collection.visibleCells.lazy.compactMap({
+            (($0 as? UICollectionViewListCell)?.contentView as? any LedgerUIFormWriting)?.writing
+        }).first else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            collection.scrollRectToVisible(field.convert(field.bounds, to: collection).insetBy(dx: 0, dy: -4), animated: true)
+        }
     }
 
     /// The row as it was last told, with what it does now.
@@ -481,7 +520,8 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             toggle.onChange = { [weak form, weak toggle] on in
                 form?.row(id)?.set?.run(on)
                 // A page may refuse the change; the row then says so.
-                DispatchQueue.main.async {
+                // It draws again first, so ask a moment later.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     if let row = form?.row(id), case let .toggle(kept) = row.end { toggle?.set(kept, animated: true) }
                 }
             }
@@ -750,6 +790,7 @@ private final class LedgerUIFormCaption: UICollectionViewListCell {
     private let rule = UIView()
     private var least: NSLayoutConstraint!
     private var pad: NSLayoutConstraint!
+    private var ruleEnd: NSLayoutConstraint!
     private var pins: LedgerUIPins!
 
     override init(frame: CGRect) {
@@ -761,14 +802,15 @@ private final class LedgerUIFormCaption: UICollectionViewListCell {
         least = box.heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
         // No higher than that or its words, whatever the list's estimate.
         let shrink = box.heightAnchor.constraint(equalToConstant: 0)
-        shrink.priority = .init(1)
+        shrink.priority = .init(60)
         pad = label.topAnchor.constraint(greaterThanOrEqualTo: box.topAnchor)
         rule.backgroundColor = .separator
         rule.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(rule)
+        ruleEnd = rule.trailingAnchor.constraint(equalTo: box.trailingAnchor)
         NSLayoutConstraint.activate([
             rule.leadingAnchor.constraint(equalTo: box.leadingAnchor),
-            rule.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+            ruleEnd,
             rule.bottomAnchor.constraint(equalTo: box.bottomAnchor),
             rule.heightAnchor.constraint(equalToConstant: 1),
             label.leadingAnchor.constraint(equalTo: box.leadingAnchor),
@@ -782,15 +824,16 @@ private final class LedgerUIFormCaption: UICollectionViewListCell {
 
     required init?(coder: NSCoder) { nil }
 
-    func fill(_ text: String, header: Bool, first: Bool, style: LedgerUIFormStyle) {
+    func fill(_ text: String, header: Bool, first: Bool, ruled: Bool, style: LedgerUIFormStyle) {
         least.constant = header ? style.leastHeader : style.leastFooter
         pad.constant = header ? style.headerPad : style.footerPad
-        // A plain list draws a footnote as one more row.
-        rule.isHidden = header || style.cards
+        rule.isHidden = !ruled
         LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         label.accessibilityTraits = header ? .header : .staticText
         // A plain list keeps this over its first heading.
-        pins.set(NSDirectionalEdgeInsets(top: 0, leading: style.side, bottom: 0, trailing: style.side),
+        let side = style.captionSide ?? style.side
+        ruleEnd.constant = side - style.side
+        pins.set(NSDirectionalEdgeInsets(top: 0, leading: side, bottom: 0, trailing: side),
                  top: first && !style.cards ? 22 : 0, bottom: 0)
     }
 }

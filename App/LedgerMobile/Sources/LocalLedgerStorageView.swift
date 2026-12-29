@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct LocalLedgerStorageView: View {
@@ -18,6 +19,7 @@ struct LocalLedgerStorageView: View {
     @State private var choosingFolder = false
     /// Whether the app's iCloud container is reachable; nil while checking.
     @State private var iCloudAvailable: Bool?
+    private var disk = LocalDiskFolderSettings()
 
     private var usesICloudContainer: Bool { session.localFolderConfiguration?.isICloudContainer == true }
 
@@ -38,205 +40,23 @@ struct LocalLedgerStorageView: View {
     #if os(iOS) && !targetEnvironment(macCatalyst)
     /// Widgets move without a visit only when the system runs the app, so say
     /// when it last did, or that it is not allowed to.
-    private var backgroundRefreshRow: some View {
+    private var backgroundRefreshRow: LedgerUIFormKeys.Pair {
         let service = LocalLedgerBackgroundSyncService.shared
         let label = String(localized: "后台刷新")
         guard service.systemAllowsBackgroundRefresh else {
-            return StorageKeyRow(label: label, value: String(localized: "系统设置里已关闭"), color: BalancedPalette.expense)
+            return .init(label: label, value: String(localized: "系统设置里已关闭"), token: .expense, lines: 0)
         }
         guard let last = service.lastExecutionSummary else {
-            return StorageKeyRow(label: label, value: String(localized: "系统还没有运行过"))
+            return .init(label: label, value: String(localized: "系统还没有运行过"), lines: 0)
         }
         let time = last.date.formatted(date: .numeric, time: .shortened)
-        return StorageKeyRow(label: label, value: last.success ? time : String(localized: "\(time) 未完成"))
+        return .init(label: label, value: last.success ? time : String(localized: "\(time) 未完成"), lines: 0)
     }
     #endif
 
     var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 0) {
-                    StorageKeyRow(label: String(localized: "账本"), value: session.localLedgerName)
-                    StorageKeyRow(label: String(localized: "存储提供方"), value: providerTitle)
-                    if let folder = session.localFolderConfiguration, !folder.isICloudContainer {
-                        StorageKeyRow(label: String(localized: "同步文件夹"), value: folder.folderName)
-                    }
-                    StorageKeyRow(label: String(localized: "状态"), value: statusTitle, color: statusColor)
-                    if let date = status?.lastSyncedAt { StorageKeyRow(label: String(localized: "最近同步"), value: date.formatted()) }
-                    if let commit = status?.baseCommit { StorageKeyRow(label: String(localized: "同步版本"), value: String(commit.prefix(12)), mono: true) }
-                    #if os(iOS) && !targetEnvironment(macCatalyst)
-                    if session.hasLocalRemoteSync, session.localAutomaticSyncEnabled { backgroundRefreshRow }
-                    #endif
-                }
-                .balancedBand(lead: true)
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 18, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            } footer: {
-                Text("查询、统计、校验和保存都在本机执行。存储提供方负责版本交换，离线时仍可继续使用账本。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .listRowBackground(BalancedPalette.page)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-            }
-            if let error {
-                Section { Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense).textSelection(.enabled) }
-            }
-            if error == nil, let message = status?.message {
-                Section { Text(message).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).textSelection(.enabled) }
-            }
-            if let paths = status?.conflictPaths, !paths.isEmpty {
-                Section {
-                    ForEach(paths, id: \.self) { path in
-                        Text(path).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
-                            .frame(minHeight: 44, alignment: .leading)
-                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                            .textSelection(.enabled)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                    }
-                    Button(usesDiskFolder ? LocalizedStringKey("保留 App 里的版本") : LocalizedStringKey("保留这些文件的本机版本")) { conflictChoice = true; confirmingResolution = true }
-                        .buttonStyle(.balanced(.outline))
-                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    Button(usesDiskFolder ? LocalizedStringKey("采用磁盘上的版本") : LocalizedStringKey("采用这些文件的远端版本")) { conflictChoice = false; confirmingResolution = true }
-                        .buttonStyle(.balanced(.outline))
-                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    Button("导出两边版本供检查") { Task { await exportConflicts() } }
-                        .buttonStyle(.balanced(.quiet))
-                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    if let conflictExport {
-                        ShareLink("分享冲突文件", item: conflictExport)
-                            .buttonStyle(.balanced(.quiet))
-                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    }
-                } header: { TerminalSectionLabel(text: String(localized: "需要处理的文件")).listRowBackground(BalancedPalette.page).listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
-            }
-            if showsDiskFolderSection {
-                LocalDiskFolderSettingsSection()
-            }
-            if session.localGitConfiguration == nil, !usesDiskFolder {
-                Section {
-                    if session.localFolderConfiguration == nil {
-                        if iCloudAvailable == true {
-                            Button("开启 iCloud 同步") { Task { await connectICloud() } }
-                                .buttonStyle(.balanced(.primary))
-                                .accessibilityIdentifier("local-icloud-connect")
-                                .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                        }
-                        Button("选择 iCloud 云盘文件夹") { choosingFolder = true }
-                            .buttonStyle(.balanced(iCloudAvailable == true ? .quiet : .primary))
-                            .accessibilityIdentifier("local-folder-choose")
-                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    } else {
-                        Button(usesICloudContainer ? "关闭 iCloud 同步" : "关闭 iCloud 云盘同步") { confirmingDisconnect = true }
-                            .buttonStyle(.balanced(.quiet))
-                            .accessibilityIdentifier("local-folder-disconnect")
-                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    }
-                } header: { TerminalSectionLabel(text: String(localized: "iCloud 同步")).listRowBackground(BalancedPalette.page)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
-                footer: {
-                    Text(iCloudFooter)
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                }
-            }
-            if session.localFolderConfiguration == nil, !usesDiskFolder {
-                Section {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("仓库地址").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        TextField("https://git.example.com/owner/ledger.git", text: $repositoryURL)
-                            .balancedMono(size: LedgerType.body)
-                            .foregroundStyle(BalancedPalette.ink)
-                            .padding(.bottom, 10)
-                            .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-                            .textContentType(.URL).keyboardType(.URL)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .accessibilityIdentifier("local-git-url")
-                    }
-                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 10, trailing: 20))
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("分支").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        TextField("分支", text: $branch)
-                            .balancedMono(size: LedgerType.body)
-                            .foregroundStyle(BalancedPalette.ink)
-                            .padding(.bottom, 10)
-                            .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .accessibilityIdentifier("local-git-branch")
-                    }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 10, trailing: 20))
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Git 用户名（可选）").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        TextField("Git 用户名（可选）", text: $username)
-                            .balancedFont(size: LedgerType.body)
-                            .foregroundStyle(BalancedPalette.ink)
-                            .padding(.bottom, 10)
-                            .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 10, trailing: 20))
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("访问令牌").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        SecureField("访问令牌（留空保留已有凭据）", text: $token)
-                            .balancedMono(size: LedgerType.body)
-                            .foregroundStyle(BalancedPalette.ink)
-                            .padding(.bottom, 10)
-                            .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-                            .textContentType(.password)
-                    }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 12, trailing: 20))
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    Button("保存存储设置") { Task { await saveConfiguration() } }
-                        .buttonStyle(.balanced(.outline, disabled: repositoryURL.isEmpty || branch.isEmpty))
-                        .disabled(repositoryURL.isEmpty || branch.isEmpty)
-                        .accessibilityIdentifier("local-git-save")
-                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                } header: { TerminalSectionLabel(text: String(localized: "Git 存储")).listRowBackground(BalancedPalette.page)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
-                footer: {
-                    Text("填写 HTTPS 仓库地址。令牌仅存于此设备的钥匙串。保存后将按自动同步设置交换本地与远端变更，请确认仓库和分支。")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                }
-            }
-            if session.hasLocalRemoteSync {
-                Section {
-                    Toggle("自动同步", isOn: Binding(get: { session.localAutomaticSyncEnabled }, set: { enabled in
-                        Task { await session.setLocalAutomaticSyncEnabled(enabled); await reloadStatus() }
-                    }))
-                    .balancedFont(size: LedgerType.body)
-                    .accessibilityIdentifier("local-git-auto-sync")
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    Button("立即同步") {
-                        if session.localFolderConfiguration != nil { Task { await synchronize() } } else { confirmingSync = true }
-                    }
-                        .buttonStyle(.balanced(.outline, disabled: !canSynchronize))
-                        .disabled(!canSynchronize)
-                        .accessibilityIdentifier("local-git-sync")
-                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    if session.localGitConfiguration != nil {
-                        Button("改用本机存储") { confirmingDisconnect = true }
-                            .buttonStyle(.balanced(.quiet))
-                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    }
-                } footer: {
-                    Text("保存后自动同步，联网及回到前台时自动重试。后台同步由 iOS 调度；设备首次解锁后可在锁屏时运行。冲突或凭据失效时暂停，账本仍保存在本机。")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                }
-            }
-        }
-        .toggleStyle(BalancedToggleStyle())
-        .scrollContentBackground(.hidden)
-        .background(BalancedPalette.page)
-        .disabled(busy || session.isStorageSyncBusy)
+        LedgerUIFormPage(style: .banded, refresh: { await reloadStatus() }, sections: sections)
+        .background(disk.dialogs)
         .navigationTitle("存储与同步")
         .terminalNativeChrome()
         .navigationBarTitleDisplayMode(.inline)
@@ -248,7 +68,6 @@ struct LocalLedgerStorageView: View {
             await reloadStatus()
             iCloudAvailable = await LedgerICloud.available()
         }
-        .refreshable { await reloadStatus() }
         .onChange(of: session.localSyncStatus) { _, value in
             if let value { status = value }
         }
@@ -283,6 +102,127 @@ struct LocalLedgerStorageView: View {
             }
         } message: { Text("选择将应用于上面列出的所有冲突文件。通过完整账本校验后保存为本地新版本；开启自动同步时会继续上传。") }
         .privacySensitive()
+    }
+
+    // MARK: The page's sections
+
+    private var held: Bool { busy || session.isStorageSyncBusy }
+
+    private var sections: [LedgerUIFormSection] {
+        var sections = [summarySection]
+        if let message = error ?? status?.message {
+            sections.append(LedgerUIFormSection(id: "message", items: [
+                .content(id: "message", LedgerUIFormWords(text: message, token: error == nil ? .secondary : .expense, selectable: true), ruled: true),
+            ], ground: .systemBackground))
+        }
+        if let paths = status?.conflictPaths, !paths.isEmpty { sections.append(conflictSection(paths)) }
+        if showsDiskFolderSection { sections.append(disk.section(held: held)) }
+        if session.localGitConfiguration == nil, !usesDiskFolder { sections.append(iCloudSection) }
+        if session.localFolderConfiguration == nil, !usesDiskFolder { sections.append(gitSection) }
+        if session.hasLocalRemoteSync { sections.append(syncSection) }
+        return sections
+    }
+
+    private func button(_ id: String, _ title: String, _ variant: LedgerUIFormButtons.Variant = .outline, symbol: String? = nil, enabled: Bool = true,
+                        _ run: @escaping (UIView) -> Void) -> LedgerUIFormItem {
+        .content(id: id, LedgerUIFormButtons(buttons: [
+            .init(id: id, title: title, symbol: symbol, variant: variant, enabled: enabled, held: held, tap: LedgerUIFormAction(run)),
+        ]))
+    }
+
+    private var summarySection: LedgerUIFormSection {
+        func pair(_ label: String, _ value: String, token: LedgerThemeToken = .ink, mono: Bool = false) -> LedgerUIFormKeys.Pair {
+            .init(label: label, value: value, token: token, mono: mono, lines: 0)
+        }
+        var pairs = [pair(String(localized: "账本"), session.localLedgerName), pair(String(localized: "存储提供方"), providerTitle)]
+        if let folder = session.localFolderConfiguration, !folder.isICloudContainer {
+            pairs.append(pair(String(localized: "同步文件夹"), folder.folderName))
+        }
+        pairs.append(pair(String(localized: "状态"), statusTitle, token: statusToken))
+        if let date = status?.lastSyncedAt { pairs.append(pair(String(localized: "最近同步"), date.formatted())) }
+        if let commit = status?.baseCommit { pairs.append(pair(String(localized: "同步版本"), String(commit.prefix(12)), mono: true)) }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if session.hasLocalRemoteSync, session.localAutomaticSyncEnabled { pairs.append(backgroundRefreshRow) }
+        #endif
+        return LedgerUIFormSection(id: "summary", footer: String(localized: "查询、统计、校验和保存都在本机执行。存储提供方负责版本交换，离线时仍可继续使用账本。"),
+                                   items: [.content(id: "summary", LedgerUIFormKeys(pairs: pairs, insets: NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 18, trailing: 20)))])
+    }
+
+    private func conflictSection(_ paths: [String]) -> LedgerUIFormSection {
+        var items: [LedgerUIFormItem] = paths.map { path in
+            .content(id: "conflict-\(path)", LedgerUIFormWords(
+                text: path, token: .ink, mono: true, selectable: true,
+                insets: NSDirectionalEdgeInsets(top: 4 + 1 / 6, leading: 20, bottom: 4 + 1 / 6, trailing: 20), least: 44, underlined: true))
+        }
+        items.append(button("conflict-keep-local", usesDiskFolder ? String(localized: "保留 App 里的版本") : String(localized: "保留这些文件的本机版本")) { _ in
+            conflictChoice = true
+            confirmingResolution = true
+        })
+        items.append(button("conflict-keep-remote", usesDiskFolder ? String(localized: "采用磁盘上的版本") : String(localized: "采用这些文件的远端版本")) { _ in
+            conflictChoice = false
+            confirmingResolution = true
+        })
+        items.append(button("conflict-export", String(localized: "导出两边版本供检查"), .quiet) { _ in Task { await exportConflicts() } })
+        if let conflictExport {
+            items.append(button("conflict-share", String(localized: "分享冲突文件"), .quiet, symbol: "square.and.arrow.up") { LedgerUI.share([conflictExport], from: $0) })
+        }
+        return LedgerUIFormSection(id: "conflicts", header: String(localized: "需要处理的文件"), items: items)
+    }
+
+    private var iCloudSection: LedgerUIFormSection {
+        var items: [LedgerUIFormItem] = []
+        if session.localFolderConfiguration == nil {
+            if iCloudAvailable == true {
+                items.append(button("local-icloud-connect", String(localized: "开启 iCloud 同步"), .primary) { _ in Task { await connectICloud() } })
+            }
+            items.append(button("local-folder-choose", String(localized: "选择 iCloud 云盘文件夹"),
+                                iCloudAvailable == true ? .quiet : .primary) { _ in choosingFolder = true })
+        } else {
+            items.append(button("local-folder-disconnect", usesICloudContainer ? String(localized: "关闭 iCloud 同步") : String(localized: "关闭 iCloud 云盘同步"),
+                                .quiet) { _ in confirmingDisconnect = true })
+        }
+        return LedgerUIFormSection(id: "icloud", header: String(localized: "iCloud 同步"), footer: iCloudFooter, items: items)
+    }
+
+    private var gitSection: LedgerUIFormSection {
+        func field(_ id: String, _ label: String, _ placeholder: String, _ text: Binding<String>, _ kind: LedgerUIFormField.Kind,
+                   mono: Bool = true, top: CGFloat = 0, bottom: CGFloat = 10) -> LedgerUIFormItem {
+            .content(id: id, LedgerUIFormField(
+                id: id, label: label, placeholder: placeholder, text: text.wrappedValue, kind: kind, mono: mono, underlined: true, enabled: !held,
+                insets: NSDirectionalEdgeInsets(top: top, leading: 20, bottom: bottom, trailing: 20),
+                change: LedgerUIFormAction { text.wrappedValue = $0 }))
+        }
+        return LedgerUIFormSection(
+            id: "git", header: String(localized: "Git 存储"),
+            footer: String(localized: "填写 HTTPS 仓库地址。令牌仅存于此设备的钥匙串。保存后将按自动同步设置交换本地与远端变更，请确认仓库和分支。"),
+            items: [
+                field("local-git-url", String(localized: "仓库地址"), "https://git.example.com/owner/ledger.git", $repositoryURL, .address, top: 8),
+                field("local-git-branch", String(localized: "分支"), String(localized: "分支"), $branch, .code),
+                field("local-git-username", String(localized: "Git 用户名（可选）"), String(localized: "Git 用户名（可选）"), $username, .code, mono: false),
+                field("local-git-token", String(localized: "访问令牌"), String(localized: "访问令牌（留空保留已有凭据）"), $token, .secret, bottom: 12),
+                button("local-git-save", String(localized: "保存存储设置"), enabled: !repositoryURL.isEmpty && !branch.isEmpty) { _ in
+                    Task { await saveConfiguration() }
+                },
+            ])
+    }
+
+    private var syncSection: LedgerUIFormSection {
+        var items: [LedgerUIFormItem] = [
+            .row(LedgerUIFormRow(
+                id: "local-git-auto-sync", title: String(localized: "自动同步"), end: .toggle(session.localAutomaticSyncEnabled), enabled: !held,
+                set: LedgerUIFormAction { enabled in
+                    Task { await session.setLocalAutomaticSyncEnabled(enabled); await reloadStatus() }
+                }, ruled: false, least: 61)),
+            button("local-git-sync", String(localized: "立即同步"), enabled: canSynchronize) { _ in
+                if session.localFolderConfiguration != nil { Task { await synchronize() } } else { confirmingSync = true }
+            },
+        ]
+        if session.localGitConfiguration != nil {
+            items.append(button("local-git-disconnect", String(localized: "改用本机存储"), .quiet) { _ in confirmingDisconnect = true })
+        }
+        return LedgerUIFormSection(
+            id: "sync", footer: String(localized: "保存后自动同步，联网及回到前台时自动重试。后台同步由 iOS 调度；设备首次解锁后可在锁屏时运行。冲突或凭据失效时暂停，账本仍保存在本机。"),
+            items: items)
     }
 
     private var usesDiskFolder: Bool { session.localDiskFolderConfiguration != nil }
@@ -324,12 +264,12 @@ struct LocalLedgerStorageView: View {
     /// Direction is spent sparingly here: `--in` once sync is verified
     /// complete, `--out` only while it is paused or broken — never for an
     /// in-progress or merely local state.
-    private var statusColor: Color {
-        if busy || session.isStorageSyncBusy { return BalancedPalette.ink }
+    private var statusToken: LedgerThemeToken {
+        if busy || session.isStorageSyncBusy { return .ink }
         switch status?.phase {
-        case .synced: return BalancedPalette.income
-        case .conflicted, .failed: return BalancedPalette.expense
-        default: return BalancedPalette.ink
+        case .synced: return .income
+        case .conflicted, .failed: return .expense
+        default: return .ink
         }
     }
 
@@ -493,29 +433,5 @@ struct GitLedgerSetupView: View {
             .interactiveDismissDisabled(session.isLocalOperationBusy)
             .onDisappear { operation?.cancel(); token = "" }
         }
-    }
-}
-
-/// `.key` — a plain label/value pair on a shared baseline, used inside the
-/// `.band--lead` status summary (no amount, so `BalancedKeyRow` doesn't fit).
-private struct StorageKeyRow: View {
-    let label: String
-    let value: String
-    var color: Color = BalancedPalette.ink
-    var mono = false
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-            Spacer()
-            if mono {
-                Text(value).balancedMono(size: LedgerType.note).foregroundStyle(color)
-            } else {
-                Text(value).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(color)
-            }
-        }
-        .padding(.vertical, 3)
-        // VoiceOver reads the pair as one "label, value" element.
-        .accessibilityElement(children: .combine)
     }
 }
