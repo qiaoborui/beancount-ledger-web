@@ -389,17 +389,20 @@ final class LedgerUISectionLabel: UIView {
 /// `LedgerCardLabel`: the heading above a card, in line with its rows.
 @MainActor
 final class LedgerUIListLabel: UIView {
-    init(_ text: String) {
+    init(_ text: String, trailing: String? = nil) {
         super.init(frame: .zero)
         let title = LedgerUI.label(text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         title.accessibilityTraits = .header
-        title.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(title)
+        let aside = trailing.map { LedgerUI.label($0, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta)) }
+        aside?.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let row = LedgerUI.stack([title, LedgerUI.spacer(), aside].compactMap { $0 }, axis: .horizontal, spacing: 0, alignment: .firstBaseline)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
         NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -16),
-            title.topAnchor.constraint(equalTo: topAnchor, constant: 24),
-            title.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            row.topAnchor.constraint(equalTo: topAnchor, constant: 24),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
         ])
     }
 
@@ -654,7 +657,8 @@ final class LedgerUISegments<Value: Hashable>: UIView {
                 button.titleLabel?.minimumScaleFactor = 0.8
                 button.titleLabel?.lineBreakMode = .byTruncatingTail
                 button.accessibilityIdentifier = identifier(option)
-                button.heightAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
+                // The words' own line, without what the button adds around it.
+                button.heightAnchor.constraint(equalToConstant: max(32, LedgerUI.font(LedgerType.note).lineHeight.rounded(.up))).isActive = true
                 button.addAction(UIAction { [weak self] _ in self?.tapped(option) }, for: .touchUpInside)
                 row.addArrangedSubview(button)
                 return button
