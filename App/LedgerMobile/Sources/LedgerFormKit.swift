@@ -133,9 +133,7 @@ struct LedgerUIFormStyle {
 
     /// `Form` as SwiftUI draws it.
     static var system: LedgerUIFormStyle {
-        var style = LedgerUIFormStyle()
-        style.native = true
-        return style
+        LedgerUIFormStyle(side: 20, leastRow: 52, gap: 0, top: 0, leastHeader: 40 + 1 / 3, leastFooter: 28, headerPad: 10, footerPad: 5, native: true)
     }
 
     /// Rows edge to edge on the page, as a plain list has them.
@@ -184,7 +182,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         configuration.interSectionSpacing = style.gap
         return UICollectionViewCompositionalLayout(sectionProvider: { [weak self] index, environment in
             var list = UICollectionLayoutListConfiguration(appearance: self?.style.cards == false ? .plain : .insetGrouped)
-            list.backgroundColor = .clear
+            // A form of the system's has its own ground, clear on a sheet of glass.
+            if self?.style.native != true { list.backgroundColor = .clear }
             list.headerTopPadding = 0
             list.itemSeparatorHandler = { [weak self] index, separator in
                 guard let self, let item = source.itemIdentifier(for: index) else { return separator }
@@ -230,8 +229,14 @@ final class LedgerUIFormController: LedgerUIPlainListController {
     override func viewDidLoad() {
         super.viewDidLoad()
         if style.native {
-            view.backgroundColor = .systemGroupedBackground
-            collection.backgroundColor = .systemGroupedBackground
+            view.backgroundColor = .clear
+            collection.backgroundColor = nil
+            // The same ground behind the keyboard, where the list ends.
+            let ground = UITableView(frame: view.bounds, style: .insetGrouped)
+            ground.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            ground.isUserInteractionEnabled = false
+            ground.accessibilityElementsHidden = true
+            view.insertSubview(ground, at: 0)
         }
         collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.cards ? style.gap : 0, right: 0)
         collection.selfSizingInvalidation = .enabledIncludingConstraints
@@ -252,10 +257,14 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         let contents = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, index, item in
             guard let self, case let .content(_, content, _) = items[item] else { return }
             cell.contentConfiguration = content
+            if style.native {
+                cell.backgroundConfiguration = cell.defaultBackgroundConfiguration()
+                return
+            }
             // None at all would be the tint.
             var ground = UIBackgroundConfiguration.clear()
             ground.backgroundColor = source.sectionIdentifier(for: index.section).flatMap { id in self.sections.first { $0.id == id }?.ground }
-                ?? (style.native ? .secondarySystemGroupedBackground : .clear)
+                ?? .clear
             cell.backgroundConfiguration = ground
         }
         let headers = UICollectionView.SupplementaryRegistration<LedgerUIFormCaption>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] view, _, index in
@@ -842,13 +851,17 @@ private final class LedgerUIFormCaption: UICollectionViewListCell {
         least.constant = header ? style.leastHeader : style.leastFooter
         pad.constant = header ? style.headerPad : style.footerPad
         rule.isHidden = !ruled
-        LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: style.native ? .secondaryLabel : .ledgerThemed(.meta))
+        if style.native {
+            LedgerUI.set(label, text, font: .preferredFont(forTextStyle: header ? .headline : .footnote), color: .secondaryLabel)
+        } else {
+            LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        }
         label.accessibilityTraits = header ? .header : .staticText
         // A plain list keeps this over its first heading.
         let side = style.captionSide ?? style.side
         ruleEnd.constant = side - style.side
         pins.set(NSDirectionalEdgeInsets(top: 0, leading: side, bottom: 0, trailing: side),
-                 top: first && !style.cards ? 22 : 0, bottom: 0)
+                 top: first && !style.cards ? 22 : style.native && !header ? 5 / 3 : 0, bottom: 0)
     }
 }
 #endif
