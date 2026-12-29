@@ -21,7 +21,6 @@ struct ManualEntryView: View {
     let onSave: () -> Void
     let onShowPostings: () -> Void
 
-    private enum Field: Hashable { case payee, narration }
     private enum Target: Identifiable, Equatable {
         case side(divided: Bool)
         case item(Int)
@@ -43,144 +42,73 @@ struct ManualEntryView: View {
     @State private var datePresented = false
     @State private var tagsPresented = false
     @State private var editingText = false
-    @State private var height: CGFloat = 0
-    @FocusState private var field: Field?
+    @State private var field: LedgerUIEntryFields.Field?
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            ScrollView {
-                VStack(spacing: 0) {
-                    amountRow
-                    if draft.isSplit { splitWell } else { flowWell }
-                    if editingText {
-                        textFields
-                        suggestions
-                    } else if !draft.isSplit {
-                        choices
-                    }
-                }
-                .padding(.bottom, LedgerSpace.card)
-            }
-            .ledgerToast($errorMessage)
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            if editingText {
-                Button(action: endText) { Text("完成").frame(maxWidth: .infinity) }
-                    .buttonStyle(.balanced(.primary))
-                    .accessibilityIdentifier("manual-entry-note-done")
-                    .padding(.horizontal, LedgerSpace.page)
-                    .padding(.vertical, LedgerSpace.small)
-            } else {
-                chips
-                ManualEntryKeypadView(
-                    actionTitle: actionTitle, saving: saving, keyHeight: height > 0 && height < 700 ? 44 : 52,
-                    edit: editAmount, onAction: act)
-                    .padding(.horizontal, LedgerSpace.page)
-                    .padding(.bottom, LedgerSpace.small)
-            }
+        LedgerUIEntryPage(bar: LedgerUIEntryPart("bar", bar), parts: parts, foot: foot, enabled: !saving, errorMessage: $errorMessage)
+            .sheet(item: $picker) { accountPicker($0) }
+            .sheet(isPresented: $datePresented) { ManualEntryDateSheet(date: $details.date) }
+            .sheet(isPresented: $tagsPresented) { ManualEntryTagSheet(tags: $details.tags, known: history.tags) }
+            // A complaint about the entry is out of date once it changes.
+            .onChange(of: draft) { errorMessage = nil }
+            .onChange(of: details) { errorMessage = nil }
+            // Moving from one field to the other never says nil.
+            .onChange(of: field) { old, new in if old != nil, new == nil { endText() } }
+    }
+
+    private var parts: [LedgerUIEntryPart] {
+        var parts = [LedgerUIEntryPart("amount", amount), draft.isSplit ? LedgerUIEntryPart("split", splitWell) : LedgerUIEntryPart("flow", flowWell)]
+        if editingText {
+            parts.append(LedgerUIEntryPart("text", textFields))
+            let lines = suggestions
+            if !lines.isEmpty { parts.append(LedgerUIEntryPart("suggestions", LedgerUIEntrySuggestions(lines: lines, pick: LedgerUIFormAction { use($0) }))) }
+        } else if !draft.isSplit {
+            parts.append(choices)
         }
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity)
-        .background(BalancedPalette.page)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !editingText { height = $0 } }
-        .disabled(saving)
-        .sheet(item: $picker) { accountPicker($0) }
-        .sheet(isPresented: $datePresented) { ManualEntryDateSheet(date: $details.date) }
-        .sheet(isPresented: $tagsPresented) { ManualEntryTagSheet(tags: $details.tags, known: history.tags) }
-        // A complaint about the entry is out of date once it changes.
-        .onChange(of: draft) { errorMessage = nil }
-        .onChange(of: details) { errorMessage = nil }
-        .onChange(of: field) { old, new in
-            // Moving from one field to the other passes straight through.
-            if old != nil, new == nil { endText() }
+        return parts
+    }
+
+    private var foot: [LedgerUIEntryPart] {
+        if editingText {
+            return [LedgerUIEntryPart("done", LedgerUIEntryButton(id: "manual-entry-note-done", title: String(localized: "完成"),
+                                                                 tap: LedgerUIFormAction { endText() }))]
         }
+        return [LedgerUIEntryPart("chips", LedgerUIEntryChips(chips: chips)),
+                LedgerUIEntryPart("keypad", LedgerUIEntryKeypad(title: actionTitle, saving: saving, press: LedgerUIFormAction { press($0) }))]
     }
 
     // MARK: Top bar
 
-    private var topBar: some View {
-        HStack(spacing: LedgerSpace.small) {
-            Button(action: onCancel) { ManualEntryRoundGlyph(symbol: "xmark") }
-                .buttonStyle(.plain)
-                .accessibilityLabel("取消")
-                .accessibilityIdentifier("transaction-edit-cancel")
-            Spacer(minLength: 0)
-            LedgerEntryKindBar(selection: draft.kind, label: isNew ? String(localized: "记一笔") : String(localized: "编辑交易"),
-                               onSelect: { select($0) })
-                .layoutPriority(1)
-            Spacer(minLength: 0)
-            Menu {
-                Button("分录与元数据", systemImage: "list.bullet.rectangle") { endText(); onShowPostings() }
-                    .accessibilityIdentifier("manual-entry-postings")
-                if draft.isSplit {
-                    Button("合并为一项", systemImage: "arrow.triangle.merge", action: merge)
-                } else {
-                    Button("拆成几项", systemImage: "arrow.triangle.branch", action: split)
-                }
-            } label: {
-                ManualEntryRoundGlyph(symbol: "ellipsis")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("更多")
-            .accessibilityIdentifier("manual-entry-more")
-        }
-        .padding(.horizontal, LedgerSpace.page)
-        .padding(.top, 14)
-        .padding(.bottom, 6)
+    private var bar: LedgerUIEntryBar {
+        LedgerUIEntryBar(
+            kind: draft.kind, label: isNew ? String(localized: "记一笔") : String(localized: "编辑交易"),
+            lines: [
+                LedgerUIEntryMenuLine(id: "manual-entry-postings", title: String(localized: "分录与元数据"), symbol: "list.bullet.rectangle",
+                                      tap: LedgerUIFormAction { endText(); onShowPostings() }),
+                draft.isSplit
+                    ? LedgerUIEntryMenuLine(id: "manual-entry-menu-merge", title: String(localized: "合并为一项"), symbol: "arrow.triangle.merge",
+                                            tap: LedgerUIFormAction { merge() })
+                    : LedgerUIEntryMenuLine(id: "manual-entry-menu-split", title: String(localized: "拆成几项"), symbol: "arrow.triangle.branch",
+                                            tap: LedgerUIFormAction { split() }),
+            ],
+            close: LedgerUIFormAction { onCancel() }, select: LedgerUIFormAction { select($0) })
     }
 
     // MARK: Amount
 
-    private var editsTotal: Bool { activeItem == nil }
-
-    private var amountRow: some View {
-        HStack(alignment: .lastTextBaseline, spacing: LedgerSpace.small) {
-            Button {
+    private var amount: LedgerUIEntryAmount {
+        LedgerUIEntryAmount(
+            symbol: ManualEntryDefaults.currencySymbol(draft.currency), digits: Self.minus(draft.total.displayText),
+            token: draft.total.value == 0 ? .edge : draft.kind == .income ? .income : .ink,
+            caret: !editingText && activeItem == nil,
+            spoken: String(localized: "金额 \(draft.total.displayText) \(draft.currency)"),
+            currency: draft.currency, currencies: currencies,
+            result: draft.total.isCalculationPending ? "= " + Self.minus(ExactBookkeepingAmount.text(draft.total.value)) : nil,
+            tap: LedgerUIFormAction {
                 endText()
                 activeItem = nil
-            } label: {
-                HStack(alignment: .lastTextBaseline, spacing: 4) {
-                    Text(ManualEntryDefaults.currencySymbol(draft.currency))
-                        .balancedFont(size: LedgerType.title, weight: .medium, relativeTo: .title)
-                        .foregroundStyle(BalancedPalette.meta)
-                    Text(draft.total.displayText.replacingOccurrences(of: "-", with: "−"))
-                        .balancedFont(size: LedgerType.entry, weight: .semibold, relativeTo: .largeTitle)
-                        .monospacedDigit()
-                        .tracking(-1)
-                        .foregroundStyle(draft.total.value == 0 ? BalancedPalette.edge
-                                         : draft.kind == .income ? BalancedPalette.income : BalancedPalette.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.4)
-                        .contentTransition(.numericText())
-                    if !editingText, editsTotal {
-                        Capsule().fill(BalancedPalette.ink).frame(width: 2, height: 34)
-                            .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("金额 \(draft.total.displayText) \(draft.currency)")
-            .accessibilityIdentifier("manual-entry-amount")
-            Spacer(minLength: LedgerSpace.small)
-            VStack(alignment: .trailing, spacing: 0) {
-                currencyMenu
-                if draft.total.isCalculationPending {
-                    Text(verbatim: "= \(ExactBookkeepingAmount.text(draft.total.value).replacingOccurrences(of: "-", with: "−"))")
-                        .balancedFont(size: LedgerType.title)
-                        .monospacedDigit()
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .contentTransition(.numericText())
-                        .lineLimit(1)
-                }
-            }
-            .fixedSize()
-        }
-        .ledgerAnimation(LedgerMotion.entry, value: draft.total)
-        .padding(.horizontal, LedgerSpace.page + 4)
-        .padding(.top, LedgerSpace.medium)
-        .padding(.bottom, LedgerSpace.medium)
+            },
+            pick: LedgerUIFormAction { draft.currency = $0 })
     }
 
     private var currencies: [String] {
@@ -189,32 +117,15 @@ struct ManualEntryView: View {
         return list
     }
 
-    private var currencyMenu: some View {
-        Menu {
-            Picker("币种", selection: $draft.currency) {
-                ForEach(currencies, id: \.self) { Text($0).tag($0) }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(draft.currency).balancedFont(size: LedgerType.note)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-            }
-            .foregroundStyle(BalancedPalette.meta)
-            .frame(minWidth: 44, minHeight: 32, alignment: .trailing)
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel("选择货币，当前\(draft.currency)")
-    }
-
     // MARK: From and to
 
     /// Income comes from its category; the other kinds go to theirs.
     private var dividedIsFrom: Bool { draft.kind == .income }
 
-    private var flowWell: some View {
-        LedgerFlowWell(from: side(divided: dividedIsFrom), to: side(divided: !dividedIsFrom),
-                       onSelectFrom: { choose(divided: dividedIsFrom) }, onSelectTo: { choose(divided: !dividedIsFrom) },
-                       swaps: draft.kind == .transfer, onSwap: { swapSides() })
+    private var flowWell: LedgerUIFlowWell {
+        LedgerUIFlowWell(from: side(divided: dividedIsFrom), to: side(divided: !dividedIsFrom), swaps: draft.kind == .transfer,
+                         choose: LedgerUIFormAction { goes in choose(divided: goes != dividedIsFrom) },
+                         swap: LedgerUIFormAction { swapSides() })
     }
 
     private func side(divided: Bool) -> LedgerFlowWell.Side {
@@ -225,224 +136,110 @@ struct ManualEntryView: View {
     }
 
     private func choose(divided: Bool) {
+        LedgerFeedback.selection()
         endText()
         choosesDivided = divided
     }
 
     // MARK: Choices
 
-    @ViewBuilder
-    private var choices: some View {
+    /// What a grid's last tile stands for.
+    private static let everything = "manual-entry-all-"
+
+    private var choices: LedgerUIEntryPart {
         if choosesDivided, let category = draft.kind.category {
-            categoryGrid(category)
+            LedgerUIEntryPart("categories", categoryGrid(category))
         } else {
-            accountGrid
+            LedgerUIEntryPart("accounts", accountGrid)
         }
     }
 
-    private func categoryGrid(_ kind: CategoryKind) -> some View {
-        LedgerCategoryChoiceGrid {
-            ForEach(shown(category: kind, limit: 9), id: \.account) { account in
-                LedgerCategoryChoice(title: account.label, symbol: LedgerCategoryList.icon(for: account, kind: kind),
-                                     selected: account.account == draft.dividedAccount) {
-                    draft.dividedAccount = account.account
-                }
-                .accessibilityIdentifier("manual-entry-category-\(account.account)")
-            }
-            LedgerCategoryChoice(title: String(localized: "全部"), symbol: "ellipsis", selected: false) { picker = .side(divided: true) }
-                .accessibilityLabel("全部分类")
-                .accessibilityIdentifier("manual-entry-all-categories")
+    private func categoryGrid(_ kind: CategoryKind) -> LedgerUIRoundChoices {
+        let start = "manual-entry-category-"
+        let choices = shown(category: kind, limit: 9).map { account in
+            LedgerUIRoundChoices.Choice(id: start + account.account, title: account.label,
+                                        symbol: LedgerCategoryList.icon(for: account, kind: kind),
+                                        selected: account.account == draft.dividedAccount)
         }
+        let all = LedgerUIRoundChoices.Choice(id: Self.everything + "categories", title: String(localized: "全部"), symbol: "ellipsis",
+                                              spoken: String(localized: "全部分类"))
+        return LedgerUIRoundChoices(choices: choices + [all], pick: LedgerUIFormAction { id in
+            if id == all.id { picker = .side(divided: true) } else { draft.dividedAccount = String(id.dropFirst(start.count)) }
+        })
     }
 
-    private var accountGrid: some View {
+    private var accountGrid: LedgerUIAccountChoices {
+        let start = "manual-entry-account-"
         let selected = choosesDivided ? draft.dividedAccount : draft.wholeAccount
-        return LedgerAccountChoiceGrid {
-            ForEach(shown(selected: selected, limit: 5), id: \.account) { account in
-                LedgerAccountChoiceTile(title: account.label, caption: balanceText(account.account), symbol: Self.symbol(account.account),
-                                        selected: account.account == selected) {
-                    draft.pick(account.account, dividedSide: choosesDivided)
-                }
-                .accessibilityIdentifier("manual-entry-account-\(account.account)")
-            }
-            LedgerAccountChoiceTile(title: String(localized: "全部账户"), caption: String(localized: "\(moneyAccounts.count) 个"),
-                                    symbol: "ellipsis", selected: false) { picker = .side(divided: choosesDivided) }
-                .accessibilityIdentifier("manual-entry-all-accounts")
+        let choices = shown(selected: selected, limit: 5).map { account in
+            LedgerUIAccountChoices.Choice(id: start + account.account, title: account.label, caption: balanceText(account.account),
+                                          symbol: Self.symbol(account.account), selected: account.account == selected)
         }
+        let all = LedgerUIAccountChoices.Choice(id: Self.everything + "accounts", title: String(localized: "全部账户"),
+                                                caption: String(localized: "\(moneyAccounts.count) 个"), symbol: "ellipsis")
+        return LedgerUIAccountChoices(choices: choices + [all], pick: LedgerUIFormAction { id in
+            if id == all.id { picker = .side(divided: choosesDivided) } else { draft.pick(String(id.dropFirst(start.count)), dividedSide: choosesDivided) }
+        })
     }
 
     // MARK: Split
 
-    private var splitWell: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if dividedIsFrom {
-                itemRows(String(localized: "从"))
-                wholeRow(String(localized: "到"))
-            } else {
-                wholeRow(String(localized: "从"))
-                itemRows(String(localized: "到"))
-            }
-        }
-        .padding(.horizontal, 5)
-        .padding(.vertical, 6)
-        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-        .padding(.horizontal, LedgerSpace.page)
-        .ledgerAnimation(LedgerMotion.entry, value: draft)
-        .ledgerAnimation(LedgerMotion.toggle, value: activeItem)
+    private var splitWell: LedgerUISplitWell {
+        let last = draft.items.count - 1
+        return LedgerUISplitWell(
+            whole: splitLine("whole", draft.wholeAccount, caption: balanceText(draft.wholeAccount), amount: draft.total.value),
+            items: draft.items.enumerated().map { index, item in
+                let amount = draft.amount(ofItem: index)
+                var line = splitLine(item.id.uuidString, item.account, caption: index == last ? String(localized: "自动补足余下的金额") : nil,
+                                     amount: amount)
+                if index == last { line.automatic = true } else { line.amount = Self.minus(item.keypad.displayText) }
+                line.active = activeItem == index
+                return line
+            },
+            itemsFirst: dividedIsFrom,
+            pick: LedgerUIFormAction { index in picker = index.map { Target.item($0) } ?? .side(divided: false) },
+            edit: LedgerUIFormAction { activeItem = $0 },
+            remove: LedgerUIFormAction { index in
+                LedgerFeedback.light()
+                activeItem = nil
+                draft.removeItem(index)
+            },
+            add: LedgerUIFormAction {
+                LedgerFeedback.light()
+                let index = draft.addItem()
+                activeItem = index
+                picker = .item(index)
+            })
     }
 
-    private func splitCaption(_ text: String) -> some View {
-        Text(text).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 2)
-    }
-
-    private func wholeRow(_ title: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            splitCaption(title)
-            Button { picker = .side(divided: false) } label: {
-                splitLabel(draft.wholeAccount, caption: balanceText(draft.wholeAccount), amount: draft.total.value, automatic: false)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    @ViewBuilder
-    private func itemRows(_ title: String) -> some View {
-        splitCaption(title)
-        ForEach(Array(draft.items.enumerated()), id: \.element.id) { index, item in
-            let last = index == draft.items.count - 1
-            HStack(spacing: 0) {
-                Button { picker = .item(index) } label: {
-                    splitName(item.account, caption: last ? String(localized: "自动补足余下的金额") : nil)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("manual-entry-item-\(index)")
-                Button { if !last { activeItem = index } } label: {
-                    splitAmount(draft.amount(ofItem: index), typed: last ? nil : item.keypad.displayText, automatic: last)
-                }
-                .buttonStyle(.plain)
-                .disabled(last)
-                .accessibilityIdentifier("manual-entry-item-amount-\(index)")
-                Button {
-                    LedgerFeedback.light()
-                    activeItem = nil
-                    draft.removeItem(index)
-                } label: {
-                    Image(systemName: "minus.circle").font(.system(size: 15)).foregroundStyle(BalancedPalette.meta)
-                        .frame(width: 36, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("删除第 \(index + 1) 项")
-            }
-            .background {
-                if activeItem == index {
-                    RoundedRectangle(cornerRadius: LedgerRound.card - 5, style: .continuous).fill(BalancedPalette.raised)
-                        .shadow(color: .black.opacity(0.07), radius: 2, y: 1)
-                }
-            }
-        }
-        Button {
-            LedgerFeedback.light()
-            let index = draft.addItem()
-            activeItem = index
-            picker = .item(index)
-        } label: {
-            Label("再加一项", systemImage: "plus")
-                .balancedFont(size: LedgerType.body)
-                .foregroundStyle(BalancedPalette.secondary)
-                .padding(.horizontal, 20)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func splitLabel(_ account: String, caption: String?, amount: Decimal, automatic: Bool) -> some View {
-        HStack(spacing: 0) {
-            splitName(account, caption: caption)
-            splitAmount(amount, typed: nil, automatic: automatic).padding(.trailing, 36)
-        }
-    }
-
-    private func splitName(_ account: String, caption: String?) -> some View {
-        HStack(spacing: LedgerSpace.medium) {
-            Image(systemName: account.isEmpty ? "plus" : symbol(account))
-                .font(.system(size: 15))
-                .foregroundStyle(BalancedPalette.ink)
-                .frame(width: 34, height: 34)
-                .background(BalancedPalette.well, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(account.isEmpty ? String(localized: "选择去处") : Self.label(account, in: accounts))
-                    .balancedFont(size: LedgerType.body, weight: .medium)
-                    .foregroundStyle(BalancedPalette.ink)
-                if let caption {
-                    Text(caption).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            Spacer(minLength: 0)
-        }
-        .padding(.leading, 12)
-        .frame(minHeight: 56)
-        .contentShape(Rectangle())
-    }
-
-    private func splitAmount(_ amount: Decimal, typed: String?, automatic: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if automatic {
-                Text("余下").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-            Text((typed ?? Self.amountText(amount)).replacingOccurrences(of: "-", with: "−"))
-                .balancedFont(size: LedgerType.body, weight: .medium)
-                .monospacedDigit()
-                .foregroundStyle(amount < 0 ? BalancedPalette.expense : BalancedPalette.ink)
-                .contentTransition(.numericText())
-        }
-        .lineLimit(1)
-        .frame(minWidth: 60, minHeight: 44, alignment: .trailing)
-        .contentShape(Rectangle())
+    private func splitLine(_ id: String, _ account: String, caption: String?, amount: Decimal) -> LedgerUISplitWell.Line {
+        LedgerUISplitWell.Line(id: id, symbol: account.isEmpty ? "plus" : symbol(account),
+                               name: account.isEmpty ? String(localized: "选择去处") : Self.label(account, in: accounts),
+                               caption: caption, amount: Self.minus(Self.amountText(amount)), negative: amount < 0)
     }
 
     // MARK: Payee, note, date, tags
 
-    private var chips: some View {
-        HStack(spacing: LedgerSpace.small) {
-            Button(action: beginText) {
-                chip("pencil", noteText ?? (draft.kind == .transfer ? String(localized: "备注") : String(localized: "商户、备注")), quiet: noteText == nil, fills: true)
-            }
-            .accessibilityLabel(noteText.map { String(localized: "商户和备注，\($0)") } ?? String(localized: "填写商户和备注"))
-            .accessibilityIdentifier("manual-entry-note")
-            Button { datePresented = true } label: { chip("calendar", dateText) }
-                .accessibilityLabel("选择日期，当前\(dateText)")
-                .accessibilityIdentifier("manual-entry-date")
-            Button { tagsPresented = true } label: { chip("tag", details.tags.isEmpty ? nil : "\(details.tags.count)") }
-                .accessibilityLabel(details.tags.isEmpty ? String(localized: "添加标签")
-                                    : String(localized: "标签：\(details.tags.joined(separator: "、"))"))
-                .accessibilityIdentifier("manual-entry-tags")
-            if !draft.isSplit {
-                Button(action: split) { chip("arrow.triangle.branch", nil) }
-                    .accessibilityLabel("拆成几项")
-                    .accessibilityIdentifier("manual-entry-split")
-            }
+    private var chips: [LedgerUIEntryChips.Chip] {
+        let note = noteText
+        var chips = [
+            LedgerUIEntryChips.Chip(
+                id: "manual-entry-note", symbol: "pencil",
+                text: note ?? (draft.kind == .transfer ? String(localized: "备注") : String(localized: "商户、备注")), quiet: note == nil, fills: true,
+                spoken: note.map { String(localized: "商户和备注，\($0)") } ?? String(localized: "填写商户和备注"),
+                tap: LedgerUIFormAction { beginText() }),
+            LedgerUIEntryChips.Chip(id: "manual-entry-date", symbol: "calendar", text: dateText, spoken: String(localized: "选择日期，当前\(dateText)"),
+                                    tap: LedgerUIFormAction { datePresented = true }),
+            LedgerUIEntryChips.Chip(
+                id: "manual-entry-tags", symbol: "tag", text: details.tags.isEmpty ? nil : "\(details.tags.count)",
+                spoken: details.tags.isEmpty ? String(localized: "添加标签") : String(localized: "标签：\(details.tags.joined(separator: "、"))"),
+                tap: LedgerUIFormAction { tagsPresented = true }),
+        ]
+        if !draft.isSplit {
+            chips.append(LedgerUIEntryChips.Chip(id: "manual-entry-split", symbol: "arrow.triangle.branch", spoken: String(localized: "拆成几项"),
+                                                 tap: LedgerUIFormAction { split() }))
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, LedgerSpace.page)
-        .padding(.top, LedgerSpace.small)
-        .padding(.bottom, LedgerSpace.medium)
-    }
-
-    private func chip(_ symbol: String, _ text: String?, quiet: Bool = false, fills: Bool = false) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 13))
-            if let text { Text(text).balancedFont(size: LedgerType.body).monospacedDigit().lineLimit(1) }
-            if fills { Spacer(minLength: 0) }
-        }
-        .foregroundStyle(quiet ? BalancedPalette.meta : BalancedPalette.ink)
-        .padding(.horizontal, 14)
-        .frame(minWidth: 44, minHeight: 44)
-        .background(BalancedPalette.sunken, in: Capsule())
-        .contentShape(Capsule())
+        return chips
     }
 
     private var noteText: String? {
@@ -456,76 +253,29 @@ struct ManualEntryView: View {
         return LedgerDateLabel.monthDay(details.date)
     }
 
-    private var textFields: some View {
-        VStack(spacing: 6) {
-            textField(draft.kind == .income ? String(localized: "付款方") : String(localized: "商户"), $details.payee, .payee)
-                .onAppear { field = draft.kind == .transfer ? .narration : .payee }
-            textField(String(localized: "备注"), $details.narration, .narration)
-        }
-        .padding(.horizontal, LedgerSpace.page)
-        .padding(.top, LedgerSpace.medium)
+    private var textFields: LedgerUIEntryFields {
+        LedgerUIEntryFields(
+            payeeTitle: draft.kind == .income ? String(localized: "付款方") : String(localized: "商户"),
+            payee: details.payee, narration: details.narration, first: draft.kind == .transfer ? .narration : .payee,
+            write: LedgerUIFormAction { edit in
+                if edit.0 == .payee { details.payee = edit.1 } else { details.narration = edit.1 }
+            },
+            focus: LedgerUIFormAction { field = $0 }, done: LedgerUIFormAction { endText() })
     }
 
-    private func textField(_ title: String, _ text: Binding<String>, _ value: Field) -> some View {
-        HStack(spacing: LedgerSpace.card) {
-            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            TextField("选填", text: text)
-                .balancedFont(size: LedgerType.body, weight: .medium)
-                .foregroundStyle(BalancedPalette.ink)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .focused($field, equals: value)
-                .submitLabel(value == .payee ? .next : .done)
-                .onSubmit { if value == .payee { field = .narration } else { endText() } }
-                .accessibilityLabel(title)
-                .accessibilityIdentifier(value == .payee ? "manual-entry-payee" : "manual-entry-narration")
-        }
-        .padding(.horizontal, LedgerSpace.card)
-        .frame(minHeight: 52)
-        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-        .contentShape(Rectangle())
-        .onTapGesture { field = value }
-    }
-
-    @ViewBuilder
-    private var suggestions: some View {
-        if field == .payee, draft.kind != .transfer {
-            let found = history.merchants(matching: details.payee, kind: draft.kind, limit: 4)
-                .filter { $0.payee != details.payee }
-            VStack(spacing: 0) {
-                ForEach(found) { merchant in
-                    Button { use(merchant) } label: { suggestionRow(merchant) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("manual-entry-merchant-\(merchant.payee)")
-                }
-            }
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.top, LedgerSpace.small)
+    private var suggestions: [LedgerUIEntrySuggestions.Line] {
+        guard field == .payee, draft.kind != .transfer else { return [] }
+        return found.map { merchant in
+            LedgerUIEntrySuggestions.Line(
+                id: merchant.payee, symbol: symbol(merchant.category), title: merchant.payee,
+                detail: draft.isSplit ? nil
+                    : String(localized: "带入：\(Self.label(merchant.category, in: accounts)) · \(Self.label(merchant.funding, in: accounts))"),
+                aside: String(localized: "用过 \(merchant.count) 次"))
         }
     }
 
-    private func suggestionRow(_ merchant: ManualEntryHistory.Merchant) -> some View {
-        HStack(spacing: LedgerSpace.medium) {
-            Image(systemName: symbol(merchant.category))
-                .font(.system(size: 15))
-                .frame(width: 34, height: 34)
-                .background(BalancedPalette.well, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(merchant.payee).balancedFont(size: LedgerType.body, weight: .medium)
-                if !draft.isSplit {
-                    Text("带入：\(Self.label(merchant.category, in: accounts)) · \(Self.label(merchant.funding, in: accounts))")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-            }
-            Spacer(minLength: LedgerSpace.small)
-            Text("用过 \(merchant.count) 次").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .fixedSize()
-        }
-        .foregroundStyle(BalancedPalette.ink)
-        .lineLimit(1)
-        .padding(.horizontal, 12)
-        .frame(minHeight: 56)
-        .contentShape(Rectangle())
+    private var found: [ManualEntryHistory.Merchant] {
+        history.merchants(matching: details.payee, kind: draft.kind, limit: 4).filter { $0.payee != details.payee }
     }
 
     // MARK: Actions
@@ -538,6 +288,16 @@ struct ManualEntryView: View {
 
     private var currentKeypad: ManualEntryKeypad {
         activeItem.flatMap { draft.items.indices.contains($0) ? draft.items[$0].keypad : nil } ?? draft.total
+    }
+
+    private func press(_ key: LedgerUIEntryKeypad.Key) {
+        switch key {
+        case let .digit(digit): editAmount { $0.appendDigit(digit) }
+        case let .sign(sign): editAmount { $0.appendOperator(sign) }
+        case .delete: editAmount { $0.deleteLast() }
+        case .clear: editAmount { $0.clear() }
+        case .action: act()
+        }
     }
 
     private func editAmount(_ change: (inout ManualEntryKeypad) -> Void) {
@@ -564,46 +324,44 @@ struct ManualEntryView: View {
         LedgerFeedback.selection()
         errorMessage = nil
         activeItem = nil
-        withLedgerAnimation(LedgerMotion.toggle) {
-            draft.select(kind)
-            choosesDivided = true
-        }
+        draft.select(kind)
+        choosesDivided = true
     }
 
     private func swapSides() {
         LedgerFeedback.selection()
-        withLedgerAnimation(LedgerMotion.toggle) { (draft.source, draft.target) = (draft.target, draft.source) }
+        (draft.source, draft.target) = (draft.target, draft.source)
     }
 
     private func split() {
         LedgerFeedback.selection()
         endText()
         draft.total.evaluateToResult()
-        withLedgerAnimation(LedgerMotion.disclose) {
-            draft.split()
-            // Without a total yet, that comes first.
-            activeItem = draft.total.value > 0 ? 0 : nil
-        }
+        draft.split()
+        // Without a total yet, that comes first.
+        activeItem = draft.total.value > 0 ? 0 : nil
     }
 
     private func merge() {
         LedgerFeedback.selection()
         activeItem = nil
-        withLedgerAnimation(LedgerMotion.disclose) { draft.merge() }
+        draft.merge()
     }
 
     private func beginText() {
         errorMessage = nil
-        withLedgerAnimation(LedgerMotion.disclose) { editingText = true }
+        editingText = true
     }
 
     private func endText() {
         guard editingText else { return }
+        LedgerUI.endEditing()
         field = nil
-        withLedgerAnimation(LedgerMotion.disclose) { editingText = false }
+        editingText = false
     }
 
-    private func use(_ merchant: ManualEntryHistory.Merchant) {
+    private func use(_ payee: String) {
+        guard let merchant = found.first(where: { $0.payee == payee }) else { return }
         LedgerFeedback.selection()
         details.payee = merchant.payee
         if !draft.isSplit {
@@ -627,6 +385,9 @@ struct ManualEntryView: View {
     static func amountText(_ amount: Decimal) -> String {
         amount.formatted(.number.grouping(.never).precision(.fractionLength(2...)).locale(Locale(identifier: "en_US_POSIX")))
     }
+
+    /// With the true minus sign.
+    private static func minus(_ text: String) -> String { text.replacingOccurrences(of: "-", with: "−") }
 
     static func symbol(_ account: String) -> String {
         let path = account.lowercased()
