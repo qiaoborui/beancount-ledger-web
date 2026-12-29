@@ -73,6 +73,23 @@ struct GlobalSearchView: View {
     @State private var completedSearchRequest: SearchRequest?
     @State private var documentError: String?
     @State private var documentsLoaded = false
+    @StateObject private var menuActions = LedgerTransactionActionModel()
+    @State private var opened: Opened?
+
+    /// The result whose page is pushed, with what that page needs.
+    private enum Opened: Hashable {
+        case destination(LedgerDestination)
+        case account(String, currency: String)
+        case tag(String)
+        case transaction(LedgerOpenedTransaction)
+        case document(OpenedDocument)
+    }
+    private struct OpenedDocument: Hashable {
+        let document: LedgerImportDocument
+
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.document.id == rhs.document.id }
+        func hash(into hasher: inout Hasher) { hasher.combine(document.id) }
+    }
 
     private var localReadable: Bool {
         session.isLocal && session.phase == .ready && !session.privacyShielded
@@ -107,234 +124,30 @@ struct GlobalSearchView: View {
     var body: some View {
         VStack(spacing: 0) {
             searchHeader
-            List {
-                // Only with nothing to show: above results it would push them down.
-                if (loading || localSearching) && hasSearch && results.isEmpty {
-                    LedgerLoadingView(title: String(localized: "正在搜索…")).accessibilityIdentifier("global-search-loading")
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        Button("重新加载") { Task { await load(forceRefresh: true) } }.buttonStyle(.balanced(.quiet))
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
-                if let documentError {
-                    Section {
-                        Text(documentError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        Button("重新加载文件") { Task { await load() } }.buttonStyle(.balanced(.quiet))
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
-                if !hasSearch {
-                    if !session.recentGlobalSearches.isEmpty {
-                        LedgerScrollingSection {
-                            ForEach(session.recentGlobalSearches, id: \.self) { recent in
-                                Button {
-                                    query = recent
-                                    session.recordGlobalSearch(recent)
-                                } label: {
-                                    HStack {
-                                        Text(recent).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                        Spacer()
-                                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
-                                    }
-                                    .frame(minHeight: 44)
-                                }
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                            }
-                        } header: {
-                            HStack {
-                                Text("最近搜索").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
-                                Spacer()
-                                Button("清除") { session.clearRecentGlobalSearches() }
-                                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                            }
-                            .textCase(nil)
-                        }
-                        .listRowBackground(Color.clear)
-                    } else {
-                        BalancedEmptyState(glyph: "magnifyingglass", title: String(localized: "搜索整个账本"), detail: String(localized: "查找流水、账户、标签和文件"))
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                    }
-                    LedgerScrollingSection {
-                        searchHintRow(label: String(localized: "商户与摘要"), value: String(localized: "任意文字"))
-                        searchHintRow(label: String(localized: "账户"), value: "Assets:Bank:CMB", valueMono: true)
-                        searchHintRow(label: String(localized: "标签"), value: String(localized: "#装修"))
-                        searchHintRow(label: String(localized: "金额"), value: "38.5", valueMono: true)
-                        searchHintRow(label: String(localized: "日期"), value: "2026-03")
-                    } header: { searchSectionHeader(String(localized: "可以搜什么")) }
-                    .listRowBackground(Color.clear)
-                } else if results.isEmpty && !loading && !localSearching && errorMessage == nil && documentError == nil
-                            && (!session.isLocal || (localSearchCompleted &&
-                                ((session.globalSearchScope != .all && session.globalSearchScope != .documents) || documentsLoaded))) {
-                    BalancedEmptyState(
-                        glyph: "magnifyingglass",
-                        title: String(localized: "没有符合条件的结果"),
-                        detail: query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                             ? String(localized: "试试其他搜索范围或筛选条件。")
-                             : String(localized: "未找到“\(query)”的匹配结果，试试其他关键词。")
-                    )
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                } else {
-                    if !results.destinations.isEmpty {
-                        LedgerScrollingSection {
-                            ForEach(results.destinations) { destination in
-                                NavigationLink { LedgerDestinationView(destination: destination).toolbar(.visible, for: .navigationBar).onAppear(perform: recordResultOpen) } label: {
-                                    Label(destination.title, systemImage: destination.systemImage)
-                                        .balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                }
-                            }
-                        } header: { searchSectionHeader(String(localized: "功能")) }
-                    .listRowBackground(Color.clear)
-                    }
-                    if !results.accounts.isEmpty {
-                        LedgerScrollingSection {
-                            ForEach(results.accounts, id: \.account) { account in
-                                NavigationLink { AccountDetailView(account: account.account, currency: detailCurrency(for: account)).toolbar(.visible, for: .navigationBar).onAppear(perform: recordResultOpen) } label: {
-                                    if columns {
-                                        HStack(alignment: .firstTextBaseline, spacing: GlobalSearchColumns.spacing) {
-                                            Text(account.label).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                                .lineLimit(1)
-                                                .frame(width: GlobalSearchColumns.name, alignment: .leading)
-                                            Text(account.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                                .lineLimit(1).truncationMode(.middle)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                            Text(account.currency).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                                .frame(width: GlobalSearchColumns.amount, alignment: .trailing)
-                                        }
-                                        .frame(minHeight: 36)
-                                    } else {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(account.label).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                            Text(account.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                        }
-                                    }
-                                }
-                            }
-                        } header: { searchSectionHeader(String(localized: "账户"), aside: String(localized: "\(results.accounts.count) 条")) }
-                    .listRowBackground(Color.clear)
-                    }
-                    if !results.tags.isEmpty {
-                        LedgerScrollingSection {
-                            ForEach(results.tags, id: \.self) { tag in
-                                NavigationLink {
-                                    if session.isLocal {
-                                        LocalSearchTagTransactionsView(tag: tag, filters: session.globalSearchFilters)
-                                            .onAppear(perform: recordResultOpen)
-                                    } else {
-                                        List(session.visibleGlobalTransactions.filter { ($0.tags ?? []).contains(tag) && session.globalSearchFilters.includes($0) }) { transaction in
-                                            transactionLink(transaction)
-                                        }
-                                        .navigationTitle("#" + tag)
-                                        .terminalNativeChrome()
-                                        .onAppear(perform: recordResultOpen)
-                                        .toolbar(.visible, for: .navigationBar)
-                                    }
-                                } label: {
-                                    Label(tag, systemImage: "number").balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                }
-                                .accessibilityIdentifier("global-search-tag-" + tag)
-                                .disabled(session.isLocal && localSearching)
-                            }
-                        } header: { searchSectionHeader(String(localized: "标签")) }
-                    .listRowBackground(Color.clear)
-                    }
-                    if !results.transactions.isEmpty {
-                        LedgerScrollingSection {
-                            if columns {
-                                GlobalSearchColumnsHeader()
-                                    .listRowBackground(Color.clear)
-                                    .listRowSeparator(.hidden)
-                            }
-                            ForEach(results.transactions.prefix(session.isLocal ? 100 : limit)) { transaction in
-                                transactionLink(transaction).disabled(session.isLocal && localSearching)
-                            }
-                            if session.isLocal {
-                                HStack {
-                                    Button("上一页") { localPageIndex -= 1 }
-                                        .buttonStyle(.balanced(.quiet))
-                                        .disabled(localPageIndex == 0 || localSearching)
-                                    Spacer()
-                                    Text("第 \(localPageIndex + 1) 页").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                    Spacer()
-                                    Button("下一页") { localPageIndex += 1 }
-                                        .buttonStyle(.balanced(.quiet))
-                                        .disabled(localWindow?.continuation == nil || localSearching)
-                                }
-                            } else if results.transactions.count > limit {
-                                Button("显示更多流水") { limit += 50 }.buttonStyle(.balanced(.quiet))
-                            }
-                        } header: { searchSectionHeader(String(localized: "流水"), aside: String(localized: "\(localWindow?.result.matchedCount ?? results.transactions.count) 条")) }
-                    .listRowBackground(Color.clear)
-                    }
-                    if !results.documents.isEmpty {
-                        LedgerScrollingSection {
-                            ForEach(results.documents) { document in
-                                NavigationLink {
-                                    List {
-                                        LabeledContent(String(localized: "文件"), value: document.name ?? String(localized: "账单归档"))
-                                        LabeledContent(String(localized: "渠道"), value: document.provider ?? String(localized: "其他"))
-                                        LabeledContent("覆盖日期", value: LedgerImportHistory.coverageText(document))
-                                        if let path = document.path { Text(path).font(.footnote).textSelection(.enabled) }
-                                        NavigationLink("查看导入记录") { ImportHistoryView() }
-                                    }.navigationTitle("导入文件")
-                                        .onAppear(perform: recordResultOpen)
-                                        .toolbar(.visible, for: .navigationBar)
-                                } label: {
-                                    if columns {
-                                        HStack(alignment: .firstTextBaseline, spacing: GlobalSearchColumns.spacing) {
-                                            Text(document.name ?? String(localized: "账单归档")).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                                .lineLimit(1)
-                                                .frame(width: GlobalSearchColumns.name, alignment: .leading)
-                                            Text(document.provider ?? String(localized: "其他")).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                                                .lineLimit(1)
-                                                .frame(width: GlobalSearchColumns.category, alignment: .leading)
-                                            Text(document.path ?? "").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                                .lineLimit(1).truncationMode(.middle)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                            Text(LedgerImportHistory.coverageText(document)).balancedFont(size: LedgerType.note).monospacedDigit()
-                                                .foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                                                .fixedSize()
-                                        }
-                                        .frame(minHeight: 36)
-                                    } else {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(document.name ?? String(localized: "账单归档")).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                            Text(document.path ?? "").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                                        }
-                                    }
-                                }
-                            }
-                        } header: { searchSectionHeader(String(localized: "导入文件"), aside: String(localized: "\(results.documents.count) 条")) }
-                    .listRowBackground(Color.clear)
-                    }
-                }
-            }
-            .listStyle(.plain)
-            .contentMargins(.top, 0, for: .scrollContent)
-            .scrollContentBackground(.hidden)
+            LedgerUIListPage(make: { GlobalSearchController() }, update: { controller in
+                controller.actions = GlobalSearchActions(
+                    open: { open($0) },
+                    retry: { Task { await load(forceRefresh: true) } },
+                    retryDocuments: { Task { await load() } },
+                    clearRecent: { session.clearRecentGlobalSearches() },
+                    turn: { localPageIndex += $0 },
+                    more: { limit += 50 },
+                    menu: { [menuActions, session] in menuActions.menu(for: $0, session: session) })
+                controller.onRefresh = { await load(forceRefresh: true) }
+                controller.show(entries, textSize: LedgerTextSizeOverride.scaledValue(100, style: .body), typeSize: dynamicTypeSize)
+            })
         }
+        .modifier(LedgerTransactionActionPresenter(model: menuActions))
+        .navigationDestination(item: $opened) { page(for: $0).toolbar(.visible, for: .navigationBar) }
         .navigationTitle("搜索")
         .tint(BalancedPalette.fill)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(usesNativeSearchTab || drawsOwnField ? .hidden : .automatic, for: .navigationBar)
-        .scrollContentBackground(.hidden)
         .background(BalancedPalette.page)
-        .scrollDismissesKeyboard(.interactively)
         .task(id: DocumentRequest(readable: session.isLocal ? localReadable : true,
             revision: session.localTransactionPresentationRevision, invalidation: session.localGlobalSearchInvalidation)) {
             if !session.isLocal || localReadable { await load() }
         }
-        .refreshable { await load(forceRefresh: true) }
         .task(id: searchRequest) { await search() }
         .onAppear { viewActive = true }
         .onDisappear { viewActive = false }
@@ -374,26 +187,224 @@ struct GlobalSearchView: View {
         .onChange(of: session.transactionMutationStates) { _, _ in revision += 1 }
     }
 
-    /// `.txn` row for search results: no icon tile, Plex tabular amount in
-    /// direction colour with a scaled `¥`, full-column rule — mirrors
-    /// `TransactionListRowCell` (TransactionListController.swift), which is
-    /// private to that file.
-    private func transactionLink(_ transaction: LedgerTransaction) -> some View {
-        NavigationLink { TransactionDetailView(transaction: transaction).toolbar(.visible, for: .navigationBar).onAppear(perform: recordResultOpen) } label: {
-            let accountLabels = TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
-            if columns {
-                GlobalSearchTransactionColumnsRow(
-                    row: TransactionTableRow(transaction: transaction, sequence: 0, accountLabels: accountLabels),
-                    ledgerCurrency: session.ledger?.valuationCurrency ?? "CNY")
-            } else {
-                GlobalSearchTransactionRow(transaction: transaction, accountLabels: accountLabels)
+    // MARK: Rows
+
+    private typealias Entry = LedgerUIEntry<GlobalSearchItem, GlobalSearchContent>
+
+    /// The search ran to its end and found nothing.
+    private var foundNothing: Bool {
+        results.isEmpty && !loading && !localSearching && errorMessage == nil && documentError == nil
+            && (!session.isLocal || (localSearchCompleted &&
+                ((session.globalSearchScope != .all && session.globalSearchScope != .documents) || documentsLoaded)))
+    }
+
+    /// The page's rows, top to bottom.
+    private var entries: [Entry] {
+        var entries: [Entry] = []
+        // Only with nothing to show: above results it would push them down.
+        if (loading || localSearching) && hasSearch && results.isEmpty { entries.append(.init(item: .loading, content: .loading)) }
+        if let errorMessage {
+            entries.append(.init(item: .message, content: .message(errorMessage, retry: String(localized: "重新加载"))))
+        }
+        if let documentError {
+            entries.append(.init(item: .documentMessage, content: .message(documentError, retry: String(localized: "重新加载文件"))))
+        }
+        if !hasSearch {
+            entries += startEntries
+        } else if foundNothing {
+            entries.append(.init(item: .empty, content: .blank(
+                title: String(localized: "没有符合条件的结果"),
+                detail: query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? String(localized: "试试其他搜索范围或筛选条件。")
+                    : String(localized: "未找到“\(query)”的匹配结果，试试其他关键词。"))))
+        } else {
+            entries += resultEntries + transactionEntries + documentEntries
+        }
+        for index in entries.indices.dropFirst() {
+            guard case .heading(let section, let aside, _) = entries[index].content else { continue }
+            entries[index].content = .heading(section, aside: aside, gap: GlobalSearchMetrics.sectionGap)
+        }
+        return entries
+    }
+
+    /// What was searched before, and what the field takes: examples of its
+    /// syntax, not controls.
+    private var startEntries: [Entry] {
+        var entries: [Entry] = []
+        if session.recentGlobalSearches.isEmpty {
+            entries.append(.init(item: .start, content: .blank(
+                title: String(localized: "搜索整个账本"), detail: String(localized: "查找流水、账户、标签和文件"))))
+        } else {
+            entries.append(heading(.recent))
+            entries += session.recentGlobalSearches.map { Entry(item: .recent($0), content: .recent($0)) }
+        }
+        entries.append(heading(.hints))
+        let hints: [(label: String, value: String, mono: Bool)] = [
+            (String(localized: "商户与摘要"), String(localized: "任意文字"), false),
+            (String(localized: "账户"), "Assets:Bank:CMB", true),
+            (String(localized: "标签"), String(localized: "#装修"), false),
+            (String(localized: "金额"), "38.5", true),
+            (String(localized: "日期"), "2026-03", false),
+        ]
+        entries += hints.map { Entry(item: .hint($0.label), content: .hint(label: $0.label, value: $0.value, mono: $0.mono)) }
+        return entries
+    }
+
+    private var resultEntries: [Entry] {
+        var entries: [Entry] = []
+        if !results.destinations.isEmpty {
+            entries.append(heading(.destinations))
+            entries += results.destinations.map {
+                Entry(item: .destination($0), content: .line(.init(symbol: $0.systemImage, title: $0.title)))
             }
         }
-        // `.txn` carries no disclosure chevron in the design — the row is the
-        // tap target, the amount is the right edge.
-        .navigationLinkIndicatorVisibility(.hidden)
-        .accessibilityIdentifier("transaction-row-\(transaction.source.line)")
-        .ledgerTransactionActions(transaction)
+        if !results.accounts.isEmpty {
+            entries.append(heading(.accounts, count: results.accounts.count))
+            entries += results.accounts.map { Entry(item: .account($0.account, wide: columns), content: content($0)) }
+        }
+        if !results.tags.isEmpty {
+            entries.append(heading(.tags))
+            entries += results.tags.map {
+                Entry(item: .tag($0), content: .line(.init(symbol: "number", title: $0, identifier: "global-search-tag-" + $0,
+                                                           enabled: !(session.isLocal && localSearching))))
+            }
+        }
+        return entries
+    }
+
+    private var transactionEntries: [Entry] {
+        guard !results.transactions.isEmpty else { return [] }
+        var entries = [heading(.transactions, count: localWindow?.result.matchedCount ?? results.transactions.count)]
+        if columns {
+            entries.append(.init(item: .columnTitles, content: .columnTitles([
+                .init(text: String(localized: "日期"), face: .noteMedium, token: .meta, width: GlobalSearchColumns.date),
+                .init(text: String(localized: "收款方"), face: .noteMedium, token: .meta),
+                .init(text: String(localized: "分类"), face: .noteMedium, token: .meta, width: GlobalSearchColumns.category),
+                .init(text: String(localized: "账户"), face: .noteMedium, token: .meta, width: GlobalSearchColumns.accounts),
+                .init(text: String(localized: "金额"), face: .noteMedium, token: .meta, width: GlobalSearchColumns.amount, trailing: true),
+            ])))
+        }
+        let labels = TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
+        entries += results.transactions.prefix(session.isLocal ? 100 : limit).map { transaction in
+            Entry(item: .transaction(transaction.id, wide: columns), content: .transaction(content(transaction, labels: labels)))
+        }
+        if session.isLocal {
+            entries.append(.init(item: .pages, content: .pages(
+                index: localPageIndex, back: localPageIndex > 0 && !localSearching,
+                forward: localWindow?.continuation != nil && !localSearching)))
+        } else if results.transactions.count > limit {
+            entries.append(.init(item: .more, content: .more))
+        }
+        return entries
+    }
+
+    private var documentEntries: [Entry] {
+        guard !results.documents.isEmpty else { return [] }
+        return [heading(.documents, count: results.documents.count)]
+            + results.documents.map { Entry(item: .document($0.id, wide: columns), content: content($0)) }
+    }
+
+    private func content(_ account: LedgerAccount) -> GlobalSearchContent {
+        guard columns else { return .line(.init(title: account.label, detail: account.account)) }
+        return .columns([
+            .init(text: account.label, face: .body, token: .ink, width: GlobalSearchColumns.name),
+            .init(text: account.account, face: .mono, token: .meta, middle: true),
+            .init(text: account.currency, face: .mono, token: .meta, width: GlobalSearchColumns.amount, trailing: true),
+        ], chevron: true)
+    }
+
+    private func content(_ document: LedgerImportDocument) -> GlobalSearchContent {
+        let name = document.name ?? String(localized: "账单归档")
+        guard columns else { return .line(.init(title: name, detail: document.path ?? "", short: true)) }
+        return .columns([
+            .init(text: name, face: .body, token: .ink, width: GlobalSearchColumns.name),
+            .init(text: document.provider ?? String(localized: "其他"), face: .note, token: .secondary, width: GlobalSearchColumns.category),
+            .init(text: document.path ?? "", face: .mono, token: .meta, middle: true),
+            .init(text: LedgerImportHistory.coverageText(document), face: .note, token: .meta, width: GlobalSearchColumns.coverage, trailing: true),
+        ], chevron: true)
+    }
+
+    private func heading(_ section: GlobalSearchSection, count: Int? = nil) -> Entry {
+        .init(item: .heading(section), content: .heading(section, aside: count.map { String(localized: "\($0) 条") }))
+    }
+
+    /// No sign here, as in the design: money in takes colour. The columns
+    /// carry the sign the 流水 table does.
+    private func content(_ transaction: LedgerTransaction, labels: [String: String]) -> GlobalSearchContent.Transaction {
+        let presentation = TransactionPresentation(transaction: transaction)
+        let visual = TransactionVisualCategory.resolve(transaction: transaction, presentation: presentation, accountLabels: labels)
+        // The day's column drops the year from `yyyy-MM-dd`.
+        let day = transaction.date.split(separator: "-")
+        return .init(
+            transaction: transaction, day: day.count == 3 ? "\(day[1])-\(day[2])" : transaction.date,
+            title: presentation.title, category: visual.categoryLabel, tags: transaction.tags ?? [],
+            amount: LedgerUIFigure(presentation.minorUnits, presentation.currency, token: presentation.kind == .income ? .income : .ink,
+                                   amountsVisible: session.amountsVisible),
+            minorUnits: presentation.minorUnits, currency: presentation.currency, amountsVisible: session.amountsVisible,
+            columns: columns ? table(transaction, labels: labels) : nil,
+            preparing: menuActions.preparingID == transaction.id, enabled: !(session.isLocal && localSearching))
+    }
+
+    /// A transaction as one line of columns, the way 流水's table reads it:
+    /// the date with its weekday, payee over note and tags, category, money
+    /// flow, and the amount with the table's sign, colour and masking.
+    private func table(_ transaction: LedgerTransaction, labels: [String: String]) -> [GlobalSearchContent.Column] {
+        let row = TransactionTableRow(transaction: transaction, sequence: 0, accountLabels: labels)
+        let sign = row.kind == .expense ? "−" : row.kind == .income ? "+" : ""
+        let amount = session.amountsVisible
+            ? sign + MoneyText.format(minorUnits: abs(row.signedMinorUnits), currency: row.currency,
+                                      showsCurrency: row.currency != (session.ledger?.valuationCurrency ?? "CNY"))
+            : "••••••"
+        return [
+            .init(text: TransactionLedgerTable.dateLabel(row.date), face: .note, token: .secondary, width: GlobalSearchColumns.date,
+                  spoken: TransactionDateHeaderFormatter.format(row.date)),
+            .init(text: row.payee, face: .body, token: .ink, detail: [row.note, row.tagText].filter { !$0.isEmpty }.joined(separator: "  ")),
+            .init(text: row.isRefund ? String(localized: "退款") + " · " + row.category : row.category, face: .note, token: .secondary,
+                  width: GlobalSearchColumns.category),
+            .init(text: row.accounts, face: .note, token: .secondary, width: GlobalSearchColumns.accounts, middle: true),
+            .init(text: amount, face: .strong, token: row.kind == .income ? .income : .ink, width: GlobalSearchColumns.amount, trailing: true,
+                  spoken: session.amountsVisible ? amount : String(localized: "金额已隐藏")),
+        ]
+    }
+
+    // MARK: Opening a result
+
+    private func open(_ item: GlobalSearchItem) {
+        switch item {
+        case .recent(let text):
+            query = text
+            session.recordGlobalSearch(text)
+            return
+        case .destination(let destination): opened = .destination(destination)
+        case .account(let path, _):
+            guard let account = results.accounts.first(where: { $0.account == path }) else { return }
+            opened = .account(path, currency: detailCurrency(for: account))
+        case .tag(let tag): opened = .tag(tag)
+        case .transaction(let id, _):
+            guard let transaction = results.transactions.first(where: { $0.id == id }) else { return }
+            opened = .transaction(LedgerOpenedTransaction(transaction: transaction))
+        case .document(let id, _):
+            guard let document = results.documents.first(where: { $0.id == id }) else { return }
+            opened = .document(OpenedDocument(document: document))
+        default: return
+        }
+        session.recordGlobalSearch(query)
+    }
+
+    @ViewBuilder
+    private func page(for opened: Opened) -> some View {
+        switch opened {
+        case .destination(let destination): LedgerDestinationView(destination: destination)
+        case .account(let path, let currency): AccountDetailView(account: path, currency: currency)
+        case .tag(let tag):
+            if session.isLocal {
+                LocalSearchTagTransactionsView(tag: tag, filters: session.globalSearchFilters)
+            } else {
+                RemoteSearchTagTransactionsView(tag: tag, filters: session.globalSearchFilters)
+            }
+        case .transaction(let opened): TransactionDetailView(transaction: opened.transaction)
+        case .document(let opened): GlobalSearchDocumentPage(document: opened.document)
+        }
     }
 
     private func load(forceRefresh: Bool = false) async {
@@ -547,8 +558,6 @@ struct GlobalSearchView: View {
         }
     }
 
-    private func recordResultOpen() { session.recordGlobalSearch(query) }
-
     /// An account opened without a constraint currency has an empty
     /// `currency`; show the one it holds, as an account link does.
     private func detailCurrency(for account: LedgerAccount) -> String {
@@ -556,29 +565,6 @@ struct GlobalSearchView: View {
             return target.currency
         }
         return account.currency
-    }
-
-    private func searchSectionHeader(_ text: String, aside: String? = nil) -> some View {
-        BalancedSectionLabel(text: text, aside: aside).textCase(nil)
-    }
-
-    /// A `.key`-style example row in the "可以搜什么" list (d05): a label and a
-    /// sample value, read-only — it documents what the query syntax accepts,
-    /// not a control.
-    private func searchHintRow(label: String, value: String, valueMono: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-            Spacer()
-            Group {
-                if valueMono {
-                    Text(value).balancedMono(size: LedgerType.note)
-                } else {
-                    Text(value).balancedFont(size: LedgerType.body)
-                }
-            }
-            .foregroundStyle(BalancedPalette.ink)
-        }
-        .padding(.vertical, 5)
     }
 
     private var searchHeader: some View {
@@ -690,6 +676,43 @@ struct GlobalSearchView: View {
     }
 }
 
+/// Every transaction of a server's ledger under a tag, within the filters.
+private struct RemoteSearchTagTransactionsView: View {
+    @EnvironmentObject private var session: LedgerSession
+    let tag: String
+    let filters: LedgerGlobalSearchFilters
+
+    var body: some View {
+        List(session.visibleGlobalTransactions.filter { ($0.tags ?? []).contains(tag) && filters.includes($0) }) { transaction in
+            NavigationLink { TransactionDetailView(transaction: transaction) } label: {
+                GlobalSearchTransactionRow(transaction: transaction,
+                                           accountLabels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? []))
+            }
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("transaction-row-\(transaction.source.line)")
+            .ledgerTransactionActions(transaction)
+        }
+        .navigationTitle("#" + tag)
+        .terminalNativeChrome()
+    }
+}
+
+/// An imported statement: what it is, and the way to its import.
+private struct GlobalSearchDocumentPage: View {
+    let document: LedgerImportDocument
+
+    var body: some View {
+        List {
+            LabeledContent(String(localized: "文件"), value: document.name ?? String(localized: "账单归档"))
+            LabeledContent(String(localized: "渠道"), value: document.provider ?? String(localized: "其他"))
+            LabeledContent("覆盖日期", value: LedgerImportHistory.coverageText(document))
+            if let path = document.path { Text(path).font(.footnote).textSelection(.enabled) }
+            NavigationLink("查看导入记录") { ImportHistoryView() }
+        }
+        .navigationTitle("导入文件")
+    }
+}
+
 private struct LocalSearchTagTransactionsView: View {
     @EnvironmentObject private var session: LedgerSession
     let tag: String
@@ -789,9 +812,7 @@ private struct LocalSearchTagTransactionsView: View {
 /// `.txn` row for search results (d06): a 34pt `MM-DD` lede gutter, payee over
 /// category/tag metadata, amount right-aligned in direction colour with a
 /// scaled `¥` — no icon tile, no mono amount, no disclosure chevron.
-/// Equivalent to `TransactionListRowCell` in TransactionListController.swift,
-/// which is private to that file and has no date gutter (it is grouped under a
-/// `.daysep` instead).
+/// Drawn on a tag's page; the results themselves are `GlobalSearchController`'s.
 private struct GlobalSearchTransactionRow: View {
     let transaction: LedgerTransaction
     let accountLabels: [String: String]
@@ -852,82 +873,8 @@ enum GlobalSearchColumns {
     static let amount: CGFloat = 120
     /// An account's or a file's name, before its path.
     static let name: CGFloat = 240
-}
-
-/// The column titles above transaction results on a wide page.
-private struct GlobalSearchColumnsHeader: View {
-    var body: some View {
-        HStack(spacing: GlobalSearchColumns.spacing) {
-            title("日期").frame(width: GlobalSearchColumns.date, alignment: .leading)
-            title("收款方").frame(maxWidth: .infinity, alignment: .leading)
-            title("分类").frame(width: GlobalSearchColumns.category, alignment: .leading)
-            title("账户").frame(width: GlobalSearchColumns.accounts, alignment: .leading)
-            title("金额").frame(width: GlobalSearchColumns.amount, alignment: .trailing)
-        }
-        .padding(.vertical, 2)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .accessibilityHidden(true)
-    }
-
-    private func title(_ key: LocalizedStringKey) -> some View {
-        Text(key).balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-    }
-}
-
-/// A transaction result as one line of columns, the way 流水's table reads
-/// it (`TransactionTableRow`): the date with its weekday, payee with the
-/// note and tags beneath, category, money flow, and a right-aligned
-/// tabular amount with the list's sign, income colour and masking.
-private struct GlobalSearchTransactionColumnsRow: View {
-    @EnvironmentObject private var session: LedgerSession
-    let row: TransactionTableRow
-    let ledgerCurrency: String
-
-    private var amountText: String {
-        guard session.amountsVisible else { return "••••••" }
-        let sign = row.kind == .expense ? "−" : row.kind == .income ? "+" : ""
-        return sign + MoneyText.format(minorUnits: abs(row.signedMinorUnits), currency: row.currency,
-                                       showsCurrency: row.currency != ledgerCurrency)
-    }
-
-    private var detail: String {
-        [row.note, row.tagText].filter { !$0.isEmpty }.joined(separator: "  ")
-    }
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: GlobalSearchColumns.spacing) {
-            Text(TransactionLedgerTable.dateLabel(row.date))
-                .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.secondary)
-                .lineLimit(1)
-                .frame(width: GlobalSearchColumns.date, alignment: .leading)
-                .accessibilityLabel(TransactionDateHeaderFormatter.format(row.date))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(row.payee).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                if !detail.isEmpty {
-                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(row.isRefund ? String(localized: "退款") + " · " + row.category : row.category)
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
-                .frame(width: GlobalSearchColumns.category, alignment: .leading)
-            Text(row.accounts)
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
-                .truncationMode(.middle)
-                .frame(width: GlobalSearchColumns.accounts, alignment: .leading)
-            Text(amountText)
-                .font(BalancedWeight.medium.font(size: LedgerType.body, relativeTo: .body))
-                .monospacedDigit()
-                .foregroundStyle(row.kind == .income ? BalancedPalette.income : BalancedPalette.ink)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .frame(width: GlobalSearchColumns.amount, alignment: .trailing)
-                .accessibilityLabel(session.amountsVisible ? amountText : String(localized: "金额已隐藏"))
-        }
-        .padding(.vertical, 9)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
+    /// The days a file covers, at the row's end.
+    static let coverage: CGFloat = 170
 }
 
 private struct GlobalSearchFilterSheet: View {

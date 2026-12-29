@@ -20,6 +20,7 @@ let package = Package(
                 "LedgerAssistantUnlockView.swift",
                 "AccountsView.swift",
                 "GlobalSearchView.swift",
+                "GlobalSearchController.swift",
                 "LedgerAppIntents.swift",
                 "LedgerRecordIntents.swift",
                 "AnalysisViews.swift",
