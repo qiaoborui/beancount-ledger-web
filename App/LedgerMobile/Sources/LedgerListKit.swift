@@ -165,6 +165,33 @@ struct LedgerUIListPage<Controller: LedgerUIPlainListController>: View {
     }
 }
 
+/// Pins a view inside a cell's content with insets that can change.
+@MainActor
+final class LedgerUIPins {
+    private let leading, trailing, top, bottom: NSLayoutConstraint
+
+    init(_ view: UIView, in box: UIView, top: CGFloat = 0, bottom: CGFloat = 0) {
+        view.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(view)
+        leading = view.leadingAnchor.constraint(equalTo: box.leadingAnchor)
+        trailing = box.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        self.top = view.topAnchor.constraint(equalTo: box.topAnchor, constant: top)
+        self.bottom = box.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: bottom)
+        // The cell's first, estimated height is not a conflict.
+        self.bottom.priority = .init(999)
+        trailing.priority = .init(999)
+        NSLayoutConstraint.activate([leading, trailing, self.top, self.bottom])
+    }
+
+    /// The sides, and the top and bottom where they are given.
+    func set(_ insets: NSDirectionalEdgeInsets, top: CGFloat? = nil, bottom: CGFloat? = nil) {
+        if leading.constant != insets.leading { leading.constant = insets.leading }
+        if trailing.constant != insets.trailing { trailing.constant = insets.trailing }
+        if let top, self.top.constant != top { self.top.constant = top }
+        if let bottom, self.bottom.constant != bottom { self.bottom.constant = bottom }
+    }
+}
+
 // MARK: - Filter tabs
 
 /// `LedgerFilterTab`: a name and its count over a 2pt ink line when selected.
@@ -220,7 +247,8 @@ final class LedgerUIFilterTab: UIControl {
 }
 
 /// The filters of a list in one line, left aligned, scrolling when they
-/// overflow, over a hairline.
+/// overflow: over a hairline, or closer together (`spacings`) before they
+/// scroll.
 @MainActor
 final class LedgerUIFilterBar: UIView {
     struct Item: Equatable {
@@ -234,13 +262,20 @@ final class LedgerUIFilterBar: UIView {
     private let row = UIStackView()
     private let rule = LedgerUIRule()
     private var items: [Item] = []
+    /// Between two filters: the first that fits the bar, else the last.
+    var spacings: [CGFloat] { didSet { setNeedsLayout() } }
+    private let margin: CGFloat
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    /// `margin` is kept clear at both ends, inside what scrolls.
+    init(spacings: [CGFloat] = [24], margin: CGFloat = 0, ruled: Bool = true) {
+        self.spacings = spacings
+        self.margin = margin
+        super.init(frame: .zero)
+        rule.isHidden = !ruled
         scroll.showsHorizontalScrollIndicator = false
         // The status bar scrolls the page, not this.
         scroll.scrollsToTop = false
-        row.spacing = 24
+        row.spacing = spacings.first ?? 0
         addSubview(scroll)
         scroll.addSubview(row)
         addSubview(rule)
@@ -250,8 +285,8 @@ final class LedgerUIFilterBar: UIView {
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             scroll.topAnchor.constraint(equalTo: topAnchor),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
-            row.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-            row.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            row.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: margin),
+            row.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -margin),
             row.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             row.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
             row.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
@@ -263,6 +298,16 @@ final class LedgerUIFilterBar: UIView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        if spacings.count > 1, bounds.width > 0 {
+            let tabs = row.arrangedSubviews
+            let words = tabs.reduce(0) { $0 + $1.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width }
+            let next = spacings.first { words + $0 * CGFloat(max(0, tabs.count - 1)) + margin * 2 <= bounds.width + 0.5 } ?? spacings[spacings.count - 1]
+            if row.spacing != next { row.spacing = next }
+        }
+        super.layoutSubviews()
+    }
 
     func set(_ items: [Item], force: Bool = false) {
         guard items != self.items || force else { return }
@@ -277,6 +322,7 @@ final class LedgerUIFilterBar: UIView {
         for (item, view) in zip(items, row.arrangedSubviews) {
             (view as? LedgerUIFilterTab)?.set(title: item.title, count: item.count, selected: item.selected)
         }
+        setNeedsLayout()
     }
 }
 

@@ -128,4 +128,68 @@ final class PageShotsUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    // MARK: 账户
+
+    private func openAccounts(_ app: XCUIApplication) {
+        app.compactTab("账户").tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'account-group-'"))
+            .firstMatch.waitForExistence(timeout: 10))
+    }
+
+    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    func testAccounts() {
+        for (appearance, name) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
+            XCUIDevice.shared.appearance = appearance
+            let app = launch()
+            openAccounts(app)
+            shoot("accounts-\(name)-top", settle: 1.5)
+            if name == "light" { writeFrames(app, prefix: "account", name: "accounts-frames") }
+            element(app, "account-group-cash").tap()
+            shoot("accounts-\(name)-open")
+            if name == "light" { writeFrames(app, prefix: "account", name: "accounts-open-frames") }
+            app.swipeUp(velocity: .slow)
+            shoot("accounts-\(name)-scrolled")
+            app.terminate()
+        }
+    }
+
+    func testAccountsStates() {
+        XCUIDevice.shared.appearance = .light
+        let app = launch()
+        openAccounts(app)
+        app.buttons["3月"].firstMatch.tap()
+        shoot("accounts-range")
+        app.buttons.matching(NSPredicate(format: "label == '隐藏金额'")).firstMatch.tap()
+        shoot("accounts-hidden")
+        app.buttons.matching(NSPredicate(format: "label == '显示金额'")).firstMatch.tap()
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '资金'")).firstMatch.tap()
+        shoot("accounts-cash")
+        app.swipeUp(velocity: .slow)
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'account-link-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.press(forDuration: 1)
+        shoot("accounts-context-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.75)).tap()
+        Thread.sleep(forTimeInterval: 0.6)
+        row.swipeLeft(velocity: .slow)
+        shoot("accounts-swipe-left")
+        app.terminate()
+    }
+
+    func testAccountsLargeText() {
+        XCUIDevice.shared.appearance = .light
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "xxxl"), ("UICTContentSizeCategoryAccessibilityL", "ax")] {
+            let app = launch(size)
+            openAccounts(app)
+            app.swipeUp(velocity: .slow)
+            element(app, "account-group-cash").tap()
+            shoot("accounts-\(name)")
+            app.terminate()
+        }
+    }
 }
