@@ -149,10 +149,11 @@ final class MoreController: LedgerUIColumnController, LedgerUIKitSideInsets {
             initial.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
         ])
         let title = String(localized: "设置")
-        let text = LedgerUI.stack([
+        let words = [
             LedgerUI.label(title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(.ink)),
             LedgerUI.label(content.ledger, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lines: 1),
-        ], spacing: 2)
+        ]
+        let text = LedgerUI.stack(words, spacing: 2)
         text.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
         text.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
         let press = LedgerUIPressable()
@@ -160,6 +161,7 @@ final class MoreController: LedgerUIColumnController, LedgerUIKitSideInsets {
         press.hold(LedgerUI.stack([mark, text, LedgerUI.chevron()], axis: .horizontal, spacing: LedgerSpace.medium, alignment: .center),
                    insets: UIEdgeInsets(top: LedgerSpace.card, left: LedgerSpace.card, bottom: LedgerSpace.card, right: LedgerSpace.card))
         press.accessibilityLabel = LedgerUI.spoken([title, content.ledger])
+        press.words = words
         press.accessibilityIdentifier = "more-settings"
         press.isEnabled = !content.editing
         press.onTap = { [weak self] in self?.actions.settings() }
@@ -239,11 +241,11 @@ final class MoreController: LedgerUIColumnController, LedgerUIKitSideInsets {
         count.accessibilityIdentifier = "more-hidden-count"
         count.isHidden = hiddenCount == 0
         let title = String(localized: "编辑页面")
-        let press = MoreFooterButton()
-        press.count = count
+        let words = [LedgerUI.label(title, font: note, color: .ledgerThemed(.meta)), count]
+        let press = LedgerUIPressable()
+        press.words = words
         let line = LedgerUI.stack([
-            LedgerUI.symbol("slider.horizontal.3", size: 13, weight: .medium, color: .ledgerThemed(.meta)),
-            LedgerUI.label(title, font: note, color: .ledgerThemed(.meta)), count,
+            LedgerUI.symbol("slider.horizontal.3", size: 13, weight: .medium, color: .ledgerThemed(.meta)), words[0], count,
         ], axis: .horizontal, spacing: 6, alignment: .center)
         line.isUserInteractionEnabled = false
         line.translatesAutoresizingMaskIntoConstraints = false
@@ -303,17 +305,6 @@ private final class MoreAssistantRow: UIView {
     required init?(coder: NSCoder) { nil }
 
     private func apply() { row.set(title: String(localized: "Pilot"), detail: store.access.shortStatus) }
-}
-
-/// The footer's button; tests still find the count in it.
-@MainActor
-private final class MoreFooterButton: LedgerUIPressable {
-    weak var count: UILabel?
-
-    override var automationElements: [Any]? {
-        get { [count].compactMap { $0 }.filter { !$0.isHidden } }
-        set {}
-    }
 }
 
 /// A filled capsule with its text; `reach` is the height that takes the tap.
@@ -522,6 +513,7 @@ private final class MoreTile: UIView, UIDragInteractionDelegate {
         press.onTap = { [weak self] in self?.onOpen() }
         press.accessibilityLabel = entry.title
         press.accessibilityHint = entry.detail
+        press.words = [title]
         for view in [press, remove!] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
