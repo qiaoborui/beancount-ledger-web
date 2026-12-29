@@ -21,7 +21,10 @@ struct LedgerAccountPicker: View {
     @State private var chosenFamily: Family?
     @State private var showingAddAccount = false
     @State private var showingAddCategory = false
-    @FocusState private var searching: Bool
+    /// Where the page opens, found as it does: a pick moves nothing.
+    @State private var opens: LedgerUIFormPlace?
+    @State private var opened = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var family: Family { chosenFamily ?? LedgerAccountChoices.family(selecting: selection, in: accounts) }
     private var hasQuery: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -31,31 +34,29 @@ struct LedgerAccountPicker: View {
         let families = LedgerAccountChoices.families(accounts)
         VStack(spacing: 0) {
             VStack(spacing: LedgerSpace.medium) {
-                searchField
+                LedgerUIFormContentHost(content: LedgerUISearchBox(
+                    id: "account-choice-search",
+                    placeholder: family == .account ? String(localized: "搜索账户名称或路径") : String(localized: "搜索分类名称或路径"),
+                    text: query, submit: .search, change: LedgerUIFormAction { query = $0 }))
                 if families.count > 1, !hasQuery {
-                    LedgerCardSegments(options: families, selection: Binding(get: { family }, set: { chosenFamily = $0 }),
-                                       title: Self.title, identifier: { "account-choice-family-\($0.rawValue)" })
+                    LedgerUIFormContentHost(content: LedgerUISegmentsBar(
+                        titles: families.map(Self.title), identifiers: families.map { "account-choice-family-\($0.rawValue)" },
+                        chosen: families.firstIndex(of: family) ?? 0, choose: LedgerUIFormAction { chosenFamily = families[$0] }))
+                        // Another set of pages has other segments.
+                        .id(families)
                 }
             }
             .padding(.horizontal, LedgerSpace.page)
             .padding(.vertical, LedgerSpace.small)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if hasQuery { results(known) } else { browse(known) }
-                    }
-                    .padding(.horizontal, LedgerSpace.page)
-                    .padding(.bottom, LedgerSpace.section)
-                }
-                .scrollDismissesKeyboard(.immediately)
-                .onAppear {
-                    history = ManualEntryHistoryCache.current(session)
-                    // A choice already in 常用 is on screen as the page opens.
-                    if !selection.isEmpty, !frequent.contains(where: { $0.account == selection }) {
-                        proxy.scrollTo(selection, anchor: .center)
-                    }
-                }
-            }
+            LedgerUIFormPage(style: .picker, sections: [
+                LedgerUIFormSection(id: "choices", items: hasQuery ? results(known) : browse(known)),
+            ], opens: opens)
+        }
+        .onAppear {
+            guard !opened else { return }
+            opened = true
+            history = ManualEntryHistoryCache.current(session)
+            opens = place(known)
         }
         .frame(maxWidth: 640)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -104,31 +105,6 @@ struct LedgerAccountPicker: View {
         .accessibilityLabel("新建账户或分类")
     }
 
-    private var searchField: some View {
-        HStack(spacing: LedgerSpace.small) {
-            Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
-                .accessibilityHidden(true)
-            TextField(family == .account ? "搜索账户名称或路径" : "搜索分类名称或路径", text: $query)
-                .balancedFont(size: LedgerType.body)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .submitLabel(.search)
-                .focused($searching)
-                .accessibilityIdentifier("account-choice-search")
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 15)).foregroundStyle(BalancedPalette.edge)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("清除搜索")
-            }
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, query.isEmpty ? 14 : 0)
-        .frame(minHeight: 44)
-        .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-    }
-
     // MARK: Pages
 
     private var frequent: [LedgerAccountChoice] {
@@ -136,54 +112,66 @@ struct LedgerAccountPicker: View {
                                       history: history, limit: family.kind == nil ? 5 : 8)
     }
 
-    @ViewBuilder
-    private func browse(_ known: [String: LedgerAccount]) -> some View {
+    private func browse(_ known: [String: LedgerAccount]) -> [LedgerUIFormItem] {
         let shown = accounts.filter { Family($0.account) == family }
         let open = shown.filter(\.active)
         let closed = shown.filter { !$0.active }
+        let frequent = self.frequent
+        var items: [LedgerUIFormItem] = []
         if shown.isEmpty {
-            empty(String(localized: "暂无可选项"), detail: String(localized: "点击右上角 + 新建。"))
+            items.append(empty(String(localized: "暂无可选项"), detail: String(localized: "点击右上角 + 新建。")))
         } else if let kind = family.kind {
             if !frequent.isEmpty {
-                LedgerCardLabel(text: String(localized: "常用"))
-                CategoryGridCard {
-                    ForEach(frequent) { tile(category($0, known), kind: kind, frequent: true) }
-                }
+                items.append(label("frequent", String(localized: "常用")))
+                items.append(grid("frequent", frequent.map { tile(category($0, known), kind: kind, frequent: true) }))
             }
-            ForEach(LedgerCategoryList.groups(open.map { category($0, known) }, kind: kind)) { group in
-                LedgerCardLabel(text: group.title)
-                CategoryGridCard {
-                    ForEach(history.ranked(group.rows), id: \.account) { tile($0, kind: kind) }
-                }
+            for group in LedgerCategoryList.groups(open.map { category($0, known) }, kind: kind) {
+                items.append(label("group-" + group.id, group.title))
+                items.append(grid("group-" + group.id, history.ranked(group.rows).map { tile($0, kind: kind) }))
             }
         } else {
             if !frequent.isEmpty {
-                LedgerCardLabel(text: String(localized: "常用"))
-                rows(frequent, known, showsPath: false, frequent: true)
+                items.append(label("frequent", String(localized: "常用")))
+                items += rows(frequent, known, frequent: true)
             }
-            ForEach(LedgerAccountChoices.groups(history.ranked(open, path: \.account))) { group in
-                LedgerCardLabel(text: AccountGroupSymbol.title(for: group.id))
-                rows(group.choices, known, showsPath: false)
+            for group in LedgerAccountChoices.groups(history.ranked(open, path: \.account)) {
+                items.append(label("group-" + group.id, AccountGroupSymbol.title(for: group.id)))
+                items += rows(group.choices, known)
             }
         }
         if !closed.isEmpty {
-            LedgerCardLabel(text: String(localized: "已停用"))
-            rows(closed, known, showsPath: false).opacity(0.6)
+            items.append(label("closed", String(localized: "已停用")))
+            items += rows(closed, known, dimmed: true)
         }
+        return items
     }
 
-    @ViewBuilder
-    private func results(_ known: [String: LedgerAccount]) -> some View {
+    private func results(_ known: [String: LedgerAccount]) -> [LedgerUIFormItem] {
         let found = LedgerAccountChoices.matching(query, in: accounts)
-        if found.isEmpty {
-            empty(String(localized: "没有匹配的结果"), detail: String(localized: "换个名称或路径试试，也可以点右上角 + 新建。"))
-        } else {
-            rows(found, known, showsPath: true).padding(.top, LedgerSpace.medium)
+        guard !found.isEmpty else {
+            return [empty(String(localized: "没有匹配的结果"), detail: String(localized: "换个名称或路径试试，也可以点右上角 + 新建。"))]
         }
+        return rows(found, known, showsPath: true, over: LedgerSpace.medium)
     }
 
-    private func empty(_ title: String, detail: String) -> some View {
-        BalancedEmptyState(glyph: "magnifyingglass", title: title, detail: detail).frame(maxWidth: .infinity)
+    /// The current choice, unless it is in 常用: that is on screen as the page opens.
+    private func place(_ known: [String: LedgerAccount]) -> LedgerUIFormPlace? {
+        guard !selection.isEmpty, !frequent.contains(where: { $0.account == selection }),
+              let choice = accounts.first(where: { $0.account == selection }) else { return nil }
+        guard choice.active, let kind = family.kind else { return LedgerUIFormPlace(item: selection) }
+        let open = accounts.filter { $0.active && Family($0.account) == family }.map { category($0, known) }
+        let group = LedgerCategoryList.groups(open, kind: kind).first { $0.rows.contains { $0.account == selection } }
+        return group.map { LedgerUIFormPlace(item: "grid-group-\($0.id)", view: Self.identifier(selection, frequent: false)) }
+    }
+
+    private func empty(_ title: String, detail: String) -> LedgerUIFormItem {
+        .content(id: "empty", LedgerUIEmptyNote(symbol: "magnifyingglass", title: title, detail: detail))
+    }
+
+    private func label(_ id: String, _ text: String) -> LedgerUIFormItem { .content(id: "label-" + id, LedgerUIPickerLabel(text: text)) }
+
+    private func grid(_ id: String, _ tiles: [LedgerUITile]) -> LedgerUIFormItem {
+        .content(id: "grid-" + id, LedgerUITileGrid(tiles: tiles, large: dynamicTypeSize.isAccessibilitySize, side: LedgerSpace.page))
     }
 
     // MARK: Choices
@@ -194,72 +182,22 @@ struct LedgerAccountPicker: View {
                       group: choice.group, active: choice.active, metadata: known[choice.account]?.metadata)
     }
 
-    private func tile(_ account: LedgerAccount, kind: CategoryKind, frequent: Bool = false) -> some View {
-        let selected = account.account == selection
-        return Button { pick(account.account) } label: {
-            CategoryTile(systemImage: outlineGlyph(LedgerCategoryList.icon(for: account, kind: kind)), title: account.label,
-                         style: selected ? .selected : .plain)
-        }
-        .buttonStyle(CategoryTilePressStyle())
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier(Self.identifier(account.account, frequent: frequent))
-        .id(frequent ? "frequent-" + account.account : account.account)
+    private func tile(_ account: LedgerAccount, kind: CategoryKind, frequent: Bool = false) -> LedgerUITile {
+        LedgerUITile(id: Self.identifier(account.account, frequent: frequent),
+                     symbol: outlineGlyph(LedgerCategoryList.icon(for: account, kind: kind)), title: account.label,
+                     style: account.account == selection ? .selected : .plain, tap: LedgerUIFormAction { pick(account.account) })
     }
 
-    private func rows(_ choices: [LedgerAccountChoice], _ known: [String: LedgerAccount], showsPath: Bool,
-                      frequent: Bool = false) -> some View {
-        LedgerCard {
-            LazyVStack(spacing: 0) {
-                ForEach(choices) { choice in
-                    row(choice, known, showsPath: showsPath, frequent: frequent)
-                        .overlay(alignment: .top) {
-                            if choice.id != choices.first?.id {
-                                BalancedPalette.rule.frame(height: 0.5).padding(.leading, 64)
-                            }
-                        }
-                }
-            }
+    private func rows(_ choices: [LedgerAccountChoice], _ known: [String: LedgerAccount], showsPath: Bool = false,
+                      frequent: Bool = false, dimmed: Bool = false, over: CGFloat = 0) -> [LedgerUIFormItem] {
+        choices.enumerated().map { index, choice -> LedgerUIFormItem in
+            let first = index == 0
+            return .content(id: (frequent ? "frequent-" : "") + choice.account, LedgerUIPickerRow(
+                id: Self.identifier(choice.account, frequent: frequent), symbol: symbol(choice, known), title: choice.title,
+                path: showsPath ? choice.account : nil, balance: balance(choice.account), selected: choice.account == selection,
+                first: first, last: index == choices.count - 1, dimmed: dimmed, over: first ? over : 0,
+                tap: LedgerUIFormAction { pick(choice.account) }))
         }
-    }
-
-    private func row(_ choice: LedgerAccountChoice, _ known: [String: LedgerAccount], showsPath: Bool,
-                     frequent: Bool) -> some View {
-        let selected = choice.account == selection
-        return Button { pick(choice.account) } label: {
-            HStack(spacing: LedgerSpace.medium) {
-                CategoryIconCircle(systemImage: symbol(choice, known), style: selected ? .selected : .plain, size: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(choice.title).balancedFont(size: LedgerType.body, weight: selected ? .semibold : .medium)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .lineLimit(2)
-                    if showsPath {
-                        Text(choice.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                            .lineLimit(2)
-                    }
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let balance = balance(choice.account) {
-                    Text(balance).balancedFont(size: LedgerType.body).monospacedDigit()
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                }
-                if selected {
-                    Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(BalancedPalette.ink)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, LedgerSpace.card)
-            .padding(.vertical, 10)
-            .frame(minHeight: 56)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier(Self.identifier(choice.account, frequent: frequent))
-        .id(frequent ? "frequent-" + choice.account : choice.account)
     }
 
     private static func identifier(_ account: String, frequent: Bool) -> String {

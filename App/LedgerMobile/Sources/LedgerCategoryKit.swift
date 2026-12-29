@@ -106,6 +106,8 @@ struct LedgerUITileGrid: LedgerUIFormContent {
     var tiles: [LedgerUITile]
     /// The text is at an accessibility size.
     var large = false
+    /// The page's margin, where the page has none itself.
+    var side: CGFloat = 0
 
     func makeContentView() -> any UIView & UIContentView { GridView(self) }
 
@@ -115,7 +117,7 @@ struct LedgerUITileGrid: LedgerUIFormContent {
         private var height: NSLayoutConstraint!
 
         override func build() {
-            pin(card, .zero)
+            pin(card, NSDirectionalEdgeInsets(top: 0, leading: content.side, bottom: 0, trailing: content.side))
             height = card.heightAnchor.constraint(equalToConstant: 74)
             height.priority = .init(998)
             height.isActive = true
@@ -133,7 +135,7 @@ struct LedgerUITileGrid: LedgerUIFormContent {
             views = kept
             // VoiceOver goes through them in this order.
             card.accessibilityElements = content.tiles.compactMap { kept[$0.id] }
-            place()
+            place(across: bounds.width)
             setNeedsLayout()
         }
 
@@ -143,11 +145,19 @@ struct LedgerUITileGrid: LedgerUIFormContent {
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            place()
+            place(across: bounds.width)
         }
 
-        private func place() {
-            let width = bounds.width - 24
+        /// A list asks for the height before it gives the width.
+        override func systemLayoutSizeFitting(_ targetSize: CGSize, withHorizontalFittingPriority horizontal: UILayoutPriority,
+                                              verticalFittingPriority vertical: UILayoutPriority) -> CGSize {
+            place(across: targetSize.width)
+            return super.systemLayoutSizeFitting(targetSize, withHorizontalFittingPriority: horizontal, verticalFittingPriority: vertical)
+        }
+
+        private func place(across room: CGFloat) {
+            let whole = room - content.side * 2
+            let width = whole - 24
             guard width > 0 else { return }
             let gap: CGFloat = 4
             let across = content.large ? 1 : max(1, Int((width + gap) / (68 + gap)))
@@ -160,7 +170,7 @@ struct LedgerUITileGrid: LedgerUIFormContent {
                 let heights = line.map { $0.height(across: side) }
                 for (index, view) in line.enumerated() {
                     let slot = 12 + CGFloat(index) * (side + gap)
-                    let x = effectiveUserInterfaceLayoutDirection == .rightToLeft ? bounds.width - slot - side : slot
+                    let x = effectiveUserInterfaceLayoutDirection == .rightToLeft ? whole - slot - side : slot
                     // A pressed tile is scaled: its frame says something else then.
                     view.bounds = CGRect(x: 0, y: 0, width: side, height: heights[index])
                     view.center = CGPoint(x: x + side / 2, y: top + heights[index] / 2)
@@ -309,6 +319,7 @@ struct LedgerUISearchBox: LedgerUIFormContent {
     var id: String
     var placeholder: String
     var text: String
+    var submit = UIReturnKeyType.default
     var change: LedgerUIFormAction<String>
 
     func makeContentView() -> any UIView & UIContentView { SearchView(self) }
@@ -326,6 +337,7 @@ struct LedgerUISearchBox: LedgerUIFormContent {
             field.textColor = .ledgerThemed(.ink)
             field.autocapitalizationType = .none
             field.autocorrectionType = .no
+            field.returnKeyType = content.submit
             field.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 content.change.run(field.text ?? "")

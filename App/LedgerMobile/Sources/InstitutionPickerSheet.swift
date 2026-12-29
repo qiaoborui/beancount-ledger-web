@@ -3,6 +3,7 @@ import SwiftUI
 /// 机构与银行选择弹窗：支持按拼音/名称快速检索，分类浏览国有行、股份制银行、电子钱包、信用卡及海外账户。
 struct InstitutionPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var searchText = ""
 
     var onSelect: (AccountPresetItem) -> Void
@@ -14,15 +15,7 @@ struct InstitutionPickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if searchText.isEmpty { groups } else { results }
-                }
-                .padding(.horizontal, LedgerSpace.page)
-                .padding(.bottom, 24)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .background(BalancedPalette.page)
+            LedgerUICardFormPage(margin: LedgerSpace.page, parts: searchText.isEmpty ? groups : results)
             .searchable(text: $searchText, prompt: "搜索银行、钱包、拼音或代码 (如 CMB)")
             .navigationTitle("选择机构与银行")
             .terminalNativeChrome()
@@ -35,63 +28,48 @@ struct InstitutionPickerSheet: View {
         }
     }
 
-    @ViewBuilder
-    private var groups: some View {
-        if let onSelectCustom {
-            LedgerCard {
-                Button {
-                    dismiss()
-                    onSelectCustom()
-                } label: {
-                    LedgerCardRow(systemImage: "square.and.pencil", title: String(localized: "自定义机构或名称"),
-                                  detail: String(localized: "输入任意机构、非标银行或特定卡号"))
-                }
-                .buttonStyle(LedgerCardPressStyle())
-            }
-            .padding(.top, 8)
+    private var groups: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = []
+        if onSelectCustom != nil {
+            // The first part starts at the page's top: this one keeps some room over it.
+            parts.append(.content(id: "top", LedgerUILine(text: "")))
+            parts.append(.content(id: "custom", LedgerUIPickerCard(
+                rows: [.init(symbol: "square.and.pencil", title: String(localized: "自定义机构或名称"),
+                             detail: String(localized: "输入任意机构、非标银行或特定卡号"), chevron: true)],
+                large: dynamicTypeSize.isAccessibilitySize, pick: LedgerUIFormAction { _ in custom() }), gap: 8))
         }
-        ForEach(InstitutionGroup.allCases) { group in
+        for group in InstitutionGroup.allCases {
             let items = AccountPresets.presets(for: group)
-            if !items.isEmpty {
-                LedgerCardLabel(text: group.title)
-                card(items)
-            }
+            if !items.isEmpty { parts += [.label(group.title), card("group-\(group.id)", items)] }
         }
+        return parts
     }
 
-    @ViewBuilder
-    private var results: some View {
-        if searchResults.isEmpty {
-            BalancedEmptyState(glyph: "magnifyingglass", title: String(localized: "未找到匹配的预设机构"),
-                               detail: String(localized: "换个关键词，或直接输入机构名称。"))
-            if let onSelectCustom {
-                Button("使用自定义名称") {
-                    dismiss()
-                    onSelectCustom()
-                }
-                .buttonStyle(.balanced(.primary))
-                .frame(maxWidth: .infinity)
-            }
-        } else {
-            LedgerCardLabel(text: String(localized: "搜索结果 (\(searchResults.count))"))
-            card(searchResults)
+    private var results: [LedgerUICardPart] {
+        let found = searchResults
+        guard found.isEmpty else {
+            return [.label(String(localized: "搜索结果 (\(found.count))"), identifier: "institution-results"), card("results", found)]
         }
+        let note = LedgerUICardPart.content(id: "empty", LedgerUIEmptyNote(
+            symbol: "magnifyingglass", title: String(localized: "未找到匹配的预设机构"), detail: String(localized: "换个关键词，或直接输入机构名称。")))
+        guard onSelectCustom != nil else { return [note] }
+        return [note, .content(id: "custom-name", LedgerUIFormButtons(
+            buttons: [.init(id: "institution-custom-name", title: String(localized: "使用自定义名称"), variant: .primary,
+                            tap: LedgerUIFormAction { _ in custom() })], insets: .zero))]
     }
 
-    private func card(_ items: [AccountPresetItem]) -> some View {
-        LedgerCard {
-            ForEach(items) { item in
-                Button {
-                    LedgerFeedback.selection()
-                    onSelect(item)
-                    dismiss()
-                } label: {
-                    LedgerCardRow(systemImage: item.icon, title: item.name, detail: item.defaultAccount) {
-                        if let currency = item.suggestedCurrency { LedgerStatusPill(text: currency) }
-                    }
-                }
-                .buttonStyle(LedgerCardPressStyle(cornerRadius: 0))
-            }
-        }
+    private func custom() {
+        dismiss()
+        onSelectCustom?()
+    }
+
+    private func card(_ id: String, _ items: [AccountPresetItem]) -> LedgerUICardPart {
+        .content(id: id, LedgerUIPickerCard(
+            rows: items.map { .init(symbol: $0.icon, title: $0.name, detail: $0.defaultAccount, pill: $0.suggestedCurrency) },
+            large: dynamicTypeSize.isAccessibilitySize, pick: LedgerUIFormAction { index in
+                LedgerFeedback.selection()
+                onSelect(items[index])
+                dismiss()
+            }))
     }
 }

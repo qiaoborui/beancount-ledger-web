@@ -134,6 +134,8 @@ struct LedgerUIFormStyle {
     var bare = false
     /// Under the last section of a page without cards.
     var foot: CGFloat = 0
+    /// Changes at once, and any drag puts the keyboard away.
+    var still = false
 
     /// `Form` as SwiftUI draws it.
     static var system: LedgerUIFormStyle {
@@ -143,6 +145,15 @@ struct LedgerUIFormStyle {
     /// A page of the app's that draws all it shows, in a list that makes a row as it comes.
     static var page: LedgerUIFormStyle {
         LedgerUIFormStyle(cards: false, side: LedgerSpace.page, leastRow: 0, gap: 0, top: 6, bare: true, foot: 24)
+    }
+
+    /// The same, to pick one thing from.
+    static var picker: LedgerUIFormStyle {
+        var style = page
+        style.top = 0
+        style.foot = LedgerSpace.section
+        style.still = true
+        return style
     }
 
     /// Rows edge to edge on the page, as a plain list has them.
@@ -162,6 +173,12 @@ struct LedgerUIFormStyle {
     }
 }
 
+/// A place on a page to open it at: an item, or a view in it by its identifier.
+struct LedgerUIFormPlace: Equatable {
+    var item: String
+    var view: String?
+}
+
 @MainActor
 final class LedgerUIFormController: LedgerUIPlainListController {
     private struct Item: Hashable {
@@ -177,6 +194,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
     private var items: [Item: LedgerUIFormItem] = [:]
     private var typeSize: DynamicTypeSize?
     private var listHeight: CGFloat = 0
+    private var place: LedgerUIFormPlace?
+    private var placed = false
     private var source: UICollectionViewDiffableDataSource<String, Item>!
 
     init(style: LedgerUIFormStyle = LedgerUIFormStyle()) {
@@ -249,6 +268,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         }
         collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.cards ? style.gap : style.foot, right: 0)
         collection.selfSizingInvalidation = .enabledIncludingConstraints
+        if style.still { collection.keyboardDismissMode = .onDrag }
         let rows = UICollectionView.CellRegistration<LedgerUIFormCell, Item> { [weak self] cell, _, item in
             guard let self, case let .row(row) = items[item] else { return }
             cell.fill(row, style: style, form: self)
@@ -352,11 +372,41 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         guard structureChanged || !redrawn.isEmpty || !renamed.isEmpty else { return }
         snapshot.reloadSections(renamed.map(\.id))
         snapshot.reconfigureItems(redrawn)
-        source.apply(snapshot, animatingDifferences: structureChanged && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+        source.apply(snapshot, animatingDifferences: structureChanged && !style.still && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    /// Opens the page with this in the middle, once.
+    func open(at place: LedgerUIFormPlace?) {
+        guard let place, self.place == nil else { return }
+        self.place = place
+        view.setNeedsLayout()
+    }
+
+    private func reach() {
+        guard let place, !placed, view.window != nil, collection.bounds.height > 0,
+              let index = source.indexPath(for: Item(id: place.item, kind: .content)) else { return }
+        placed = true
+        // The rows on the way are only as high as the list guessed at first.
+        for _ in 0..<3 {
+            collection.scrollToItem(at: index, at: .centeredVertically, animated: false)
+            collection.layoutIfNeeded()
+        }
+        guard let id = place.view, let cell = collection.cellForItem(at: index), let view = Self.find(id, in: cell) else { return }
+        let inset = collection.adjustedContentInset
+        let middle = view.convert(view.bounds, to: collection).midY - (collection.bounds.height + inset.top - inset.bottom) / 2
+        let most = max(-inset.top, collection.contentSize.height + inset.bottom - collection.bounds.height)
+        collection.setContentOffset(CGPoint(x: 0, y: min(most, max(-inset.top, middle))), animated: false)
+    }
+
+    private static func find(_ id: String, in view: UIView) -> UIView? {
+        if view.accessibilityIdentifier == id { return view }
+        for child in view.subviews { if let found = find(id, in: child) { return found } }
+        return nil
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        reach()
         // The keyboard came up: the field being written in stays in sight.
         let height = collection.bounds.height
         defer { listHeight = height }
@@ -400,6 +450,8 @@ struct LedgerUIFormPage: View {
     var identifier: String?
     var refresh: (() async -> Void)?
     let sections: [LedgerUIFormSection]
+    /// Where the page opens, once it is told; its top without.
+    var opens: LedgerUIFormPlace?
     var host: (String) -> AnyView = { _ in AnyView(EmptyView()) }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -409,6 +461,7 @@ struct LedgerUIFormPage: View {
             if let identifier { controller.collection.accessibilityIdentifier = identifier }
             if (controller.onRefresh == nil) != (refresh == nil) || refresh != nil { controller.onRefresh = refresh }
             controller.show(sections, typeSize: dynamicTypeSize)
+            controller.open(at: opens)
         })
     }
 }
