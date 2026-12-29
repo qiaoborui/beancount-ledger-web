@@ -83,6 +83,7 @@ struct LedgerUIEventSearch: LedgerUIFormContent {
                 content.change.run(field.text ?? "")
             }, for: .editingChanged)
             clear.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
+            clear.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(textStyle: .body, scale: .medium), forImageIn: .normal)
             clear.tintColor = .ledgerThemed(.meta)
             clear.accessibilityLabel = String(localized: "清除")
             clear.addAction(UIAction { [weak self] _ in self?.content.change.run("") }, for: .touchUpInside)
