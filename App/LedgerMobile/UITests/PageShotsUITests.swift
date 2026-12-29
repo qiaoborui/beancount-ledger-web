@@ -809,6 +809,38 @@ final class PageShotsUITests: XCTestCase {
         shoot("\(name)-pilot-keyboard", settle: 1.5)
     }
 
+    /// The two sheets that choose and order what shows: 底部标签栏 and 自定义首页.
+    func testArrangeSheets() { shootArranging("arrange", textSize: "UICTContentSizeCategoryL") }
+
+    func testArrangeSheetsLarge() { shootArranging("arrange-large", textSize: "UICTContentSizeCategoryAccessibilityL") }
+
+    private func shootArranging(_ name: String, textSize: String) {
+        XCUIDevice.shared.appearance = .light
+        let app = openSettings(textSize)
+        func open(_ identifier: String) {
+            let row = app.descendants(matching: .any)[identifier].firstMatch
+            for _ in 0..<6 where !(row.exists && row.isHittable && row.frame.maxY < app.frame.height - 110) { app.swipeUp(velocity: .slow) }
+            row.tap()
+        }
+        open("settings-compact-tabs")
+        let overview = app.buttons["compact-tab-remove-overview"].firstMatch
+        XCTAssertTrue(overview.waitForExistence(timeout: 10))
+        app.swipeUp(velocity: .fast)
+        Thread.sleep(forTimeInterval: 1)
+        shootDown(app, "\(name)-tabs", pages: 2)
+        for _ in 0..<2 { app.swipeDown(velocity: .slow) }
+        if overview.exists { overview.tap() }
+        shootDown(app, "\(name)-tabs-two", pages: 1)
+        app.navigationBars.buttons["取消"].firstMatch.tap()
+        open("settings-overview-sections")
+        XCTAssertTrue(app.buttons["overview-section-save"].firstMatch.waitForExistence(timeout: 10))
+        shootDown(app, "\(name)-home", pages: 3)
+        for _ in 0..<3 { app.swipeDown(velocity: .slow) }
+        let hide = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'overview-section-remove-'")).firstMatch
+        if hide.waitForExistence(timeout: 5) { hide.tap() }
+        shootDown(app, "\(name)-home-hidden", pages: 3)
+    }
+
     /// Along the right edge: a swipe that starts on the chart picks a day.
     private func swipeUpBesideChart(_ app: XCUIApplication) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
