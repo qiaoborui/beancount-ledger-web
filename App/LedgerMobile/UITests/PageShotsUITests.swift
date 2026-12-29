@@ -613,6 +613,24 @@ final class PageShotsUITests: XCTestCase {
         }
     }
 
+    /// 提醒 with everything on: times, pickers and the weekdays.
+    func testReminders() {
+        XCUIDevice.shared.appearance = .light
+        let app = openSettings()
+        let row = app.descendants(matching: .any)["settings-bookkeeping-reminder"].firstMatch
+        for _ in 0..<6 where !(row.exists && row.isHittable && row.frame.maxY < app.frame.height - 110) { app.swipeUp(velocity: .slow) }
+        row.tap()
+        for toggle in ["reminders-import-toggle", "reminders-bookkeeping-toggle"] {
+            app.switches[toggle].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            shoot(toggle, settle: 1.5)
+        }
+        app.descendants(matching: .any)["reminders-bookkeeping-repeat"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        shoot("reminders-repeat-menu")
+        app.buttons["自定义"].firstMatch.tap()
+        shoot("reminders-custom", settle: 1.5)
+        writeTexts(app, name: "reminders-frames")
+    }
+
     /// Along the right edge: a swipe that starts on the chart picks a day.
     private func swipeUpBesideChart(_ app: XCUIApplication) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
