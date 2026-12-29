@@ -53,6 +53,12 @@ struct LedgerUIFormRow: Equatable {
     var pick: LedgerUIFormAction<Date>?
     /// The row can be swiped away.
     var delete: LedgerUIFormAction<Void>?
+    /// Its least height, where that is not the form's.
+    var least: CGFloat?
+    /// No hairline under it.
+    var bare = false
+    /// Between its edge and its content, where that is not the form's.
+    var side: CGFloat?
 }
 
 enum LedgerUIFormItem: Equatable {
@@ -72,8 +78,11 @@ enum LedgerUIFormItem: Equatable {
     }
 
     var ruled: Bool {
-        if case let .content(_, _, ruled) = self { return ruled }
-        return true
+        switch self {
+        case let .content(_, _, ruled): ruled
+        case let .row(row): !row.bare
+        default: true
+        }
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -105,13 +114,21 @@ struct LedgerUIFormStyle {
     var gap: CGFloat = 20
     /// Over the first section.
     var top: CGFloat = 12
-    /// Between a heading and its rows, and between the rows and a footnote.
-    var headerGap: CGFloat = 7
-    var footerGap: CGFloat = 7
+    /// Over and under what a row holds.
+    var pad: CGFloat = 0
+    /// The least height of a row that can be tapped.
+    var leastTap: CGFloat = 52
+    /// The least height of a heading and of a footnote, whose words are in
+    /// the middle, and what is kept over and under the words.
+    var leastHeader: CGFloat = 28
+    var leastFooter: CGFloat = 28
+    var headerPad: CGFloat = 0
+    var footerPad: CGFloat = 0
 
     /// Rows edge to edge on the page, as a plain list has them.
     static var plain: LedgerUIFormStyle {
-        LedgerUIFormStyle(cards: false, side: 20, leastRow: 66, gap: 8, top: 0, headerGap: 6, footerGap: 6)
+        LedgerUIFormStyle(cards: false, side: 16, leastRow: 52 + 1 / 3, gap: 8, top: 0, pad: 15, leastTap: 74,
+                          leastHeader: 0, leastFooter: 52 + 1 / 3, headerPad: 10, footerPad: 15)
     }
 }
 
@@ -146,10 +163,23 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             list.backgroundColor = .clear
             list.headerTopPadding = 0
             list.itemSeparatorHandler = { [weak self] index, separator in
-                guard let self, let item = source.itemIdentifier(for: index), items[item]?.ruled == false else { return separator }
+                guard let self, let item = source.itemIdentifier(for: index) else { return separator }
                 var separator = separator
-                separator.topSeparatorVisibility = .hidden
-                separator.bottomSeparatorVisibility = .hidden
+                if items[item]?.ruled == false {
+                    separator.topSeparatorVisibility = .hidden
+                    separator.bottomSeparatorVisibility = .hidden
+                } else if !style.cards {
+                    // Also over the first row of a page without a heading, and
+                    // under a section's last, unless a heading comes next.
+                    let last = index.item == collection.numberOfItems(inSection: index.section) - 1
+                    let titled = sections.indices.contains(index.section + 1) && sections[index.section + 1].header != nil
+                    let bare = last && titled && sections[index.section].footer == nil
+                    separator.bottomSeparatorVisibility = bare ? .hidden : .visible
+                    separator.topSeparatorVisibility = index == IndexPath(item: 0, section: 0) && sections[0].header == nil ? .visible : .hidden
+                    if last {
+                        separator.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: style.side, bottom: 0, trailing: style.side)
+                    }
+                }
                 return separator
             }
             list.trailingSwipeActionsConfigurationProvider = { [weak self] index in
@@ -168,6 +198,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             let section = NSCollectionLayoutSection.list(using: list, layoutEnvironment: environment)
             section.contentInsets.top = 0
             section.contentInsets.bottom = 0
+            // A pinned footnote would lie over the rows.
+            for caption in section.boundarySupplementaryItems { caption.pinToVisibleBounds = false }
             return section
         }, configuration: configuration)
     }
@@ -197,11 +229,11 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         }
         let headers = UICollectionView.SupplementaryRegistration<LedgerUIFormCaption>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] view, _, index in
             guard let self, sections.indices.contains(index.section) else { return }
-            view.fill(sections[index.section].header ?? "", header: true, side: style.side, gap: style.headerGap)
+            view.fill(sections[index.section].header ?? "", header: true, first: index.section == 0, style: style)
         }
         let footers = UICollectionView.SupplementaryRegistration<LedgerUIFormCaption>(elementKind: UICollectionView.elementKindSectionFooter) { [weak self] view, _, index in
             guard let self, sections.indices.contains(index.section) else { return }
-            view.fill(sections[index.section].footer ?? "", header: false, side: style.side, gap: style.footerGap)
+            view.fill(sections[index.section].footer ?? "", header: false, first: false, style: style)
         }
         source = UICollectionViewDiffableDataSource(collectionView: collection) { collection, index, item in
             switch item.kind {
@@ -246,8 +278,11 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             return
         }
         // A heading or a footnote that changed is a section drawn again.
-        let captions = Dictionary(lastSections.map { ($0.id, [$0.header, $0.footer]) }, uniquingKeysWith: { first, _ in first })
-        let renamed = sections.filter { section in captions[section.id].map { $0 != [section.header, section.footer] } ?? false }
+        func caption(_ section: LedgerUIFormSection, _ all: [LedgerUIFormSection]) -> [String?] {
+            [section.header, section.footer, section.id == all.first?.id ? "first" : nil]
+        }
+        let captions = Dictionary(lastSections.map { ($0.id, caption($0, lastSections)) }, uniquingKeysWith: { first, _ in first })
+        let renamed = sections.filter { section in captions[section.id].map { $0 != caption(section, sections) } ?? false }
         // A view that looks the same still has to be told what it does now.
         for (item, content) in items where item.kind == .content {
             guard case let .content(_, content, _) = content, let index = source.indexPath(for: item),
@@ -319,6 +354,8 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
     private let updown = LedgerUI.symbol("chevron.up.chevron.down", size: 11, weight: .semibold, color: .ledgerThemed(.meta))
     private let toggle = LedgerUISwitch()
     private let commit = LedgerAgentRowText()
+    private let words: UIStackView
+    private let end: UIStackView
     private let menu = UIButton(type: .custom)
     /// The control of a row that has one of the system's.
     private let tail = UIStackView()
@@ -327,28 +364,31 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
     private var line: UIStackView!
     private var sides: [NSLayoutConstraint] = []
     private var least: NSLayoutConstraint!
+    private var head: NSLayoutConstraint!
+    private var tailHead: NSLayoutConstraint!
 
     static var ground: UIBackgroundConfiguration {
-        var ground = UIBackgroundConfiguration.listCell()
+        var ground = UIBackgroundConfiguration.listGroupedCell()
         ground.backgroundColor = LedgerUIPalette.surface
         return ground
     }
 
     override init(frame: CGRect) {
+        words = LedgerUI.stack([title, detail], spacing: 2)
+        end = LedgerUI.stack([value, commit], spacing: 2, alignment: .trailing)
         super.init(frame: frame)
         icon.contentMode = .center
         title.numberOfLines = 0
         detail.numberOfLines = 0
         value.numberOfLines = 1
         value.textAlignment = .right
-        let words = LedgerUI.stack([title, detail], spacing: 2)
-        let end = LedgerUI.stack([value, commit], spacing: 2, alignment: .trailing)
         line = LedgerUI.stack([icon, words, end, chevron, updown, toggle, tail], axis: .horizontal, spacing: 12, alignment: .center)
         for view in [title, words] {
             view.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             view.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
         }
         value.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        tail.setContentHuggingPriority(.required, for: .horizontal)
         value.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         for view in [body, menu, line!] as [UIView] { view.translatesAutoresizingMaskIntoConstraints = false }
         contentView.addSubview(body)
@@ -360,18 +400,24 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         // The cell shrinks to its least height, not to the list's estimate.
         let shrink = body.heightAnchor.constraint(equalToConstant: 0)
         shrink.priority = .init(1)
+        // The value takes no more than its own width, and the title the rest.
+        let narrow = end.widthAnchor.constraint(equalToConstant: 0)
+        narrow.priority = .defaultLow
         let foot = body.bottomAnchor.constraint(equalTo: contentView.bottomAnchor)
         foot.priority = .init(999)
         sides = [
             line.leadingAnchor.constraint(equalTo: body.leadingAnchor),
             body.trailingAnchor.constraint(equalTo: line.trailingAnchor),
         ]
+        head = words.topAnchor.constraint(greaterThanOrEqualTo: body.topAnchor)
+        tailHead = tail.topAnchor.constraint(greaterThanOrEqualTo: body.topAnchor)
         NSLayoutConstraint.activate(sides + [
             body.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             body.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
             body.topAnchor.constraint(equalTo: contentView.topAnchor),
-            foot, least, shrink,
+            foot, least, shrink, narrow,
             line.centerYAnchor.constraint(equalTo: body.centerYAnchor),
+            head, tailHead,
             line.topAnchor.constraint(greaterThanOrEqualTo: body.topAnchor),
             menu.leadingAnchor.constraint(equalTo: body.leadingAnchor),
             menu.trailingAnchor.constraint(equalTo: body.trailingAnchor),
@@ -387,8 +433,13 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
     required init?(coder: NSCoder) { nil }
 
     func fill(_ row: LedgerUIFormRow, style: LedgerUIFormStyle, form: LedgerUIFormController) {
-        least.constant = style.leastRow
-        for constraint in sides { constraint.constant = style.side }
+        least.constant = row.least ?? (row.tap == nil ? style.leastRow : style.leastTap)
+        head.constant = style.pad
+        // A switch is taller than its row's words and does not push the row.
+        if case .systemToggle = row.end { tailHead.constant = 0 } else { tailHead.constant = style.pad }
+        for constraint in sides { constraint.constant = row.side ?? style.side }
+        // The system's arrow keeps some of its own.
+        if row.end == .disclosure { sides[1].constant -= 6 }
         grounded = style.cards
         accessories = row.end == .disclosure ? [.disclosureIndicator()] : []
         icon.isHidden = row.icon == nil
@@ -397,8 +448,12 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         LedgerUI.set(title, row.title, font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(row.token))
         if let aside = row.aside {
             let text = NSMutableAttributedString(attributedString: title.attributedText ?? NSAttributedString())
-            text.append(NSAttributedString(string: "  " + aside, attributes: [
-                .font: LedgerUI.mono(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.meta),
+            let space = NSTextAttachment()
+            space.image = UIImage()
+            space.bounds = CGRect(x: 0, y: 0, width: 6, height: 0)
+            text.append(NSAttributedString(attachment: space))
+            text.append(NSAttributedString(string: aside, attributes: [
+                .font: LedgerUI.mono(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.meta), .baselineOffset: 1,
             ]))
             title.attributedText = text
         }
@@ -406,6 +461,8 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         LedgerUI.set(detail, row.detail ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         value.isHidden = row.value == nil
         LedgerUI.set(value, row.value ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        // Its text came with an alignment of its own.
+        value.textAlignment = .right
 
         chevron.isHidden = row.end != .chevron
         updown.isHidden = true
@@ -442,10 +499,14 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             ])
             commit.accessibilityLabel = String(localized: "构建提交 \(hash ?? "")")
         }
+        end.isHidden = value.isHidden && commit.isHidden
+        line.setCustomSpacing(toggle.isHidden ? 32 : 8, after: words)
         fillTail(row, form: form)
-        line.alpha = row.enabled || !toggle.isHidden ? 1 : 0.5
+        let switched = if case .systemToggle = row.end { true } else { !toggle.isHidden }
+        line.alpha = row.enabled || switched ? 1 : 0.5
 
-        body.accessibilityIdentifier = row.id
+        // One name, on the control that answers to it.
+        body.accessibilityIdentifier = body.control == nil ? row.id : nil
         body.commit = commit
         body.shown = [title, detail, value].filter { !$0.isHidden }
         body.accessibilityLabel = LedgerUI.spoken([row.title, row.aside ?? "", row.detail ?? "", row.value ?? ""])
@@ -466,7 +527,12 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         case .menu:
             body.accessibilityTraits = .button
             body.accessibilityValue = nil
-            body.activate = { [weak self] in self?.menu.performPrimaryAction() }
+            // Before 17.4 VoiceOver taps the row instead, and so the menu.
+            if #available(iOS 17.4, *) {
+                body.activate = { [weak self] in self?.menu.performPrimaryAction() }
+            } else {
+                body.activate = nil
+            }
         default:
             body.accessibilityTraits = row.tap == nil ? .staticText : .button
             body.accessibilityValue = nil
@@ -502,8 +568,9 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
                                                     attributes: AttributeContainer([.font: UIFont.preferredFont(forTextStyle: .body)]))
             look.indicator = .popup
             look.contentInsets = .zero
-            look.baseForegroundColor = .secondaryLabel
+            look.baseForegroundColor = .ledgerThemed(.fill)
             button.configuration = look
+            button.setContentHuggingPriority(.required, for: .horizontal)
             button.showsMenuAsPrimaryAction = true
             button.isEnabled = row.enabled
             button.accessibilityIdentifier = id
@@ -524,6 +591,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
                 put(picker)
             }
             picker.accessibilityIdentifier = id
+            picker.accessibilityLabel = row.title
             if picker.date != date { picker.date = date }
             body.control = picker
         case .spinner:
@@ -537,8 +605,6 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             for old in tail.arrangedSubviews { old.removeFromSuperview() }
         }
         tailKind = row.end
-        // One name, on the control that answers to it.
-        if body.control != nil { body.accessibilityIdentifier = nil }
     }
 
     override func prepareForReuse() {
@@ -564,7 +630,13 @@ private final class LedgerUIFormRowBody: UIView {
     var shown: [UIView] = []
     weak var commit: UIView?
     /// A control that speaks for itself: the row is then its title and it.
-    weak var control: UIView? { didSet { isAccessibilityElement = control == nil } }
+    weak var control: UIView? {
+        didSet {
+            isAccessibilityElement = control == nil
+            // It says the row's title itself.
+            accessibilityElements = control.map { [$0] }
+        }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -581,7 +653,7 @@ private final class LedgerUIFormRowBody: UIView {
 
     /// Tests still find the row's words.
     override var automationElements: [Any]? {
-        get { shown + [commit].compactMap { $0 }.filter { !$0.isHidden } }
+        get { shown + [commit, control].compactMap { $0 }.filter { !$0.isHidden } }
         set {}
     }
 }
@@ -658,7 +730,7 @@ private final class LedgerUIFormNoteCell: UICollectionViewListCell {
             label.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: 6),
             least,
         ])
-        var ground = UIBackgroundConfiguration.listCell()
+        var ground = UIBackgroundConfiguration.listGroupedCell()
         ground.backgroundColor = .ledgerThemed(.page)
         backgroundConfiguration = ground
     }
@@ -675,21 +747,51 @@ private final class LedgerUIFormNoteCell: UICollectionViewListCell {
 @MainActor
 private final class LedgerUIFormCaption: UICollectionViewListCell {
     private let label = UILabel()
+    private let rule = UIView()
+    private var least: NSLayoutConstraint!
+    private var pad: NSLayoutConstraint!
     private var pins: LedgerUIPins!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         label.numberOfLines = 0
-        pins = LedgerUIPins(label, in: contentView)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        let box = UIView()
+        box.addSubview(label)
+        least = box.heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
+        // No higher than that or its words, whatever the list's estimate.
+        let shrink = box.heightAnchor.constraint(equalToConstant: 0)
+        shrink.priority = .init(1)
+        pad = label.topAnchor.constraint(greaterThanOrEqualTo: box.topAnchor)
+        rule.backgroundColor = .separator
+        rule.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(rule)
+        NSLayoutConstraint.activate([
+            rule.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+            rule.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+            rule.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            rule.heightAnchor.constraint(equalToConstant: 1),
+            label.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+            label.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+            label.centerYAnchor.constraint(equalTo: box.centerYAnchor),
+            pad, least, shrink,
+        ])
+        pins = LedgerUIPins(box, in: contentView)
         backgroundConfiguration = .clear()
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func fill(_ text: String, header: Bool, side: CGFloat, gap: CGFloat) {
+    func fill(_ text: String, header: Bool, first: Bool, style: LedgerUIFormStyle) {
+        least.constant = header ? style.leastHeader : style.leastFooter
+        pad.constant = header ? style.headerPad : style.footerPad
+        // A plain list draws a footnote as one more row.
+        rule.isHidden = header || style.cards
         LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         label.accessibilityTraits = header ? .header : .staticText
-        pins.set(NSDirectionalEdgeInsets(top: 0, leading: side, bottom: 0, trailing: side), top: header ? 0 : gap, bottom: header ? gap : 0)
+        // A plain list keeps this over its first heading.
+        pins.set(NSDirectionalEdgeInsets(top: 0, leading: style.side, bottom: 0, trailing: style.side),
+                 top: first && !style.cards ? 22 : 0, bottom: 0)
     }
 }
 #endif

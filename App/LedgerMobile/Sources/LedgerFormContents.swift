@@ -48,12 +48,16 @@ class LedgerUIFormContentView<Content: LedgerUIFormContent>: UIView, UIContentVi
         addSubview(view)
         let foot = bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: insets.bottom)
         foot.priority = .init(999)
+        // The list asks for a size without a height, at `fittingSizeLevel`:
+        // a view with no height of its own would answer an endless one.
+        let shrink = view.heightAnchor.constraint(equalToConstant: 0)
+        shrink.priority = .init(60)
         NSLayoutConstraint.activate([
             view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: insets.leading),
             trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: insets.trailing),
             view.topAnchor.constraint(equalTo: topAnchor, constant: insets.top),
             view.heightAnchor.constraint(greaterThanOrEqualToConstant: least),
-            foot,
+            foot, shrink,
         ])
     }
 }
@@ -66,7 +70,7 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     var token = LedgerThemeToken.meta
     var mono = false
     var selectable = false
-    var insets = NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+    var insets = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
     var least: CGFloat = 0
     /// Taller words scroll inside this height.
     var most: CGFloat?
@@ -169,6 +173,7 @@ final class LedgerUITextPageController: UIViewController, LedgerUIKitTopInset {
         func add(_ string: String, _ token: LedgerThemeToken, before: CGFloat) {
             let paragraph = NSMutableParagraphStyle()
             paragraph.paragraphSpacingBefore = before
+            paragraph.lineBreakStrategy = .standard
             text.append(NSAttributedString(string: string, attributes: [
                 .font: LedgerUI.mono(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(token), .paragraphStyle: paragraph,
             ]))
@@ -213,7 +218,7 @@ struct LedgerUIFormButtons: LedgerUIFormContent {
     }
 
     var buttons: [Button]
-    var insets = NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+    var insets = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
 
     func makeContentView() -> any UIView & UIContentView { ButtonsView(self) }
 
@@ -267,8 +272,11 @@ private final class LedgerUIFormCapsule: UIControl {
         }
         let title = LedgerUI.label(button.title, font: LedgerUI.font(LedgerType.body, .medium), color: color)
         title.textAlignment = .center
-        let icon = button.symbol.map { LedgerUI.symbol($0, size: LedgerUI.font(LedgerType.body).pointSize, weight: .medium, color: color) }
-        let line = LedgerUI.stack([icon, title].compactMap { $0 }, axis: .horizontal, spacing: 6, alignment: .center)
+        let icon = button.symbol.map { LedgerUI.symbol($0, size: LedgerUI.font(LedgerType.body).pointSize * 1.27, weight: .medium, color: color) }
+        // As a label in a list: a symbol larger than the words, in a column.
+        icon?.contentMode = .center
+        icon?.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        let line = LedgerUI.stack([icon, title].compactMap { $0 }, axis: .horizontal, spacing: 17, alignment: .center)
         for view in [capsule, line] {
             view.isUserInteractionEnabled = false
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -314,7 +322,7 @@ struct LedgerUIFormKeys: LedgerUIFormContent {
     }
 
     var pairs: [Pair]
-    var insets = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 18, trailing: 20)
+    var insets = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16)
 
     func makeContentView() -> any UIView & UIContentView { KeysView(self) }
 
@@ -366,7 +374,7 @@ struct LedgerUIFormChips: LedgerUIFormContent {
 
     var chips: [Chip]
     var toggle: LedgerUIFormAction<Int>
-    var insets = NSDirectionalEdgeInsets(top: 17, leading: 20, bottom: 17, trailing: 20)
+    var insets = NSDirectionalEdgeInsets(top: 21, leading: 16, bottom: 21, trailing: 16)
 
     func makeContentView() -> any UIView & UIContentView { ChipsView(self) }
 
@@ -392,24 +400,26 @@ struct LedgerUIFormChips: LedgerUIFormContent {
 private final class LedgerUIFormChip: UIControl {
     init(_ chip: LedgerUIFormChips.Chip, tap: @escaping () -> Void) {
         super.init(frame: .zero)
+        // The ring lies half over the capsule, as a stroke does.
         let capsule = LedgerUIWell(color: chip.on ? .ledgerThemed(.mark) : .clear, radius: nil)
-        capsule.layer.borderWidth = 1
-        capsule.layer.borderColor = UIColor.ledgerThemed(.rule).resolvedColor(with: traitCollection).cgColor
-        capsule.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LedgerUIWell, _) in
+        let ring = LedgerUIWell(color: .clear, radius: nil)
+        ring.layer.borderWidth = 1
+        ring.layer.borderColor = UIColor.ledgerThemed(.rule).resolvedColor(with: traitCollection).cgColor
+        ring.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LedgerUIWell, _) in
             view.layer.borderColor = UIColor.ledgerThemed(.rule).resolvedColor(with: view.traitCollection).cgColor
         }
         let title = LedgerUI.label(chip.title, font: LedgerUI.font(LedgerType.note, chip.on ? .medium : .regular),
                                    color: chip.on ? .ledgerThemed(.onMark) : .ledgerThemed(.ink))
         title.textAlignment = .center
-        for view in [capsule, title] {
+        for (view, out) in [(capsule, -0.5), (ring, 0.5), (title, 0)] as [(UIView, CGFloat)] {
             view.isUserInteractionEnabled = false
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
             NSLayoutConstraint.activate([
-                view.leadingAnchor.constraint(equalTo: leadingAnchor),
-                view.trailingAnchor.constraint(equalTo: trailingAnchor),
-                view.topAnchor.constraint(equalTo: topAnchor),
-                view.bottomAnchor.constraint(equalTo: bottomAnchor),
+                view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -out),
+                view.trailingAnchor.constraint(equalTo: trailingAnchor, constant: out),
+                view.topAnchor.constraint(equalTo: topAnchor, constant: -out),
+                view.bottomAnchor.constraint(equalTo: bottomAnchor, constant: out),
             ])
         }
         heightAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true

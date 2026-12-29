@@ -38,6 +38,8 @@ enum LedgerUI {
                     tracking: CGFloat = 0) {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
+        // As SwiftUI breaks lines: no word or character alone on the last.
+        paragraph.lineBreakStrategy = .standard
         paragraph.lineBreakMode = label.numberOfLines == 1 ? .byTruncatingTail : .byWordWrapping
         var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: paragraph]
         // A kern of nought would undo the font's own kerning.
