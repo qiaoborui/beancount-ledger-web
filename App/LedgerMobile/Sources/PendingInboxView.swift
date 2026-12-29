@@ -307,7 +307,7 @@ struct PendingInboxView: View {
         let enabled = !updating && actionID == nil && !(session.isLocal && loading) && !session.isReadOnlyLedger
         var entries: [LedgerUIEntry<PendingInboxItem, PendingInboxContent>] = []
         for group in groupedByDate {
-            entries.append(.init(item: .day(group.date), content: .day(group.date, count: group.items.count)))
+            entries.append(.init(item: .day(group.date), content: .day(group.date, count: group.items.count, first: entries.isEmpty)))
             for (transaction, reasons) in group.items {
                 let shown = TransactionPresentation(transaction: transaction)
                 let visual = TransactionVisualCategory.resolve(transaction: transaction, presentation: shown, accountLabels: labels)
