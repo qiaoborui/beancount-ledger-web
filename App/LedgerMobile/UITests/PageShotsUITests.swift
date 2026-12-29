@@ -1,0 +1,131 @@
+import XCTest
+
+/// Pictures of a page in each of its states, and the frames of its rows, to
+/// compare a page before and after it is rebuilt (SwiftUI to UIKit). Run it
+/// on both commits with CI's `ui_tests_only: PageShotsUITests` and compare the
+/// two `ui-screenshots` artifacts. Made-up data only (`--safe-preview`).
+///
+/// Skipped unless `UI_SCREENSHOT_DIR` says where to write.
+@MainActor
+final class PageShotsUITests: XCTestCase {
+    private var directory: URL!
+
+    override func setUp() async throws {
+        guard let path = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"] else {
+            throw XCTSkip("Set UI_SCREENSHOT_DIR to write the page shots.")
+        }
+        directory = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        continueAfterFailure = true
+    }
+
+    override func tearDown() async throws {
+        XCUIDevice.shared.appearance = .light
+    }
+
+    private func launch(_ textSize: String = "UICTContentSizeCategoryL") -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--safe-preview", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+                               "-UIPreferredContentSizeCategoryName", textSize]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["财务概览"].firstMatch.waitForExistence(timeout: 30))
+        return app
+    }
+
+    private func shoot(_ name: String, settle: TimeInterval = 0.8) {
+        Thread.sleep(forTimeInterval: settle)
+        let data = XCUIScreen.main.screenshot().pngRepresentation
+        XCTAssertNoThrow(try data.write(to: directory.appendingPathComponent(name + ".png")))
+    }
+
+    /// The label and frame of every element whose identifier starts with `prefix`.
+    private func writeFrames(_ app: XCUIApplication, prefix: String, name: String) {
+        let elements = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).allElementsBoundByIndex
+        let lines = elements.map { "\($0.identifier)\t\($0.elementType.rawValue)\t\($0.label)\t\($0.frame)" }
+        XCTAssertNoThrow(try lines.joined(separator: "\n").write(
+            to: directory.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8))
+    }
+
+    private func openTransactions(_ app: XCUIApplication) -> XCUIElement {
+        app.compactTab("流水").tap()
+        let row = app.descendants(matching: .any)["transaction-row-88"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        return row
+    }
+
+    func testTransactions() {
+        for (appearance, name) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
+            XCUIDevice.shared.appearance = appearance
+            let app = launch()
+            _ = openTransactions(app)
+            shoot("transactions-\(name)-top")
+            app.swipeUp(velocity: .slow)
+            shoot("transactions-\(name)-scrolled")
+            app.terminate()
+        }
+    }
+
+    func testTransactionsStates() {
+        XCUIDevice.shared.appearance = .light
+        let app = launch()
+        let row = openTransactions(app)
+        writeFrames(app, prefix: "transaction-", name: "transactions-frames")
+
+        row.swipeLeft(velocity: .slow)
+        shoot("transactions-swipe-left")
+        app.staticTexts["流水"].firstMatch.tap()
+        row.swipeRight(velocity: .slow)
+        shoot("transactions-swipe-right")
+        app.staticTexts["流水"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.6)
+
+        row.press(forDuration: 1)
+        shoot("transactions-context-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.75)).tap()
+        Thread.sleep(forTimeInterval: 0.8)
+
+        app.buttons["transaction-actions"].firstMatch.tap()
+        app.buttons["transaction-tag-selection"].firstMatch.tap()
+        let selectable = app.descendants(matching: .any)["transaction-select-row-88"].firstMatch
+        if selectable.waitForExistence(timeout: 5) { selectable.tap() }
+        shoot("transactions-selecting")
+        writeFrames(app, prefix: "transaction-", name: "transactions-selecting-frames")
+        app.buttons["完成多选"].firstMatch.tap()
+
+        app.terminate()
+    }
+
+    func testTransactionsFilters() {
+        XCUIDevice.shared.appearance = .light
+        let app = launch()
+        _ = openTransactions(app)
+        let kinds = app.descendants(matching: .any)["transaction-kind-filter"].firstMatch.buttons
+        let expense = kinds.matching(NSPredicate(format: "label BEGINSWITH '支出、'")).firstMatch
+        expense.tap()
+        shoot("transactions-expense")
+        XCTAssertTrue(expense.isSelected)
+        kinds.matching(NSPredicate(format: "label BEGINSWITH '全部、'")).firstMatch.tap()
+
+        let search = app.textFields["transaction-quick-search"].firstMatch
+        search.tap()
+        search.typeText("999")
+        shoot("transactions-search-empty", settle: 1.5)
+        // Still being typed in after its results came.
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        search.typeText("9")
+        XCTAssertEqual(search.value as? String, "9999")
+        app.terminate()
+    }
+
+    func testTransactionsLargeText() {
+        XCUIDevice.shared.appearance = .light
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "xxxl"), ("UICTContentSizeCategoryAccessibilityL", "ax")] {
+            let app = launch(size)
+            app.compactTab("流水").tap()
+            XCTAssertTrue(app.textFields["transaction-quick-search"].firstMatch.waitForExistence(timeout: 10))
+            shoot("transactions-\(name)")
+            app.terminate()
+        }
+    }
+}
