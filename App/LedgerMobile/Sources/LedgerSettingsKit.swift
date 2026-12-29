@@ -535,7 +535,7 @@ final class LedgerUICardRow: UIView {
 /// symbol, title over one line of detail, what ends the row, and a hairline
 /// over it, which the card cuts off the first row.
 @MainActor
-final class LedgerUIListRow: UIView {
+final class LedgerUIListCardRow: UIView {
     let press = LedgerUIPressable()
     private let title: UILabel
     private let detail: UILabel
