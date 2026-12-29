@@ -269,7 +269,7 @@ struct LedgerUIAccountChoices: LedgerUIFormContent {
             image.contentMode = .center
             for label in [title, caption] { label.fitOneLine() }
             let row = LedgerUI.stack([image, LedgerUI.stack([title, caption], spacing: 2)], axis: .horizontal, spacing: 10, alignment: .center)
-            hold(row, NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14), centered: true)
+            hold(row, NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 24), centered: true)
             NSLayoutConstraint.activate([
                 image.widthAnchor.constraint(equalToConstant: 20),
                 heightAnchor.constraint(greaterThanOrEqualToConstant: 56),
@@ -383,6 +383,8 @@ struct LedgerUISplitWell: LedgerUIFormContent {
             card.addSubview(column)
             pin(card, NSDirectionalEdgeInsets(top: 0, leading: LedgerSpace.page, bottom: 0, trailing: LedgerSpace.page))
             let plus = LedgerUI.symbol("plus", size: LedgerType.body, color: .ledgerThemed(.secondary))
+            // Grows with the words beside it.
+            plus.image = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(font: LedgerUI.font(LedgerType.body)))
             let words = LedgerUI.label(String(localized: "再加一项"), font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.secondary))
             add.hold(LedgerUI.stack([plus, words, LedgerUI.spacer()], axis: .horizontal, spacing: 8, alignment: .center),
                      NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20), centered: true)
@@ -443,7 +445,7 @@ struct LedgerUISplitWell: LedgerUIFormContent {
             addSubview(row)
             NSLayoutConstraint.activate([
                 row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-                row.trailingAnchor.constraint(equalTo: trailingAnchor),
+                row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -LedgerSpace.medium),
                 row.centerYAnchor.constraint(equalTo: centerYAnchor),
                 row.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
                 heightAnchor.constraint(greaterThanOrEqualToConstant: 56),
@@ -557,6 +559,7 @@ struct LedgerUISplitWell: LedgerUIFormContent {
             namePress.accessibilityIdentifier = "manual-entry-item-\(index)"
             namePress.accessibilityLabel = LedgerUI.spoken([line.name, line.caption ?? ""])
             amountPress.isEnabled = !line.automatic
+            amountPress.alpha = line.automatic ? 0.5 : 1
             amountPress.accessibilityTraits = line.automatic ? [.button, .notEnabled] : .button
             amountPress.accessibilityIdentifier = "manual-entry-item-amount-\(index)"
             amountPress.accessibilityLabel = AmountView.spoken(line)
