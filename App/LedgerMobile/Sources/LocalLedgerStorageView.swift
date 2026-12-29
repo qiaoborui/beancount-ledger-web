@@ -55,7 +55,7 @@ struct LocalLedgerStorageView: View {
     #endif
 
     var body: some View {
-        LedgerUIFormPage(style: .plain, refresh: { await reloadStatus() }, sections: sections)
+        LedgerUIFormPage(style: .banded, refresh: { await reloadStatus() }, sections: sections)
         .background(disk.dialogs)
         .navigationTitle("存储与同步")
         .terminalNativeChrome()
@@ -113,7 +113,7 @@ struct LocalLedgerStorageView: View {
         if let message = error ?? status?.message {
             sections.append(LedgerUIFormSection(id: "message", items: [
                 .content(id: "message", LedgerUIFormWords(text: message, token: error == nil ? .secondary : .expense, selectable: true), ruled: true),
-            ]))
+            ], ground: .systemBackground))
         }
         if let paths = status?.conflictPaths, !paths.isEmpty { sections.append(conflictSection(paths)) }
         if showsDiskFolderSection { sections.append(disk.section(held: held)) }
@@ -123,10 +123,10 @@ struct LocalLedgerStorageView: View {
         return sections
     }
 
-    private func button(_ id: String, _ title: String, _ variant: LedgerUIFormButtons.Variant = .outline, enabled: Bool = true,
+    private func button(_ id: String, _ title: String, _ variant: LedgerUIFormButtons.Variant = .outline, symbol: String? = nil, enabled: Bool = true,
                         _ run: @escaping (UIView) -> Void) -> LedgerUIFormItem {
         .content(id: id, LedgerUIFormButtons(buttons: [
-            .init(id: id, title: title, variant: variant, enabled: enabled, held: held, tap: LedgerUIFormAction(run)),
+            .init(id: id, title: title, symbol: symbol, variant: variant, enabled: enabled, held: held, tap: LedgerUIFormAction(run)),
         ]))
     }
 
@@ -145,14 +145,14 @@ struct LocalLedgerStorageView: View {
         if session.hasLocalRemoteSync, session.localAutomaticSyncEnabled { pairs.append(backgroundRefreshRow) }
         #endif
         return LedgerUIFormSection(id: "summary", footer: String(localized: "查询、统计、校验和保存都在本机执行。存储提供方负责版本交换，离线时仍可继续使用账本。"),
-                                   items: [.content(id: "summary", LedgerUIFormKeys(pairs: pairs))])
+                                   items: [.content(id: "summary", LedgerUIFormKeys(pairs: pairs, insets: NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 18, trailing: 20)))])
     }
 
     private func conflictSection(_ paths: [String]) -> LedgerUIFormSection {
         var items: [LedgerUIFormItem] = paths.map { path in
             .content(id: "conflict-\(path)", LedgerUIFormWords(
                 text: path, token: .ink, mono: true, selectable: true,
-                insets: NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20), least: 44, underlined: true))
+                insets: NSDirectionalEdgeInsets(top: 4 + 1 / 6, leading: 20, bottom: 4 + 1 / 6, trailing: 20), least: 44, underlined: true))
         }
         items.append(button("conflict-keep-local", usesDiskFolder ? String(localized: "保留 App 里的版本") : String(localized: "保留这些文件的本机版本")) { _ in
             conflictChoice = true
@@ -164,7 +164,7 @@ struct LocalLedgerStorageView: View {
         })
         items.append(button("conflict-export", String(localized: "导出两边版本供检查"), .quiet) { _ in Task { await exportConflicts() } })
         if let conflictExport {
-            items.append(button("conflict-share", String(localized: "分享冲突文件"), .quiet) { LedgerUI.share([conflictExport], from: $0) })
+            items.append(button("conflict-share", String(localized: "分享冲突文件"), .quiet, symbol: "square.and.arrow.up") { LedgerUI.share([conflictExport], from: $0) })
         }
         return LedgerUIFormSection(id: "conflicts", header: String(localized: "需要处理的文件"), items: items)
     }
@@ -212,7 +212,7 @@ struct LocalLedgerStorageView: View {
                 id: "local-git-auto-sync", title: String(localized: "自动同步"), end: .toggle(session.localAutomaticSyncEnabled), enabled: !held,
                 set: LedgerUIFormAction { enabled in
                     Task { await session.setLocalAutomaticSyncEnabled(enabled); await reloadStatus() }
-                }, ruled: false)),
+                }, ruled: false, least: 61)),
             button("local-git-sync", String(localized: "立即同步"), enabled: canSynchronize) { _ in
                 if session.localFolderConfiguration != nil { Task { await synchronize() } } else { confirmingSync = true }
             },

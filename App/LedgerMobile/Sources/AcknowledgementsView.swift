@@ -31,7 +31,7 @@ struct AcknowledgementsView: View {
 
     private var sections: [LedgerUIFormSection] {
         func row(_ id: String, _ title: String, _ detail: String, _ page: Page) -> LedgerUIFormItem {
-            .row(LedgerUIFormRow(id: id, title: title, detail: detail, end: .disclosure, tap: LedgerUIFormAction { opened = page }))
+            .row(LedgerUIFormRow(id: id, title: title, detail: detail, end: .disclosure, tap: LedgerUIFormAction { opened = page }, least: 78))
         }
         var items = components.map { row("acknowledgement-\($0.id)", $0.name, $0.detail, .license(title: $0.name, files: $0.files)) }
         if !crates.isEmpty {
@@ -47,7 +47,7 @@ struct AcknowledgementsView: View {
         return [
             LedgerUIFormSection(id: "thanks", header: String(localized: "致谢"), items: [
                 .content(id: "thanks-text", LedgerUIFormWords(
-                    text: thanks, token: .secondary, insets: NSDirectionalEdgeInsets(top: 19, leading: 20, bottom: 19, trailing: 20)), ruled: true),
+                    text: thanks, token: .secondary, insets: NSDirectionalEdgeInsets(top: 23, leading: 16, bottom: 23, trailing: 16)), ruled: true),
             ]),
             LedgerUIFormSection(id: "licenses", header: String(localized: "开源许可"),
                                 footer: String(localized: "内置 Linux 的 Alpine 根文件系统在使用时才下载，不随 App 分发，其中的软件包遵循各自的许可证。"),
