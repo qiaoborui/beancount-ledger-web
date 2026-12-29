@@ -48,12 +48,16 @@ class LedgerUIFormContentView<Content: LedgerUIFormContent>: UIView, UIContentVi
         addSubview(view)
         let foot = bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: insets.bottom)
         foot.priority = .init(999)
+        // The list asks for a size without a height, at `fittingSizeLevel`:
+        // a view with no height of its own would answer an endless one.
+        let shrink = view.heightAnchor.constraint(equalToConstant: 0)
+        shrink.priority = .init(60)
         NSLayoutConstraint.activate([
             view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: insets.leading),
             trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: insets.trailing),
             view.topAnchor.constraint(equalTo: topAnchor, constant: insets.top),
             view.heightAnchor.constraint(greaterThanOrEqualToConstant: least),
-            foot,
+            foot, shrink,
         ])
     }
 }
@@ -66,7 +70,7 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     var token = LedgerThemeToken.meta
     var mono = false
     var selectable = false
-    var insets = NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+    var insets = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
     var least: CGFloat = 0
     /// Taller words scroll inside this height.
     var most: CGFloat?
@@ -172,6 +176,7 @@ final class LedgerUITextPageController: UIViewController, LedgerUIKitTopInset {
         func add(_ string: String, _ token: LedgerThemeToken, before: CGFloat) {
             let paragraph = NSMutableParagraphStyle()
             paragraph.paragraphSpacingBefore = before
+            paragraph.lineBreakStrategy = .standard
             text.append(NSAttributedString(string: string, attributes: [
                 .font: LedgerUI.mono(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(token), .paragraphStyle: paragraph,
             ]))
@@ -248,7 +253,9 @@ final class LedgerUITextEditorController: UIViewController, LedgerUIKitTopInset,
         loadViewIfNeeded()
         if self.typeSize != typeSize {
             self.typeSize = typeSize
-            editor.font = .monospacedSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .body).pointSize, weight: .regular)
+            // The text style's own design keeps the style's line height.
+            let body = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body)
+            editor.font = UIFont(descriptor: body.withDesign(.monospaced) ?? body, size: 0)
         }
         // Setting the same text would move the caret and end a word half typed.
         if editor.markedTextRange == nil, editor.text != text { editor.text = text }
@@ -278,7 +285,7 @@ struct LedgerUIFormButtons: LedgerUIFormContent {
     }
 
     var buttons: [Button]
-    var insets = NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+    var insets = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
 
     func makeContentView() -> any UIView & UIContentView { ButtonsView(self) }
 
@@ -332,8 +339,11 @@ private final class LedgerUIFormCapsule: UIControl {
         }
         let title = LedgerUI.label(button.title, font: LedgerUI.font(LedgerType.body, .medium), color: color)
         title.textAlignment = .center
-        let icon = button.symbol.map { LedgerUI.symbol($0, size: LedgerUI.font(LedgerType.body).pointSize, weight: .medium, color: color) }
-        let line = LedgerUI.stack([icon, title].compactMap { $0 }, axis: .horizontal, spacing: 6, alignment: .center)
+        let icon = button.symbol.map { LedgerUI.symbol($0, size: LedgerUI.font(LedgerType.body).pointSize * 1.27, weight: .medium, color: color) }
+        // As a label in a list: a symbol larger than the words, in a column.
+        icon?.contentMode = .center
+        icon?.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        let line = LedgerUI.stack([icon, title].compactMap { $0 }, axis: .horizontal, spacing: 17, alignment: .center)
         for view in [capsule, line] {
             view.isUserInteractionEnabled = false
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -381,7 +391,7 @@ struct LedgerUIFormKeys: LedgerUIFormContent {
     }
 
     var pairs: [Pair]
-    var insets = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 18, trailing: 20)
+    var insets = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16)
 
     func makeContentView() -> any UIView & UIContentView { KeysView(self) }
 
@@ -411,13 +421,31 @@ struct LedgerUIFormKeys: LedgerUIFormContent {
                                            color: .ledgerThemed(pair.token), lines: pair.lines)
                 label.setContentCompressionResistancePriority(.required, for: .horizontal)
                 let row = LedgerUI.stack([label, LedgerUI.spacer(), value], axis: .horizontal, spacing: 12, alignment: .firstBaseline)
-                let box = LedgerUI.padded(row, UIEdgeInsets(top: 3, left: 0, bottom: 3, right: 0))
-                // VoiceOver reads the pair as one element.
+                // VoiceOver reads the pair as one element; tests still find its words.
+                let box = PairView(words: [label, value])
+                let pins = LedgerUIPins(row, in: box)
+                pins.set(.zero, top: 3, bottom: 3)
                 box.isAccessibilityElement = true
                 box.accessibilityTraits = .staticText
                 box.accessibilityLabel = LedgerUI.spoken([pair.label, pair.value])
                 column.addArrangedSubview(box)
             }
+        }
+    }
+
+    private final class PairView: UIView {
+        private let words: [UILabel]
+
+        init(words: [UILabel]) {
+            self.words = words
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override var automationElements: [Any]? {
+            get { words }
+            set {}
         }
     }
 }
@@ -433,7 +461,7 @@ struct LedgerUIFormChips: LedgerUIFormContent {
 
     var chips: [Chip]
     var toggle: LedgerUIFormAction<Int>
-    var insets = NSDirectionalEdgeInsets(top: 17, leading: 20, bottom: 17, trailing: 20)
+    var insets = NSDirectionalEdgeInsets(top: 21, leading: 16, bottom: 21, trailing: 16)
 
     func makeContentView() -> any UIView & UIContentView { ChipsView(self) }
 
@@ -459,24 +487,26 @@ struct LedgerUIFormChips: LedgerUIFormContent {
 private final class LedgerUIFormChip: UIControl {
     init(_ chip: LedgerUIFormChips.Chip, tap: @escaping () -> Void) {
         super.init(frame: .zero)
+        // The ring lies half over the capsule, as a stroke does.
         let capsule = LedgerUIWell(color: chip.on ? .ledgerThemed(.mark) : .clear, radius: nil)
-        capsule.layer.borderWidth = 1
-        capsule.layer.borderColor = UIColor.ledgerThemed(.rule).resolvedColor(with: traitCollection).cgColor
-        capsule.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LedgerUIWell, _) in
+        let ring = LedgerUIWell(color: .clear, radius: nil)
+        ring.layer.borderWidth = 1
+        ring.layer.borderColor = UIColor.ledgerThemed(.rule).resolvedColor(with: traitCollection).cgColor
+        ring.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LedgerUIWell, _) in
             view.layer.borderColor = UIColor.ledgerThemed(.rule).resolvedColor(with: view.traitCollection).cgColor
         }
         let title = LedgerUI.label(chip.title, font: LedgerUI.font(LedgerType.note, chip.on ? .medium : .regular),
                                    color: chip.on ? .ledgerThemed(.onMark) : .ledgerThemed(.ink))
         title.textAlignment = .center
-        for view in [capsule, title] {
+        for (view, out) in [(capsule, -0.5), (ring, 0.5), (title, 0)] as [(UIView, CGFloat)] {
             view.isUserInteractionEnabled = false
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
             NSLayoutConstraint.activate([
-                view.leadingAnchor.constraint(equalTo: leadingAnchor),
-                view.trailingAnchor.constraint(equalTo: trailingAnchor),
-                view.topAnchor.constraint(equalTo: topAnchor),
-                view.bottomAnchor.constraint(equalTo: bottomAnchor),
+                view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -out),
+                view.trailingAnchor.constraint(equalTo: trailingAnchor, constant: out),
+                view.topAnchor.constraint(equalTo: topAnchor, constant: -out),
+                view.bottomAnchor.constraint(equalTo: bottomAnchor, constant: out),
             ])
         }
         heightAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
@@ -496,7 +526,8 @@ private final class LedgerUIFormChip: UIControl {
 /// A row that can be written in.
 @MainActor
 protocol LedgerUIFormWriting: UIView {
-    var isWriting: Bool { get }
+    /// The field that is being written in.
+    var writing: UIView? { get }
 }
 
 /// A field to write in, under its name where the page gives it one.
@@ -515,7 +546,7 @@ struct LedgerUIFormField: LedgerUIFormContent {
     /// A strong line under the field.
     var underlined = false
     var enabled = true
-    var insets = NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+    var insets = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
     var change: LedgerUIFormAction<String>
 
     func makeContentView() -> any UIView & UIContentView { FieldView(self) }
@@ -523,13 +554,13 @@ struct LedgerUIFormField: LedgerUIFormContent {
     private final class FieldView: LedgerUIFormContentView<LedgerUIFormField>, LedgerUIFormWriting, UITextFieldDelegate {
         private let label = UILabel()
         private let field = UITextField()
-        var isWriting: Bool { field.isFirstResponder }
+        var writing: UIView? { field.isFirstResponder ? field : nil }
 
         override func build() {
             label.isAccessibilityElement = true
             let line = LedgerUI.padded(field, UIEdgeInsets(top: 0, left: 0, bottom: content.underlined ? 10 : 0, right: 0))
             let column = LedgerUI.stack([label, line], spacing: 2)
-            pin(column, content.insets, least: content.label == nil ? 22 : 0)
+            pin(column, content.insets, least: content.label == nil ? 22 + 1 / 3 : 0)
             if content.underlined { LedgerUIFormLine.under(column, in: self, strong: true) }
             field.delegate = self
             field.addAction(UIAction { [weak self] _ in
@@ -613,7 +644,7 @@ struct LedgerUIFormFact: LedgerUIFormContent {
     var title: String
     var value: String
     var mono = false
-    var insets = NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+    var insets = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
 
     func makeContentView() -> any UIView & UIContentView { FactView(self) }
 
@@ -627,7 +658,7 @@ struct LedgerUIFormFact: LedgerUIFormContent {
             value.textAlignment = .right
             title.setContentCompressionResistancePriority(.required, for: .horizontal)
             let row = LedgerUI.stack([title, LedgerUI.spacer(), value], axis: .horizontal, spacing: 8, alignment: .firstBaseline)
-            pin(row, content.insets, least: 22)
+            pin(row, content.insets, least: 22 + 1 / 3)
             isAccessibilityElement = true
             accessibilityTraits = .staticText
         }
@@ -654,7 +685,8 @@ struct LedgerUIFormEntry: LedgerUIFormContent {
     var value: String?
     var chevron = false
     var enabled = true
-    var insets = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+    /// In the middle of a row of a plain list's least height.
+    var insets = NSDirectionalEdgeInsets(top: 4 + 1 / 6, leading: 20, bottom: 4 + 1 / 6, trailing: 20)
     var tap: LedgerUIFormAction<Void>
 
     func makeContentView() -> any UIView & UIContentView { EntryView(self) }
@@ -665,11 +697,14 @@ struct LedgerUIFormEntry: LedgerUIFormContent {
         private let detail = UILabel()
         private let value = UILabel()
         private let chevron = LedgerUI.symbol("chevron.right", size: 12, weight: .semibold, color: .ledgerThemed(.edge))
+        private var line: UIStackView!
 
         override func build() {
             let words = LedgerUI.stack([title, detail], spacing: 2)
             // The value sits on the title's line, not at the middle of both.
-            let line = LedgerUI.stack([words, value], axis: .horizontal, spacing: 12, alignment: .firstBaseline)
+            line = LedgerUI.stack([words, value], axis: .horizontal, spacing: 12)
+            // The symbol's own box sits a point high in a line.
+            chevron.transform = CGAffineTransform(translationX: 0, y: 1)
             let row = LedgerUI.stack([line, chevron], axis: .horizontal, spacing: 12, alignment: .center)
             words.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             title.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
@@ -701,6 +736,7 @@ struct LedgerUIFormEntry: LedgerUIFormContent {
             LedgerUI.set(detail, content.detail ?? "", font: content.monoDetail ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.note),
                          color: .ledgerThemed(.meta))
             value.isHidden = content.value == nil
+            line.alignment = content.value == nil ? .center : .firstBaseline
             LedgerUI.set(value, content.value ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
             chevron.isHidden = !content.chevron
             press.isEnabled = content.enabled
