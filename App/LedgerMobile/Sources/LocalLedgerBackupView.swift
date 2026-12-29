@@ -23,7 +23,7 @@ struct LocalLedgerBackupView: View {
     private var held: Bool { busy || session.isStorageSyncBusy || session.isLocalOperationBusy }
 
     var body: some View {
-        LedgerUIFormPage(style: .plain, refresh: { await reload() }, sections: sections)
+        LedgerUIFormPage(style: .banded, refresh: { await reload() }, sections: sections)
         .overlay {
             if busy {
                 ProgressView("正在处理备份")
@@ -71,15 +71,15 @@ struct LocalLedgerBackupView: View {
                 .init(label: String(localized: "备份文件夹"), value: folder?.displayName ?? String(localized: "未选择")),
                 .init(label: String(localized: "自动备份"), value: folder == nil ? "—" : (automatic ? String(localized: "每天一次") : String(localized: "已关闭"))),
                 .init(label: String(localized: "最近备份"), value: lastBackup.map(Self.time) ?? String(localized: "暂无")),
-            ]))])]
+            ], insets: NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 18, trailing: 20)))])]
         if let error {
             sections.append(LedgerUIFormSection(id: "error", items: [
                 .content(id: "error", LedgerUIFormWords(text: error, token: .expense, selectable: true), ruled: true),
-            ]))
+            ], ground: .systemBackground))
         } else if let notice {
             sections.append(LedgerUIFormSection(id: "notice", items: [
                 .content(id: "notice", LedgerUIFormWords(text: notice, token: .secondary), ruled: true),
-            ]))
+            ], ground: .systemBackground))
         }
         sections.append(actionSection)
         if folder != nil {
@@ -90,7 +90,7 @@ struct LocalLedgerBackupView: View {
         }
         sections.append(LedgerUIFormSection(id: "about", items: [.content(id: "about", LedgerUIFormWords(
             text: String(localized: "iCloud 云盘中的备份未做额外加密；开启 iCloud 高级数据保护后由 Apple 端到端加密。恢复前会先备份当前账本，恢复内容需通过完整账本校验才会生效。已连接 Git 的账本恢复后会作为一次本地修改同步到远端；若远端同时有修改，会进入现有的冲突处理。"),
-            insets: Self.edgeToEdge, least: 44))]))
+            insets: Self.edgeToEdge, least: 52 + 1 / 3))]))
         return sections
     }
 
@@ -113,7 +113,7 @@ struct LocalLedgerBackupView: View {
                 set: LedgerUIFormAction { enabled in
                     automatic = enabled
                     if let ledgerID { LedgerBackupFolder.setAutomatic(enabled, for: ledgerID) }
-                }, ruled: false)))
+                }, ruled: false, least: 61)))
         }
         return LedgerUIFormSection(id: "actions", footer: String(localized: "自动备份在打开并解锁账本时运行，每天最多一次；内容未变化时不会重复写入。每个账本保留最近 30 份。"),
                                    items: items)
@@ -122,7 +122,7 @@ struct LocalLedgerBackupView: View {
     private func backupSection(_ id: String, title: String, entries: [LedgerBackupEntry], empty: String?) -> LedgerUIFormSection {
         var items: [LedgerUIFormItem] = []
         if entries.isEmpty, let empty {
-            items.append(.content(id: "\(id)-empty", LedgerUIFormWords(text: empty, insets: Self.edgeToEdge, least: 44)))
+            items.append(.content(id: "\(id)-empty", LedgerUIFormWords(text: empty, insets: Self.edgeToEdge, least: 52 + 1 / 3)))
         }
         for entry in entries {
             items.append(.content(id: "\(id)-\(entry.id)", LedgerUIFormEntry(
