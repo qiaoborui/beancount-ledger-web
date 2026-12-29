@@ -22,202 +22,107 @@ struct ManualEntryPostingsView: View {
     @State private var costTarget: Target?
     @State private var datePresented = false
     @State private var tagsPresented = false
-    /// The field being typed in. Each has its own value: with one shared flag,
-    /// moving from a field to the next can drop the keyboard.
-    @FocusState private var focus: String?
+    @State private var writing = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    detailWell
-                    heading(String(localized: "分录")) { balanceLabel }
-                    VStack(spacing: 6) {
-                        ForEach(Array(postings.enumerated()), id: \.element.id) { index, posting in
-                            postingWell(index, posting)
-                        }
-                    }
-                    addButton(String(localized: "添加分录")) {
-                        postings.append(EditableTransactionPosting(account: "", amount: "", currency: defaultCurrency))
-                    }
-                    .accessibilityIdentifier("transaction-edit-add-posting")
-                    heading(String(localized: "元数据")) { EmptyView() }
-                    if !details.metadata.isEmpty { metadataWell }
-                    addButton(String(localized: "添加字段")) { details.metadata.append(.init()) }
-                        .accessibilityIdentifier("transaction-edit-add-metadata")
-                }
-                .padding(.horizontal, LedgerSpace.page)
-                .padding(.vertical, LedgerSpace.medium)
-            }
-            .ledgerToast($errorMessage)
-            .scrollDismissesKeyboard(.interactively)
-            if focus == nil { saveButton } else { doneButton }
-        }
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity)
-        .background(BalancedPalette.page)
-        .disabled(saving)
-        .sheet(item: $accountTarget) { target in
-            NavigationStack {
-                LedgerAccountPicker(
-                    closes: true, title: String(localized: "选择账户"),
-                    accounts: accounts.filter(\.active).map {
-                        LedgerAccountChoice(account: $0.account, label: $0.displayLabel, group: $0.group, active: $0.active)
-                    },
-                    selection: binding(target.id, \.account, default: ""))
-            }
-            .ledgerPrivacyProtectedSheet()
-        }
-        .sheet(item: $costTarget) { target in
-            if let index = postings.firstIndex(where: { $0.id == target.id }) {
-                ManualEntryCostSheet(posting: postings[index], defaultCurrency: defaultCurrency) { changed in
-                    if let index = postings.firstIndex(where: { $0.id == changed.id }) { postings[index] = changed }
+        LedgerUIEntryPage(bar: LedgerUIEntryPart("bar", bar), parts: parts, foot: [foot], enabled: !saving, errorMessage: $errorMessage,
+                          writing: { writing = $0 })
+            .sheet(item: $accountTarget) { target in
+                NavigationStack {
+                    LedgerAccountPicker(
+                        closes: true, title: String(localized: "选择账户"),
+                        accounts: accounts.filter(\.active).map {
+                            LedgerAccountChoice(account: $0.account, label: $0.displayLabel, group: $0.group, active: $0.active)
+                        },
+                        selection: binding(target.id, \.account, default: ""))
                 }
                 .ledgerPrivacyProtectedSheet()
             }
-        }
-        .sheet(isPresented: $datePresented) { ManualEntryDateSheet(date: $details.date) }
-        .sheet(isPresented: $tagsPresented) { ManualEntryTagSheet(tags: $details.tags, known: history.tags) }
-    }
-
-    // MARK: Bars
-
-    private var topBar: some View {
-        HStack {
-            Button(action: onCancel) { ManualEntryRoundGlyph(symbol: "xmark") }
-                .accessibilityLabel("取消")
-                .accessibilityIdentifier("transaction-edit-cancel")
-            Spacer()
-            Text(isNew ? "分录" : "编辑分录").balancedFont(size: LedgerType.body, weight: .semibold)
-                .foregroundStyle(BalancedPalette.ink)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            if let onShowKeypad {
-                Button {
-                    focus = nil
-                    onShowKeypad()
-                } label: { ManualEntryRoundGlyph(symbol: "circle.grid.3x3") }
-                    .accessibilityLabel("回到键盘记账")
-                    .accessibilityIdentifier("manual-entry-keypad")
-            } else {
-                Color.clear.frame(width: 44, height: 44)
+            .sheet(item: $costTarget) { target in
+                if let index = postings.firstIndex(where: { $0.id == target.id }) {
+                    ManualEntryCostSheet(posting: postings[index], defaultCurrency: defaultCurrency) { changed in
+                        if let index = postings.firstIndex(where: { $0.id == changed.id }) { postings[index] = changed }
+                    }
+                    .ledgerPrivacyProtectedSheet()
+                }
             }
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, LedgerSpace.page)
-        .padding(.top, 14)
-        .padding(.bottom, 6)
+            .sheet(isPresented: $datePresented) { ManualEntryDateSheet(date: $details.date) }
+            .sheet(isPresented: $tagsPresented) { ManualEntryTagSheet(tags: $details.tags, known: history.tags) }
     }
 
-    /// Takes the save button's place while typing. A keyboard toolbar would
-    /// cover the page for VoiceOver.
-    private var doneButton: some View {
-        Button { focus = nil } label: { Text("完成").frame(maxWidth: .infinity) }
-            .buttonStyle(.balanced(.outline))
-            .accessibilityIdentifier("transaction-edit-keyboard-done")
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.vertical, LedgerSpace.small)
+    // MARK: The page
+
+    private var bar: LedgerUIEntryTitleBar {
+        LedgerUIEntryTitleBar(
+            title: isNew ? String(localized: "分录") : String(localized: "编辑分录"),
+            close: LedgerUIFormAction { onCancel() },
+            keypad: onShowKeypad.map { show in
+                LedgerUIFormAction {
+                    LedgerUI.endEditing()
+                    show()
+                }
+            })
     }
 
-    private var saveButton: some View {
-        Button {
-            LedgerFeedback.light()
-            onSave()
-        } label: {
-            HStack(spacing: LedgerSpace.small) {
-                if saving { ProgressView().tint(BalancedPalette.onFill) }
-                Text(saving ? "正在验证…" : isNew ? "预览并保存" : "保存修改")
-            }
-            .frame(maxWidth: .infinity)
+    /// 完成 takes the save button's place while typing. A keyboard toolbar
+    /// would cover the page for VoiceOver.
+    private var foot: LedgerUIEntryPart {
+        if writing {
+            return LedgerUIEntryPart("done", LedgerUIEntryButton(id: "transaction-edit-keyboard-done", title: String(localized: "完成"), quiet: true,
+                                                                 tap: LedgerUIFormAction { LedgerUI.endEditing() }))
         }
-        .buttonStyle(.balanced(.primary))
-        .accessibilityLabel(saving ? "正在验证并保存" : isNew ? "预览并保存" : "保存修改")
-        .accessibilityIdentifier("transaction-edit-save")
-        .padding(.horizontal, LedgerSpace.page)
-        .padding(.vertical, LedgerSpace.small)
+        let title = isNew ? String(localized: "预览并保存") : String(localized: "保存修改")
+        return LedgerUIEntryPart("save", LedgerUIEntryButton(
+            id: "transaction-edit-save", title: saving ? String(localized: "正在验证…") : title,
+            spoken: saving ? String(localized: "正在验证并保存") : title, busy: saving,
+            tap: LedgerUIFormAction {
+                LedgerFeedback.light()
+                onSave()
+            }))
+    }
+
+    private var parts: [LedgerUIEntryPart] {
+        let balance = balanceText
+        var parts = [
+            LedgerUIEntryPart("details", detailWell),
+            LedgerUIEntryPart("heading-postings", LedgerUIEntryHeading(title: String(localized: "分录"), aside: balance?.0, token: balance?.1 ?? .meta)),
+        ]
+        for (index, posting) in postings.enumerated() { parts.append(LedgerUIEntryPart(posting.id.uuidString, well(index, posting))) }
+        parts.append(LedgerUIEntryPart("add-posting", LedgerUIEntryAdd(
+            id: "transaction-edit-add-posting", title: String(localized: "添加分录"),
+            tap: LedgerUIFormAction { postings.append(EditableTransactionPosting(account: "", amount: "", currency: defaultCurrency)) })))
+        parts.append(LedgerUIEntryPart("heading-metadata", LedgerUIEntryHeading(title: String(localized: "元数据"))))
+        if !details.metadata.isEmpty { parts.append(LedgerUIEntryPart("metadata", metadataWell)) }
+        parts.append(LedgerUIEntryPart("add-metadata", LedgerUIEntryAdd(
+            id: "transaction-edit-add-metadata", title: String(localized: "添加字段"),
+            tap: LedgerUIFormAction { details.metadata.append(.init()) })))
+        return parts
     }
 
     // MARK: Details
 
-    private var detailWell: some View {
-        VStack(spacing: 0) {
-            detailField(String(localized: "商户"), $details.payee, "transaction-edit-payee")
-            rule
-            detailField(String(localized: "说明"), $details.narration, "transaction-edit-narration")
-            rule
-            detailButton(String(localized: "日期"), LedgerDateLabel.monthDay(details.date), "transaction-edit-date") { datePresented = true }
-            rule
-            detailButton(String(localized: "标签"), details.tags.isEmpty ? String(localized: "无")
-                         : details.tags.map { "#" + $0 }.joined(separator: " "), "transaction-edit-tags") { tagsPresented = true }
-        }
-        .modifier(ManualEntryWell())
-    }
-
-    private var rule: some View {
-        Rectangle().fill(BalancedPalette.rule).frame(height: 0.5).padding(.horizontal, LedgerSpace.card)
-    }
-
-    private func detailField(_ title: String, _ text: Binding<String>, _ identifier: String) -> some View {
-        HStack(spacing: LedgerSpace.medium) {
-            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).fixedSize()
-            TextField("选填", text: text)
-                .balancedFont(size: LedgerType.body, weight: .medium)
-                .foregroundStyle(BalancedPalette.ink)
-                .multilineTextAlignment(.trailing)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .focused($focus, equals: identifier)
-                .accessibilityLabel(title)
-                .accessibilityIdentifier(identifier)
-        }
-        .padding(.horizontal, LedgerSpace.card)
-        .frame(minHeight: 46)
-    }
-
-    private func detailButton(_ title: String, _ value: String, _ identifier: String, action: @escaping () -> Void) -> some View {
-        Button {
-            focus = nil
-            action()
-        } label: {
-            HStack(spacing: LedgerSpace.medium) {
-                Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).fixedSize()
-                Spacer(minLength: 0)
-                Text(value).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-            }
-            .padding(.horizontal, LedgerSpace.card)
-            .frame(minHeight: 46)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(identifier)
+    private var detailWell: LedgerUIEntryDetails {
+        LedgerUIEntryDetails(rows: [
+            .init(id: "transaction-edit-payee", title: String(localized: "商户"), value: details.payee, writes: true),
+            .init(id: "transaction-edit-narration", title: String(localized: "说明"), value: details.narration, writes: true),
+            .init(id: "transaction-edit-date", title: String(localized: "日期"), value: LedgerDateLabel.monthDay(details.date)),
+            .init(id: "transaction-edit-tags", title: String(localized: "标签"),
+                  value: details.tags.isEmpty ? String(localized: "无") : details.tags.map { "#" + $0 }.joined(separator: " ")),
+        ], write: LedgerUIFormAction { edit in
+            if edit.0 == "transaction-edit-payee" { details.payee = edit.1 } else { details.narration = edit.1 }
+        }, open: LedgerUIFormAction { id in
+            LedgerUI.endEditing()
+            if id == "transaction-edit-date" { datePresented = true } else { tagsPresented = true }
+        })
     }
 
     // MARK: Postings
 
-    private func heading(_ title: String, @ViewBuilder trailing: () -> some View) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            trailing()
-        }
-        .padding(.horizontal, 4)
-        .padding(.top, 22)
-        .padding(.bottom, 10)
-    }
-
-    @ViewBuilder
-    private var balanceLabel: some View {
+    private var balanceText: (String, LedgerThemeToken)? {
         switch ManualEntryPostings.balance(postings) {
-        case .balanced, .automatic:
-            Text("已配平").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.income)
-        case let .off(amounts):
-            Text("还差 \(Self.text(amounts))").balancedFont(size: LedgerType.note).monospacedDigit()
-                .foregroundStyle(BalancedPalette.expense)
-        case .unknown:
-            EmptyView()
+        case .balanced, .automatic: (String(localized: "已配平"), .income)
+        case let .off(amounts): (String(localized: "还差 \(Self.text(amounts))"), .expense)
+        case .unknown: nil
         }
     }
 
@@ -227,102 +132,35 @@ struct ManualEntryPostingsView: View {
             .joined(separator: "，")
     }
 
-    private func postingWell(_ index: Int, _ posting: EditableTransactionPosting) -> some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.small) {
-            HStack(spacing: LedgerSpace.medium) {
-                Button {
-                    focus = nil
-                    accountTarget = Target(id: posting.id)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(posting.account.isEmpty ? String(localized: "选择账户") : ManualEntryView.label(posting.account, in: accounts))
-                            .balancedFont(size: LedgerType.body, weight: .medium)
-                            .foregroundStyle(posting.account.isEmpty ? BalancedPalette.expense : BalancedPalette.ink)
-                        if !posting.account.isEmpty {
-                            Text(posting.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                .truncationMode(.middle)
-                        }
-                    }
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("transaction-edit-posting-account-\(index)")
-                VStack(alignment: .trailing, spacing: 0) {
-                    TextField(automaticAmount(index) ?? String(localized: "自动"), text: binding(posting.id, \.amount, default: ""))
-                        .balancedFont(size: LedgerType.body, weight: .medium)
-                        .monospacedDigit()
-                        .keyboardType(.numbersAndPunctuation)
-                        .focused($focus, equals: "amount-\(posting.id)")
-                        .accessibilityLabel("第 \(index + 1) 条分录金额")
-                        .accessibilityIdentifier("transaction-edit-posting-amount-\(index)")
-                    TextField(defaultCurrency, text: binding(posting.id, \.currency, default: ""))
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                        .textInputAutocapitalization(.characters)
-                        .focused($focus, equals: "currency-\(posting.id)")
-                        .accessibilityLabel("第 \(index + 1) 条分录币种")
-                        .accessibilityIdentifier("transaction-edit-posting-currency-\(index)")
-                }
-                .foregroundStyle(BalancedPalette.ink)
-                .multilineTextAlignment(.trailing)
-                .autocorrectionDisabled()
-                .frame(width: 112)
-            }
-            if showsFooter(posting) { HStack(spacing: 6) {
-                if posting.amount.trimmingCharacters(in: .whitespaces).isEmpty {
-                    capsule(String(localized: "自动配平"), filled: true)
-                } else if takesCost(posting) {
-                    Button { focus = nil; costTarget = Target(id: posting.id) } label: {
-                        HStack(spacing: 6) {
-                            if let cost = Self.costText(posting) { capsule(cost, filled: true) }
-                            if let price = Self.priceText(posting) { capsule(price, filled: true) }
-                            if !posting.hasCostOrPrice { capsule(String(localized: "＋ 成本或价格"), filled: false) }
-                        }
-                        .frame(minHeight: 32)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("transaction-edit-posting-cost-\(index)")
-                }
-                Spacer(minLength: 0)
-                if postings.count > 2 {
-                    Button {
-                        LedgerFeedback.light()
-                        focus = nil
-                        withLedgerAnimation(LedgerMotion.entry) { postings.removeAll { $0.id == posting.id } }
-                    } label: {
-                        Image(systemName: "minus.circle").font(.system(size: 15)).foregroundStyle(BalancedPalette.meta)
-                            .frame(width: 44, height: 32, alignment: .trailing).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("删除第 \(index + 1) 条分录")
-                }
-            } }
-        }
-        .padding(.horizontal, LedgerSpace.card)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
-        .modifier(ManualEntryWell())
+    private func well(_ index: Int, _ posting: EditableTransactionPosting) -> LedgerUIPostingWell {
+        let id = posting.id
+        let blank = posting.amount.trimmingCharacters(in: .whitespaces).isEmpty
+        var well = LedgerUIPostingWell(
+            index: index, name: posting.account.isEmpty ? nil : ManualEntryView.label(posting.account, in: accounts), account: posting.account,
+            amount: posting.amount, amountHint: automaticAmount(index) ?? String(localized: "自动"),
+            currency: posting.currency, currencyHint: defaultCurrency, balances: blank, removable: postings.count > 2,
+            choose: LedgerUIFormAction {
+                LedgerUI.endEditing()
+                accountTarget = Target(id: id)
+            },
+            writeAmount: LedgerUIFormAction { set(id, \.amount, $0) }, writeCurrency: LedgerUIFormAction { set(id, \.currency, $0) },
+            cost: LedgerUIFormAction {
+                LedgerUI.endEditing()
+                costTarget = Target(id: id)
+            },
+            remove: LedgerUIFormAction {
+                LedgerFeedback.light()
+                LedgerUI.endEditing()
+                postings.removeAll { $0.id == id }
+            })
+        if !blank, takesCost(posting) { well.costs = [Self.costText(posting), Self.priceText(posting)].compactMap(\.self) }
+        return well
     }
 
     /// Anything but plain money of the ledger's own currency can have a cost
     /// or a price: a holding, a foreign currency.
     private func takesCost(_ posting: EditableTransactionPosting) -> Bool {
         posting.hasCostOrPrice || posting.currency.trimmingCharacters(in: .whitespaces).uppercased() != defaultCurrency
-    }
-
-    private func showsFooter(_ posting: EditableTransactionPosting) -> Bool {
-        postings.count > 2 || takesCost(posting) || posting.amount.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    private func capsule(_ text: String, filled: Bool) -> some View {
-        Text(text).balancedFont(size: LedgerType.note).monospacedDigit().lineLimit(1)
-            .foregroundStyle(filled ? BalancedPalette.ink : BalancedPalette.meta)
-            .padding(.horizontal, filled ? 10 : 0)
-            .frame(minHeight: 24)
-            .background { if filled { Capsule().fill(BalancedPalette.well) } }
     }
 
     private static func costText(_ posting: EditableTransactionPosting) -> String? {
@@ -345,58 +183,24 @@ struct ManualEntryPostingsView: View {
         return Self.text(amounts).components(separatedBy: " ").first
     }
 
-    private func addButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button {
-            LedgerFeedback.light()
-            withLedgerAnimation(LedgerMotion.entry, action)
-        } label: {
-            Label(title, systemImage: "plus")
-                .balancedFont(size: LedgerType.body)
-                .foregroundStyle(BalancedPalette.secondary)
-                .padding(.horizontal, 4)
-                .frame(minHeight: 48)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
     // MARK: Metadata
 
-    private var metadataWell: some View {
-        VStack(spacing: 0) {
-            ForEach($details.metadata) { $field in
-                HStack(spacing: LedgerSpace.small) {
-                    TextField("字段名", text: $field.key)
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .frame(maxWidth: 130)
-                        .focused($focus, equals: "key-\(field.id)")
-                        .accessibilityLabel("字段名")
-                    TextField("内容", text: $field.text)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .multilineTextAlignment(.trailing)
-                        .focused($focus, equals: "value-\(field.id)")
-                        .accessibilityLabel("\(field.key) 的内容")
-                    Button {
-                        focus = nil
-                        let id = field.id
-                        withLedgerAnimation(LedgerMotion.entry) { details.metadata.removeAll { $0.id == id } }
-                    } label: {
-                        Image(systemName: "minus.circle").font(.system(size: 15)).foregroundStyle(BalancedPalette.meta)
-                            .frame(width: 32, height: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("删除字段 \(field.key)")
-                }
-                .balancedMono(size: LedgerType.note)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .padding(.leading, LedgerSpace.card)
-                .padding(.trailing, LedgerSpace.small)
-                .frame(minHeight: 48)
-            }
-        }
-        .modifier(ManualEntryWell())
-        .accessibilityIdentifier("transaction-edit-metadata")
+    private var metadataWell: LedgerUIEntryMetadata {
+        LedgerUIEntryMetadata(
+            rows: details.metadata.map { .init(id: $0.id, key: $0.key, text: $0.text) },
+            write: LedgerUIFormAction { edit in
+                guard let index = details.metadata.firstIndex(where: { $0.id == edit.id }) else { return }
+                details.metadata[index].key = edit.key
+                details.metadata[index].text = edit.text
+            },
+            remove: LedgerUIFormAction { id in
+                LedgerUI.endEditing()
+                details.metadata.removeAll { $0.id == id }
+            })
+    }
+
+    private func set(_ id: UUID, _ path: WritableKeyPath<EditableTransactionPosting, String>, _ value: String) {
+        if let index = postings.firstIndex(where: { $0.id == id }) { postings[index][keyPath: path] = value }
     }
 
     /// By identity: a posting removed while its field ends editing must not
@@ -405,12 +209,6 @@ struct ManualEntryPostingsView: View {
         Binding(
             get: { postings.first { $0.id == id }?[keyPath: path] ?? fallback },
             set: { value in if let index = postings.firstIndex(where: { $0.id == id }) { postings[index][keyPath: path] = value } })
-    }
-}
-
-private struct ManualEntryWell: ViewModifier {
-    func body(content: Content) -> some View {
-        content.background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
     }
 }
 
