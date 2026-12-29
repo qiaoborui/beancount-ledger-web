@@ -161,7 +161,7 @@ final class PageShotsUITests: XCTestCase {
         XCUIDevice.shared.appearance = .light
         let app = launch()
         openAccounts(app)
-        element(app, "net-worth-trend-range").buttons.element(boundBy: 1).tap()
+        app.buttons["3月"].firstMatch.tap()
         shoot("accounts-range")
         app.buttons.matching(NSPredicate(format: "label == '隐藏金额'")).firstMatch.tap()
         shoot("accounts-hidden")
