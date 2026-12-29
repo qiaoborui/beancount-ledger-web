@@ -464,7 +464,7 @@ struct LedgerUISegmentsBar: LedgerUIFormContent {
         private var segments: LedgerUISegments<Int>!
 
         override func build() {
-            segments = LedgerUISegments(title: { [weak self] in self?.content.titles[$0] ?? "" },
+            segments = LedgerUISegments(marked: true, title: { [weak self] in self?.content.titles[$0] ?? "" },
                                         identifier: { [identifiers = content.identifiers] in identifiers.indices.contains($0) ? identifiers[$0] : nil })
             segments.onSelect = { [weak self] in self?.content.choose.run($0) }
             pin(segments, .zero)

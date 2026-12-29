@@ -166,7 +166,6 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     private var dock: (part: LedgerUICardDock, button: LedgerUICardButton)?
     private let band: UIView?
     private var revealed: String?
-    private var brought: String?
     private var contentHeight: CGFloat = 0
     /// A page measured for its sheet does not bounce while it fits.
     var measured: ((CGFloat) -> Void)? { didSet { scroll.alwaysBounceVertical = measured == nil } }
@@ -223,7 +222,11 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
         let button = next.covered
             ? LedgerUICardButton(id: next.id, title: next.title, busy: next.busy, enabled: next.enabled, tap: next.tap)
             : LedgerUICardButton(id: next.id, wide: next.title, enabled: next.enabled, tap: next.tap)
-        if next.covered, !next.enabled { button.alpha *= 0.4 }
+        if next.covered, !next.enabled {
+            button.alpha *= 0.4
+            // Its words fade over its ground, as SwiftUI's do.
+            button.layer.allowsGroupOpacity = false
+        }
         let space: CGFloat = next.covered ? LedgerSpace.small : 12
         button.translatesAutoresizingMaskIntoConstraints = false
         band.addSubview(button)
@@ -257,18 +260,6 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
         }
     }
 
-    /// Scrolls no further than a part needs to be in sight, once each time
-    /// another is asked for.
-    func bring(_ id: String?) {
-        defer { brought = id }
-        guard let id, id != brought else { return }
-        DispatchQueue.main.async { [weak self] in
-            guard let self, let part = views[id]?.view, part.window != nil else { return }
-            view.layoutIfNeeded()
-            scroll.scrollRectToVisible(part.convert(part.bounds, to: scroll), animated: !UIAccessibility.isReduceMotionEnabled)
-        }
-    }
-
     /// Room under the page's end, such as for a toast over it.
     func leave(_ room: CGFloat) {
         loadViewIfNeeded()
@@ -295,6 +286,8 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
         } else {
             max(0, covered.frame.height - view.safeAreaInsets.bottom)
         }
+        // Not through the keyboard's glass either.
+        if dock?.part.covered == true { band?.isHidden = inset > 0.5 }
         if abs(inset - keyboard) > 0.5 {
             keyboard = inset
             clearFoot()
@@ -414,8 +407,6 @@ struct LedgerUICardFormPage: View {
     /// The part to bring to the top, and room under the page's end.
     var reveal: String?
     var room: CGFloat = 0
-    /// The part to scroll into sight.
-    var bring: String?
     /// Told the height of the page's content, for a sheet no taller than it.
     var measured: ((CGFloat) -> Void)?
     var host: (String) -> AnyView = { _ in AnyView(EmptyView()) }
@@ -430,7 +421,6 @@ struct LedgerUICardFormPage: View {
             controller.show(dock: dock)
             controller.leave(room)
             controller.reveal(reveal)
-            controller.bring(bring)
             controller.measured = measured
         })
         .background(BalancedPalette.page.ignoresSafeArea())
@@ -641,7 +631,7 @@ private final class LedgerUICardChoiceRow: UIView {
     init(_ choice: LedgerUICardChoice) {
         self.choice = choice
         super.init(frame: .zero)
-        segments = LedgerUISegments(title: { [weak self] index in self?.choice.titles[index] ?? "" },
+        segments = LedgerUISegments(marked: true, title: { [weak self] index in self?.choice.titles[index] ?? "" },
                                     identifier: { choice.identifiers.indices.contains($0) ? choice.identifiers[$0] : nil })
         segments.onSelect = { [weak self] index in self?.choice.choose.run(index) }
         segments.translatesAutoresizingMaskIntoConstraints = false

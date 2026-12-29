@@ -36,7 +36,7 @@ struct EventTagListView: View {
 
     var body: some View {
         LedgerUICardFormPage(identifier: "events-list", margin: LedgerSpace.page, bottom: LedgerSpace.section, parts: parts,
-                             bring: selection.map { "event-" + $0 }, host: { id in AnyView(hosted(id)) })
+                             host: { id in AnyView(hosted(id)) })
         .frame(maxWidth: LedgerLayout.readableContentWidth)
         .frame(maxWidth: .infinity)
         .background(BalancedPalette.page.ignoresSafeArea())
