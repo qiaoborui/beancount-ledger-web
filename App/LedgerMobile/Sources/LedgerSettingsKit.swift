@@ -64,6 +64,14 @@ enum LedgerUI {
         stack.axis = axis
         stack.spacing = spacing
         stack.alignment = alignment
+        if alignment == .firstBaseline || alignment == .lastBaseline {
+            // On a baseline the stack is only as high as its first view: a
+            // larger font after it would stand out of the stack.
+            for view in views {
+                view.topAnchor.constraint(greaterThanOrEqualTo: stack.topAnchor).isActive = true
+                view.bottomAnchor.constraint(lessThanOrEqualTo: stack.bottomAnchor).isActive = true
+            }
+        }
         return stack
     }
 
@@ -168,17 +176,25 @@ final class LedgerUICard: LedgerAgentCardSurface {
     required init?(coder: NSCoder) { nil }
 }
 
-/// A plain rounded fill (a `sunken` well, a band).
+/// A plain rounded fill (a `sunken` well, a band); a capsule without `radius`.
 @MainActor
 final class LedgerUIWell: UIView {
-    init(color: UIColor = .ledgerThemed(.sunken), radius: CGFloat) {
+    private let radius: CGFloat?
+
+    init(color: UIColor = .ledgerThemed(.sunken), radius: CGFloat?) {
+        self.radius = radius
         super.init(frame: .zero)
         backgroundColor = color
-        layer.cornerRadius = radius
+        layer.cornerRadius = radius ?? 0
         layer.cornerCurve = .continuous
     }
 
     required init?(coder: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if radius == nil { layer.cornerRadius = bounds.height / 2 }
+    }
 }
 
 /// `LedgerIconWell`: a symbol in a rounded square.

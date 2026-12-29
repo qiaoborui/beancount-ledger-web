@@ -165,6 +165,181 @@ struct LedgerUIListPage<Controller: LedgerUIPlainListController>: View {
     }
 }
 
+// MARK: - A list of entries
+
+/// One row: its place in the list and what it is drawn with.
+struct LedgerUIEntry<Item: Hashable & Sendable, Content: Equatable>: Equatable {
+    var item: Item
+    var content: Content
+}
+
+/// A list page told its rows, top to bottom, on each update. It draws again
+/// only the rows whose content changed; the subclass has a cell for each kind.
+@MainActor
+class LedgerUIEntriesController<Item: Hashable & Sendable, Content: Equatable>: LedgerUIPlainListController {
+    private var contents: [Item: Content] = [:]
+    private var order: [Item] = []
+    private var textSize: CGFloat = 0
+    private(set) var typeSize: DynamicTypeSize = .large
+    private var shown = false
+    private var sides: NSDirectionalEdgeInsets?
+    private(set) var source: UICollectionViewDiffableDataSource<Int, Item>!
+
+    // What a subclass says of its rows.
+
+    /// Registers the cells: a registration is never made while a cell is asked for.
+    func prepareCells() {}
+    func cell(at index: IndexPath, for item: Item) -> UICollectionViewCell { fatalError("cell(at:for:) is the subclass's") }
+    /// A tap on the row does something.
+    func opens(_ item: Item) -> Bool { false }
+    func open(_ item: Item) {}
+    func menu(for item: Item) -> UIMenu? { nil }
+    func trailingSwipe(_ item: Item) -> UISwipeActionsConfiguration? { nil }
+    func willShow(_ item: Item) {}
+    /// Room under the last row.
+    var foot: CGFloat { 0 }
+
+    final func content(of item: Item) -> Content? { contents[item] }
+
+    final func register<Cell: UICollectionViewCell>(
+        _ type: Cell.Type, _ fill: @escaping (Cell, Content, Item) -> Void
+    ) -> UICollectionView.CellRegistration<Cell, Item> {
+        .init { [weak self] cell, _, item in
+            guard let content = self?.contents[item] else { return }
+            fill(cell, content, item)
+        }
+    }
+
+    override func makeLayout() -> UICollectionViewLayout {
+        UICollectionViewCompositionalLayout { [weak self] _, environment in
+            var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
+            configuration.showsSeparators = false
+            configuration.headerTopPadding = 0
+            configuration.backgroundColor = .clear
+            configuration.trailingSwipeActionsConfigurationProvider = { [weak self] index in
+                guard let self, let item = source.itemIdentifier(for: index) else { return nil }
+                return trailingSwipe(item)
+            }
+            let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
+            // Rows run edge to edge; their content keeps clear of the sides.
+            section.contentInsetsReference = .none
+            section.contentInsets.bottom = self?.foot ?? 0
+            return section
+        }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        collection.selfSizingInvalidation = .enabledIncludingConstraints
+        prepareCells()
+        source = UICollectionViewDiffableDataSource(collectionView: collection) { [weak self] _, index, item in
+            self?.cell(at: index, for: item)
+        }
+    }
+
+    /// `live` rows are drawn again each time: they hold a view of SwiftUI's,
+    /// which cannot be compared.
+    final func show(_ entries: [LedgerUIEntry<Item, Content>], live: Set<Item> = [], textSize: CGFloat, typeSize: DynamicTypeSize) {
+        let first = !shown
+        shown = true
+        let textChanged = textSize != self.textSize || typeSize != self.typeSize
+        self.textSize = textSize
+        self.typeSize = typeSize
+        let last = contents
+        var next: [Item: Content] = [:]
+        var order: [Item] = []
+        // The data source stops on an identity given twice.
+        for entry in entries where next.updateValue(entry.content, forKey: entry.item) == nil { order.append(entry.item) }
+        let structureChanged = order != self.order
+        contents = next
+        self.order = order
+
+        var snapshot = NSDiffableDataSourceSnapshot<Int, Item>()
+        snapshot.appendSections([0])
+        snapshot.appendItems(order)
+        if first || textChanged {
+            // Every height changes with the text.
+            source.applySnapshotUsingReloadData(snapshot)
+            return
+        }
+        let redrawn = order.filter { last[$0] != nil && (last[$0] != next[$0] || live.contains($0)) }
+        guard structureChanged || !redrawn.isEmpty else { return }
+        snapshot.reconfigureItems(redrawn)
+        let moves = structureChanged && !UIAccessibility.isReduceMotionEnabled && view.window != nil
+        source.apply(snapshot, animatingDifferences: moves && animatesChange(from: last, to: next))
+    }
+
+    /// Rows coming and going slide into place.
+    func animatesChange(from last: [Item: Content], to next: [Item: Content]) -> Bool { true }
+
+    /// Draws every row again as it is: the room around it changed.
+    final func redrawAll() {
+        guard shown else { return }
+        var snapshot = source.snapshot()
+        snapshot.reconfigureItems(snapshot.itemIdentifiers)
+        source.apply(snapshot, animatingDifferences: false)
+    }
+
+    override func sideInsetsChanged() {
+        let next = rowInsets(0)
+        guard next != sides else { return }
+        sides = next
+        redrawAll()
+    }
+
+    // The delegate's optional methods carry their selectors: the superclass
+    // is the one that says it is the delegate.
+
+    private func opens(at index: IndexPath) -> Bool { source.itemIdentifier(for: index).map { opens($0) } ?? false }
+
+    @objc(collectionView:shouldHighlightItemAtIndexPath:)
+    func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool { opens(at: indexPath) }
+
+    @objc(collectionView:shouldSelectItemAtIndexPath:)
+    func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool { opens(at: indexPath) }
+
+    @objc(collectionView:didSelectItemAtIndexPath:)
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: true)
+        if let item = source.itemIdentifier(for: indexPath), opens(item) { open(item) }
+    }
+
+    @objc(collectionView:contextMenuConfigurationForItemsAtIndexPaths:point:)
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+                        point: CGPoint) -> UIContextMenuConfiguration? {
+        guard indexPaths.count == 1, let item = source.itemIdentifier(for: indexPaths[0]), let menu = menu(for: item) else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }
+    }
+
+    @objc(collectionView:willDisplayCell:forItemAtIndexPath:)
+    func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        if let item = source.itemIdentifier(for: indexPath) { willShow(item) }
+    }
+}
+
+/// An amount as `AmountLabel` words it: a true minus, a mask while amounts
+/// are hidden, and a symbol VoiceOver names even where the eye is spared it.
+struct LedgerUIFigure: Equatable {
+    var text: String
+    var spoken: String
+    var token: LedgerThemeToken = .ink
+}
+
+extension LedgerUIFigure {
+    init(_ minorUnits: Int, _ currency: String, prefix: String = "", token: LedgerThemeToken = .ink, showsCurrency: Bool = true,
+         amountsVisible: Bool) {
+        self.token = token
+        if amountsVisible {
+            text = prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency)
+                .replacingOccurrences(of: "-", with: "−")
+            spoken = prefix + MoneyText.format(minorUnits: minorUnits, currency: currency)
+        } else {
+            text = prefix + "••••••"
+            spoken = prefix + String(localized: "金额已隐藏")
+        }
+    }
+}
+
 /// Pins a view inside a cell's content with insets that can change.
 @MainActor
 final class LedgerUIPins {
@@ -340,6 +515,24 @@ final class LedgerUIRule: UIView {
 }
 
 extension LedgerUI {
+    /// `BalancedKeyTotalText`: a large figure after a smaller, quieter symbol.
+    static func total(_ minorUnits: Int, _ currency: String, size: CGFloat, currencyScale: CGFloat, tracking: CGFloat = 0,
+                      amountsVisible: Bool) -> NSAttributedString {
+        let text = NSMutableAttributedString()
+        if amountsVisible {
+            text.append(NSAttributedString(string: MoneyText.currencySymbol(for: currency), attributes: [
+                .font: LedgerAgentRowType.font(size * currencyScale, relativeTo: .title2),
+                .foregroundColor: UIColor.ledgerThemed(.meta), .kern: tracking,
+            ]))
+        }
+        let number = amountsVisible ? MoneyText.format(minorUnits: abs(minorUnits), currency: currency, showsCurrency: false) : "••••••"
+        text.append(NSAttributedString(string: number, attributes: [
+            .font: LedgerAgentRowType.font(size, .medium, relativeTo: .title2),
+            .foregroundColor: UIColor.ledgerThemed(.ink), .kern: tracking,
+        ]))
+        return text
+    }
+
     /// Parts of one element read as SwiftUI reads a combined element.
     static func spoken(_ parts: [String]) -> String {
         let chinese = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") ?? true

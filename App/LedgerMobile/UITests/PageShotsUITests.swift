@@ -192,4 +192,76 @@ final class PageShotsUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    // MARK: 账户详情
+
+    private func openDaily(_ app: XCUIApplication) {
+        openAccounts(app)
+        app.swipeUp(velocity: .slow)
+        element(app, "account-group-cash").tap()
+        let row = element(app, "account-link-Assets:Bank:Daily-CNY")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["账户流水"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    func testAccountDetail() {
+        for (appearance, name) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
+            XCUIDevice.shared.appearance = appearance
+            let app = launch()
+            openDaily(app)
+            shoot("detail-\(name)-top", settle: 1.5)
+            if name == "light" { writeFrames(app, prefix: "account-", name: "detail-frames") }
+            swipeUpBesideChart(app)
+            shoot("detail-\(name)-scrolled")
+            if name == "light" {
+                writeFrames(app, prefix: "account-", name: "detail-scrolled-frames")
+                let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'account-history-row-'"))
+                    .firstMatch
+                row.press(forDuration: 1)
+                shoot("detail-context-menu")
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.9)).tap()
+                Thread.sleep(forTimeInterval: 0.8)
+                row.tap()
+                shoot("detail-pushed")
+            }
+            app.terminate()
+        }
+    }
+
+    func testAccountDetailStates() {
+        XCUIDevice.shared.appearance = .light
+        let app = launch()
+        openAccounts(app)
+        app.buttons.matching(NSPredicate(format: "label == '隐藏金额'")).firstMatch.tap()
+        swipeUpBesideChart(app)
+        element(app, "account-group-credit").tap()
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'account-link-Liabilities'")).firstMatch.tap()
+        shoot("detail-hidden", settle: 2)
+        app.terminate()
+
+        let again = launch()
+        openDaily(again)
+        element(again, "account-balance-trend-chart").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        shoot("detail-chart-selected")
+        again.terminate()
+    }
+
+    func testAccountDetailLargeText() {
+        XCUIDevice.shared.appearance = .light
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "xxxl"), ("UICTContentSizeCategoryAccessibilityL", "ax")] {
+            let app = launch(size)
+            openDaily(app)
+            shoot("detail-\(name)", settle: 1.5)
+            swipeUpBesideChart(app)
+            shoot("detail-\(name)-scrolled")
+            app.terminate()
+        }
+    }
+
+    /// Along the right edge: a swipe that starts on the chart picks a day.
+    private func swipeUpBesideChart(_ app: XCUIApplication) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.3)))
+    }
 }

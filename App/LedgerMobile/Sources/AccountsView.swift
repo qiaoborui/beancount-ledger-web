@@ -285,14 +285,9 @@ struct AccountsView: View {
         return content
     }
 
-    /// `AmountLabel`'s words: the symbol left out is still spoken.
     private func figure(_ minorUnits: Int, _ currency: String, prefix: String = "", token: LedgerThemeToken = .ink,
-                        showsCurrency: Bool = true) -> AccountListContent.Row.Figure {
-        guard session.amountsVisible else {
-            return .init(text: prefix + "••••••", spoken: prefix + String(localized: "金额已隐藏"), token: token)
-        }
-        let text = MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency).replacingOccurrences(of: "-", with: "−")
-        return .init(text: prefix + text, spoken: prefix + MoneyText.format(minorUnits: minorUnits, currency: currency), token: token)
+                        showsCurrency: Bool = true) -> LedgerUIFigure {
+        LedgerUIFigure(minorUnits, currency, prefix: prefix, token: token, showsCurrency: showsCurrency, amountsVisible: session.amountsVisible)
     }
 
     // MARK: Split (iPad and Mac)
@@ -718,15 +713,14 @@ struct AccountDetailView: View {
     @State private var reachedRowCap = false
     static let historyRowCap = 1_000
     @State private var active = false
-    @State private var completedRequest: AccountDetailRequestKey?
     @State private var completedTrendRequest: AccountDetailRequestKey?
     // The local trend panel is swapped for a loading row on every range change,
     // save and return from a pushed row; the reveal still plays only once here.
     @State private var chartReveals = LedgerChartRevealMemory()
-    private var displayedRange: LedgerDateRange {
-        guard session.isLocal, let completedRequest else { return session.selectedRange }
-        return .init(start: completedRequest.start, end: completedRequest.end, preset: .custom)
-    }
+    @StateObject private var menuActions = LedgerTransactionActionModel()
+    @State private var opened: LedgerOpenedTransaction?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private var readable: Bool {
         session.phase == .ready && !session.privacyShielded && !session.isRangeLoading
@@ -787,8 +781,8 @@ struct AccountDetailView: View {
                 LedgerLoadingView(title: String(localized: "正在加载账户详情"), layout: .page)
             }
         }
-        .environment(\.ledgerChartRevealMemory, chartReveals)
         .background(BalancedPalette.page)
+        .navigationDestination(item: $opened) { TransactionDetailView(transaction: $0.transaction) }
         .modifier(AccountDetailChrome(embedded: embedded, title: detail?.label ?? knownLabel ?? String(localized: "账户详情")))
         .ledgerAskPilot(isPresented: $asksPilot, about: .account(
             account: account, label: detail?.label ?? knownLabel ?? account, currency: currency))
@@ -816,7 +810,7 @@ struct AccountDetailView: View {
         .onDisappear { active = false }
         .onChange(of: readable) { _, allowed in
             if session.isLocal && !allowed {
-                detail = nil; localWindow = nil; completeTrend = nil; completedRequest = nil; completedTrendRequest = nil
+                detail = nil; localWindow = nil; completeTrend = nil; completedTrendRequest = nil
                 errorMessage = nil; trendError = nil
             }
         }
@@ -825,113 +819,77 @@ struct AccountDetailView: View {
     }
 
     private func detailContent(_ detail: LedgerAccountDetail) -> some View {
-        let accountLabels = TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
-        let visibleRows: [LedgerAccountDetailRow] = session.isLocal && !accumulatedRows.isEmpty ? accumulatedRows : detail.rows
-        let history = LedgerAccountDetail.history(
-            rows: session.isLocal ? visibleRows : Array(detail.rows.reversed()),
-            assertions: detail.assertions?.rows ?? [],
-            complete: !session.isLocal || (localWindow != nil && localWindow?.continuation == nil))
-        return ScrollView {
-            LazyVStack(spacing: LedgerSpacing.md) {
-                if sideBySide {
-                    HStack(alignment: .top, spacing: LedgerSpacing.lg) {
-                        AccountDetailHero(
-                            detail: detail,
-                            range: displayedRange,
-                            onReconcile: session.isReadOnlyLedger ? nil : { showingReconcileSheet = true }
-                        )
-                        .frame(width: 320)
-                        VStack(spacing: LedgerSpacing.md) { trendBlock(detail) }
-                            .frame(maxWidth: .infinity)
-                    }
-                } else {
-                    AccountDetailHero(
-                        detail: detail,
-                        range: displayedRange,
-                        onReconcile: session.isReadOnlyLedger ? nil : { showingReconcileSheet = true }
-                    )
-                    trendBlock(detail)
-                }
-
-                if session.agentIsTab {
-                    LedgerAskPilotRow(title: String(localized: "问 Pilot 这个账户")) { asksPilot = true }
-                }
-
-                HStack(alignment: .firstTextBaseline) {
-                    Text("账户流水")
-                        .balancedFont(size: LedgerType.body, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.ink)
-                    Spacer()
-                    Text("\(session.isLocal && !accumulatedRows.isEmpty ? accumulatedRows.count : (localWindow?.page.rowCount ?? detail.rows.count)) 笔")
-                        .balancedFont(size: LedgerType.note)
-                        .monospacedDigit()
-                        .foregroundStyle(BalancedPalette.meta)
-                }
-                .padding(.top, LedgerSpacing.md)
-
-                if history.isEmpty {
-                    VStack(spacing: LedgerSpacing.sm) {
-                        Image(systemName: "tray")
-                            .font(.system(size: 22, weight: .regular))
-                            .foregroundStyle(BalancedPalette.meta)
-                        Text("这个账户暂无关联流水。")
-                            .balancedFont(size: LedgerType.note)
-                            .foregroundStyle(BalancedPalette.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 40)
-                } else {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        // By position: a date can recur if the rows are not strictly in order.
-                        ForEach(Array(history.enumerated()), id: \.offset) { _, entry in
-                            switch entry {
-                            case let .assertion(assertion):
-                                AccountAssertionRow(assertion: assertion, currency: detail.currency,
-                                                    isLatest: assertion == detail.assertions?.latest && detail.assertions?.coveredBy == nil,
-                                                    transactionsSince: detail.assertions?.transactionsSince ?? 0)
-                            case let .day(date, rows):
-                                AccountHistoryDayHeader(date: date)
-                                ForEach(rows) { row in
-                                    NavigationLink {
-                                        TransactionDetailView(transaction: row.transaction)
-                                    } label: {
-                                        AccountHistoryRow(row: row, currency: detail.currency, accountLabels: accountLabels)
-                                    }
-                                    .buttonStyle(PressScaleButtonStyle())
-                                    .ledgerTransactionActions(row.transaction)
-                                    .disabled(session.isLocal && pageLoading)
-                                    .accessibilityIdentifier("account-history-row-" + row.transaction.id)
-                                }
-                            }
-                        }
-                    }
-                }
-                if session.isLocal, let localWindow, localWindow.continuation != nil, !reachedRowCap {
-                    historyLoadMore
-                } else if session.isLocal, reachedRowCap {
-                    Text("已加载 \(accumulatedRows.count) 笔，缩小时间范围可以看得更远。")
-                        .font(.system(.footnote, design: .default))
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, LedgerSpacing.sm)
-                }
+        LedgerUIListPage(make: { AccountDetailController() }, update: { controller in
+            controller.onRefresh = {
+                if session.isLocal { resetHistory(); reloadToken += 1 } else { await load(replacingContent: false) }
             }
-            .padding(LedgerSpacing.lg)
-            .padding(.bottom, LedgerSpacing.xxl)
-            .ledgerAdaptivePageWidth()
-        }
+            controller.actions = AccountDetailActions(
+                reconcile: { showingReconcileSheet = true },
+                askPilot: { asksPilot = true },
+                open: { opened = LedgerOpenedTransaction(transaction: $0) },
+                loadMore: { Task { await appendLocalPage() } },
+                menu: { [menuActions, session] in menuActions.menu(for: $0, session: session) })
+            controller.trend = AnyView(VStack(spacing: LedgerSpacing.md) { trendBlock(detail) }
+                .frame(maxWidth: .infinity)
+                .environmentObject(session)
+                .environment(\.ledgerChartRevealMemory, chartReveals))
+            controller.margin = LedgerSpacing.lg + (horizontalSizeClass == .regular ? LedgerLayout.regularPagePadding : 0)
+            controller.show(entries(detail), live: [.summary],
+                            textSize: LedgerTextSizeOverride.scaledValue(100, style: .body), typeSize: dynamicTypeSize)
+        })
+        .modifier(LedgerTransactionActionPresenter(model: menuActions))
         .ledgerToast(errorMessage.map { text in
             LedgerToast(message: text, action: session.isLocal ? .init(title: String(localized: "重试")) { reloadToken += 1 } : nil) {
                 errorMessage = nil
             }
         })
+        .ledgerReadableWidth(embedded ? LedgerLayout.regularContentWidth + LedgerLayout.regularPagePadding * 2 : nil)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             if embedded { paneWidth = width }
         }
-        .refreshable {
-            if session.isLocal { resetHistory(); reloadToken += 1 }
-            else { await load(replacingContent: false) }
+    }
+
+    /// The page's rows, top to bottom.
+    private func entries(_ detail: LedgerAccountDetail) -> [LedgerUIEntry<AccountDetailItem, AccountDetailContent>] {
+        let labels = TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
+        let rows: [LedgerAccountDetailRow] = session.isLocal
+            ? (accumulatedRows.isEmpty ? detail.rows : accumulatedRows) : detail.rows.reversed()
+        let history = LedgerAccountDetail.history(
+            rows: rows, assertions: detail.assertions?.rows ?? [],
+            complete: !session.isLocal || (localWindow != nil && localWindow?.continuation == nil))
+        var entries: [LedgerUIEntry<AccountDetailItem, AccountDetailContent>] = []
+        func add(_ item: AccountDetailItem, _ content: AccountDetailContent) { entries.append(.init(item: item, content: content)) }
+
+        add(.summary, .summary(.init(detail: detail, amountsVisible: session.amountsVisible, canReconcile: !session.isReadOnlyLedger),
+                               sideBySide: sideBySide))
+        if session.agentIsTab { add(.pilot, .pilot) }
+        add(.heading, .heading(count: session.isLocal && !accumulatedRows.isEmpty
+            ? accumulatedRows.count : (localWindow?.page.rowCount ?? detail.rows.count)))
+        if history.isEmpty { add(.empty, .empty) }
+        for (index, entry) in history.enumerated() {
+            switch entry {
+            case let .assertion(assertion):
+                add(.assertion(index), .assertion(.init(
+                    assertion: assertion, currency: detail.currency,
+                    isLatest: assertion == detail.assertions?.latest && detail.assertions?.coveredBy == nil,
+                    transactionsSince: detail.assertions?.transactionsSince ?? 0, amountsVisible: session.amountsVisible)))
+            case let .day(date, rows):
+                add(.day(index), .day(date))
+                for row in rows {
+                    add(.row(row.id), .row(.init(
+                        row: row, currency: detail.currency,
+                        category: TransactionCategoryPresentation(transaction: row.transaction, accountLabels: labels).label,
+                        amountsVisible: session.amountsVisible, preparing: menuActions.preparingID == row.transaction.id,
+                        enabled: !(session.isLocal && pageLoading))))
+                }
+            }
         }
+        if session.isLocal, reachedRowCap {
+            add(.note, .note(String(localized: "已加载 \(accumulatedRows.count) 笔，缩小时间范围可以看得更远。")))
+        } else if session.isLocal, localWindow?.continuation != nil {
+            add(.more, .more(loading: pageLoading))
+        }
+        return entries
     }
 
     @ViewBuilder
@@ -949,39 +907,6 @@ struct AccountDetailView: View {
         } else {
             AccountBalanceTrendPanel(detail: detail, range: session.selectedRange, assertions: detail.assertions)
         }
-    }
-
-    /// Tail of the account history. Appearing appends the next window in place, so
-    /// the reader keeps its position; tapping retries a stalled fetch.
-    private var historyLoadMore: some View {
-        let busy = pageLoading
-        return Button {
-            guard !busy else { return }
-            Task { await appendLocalPage() }
-        } label: {
-            HStack(spacing: 8) {
-                if busy {
-                    ProgressView().controlSize(.small).tint(BalancedPalette.secondary)
-                    Text("正在加载更多流水…")
-                } else {
-                    Image(systemName: "arrow.down.circle").font(.system(size: 14))
-                    Text("继续加载")
-                }
-            }
-            .font(.system(.footnote, design: .default))
-            .foregroundStyle(BalancedPalette.secondary)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
-        .padding(.top, LedgerSpacing.sm)
-        .onAppear {
-            guard !busy else { return }
-            Task { await appendLocalPage() }
-        }
-        .accessibilityIdentifier("account-history-load-more")
-        .accessibilityLabel(busy ? "正在加载更多账户流水" : "继续加载更多账户流水")
     }
 
     private func resetHistory() {
@@ -1032,7 +957,6 @@ struct AccountDetailView: View {
             accumulatedRows = window.page.detail.rows
             loadedRowIDs = Set(window.page.detail.rows.map(\.id))
             reachedRowCap = accumulatedRows.count >= Self.historyRowCap
-            completedRequest = key
         } catch {
             if !Task.isCancelled, key == requestKey {
                 errorMessage = error is CancellationError ? String(localized: "账户读取已中断，请重新加载。") : error.localizedDescription
@@ -1104,176 +1028,6 @@ private struct AccountDetailRequestKey: Hashable {
     let readable: Bool
     let active: Bool
     var page: Int
-}
-
-private struct AccountDetailHero: View {
-    @EnvironmentObject private var session: LedgerSession
-    let detail: LedgerAccountDetail
-    let range: LedgerDateRange
-    var onReconcile: (() -> Void)? = nil
-
-    private var openingBalance: Int {
-        detail.openingBalance ?? detail.rows.first.map { $0.balance - $0.change } ?? detail.currentBalance
-    }
-
-    private var closingBalance: Int {
-        detail.closingBalance ?? detail.rows.last?.balance ?? openingBalance
-    }
-
-    private var periodChange: Int {
-        detail.periodChange ?? (closingBalance - openingBalance)
-    }
-
-    private var isLiability: Bool { detail.account.hasPrefix("Liabilities:") }
-
-    /// 核对 is the card's main action while part of the balance is unverified,
-    /// and a small one beside the path otherwise.
-    private var asksToReconcile: Bool { detail.active && detail.assertions.map { !$0.isSettled } == true }
-
-    /// Alias (when it differs from the label), group and currency.
-    private var subtitle: String {
-        var parts: [String] = []
-        if let alias = detail.alias, alias != detail.label { parts.append(alias) }
-        parts.append(AccountGroupSymbol.title(for: detail.group))
-        parts.append(detail.currency)
-        return parts.joined(separator: " · ")
-    }
-
-    private var changeColor: Color {
-        periodChange > 0 ? BalancedPalette.income : BalancedPalette.secondary
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: LedgerSpacing.md) {
-                Image(systemName: AccountGroupSymbol.symbol(for: detail.group))
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(BalancedPalette.ink)
-                    .frame(width: 40, height: 40)
-                    .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(detail.label)
-                        .balancedFont(size: LedgerType.body, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .lineLimit(2)
-                    Text(subtitle)
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                if !detail.active {
-                    Text("已关闭")
-                        .balancedFont(size: LedgerType.note, weight: .medium)
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 24)
-                        .background(BalancedPalette.page, in: Capsule(style: .continuous))
-                }
-            }
-
-            Text(isLiability ? "期末待还" : "期末余额")
-                .balancedFont(size: LedgerType.note, weight: .medium)
-                .foregroundStyle(BalancedPalette.meta)
-                .padding(.top, 24)
-            BalancedKeyTotalText.value(
-                minorUnits: closingBalance,
-                currency: detail.currency,
-                color: BalancedPalette.ink,
-                amountsVisible: session.amountsVisible,
-                size: LedgerType.hero,
-                currencyScale: 0.65
-            )
-            .tracking(-0.8)
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .padding(.top, 2)
-            .accessibilityLabel(session.amountsVisible
-                ? MoneyText.format(minorUnits: closingBalance, currency: detail.currency)
-                : String(localized: "金额已隐藏"))
-
-            HStack(spacing: LedgerSpacing.sm) {
-                HStack(spacing: 3) {
-                    Image(systemName: periodChange > 0 ? "arrow.up.right" : periodChange < 0 ? "arrow.down.right" : "equal")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(changeColor)
-                        .accessibilityHidden(true)
-                    AmountLabel(
-                        minorUnits: abs(periodChange),
-                        currency: detail.currency,
-                        prefix: periodChange > 0 ? "+" : periodChange < 0 ? "−" : "",
-                        font: BalancedWeight.medium.font(size: LedgerType.note, relativeTo: .caption),
-                        color: changeColor
-                    )
-                    .lineLimit(1)
-                }
-                .padding(.horizontal, 9)
-                .frame(minHeight: 24)
-                .background(changeColor.opacity(0.12), in: Capsule(style: .continuous))
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text("期间变化"))
-
-                HStack(spacing: 4) {
-                    Text("期初")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                    AmountLabel(
-                        minorUnits: openingBalance,
-                        currency: detail.currency,
-                        font: BalancedWeight.text.font(size: LedgerType.note, relativeTo: .caption),
-                        color: BalancedPalette.secondary
-                    )
-                    .lineLimit(1)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            .padding(.top, 10)
-
-            if let assertions = detail.assertions {
-                BalancedPalette.rule.frame(height: 0.5).padding(.vertical, 16)
-                AccountAssertionBreakdown(assertions: assertions, currency: detail.currency)
-                if let onReconcile, asksToReconcile {
-                    Button("核对当前余额", action: onReconcile)
-                        .buttonStyle(.balanced(.primary))
-                        .padding(.top, 16)
-                        .accessibilityIdentifier("account-reconcile")
-                }
-            }
-
-            BalancedPalette.rule.frame(height: 0.5).padding(.top, 18)
-
-            HStack(alignment: .center, spacing: LedgerSpacing.md) {
-                Text(detail.account)
-                    .balancedMono(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .lineLimit(2)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let onReconcile, !asksToReconcile {
-                    Button(action: onReconcile) {
-                        Label("校对", systemImage: "checkmark.seal")
-                            .balancedFont(size: LedgerType.note, weight: .medium)
-                            .foregroundStyle(BalancedPalette.ink)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 32)
-                            .background(BalancedPalette.page, in: Capsule(style: .continuous))
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressScaleButtonStyle())
-                    .accessibilityLabel("校对余额")
-                }
-            }
-            .padding(.top, 6)
-        }
-        .padding(.horizontal, 18)
-        .padding(.top, 18)
-        .padding(.bottom, 8)
-        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-    }
 }
 
 /// Holds the trend panel's place while the complete trend is read, so the
@@ -1525,95 +1279,6 @@ private struct AccountBalanceTrendPanel: View {
         let x = location.x - frame.minX
         guard x >= 0, x <= frame.width, let position: Double = proxy.value(atX: x) else { return }
         selectedIndex = axis.nearestIndex(to: position)
-    }
-}
-
-private struct AccountHistoryRow: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let row: LedgerAccountDetailRow
-    let currency: String
-    let accountLabels: [String: String]
-
-    private var title: String {
-        if !row.payee.isEmpty { return row.payee }
-        if !row.narration.isEmpty { return row.narration }
-        return String(localized: "未命名交易")
-    }
-
-    var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: LedgerSpacing.md))
-        layout {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .balancedFont(size: LedgerType.body, weight: .text)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .lineLimit(2)
-                TransactionContextLine(transaction: row.transaction, accountLabels: accountLabels)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // As in 流水: only money in takes colour, money out keeps ink and a minus.
-            VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
-                AmountLabel(
-                    minorUnits: abs(row.change),
-                    currency: currency,
-                    prefix: row.change > 0 ? "+" : row.change < 0 ? "−" : "",
-                    font: BalancedWeight.medium.font(size: LedgerType.body, relativeTo: .body),
-                    color: row.change > 0 ? BalancedPalette.income : BalancedPalette.ink
-                )
-                .lineLimit(1)
-                HStack(spacing: 3) {
-                    Text("余额")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                    AmountLabel(
-                        minorUnits: row.balance,
-                        currency: currency,
-                        font: BalancedWeight.text.font(size: LedgerType.note, relativeTo: .caption),
-                        color: BalancedPalette.meta
-                    )
-                    .lineLimit(1)
-                }
-            }
-        }
-        .padding(.vertical, 11)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A day in the account's history: date and weekday, then a rule to the edge,
-/// as 流水's day headings read.
-private struct AccountHistoryDayHeader: View {
-    let date: String
-
-    private var parts: (date: String, weekday: String) {
-        guard let day = LedgerDateRange.parse(date) else { return (date, "") }
-        let components = LedgerDateRange.calendar.dateComponents([.year, .month, .day, .weekday], from: day)
-        guard let year = components.year, let month = components.month, let dayNumber = components.day,
-              let weekday = components.weekday else { return (date, "") }
-        let thisYear = LedgerDateRange.calendar.component(.year, from: Date())
-        let label = year == thisYear
-            ? String(format: "%02d/%02d", month, dayNumber)
-            : String(format: "%d/%02d/%02d", year, month, dayNumber)
-        return (label, LedgerDateLabel.weekday(number: weekday))
-    }
-
-    var body: some View {
-        let parts = parts
-        HStack(alignment: .center, spacing: 10) {
-            (Text(parts.date).font(BalancedWeight.semibold.font(size: LedgerType.note, relativeTo: .caption)).foregroundColor(BalancedPalette.secondary)
-             + Text(" " + parts.weekday).font(BalancedWeight.regular.font(size: LedgerType.note, relativeTo: .caption)).foregroundColor(BalancedPalette.meta))
-                .monospacedDigit()
-            BalancedPalette.rule.frame(height: 0.5)
-        }
-        .frame(minHeight: 20)
-        .padding(.top, 12)
-        .padding(.bottom, 2)
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
