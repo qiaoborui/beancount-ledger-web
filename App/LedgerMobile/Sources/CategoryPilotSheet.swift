@@ -22,12 +22,7 @@ struct CategoryPilotSheet: View {
                             caption: String(localized: "Pilot 会先列出方案，你确认后再写入账本。"),
                             prompt: String(localized: "例如：把外卖和堂食合并成「吃饭」"),
                             examples: examples, identifier: "category-pilot",
-                            onSend: { onSend(LedgerCategoryList.pilotQuestion($0, about: account)) }) {
-            if let account {
-                CategoryIconCircle(systemImage: LedgerCategoryList.icon(for: account, kind: kind))
-            } else {
-                LedgerMascotView(size: 50)
-            }
-        }
+                            onSend: { onSend(LedgerCategoryList.pilotQuestion($0, about: account)) },
+                            emblem: account.map { LedgerUIPilotEmblem.symbol(LedgerCategoryList.icon(for: $0, kind: kind)) } ?? .mascot(50))
     }
 }
