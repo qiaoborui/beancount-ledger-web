@@ -35,23 +35,29 @@ struct LedgerUIEntryPage: View {
     @Binding var errorMessage: String?
     /// Whether the caret is in one of the page's fields.
     var writing: (Bool) -> Void = { _ in }
+    /// No wider than this, in the middle.
+    var width = LedgerUIEntryController.width
+    /// Which of the page's faces is shown: another starts at its top, at once.
+    var face = 0
+    /// Bounces also where it all fits.
+    var bounces = false
     /// The foot's height with the keyboard under it: the toast stays over it.
     @State private var footHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ZStack {
-            LedgerUIKitPage(make: { LedgerUIEntryController() }, update: { controller in
+            LedgerUIKitPage(make: { [width, bounces] in LedgerUIEntryController(width: width, bounces: bounces) }, update: { controller in
                 controller.measured = { footHeight = $0 }
                 controller.writing = writing
                 controller.end = end
-                controller.show(bar: bar, parts: parts, foot: foot, typeSize: dynamicTypeSize)
+                controller.show(bar: bar, parts: parts, foot: foot, face: face, typeSize: dynamicTypeSize)
                 controller.view.isUserInteractionEnabled = enabled
             })
             Color.clear
                 .allowsHitTesting(false)
                 .ledgerToast($errorMessage)
-                .frame(maxWidth: LedgerUIEntryController.width)
+                .frame(maxWidth: width)
                 .padding(.bottom, footHeight)
                 .ignoresSafeArea(.keyboard)
         }
@@ -76,6 +82,17 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
     private var footHeight: CGFloat = -1
     private var scrollHeight: CGFloat = 0
     private weak var field: UITextField?
+    private let width: CGFloat
+    private let bounces: Bool
+    private var face = 0
+
+    init(width: CGFloat, bounces: Bool) {
+        self.width = width
+        self.bounces = bounces
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -103,7 +120,7 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
         rest.priority = .defaultHigh
         NSLayoutConstraint.activate([
             middle.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
-            middle.widthAnchor.constraint(lessThanOrEqualToConstant: Self.width),
+            middle.widthAnchor.constraint(lessThanOrEqualToConstant: width),
             middle.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor),
             across,
             bar.topAnchor.constraint(equalTo: safe.topAnchor),
@@ -145,7 +162,7 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
         }
     }
 
-    func show(bar nextBar: LedgerUIEntryPart, parts: [LedgerUIEntryPart], foot nextFoot: [LedgerUIEntryPart], typeSize: DynamicTypeSize) {
+    func show(bar nextBar: LedgerUIEntryPart, parts: [LedgerUIEntryPart], foot nextFoot: [LedgerUIEntryPart], face: Int, typeSize: DynamicTypeSize) {
         loadViewIfNeeded()
         if typeSize != self.typeSize {
             // Every font changes with the text's size.
@@ -180,6 +197,11 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
         lay(nextFoot, in: foot)
         views = kept
         fitFoot()
+        if face != self.face {
+            self.face = face
+            scroll.setContentOffset(.zero, animated: false)
+            return
+        }
         guard !first, !fresh.isEmpty, view.window != nil, !UIAccessibility.isReduceMotionEnabled else { return }
         UIView.performWithoutAnimation {
             for view in fresh { view.alpha = 0 }
@@ -200,7 +222,7 @@ final class LedgerUIEntryController: UIViewController, LedgerUIKitSideInsets {
         super.viewWillLayoutSubviews()
         fitFoot()
         // A short page scrolls too while the keyboard is up: a pull puts it away.
-        scroll.alwaysBounceVertical = view.keyboardLayoutGuide.layoutFrame.minY < view.safeAreaLayoutGuide.layoutFrame.maxY - 1
+        scroll.alwaysBounceVertical = bounces || view.keyboardLayoutGuide.layoutFrame.minY < view.safeAreaLayoutGuide.layoutFrame.maxY - 1
     }
 
     override func viewDidLayoutSubviews() {

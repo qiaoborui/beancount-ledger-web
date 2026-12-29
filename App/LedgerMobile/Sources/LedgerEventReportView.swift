@@ -153,18 +153,16 @@ struct EventTagReportView: View {
                     // Totals and category shares always come from the complete aggregate.
                     // The local transaction list is a bounded window, so the sheet labels
                     // it as a preview and points at the complete Markdown file export.
-                    EventReportShareSheet(report: view.report, accountLabels: view.accountLabels,
+                    EventReportShareSheet(report: view.report,
                         completeTransactionCount: view.session.isLocal ? view.aggregate?.summary.transactionCount : nil)
                         .ledgerPrivacyProtectedSheet()
                 }
                 .sheet(item: view.$export, onDismiss: view.cancelExport) { value in
                     NavigationStack {
-                        VStack(spacing: 16) {
-                            Text("完整事件 Markdown").font(.headline)
-                            Text("共 \(value.count) 笔流水，包含全部分类与核算结果。")
-                            ShareLink(item: value.url) { Label("分享完整文件", systemImage: "square.and.arrow.up") }
-                                .accessibilityIdentifier("event-report-file-share")
-                        }
+                        LedgerUIFormContentHost(content: LedgerUIShareFile(
+                            id: "event-report-file-share", title: String(localized: "完整事件 Markdown"),
+                            detail: String(localized: "共 \(value.count) 笔流水，包含全部分类与核算结果。"), button: String(localized: "分享完整文件"),
+                            tap: LedgerUIFormAction { LedgerUI.share([value.url], from: $0) }))
                         .padding()
                         .navigationTitle("事件文件导出")
                         .terminalNativeChrome()

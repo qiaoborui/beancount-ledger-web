@@ -2384,8 +2384,6 @@ struct TransactionMoneyFlow: Sendable {
 /// own currency; unrelated currencies must never be added into a flow total.
 struct TransactionMoneyFlowView: View {
     let flow: TransactionMoneyFlow
-    var compact: Bool = false
-    var isShareReceipt: Bool = false
     @State private var selectedLeg: TransactionMoneyFlowLeg?
 
     var body: some View {
@@ -2452,18 +2450,9 @@ struct TransactionMoneyFlowView: View {
                         .foregroundStyle(BalancedPalette.meta)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Group {
-                        if isShareReceipt {
-                            // ImageRenderer has no LedgerSession environment. Explicit exports
-                            // use the same standalone amount presentation as the receipt header.
-                            ShareAmountText(minorUnits: leg.amount, currency: leg.currency,
-                                font: BalancedWeight.medium.font(size: LedgerType.body))
-                        } else {
-                            AmountLabel(minorUnits: leg.amount, currency: leg.currency,
-                                font: BalancedWeight.medium.font(size: LedgerType.body),
-                                color: BalancedPalette.ink)
-                        }
-                    }
+                    AmountLabel(minorUnits: leg.amount, currency: leg.currency,
+                        font: BalancedWeight.medium.font(size: LedgerType.body),
+                        color: BalancedPalette.ink)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -2471,9 +2460,9 @@ struct TransactionMoneyFlowView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .contentShape(Rectangle())
-                .onTapGesture { if !compact { selectedLeg = leg } }
-                .accessibilityAddTraits(compact ? [] : .isButton)
-                .accessibilityHint(compact ? "" : "查看账户全称与金额")
+                .onTapGesture { selectedLeg = leg }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("查看账户全称与金额")
             }
             if legs.isEmpty {
                 Text("无对应分录").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
