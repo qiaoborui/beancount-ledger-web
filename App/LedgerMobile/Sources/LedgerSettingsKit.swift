@@ -419,6 +419,20 @@ class LedgerUIPressable: UIControl {
     var radius: CGFloat = 14 { didSet { layer.cornerRadius = radius } }
     var onTap: (() -> Void)?
 
+    /// The texts on it that UI tests find by themselves, as they did in a
+    /// SwiftUI button. VoiceOver reads the button's own label, once.
+    var words: [UILabel] = []
+
+    override var automationElements: [Any]? {
+        get { words.isEmpty ? super.automationElements : words.filter { !$0.isHidden } }
+        set { super.automationElements = newValue }
+    }
+
+    /// Its traits are its own, so UIKit does not add that it is dimmed.
+    override var isEnabled: Bool {
+        didSet { if isEnabled { accessibilityTraits.remove(.notEnabled) } else { accessibilityTraits.insert(.notEnabled) } }
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         layer.cornerRadius = radius
@@ -595,6 +609,7 @@ final class LedgerUIListCardRow: UIView {
         if let onTap {
             press.onTap = onTap
             content.isUserInteractionEnabled = false
+            press.words = [titleLabel, detailLabel]
         } else {
             press.isUserInteractionEnabled = false
             press.isAccessibilityElement = false
