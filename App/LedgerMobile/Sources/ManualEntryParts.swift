@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Pieces of 记一笔: the keypad, the date and tag sheets, and the sheet that
-// shows what is about to be written.
+// Pieces of 记一笔: the date and tag sheets, and the sheet that shows what is
+// about to be written.
 
 /// A 44pt round button of the entry pages' top bar.
 struct ManualEntryRoundGlyph: View {
@@ -14,107 +14,6 @@ struct ManualEntryRoundGlyph: View {
             .frame(width: 44, height: 44)
             .background(BalancedPalette.sunken, in: Circle())
             .contentShape(Circle())
-    }
-}
-
-/// Digits, plus and minus, and the action, which is two keys tall and turns
-/// into `=` while a sum is waiting.
-struct ManualEntryKeypadView: View {
-    let actionTitle: String
-    let saving: Bool
-    let keyHeight: CGFloat
-    let edit: ((inout ManualEntryKeypad) -> Void) -> Void
-    let onAction: () -> Void
-
-    private let gap: CGFloat = 6
-
-    var body: some View {
-        HStack(spacing: gap) {
-            VStack(spacing: gap) { digit("7"); digit("4"); digit("1"); digit(".") }
-            VStack(spacing: gap) { digit("8"); digit("5"); digit("2"); digit("0") }
-            VStack(spacing: gap) { digit("9"); digit("6"); digit("3"); delete }
-            VStack(spacing: gap) {
-                sign("+", symbol: "plus", label: String(localized: "加"))
-                sign("-", symbol: "minus", label: String(localized: "减"))
-                action
-            }
-        }
-    }
-
-    private func digit(_ digit: String) -> some View {
-        Button { press { $0.appendDigit(digit) } } label: {
-            Text(digit).balancedFont(size: LedgerType.title, weight: .medium)
-                .foregroundStyle(BalancedPalette.ink)
-                .modifier(ManualEntryKeyGround(height: keyHeight, color: BalancedPalette.sunken))
-        }
-        .buttonStyle(PressScaleButtonStyle(enablesHaptic: false))
-        .accessibilityLabel(digit == "." ? String(localized: "小数点") : digit)
-        .accessibilityIdentifier("manual-entry-key-\(digit)")
-    }
-
-    private func sign(_ operation: String, symbol: String, label: String) -> some View {
-        Button { press { $0.appendOperator(operation) } } label: {
-            Image(systemName: symbol).font(.system(size: 17, weight: .medium))
-                .foregroundStyle(BalancedPalette.ink)
-                .modifier(ManualEntryKeyGround(height: keyHeight, color: BalancedPalette.well))
-        }
-        .buttonStyle(PressScaleButtonStyle(enablesHaptic: false))
-        .accessibilityLabel(label)
-        .accessibilityIdentifier("manual-entry-key-\(symbol)")
-    }
-
-    private var delete: some View {
-        Image(systemName: "delete.left").font(.system(size: 18))
-            .foregroundStyle(BalancedPalette.ink)
-            .modifier(ManualEntryKeyGround(height: keyHeight, color: BalancedPalette.sunken))
-            .onTapGesture { press { $0.deleteLast() } }
-            .onLongPressGesture(minimumDuration: 0.4) { press { $0.clear() } }
-            .accessibilityElement()
-            .accessibilityLabel("删除")
-            .accessibilityAddTraits([.isButton, .isKeyboardKey])
-            .accessibilityAction { press { $0.deleteLast() } }
-            .accessibilityAction(named: "清空") { press { $0.clear() } }
-            .accessibilityIdentifier("manual-entry-key-delete")
-    }
-
-    private var action: some View {
-        Button(action: onAction) {
-            ZStack {
-                if saving {
-                    ProgressView().tint(BalancedPalette.onFill)
-                } else {
-                    Text(actionTitle)
-                        .balancedFont(size: LedgerType.title, weight: .semibold)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .padding(.horizontal, 6)
-                        .contentTransition(.opacity)
-                }
-            }
-            .foregroundStyle(BalancedPalette.onFill)
-            .modifier(ManualEntryKeyGround(height: keyHeight * 2 + gap, color: BalancedPalette.fill))
-        }
-        .buttonStyle(PressScaleButtonStyle(enablesHaptic: false))
-        .accessibilityLabel(saving ? String(localized: "正在验证并保存") : actionTitle == "=" ? String(localized: "等于") : actionTitle)
-        .accessibilityIdentifier("transaction-edit-save")
-    }
-
-    private func press(_ change: (inout ManualEntryKeypad) -> Void) {
-        LedgerFeedback.light()
-        edit(change)
-    }
-}
-
-private struct ManualEntryKeyGround: ViewModifier {
-    let height: CGFloat
-    let color: Color
-
-    func body(content: Content) -> some View {
-        content
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .background(color, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
     }
 }
 

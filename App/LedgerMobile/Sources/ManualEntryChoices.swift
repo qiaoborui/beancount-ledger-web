@@ -41,7 +41,7 @@ struct LedgerEntryKindBar: View {
 /// Where the money leaves and where it goes. The raised half is the one the
 /// choices below set.
 struct LedgerFlowWell: View {
-    struct Side {
+    struct Side: Equatable {
         /// The account or category; nil while it is still to be chosen.
         let name: String?
         let caption: String?
