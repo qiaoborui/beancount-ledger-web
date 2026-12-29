@@ -50,12 +50,6 @@ enum AccountListContent: Equatable {
 
     /// An account, or the overview.
     struct Row: Equatable {
-        struct Figure: Equatable {
-            var text: String
-            var spoken: String
-            var token: LedgerThemeToken = .ink
-        }
-
         /// Where the row sits: in a group's card, or on the page beside a
         /// detail, on a ground while it is the one shown there.
         enum Place: Equatable {
@@ -70,20 +64,17 @@ enum AccountListContent: Equatable {
         /// The standing's own symbol, before the note.
         var noteSymbol: String?
         var noteToken: LedgerThemeToken = .meta
-        var amount: Figure
+        var amount: LedgerUIFigure
         var amountIsMedium = false
         /// The balance could not be valued: the words are set small.
         var amountIsNote = false
-        var second: Figure?
+        var second: LedgerUIFigure?
         var place: Place
         var minHeight: CGFloat
     }
 }
 
-struct AccountListEntry: Equatable {
-    var item: AccountListItem
-    var content: AccountListContent
-}
+typealias AccountListEntry = LedgerUIEntry<AccountListItem, AccountListContent>
 
 @MainActor
 struct AccountListActions {
@@ -98,86 +89,63 @@ struct AccountListActions {
 }
 
 @MainActor
-final class AccountListController: LedgerUIPlainListController {
-    fileprivate enum Section { case all }
-
+final class AccountListController: LedgerUIEntriesController<AccountListItem, AccountListContent> {
     var actions = AccountListActions()
     /// An account can be reconciled: not in a ledger that is only read.
     var canReconcile = true
-    private var contents: [AccountListItem: AccountListContent] = [:]
-    private var order: [AccountListItem] = []
-    private var textSize: CGFloat = 0
-    private var typeSize: DynamicTypeSize?
-    private var sides: NSDirectionalEdgeInsets?
     private let reveals = LedgerChartRevealMemory()
-    private var source: UICollectionViewDiffableDataSource<Section, AccountListItem>!
 
-    override func makeLayout() -> UICollectionViewLayout {
-        UICollectionViewCompositionalLayout { [weak self] _, environment in
-            var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
-            configuration.showsSeparators = false
-            configuration.headerTopPadding = 0
-            configuration.backgroundColor = .clear
-            configuration.trailingSwipeActionsConfigurationProvider = { [weak self] in self?.trailingSwipe($0) }
-            let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
-            // Rows run edge to edge; their content keeps clear of the sides.
-            section.contentInsetsReference = .none
-            return section
-        }
+    private lazy var worth = register(AccountListWorthCell.self) { [weak self] cell, content, _ in
+        guard let self, case .worth(let worth) = content else { return }
+        cell.onEye = { [weak self] in self?.actions.toggleAmounts() }
+        cell.show(worth, insets: rowInsets(0))
+    }
+    private lazy var range = register(AccountListRangeCell.self) { [weak self] cell, content, _ in
+        guard let self, case .range(let selected) = content else { return }
+        cell.onSelect = { [weak self] in self?.actions.selectRange($0) }
+        cell.show(selected, insets: rowInsets(LedgerSpace.card))
+    }
+    private lazy var filters = register(AccountListFilterCell.self) { [weak self] cell, content, _ in
+        guard let self, case .filters(let items, let sidebar) = content else { return }
+        cell.onSelect = { [weak self] in self?.actions.selectFilter($0) }
+        cell.show(items, sidebar: sidebar, insets: rowInsets(0))
+    }
+    private lazy var group = register(AccountListGroupCell.self) { [weak self] cell, content, item in
+        guard let self, case .group(let group) = content, case .group(let id) = item else { return }
+        cell.accessibilityIdentifier = "account-group-\(id)"
+        cell.show(group, insets: rowInsets(AccountListCard.margin))
+    }
+    private lazy var row = register(AccountListRowCell.self) { [weak self] cell, content, _ in
+        guard let self, case .row(let row) = content else { return }
+        cell.show(row, insets: rowInsets(AccountListCard.margin))
+    }
+    private lazy var hosted = register(UICollectionViewListCell.self) { [weak self] cell, content, _ in
+        self?.fillHosted(cell, content)
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        collection.selfSizingInvalidation = .enabledIncludingConstraints
         collection.accessibilityIdentifier = "accounts-list"
-        makeSource()
     }
 
-    private func makeSource() {
-        let worth = UICollectionView.CellRegistration<AccountListWorthCell, AccountListItem> { [weak self] cell, _, item in
-            guard let self, case .worth(let content)? = contents[item] else { return }
-            cell.onEye = { [weak self] in self?.actions.toggleAmounts() }
-            cell.show(content, insets: rowInsets(0))
-        }
-        let range = UICollectionView.CellRegistration<AccountListRangeCell, AccountListItem> { [weak self] cell, _, item in
-            guard let self, case .range(let selected)? = contents[item] else { return }
-            cell.onSelect = { [weak self] in self?.actions.selectRange($0) }
-            cell.show(selected, insets: rowInsets(LedgerSpace.card))
-        }
-        let filters = UICollectionView.CellRegistration<AccountListFilterCell, AccountListItem> { [weak self] cell, _, item in
-            guard let self, case .filters(let items, let sidebar)? = contents[item] else { return }
-            cell.onSelect = { [weak self] in self?.actions.selectFilter($0) }
-            cell.show(items, sidebar: sidebar, insets: rowInsets(0))
-        }
-        let group = UICollectionView.CellRegistration<AccountListGroupCell, AccountListItem> { [weak self] cell, _, item in
-            guard let self, case .group(let content)? = contents[item], case .group(let id) = item else { return }
-            cell.accessibilityIdentifier = "account-group-\(id)"
-            cell.show(content, insets: rowInsets(AccountListCard.margin))
-        }
-        let row = UICollectionView.CellRegistration<AccountListRowCell, AccountListItem> { [weak self] cell, _, item in
-            guard let self, case .row(let content)? = contents[item] else { return }
-            cell.show(content, insets: rowInsets(AccountListCard.margin))
-        }
-        let hosted = UICollectionView.CellRegistration<UICollectionViewListCell, AccountListItem> { [weak self] cell, _, item in
-            self?.fillHosted(cell, item)
-        }
-        source = UICollectionViewDiffableDataSource(collectionView: collection) { collection, index, item in
-            switch item {
-            case .worth: collection.dequeueConfiguredReusableCell(using: worth, for: index, item: item)
-            case .range: collection.dequeueConfiguredReusableCell(using: range, for: index, item: item)
-            case .filters: collection.dequeueConfiguredReusableCell(using: filters, for: index, item: item)
-            case .group: collection.dequeueConfiguredReusableCell(using: group, for: index, item: item)
-            case .overview, .account: collection.dequeueConfiguredReusableCell(using: row, for: index, item: item)
-            case .trend, .empty: collection.dequeueConfiguredReusableCell(using: hosted, for: index, item: item)
-            }
+    override func prepareCells() { _ = (worth, range, filters, group, row, hosted) }
+
+    override func cell(at index: IndexPath, for item: AccountListItem) -> UICollectionViewCell {
+        switch item {
+        case .worth: collection.dequeueConfiguredReusableCell(using: worth, for: index, item: item)
+        case .range: collection.dequeueConfiguredReusableCell(using: range, for: index, item: item)
+        case .filters: collection.dequeueConfiguredReusableCell(using: filters, for: index, item: item)
+        case .group: collection.dequeueConfiguredReusableCell(using: group, for: index, item: item)
+        case .overview, .account: collection.dequeueConfiguredReusableCell(using: row, for: index, item: item)
+        case .trend, .empty: collection.dequeueConfiguredReusableCell(using: hosted, for: index, item: item)
         }
     }
 
     /// What SwiftUI still draws: the chart (Swift Charts) and the empty state.
-    private func fillHosted(_ cell: UICollectionViewListCell, _ item: AccountListItem) {
+    private func fillHosted(_ cell: UICollectionViewListCell, _ content: AccountListContent) {
         cell.backgroundConfiguration = .clear()
         let sides = rowInsets(0)
-        switch contents[item] {
+        switch content {
         case .trend(let trend):
             cell.contentConfiguration = UIHostingConfiguration {
                 AccountsNetWorthChart(points: trend.points, currency: trend.currency, amountsVisible: trend.amountsVisible)
@@ -197,74 +165,17 @@ final class AccountListController: LedgerUIPlainListController {
         }
     }
 
-    // MARK: Showing the page
-
-    func show(_ entries: [AccountListEntry], textSize: CGFloat, typeSize: DynamicTypeSize) {
-        let first = self.typeSize == nil
-        let textChanged = textSize != self.textSize || typeSize != self.typeSize
-        self.textSize = textSize
-        self.typeSize = typeSize
-        // The data source stops on an identity given twice.
-        var next: [AccountListItem: AccountListContent] = [:]
-        var order: [AccountListItem] = []
-        for entry in entries where next.updateValue(entry.content, forKey: entry.item) == nil { order.append(entry.item) }
-        let last = contents
-        let structureChanged = order != self.order
-        contents = next
-        self.order = order
-
-        var snapshot = NSDiffableDataSourceSnapshot<Section, AccountListItem>()
-        snapshot.appendSections([.all])
-        snapshot.appendItems(order)
-        if first || textChanged {
-            // Every height changes with the text.
-            source.applySnapshotUsingReloadData(snapshot)
-            return
-        }
-        let redrawn = order.filter { last[$0] != nil && last[$0] != next[$0] }
-        guard structureChanged || !redrawn.isEmpty else { return }
-        snapshot.reconfigureItems(redrawn)
-        let moves = structureChanged && !UIAccessibility.isReduceMotionEnabled && view.window != nil
-        source.apply(snapshot, animatingDifferences: moves)
-    }
-
-    override func sideInsetsChanged() {
-        let next = rowInsets(0)
-        guard next != sides, source != nil else { return }
-        sides = next
-        guard !order.isEmpty else { return }
-        var snapshot = source.snapshot()
-        snapshot.reconfigureItems(order)
-        source.apply(snapshot, animatingDifferences: false)
-    }
-
     // MARK: Taps, menus and swipes
 
-    // The delegate's optional methods carry their selectors: the superclass
-    // is the one that says it is the delegate.
-
-    private func opens(_ index: IndexPath) -> Bool {
-        switch source.itemIdentifier(for: index) {
+    override func opens(_ item: AccountListItem) -> Bool {
+        switch item {
         case .overview, .group, .account: true
         default: false
         }
     }
 
-    private func account(at index: IndexPath) -> String? {
-        guard case .account(let id)? = source.itemIdentifier(for: index) else { return nil }
-        return id
-    }
-
-    @objc(collectionView:shouldHighlightItemAtIndexPath:)
-    func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool { opens(indexPath) }
-
-    @objc(collectionView:shouldSelectItemAtIndexPath:)
-    func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool { opens(indexPath) }
-
-    @objc(collectionView:didSelectItemAtIndexPath:)
-    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        collectionView.deselectItem(at: indexPath, animated: true)
-        switch source.itemIdentifier(for: indexPath) {
+    override func open(_ item: AccountListItem) {
+        switch item {
         case .overview: actions.openOverview()
         case .group(let id): actions.toggleGroup(id)
         case .account(let id): actions.open(id)
@@ -272,21 +183,16 @@ final class AccountListController: LedgerUIPlainListController {
         }
     }
 
-    @objc(collectionView:contextMenuConfigurationForItemsAtIndexPaths:point:)
-    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
-                        point: CGPoint) -> UIContextMenuConfiguration? {
-        guard indexPaths.count == 1, let id = account(at: indexPaths[0]) else { return nil }
-        return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
-            let action = UIAction(title: String(localized: "校对余额 (对账)"), image: UIImage(systemName: "checkmark.seal"),
-                                  attributes: self?.canReconcile == true ? [] : .disabled) { [weak self] _ in
-                self?.actions.reconcile(id)
-            }
-            return UIMenu(children: [action])
-        }
+    override func menu(for item: AccountListItem) -> UIMenu? {
+        guard case .account(let id) = item else { return nil }
+        return UIMenu(children: [UIAction(title: String(localized: "校对余额 (对账)"), image: UIImage(systemName: "checkmark.seal"),
+                                          attributes: canReconcile ? [] : .disabled) { [weak self] _ in
+            self?.actions.reconcile(id)
+        }])
     }
 
-    private func trailingSwipe(_ index: IndexPath) -> UISwipeActionsConfiguration? {
-        guard canReconcile, let id = account(at: index) else { return nil }
+    override func trailingSwipe(_ item: AccountListItem) -> UISwipeActionsConfiguration? {
+        guard canReconcile, case .account(let id) = item else { return nil }
         let action = UIContextualAction(style: .normal, title: String(localized: "校对余额")) { [weak self] _, _, done in
             done(true)
             self?.actions.reconcile(id)
@@ -436,17 +342,8 @@ private final class AccountListWorthCell: UICollectionViewListCell {
         let note = LedgerUI.font(LedgerType.note)
         LedgerUI.set(title, content.title, font: note, color: .ledgerThemed(.meta))
         LedgerUI.set(subtotal, content.subtotal, font: note.ledgerMonospacedDigits, color: .ledgerThemed(.meta))
-        let figure = LedgerAgentRowType.font(LedgerType.hero, .medium, relativeTo: .title2)
-        let text = NSMutableAttributedString()
-        if content.amountsVisible {
-            text.append(NSAttributedString(string: MoneyText.currencySymbol(for: content.currency), attributes: [
-                .font: LedgerAgentRowType.font(LedgerType.hero * 0.65, relativeTo: .title2), .foregroundColor: UIColor.ledgerThemed(.meta),
-            ]))
-        }
-        let number = content.amountsVisible
-            ? MoneyText.format(minorUnits: abs(content.minorUnits), currency: content.currency, showsCurrency: false) : "••••••"
-        text.append(NSAttributedString(string: number, attributes: [.font: figure, .foregroundColor: UIColor.ledgerThemed(.ink)]))
-        amount.attributedText = text
+        amount.attributedText = LedgerUI.total(content.minorUnits, content.currency, size: LedgerType.hero, currencyScale: 0.65,
+                                               amountsVisible: content.amountsVisible)
         amount.accessibilityLabel = content.amountsVisible
             ? MoneyText.format(minorUnits: content.minorUnits, currency: content.currency) : String(localized: "金额已隐藏")
         eyeImage.image = LedgerAgentRowType.symbol(content.amountsVisible ? "eye" : "eye.slash", size: 15, weight: .medium)

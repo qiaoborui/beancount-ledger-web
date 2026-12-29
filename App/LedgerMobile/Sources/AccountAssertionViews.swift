@@ -1,7 +1,8 @@
 import SwiftUI
 
 // How far a balance can be trusted: on 账户's list, whether each account is
-// 核平, and on an account's own page, the assertion its balance rests on.
+// 核平. An account's own page says which assertion its balance rests on
+// (`AccountDetailController`).
 
 extension LedgerAssertionStanding {
     var symbol: String {
@@ -67,121 +68,5 @@ struct AccountStandingLabel: View {
                 .lineLimit(1)
         }
         .foregroundStyle(standing.color)
-    }
-}
-
-// MARK: - Account detail
-
-/// Under the balance: the assertion it rests on, and what was booked since.
-struct AccountAssertionBreakdown: View {
-    let assertions: LedgerAccountAssertions
-    let currency: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let covered = assertions.coveredBy {
-                line(.balanced(date: covered.date),
-                     String(localized: "\(LedgerAssertionDate.short(covered.date)) 的断言已核平本期"))
-            } else if let latest = assertions.latest {
-                line(latest.holds ? .balanced(date: latest.date) : .failed(difference: nil, currency: nil),
-                     latest.holds ? String(localized: "\(LedgerAssertionDate.short(latest.date)) 核平")
-                        : String(localized: "\(LedgerAssertionDate.short(latest.date)) 断言"),
-                     amount: latest.amount)
-                if !latest.holds {
-                    line(.failed(difference: nil, currency: nil), String(localized: "账本与断言的差额"),
-                         amount: latest.difference, signed: true, color: BalancedPalette.expense)
-                }
-                if assertions.transactionsSince > 0 {
-                    line(.unverified(count: nil), String(localized: "此后 \(assertions.transactionsSince) 笔未核"),
-                         amount: assertions.changeSince, signed: true)
-                }
-            } else {
-                line(.neverAsserted, String(localized: "从未断言，还不能确认这个余额"))
-            }
-        }
-    }
-
-    private func line(_ standing: LedgerAssertionStanding, _ text: String, amount: Int? = nil, signed: Bool = false,
-                      color: Color = BalancedPalette.ink) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: standing.symbol)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(standing.color)
-                .accessibilityHidden(true)
-            Text(text)
-                .balancedFont(size: LedgerType.body, weight: .text)
-                .monospacedDigit()
-                .foregroundStyle(standing.color)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let amount {
-                AmountLabel(minorUnits: signed ? abs(amount) : amount, currency: currency,
-                            prefix: signed ? (amount > 0 ? "+" : amount < 0 ? "−" : "") : "",
-                            font: BalancedWeight.text.font(size: LedgerType.body, relativeTo: .body), color: color)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// An assertion in the account's history, at the point it vouches for:
-/// everything below it. The latest one stands out; older ones are a quiet line.
-struct AccountAssertionRow: View {
-    let assertion: LedgerCheckedAssertion
-    let currency: String
-    let isLatest: Bool
-    /// Transactions listed above the latest assertion.
-    let transactionsSince: Int
-
-    private var tint: Color { assertion.holds ? BalancedPalette.income : BalancedPalette.expense }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: assertion.holds ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                .font(.system(size: isLatest ? 18 : 14, weight: .medium))
-                .foregroundStyle(tint)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(LedgerAssertionDate.short(assertion.date)) 余额断言")
-                    .balancedFont(size: isLatest ? LedgerType.body : LedgerType.note, weight: .medium)
-                    .monospacedDigit()
-                    .foregroundStyle(tint)
-                if !assertion.holds {
-                    HStack(spacing: 3) {
-                        Text("账本是")
-                            .balancedFont(size: LedgerType.note)
-                        AmountLabel(minorUnits: assertion.computedBalance, currency: currency,
-                                    font: BalancedWeight.text.font(size: LedgerType.note, relativeTo: .caption),
-                                    color: BalancedPalette.secondary)
-                        Text("，差额在这之前")
-                            .balancedFont(size: LedgerType.note)
-                    }
-                    .foregroundStyle(BalancedPalette.secondary)
-                    .lineLimit(1)
-                } else if isLatest {
-                    Text(transactionsSince > 0 ? String(localized: "以上 \(transactionsSince) 笔未核，以下已核平") : String(localized: "以下已核平"))
-                        .balancedFont(size: LedgerType.note)
-                        .monospacedDigit()
-                        .foregroundStyle(BalancedPalette.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            AmountLabel(minorUnits: assertion.amount, currency: currency,
-                        font: BalancedWeight.medium.font(size: isLatest ? LedgerType.body : LedgerType.note, relativeTo: .body), color: tint)
-                .lineLimit(1)
-                .layoutPriority(1)
-        }
-        .padding(.horizontal, isLatest || !assertion.holds ? 14 : 0)
-        .frame(minHeight: isLatest ? 56 : 36)
-        .background {
-            if isLatest || !assertion.holds {
-                RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous).fill(tint.opacity(0.1))
-            }
-        }
-        .padding(.top, 8)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("account-assertion-" + assertion.date)
     }
 }
