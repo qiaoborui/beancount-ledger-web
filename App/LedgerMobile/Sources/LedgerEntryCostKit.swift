@@ -21,7 +21,7 @@ struct LedgerUIFormPicker: LedgerUIFormContent {
                 guard let self else { return }
                 content.choose.run(segments.selectedSegmentIndex)
             }, for: .valueChanged)
-            pin(segments, NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+            pin(segments, NSDirectionalEdgeInsets(top: 15, leading: 20, bottom: 15, trailing: 20))
         }
 
         override func fill() {
@@ -77,7 +77,7 @@ struct LedgerUIFormMoney: LedgerUIFormContent {
             }, for: .editingChanged)
             let row = LedgerUI.stack([amount, currency], axis: .horizontal, spacing: 8, alignment: .center)
             currency.widthAnchor.constraint(equalToConstant: 90).isActive = true
-            pin(row, NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16), least: 22)
+            pin(row, NSDirectionalEdgeInsets(top: 15, leading: 20, bottom: 15, trailing: 20), least: 22 + 1 / 3)
         }
 
         override func fill() {

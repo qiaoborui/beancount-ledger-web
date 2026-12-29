@@ -898,6 +898,11 @@ final class PageShotsUITests: XCTestCase {
         for key in ["3", "8"] { element("manual-entry-key-\(key)").tap() }
         app.buttons["manual-entry-more"].firstMatch.tap()
         app.buttons["分录与元数据"].firstMatch.tap()
+        // Plain money of the ledger's own currency has no cost. The caret goes
+        // to the end of what is written.
+        element("transaction-edit-posting-currency-0").coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "USD")
+        element("transaction-edit-keyboard-done").tap()
         let cost = element("transaction-edit-posting-cost-0")
         XCTAssertTrue(cost.waitForExistence(timeout: 5))
         for _ in 0..<5 where !cost.isHittable { app.swipeUp(velocity: .slow) }

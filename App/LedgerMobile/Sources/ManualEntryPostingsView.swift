@@ -244,7 +244,8 @@ private struct ManualEntryCostSheet: View {
         return LedgerUIFormSection(
             id: "cost", header: String(localized: "成本批次"), footer: String(localized: "按 Beancount 的写法填写；清空后可以改填金额。"),
             items: [.content(id: "cost-spec", LedgerUIFormField(
-                id: "cost-spec", placeholder: "{100.00 CNY, 2026-01-02}", text: spec, kind: .code, mono: true, change: write(\.costSpec)), ruled: true)])
+                id: "cost-spec", placeholder: "{100.00 CNY, 2026-01-02}", text: spec, kind: .code, mono: true,
+                insets: NSDirectionalEdgeInsets(top: 15, leading: 20, bottom: 15, trailing: 20), change: write(\.costSpec)), ruled: true)])
     }
 
     private var price: LedgerUIFormSection {
