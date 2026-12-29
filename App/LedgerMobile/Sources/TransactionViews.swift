@@ -2632,9 +2632,9 @@ struct TransactionDetailView: View {
                 .padding(.bottom, 18)
 
                 if let documents, !documents.isEmpty || documentDraft != nil {
-                    LedgerDocumentStrip(documents: documents, draft: documentDraft) {
+                    LedgerDocumentStrip(documents: documents, draft: documentDraft, onChange: {
                         Task { await followAddedDocument() }
-                    }
+                    })
                     .padding(.bottom, 18)
                 }
 

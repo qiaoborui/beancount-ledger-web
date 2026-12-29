@@ -44,6 +44,35 @@ struct LedgerUIEventHead: LedgerUIFormContent {
         private let detail = UILabel()
         private let total = LedgerUIEventMoney.label()
         private let parts = UILabel()
+        /// The width the total was last drawn for.
+        private var drawn: CGFloat = 0
+
+        /// The total, smaller where it is too wide, and no taller than it then
+        /// is; a label that shrinks its text by itself keeps the full height.
+        private func fit(_ width: CGFloat) {
+            guard width != drawn || width == 0 else { return }
+            drawn = width
+            let text = NSMutableAttributedString(attributedString: content.total.text(size: LedgerType.hero, showsCurrency: true, currencyScale: 0.62))
+            let scale = width > 0 ? max(0.45, min(1, width / ceil(text.size().width))) : 1
+            if scale < 1 {
+                text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { font, range, _ in
+                    guard let font = font as? UIFont else { return }
+                    text.addAttribute(.font, value: font.withSize(font.pointSize * scale), range: range)
+                }
+            }
+            total.attributedText = text
+        }
+
+        override func systemLayoutSizeFitting(_ target: CGSize, withHorizontalFittingPriority horizontal: UILayoutPriority,
+                                              verticalFittingPriority vertical: UILayoutPriority) -> CGSize {
+            if target.width > 0 { fit(target.width) }
+            return super.systemLayoutSizeFitting(target, withHorizontalFittingPriority: horizontal, verticalFittingPriority: vertical)
+        }
+
+        override func layoutSubviews() {
+            fit(bounds.width)
+            super.layoutSubviews()
+        }
 
         override func build() {
             for label in [name, detail, parts] { label.numberOfLines = 0 }
@@ -58,7 +87,8 @@ struct LedgerUIEventHead: LedgerUIFormContent {
             let note = LedgerUI.font(LedgerType.note).ledgerMonospacedDigits
             LedgerUI.set(name, content.name, font: LedgerUI.font(LedgerType.title, .semibold), color: .ledgerThemed(.ink))
             LedgerUI.set(detail, content.detail, font: note, color: .ledgerThemed(.meta))
-            total.attributedText = content.total.text(size: LedgerType.hero, showsCurrency: true, currencyScale: 0.62)
+            drawn = 0
+            fit(bounds.width)
             total.accessibilityLabel = content.total.spoken
             LedgerUI.set(parts, content.parts ?? "", font: note, color: .ledgerThemed(.meta))
             parts.isHidden = content.parts == nil
@@ -97,11 +127,21 @@ struct LedgerUIEventSplit: LedgerUIFormContent {
             for old in legends.arrangedSubviews { old.removeFromSuperview() }
             legends.axis = content.large ? .vertical : .horizontal
             legends.alignment = content.large ? .leading : .top
-            legends.distribution = content.large ? .fill : .equalSpacing
             legends.spacing = LedgerSpace.small
             // The last stands at the trailing edge; one alone at the leading.
-            for part in content.parts { legends.addArrangedSubview(legend(part, alone: content.parts.count == 1)) }
-            if content.parts.count == 1, !content.large { legends.addArrangedSubview(LedgerUI.spacer()) }
+            var spacers: [UIView] = []
+            func space() {
+                guard !content.large else { return }
+                let spacer = LedgerUI.spacer()
+                legends.addArrangedSubview(spacer)
+                if let first = spacers.first { spacer.widthAnchor.constraint(equalTo: first.widthAnchor).isActive = true }
+                spacers.append(spacer)
+            }
+            for (index, part) in content.parts.enumerated() {
+                if index > 0 { space() }
+                legends.addArrangedSubview(legend(part, alone: content.parts.count == 1))
+            }
+            if content.parts.count == 1 { space() }
         }
 
         private func legend(_ part: Part, alone: Bool) -> UIView {
@@ -117,6 +157,10 @@ struct LedgerUIEventSplit: LedgerUIFormContent {
                 money.attributedText = part.money.text(size: LedgerType.body)
                 column.addArrangedSubview(money)
             }
+            // No wider than its words: the spacers take the rest.
+            let narrow = column.widthAnchor.constraint(equalToConstant: 0)
+            narrow.priority = .init(200)
+            narrow.isActive = true
             column.isAccessibilityElement = true
             column.accessibilityTraits = .staticText
             column.accessibilityLabel = LedgerUI.spoken(alone ? [part.title] : [part.title, part.money.spoken])
@@ -287,7 +331,20 @@ private final class LedgerUIEventColumns: UIView {
             let frame = CGRect(x: slot * CGFloat(index) + side, y: foot - high, width: slot - side * 2, height: high)
             let radius = min(6, slot * 0.2, frame.width / 2, high)
             UIColor.ledgerThemed(column.id == content.chosen ? .ink : .chartMuted).setFill()
-            UIBezierPath(roundedRect: frame, byRoundingCorners: [.topLeft, .topRight], cornerRadii: CGSize(width: radius, height: radius)).fill()
+            guard high < radius * 2 else {
+                UIBezierPath(roundedRect: frame, byRoundingCorners: [.topLeft, .topRight], cornerRadii: CGSize(width: radius, height: radius)).fill()
+                continue
+            }
+            // `byRoundingCorners` would round less of so low a column.
+            let outline = UIBezierPath()
+            outline.move(to: CGPoint(x: frame.minX, y: frame.maxY))
+            outline.addArc(withCenter: CGPoint(x: frame.minX + radius, y: frame.minY + radius), radius: radius,
+                           startAngle: .pi, endAngle: -.pi / 2, clockwise: true)
+            outline.addArc(withCenter: CGPoint(x: frame.maxX - radius, y: frame.minY + radius), radius: radius,
+                           startAngle: -.pi / 2, endAngle: 0, clockwise: true)
+            outline.addLine(to: CGPoint(x: frame.maxX, y: frame.maxY))
+            outline.close()
+            outline.fill()
         }
     }
 }
@@ -325,6 +382,9 @@ struct LedgerUIEventCategory: LedgerUIFormContent {
             bar.heightAnchor.constraint(equalToConstant: 4).isActive = true
             let line = LedgerUI.stack([title, share, amount], axis: .horizontal, spacing: LedgerSpace.small, alignment: .firstBaseline)
             pin(LedgerUI.stack([line, bar], spacing: 6), .zero)
+            // A long figure gives way until the title has as much room.
+            share.setContentCompressionResistancePriority(.required, for: .horizontal)
+            title.widthAnchor.constraint(greaterThanOrEqualTo: amount.widthAnchor).isActive = true
             isAccessibilityElement = true
             accessibilityTraits = .staticText
         }
@@ -490,29 +550,29 @@ struct LedgerUIEventPager: LedgerUIFormContent {
 
     private final class PagerView: LedgerUIFormContentView<LedgerUIEventPager> {
         private let last = UIButton(type: .system)
-        private let next = UIButton(type: .system)
+        private let later = UIButton(type: .system)
         private let page = UILabel()
 
         override func build() {
             page.textAlignment = .center
             page.accessibilityIdentifier = "event-report-page"
             last.setTitle(String(localized: "上一页"), for: .normal)
-            next.setTitle(String(localized: "下一页"), for: .normal)
-            for button in [last, next] {
+            later.setTitle(String(localized: "下一页"), for: .normal)
+            for button in [last, later] {
                 button.setTitleColor(.ledgerThemed(.fill), for: .normal)
                 button.setTitleColor(.tertiaryLabel, for: .disabled)
             }
             last.addAction(UIAction { [weak self] _ in self?.content.turn.run(-1) }, for: .touchUpInside)
-            next.addAction(UIAction { [weak self] _ in self?.content.turn.run(1) }, for: .touchUpInside)
-            let line = LedgerUI.stack([last, page, next], axis: .horizontal, alignment: .center)
+            later.addAction(UIAction { [weak self] _ in self?.content.turn.run(1) }, for: .touchUpInside)
+            let line = LedgerUI.stack([last, page, later], axis: .horizontal, alignment: .center)
             line.distribution = .equalSpacing
             pin(line, .zero, least: 44)
         }
 
         override func fill() {
-            for button in [last, next] { button.titleLabel?.font = LedgerUI.font(LedgerType.note) }
+            for button in [last, later] { button.titleLabel?.font = LedgerUI.font(LedgerType.note) }
             last.isEnabled = content.hasLast
-            next.isEnabled = content.hasNext
+            later.isEnabled = content.hasNext
             LedgerUI.set(page, String(localized: "第 \(content.page) 页"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         }
     }
