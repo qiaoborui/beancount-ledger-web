@@ -50,7 +50,7 @@ struct LedgerCrashLogView: View {
         if !entries.isEmpty {
             sections.append(LedgerUIFormSection(id: "clear", items: [.row(LedgerUIFormRow(
                 id: "diagnostics-clear", title: String(localized: "清空全部崩溃日志"), token: .expense,
-                tap: LedgerUIFormAction { confirmingClear = true }))]))
+                tap: LedgerUIFormAction { confirmingClear = true }, ruled: false, least: 52 + 1 / 3, side: 20))]))
         }
         return sections
     }
