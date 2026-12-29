@@ -134,8 +134,8 @@ struct LedgerUIFormStyle {
     var bare = false
     /// Under the last section of a page without cards.
     var foot: CGFloat = 0
-    /// Changes at once, and any drag puts the keyboard away.
-    var still = false
+    /// Any drag puts the keyboard away.
+    var hushes = false
 
     /// `Form` as SwiftUI draws it.
     static var system: LedgerUIFormStyle {
@@ -152,7 +152,7 @@ struct LedgerUIFormStyle {
         var style = page
         style.top = 0
         style.foot = LedgerSpace.section
-        style.still = true
+        style.hushes = true
         return style
     }
 
@@ -268,7 +268,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         }
         collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.cards ? style.gap : style.foot, right: 0)
         collection.selfSizingInvalidation = .enabledIncludingConstraints
-        if style.still { collection.keyboardDismissMode = .onDrag }
+        if style.hushes { collection.keyboardDismissMode = .onDrag }
         let rows = UICollectionView.CellRegistration<LedgerUIFormCell, Item> { [weak self] cell, _, item in
             guard let self, case let .row(row) = items[item] else { return }
             cell.fill(row, style: style, form: self)
@@ -372,7 +372,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         guard structureChanged || !redrawn.isEmpty || !renamed.isEmpty else { return }
         snapshot.reloadSections(renamed.map(\.id))
         snapshot.reconfigureItems(redrawn)
-        source.apply(snapshot, animatingDifferences: structureChanged && !style.still && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+        // A page of contents changes at once, as it did in SwiftUI.
+        source.apply(snapshot, animatingDifferences: structureChanged && !style.bare && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
     }
 
     /// Opens the page with this in the middle, once.
