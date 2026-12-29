@@ -3,20 +3,6 @@ import SwiftUI
 // Pieces of 记一笔: the date and tag sheets, and the sheet that shows what is
 // about to be written.
 
-/// A 44pt round button of the entry pages' top bar.
-struct ManualEntryRoundGlyph: View {
-    let symbol: String
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(BalancedPalette.ink)
-            .frame(width: 44, height: 44)
-            .background(BalancedPalette.sunken, in: Circle())
-            .contentShape(Circle())
-    }
-}
-
 // MARK: - Date and tags
 
 struct ManualEntryDateSheet: View {
