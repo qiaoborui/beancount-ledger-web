@@ -344,7 +344,14 @@ final class PageShotsUITests: XCTestCase {
         let field = searchField(app)
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
+        clearSearch(app)
         field.typeText(text + "\n")
+    }
+
+    /// Empties the field, which keeps what was typed before.
+    private func clearSearch(_ app: XCUIApplication) {
+        let clear = app.buttons["清除文本"]
+        if clear.waitForExistence(timeout: 2) { clear.tap() }
     }
 
     func testSearch() {
@@ -373,12 +380,23 @@ final class PageShotsUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         shoot("search-transactions", settle: 1.5)
         writeTexts(app, name: "search-transactions-frames")
+        app.swipeUp(velocity: .fast)
+        app.swipeUp(velocity: .fast)
+        shoot("search-pages", settle: 1.5)
+        writeTexts(app, name: "search-pages-frames")
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.press(forDuration: 1.2)
         shoot("search-menu")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         row.tap()
         shoot("search-opened", settle: 1.5)
         app.navigationBars.buttons.firstMatch.tap()
+        searchField(app).tap()
+        clearSearch(app)
+        shoot("search-recent-rows", settle: 1.5)
+        writeTexts(app, name: "search-recent-rows-frames")
         search(app, "learning")
         let tag = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'global-search-tag-'")).firstMatch
         if tag.waitForExistence(timeout: 5) {
@@ -412,6 +430,8 @@ final class PageShotsUITests: XCTestCase {
             shoot("search-\(name)-start", settle: 1.5)
             search(app, "城市")
             shoot("search-\(name)-results", settle: 2)
+            search(app, "a")
+            shoot("search-\(name)-kinds", settle: 2)
             app.terminate()
         }
     }
