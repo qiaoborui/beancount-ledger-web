@@ -223,14 +223,15 @@ private struct CategoryPathCard: LedgerUIFormContent {
 
     private final class CardView: LedgerUIFormContentView<CategoryPathCard>, LedgerUIFormWriting {
         private let head = LedgerUIPressable()
-        private let arrow = LedgerUI.symbol("chevron.right", size: 13, weight: .semibold, color: .ledgerThemed(.fill))
+        /// As `DisclosureGroup` draws it: it grows with the words, and so does its line.
+        private let arrow = LedgerUI.symbol("chevron.right", size: LedgerUI.font(LedgerType.note).pointSize * 1.25, weight: .semibold, color: .ledgerThemed(.fill))
         private lazy var box: any UIView & UIContentView = field.makeContentView()
         private let preview = UILabel()
         private let name = UILabel()
         private let back = LedgerUIPressable()
         private let inside = UIStackView()
 
-        var isWriting: Bool { (box as? any LedgerUIFormWriting)?.isWriting ?? false }
+        var writing: UIView? { (box as? any LedgerUIFormWriting)?.writing }
 
         private var field: LedgerUIInputBox {
             LedgerUIInputBox(id: "category-add-path", placeholder: String(localized: "Beancount 路径"), text: content.path, size: LedgerType.note,
@@ -242,6 +243,7 @@ private struct CategoryPathCard: LedgerUIFormContent {
             let label = LedgerUI.label(title, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary))
             head.pressedFill = .clear
             head.hold(LedgerUI.stack([label, LedgerUI.spacer(), arrow], axis: .horizontal, spacing: 8, alignment: .center))
+            head.heightAnchor.constraint(greaterThanOrEqualToConstant: (5 + LedgerUI.font(LedgerType.note).pointSize * 1.55).rounded()).isActive = true
             head.accessibilityLabel = title
             head.onTap = { [weak self] in self?.content.fold.run(()) }
             preview.numberOfLines = 0
@@ -269,6 +271,9 @@ private struct CategoryPathCard: LedgerUIFormContent {
             let words = NSMutableAttributedString(string: String(localized: "分类中文名 (alias):") + " ", attributes: [
                 .font: LedgerUI.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.meta),
             ])
+            // 8pt between the two.
+            words.addAttribute(.kern, value: 8 - (" " as NSString).size(withAttributes: [.font: LedgerUI.font(LedgerType.note)]).width,
+                               range: NSRange(location: words.length - 1, length: 1))
             words.append(NSAttributedString(string: content.name, attributes: [
                 .font: LedgerUI.font(LedgerType.note, .medium), .foregroundColor: UIColor.ledgerThemed(.ink),
             ]))
