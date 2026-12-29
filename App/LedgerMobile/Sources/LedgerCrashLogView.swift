@@ -12,88 +12,17 @@ struct LedgerCrashLogView: View {
     @State private var entries: [LedgerCrashEntry] = []
     @State private var agentLog: LedgerCrashEntry?
     @State private var confirmingClear = false
+    @State private var opened: LedgerCrashReportPage?
 
     var body: some View {
-        List {
-            Section {
-                if entries.isEmpty {
-                    Text("没有崩溃记录")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                        .frame(minHeight: 44, alignment: .leading)
-                        .listRowBackground(BalancedPalette.page)
-                        .accessibilityIdentifier("diagnostics-empty")
-                } else {
-                    ForEach(entries) { entry in
-                        NavigationLink {
-                            LedgerCrashLogDetailView(entry: entry, onDelete: { delete(entry) })
-                        } label: {
-                            row(entry)
-                        }
-                        .listRowBackground(BalancedPalette.page)
-                        .accessibilityIdentifier("diagnostics-crash-entry")
-                    }
-                    .onDelete { offsets in
-                        // Resolve before deleting: reloading after each report
-                        // would shift the remaining offsets.
-                        let removed = offsets.compactMap { entries.indices.contains($0) ? entries[$0] : nil }
-                        for entry in removed { LedgerCrashLog.shared.delete(entry) }
-                        reload()
-                    }
-                }
-            } header: {
-                TerminalSectionLabel(text: String(localized: "崩溃日志"))
-                    .listRowBackground(BalancedPalette.page)
-            } footer: {
-                Text("最近 20 条，超出后自动删掉最旧的。记录只有时间、App 版本、页面和操作路径，不含 API Key、金额或交易内容。点一条可以复制或分享给开发者。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .listRowBackground(BalancedPalette.page)
-            }
-
-            if let agentLog {
-                Section {
-                    NavigationLink {
-                        LedgerCrashLogDetailView(entry: agentLog, onDelete: nil)
-                    } label: {
-                        row(agentLog)
-                    }
-                    .listRowBackground(BalancedPalette.page)
-                    .accessibilityIdentifier("diagnostics-agent-entry")
-                } header: {
-                    TerminalSectionLabel(text: String(localized: "账本引擎"))
-                        .listRowBackground(BalancedPalette.page)
-                } footer: {
-                    Text("设备端引擎留下的诊断信息。Pilot 页面仍会在下次打开时提示一次。")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                }
-            }
-
-            if !entries.isEmpty {
-                Section {
-                    Button(role: .destructive) {
-                        confirmingClear = true
-                    } label: {
-                        Text("清空全部崩溃日志")
-                            .balancedFont(size: LedgerType.body, weight: .text)
-                            .foregroundStyle(BalancedPalette.expense)
-                            .frame(minHeight: 44, alignment: .leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                    .listRowSeparator(.hidden)
-                    .accessibilityIdentifier("diagnostics-clear")
-                }
-            }
-        }
+        LedgerUIFormPage(style: .plain, sections: sections)
         .terminalNativeChrome()
         .navigationTitle(String(localized: "诊断"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: reload)
+        .navigationDestination(item: $opened) { report in
+            LedgerCrashLogDetailView(entry: report.entry, onDelete: report.deletable ? { delete(report.entry) } : nil)
+        }
         .confirmationDialog("清空全部崩溃日志？", isPresented: $confirmingClear, titleVisibility: .visible) {
             Button("清空", role: .destructive) {
                 LedgerCrashLog.shared.clear()
@@ -105,22 +34,33 @@ struct LedgerCrashLogView: View {
         }
     }
 
-    private func row(_ entry: LedgerCrashEntry) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title)
-                    .balancedFont(size: LedgerType.body, weight: .text)
-                    .foregroundStyle(BalancedPalette.ink)
-                Text(entry.date.formatted(date: .abbreviated, time: .shortened))
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-            }
-            Spacer(minLength: 8)
-            Text(ByteCountFormatter.string(fromByteCount: Int64(entry.size), countStyle: .file))
-                .balancedFont(size: LedgerType.note)
-                .foregroundStyle(BalancedPalette.meta)
+    private var sections: [LedgerUIFormSection] {
+        var sections = [LedgerUIFormSection(
+            id: "crashes", header: String(localized: "崩溃日志"),
+            footer: String(localized: "最近 20 条，超出后自动删掉最旧的。记录只有时间、App 版本、页面和操作路径，不含 API Key、金额或交易内容。点一条可以复制或分享给开发者。"),
+            items: entries.isEmpty
+                ? [.content(id: "diagnostics-empty", LedgerUIFormWords(text: String(localized: "没有崩溃记录"), least: 44), ruled: true)]
+                : entries.map { row($0, id: $0.url.absoluteString, deletable: true) })]
+        if let agentLog {
+            sections.append(LedgerUIFormSection(
+                id: "engine", header: String(localized: "账本引擎"),
+                footer: String(localized: "设备端引擎留下的诊断信息。Pilot 页面仍会在下次打开时提示一次。"),
+                items: [row(agentLog, id: "diagnostics-agent-entry", deletable: false)]))
         }
-        .frame(minHeight: 44)
+        if !entries.isEmpty {
+            sections.append(LedgerUIFormSection(id: "clear", items: [.row(LedgerUIFormRow(
+                id: "diagnostics-clear", title: String(localized: "清空全部崩溃日志"), token: .expense,
+                tap: LedgerUIFormAction { confirmingClear = true }))]))
+        }
+        return sections
+    }
+
+    private func row(_ entry: LedgerCrashEntry, id: String, deletable: Bool) -> LedgerUIFormItem {
+        .row(LedgerUIFormRow(
+            id: id, title: entry.title, detail: entry.date.formatted(date: .abbreviated, time: .shortened),
+            value: ByteCountFormatter.string(fromByteCount: Int64(entry.size), countStyle: .file), end: .disclosure,
+            tap: LedgerUIFormAction { opened = LedgerCrashReportPage(entry: entry, deletable: deletable) },
+            delete: deletable ? LedgerUIFormAction { delete(entry) } : nil))
     }
 
     private func delete(_ entry: LedgerCrashEntry) {
@@ -148,6 +88,15 @@ struct LedgerCrashLogView: View {
     }
 }
 
+/// A report 诊断 opens.
+private struct LedgerCrashReportPage: Hashable {
+    let entry: LedgerCrashEntry
+    /// Not for a report another part of the app owns and shows itself.
+    let deletable: Bool
+
+    func hash(into hasher: inout Hasher) { hasher.combine(entry.url) }
+}
+
 private struct LedgerCrashLogDetailView: View {
     let entry: LedgerCrashEntry
     /// nil for a report another part of the app owns and shows itself.
@@ -156,59 +105,32 @@ private struct LedgerCrashLogDetailView: View {
     @State private var copied = false
     @State private var confirmingDelete = false
 
-    var body: some View {
-        List {
-            Section {
-                ScrollView {
-                    Text(entry.text)
-                        .balancedMono(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 460)
-                .listRowBackground(BalancedPalette.page)
-            } header: {
-                TerminalSectionLabel(text: entry.date.formatted(date: .abbreviated, time: .shortened))
-                    .listRowBackground(BalancedPalette.page)
-            }
-
-            Section {
-                HStack(spacing: 10) {
-                    Button {
-                        UIPasteboard.general.string = entry.text
-                        copied = true
-                    } label: {
-                        Label {
-                            Text(copied ? String(localized: "已复制") : String(localized: "复制"))
-                        } icon: {
-                            Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        }
-                    }
-                    .accessibilityIdentifier("diagnostics-copy")
-                    ShareLink(item: entry.text) {
-                        Label("分享", systemImage: "square.and.arrow.up")
-                    }
-                    .accessibilityIdentifier("diagnostics-share")
-                    if onDelete != nil {
-                        Button(role: .destructive) {
-                            confirmingDelete = true
-                        } label: {
-                            Label("删除", systemImage: "trash")
-                                .foregroundStyle(BalancedPalette.expense)
-                        }
-                        .accessibilityIdentifier("diagnostics-delete")
-                    }
-                }
-                .buttonStyle(.balanced(.outline))
-                .listRowBackground(BalancedPalette.page)
-            } footer: {
-                Text("报告只含固定的诊断字段，不含 API Key、账本金额或交易内容。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .listRowBackground(BalancedPalette.page)
-            }
+    private var buttons: [LedgerUIFormButtons.Button] {
+        var buttons: [LedgerUIFormButtons.Button] = [
+            .init(id: "diagnostics-copy", title: copied ? String(localized: "已复制") : String(localized: "复制"),
+                  symbol: copied ? "checkmark" : "doc.on.doc", tap: LedgerUIFormAction { _ in
+                      UIPasteboard.general.string = entry.text
+                      copied = true
+                  }),
+            .init(id: "diagnostics-share", title: String(localized: "分享"), symbol: "square.and.arrow.up",
+                  tap: LedgerUIFormAction { LedgerUI.share([entry.text], from: $0) }),
+        ]
+        if onDelete != nil {
+            buttons.append(.init(id: "diagnostics-delete", title: String(localized: "删除"), symbol: "trash", token: .expense,
+                                 tap: LedgerUIFormAction { _ in confirmingDelete = true }))
         }
+        return buttons
+    }
+
+    var body: some View {
+        LedgerUIFormPage(style: .plain, sections: [
+            LedgerUIFormSection(id: "report", header: entry.date.formatted(date: .abbreviated, time: .shortened), items: [
+                .content(id: "text", LedgerUIFormWords(text: entry.text, token: .secondary, mono: true, selectable: true, most: 460), ruled: true),
+            ]),
+            LedgerUIFormSection(id: "actions", footer: String(localized: "报告只含固定的诊断字段，不含 API Key、账本金额或交易内容。"), items: [
+                .content(id: "buttons", LedgerUIFormButtons(buttons: buttons), ruled: true),
+            ]),
+        ])
         .terminalNativeChrome()
         .navigationTitle(entry.title)
         .navigationBarTitleDisplayMode(.inline)

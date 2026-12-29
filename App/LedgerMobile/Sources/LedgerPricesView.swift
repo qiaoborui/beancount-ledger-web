@@ -12,11 +12,7 @@ struct LedgerPricesView: View {
     @State private var addingPrice = false
 
     var body: some View {
-        List {
-            ratesSection
-            if !currencies.isEmpty { currenciesSection }
-            manualSection
-        }
+        LedgerUIFormPage(style: .plain, sections: [ratesSection] + (currencies.isEmpty ? [] : [currenciesSection]) + [manualSection])
         .ledgerToast($errorMessage)
         .terminalNativeChrome()
         .navigationTitle("汇率与价格")
@@ -28,84 +24,43 @@ struct LedgerPricesView: View {
         .accessibilityIdentifier("ledger-prices")
     }
 
-    private var ratesSection: some View {
-        Section {
-            Toggle(isOn: Binding(get: { settings.automatic }, set: { enabled in
-                change { $0.automatic = enabled }
-                if enabled { Task { await update() } }
-            })) {
-                Text("每天更新汇率").balancedFont(size: LedgerType.body, weight: .text)
-            }
-            .disabled(currencies.isEmpty || !session.canEditPrices || updating)
-            .accessibilityIdentifier("prices-automatic")
-            .listRowBackground(BalancedPalette.page)
-            Button { Task { await update() } } label: {
-                HStack {
-                    Text("立即更新").balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                    Spacer(minLength: 8)
-                    if updating {
-                        ProgressView()
-                    } else if let message {
-                        Text(message).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    }
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(updating || !session.canEditPrices || currencies.allSatisfy(settings.excluded.contains))
-            .accessibilityIdentifier("prices-update")
-            .listRowBackground(BalancedPalette.page)
-        } header: {
-            TerminalSectionLabel(text: String(localized: "汇率")).listRowBackground(BalancedPalette.page)
-        } footer: {
-            Text(currencies.isEmpty
-                 ? "账本里还没有外币。"
-                 : "打开 App 时从 Frankfurter 取各国央行的参考汇率，写进账本。只发送货币代码，不发送金额和账户。")
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .listRowBackground(BalancedPalette.page)
-        }
+    private var ratesSection: LedgerUIFormSection {
+        LedgerUIFormSection(
+            id: "rates", header: String(localized: "汇率"),
+            footer: currencies.isEmpty
+                ? String(localized: "账本里还没有外币。")
+                : String(localized: "打开 App 时从 Frankfurter 取各国央行的参考汇率，写进账本。只发送货币代码，不发送金额和账户。"),
+            items: [
+                .row(LedgerUIFormRow(
+                    id: "prices-automatic", title: String(localized: "每天更新汇率"), end: .systemToggle(settings.automatic),
+                    enabled: !currencies.isEmpty && session.canEditPrices && !updating,
+                    set: LedgerUIFormAction { enabled in
+                        change { $0.automatic = enabled }
+                        if enabled { Task { await update() } }
+                    })),
+                .row(LedgerUIFormRow(
+                    id: "prices-update", title: String(localized: "立即更新"), value: updating ? nil : message, end: updating ? .spinner : .none,
+                    enabled: !updating && session.canEditPrices && !currencies.allSatisfy(settings.excluded.contains),
+                    tap: LedgerUIFormAction { Task { await update() } })),
+            ])
     }
 
-    private var currenciesSection: some View {
-        Section {
-            ForEach(currencies, id: \.self) { currency in
-                Toggle(isOn: Binding(get: { !settings.excluded.contains(currency) }, set: { included in
+    private var currenciesSection: LedgerUIFormSection {
+        LedgerUIFormSection(id: "currencies", header: String(localized: "要更新的货币"), items: currencies.map { currency in
+            .row(LedgerUIFormRow(
+                id: "prices-currency-\(currency)", title: currency, detail: rateText(currency),
+                end: .systemToggle(!settings.excluded.contains(currency)), enabled: !updating,
+                set: LedgerUIFormAction { included in
                     change { if included { $0.excluded.remove(currency) } else { $0.excluded.insert(currency) } }
-                })) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: currency).balancedFont(size: LedgerType.body, weight: .text)
-                        Text(rateText(currency)).balancedFont(size: LedgerType.note).monospacedDigit()
-                            .foregroundStyle(BalancedPalette.meta)
-                    }
-                }
-                .disabled(updating)
-                .accessibilityIdentifier("prices-currency-\(currency)")
-                .listRowBackground(BalancedPalette.page)
-            }
-        } header: {
-            TerminalSectionLabel(text: String(localized: "要更新的货币")).listRowBackground(BalancedPalette.page)
-        }
+                }))
+        })
     }
 
-    private var manualSection: some View {
-        Section {
-            Button { addingPrice = true } label: {
-                Text("录入价格").balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!session.canEditPrices || target.isEmpty)
-            .accessibilityIdentifier("prices-add")
-            .listRowBackground(BalancedPalette.page)
-        } header: {
-            TerminalSectionLabel(text: String(localized: "股票和基金")).listRowBackground(BalancedPalette.page)
-        } footer: {
-            Text("股票、基金等价格需要自己录入。")
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .listRowBackground(BalancedPalette.page)
-        }
+    private var manualSection: LedgerUIFormSection {
+        LedgerUIFormSection(id: "manual", header: String(localized: "股票和基金"), footer: String(localized: "股票、基金等价格需要自己录入。"),
+                            items: [.row(LedgerUIFormRow(id: "prices-add", title: String(localized: "录入价格"),
+                                                         enabled: session.canEditPrices && !target.isEmpty,
+                                                         tap: LedgerUIFormAction { addingPrice = true }))])
     }
 
     private func rateText(_ currency: String) -> String {
