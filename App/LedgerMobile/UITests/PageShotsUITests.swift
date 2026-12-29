@@ -886,6 +886,37 @@ final class PageShotsUITests: XCTestCase {
         writeFrames(app, prefix: "transaction-edit-", name: "\(name)-more-frames")
     }
 
+    func testManualEntrySheets() { shootEntrySheets("entry-sheets", textSize: "UICTContentSizeCategoryL") }
+
+    func testManualEntrySheetsLarge() { shootEntrySheets("entry-sheets-large", textSize: "UICTContentSizeCategoryAccessibilityL") }
+
+    /// The day, the tags and the last look before writing.
+    private func shootEntrySheets(_ name: String, textSize: String) {
+        XCUIDevice.shared.appearance = .light
+        let app = openEntry(textSize)
+        func element(_ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
+        element("manual-entry-date").tap()
+        XCTAssertTrue(app.navigationBars["选择日期"].firstMatch.waitForExistence(timeout: 5))
+        shoot("\(name)-day", settle: 1.2)
+        app.navigationBars.buttons["昨天"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["选择日期"].firstMatch.waitForNonExistence(timeout: 5))
+        element("manual-entry-tags").tap()
+        let field = element("manual-entry-tag-field")
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        shoot("\(name)-tags", settle: 1.2)
+        field.tap()
+        app.typeText("a b")
+        shoot("\(name)-tags-writing", settle: 1.2)
+        element("manual-entry-tag-done").tap()
+        if element("manual-entry-tag-done").exists { element("manual-entry-tag-done").tap() }
+        for key in ["3", "8"] { element("manual-entry-key-\(key)").tap() }
+        element("transaction-edit-save").tap()
+        if element("bookkeeping-confirm-save").waitForExistence(timeout: 10) {
+            shoot("\(name)-confirm", settle: 1.2)
+            writeFrames(app, prefix: "bookkeeping-", name: "\(name)-confirm-frames")
+        }
+    }
+
     /// 记一笔 over the made-up ledger.
     private func openEntry(_ textSize: String) -> XCUIApplication {
         let app = XCUIApplication()
