@@ -534,8 +534,9 @@ final class PageShotsUITests: XCTestCase {
     }
 
     /// 设置 of a fresh local ledger: the previews' session has no local rows.
-    private func openSettings(_ textSize: String = "UICTContentSizeCategoryL") -> XCUIApplication {
+    private func openSettings(_ textSize: String = "UICTContentSizeCategoryL", environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchEnvironment = environment
         app.launchArguments = ["--local-ui-testing", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
                                "-UIPreferredContentSizeCategoryName", textSize]
         app.launchEnvironment["LEDGER_LOCAL_TEST_ID"] = UUID().uuidString
@@ -732,6 +733,80 @@ final class PageShotsUITests: XCTestCase {
         ends.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         app.swipeUp(velocity: .slow)
         shootDown(app, "\(name)-edit", pages: 1)
+    }
+
+    /// 分类管理: the empty page, the form, the grids, the editor, a closed
+    /// category, a search and Pilot's sheet.
+    func testCategories() { shootCategories("categories", textSize: "UICTContentSizeCategoryL") }
+
+    func testCategoriesLarge() { shootCategories("categories-large", textSize: "UICTContentSizeCategoryAccessibilityL") }
+
+    private func shootCategories(_ name: String, textSize: String) {
+        XCUIDevice.shared.appearance = .light
+        let app = openSettings(textSize, environment: ["LEDGER_TEST_AGENT_KEY": "ui-test-key", "LEDGER_TEST_ASSISTANT_ACCESS": "lifetime"])
+        func find(_ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
+        func reveal(_ identifier: String) {
+            let element = find(identifier)
+            for _ in 0..<6 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 110) { app.swipeUp(velocity: .slow) }
+        }
+        func top() { for _ in 0..<3 { app.swipeDown(velocity: .fast) } }
+        app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == '返回上一页'")).firstMatch.tap()
+        reveal("more-categories")
+        find("more-categories").tap()
+        XCTAssertTrue(find("category-search").waitForExistence(timeout: 10))
+        shootDown(app, "\(name)-page", pages: 3)
+        top()
+        find("category-kind-Income").tap()
+        shoot("\(name)-income")
+        find("category-kind-Expenses").tap()
+
+        find("category-add").tap()
+        XCTAssertTrue(find("category-add-parent").waitForExistence(timeout: 10))
+        shootDown(app, "\(name)-form", pages: 1)
+        find("category-add-parent").tap()
+        shoot("\(name)-form-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        reveal("category-add-custom")
+        find("category-add-custom").tap()
+        reveal("category-add-name")
+        let custom = app.textFields["category-add-name"].firstMatch
+        custom.tap()
+        custom.typeText("私教课")
+        shoot("\(name)-form-keyboard", settle: 1.5)
+        app.swipeUp(velocity: .slow)
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == '高级：Beancount 路径规范'")).firstMatch.tap()
+        app.swipeUp(velocity: .slow)
+        shootDown(app, "\(name)-form-path", pages: 1)
+        find("category-add-save").tap()
+        let added = app.descendants(matching: .any).matching(NSPredicate(format: "label == '私教课'")).firstMatch
+        XCTAssertTrue(added.waitForExistence(timeout: 30))
+        shootDown(app, "\(name)-added", pages: 2)
+
+        let search = app.textFields["category-search"].firstMatch
+        top()
+        search.tap()
+        search.typeText("私教")
+        shootDown(app, "\(name)-search", pages: 1)
+        added.tap()
+        XCTAssertTrue(app.textFields["category-edit-name"].firstMatch.waitForExistence(timeout: 10))
+        shootDown(app, "\(name)-editor", pages: 2)
+        reveal("category-edit-toggle")
+        find("category-edit-toggle").tap()
+        shoot("\(name)-closing")
+        app.buttons["停用"].firstMatch.tap()
+        XCTAssertTrue(find("category-closed-toggle").waitForExistence(timeout: 30))
+        shootDown(app, "\(name)-closed", pages: 1)
+        app.textFields["category-search"].firstMatch.tap()
+        app.textFields["category-search"].firstMatch.typeText("无")
+        shootDown(app, "\(name)-nothing", pages: 1)
+        app.buttons["清除搜索"].firstMatch.tap()
+        top()
+        find("category-ask-pilot").tap()
+        XCTAssertTrue(find("category-pilot-request").waitForExistence(timeout: 10))
+        shootDown(app, "\(name)-pilot", pages: 1)
+        find("category-pilot-request").tap()
+        find("category-pilot-request").typeText("把外卖和堂食合并")
+        shoot("\(name)-pilot-keyboard", settle: 1.5)
     }
 
     /// Along the right edge: a swipe that starts on the chart picks a day.

@@ -21,52 +21,18 @@ struct CategoriesManagementView: View {
     }
 
     @EnvironmentObject private var session: LedgerSession
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedKind: CategoryKind = .expense
     @State private var panel: Panel?
     @State private var searchText: String = ""
     @State private var showsClosed = false
-    @FocusState private var searchFocused: Bool
 
     private var isSearching: Bool {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
-        let matching = LedgerCategoryList.accounts(session.ledger?.accounts ?? [], kind: selectedKind, query: searchText)
-        let groups = LedgerCategoryList.groups(matching.filter(\.active), kind: selectedKind)
-        let closed = matching.filter { !$0.active }
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                searchField
-                    .padding(.top, 6)
-                LedgerCardSegments(options: CategoryKind.allCases, selection: $selectedKind, title: \.title,
-                                   identifier: { "category-kind-\($0.rawValue)" })
-                    .padding(.top, 12)
-                if !isSearching, session.agentIsTab, !session.isReadOnlyLedger {
-                    pilotCard.padding(.top, 16)
-                }
-
-                if matching.isEmpty {
-                    emptyState
-                } else {
-                    ForEach(groups) { group in
-                        LedgerCardLabel(text: group.title, trailing: "\(group.rows.count)")
-                        CategoryGridCard {
-                            ForEach(group.rows, id: \.account) { account in tile(account) }
-                            if !isSearching, !session.isReadOnlyLedger { addTile(group) }
-                        }
-                    }
-                    if !closed.isEmpty { closedSection(closed) }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 32)
-        }
-        .scrollContentBackground(.hidden)
-        .scrollDismissesKeyboard(.interactively)
-        .background(BalancedPalette.page)
-        .tint(BalancedPalette.fill)
-        .accessibilityIdentifier("categories-list")
+        LedgerUICardFormPage(identifier: "categories-list", margin: 20, top: 6, bottom: 32, parts: parts)
         .terminalPageChrome(String(localized: "分类管理"), isRoot: false, actions: AnyView(
             Button { panel = .add(nil) } label: {
                 Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44)
@@ -78,7 +44,7 @@ struct CategoriesManagementView: View {
         ))
         // A field still focused under the sheet takes the keyboard back when it
         // closes, and would carry it to Pilot's page.
-        .onChange(of: panel?.id) { _, id in if id != nil { searchFocused = false } }
+        .onChange(of: panel?.id) { _, id in if id != nil { LedgerUI.endEditing() } }
         .sheet(item: $panel) { panel in
             sheet(panel).ledgerPrivacyProtectedSheet()
         }
@@ -104,117 +70,67 @@ struct CategoriesManagementView: View {
 
     // MARK: Pieces
 
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
-                .accessibilityHidden(true)
-            TextField("搜索分类名称或路径", text: $searchText)
-                .balancedFont(size: LedgerType.body)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .focused($searchFocused)
-                .accessibilityIdentifier("category-search")
-            if !searchText.isEmpty {
-                Button { searchText = "" } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 15)).foregroundStyle(BalancedPalette.edge)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("清除搜索")
-            }
+    private var parts: [LedgerUICardPart] {
+        let matching = LedgerCategoryList.accounts(session.ledger?.accounts ?? [], kind: selectedKind, query: searchText)
+        let closed = matching.filter { !$0.active }
+        var parts: [LedgerUICardPart] = [
+            .content(id: "search", LedgerUISearchBox(id: "category-search", placeholder: String(localized: "搜索分类名称或路径"), text: searchText,
+                                                     change: LedgerUIFormAction { searchText = $0 })),
+            .content(id: "kind", LedgerUISegmentsBar.kinds($selectedKind, identifier: "category-kind-"), gap: 12),
+        ]
+        if !isSearching, session.agentIsTab, !session.isReadOnlyLedger {
+            parts.append(.content(id: "pilot", LedgerUIPilotCard(
+                id: "category-ask-pilot", title: String(localized: "让 Pilot 帮你改分类"), detail: String(localized: "合并、移动、拆分，说一句就行"),
+                tap: LedgerUIFormAction { panel = .pilot(nil) }), gap: 16))
         }
-        .padding(.leading, 14)
-        .padding(.trailing, searchText.isEmpty ? 14 : 0)
-        .frame(minHeight: 44)
-        .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
+        guard !matching.isEmpty else { return parts + emptyParts }
+        for group in LedgerCategoryList.groups(matching.filter(\.active), kind: selectedKind) {
+            var tiles = group.rows.map { tile($0) }
+            if !isSearching, !session.isReadOnlyLedger { tiles.append(addTile(group)) }
+            parts.append(.label(group.title, trailing: "\(group.rows.count)", identifier: "category-group-\(group.section)"))
+            parts.append(.content(id: "grid-\(group.section)", LedgerUITileGrid(tiles: tiles, large: dynamicTypeSize.isAccessibilitySize)))
+        }
+        return closed.isEmpty ? parts : parts + closedParts(closed)
     }
 
-    private var pilotCard: some View {
-        Button { panel = .pilot(nil) } label: {
-            HStack(spacing: 14) {
-                LedgerMascotView(size: 44)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("让 Pilot 帮你改分类").balancedFont(size: LedgerType.body, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.ink)
-                    Text("合并、移动、拆分，说一句就行").balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                LedgerCardChevron()
-            }
-            .padding(.horizontal, LedgerSpace.card)
-            .padding(.vertical, 14)
-            .ledgerCardSurface(cornerRadius: LedgerRound.card)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("category-ask-pilot")
+    private func tile(_ account: LedgerAccount) -> LedgerUITile {
+        LedgerUITile(id: "category-row-\(account.account)", symbol: LedgerCategoryList.icon(for: account, kind: selectedKind), title: account.label,
+                     dimmed: !account.active, hint: String(localized: "编辑名称和图标"), tap: LedgerUIFormAction { panel = .edit(account) })
     }
 
-    private func tile(_ account: LedgerAccount) -> some View {
-        Button { panel = .edit(account) } label: {
-            CategoryTile(systemImage: LedgerCategoryList.icon(for: account, kind: selectedKind), title: account.label)
-        }
-        .buttonStyle(CategoryTilePressStyle())
-        .accessibilityHint("编辑名称和图标")
-        .accessibilityIdentifier("category-row-\(account.account)")
-    }
-
-    private func addTile(_ group: LedgerCategoryGroup) -> some View {
-        Button { panel = .add(LedgerCategoryList.newCategorySection(for: group, kind: selectedKind)) } label: {
-            CategoryTile(systemImage: "plus", title: String(localized: "添加"), style: .outline)
-        }
-        .buttonStyle(CategoryTilePressStyle())
-        .accessibilityLabel("在\(group.title)中新建分类")
-        .accessibilityIdentifier("category-add-in-\(group.section)")
+    private func addTile(_ group: LedgerCategoryGroup) -> LedgerUITile {
+        LedgerUITile(id: "category-add-in-\(group.section)", symbol: "plus", title: String(localized: "添加"), style: .outline,
+                     spoken: String(localized: "在\(group.title)中新建分类"), tap: LedgerUIFormAction {
+                         panel = .add(LedgerCategoryList.newCategorySection(for: group, kind: selectedKind))
+                     })
     }
 
     /// Closed categories stay out of the grids, folded at the page's end; a
     /// search opens them, so it never finds something it does not show.
-    @ViewBuilder private func closedSection(_ closed: [LedgerAccount]) -> some View {
+    private func closedParts(_ closed: [LedgerAccount]) -> [LedgerUICardPart] {
         let open = showsClosed || isSearching
-        Button { withAnimation(.easeOut(duration: 0.2)) { showsClosed.toggle() } } label: {
-            HStack(spacing: 6) {
-                Text("已停用").balancedFont(size: LedgerType.note)
-                Text(verbatim: "\(closed.count)").balancedFont(size: LedgerType.note).monospacedDigit()
-                Spacer(minLength: 8)
-                if !isSearching {
-                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
-                        .rotationEffect(.degrees(open ? 180 : 0))
-                        .accessibilityHidden(true)
-                }
-            }
-            .foregroundStyle(BalancedPalette.meta)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(isSearching)
-        .padding(.top, 14)
-        .accessibilityValue(open ? Text("已展开") : Text("已收起"))
-        .accessibilityIdentifier("category-closed-toggle")
-        if open {
-            CategoryGridCard {
-                ForEach(closed, id: \.account) { account in tile(account).opacity(0.5) }
-            }
-        }
+        let fold = LedgerUIFold(id: "category-closed-toggle", title: String(localized: "已停用"), count: closed.count, open: open, folds: !isSearching,
+                                tap: LedgerUIFormAction { showsClosed.toggle() })
+        guard open else { return [.content(id: "closed", fold, gap: 14)] }
+        return [.content(id: "closed", fold, gap: 14),
+                .content(id: "closed-grid", LedgerUITileGrid(tiles: closed.map { tile($0) }, large: dynamicTypeSize.isAccessibilitySize))]
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 4) {
-            BalancedEmptyState(
-                glyph: "tag.slash",
-                title: String(localized: "暂无分类"),
-                detail: isSearching ? String(localized: "未找到匹配的分类。") : String(localized: "点击右上角 + 添加新分类。"))
-            if !isSearching, !session.isReadOnlyLedger {
-                Button { panel = .add(nil) } label: { CategoryCapsuleLabel(text: String(localized: "新建分类")) }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("category-empty-add")
-            }
-        }
-        .padding(.bottom, 24)
+    private var emptyParts: [LedgerUICardPart] {
+        let note = LedgerUIEmptyNote(symbol: "tag.slash", title: String(localized: "暂无分类"),
+                                     detail: isSearching ? String(localized: "未找到匹配的分类。") : String(localized: "点击右上角 + 添加新分类。"))
+        guard !isSearching, !session.isReadOnlyLedger else { return [.content(id: "empty", note)] }
+        return [.content(id: "empty", note), .capsule(id: "category-empty-add", title: String(localized: "新建分类"), tap: LedgerUIFormAction { panel = .add(nil) })]
+    }
+}
+
+extension LedgerUISegmentsBar {
+    /// 支出 / 收入.
+    static func kinds(_ kind: Binding<CategoryKind>, identifier: String) -> LedgerUISegmentsBar {
+        let kinds = CategoryKind.allCases
+        return LedgerUISegmentsBar(titles: kinds.map(\.title), identifiers: kinds.map { identifier + $0.rawValue },
+                                   chosen: kinds.firstIndex(of: kind.wrappedValue) ?? 0,
+                                   choose: LedgerUIFormAction { kind.wrappedValue = kinds[$0] })
     }
 }
 
@@ -300,21 +216,5 @@ struct CategoryTilePressStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
-/// The page's primary action, a filled capsule.
-struct CategoryCapsuleLabel: View {
-    let text: String
-    var wide = false
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        Text(text).balancedFont(size: LedgerType.body, weight: .semibold)
-            .foregroundStyle(isEnabled ? BalancedPalette.onFill : BalancedPalette.meta)
-            .padding(.horizontal, 20)
-            .frame(maxWidth: wide ? .infinity : nil, minHeight: wide ? 50 : 44)
-            .background(isEnabled ? BalancedPalette.fill : LedgerCardPalette.well, in: Capsule())
-            .contentShape(Capsule())
     }
 }

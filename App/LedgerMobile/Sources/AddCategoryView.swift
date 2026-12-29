@@ -1,8 +1,10 @@
 import SwiftUI
+import UIKit
 
 struct AddCategoryView: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var selectedKind: CategoryKind
     @State private var selectedSection: CategorySectionPreset
@@ -31,7 +33,6 @@ struct AddCategoryView: View {
 
     @State private var isSubmitting: Bool = false
     @State private var errorMessage: String? = nil
-    private static let nameField = "category-add-name"
 
     private var availableSections: [CategorySectionPreset] {
         let presets = CategoryPresets.sections(for: selectedKind)
@@ -98,146 +99,10 @@ struct AddCategoryView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { scroll in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        // ── 1. 支出 / 收入 ──
-                        LedgerCardSegments(options: CategoryKind.allCases, selection: $selectedKind, title: \.title,
-                                           identifier: { "category-add-kind-\($0.rawValue)" })
-                        .padding(.top, 6)
-
-                        // ── 2. 一级大类 ──
-                        LedgerCardLabel(text: String(localized: "上级科目"))
-                        LedgerCard {
-                            Menu {
-                                ForEach(availableSections) { sec in
-                                    Button(sec.name) {
-                                        select(sec)
-                                    }
-                                }
-                            } label: {
-                                LedgerCardRow(systemImage: selectedSection.icon, title: selectedSection.name,
-                                              detail: selectedSection.rootAccount)
-                            }
-                            .buttonStyle(LedgerCardPressStyle())
-                            .accessibilityIdentifier("category-add-parent")
-                        }
-
-                        // ── 3. 二级子分类选择 / 自定义 ──
-                        LedgerCardLabel(text: String(localized: "子分类"))
-                        CategoryGridCard {
-                            ForEach(availableItems) { item in
-                                let isSelected = !isCustom && selectedItem?.id == item.id
-                                Button {
-                                    LedgerFeedback.selection()
-                                    selectedItem = item
-                                    isCustom = false
-                                    isCustomPathEdited = false
-                                } label: {
-                                    CategoryTile(systemImage: item.icon, title: item.name, style: isSelected ? .selected : .plain)
-                                }
-                                .buttonStyle(CategoryTilePressStyle())
-                                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                                .accessibilityIdentifier("category-add-item-\(item.id)")
-                            }
-                            Button {
-                                LedgerFeedback.selection()
-                                isCustom = true
-                                selectedItem = nil
-                                isCustomPathEdited = false
-                            } label: {
-                                CategoryTile(systemImage: "square.and.pencil", title: String(localized: "自定义"),
-                                             style: isCustom ? .selected : .outline)
-                            }
-                            .buttonStyle(CategoryTilePressStyle())
-                            .accessibilityAddTraits(isCustom ? .isSelected : [])
-                            .accessibilityIdentifier("category-add-custom")
-                        }
-                        if isCustom {
-                            TextField("输入自定义分类名称（例如：私教课）", text: $customName)
-                                .balancedFont(size: LedgerType.body)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .onChange(of: customName) { _, _ in
-                                    isCustomPathEdited = false
-                                }
-                                .padding(.horizontal, 16)
-                                .frame(minHeight: 48)
-                                .background(LedgerCardPalette.surface, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-                                .padding(.top, 10)
-                                .id(Self.nameField)
-                                .accessibilityIdentifier("category-add-name")
-                        }
-
-                        if !effectiveName.isEmpty, !isPathValid {
-                            Text("路径无效").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
-                                .padding(.horizontal, 16).padding(.top, 8)
-                        }
-
-                        // ── 4. 高级设置 ──
-                        LedgerCard(padding: 14) {
-                            DisclosureGroup("高级：Beancount 路径规范", isExpanded: $showAdvanced) {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    TextField("Beancount 路径", text: Binding(
-                                        get: { calculatedPath },
-                                        set: { newValue in
-                                            manualCategoryPath = newValue
-                                            isCustomPathEdited = true
-                                        }
-                                    ))
-                                    .balancedMono(size: LedgerType.note)
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                    .padding(.horizontal, 12)
-                                    .frame(minHeight: 44)
-                                    .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-
-                                    Text(verbatim: openDirectivePreview)
-                                        .balancedMono(size: LedgerType.note)
-                                        .foregroundStyle(BalancedPalette.secondary)
-                                        .accessibilityIdentifier("category-add-preview")
-
-                                    HStack {
-                                        Text("分类中文名 (alias):")
-                                            .balancedFont(size: LedgerType.note)
-                                            .foregroundStyle(BalancedPalette.meta)
-                                        Text(effectiveName.isEmpty ? String(localized: "（空）") : effectiveName)
-                                            .balancedFont(size: LedgerType.note, weight: .medium)
-                                            .foregroundStyle(BalancedPalette.ink)
-                                    }
-
-                                    if isCustomPathEdited {
-                                        Button("恢复自动生成路径") {
-                                            isCustomPathEdited = false
-                                            manualCategoryPath = ""
-                                        }
-                                        .balancedFont(size: LedgerType.note)
-                                        .foregroundStyle(BalancedPalette.ink)
-                                        .frame(minHeight: 44)
-                                    }
-                                }
-                                .padding(.top, 10)
-                            }
-                            .balancedFont(size: LedgerType.note)
-                            .foregroundStyle(BalancedPalette.secondary)
-                        }
-                        .padding(.top, 14)
-                    }
-                    .padding(.horizontal, 20)
-                    // Room for the name to stand clear of the toast below.
-                    .padding(.bottom, errorMessage == nil ? 24 : 160)
-                }
-                .ledgerToast($errorMessage)
-                // The name is what a refused save asks to change.
-                .onChange(of: errorMessage) { _, message in
-                    guard message != nil, isCustom else { return }
-                    Task { withLedgerAnimation(LedgerMotion.toggle) { scroll.scrollTo(Self.nameField, anchor: .top) } }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
+            LedgerUICardFormPage(margin: 20, top: 6, parts: parts,
+                                 // The name is what a refused save asks to change; it stands clear of the toast.
+                                 reveal: errorMessage != nil && isCustom ? "name" : nil, room: errorMessage == nil ? 0 : 136)
+            .ledgerToast($errorMessage)
             .onChange(of: selectedKind) { _, newKind in
                 if let first = CategoryPresets.sections(for: newKind).first { select(first) }
             }
@@ -262,6 +127,65 @@ struct AddCategoryView: View {
         }
     }
 
+    // MARK: The page's parts
+
+    private var parts: [LedgerUICardPart] {
+        let sections = availableSections
+        var parts: [LedgerUICardPart] = [
+            .content(id: "kind", LedgerUISegmentsBar.kinds($selectedKind, identifier: "category-add-kind-")),
+            .label(String(localized: "上级科目")),
+            .card(id: "parent", [.entry(LedgerUICardEntry(
+                id: "category-add-parent", symbol: selectedSection.icon, title: selectedSection.name, detail: selectedSection.rootAccount, chevron: true,
+                menu: sections.map(\.name), choose: LedgerUIFormAction { select(sections[$0]) }))]),
+            .label(String(localized: "子分类")),
+            .content(id: "items", LedgerUITileGrid(tiles: availableItems.map(tile) + [customTile], large: dynamicTypeSize.isAccessibilitySize)),
+        ]
+        if isCustom {
+            parts.append(.content(id: "name", LedgerUIInputBox(
+                id: "category-add-name", placeholder: String(localized: "输入自定义分类名称（例如：私教课）"), text: customName,
+                change: LedgerUIFormAction {
+                    customName = $0
+                    isCustomPathEdited = false
+                }), gap: 10))
+        }
+        if !effectiveName.isEmpty, !isPathValid {
+            parts.append(.content(id: "invalid", LedgerUILine(text: String(localized: "路径无效"), token: .expense, side: 16), gap: 8))
+        }
+        parts.append(.content(id: "path", CategoryPathCard(
+            open: showAdvanced, path: calculatedPath, preview: openDirectivePreview,
+            name: effectiveName.isEmpty ? String(localized: "（空）") : effectiveName, edited: isCustomPathEdited,
+            fold: LedgerUIFormAction { showAdvanced.toggle() },
+            write: LedgerUIFormAction {
+                manualCategoryPath = $0
+                isCustomPathEdited = true
+            },
+            restore: LedgerUIFormAction {
+                isCustomPathEdited = false
+                manualCategoryPath = ""
+            }), gap: 14))
+        return parts
+    }
+
+    private func tile(_ item: CategoryItemPreset) -> LedgerUITile {
+        LedgerUITile(id: "category-add-item-\(item.id)", symbol: item.icon, title: item.name,
+                     style: !isCustom && selectedItem?.id == item.id ? .selected : .plain, tap: LedgerUIFormAction {
+                         LedgerFeedback.selection()
+                         selectedItem = item
+                         isCustom = false
+                         isCustomPathEdited = false
+                     })
+    }
+
+    private var customTile: LedgerUITile {
+        LedgerUITile(id: "category-add-custom", symbol: "square.and.pencil", title: String(localized: "自定义"),
+                     style: isCustom ? .selected : .outline, tap: LedgerUIFormAction {
+                         LedgerFeedback.selection()
+                         isCustom = true
+                         selectedItem = nil
+                         isCustomPathEdited = false
+                     })
+    }
+
     private func submit() async {
         guard canSubmit else { return }
         isSubmitting = true
@@ -280,5 +204,83 @@ struct AddCategoryView: View {
         } catch {
             self.errorMessage = error.localizedDescription
         }
+    }
+}
+
+/// The account the category becomes, folded away: its path, which can be
+/// written over, and the line the ledger gets.
+private struct CategoryPathCard: LedgerUIFormContent {
+    var open: Bool
+    var path: String
+    var preview: String
+    var name: String
+    var edited: Bool
+    var fold: LedgerUIFormAction<Void>
+    var write: LedgerUIFormAction<String>
+    var restore: LedgerUIFormAction<Void>
+
+    func makeContentView() -> any UIView & UIContentView { CardView(self) }
+
+    private final class CardView: LedgerUIFormContentView<CategoryPathCard>, LedgerUIFormWriting {
+        private let head = LedgerUIPressable()
+        /// As `DisclosureGroup` draws it: it grows with the words, and so does its line.
+        private let arrow = LedgerUI.symbol("chevron.right", size: LedgerUI.font(LedgerType.note).pointSize * 1.25, weight: .semibold, color: .ledgerThemed(.fill))
+        private lazy var box: any UIView & UIContentView = field.makeContentView()
+        private let preview = UILabel()
+        private let name = UILabel()
+        private let back = LedgerUIPressable()
+        private let inside = UIStackView()
+
+        var writing: UIView? { (box as? any LedgerUIFormWriting)?.writing }
+
+        private var field: LedgerUIInputBox {
+            LedgerUIInputBox(id: "category-add-path", placeholder: String(localized: "Beancount 路径"), text: content.path, size: LedgerType.note,
+                             mono: true, sunken: true, change: LedgerUIFormAction { [weak self] in self?.content.write.run($0) })
+        }
+
+        override func build() {
+            let title = String(localized: "高级：Beancount 路径规范")
+            let label = LedgerUI.label(title, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary))
+            head.pressedFill = .clear
+            head.hold(LedgerUI.stack([label, LedgerUI.spacer(), arrow], axis: .horizontal, spacing: 8, alignment: .center))
+            head.heightAnchor.constraint(greaterThanOrEqualToConstant: (5 + LedgerUI.font(LedgerType.note).pointSize * 1.55).rounded()).isActive = true
+            head.accessibilityLabel = title
+            head.onTap = { [weak self] in self?.content.fold.run(()) }
+            preview.numberOfLines = 0
+            preview.accessibilityIdentifier = "category-add-preview"
+            name.numberOfLines = 0
+            let restore = String(localized: "恢复自动生成路径")
+            back.pressedFill = .clear
+            back.hold(LedgerUI.label(restore, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.ink)))
+            back.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            back.accessibilityLabel = restore
+            back.onTap = { [weak self] in self?.content.restore.run(()) }
+            inside.axis = .vertical
+            inside.spacing = 10
+            for view in [box, preview, name, back] as [UIView] { inside.addArrangedSubview(view) }
+            pin(LedgerAgentCardSurface(), .zero)
+            pin(LedgerUI.stack([head, inside], spacing: 10), NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+        }
+
+        override func fill() {
+            arrow.transform = content.open ? CGAffineTransform(rotationAngle: .pi / 2) : .identity
+            head.accessibilityValue = content.open ? String(localized: "已展开") : String(localized: "已收起")
+            inside.isHidden = !content.open
+            back.isHidden = !content.edited
+            LedgerUI.set(preview, content.preview, font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(.secondary))
+            let words = NSMutableAttributedString(string: String(localized: "分类中文名 (alias):") + " ", attributes: [
+                .font: LedgerUI.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.meta),
+            ])
+            // 8pt between the two.
+            words.addAttribute(.kern, value: 8 - (" " as NSString).size(withAttributes: [.font: LedgerUI.font(LedgerType.note)]).width,
+                               range: NSRange(location: words.length - 1, length: 1))
+            words.append(NSAttributedString(string: content.name, attributes: [
+                .font: LedgerUI.font(LedgerType.note, .medium), .foregroundColor: UIColor.ledgerThemed(.ink),
+            ]))
+            name.attributedText = words
+            rebind()
+        }
+
+        override func rebind() { box.configuration = field }
     }
 }

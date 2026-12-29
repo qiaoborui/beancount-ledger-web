@@ -15,6 +15,8 @@ struct CategoryEditorView: View {
     @State private var saving = false
     @State private var confirmsClosing = false
     @State private var errorMessage: String?
+    /// The currency the category's transactions are open in.
+    @State private var history: String?
 
     init(account: LedgerAccount, kind: CategoryKind, onAskPilot: (() -> Void)?) {
         self.account = account
@@ -42,23 +44,9 @@ struct CategoryEditorView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                    if isEditable {
-                        LedgerCardLabel(text: String(localized: "图标"))
-                        iconGrid
-                    }
-                    actions.padding(.top, 24)
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 32)
-            }
+            LedgerUICardFormPage(margin: 20, top: 16, bottom: 32, parts: parts)
             .ledgerToast($errorMessage)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
+            .navigationDestination(item: $history) { currency in AccountDetailView(account: account.account, currency: currency) }
             .navigationTitle("编辑分类")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -87,97 +75,51 @@ struct CategoryEditorView: View {
         .interactiveDismissDisabled(saving)
     }
 
-    private var header: some View {
-        VStack(spacing: 14) {
-            CategoryIconCircle(systemImage: icon, size: 76)
-                .contentTransition(.symbolEffect(.replace))
-            TextField("分类名称", text: $name)
-                .balancedFont(size: LedgerType.title, weight: .semibold)
-                .foregroundStyle(BalancedPalette.ink)
-                .multilineTextAlignment(.center)
-                .autocorrectionDisabled()
-                .submitLabel(.done)
-                .disabled(!isEditable || saving)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 48)
-                .background(LedgerCardPalette.surface, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-                .accessibilityIdentifier("category-edit-name")
-            if name.contains("/") {
-                Text("名称不能包含「/」").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
-            } else {
-                Text(verbatim: account.account).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .multilineTextAlignment(.center)
-            }
+    private var parts: [LedgerUICardPart] {
+        let named = !name.contains("/")
+        var parts: [LedgerUICardPart] = [
+            .content(id: "emblem", LedgerUIEmblem(symbol: icon)),
+            .content(id: "name", LedgerUIInputBox(
+                id: "category-edit-name", placeholder: String(localized: "分类名称"), text: name, kind: .words, size: LedgerType.title, strong: true,
+                centered: true, enabled: isEditable && !saving, change: LedgerUIFormAction { name = $0 }), gap: 14),
+            .content(id: "path", LedgerUILine(text: named ? account.account : String(localized: "名称不能包含「/」"),
+                                              token: named ? .meta : .expense, centered: true), gap: 14),
+        ]
+        if isEditable {
+            // Three rows that scroll sideways, so the actions under them stay
+            // on the first screen.
+            parts.append(.label(String(localized: "图标")))
+            parts.append(.content(id: "icons", LedgerUISymbolStrip(
+                symbols: CategoryIconCatalog.choices(including: LedgerCategoryList.icon(for: account, kind: kind)), chosen: icon, enabled: !saving,
+                choose: LedgerUIFormAction {
+                    LedgerFeedback.selection()
+                    icon = $0
+                })))
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 16)
+        if !actions.isEmpty { parts.append(.card(id: "actions", actions, gap: 24)) }
+        return parts
     }
 
-    private var iconGrid: some View {
-        // Three rows that scroll sideways, opened at the current symbol, so the
-        // actions under them stay on the first screen.
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                LazyHGrid(rows: Array(repeating: GridItem(.fixed(48), spacing: 8), count: 3), spacing: 10) {
-                    ForEach(CategoryIconCatalog.choices(including: LedgerCategoryList.icon(for: account, kind: kind)), id: \.self) { symbol in
-                        let selected = symbol == icon
-                        Button {
-                            LedgerFeedback.selection()
-                            withAnimation(.easeOut(duration: 0.15)) { icon = symbol }
-                        } label: {
-                            CategoryIconCircle(systemImage: symbol, style: selected ? .selected : .plain, size: 48)
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(CategoryTilePressStyle())
-                        .disabled(saving)
-                        .accessibilityLabel(Text(verbatim: symbol))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .accessibilityIdentifier("category-icon-\(symbol)")
-                    }
-                }
-                .padding(14)
-            }
-            .scrollIndicators(.hidden)
-            .frame(height: 188)
-            .ledgerCardSurface(cornerRadius: LedgerRound.card)
-            .clipShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-            .onAppear { proxy.scrollTo(icon, anchor: .center) }
+    private var actions: [LedgerUICardItem] {
+        var rows: [LedgerUICardItem] = []
+        if let currency = historyCurrency {
+            rows.append(.entry(LedgerUICardEntry(id: "category-edit-history", symbol: "list.bullet", title: String(localized: "查看流水"), chevron: true,
+                                                 enabled: !saving, tap: LedgerUIFormAction { history = currency })))
         }
-    }
-
-    private var actions: some View {
-        LedgerCard {
-            if let currency = historyCurrency {
-                NavigationLink {
-                    AccountDetailView(account: account.account, currency: currency)
-                } label: {
-                    LedgerCardRow(systemImage: "list.bullet", title: String(localized: "查看流水"))
-                }
-                .buttonStyle(LedgerCardPressStyle())
-                .accessibilityIdentifier("category-edit-history")
-            }
-            if isEditable, let onAskPilot {
-                Button(action: onAskPilot) {
-                    LedgerCardRow(systemImage: "arrow.triangle.merge", title: String(localized: "合并、移动或拆分"),
-                                  detail: String(localized: "让 Pilot 连同已有交易一起改"))
-                }
-                .buttonStyle(LedgerCardPressStyle())
-                .accessibilityIdentifier("category-edit-pilot")
-            }
-            if isEditable {
-                Button {
-                    if account.active { confirmsClosing = true } else {
-                        Task { await apply(.init(kind: .enable, date: today, account: account.account)) }
-                    }
-                } label: {
-                    LedgerCardRow(systemImage: account.active ? "archivebox" : "arrow.uturn.backward",
-                                  title: account.active ? String(localized: "停用分类") : String(localized: "重新启用")) {}
-                }
-                .buttonStyle(LedgerCardPressStyle())
-                .accessibilityIdentifier("category-edit-toggle")
-            }
+        guard isEditable else { return rows }
+        if let onAskPilot {
+            rows.append(.entry(LedgerUICardEntry(id: "category-edit-pilot", symbol: "arrow.triangle.merge", title: String(localized: "合并、移动或拆分"),
+                                                 detail: String(localized: "让 Pilot 连同已有交易一起改"), chevron: true, enabled: !saving,
+                                                 tap: LedgerUIFormAction { onAskPilot() })))
         }
-        .disabled(saving)
+        rows.append(.entry(LedgerUICardEntry(
+            id: "category-edit-toggle", symbol: account.active ? "archivebox" : "arrow.uturn.backward",
+            title: account.active ? String(localized: "停用分类") : String(localized: "重新启用"), enabled: !saving, tap: LedgerUIFormAction {
+                if account.active { confirmsClosing = true } else {
+                    Task { await apply(.init(kind: .enable, date: today, account: account.account)) }
+                }
+            })))
+        return rows
     }
 
     private func apply(_ operation: LedgerAccountOperation) async {

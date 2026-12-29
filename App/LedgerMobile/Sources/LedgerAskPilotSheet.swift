@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One sentence for Pilot, with examples to start from. The page behind it
 /// says what the sentence is about.
-struct LedgerAskPilotSheet<Emblem: View>: View {
+struct LedgerAskPilotSheet: View {
     let title: String
     let caption: String
     let prompt: String
@@ -10,7 +10,7 @@ struct LedgerAskPilotSheet<Emblem: View>: View {
     /// Prefixes the accessibility identifiers.
     let identifier: String
     let onSend: (String) -> Void
-    @ViewBuilder let emblem: Emblem
+    let emblem: LedgerUIPilotEmblem
 
     @Environment(\.dismiss) private var dismiss
     @State private var request = ""
@@ -19,58 +19,8 @@ struct LedgerAskPilotSheet<Emblem: View>: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 14) {
-                        emblem
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(title)
-                                .balancedFont(size: LedgerType.title, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                                .lineLimit(2)
-                            Text(caption)
-                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        }
-                    }
-                    .padding(.top, 8)
-
-                    TextField(prompt, text: $request, axis: .vertical)
-                        .balancedFont(size: LedgerType.body)
-                        .lineLimit(3...6)
-                        .padding(14)
-                        .background(LedgerCardPalette.surface, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-                        .padding(.top, 18)
-                        .accessibilityIdentifier("\(identifier)-request")
-
-                    LedgerCardLabel(text: String(localized: "试试这些"))
-                    LedgerCard {
-                        ForEach(examples, id: \.text) { example in
-                            Button {
-                                LedgerFeedback.selection()
-                                request = example.text
-                            } label: {
-                                LedgerCardRow(systemImage: example.icon, title: example.text) {}
-                            }
-                            .buttonStyle(LedgerCardPressStyle())
-                        }
-                    }
-                    .accessibilityIdentifier("\(identifier)-examples")
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 16)
-            }
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
-            .safeAreaInset(edge: .bottom) {
-                Button { onSend(request) } label: { CategoryCapsuleLabel(text: String(localized: "交给 Pilot"), wide: true) }
-                    .buttonStyle(.plain)
-                    .disabled(isEmpty)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-                    .background(BalancedPalette.page)
-                    .accessibilityIdentifier("\(identifier)-send")
-            }
+            LedgerUICardFormPage(margin: 20, top: 8, bottom: 16, parts: parts, dock: LedgerUICardDock(
+                id: "\(identifier)-send", title: String(localized: "交给 Pilot"), enabled: !isEmpty, tap: LedgerUIFormAction { onSend(request) }))
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -79,6 +29,21 @@ struct LedgerAskPilotSheet<Emblem: View>: View {
         }
         .presentationDetents([.fraction(0.7), .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private var parts: [LedgerUICardPart] {
+        [
+            .content(id: "heading", LedgerUIPilotHeading(emblem: emblem, title: title, caption: caption)),
+            .content(id: "request", LedgerUIWritingBox(id: "\(identifier)-request", placeholder: prompt, text: request,
+                                                       change: LedgerUIFormAction { request = $0 }), gap: 18),
+            .label(String(localized: "试试这些")),
+            .card(id: "examples", examples.enumerated().map { index, example in
+                .entry(LedgerUICardEntry(id: "\(identifier)-example-\(index)", symbol: example.icon, title: example.text, tap: LedgerUIFormAction {
+                    LedgerFeedback.selection()
+                    request = example.text
+                }))
+            }),
+        ]
     }
 }
 
@@ -95,9 +60,7 @@ struct LedgerPilotSubjectSheet: View {
             let question = subject.question(request, amounts: session.amountsVisible)
             onLeave()
             session.askAgentAfterDismissal(question)
-        }) {
-            CategoryIconCircle(systemImage: subject.systemImage)
-        }
+        }, emblem: .symbol(subject.systemImage))
     }
 }
 
