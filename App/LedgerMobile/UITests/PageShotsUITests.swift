@@ -853,6 +853,39 @@ final class PageShotsUITests: XCTestCase {
         shoot("entry-dark-split")
     }
 
+    func testManualEntryPostings() { shootPostings("postings", textSize: "UICTContentSizeCategoryL") }
+
+    func testManualEntryPostingsLarge() { shootPostings("postings-large", textSize: "UICTContentSizeCategoryAccessibilityL") }
+
+    /// The same entry posting by posting.
+    private func shootPostings(_ name: String, textSize: String) {
+        XCUIDevice.shared.appearance = .light
+        let app = openEntry(textSize)
+        func element(_ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
+        for key in ["3", "8"] { element("manual-entry-key-\(key)").tap() }
+        app.buttons["manual-entry-more"].firstMatch.tap()
+        app.buttons["分录与元数据"].firstMatch.tap()
+        XCTAssertTrue(element("transaction-edit-payee").waitForExistence(timeout: 5))
+        shoot(name)
+        writeFrames(app, prefix: "transaction-edit-", name: "\(name)-frames")
+        element("transaction-edit-payee").tap()
+        app.typeText("示例面馆")
+        shoot("\(name)-writing", settle: 1.5)
+        writeFrames(app, prefix: "transaction-edit-", name: "\(name)-writing-frames")
+        element("transaction-edit-keyboard-done").tap()
+        for identifier in ["transaction-edit-add-posting", "transaction-edit-add-metadata"] {
+            for _ in 0..<5 where !element(identifier).isHittable { app.swipeUp(velocity: .slow) }
+            element(identifier).tap()
+        }
+        let currency = element("transaction-edit-posting-currency-0")
+        for _ in 0..<5 where !currency.isHittable { app.swipeDown(velocity: .slow) }
+        currency.tap()
+        app.typeText("X")
+        element("transaction-edit-keyboard-done").tap()
+        shootDown(app, "\(name)-more", pages: 2)
+        writeFrames(app, prefix: "transaction-edit-", name: "\(name)-more-frames")
+    }
+
     /// 记一笔 over the made-up ledger.
     private func openEntry(_ textSize: String) -> XCUIApplication {
         let app = XCUIApplication()
