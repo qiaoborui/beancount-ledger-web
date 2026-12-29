@@ -32,6 +32,9 @@ async function toggle(row: Locator) {
 async function leaveSettings(screen: Screen) {
   const back = backButton(screen);
   const more = screen.getByTestId('more-list');
+  // A page that slides away takes the back button to the right edge with it;
+  // a tap there lands on 设置's sync button. Wait for 设置's own, at rest.
+  await expect.poll(async () => (await back.boundingBox())?.x ?? Infinity, { timeout: 5_000 }).toBeLessThan(40);
   for (let i = 0; i < 3 && !(await more.isVisible()); i++) {
     const box = await back.boundingBox();
     if (box) await back.tap({ position: { x: box.width / 2, y: box.height / 2 } });

@@ -363,7 +363,7 @@ struct LocalLedgerFilesView: View {
         if let error {
             sections.append(LedgerUIFormSection(id: "error", items: [
                 .content(id: "error", LedgerUIFormWords(text: error, token: .expense), ruled: true),
-            ]))
+            ], ground: .systemBackground))
         }
         sections.append(LedgerUIFormSection(id: "files", header: String(localized: "账本文件"), items: files.map { path in
             .content(id: "file-\(path)", LedgerUIFormEntry(title: path, monoTitle: true, chevron: true,
@@ -378,7 +378,7 @@ struct LocalLedgerFilesView: View {
             })]))]
         if let exportURL {
             items.append(.content(id: "export", LedgerUIFormButtons(buttons: [.init(
-                id: "local-files-export", title: String(localized: "导出账本文件夹"),
+                id: "local-files-export", title: String(localized: "导出账本文件夹"), symbol: "square.and.arrow.up",
                 tap: LedgerUIFormAction { LedgerUI.share([exportURL], from: $0) })])))
         }
         sections.append(LedgerUIFormSection(id: "export", footer: String(localized: "共 \(files.count) 个文件。改动会先校验再落盘，失败时回滚到上一个可用版本。"),
@@ -525,12 +525,12 @@ struct EditLedgerSheet: View {
                     .content(id: "entrypoint", LedgerUIFormField(
                         id: "edit-ledger-entrypoint", placeholder: String(localized: "入口文件"), text: entrypoint, kind: .code,
                         mono: true, size: LedgerType.note, change: LedgerUIFormAction { entrypoint = $0 }), ruled: true),
-                ]),
+                ], ground: .systemBackground),
             LedgerUIFormSection(id: "facts", header: String(localized: "账本属性"), items: [
                 row(String(localized: "存储方式"), storage),
                 row(String(localized: "创建时间"), ledger.createdAt.formatted(date: .abbreviated, time: .shortened)),
                 row(String(localized: "账本标识"), String(ledger.id.uuidString.prefix(8)), mono: true),
-            ]),
+            ], ground: .systemBackground),
             LedgerUIFormSection(id: "delete", footer: String(localized: "删除操作将永久清空此账本在本机的所有数据文件，不可撤销。"), items: [
                 .content(id: "delete", LedgerUIFormButtons(buttons: [
                     .init(id: "edit-ledger-delete", title: String(localized: "删除此账本"), variant: .risk,
