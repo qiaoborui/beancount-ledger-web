@@ -103,6 +103,8 @@ struct LedgerUIFormSection: Equatable {
     var items: [LedgerUIFormItem]
     /// Behind the rows of a page whose rows are not on cards.
     var ground: UIColor?
+    /// Where the hairlines between its rows start, where that is not the rows' edge.
+    var rule: CGFloat?
 }
 
 /// The measures of a form.
@@ -207,6 +209,11 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                     let bare = last && titled(after: index.section) && sections[index.section].footer == nil
                     separator.bottomSeparatorVisibility = bare ? .hidden : .visible
                     separator.topSeparatorVisibility = index == IndexPath(item: 0, section: 0) && sections[0].header == nil ? .visible : .hidden
+                    if let rule = sections[index.section].rule {
+                        let insets = NSDirectionalEdgeInsets(top: 0, leading: rule, bottom: 0, trailing: style.side)
+                        separator.topSeparatorInsets = insets
+                        separator.bottomSeparatorInsets = insets
+                    }
                     if last {
                         separator.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: style.side, bottom: 0, trailing: style.side)
                     }

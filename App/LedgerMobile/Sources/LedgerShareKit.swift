@@ -63,9 +63,19 @@ private extension UIView {
     /// Draws at the picture's scale and in its colours, not the screen's: a
     /// view in no window is not told of them.
     func settle(scale: CGFloat, style: UIUserInterfaceStyle) {
+        let traits = UITraitCollection(userInterfaceStyle: style)
         overrideUserInterfaceStyle = style
         contentScaleFactor = scale
-        backgroundColor = backgroundColor?.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+        backgroundColor = backgroundColor?.resolvedColor(with: traits)
+        if let label = self as? UILabel, let words = label.attributedText {
+            let settled = NSMutableAttributedString(attributedString: words)
+            words.enumerateAttribute(.foregroundColor, in: NSRange(location: 0, length: words.length)) { color, range, _ in
+                guard let color = color as? UIColor else { return }
+                settled.addAttribute(.foregroundColor, value: color.resolvedColor(with: traits), range: range)
+            }
+            label.attributedText = settled
+        }
+        (self as? LedgerUIShareDrawing)?.settled = traits
         for view in subviews { view.settle(scale: scale, style: style) }
     }
 }
@@ -133,7 +143,7 @@ private struct LedgerUIShareReceipt {
         var hero: [LedgerUISharePiece] = [
             .text(amountPrefix(shown.kind) + MoneyText.format(minorUnits: abs(shown.minorUnits), currency: shown.currency),
                   font: LedgerUI.font(LedgerType.hero, .medium).ledgerMonospacedDigits,
-                  color: .ledgerThemed(shown.kind.shareToken(neutral: .ink)), lines: 1, least: 0.7),
+                  color: .ledgerThemed(shown.kind.shareToken(neutral: .ink)), lines: 1, centered: true, least: 0.7),
             .text(shown.title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink), centered: true),
         ]
         if !shown.subtitle.isEmpty {
@@ -285,7 +295,7 @@ private struct LedgerUIShareStatement {
                   color: .ledgerThemed(shown.kind.shareToken(neutral: .ink)), lines: 1),
         ]
         if let account = funding(transaction), !account.isEmpty {
-            end.append(.text(account, font: LedgerUI.font(LedgerType.tiny), color: .ledgerThemed(.meta), lines: 1))
+            end.append(.text(account, font: LedgerUI.font(LedgerType.tiny), color: .ledgerThemed(.meta), lines: 1, trailing: true))
         }
         return .row([
             .column([
@@ -681,6 +691,8 @@ struct LedgerUIShareButton: LedgerUIFormContent {
 /// A line of a sheet that hands over a file, in the system's body text: words
 /// after a symbol, and a button where it has something to do.
 struct LedgerUIShareLine: LedgerUIFormContent {
+    /// Where the words beside a symbol start.
+    static let text: CGFloat = 55 + 2 / 3
     var id: String?
     var text: String
     var symbol: String?
@@ -697,10 +709,10 @@ struct LedgerUIShareLine: LedgerUIFormContent {
 
         override func build() {
             image.contentMode = .center
-            image.widthAnchor.constraint(equalToConstant: 22).isActive = true
+            image.widthAnchor.constraint(equalToConstant: 24).isActive = true
             image.tintColor = .ledgerThemed(.fill)
             label.numberOfLines = 0
-            control.hold(LedgerUI.stack([image, label], axis: .horizontal, spacing: 17, alignment: .center), centered: true)
+            control.hold(LedgerUI.stack([image, label], axis: .horizontal, spacing: LedgerUIShareLine.text - 40, alignment: .center), centered: true)
             control.tap = { [weak self] in
                 guard let self else { return }
                 content.tap?.run(control)
@@ -756,7 +768,9 @@ struct LedgerUIShareFile: LedgerUIFormContent {
                 guard let self else { return }
                 content.tap.run(control)
             }
-            pin(LedgerUI.stack([title, detail, control], spacing: 16, alignment: .center), .zero)
+            let stack = LedgerUI.stack([title, detail, control], spacing: 16, alignment: .center)
+            stack.setCustomSpacing(18, after: detail)
+            pin(stack, .zero)
         }
 
         override func fill() {
@@ -771,7 +785,6 @@ struct LedgerUIShareFile: LedgerUIFormContent {
 }
 
 /// A picture's file as the share sheet names it.
-@MainActor
 final class LedgerUIShareItem: NSObject, UIActivityItemSource {
     private let url: URL
     private let title: String

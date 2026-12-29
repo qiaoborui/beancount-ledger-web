@@ -20,11 +20,12 @@ struct LedgerUISharePiece {
 
     // MARK: Words and marks
 
-    static func text(_ text: String, font: UIFont, color: UIColor, lines: Int = 0, centered: Bool = false,
+    static func text(_ text: String, font: UIFont, color: UIColor, lines: Int = 0, centered: Bool = false, trailing: Bool = false,
                      tracking: CGFloat = 0, least: CGFloat = 1, cut: NSLineBreakMode = .byTruncatingTail) -> LedgerUISharePiece {
         let label = LedgerUI.label(text, font: font, color: color, lines: lines, tracking: tracking)
         let whole = LedgerAgentRowType.size(of: label.attributedText ?? NSAttributedString(), width: .greatestFiniteMagnitude)
         if centered { label.textAlignment = .center }
+        if trailing { label.textAlignment = .right }
         if lines == 1 {
             label.lineBreakMode = cut
             if least < 1 {
@@ -35,12 +36,37 @@ struct LedgerUISharePiece {
         }
         return LedgerUISharePiece(size: { width in
             guard let width, width < whole.width else { return whole }
-            if lines == 1 { return CGSize(width: max(0, width), height: whole.height) }
+            if lines == 1 {
+                let room = max(0, width)
+                if least < 1 {
+                    // Its line is as low as the letters have become.
+                    let height = whole.height * max(least, room / max(1, whole.width))
+                    return CGSize(width: room, height: (height * UIScreen.main.scale).rounded(.up) / UIScreen.main.scale)
+                }
+                return CGSize(width: cut == .byTruncatingTail ? cutWidth(label.attributedText, to: room) : room, height: whole.height)
+            }
             return LedgerAgentRowType.size(of: label.attributedText ?? NSAttributedString(), width: max(1, width))
         }, place: { frame, board in
             label.frame = frame
+            // A label drops one more letter where its cut line fits to the hair.
+            if lines == 1, least == 1, cut == .byTruncatingTail, frame.width < whole.width {
+                label.frame.size.width += 2
+                if trailing { label.frame.origin.x -= 2 }
+            }
             board.addSubview(label)
         })
+    }
+
+    /// What is left of a line that is cut, as wide as its letters are.
+    private static func cutWidth(_ text: NSAttributedString?, to width: CGFloat) -> CGFloat {
+        guard let text, text.length > 0 else { return 0 }
+        var attributes = text.attributes(at: 0, effectiveRange: nil)
+        attributes[.paragraphStyle] = nil
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text.string, attributes: attributes))
+        let mark = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attributes))
+        guard let short = CTLineCreateTruncatedLine(line, Double(width), .end, mark) else { return width }
+        let scale = UIScreen.main.scale
+        return min(width, ceil(CTLineGetTypographicBounds(short, nil, nil, nil) * scale) / scale)
     }
 
     static func symbol(_ name: String, size: CGFloat, weight: UIImage.SymbolWeight = .regular, color: UIColor) -> LedgerUISharePiece {
@@ -183,6 +209,8 @@ struct LedgerUISharePiece {
 @MainActor
 final class LedgerUIShareDrawing: UIView {
     private let paint: (CGRect, UITraitCollection) -> Void
+    /// The colours of a picture, where they are not the screen's.
+    var settled: UITraitCollection? { didSet { setNeedsDisplay() } }
 
     init(frame: CGRect, paint: @escaping (CGRect, UITraitCollection) -> Void) {
         self.paint = paint
@@ -196,7 +224,7 @@ final class LedgerUIShareDrawing: UIView {
 
     required init?(coder: NSCoder) { nil }
 
-    override func draw(_ rect: CGRect) { paint(bounds, traitCollection) }
+    override func draw(_ rect: CGRect) { paint(bounds, settled ?? traitCollection) }
 
     /// A point of line on the frame's edge, half of it outside.
     static func outline(_ frame: CGRect, radius: CGFloat, color: UIColor) -> LedgerUIShareDrawing {
