@@ -11,6 +11,14 @@ struct LedgerBudgetView: View {
     @State private var tidying: LedgerBudgetTidyRequest?
     @State private var saving = false
     @State private var retry = 0
+    @State private var opened: Opened?
+    @State private var unbudgeted: LedgerBudgetReport?
+
+    /// A budget to push, with the report it was read in.
+    private struct Opened {
+        let entry: LedgerBudgetEntry
+        let report: LedgerBudgetReport
+    }
 
     private var today: String { LedgerDateRange.today(now: session.now) }
     private var readable: Bool { session.phase == .ready && !session.privacyShielded }
@@ -19,33 +27,15 @@ struct LedgerBudgetView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: LedgerSpace.small) {
-                if !readable {
-                    EmptyView()
-                } else if let overview {
-                    if overview.report.ignored > 0 {
-                        StatusBanner(message: String(localized: "账本里有 \(overview.report.ignored) 条预算读不懂，没有算在内。"), style: .pending)
-                            .padding(.top, 6)
-                    }
-                    if overview.report.budgets.isEmpty { empty(overview) } else { content(overview) }
-                } else if errorMessage == nil {
-                    LedgerLoadingView(title: String(localized: "正在计算预算…"))
-                }
-            }
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.bottom, LedgerSpace.section)
-            .frame(maxWidth: LedgerLayout.readableContentWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
+        LedgerUICardFormPage(identifier: "budget-page", margin: LedgerSpace.page, bottom: LedgerSpace.section, parts: parts,
+                             host: { id in AnyView(hosted(id)) })
+        .frame(maxWidth: LedgerLayout.readableContentWidth)
+        .frame(maxWidth: .infinity)
+        .background(BalancedPalette.page.ignoresSafeArea())
         .ledgerToast(errorMessage.map { text in
             LedgerToast(message: text, action: .init(title: String(localized: "重试")) { errorMessage = nil; retry += 1 },
                         canDismiss: overview != nil) { errorMessage = nil }
         })
-        .scrollContentBackground(.hidden)
-        .background(BalancedPalette.page)
-        .tint(BalancedPalette.fill)
-        .accessibilityIdentifier("budget-page")
         .ledgerSubpageChrome(String(localized: "预算"), actions: AnyView(actions))
         .environment(\.ledgerBarlessPush, true)
         .task(id: readKey) { await load() }
@@ -55,6 +45,8 @@ struct LedgerBudgetView: View {
         .sheet(item: $tidying) { request in
             LedgerBudgetTidyView(request: request).ledgerPrivacyProtectedSheet()
         }
+        .modifier(LedgerDocumentPush(value: $opened) { LedgerBudgetDetailView(entry: $0.entry, report: $0.report) })
+        .modifier(LedgerDocumentPush(value: $unbudgeted) { LedgerBudgetUnbudgetedView(report: $0) })
     }
 
     @ViewBuilder private var actions: some View {
@@ -69,148 +61,142 @@ struct LedgerBudgetView: View {
 
     // MARK: Content
 
-    @ViewBuilder private func content(_ overview: LedgerBudgetOverview) -> some View {
-        let home = overview.report.currency
-        tidyRow(overview)
-        if let lead = overview.lead {
-            NavigationLink { LedgerBudgetDetailView(entry: lead, report: overview.report) } label: { LedgerBudgetLeadCard(entry: lead, home: home) }
-                .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
-                .accessibilityIdentifier("budget-row-" + lead.id)
+    private var parts: [LedgerUICardPart] {
+        guard readable else { return [] }
+        guard let overview else { return errorMessage == nil ? [.hosted(id: "loading")] : [] }
+        var parts: [LedgerUICardPart] = []
+        if overview.report.ignored > 0 { parts.append(.hosted(id: "ignored", key: "\(overview.report.ignored)")) }
+        return parts + (overview.report.budgets.isEmpty ? empty(overview.report) : content(overview))
+    }
+
+    /// What the kit does not draw: the states of reading the ledger.
+    @ViewBuilder private func hosted(_ id: String) -> some View {
+        if id == "ignored" {
+            StatusBanner(message: String(localized: "账本里有 \(overview?.report.ignored ?? 0) 条预算读不懂，没有算在内。"), style: .pending)
+                .padding(.top, 6)
+        } else {
+            LedgerLoadingView(title: String(localized: "正在计算预算…"))
         }
-        grid {
-            ForEach(overview.others + overview.upcoming) { tile($0, overview.report) }
-            if session.canEditBudgets { addTile(overview.report) }
+    }
+
+    private func content(_ overview: LedgerBudgetOverview) -> [LedgerUICardPart] {
+        let report = overview.report, names = LedgerBudgetNames(session)
+        var parts = tidyParts(report)
+        if let lead = overview.lead { parts.append(.content(id: "lead", card(lead, report, names), gap: LedgerSpace.small)) }
+        let tiles = (overview.others + overview.upcoming).map { tile($0, report, names) }
+        if !tiles.isEmpty || session.canEditBudgets {
+            let add = session.canEditBudgets ? LedgerUIFormAction<Void> { editing = LedgerBudgetEditRequest(report: report) } : nil
+            parts.append(.content(id: "tiles", grid(tiles, of: overview, add: add), gap: LedgerSpace.small))
         }
-        unbudgeted(overview.report)
+        parts += unbudgetedParts(report, names)
         if overview.others.contains(where: { $0.mark != nil }) || overview.lead?.mark != nil {
-            Text("竖线是今天。条越过竖线，就是花得比日子快。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
+            parts.append(.content(id: "today", LedgerUIFormWords(text: String(localized: "竖线是今天。条越过竖线，就是花得比日子快。"), insets: .zero),
+                                  gap: LedgerSpace.medium))
         }
         if !overview.ended.isEmpty {
-            LedgerEventHeading(title: String(localized: "已结束")).padding(.top, LedgerSpace.page).padding(.bottom, 4)
-            grid { ForEach(overview.ended) { tile($0, overview.report) } }
+            parts.append(.content(id: "ended-heading", LedgerUIEventHeading(
+                title: String(localized: "已结束"),
+                insets: NSDirectionalEdgeInsets(top: LedgerSpace.page, leading: 0, bottom: 4, trailing: 0)), gap: LedgerSpace.small))
+            parts.append(.content(id: "ended", grid(overview.ended.map { tile($0, report, names) }, of: overview, add: nil), gap: LedgerSpace.small))
         }
+        return parts
     }
 
-    private func grid(@ViewBuilder _ content: () -> some View) -> some View {
-        let columns = dynamicTypeSize.isAccessibilitySize ? 1 : 2
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: LedgerSpace.small), count: columns),
-                         spacing: LedgerSpace.small, content: content)
+    private func grid(_ tiles: [LedgerUIBudgetTiles.Tile], of overview: LedgerBudgetOverview, add: LedgerUIFormAction<Void>?) -> LedgerUIBudgetTiles {
+        LedgerUIBudgetTiles(tiles: tiles, large: dynamicTypeSize.isAccessibilitySize, open: LedgerUIFormAction { id in
+            guard let entry = (overview.others + overview.upcoming + overview.ended).first(where: { $0.id == id }) else { return }
+            opened = Opened(entry: entry, report: overview.report)
+        }, add: add)
     }
 
-    private func tile(_ entry: LedgerBudgetEntry, _ report: LedgerBudgetReport) -> some View {
-        NavigationLink { LedgerBudgetDetailView(entry: entry, report: report) } label: { LedgerBudgetTile(entry: entry, home: report.currency) }
-            .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
-            .accessibilityIdentifier("budget-row-" + entry.id)
+    private func figure(_ minorUnits: Int, _ line: LedgerBudgetLine, _ report: LedgerBudgetReport) -> String {
+        LedgerBudgetText.figure(minorUnits, currency: line.currency, home: report.currency, visible: session.amountsVisible)
     }
 
-    private func addTile(_ report: LedgerBudgetReport) -> some View {
-        Button { editing = LedgerBudgetEditRequest(report: report) } label: {
-            VStack(spacing: LedgerSpace.small) {
-                Image(systemName: "plus").font(.system(size: 18)).accessibilityHidden(true)
-                Text("新预算").balancedFont(size: LedgerType.body, weight: .medium)
-            }
-            .foregroundStyle(BalancedPalette.ink)
-            .frame(maxWidth: .infinity, minHeight: LedgerBudgetTile.height)
-            .overlay { RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous).strokeBorder(BalancedPalette.ruleStrong) }
-            .contentShape(Rectangle())
+    private func card(_ entry: LedgerBudgetEntry, _ report: LedgerBudgetReport, _ names: LedgerBudgetNames) -> LedgerUIBudgetLead {
+        let line = entry.line
+        return LedgerUIBudgetLead(
+            id: entry.id, symbol: names.icon(line), title: names.title(line), when: LedgerBudgetText.when(entry),
+            word: line.isOver ? String(localized: "超") : String(localized: "剩"),
+            figure: figure(MoneyText.magnitude(line.remaining), line, report),
+            note: LedgerBudgetText.pace(entry, figure: { figure($0, line, report) }),
+            used: String(localized: "已用 \(figure(line.used, line, report))"), total: String(localized: "共 \(figure(line.limit, line, report))"),
+            progress: LedgerUIBudgetProgress(entry, visible: session.amountsVisible),
+            tap: LedgerUIFormAction { opened = Opened(entry: entry, report: report) })
+    }
+
+    private func tile(_ entry: LedgerBudgetEntry, _ report: LedgerBudgetReport, _ names: LedgerBudgetNames) -> LedgerUIBudgetTiles.Tile {
+        let line = entry.line, upcoming = line.state == .upcoming
+        return LedgerUIBudgetTiles.Tile(
+            id: entry.id, symbol: names.icon(line), title: names.title(line),
+            period: line.period == .once ? LedgerEventText.short(line.start) : LedgerBudgetText.every(line.period),
+            word: upcoming ? nil : line.isOver ? String(localized: "超") : String(localized: "剩"),
+            figure: figure(upcoming ? line.limit : MoneyText.magnitude(line.remaining), line, report), note: note(entry, report),
+            progress: LedgerUIBudgetProgress(entry, visible: session.amountsVisible))
+    }
+
+    private func note(_ entry: LedgerBudgetEntry, _ report: LedgerBudgetReport) -> String {
+        let line = entry.line
+        if line.state == .upcoming { return String(localized: "到 \(LedgerEventText.monthDay(line.end))") }
+        let total = String(localized: "共 \(figure(line.limit, line, report))")
+        if line.state == .ended { return total }
+        if let fixed = entry.fixed {
+            return total + String(localized: "，") + (LedgerBudgetText.fixed(fixed) ?? String(localized: "固定支出"))
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("budget-add-tile")
+        if line.carried != 0 { return total + String(localized: "，") + LedgerBudgetText.carried(line) }
+        return total + String(localized: "，") + String(localized: "还有 \(entry.daysLeft ?? 0) 天")
     }
 
-    @ViewBuilder private func tidyRow(_ overview: LedgerBudgetOverview) -> some View {
-        let groups = session.canEditBudgets && !session.declinedBudgetTidy ? LedgerBudgetMerge.groups(overview.report) : []
-        if !groups.isEmpty {
-            let count = overview.report.budgets.count
-            Button { tidying = LedgerBudgetTidyRequest(report: overview.report, groups: groups) } label: {
-                LedgerCard {
-                    LedgerCardRow(systemImage: nil, title: String(localized: "\(count) 条预算可以合成 \(LedgerBudgetTidyRequest.count(count, merging: groups)) 条"),
-                                  detail: String(localized: "按大类合起来，少几条要看的"))
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("budget-tidy")
-        }
+    private func tidyParts(_ report: LedgerBudgetReport) -> [LedgerUICardPart] {
+        let groups = session.canEditBudgets && !session.declinedBudgetTidy ? LedgerBudgetMerge.groups(report) : []
+        guard !groups.isEmpty else { return [] }
+        let count = report.budgets.count
+        return [.card(id: "tidy", [.entry(LedgerUICardEntry(
+            id: "budget-tidy", title: String(localized: "\(count) 条预算可以合成 \(LedgerBudgetTidyRequest.count(count, merging: groups)) 条"),
+            detail: String(localized: "按大类合起来，少几条要看的"), chevron: true,
+            tap: LedgerUIFormAction { tidying = LedgerBudgetTidyRequest(report: report, groups: groups) }))], gap: LedgerSpace.small)]
     }
 
-    @ViewBuilder private func unbudgeted(_ report: LedgerBudgetReport) -> some View {
-        if let first = report.unbudgeted.first {
-            let name = LedgerBudgetNames(session).title(first.account), count = report.unbudgeted.count
-            NavigationLink { LedgerBudgetUnbudgetedView(report: report) } label: {
-                LedgerCard {
-                    LedgerCardRow(systemImage: nil, title: String(localized: "没有预算管的支出"),
-                                  detail: count == 1 ? String(localized: "本月，\(name)") : String(localized: "本月，\(name)等 \(count) 类")) {
-                        HStack(spacing: 6) {
-                            Text(LedgerBudgetText.figure(report.unbudgeted.reduce(0) { $0 + $1.amount }, currency: report.currency,
-                                                         home: report.currency, visible: session.amountsVisible))
-                                .balancedFont(size: LedgerType.body, weight: .medium).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-                            LedgerCardChevron()
-                        }
-                    }
-                }
-                .accessibilityElement(children: .combine)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("budget-unbudgeted")
-        }
+    private func unbudgetedParts(_ report: LedgerBudgetReport, _ names: LedgerBudgetNames) -> [LedgerUICardPart] {
+        guard let first = report.unbudgeted.first else { return [] }
+        let name = names.title(first.account), count = report.unbudgeted.count
+        return [.card(id: "unbudgeted", [.entry(LedgerUICardEntry(
+            id: "budget-unbudgeted", title: String(localized: "没有预算管的支出"),
+            detail: count == 1 ? String(localized: "本月，\(name)") : String(localized: "本月，\(name)等 \(count) 类"),
+            value: LedgerBudgetText.figure(report.unbudgeted.reduce(0) { $0 + $1.amount }, currency: report.currency,
+                                           home: report.currency, visible: session.amountsVisible),
+            chevron: true, spacing: 6, tap: LedgerUIFormAction { unbudgeted = report }))], gap: LedgerSpace.small)]
     }
 
     // MARK: First use
 
-    @ViewBuilder private func empty(_ overview: LedgerBudgetOverview) -> some View {
-        let report = overview.report, suggestions = report.suggestions
-        if suggestions.isEmpty {
-            VStack(spacing: 4) {
-                BalancedEmptyState(glyph: "gauge.with.dots.needle.33percent", title: String(localized: "还没有预算"),
-                                   detail: String(localized: "给常花钱的地方定个上限，这里会告诉你花得快不快。"))
-                if session.canEditBudgets { fillIn(report, title: String(localized: "新预算"), prominent: true) }
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("先按平时的花法来一份").balancedFont(size: LedgerType.title, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                Text("下面是近 3 个月每类的月均，凑成了整数。用它开始，之后随时能改。")
-                    .balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, LedgerSpace.section)
-            .padding(.bottom, LedgerSpace.small)
-            let names = LedgerBudgetNames(session)
-            LedgerCard {
-                ForEach(suggestions) { item in
-                    LedgerCardRow(systemImage: names.icon(item.account), title: names.title(item.account)) {
-                        Text(LedgerBudgetText.figure(item.amount, currency: report.currency, home: report.currency, visible: session.amountsVisible))
-                            .balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            if session.canEditBudgets {
-                Button { Task { await accept(report) } } label: {
-                    PrimaryButtonLabel(title: String(localized: "就用这份"), loading: saving)
-                }
-                .buttonStyle(.plain)
-                .disabled(saving)
-                .padding(.top, LedgerSpace.card)
-                .accessibilityIdentifier("budget-accept")
-                fillIn(report, title: String(localized: "自己填"), prominent: false).disabled(saving)
-            }
+    private func empty(_ report: LedgerBudgetReport) -> [LedgerUICardPart] {
+        let fillIn = LedgerUIFormAction<Void> { editing = LedgerBudgetEditRequest(report: report) }
+        if report.suggestions.isEmpty {
+            let note = LedgerUICardPart.content(id: "empty", LedgerUIEmptyNote(
+                symbol: "gauge.with.dots.needle.33percent", title: String(localized: "还没有预算"),
+                detail: String(localized: "给常花钱的地方定个上限，这里会告诉你花得快不快。")), gap: LedgerSpace.small)
+            return [note] + (session.canEditBudgets ? [.capsule(id: "budget-fill-in", title: String(localized: "新预算"), tap: fillIn)] : [])
         }
-    }
-
-    private func fillIn(_ report: LedgerBudgetReport, title: String, prominent: Bool) -> some View {
-        Button { editing = LedgerBudgetEditRequest(report: report) } label: {
-            Text(title).balancedFont(size: LedgerType.body, weight: prominent ? .semibold : .medium)
-                .foregroundStyle(prominent ? BalancedPalette.onFill : BalancedPalette.ink)
-                .padding(.horizontal, 20)
-                .frame(minHeight: 44)
-                .background(prominent ? BalancedPalette.fill : .clear, in: Capsule())
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
+        let names = LedgerBudgetNames(session)
+        let rows = report.suggestions.map { item in
+            LedgerUICardItem.entry(LedgerUICardEntry(
+                id: "suggestion-" + item.account, symbol: names.icon(item.account), title: names.title(item.account),
+                value: LedgerBudgetText.figure(item.amount, currency: report.currency, home: report.currency, visible: session.amountsVisible),
+                strong: false))
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("budget-fill-in")
+        var parts: [LedgerUICardPart] = [
+            .content(id: "intro", LedgerUIBudgetIntro(
+                title: String(localized: "先按平时的花法来一份"), detail: String(localized: "下面是近 3 个月每类的月均，凑成了整数。用它开始，之后随时能改。"),
+                insets: NSDirectionalEdgeInsets(top: LedgerSpace.section, leading: 0, bottom: LedgerSpace.small, trailing: 0)), gap: LedgerSpace.small),
+            .card(id: "suggestions", rows, gap: LedgerSpace.small),
+        ]
+        if session.canEditBudgets {
+            parts.append(.primary(id: "budget-accept", title: String(localized: "就用这份"), busy: saving, gap: LedgerSpace.small + LedgerSpace.card,
+                                  tap: LedgerUIFormAction { Task { await accept(report) } }))
+            parts.append(.plain(id: "budget-fill-in", title: String(localized: "自己填"), enabled: !saving, tap: fillIn))
+        }
+        return parts
     }
 
     private func accept(_ report: LedgerBudgetReport) async {
@@ -249,107 +235,7 @@ struct LedgerBudgetView: View {
     }
 }
 
-// MARK: - Cards
-
-/// The budget put first.
-private struct LedgerBudgetLeadCard: View {
-    @EnvironmentObject private var session: LedgerSession
-    let entry: LedgerBudgetEntry
-    let home: String
-
-    private var line: LedgerBudgetLine { entry.line }
-
-    private func figure(_ minorUnits: Int) -> String {
-        LedgerBudgetText.figure(minorUnits, currency: line.currency, home: home, visible: session.amountsVisible)
-    }
-
-    var body: some View {
-        let names = LedgerBudgetNames(session)
-        LedgerCard(padding: LedgerSpace.card) {
-            VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-                HStack(spacing: LedgerSpace.small) {
-                    Image(systemName: names.icon(line)).font(.system(size: 17)).frame(width: 24).accessibilityHidden(true)
-                    Text(names.title(line)).balancedFont(size: LedgerType.body, weight: .medium).lineLimit(1)
-                    Spacer(minLength: LedgerSpace.small)
-                    Text(LedgerBudgetText.when(entry)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                }
-                .foregroundStyle(BalancedPalette.ink)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(line.isOver ? "超" : "剩").balancedFont(size: LedgerType.body)
-                    Text(figure(MoneyText.magnitude(line.remaining))).balancedFont(size: LedgerType.hero, weight: .medium).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                    Spacer(minLength: LedgerSpace.small)
-                    if let note = LedgerBudgetText.pace(entry, figure: { figure($0) }) {
-                        Text(note).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                    }
-                }
-                .foregroundStyle(line.isOver ? BalancedPalette.expense : BalancedPalette.ink)
-                LedgerBudgetBar(entry: entry, height: 6, visible: session.amountsVisible)
-                HStack {
-                    Text("已用 \(figure(line.used))")
-                    Spacer(minLength: LedgerSpace.small)
-                    Text("共 \(figure(line.limit))")
-                }
-                .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// One of the others, two to a row.
-private struct LedgerBudgetTile: View {
-    static let height: CGFloat = 134
-
-    @EnvironmentObject private var session: LedgerSession
-    let entry: LedgerBudgetEntry
-    let home: String
-
-    private var line: LedgerBudgetLine { entry.line }
-
-    private func figure(_ minorUnits: Int) -> String {
-        LedgerBudgetText.figure(minorUnits, currency: line.currency, home: home, visible: session.amountsVisible)
-    }
-
-    private var note: String {
-        if line.state == .upcoming { return String(localized: "到 \(LedgerEventText.monthDay(line.end))") }
-        let total = String(localized: "共 \(figure(line.limit))")
-        if line.state == .ended { return total }
-        if let fixed = entry.fixed {
-            return total + String(localized: "，") + (LedgerBudgetText.fixed(fixed) ?? String(localized: "固定支出"))
-        }
-        if line.carried != 0 { return total + String(localized: "，") + LedgerBudgetText.carried(line) }
-        return total + String(localized: "，") + String(localized: "还有 \(entry.daysLeft ?? 0) 天")
-    }
-
-    var body: some View {
-        let names = LedgerBudgetNames(session)
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: names.icon(line)).font(.system(size: 15)).frame(width: 22).accessibilityHidden(true)
-                Text(names.title(line)).balancedFont(size: LedgerType.body, weight: .medium).lineLimit(1).layoutPriority(1)
-                Spacer(minLength: 4)
-                Text(line.period == .once ? LedgerEventText.short(line.start) : LedgerBudgetText.every(line.period))
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1).fixedSize()
-            }
-            .foregroundStyle(BalancedPalette.ink)
-            Spacer(minLength: LedgerSpace.small)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                if line.state != .upcoming { Text(line.isOver ? "超" : "剩").balancedFont(size: LedgerType.body) }
-                Text(figure(line.state == .upcoming ? line.limit : MoneyText.magnitude(line.remaining)))
-                    .balancedFont(size: LedgerType.title, weight: .medium).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-            }
-            .foregroundStyle(line.isOver ? BalancedPalette.expense : BalancedPalette.ink)
-            Text(note).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta).lineLimit(1).minimumScaleFactor(0.8)
-            LedgerBudgetBar(entry: entry, height: 4, visible: session.amountsVisible).padding(.top, 6)
-        }
-        .padding(LedgerSpace.card)
-        .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
-        .background(LedgerCardPalette.surface, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
+// MARK: - The bar
 
 /// Spent of the budget, with a mark at today unless it keeps no pace.
 struct LedgerBudgetBar: View {
