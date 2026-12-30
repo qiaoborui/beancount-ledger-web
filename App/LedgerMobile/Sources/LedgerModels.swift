@@ -1370,17 +1370,29 @@ struct LedgerAccount: Decodable, Equatable, Sendable {
     /// The symbol picked for a category (`icon` metadata on its `open`).
     var icon: String? { metadata?.icon }
 
+    /// Taken off the pages and out of the statistics (`hidden: TRUE` on its
+    /// `open`). The ledger still names it, so it can be brought back.
+    var isHidden: Bool {
+        metadata?.hidden == true && (account.hasPrefix("Assets:") || account.hasPrefix("Liabilities:"))
+    }
+
     /// The metadata the app reads. A ledger can hold any value under these
     /// keys, so one of another type is ignored rather than failing the read.
     struct Metadata: Decodable, Equatable, Sendable {
         let icon: String?
+        let hidden: Bool
 
-        init(icon: String?) { self.icon = icon }
+        init(icon: String?, hidden: Bool = false) {
+            self.icon = icon
+            self.hidden = hidden
+        }
 
-        private enum CodingKeys: String, CodingKey { case icon }
+        private enum CodingKeys: String, CodingKey { case icon, hidden }
 
         init(from decoder: any Decoder) throws {
-            icon = try? decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(String.self, forKey: .icon)
+            let container = try? decoder.container(keyedBy: CodingKeys.self)
+            icon = try? container?.decodeIfPresent(String.self, forKey: .icon)
+            hidden = (try? container?.decodeIfPresent(Bool.self, forKey: .hidden)) ?? false
         }
     }
 }

@@ -35,6 +35,15 @@ final class LedgerAccountChoicesTests: XCTestCase {
         XCTAssertEqual(LedgerAccountChoices.matching(" ", in: choices).count, 4)
     }
 
+    func testAHiddenAccountIsOfferedOnlyWhileChosen() {
+        let ledger = ["Assets:Broker", "Assets:Wallet"].map { path in
+            LedgerAccount(account: path, openDate: "2026-01-01", closeDate: nil, currency: "CNY", alias: nil, label: path,
+                          group: "cash", active: true, metadata: .init(icon: nil, hidden: path == "Assets:Wallet"))
+        }
+        XCTAssertFalse(LedgerAccountChoices.offered(choices, ledger: ledger, selecting: "").contains { $0.account == "Assets:Wallet" })
+        XCTAssertEqual(LedgerAccountChoices.offered(choices, ledger: ledger, selecting: "Assets:Wallet"), choices)
+    }
+
     func testTitleIsTheAliasBeforeTheSlashOrThePathsEnd() {
         XCTAssertEqual(choices[2].title, "钱包")
         XCTAssertEqual(choice("Assets:Bank:Daily").title, "Daily")

@@ -53,6 +53,12 @@ type LedgerSnapshot struct {
 	// Shared by copies of the snapshot, which only differ in editor drafts.
 	// Nil until prepareLedgerSnapshot.
 	derived *snapshotDerived
+	// Set only on a visibleSnapshot: the accounts it leaves out, every account
+	// of the ledger, and by transaction index the postings before the hidden
+	// ones were dropped.
+	hiddenAccounts map[string]bool
+	allAccounts    []Account
+	wholePostings  map[int][]Posting
 }
 
 // snapshotDerived keeps what depends only on the revision but takes a pass over
@@ -61,6 +67,8 @@ type snapshotDerived struct {
 	mu sync.Mutex
 	// The whole net-worth history per valuation currency.
 	netWorth map[string][]NetWorthPoint
+	// The ledger without its hidden accounts; see visibleSnapshot.
+	visible *LedgerSnapshot
 
 	tagsOnce     sync.Once
 	tags         []string
@@ -311,14 +319,22 @@ func (c *LedgerCache) currentVersion(forceRefresh bool) (LedgerVersion, error) {
 type transactionOrder struct {
 	transactions []Transaction
 	indices      []int
+	// Postings to show instead of the counted ones; see listed.
+	whole map[int][]Posting
 }
 
-func (o transactionOrder) Len() int                 { return len(o.indices) }
-func (o transactionOrder) At(index int) Transaction { return o.transactions[o.indices[index]] }
+func (o transactionOrder) Len() int { return len(o.indices) }
+func (o transactionOrder) At(index int) Transaction {
+	txn := o.transactions[o.indices[index]]
+	if postings, ok := o.whole[o.indices[index]]; ok {
+		txn.Postings = postings
+	}
+	return txn
+}
 func (o transactionOrder) All() iter.Seq[Transaction] {
 	return func(yield func(Transaction) bool) {
-		for _, index := range o.indices {
-			if !yield(o.transactions[index]) {
+		for index := range o.indices {
+			if !yield(o.At(index)) {
 				return
 			}
 		}
@@ -351,7 +367,7 @@ func sortedTransactionIndices(txns []Transaction) ([]int, []int) {
 
 func sortedTransactionViews(txns []Transaction) (transactionOrder, transactionOrder) {
 	asc, desc := sortedTransactionIndices(txns)
-	return transactionOrder{txns, asc}, transactionOrder{txns, desc}
+	return transactionOrder{transactions: txns, indices: asc}, transactionOrder{transactions: txns, indices: desc}
 }
 
 func prepareLedgerSnapshot(snapshot *LedgerSnapshot) {
@@ -407,7 +423,7 @@ func snapshotAccountMap(snapshot *LedgerSnapshot) map[string]Account {
 
 func snapshotTransactionsAsc(snapshot *LedgerSnapshot) transactionOrder {
 	if snapshot.transactionsAsc != nil {
-		return transactionOrder{snapshot.Transactions, snapshot.transactionsAsc}
+		return transactionOrder{transactions: snapshot.Transactions, indices: snapshot.transactionsAsc}
 	}
 	asc, _ := sortedTransactionViews(snapshot.Transactions)
 	return asc
@@ -415,7 +431,7 @@ func snapshotTransactionsAsc(snapshot *LedgerSnapshot) transactionOrder {
 
 func snapshotTransactionsDesc(snapshot *LedgerSnapshot) transactionOrder {
 	if snapshot.transactionsDesc != nil {
-		return transactionOrder{snapshot.Transactions, snapshot.transactionsDesc}
+		return transactionOrder{transactions: snapshot.Transactions, indices: snapshot.transactionsDesc}
 	}
 	_, desc := sortedTransactionViews(snapshot.Transactions)
 	return desc

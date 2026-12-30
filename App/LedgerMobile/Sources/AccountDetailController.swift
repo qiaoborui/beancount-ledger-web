@@ -60,7 +60,8 @@ struct AccountDetailHeroContent: Equatable {
     var symbol: String
     var title: String
     var subtitle: String
-    var closed: Bool
+    /// 已关闭 or 已隐藏, beside the name.
+    var state: String?
     var balanceTitle: String
     var balance: Int
     var currency: String
@@ -73,7 +74,7 @@ struct AccountDetailHeroContent: Equatable {
     var reconcile: Reconcile
     var path: String
 
-    init(detail: LedgerAccountDetail, amountsVisible: Bool, canReconcile: Bool) {
+    init(detail: LedgerAccountDetail, hidden: Bool, amountsVisible: Bool, canReconcile: Bool) {
         let opening = detail.openingBalance ?? detail.rows.first.map { $0.balance - $0.change } ?? detail.currentBalance
         let closing = detail.closingBalance ?? detail.rows.last?.balance ?? opening
         symbol = AccountGroupSymbol.symbol(for: detail.group)
@@ -81,7 +82,7 @@ struct AccountDetailHeroContent: Equatable {
         // Alias (when it differs from the label), group and currency.
         subtitle = [detail.alias.flatMap { $0 == detail.label ? nil : $0 }, AccountGroupSymbol.title(for: detail.group), detail.currency]
             .compactMap { $0 }.joined(separator: " · ")
-        closed = !detail.active
+        state = hidden ? String(localized: "已隐藏") : detail.active ? nil : String(localized: "已关闭")
         balanceTitle = detail.account.hasPrefix("Liabilities:") ? String(localized: "期末待还") : String(localized: "期末余额")
         balance = closing
         currency = detail.currency
@@ -291,8 +292,8 @@ private final class AccountDetailHero: UIView {
     private let symbol = UIImageView()
     private let title = UILabel()
     private let subtitle = UILabel()
-    private let closed = UILabel()
-    private let closedPill: LedgerUIWell
+    private let state = UILabel()
+    private let statePill: LedgerUIWell
     private let balanceTitle = UILabel()
     private let balance = UILabel()
     private let arrow = UIImageView()
@@ -309,7 +310,7 @@ private final class AccountDetailHero: UIView {
     private let small = UIButton(type: .custom)
 
     init() {
-        closedPill = LedgerUIWell(color: .ledgerThemed(.page), radius: nil)
+        statePill = LedgerUIWell(color: .ledgerThemed(.page), radius: nil)
         openingLine = AccountDetailPart(arrangedSubviews: [openingTitle, opening])
         openingLine.spacing = 4
         openingLine.alignment = .firstBaseline
@@ -328,12 +329,12 @@ private final class AccountDetailHero: UIView {
         center(symbol, in: tile)
         title.numberOfLines = 2
         subtitle.numberOfLines = 1
-        fill(closedPill, with: closed, horizontal: 10, height: 24)
-        for view in [closedPill, closed] {
+        fill(statePill, with: state, horizontal: 10, height: 24)
+        for view in [statePill, state] {
             view.setContentHuggingPriority(.required, for: .horizontal)
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
-        let head = LedgerUI.stack([tile, LedgerUI.stack([title, subtitle], spacing: 2), closedPill], axis: .horizontal,
+        let head = LedgerUI.stack([tile, LedgerUI.stack([title, subtitle], spacing: 2), statePill], axis: .horizontal,
                                   spacing: LedgerSpacing.md, alignment: .center)
 
         balance.numberOfLines = 1
@@ -411,8 +412,8 @@ private final class AccountDetailHero: UIView {
         symbol.image = LedgerAgentRowType.symbol(content.symbol, size: 17, weight: .medium)
         LedgerUI.set(title, content.title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(.ink))
         LedgerUI.set(subtitle, content.subtitle, font: note, color: .ledgerThemed(.meta))
-        closedPill.isHidden = !content.closed
-        LedgerUI.set(closed, String(localized: "已关闭"), font: noteMedium, color: .ledgerThemed(.secondary))
+        statePill.isHidden = content.state == nil
+        LedgerUI.set(state, content.state ?? "", font: noteMedium, color: .ledgerThemed(.secondary))
 
         LedgerUI.set(balanceTitle, content.balanceTitle, font: noteMedium, color: .ledgerThemed(.meta))
         balance.attributedText = LedgerUI.total(content.balance, content.currency, size: LedgerType.hero, currencyScale: 0.65,

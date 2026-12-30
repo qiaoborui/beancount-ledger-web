@@ -438,7 +438,7 @@ actor LedgerShortcutRecorder {
         }
         let prefixes = role == .category ? ["Expenses:", "Income:"] : ["Assets:", "Liabilities:"]
         return prefixes.flatMap { prefix in
-            accounts.filter { $0.active && $0.account.hasPrefix(prefix) }
+            accounts.filter { $0.active && !$0.isHidden && $0.account.hasPrefix(prefix) }
                 .sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
         }
     }

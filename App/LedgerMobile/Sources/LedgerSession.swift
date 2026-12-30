@@ -2144,6 +2144,16 @@ final class LedgerSession: ObservableObject {
         await refresh()
     }
 
+    /// Only the ledger on this device leaves hidden accounts out.
+    var canHideAccounts: Bool { isLocal && !isReadOnlyLedger }
+
+    /// Takes an account off the pages and out of the statistics, or brings it back.
+    func setAccountHidden(_ hidden: Bool, account: String) async throws {
+        try await applyAccountOperations([
+            LedgerAccountOperation(kind: .update, date: LedgerDateRange.today(now: ledgerNow()), account: account, hidden: hidden),
+        ])
+    }
+
     /// Reads an opening balance typed on a `.decimalPad`, which shows the
     /// locale's decimal separator ("12,50" in de_DE). Anything that is not a
     /// plain number returns nil instead of a truncated prefix.

@@ -132,7 +132,7 @@ struct ReconciliationView: View {
         // Fallback to building rows from account balances if reconciliationRows is empty
         guard let ledger = session.ledger else { return [] }
         return ledger.accounts.compactMap { acct -> LedgerReconciliationRow? in
-            guard acct.active, (acct.account.hasPrefix("Assets:") || acct.account.hasPrefix("Liabilities:")) else { return nil }
+            guard acct.active, !acct.isHidden, (acct.account.hasPrefix("Assets:") || acct.account.hasPrefix("Liabilities:")) else { return nil }
             let bal = ledger.accountBalances.first { $0.account == acct.account }?.amount ?? 0
             let status = session.accountStatus(for: acct.account)
             return LedgerReconciliationRow(

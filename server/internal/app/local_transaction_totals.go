@@ -101,9 +101,15 @@ func localTotalsRange(snapshot *LedgerSnapshot, query map[string]string) (revisi
 // eachTransactionDesc calls visit for the range's transactions, newest first,
 // until it returns false.
 func eachTransactionDesc(snapshot *LedgerSnapshot, start, end string, visit func(*Transaction) bool) bool {
-	order := snapshotTransactionsDesc(snapshot)
+	order := snapshotTransactionsDesc(snapshot).listed(snapshot)
 	for i := firstTransactionIndexBefore(order, end); i < order.Len(); i++ {
-		txn := &order.transactions[order.indices[i]]
+		index := order.indices[i]
+		txn := &order.transactions[index]
+		if postings, ok := order.whole[index]; ok {
+			row := *txn
+			row.Postings = postings
+			txn = &row
+		}
 		if txn.Date < start {
 			break
 		}

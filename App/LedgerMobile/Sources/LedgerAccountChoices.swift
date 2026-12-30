@@ -39,6 +39,12 @@ enum LedgerAccountChoices {
         let choices: [LedgerAccountChoice]
     }
 
+    /// What a picker lists: a hidden account only while it is the one chosen.
+    static func offered(_ choices: [LedgerAccountChoice], ledger: [LedgerAccount], selecting selection: String) -> [LedgerAccountChoice] {
+        let hidden = Set(ledger.filter(\.isHidden).map(\.account)).subtracting([selection])
+        return hidden.isEmpty ? choices : choices.filter { !hidden.contains($0.account) }
+    }
+
     static func families(_ choices: [LedgerAccountChoice]) -> [Family] {
         let present = Set(choices.map { Family($0.account) })
         return Family.allCases.filter(present.contains)

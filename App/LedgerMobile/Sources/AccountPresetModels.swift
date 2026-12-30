@@ -573,7 +573,7 @@ public struct LedgerAccountInput: Codable, Equatable, Sendable {
 /// A change to an account the ledger already has (`accounts/operations`).
 struct LedgerAccountOperation: Codable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable {
-        /// Writes `alias` and `icon` under the account's `open`.
+        /// Writes `alias`, `icon` and `hidden` under the account's `open`.
         case update
         /// Closes the account from `date`.
         case disable
@@ -586,6 +586,8 @@ struct LedgerAccountOperation: Codable, Equatable, Sendable {
     let account: String
     var alias: String? = nil
     var icon: String? = nil
+    /// Nil leaves it as it is.
+    var hidden: Bool? = nil
 }
 
 struct LedgerAccountOperationsRequest: Codable, Sendable {
