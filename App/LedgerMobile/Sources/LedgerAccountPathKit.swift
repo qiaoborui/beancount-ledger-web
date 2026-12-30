@@ -26,6 +26,7 @@ struct LedgerUIAccountPath: LedgerUIFormContent {
         private let restore = UIButton(type: .system)
         private var inside: UIStackView!
         private var column: UIStackView!
+        private lazy var least = press.heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
         var writing: UIView? { field.isFirstResponder ? field : nil }
 
         override func build() {
@@ -73,13 +74,17 @@ struct LedgerUIAccountPath: LedgerUIFormContent {
             card.clipsToBounds = true
             LedgerUIPins(column, in: card, top: 14, bottom: 14).set(NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14))
             pin(card, .zero)
+            least.isActive = true
             inside.isHidden = !content.open
         }
 
         override func fill() {
             LedgerUI.set(title, String(localized: "高级：Beancount 路径规范"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary))
+            // The system's own, for a line of body text.
+            let body = UIFont.preferredFont(forTextStyle: .body)
             arrow.image = UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(
-                pointSize: LedgerTextSizeOverride.scaledValue(13, style: .body), weight: .semibold))
+                pointSize: body.pointSize, weight: .semibold, scale: .small))
+            least.constant = ceil(body.lineHeight + body.leading)
             press.accessibilityIdentifier = "add-account-advanced"
             press.accessibilityTraits = .button
             press.accessibilityLabel = title.text

@@ -38,6 +38,8 @@ struct LedgerUICardField: Equatable {
     /// The app's own switch rather than the system's, whose white knob is
     /// lost on the light fill of dark mode.
     var own = false
+    /// 完成 stands over its keyboard.
+    var bar = true
     /// Before an amount that is as wide as what is written, such as a currency.
     var unit: String?
     var write: LedgerUIFormAction<String>?
@@ -85,6 +87,8 @@ struct LedgerUICardEntry: Equatable {
     var chosen: Int?
     /// The value is written small.
     var small = false
+    /// The value goes under the title at the accessibility sizes.
+    var stacked = false
     var choose: LedgerUIFormAction<Int>?
 }
 
@@ -673,7 +677,7 @@ private final class LedgerUICardItemView: UIView {
         let mark = entry.mark.map { LedgerUI.symbol($0.symbol, size: $0.size, weight: $0.strong ? .semibold : .regular, color: .ledgerThemed($0.token)) }
         let ends: [UIView] = [value as UIView?, mark, entry.on.map { makeKnob(entry, $0) }, entry.chevron ? LedgerUI.chevron() : nil].compactMap { $0 }
         let trailing = ends.count > 1 ? LedgerUI.stack(ends, axis: .horizontal, spacing: entry.spacing, alignment: .center) : ends.first
-        let row = LedgerUIListCardRow(symbol: entry.symbol, title: entry.title, detail: entry.detail, large: large, dimmed: entry.dimmed,
+        let row = LedgerUIListCardRow(symbol: entry.symbol, title: entry.title, detail: entry.detail, large: large, stacked: entry.stacked, dimmed: entry.dimmed,
                                       trailing: trailing, onTap: entry.tap == nil && entry.menu.isEmpty ? nil : { [weak self] in self?.run() })
         if !entry.menu.isEmpty {
             choices(entry, over: row)
@@ -703,7 +707,7 @@ private final class LedgerUICardItemView: UIView {
         let button = UIButton(type: .custom)
         button.showsMenuAsPrimaryAction = true
         button.menu = UIMenu(options: entry.chosen == nil ? [] : .singleSelection, children: entry.menu.enumerated().map { index, title in
-            let image = entry.menuSymbols.indices.contains(index) ? UIImage(systemName: entry.menuSymbols[index]) : nil
+            let image = entry.menuSymbols.indices.contains(index) ? UIImage(systemName: entry.menuSymbols[index], withConfiguration: UIImage.SymbolConfiguration.preferringMonochrome()) : nil
             return UIAction(title: title, image: image, state: index == entry.chosen ? .on : .off) { [weak self] _ in
                 guard let self, case let .entry(entry) = item else { return }
                 entry.choose?.run(index)
@@ -863,7 +867,7 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
             input.textColor = .ledgerThemed(.ink)
             input.font = field.grand ? LedgerUI.font(LedgerType.title, .medium).ledgerMonospacedDigits
                 : kind == .amount ? LedgerUI.font(LedgerType.body).ledgerMonospacedDigits : LedgerUI.font(LedgerType.body)
-            if !field.grand, field.unit == nil { input.inputAccessoryView = LedgerUI.keyboardBar(for: input) }
+            if field.bar, !field.grand, field.unit == nil { input.inputAccessoryView = LedgerUI.keyboardBar(for: input) }
             input.setContentHuggingPriority(.defaultLow - 2, for: .horizontal)
             input.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             kind.dress(input)
