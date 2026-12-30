@@ -520,10 +520,15 @@ struct LedgerUIReportLine: LedgerUIFormContent, LedgerUIInsetContent {
         private var figures: [UILabel] = []
         private var press: ReportPress?
         private var words: ReportWords?
+        /// In large text the name has a line of its own, or there is no room for it.
+        private lazy var stacked = large
+        private var large: Bool {
+            content.figures.contains { $0.width != nil } && traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        }
 
         override func supports(_ configuration: any UIContentConfiguration) -> Bool {
             guard super.supports(configuration), let next = configuration as? LedgerUIReportLine else { return false }
-            return next.look == content.look && next.pad == content.pad && next.indent == content.indent && next.least == content.least
+            return stacked == large && next.look == content.look && next.pad == content.pad && next.indent == content.indent && next.least == content.least
                 && next.figures.map(\.width) == content.figures.map(\.width) && (next.tap == nil) == (content.tap == nil)
                 && (next.caption == nil) == (content.caption == nil)
         }
@@ -534,7 +539,9 @@ struct LedgerUIReportLine: LedgerUIFormContent, LedgerUIInsetContent {
                 let label = UILabel()
                 label.setContentHuggingPriority(.required, for: .horizontal)
                 if let width = figure.width {
-                    label.widthAnchor.constraint(equalToConstant: width).isActive = true
+                    // Wider in large text, rather than cut its percentage short.
+                    label.widthAnchor.constraint(greaterThanOrEqualToConstant: width).isActive = true
+                    label.setContentCompressionResistancePriority(.required, for: .horizontal)
                 } else {
                     label.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
                 }
@@ -542,9 +549,15 @@ struct LedgerUIReportLine: LedgerUIFormContent, LedgerUIInsetContent {
             }
             let names: UIView = content.caption == nil ? title : LedgerUI.stack([title, caption], spacing: content.figures.isEmpty ? 3 : 2)
             names.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
-            let row = LedgerUI.stack([names] + figures, axis: .horizontal, spacing: content.look == .data ? 12 : 8, alignment: .firstBaseline)
-            // Never closer to the name than two gaps.
-            if !figures.isEmpty { row.setCustomSpacing(content.look == .data ? 24 : 16, after: names) }
+            var row = LedgerUI.stack([stacked ? LedgerUI.spacer() : names] + figures, axis: .horizontal, spacing: content.look == .data ? 12 : 8,
+                                     alignment: .firstBaseline)
+            if stacked {
+                title.numberOfLines = 2
+                row = LedgerUI.stack([names, row], spacing: 2)
+            } else if !figures.isEmpty {
+                // Never closer to the name than two gaps.
+                row.setCustomSpacing(content.look == .data ? 24 : 16, after: names)
+            }
             let page = LedgerSpace.page
             let sides = NSDirectionalEdgeInsets(top: content.pad, leading: page + content.indent, bottom: content.pad, trailing: page)
             let labels = [title, caption] + figures
