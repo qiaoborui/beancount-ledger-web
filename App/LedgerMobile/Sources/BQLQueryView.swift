@@ -47,26 +47,25 @@ private struct BQLWorkbench: View {
         return String(localized: "\(runs.count) 条查询 · \(completed) 完成 · \(failed) 失败 · \(rows) 行")
     }
 
+    private var wide: Bool { horizontalSizeClass == .regular }
+    private var canRun: Bool { !statements.isEmpty && query.count <= 12_000 }
+
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: LedgerSpace.card) {
-                if let runSummary {
-                    Text(runSummary).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-
-                queryAndHistory
-
-                resultsSection
-            }
-            .padding(.horizontal, horizontalSizeClass == .regular ? 0 : LedgerSpace.page)
-            .padding(.top, LedgerLayout.pageTopInset)
-            .padding(.bottom, horizontalSizeClass == .regular ? 24 : LedgerLayout.compactTabBarClearance)
-            .ledgerAdaptivePageWidth()
+        LedgerUICardFormPage(identifier: "bql-workbench", margin: wide ? LedgerLayout.regularPagePadding : LedgerSpace.page,
+                             top: LedgerLayout.pageTopInset, bottom: 24,
+                             widest: wide ? LedgerLayout.regularContentWidth + 2 * LedgerLayout.regularPagePadding : nil, parts: parts, host: { _ in
+            AnyView(BalancedEmptyState(glyph: "tablecells", title: String(localized: "等待查询结果"),
+                                       detail: String(localized: "运行 BQL 后，这里会显示表格或图表。")))
+        })
+        // The page's margins are laid once.
+        .id(wide)
+        .background {
+            Button("全部运行") { runAll() }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(!canRun || isRunning)
+                .opacity(0)
+                .accessibilityHidden(true)
         }
-        .scrollDismissesKeyboard(.interactively)
-        // The result table's columns and rows are fixed, so its text stops here.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityIdentifier("bql-workbench")
         .task { await loadHistory() }
         .onDisappear {
             runTask?.cancel()
@@ -108,217 +107,73 @@ private struct BQLWorkbench: View {
         }
     }
 
-    @ViewBuilder
-    private var queryAndHistory: some View {
-        if horizontalSizeClass == .regular {
-            HStack(alignment: .top, spacing: LedgerSpace.card) {
-                editorPanel
-                    .frame(maxWidth: .infinity)
-                historyPanel
-                    .frame(width: 304)
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = []
+        if let runSummary { parts.append(.content(id: "summary", LedgerUIFormWords(text: runSummary, insets: .zero))) }
+        parts.append(.content(id: "desk", LedgerUIQueryDesk(editor: editor, history: pastQueries, wide: wide), gap: LedgerSpace.card))
+        if runs.isEmpty { parts.append(.hosted(id: "empty", gap: LedgerSpace.card)) }
+        for (index, run) in runs.enumerated() { parts.append(.content(id: run.id.uuidString, panel(run, index), gap: LedgerSpace.card)) }
+        return parts
+    }
+
+    private var editor: LedgerUIQueryEditor {
+        LedgerUIQueryEditor(
+            text: query, count: String(localized: "\(statements.count) 条语句 · 最多 12,000 字符"), long: query.count > 12_000,
+            running: isRunning, enabled: canRun, change: LedgerUIFormAction { query = $0 }, run: LedgerUIFormAction { runAll() })
+    }
+
+    private var pastQueries: LedgerUIQueryHistory {
+        let examples = BQLQueryExamples.all
+        let lines: [LedgerUIQueryHistory.Line] = history.isEmpty
+            ? examples.map { .init(id: $0.id, title: $0.title, query: BQLHistoryDateText.oneLine($0.query)) }
+            : history.map { record in
+                .init(id: record.id, title: record.title, query: BQLHistoryDateText.oneLine(record.query),
+                      note: String(localized: "\(BQLHistoryDateText.format(record.lastRunAt)) · \(record.runCount) 次"), busy: mutationRecordID == record.id)
             }
+        return LedgerUIQueryHistory(
+            title: history.isEmpty ? String(localized: "示例查询") : String(localized: "查询历史"), count: history.isEmpty ? nil : "\(history.count)",
+            loading: historyLoading, failure: historyError, lines: lines, enabled: !isRunning,
+            choose: LedgerUIFormAction { index in query = history.isEmpty ? examples[index].query : history[index].query },
+            act: LedgerUIFormAction { index, deed in act(deed, on: history[index]) })
+    }
+
+    private func act(_ deed: LedgerUIQueryHistory.Deed, on record: BQLHistoryRecord) {
+        switch deed {
+        case .run:
+            query = record.query
+            startRun(BQLStatements.split(record.query), historyQuery: record.query)
+        case .rename:
+            renameTitle = record.title
+            renameRecord = record
+        case .delete: deleteRecord = record
+        }
+    }
+
+    private func panel(_ run: BQLRun, _ index: Int) -> LedgerUIQueryResult {
+        let model = run.result.flatMap(BQLChartModel.init)
+        let kinds = BQLResultViewKind.allCases
+        let wanted = activeViews[run.id] ?? .table
+        let kind = wanted.fits(model) ? wanted : .table
+        let place = kinds.firstIndex(of: kind) ?? 0
+        let visible = session.amountsVisible
+        let found: LedgerUIQueryResult.Found = if let error = run.error {
+            .failed(error)
+        } else if let result = run.result {
+            result.rows.isEmpty ? .nothing : kind == .table ? .table : .chart(place)
         } else {
-            VStack(alignment: .leading, spacing: LedgerSpace.card) {
-                editorPanel
-                historyPanel
-            }
+            .waiting
         }
+        return LedgerUIQueryResult(
+            id: run.id, number: index + 1, query: BQLHistoryDateText.oneLine(run.query),
+            count: run.result.map { String(localized: "\($0.rowCount) 行 · \($0.valuationCurrency)") },
+            modes: kinds.map { .init(title: $0.title, symbol: $0.systemImage, enabled: $0.fits(model)) }, mode: place,
+            found: found, result: run.result, visible: visible, wide: wide,
+            chart: model.map { model in { AnyView(BQLResultChart(model: model, kind: kind, amountsVisible: visible)) } },
+            choose: LedgerUIFormAction { activeViews[run.id] = kinds[$0] })
     }
 
-    private var editorPanel: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: LedgerSpace.medium) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("查询编辑器")
-                        .balancedFont(size: LedgerType.body, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.ink)
-                    Text("\(statements.count) 条语句 · 最多 12,000 字符")
-                        .balancedFont(size: LedgerType.note, weight: .medium).monospacedDigit()
-                        .foregroundStyle(query.count > 12_000 ? BalancedPalette.expense : BalancedPalette.secondary)
-                }
-                Spacer(minLength: 0)
-                Button {
-                    startRun(statements, historyQuery: query.trimmingCharacters(in: .whitespacesAndNewlines))
-                } label: {
-                    HStack(spacing: LedgerSpace.small) {
-                        if isRunning {
-                            ProgressView().tint(BalancedPalette.onFill)
-                        } else {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        Text(isRunning ? "运行中" : "全部运行")
-                            .balancedFont(size: LedgerType.note, weight: .semibold)
-                    }
-                    .foregroundStyle(BalancedPalette.onFill)
-                    .padding(.horizontal, LedgerSpace.card)
-                    .frame(minHeight: 40)
-                    .background(BalancedPalette.fill)
-                    .clipShape(Capsule())
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .disabled(statements.isEmpty || isRunning || query.count > 12_000)
-                .opacity(statements.isEmpty || query.count > 12_000 ? 0.48 : 1)
-                .keyboardShortcut(.return, modifiers: .command)
-                .accessibilityIdentifier("bql-run-all")
-            }
-            .padding(LedgerSpace.card)
-
-            BalancedPalette.rule.frame(height: 0.5)
-
-            TextEditor(text: $query)
-                .balancedMono(size: LedgerType.note)
-                .foregroundStyle(BalancedPalette.ink)
-                .scrollContentBackground(.hidden)
-                .padding(.horizontal, LedgerSpace.medium)
-                .padding(.vertical, LedgerSpace.small)
-                .frame(minHeight: 196)
-                .background(Color.clear)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .accessibilityLabel("BQL 查询编辑器")
-                .accessibilityIdentifier("bql-editor")
-
-            BalancedPalette.rule.frame(height: 0.5)
-
-            HStack(alignment: .top, spacing: LedgerSpace.small) {
-                // The hint text already leads with "⌘"; a separate command
-                // glyph rendered it twice ("⌘ ⌘ Return").
-                Text("⌘ Return 运行全部语句。支持 AND / OR / NOT、IN、BETWEEN、正则、DISTINCT 与 HAVING。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(LedgerSpace.card)
-        }
-        .background(BalancedPalette.sunken)
-        .clipShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-    }
-
-    private var historyPanel: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LedgerCardLabel(text: history.isEmpty ? String(localized: "示例查询") : String(localized: "查询历史"),
-                            trailing: history.isEmpty ? nil : "\(history.count)")
-            LedgerCard { historyRows }
-        }
-    }
-
-    @ViewBuilder
-    private var historyRows: some View {
-        if historyLoading {
-            LedgerLoadingView(title: String(localized: "正在加载查询历史")).padding(LedgerSpace.card)
-        } else {
-            if let historyError {
-                Text(historyError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(LedgerSpace.card)
-            }
-            if history.isEmpty {
-                ForEach(BQLQueryExamples.all) { exampleRow($0) }
-            } else {
-                ForEach(history) { historyRow($0) }
-            }
-        }
-    }
-
-    /// The hairline a card's rows draw over themselves.
-    private var rowRule: some View {
-        BalancedPalette.rule.frame(height: 0.5).padding(.horizontal, LedgerSpace.card).offset(y: -0.5)
-    }
-
-    private func exampleRow(_ example: BQLQueryExample) -> some View {
-        Button {
-            query = example.query
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(example.title)
-                    .balancedFont(size: LedgerType.body, weight: .medium)
-                    .foregroundStyle(BalancedPalette.ink)
-                Text(example.query.replacingOccurrences(of: "\n", with: " "))
-                    .balancedMono(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.secondary)
-                    .lineLimit(2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(LedgerSpace.card)
-            .overlay(alignment: .top) { rowRule }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(LedgerCardPressStyle(cornerRadius: 0))
-        .accessibilityLabel("使用示例：\(example.title)")
-    }
-
-    private func historyRow(_ record: BQLHistoryRecord) -> some View {
-        HStack(alignment: .top, spacing: LedgerSpace.small) {
-            Button {
-                query = record.query
-            } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(record.title)
-                        .balancedFont(size: LedgerType.body, weight: .medium)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .lineLimit(1)
-                    Text(record.query.replacingOccurrences(of: "\n", with: " "))
-                        .balancedMono(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .lineLimit(2)
-                    Text("\(BQLHistoryDateText.format(record.lastRunAt)) · \(record.runCount) 次")
-                        .balancedFont(size: LedgerType.note, weight: .medium).monospacedDigit()
-                        .foregroundStyle(BalancedPalette.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(PressScaleButtonStyle())
-
-            Menu {
-                Button {
-                    query = record.query
-                    startRun(BQLStatements.split(record.query), historyQuery: record.query)
-                } label: {
-                    Label("运行查询", systemImage: "play.fill")
-                }
-                Button {
-                    renameTitle = record.title
-                    renameRecord = record
-                } label: {
-                    Label("重命名", systemImage: "pencil")
-                }
-                Button(role: .destructive) {
-                    deleteRecord = record
-                } label: {
-                    Label("删除", systemImage: "trash")
-                }
-            } label: {
-                Image(systemName: mutationRecordID == record.id ? "arrow.triangle.2.circlepath" : "ellipsis")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(BalancedPalette.ink)
-                    .frame(width: 40, height: 40)
-                    .background(LedgerCardPalette.well, in: Circle())
-            }
-            .disabled(mutationRecordID == record.id || isRunning)
-            .accessibilityLabel("管理查询 \(record.title)")
-            .accessibilityIdentifier("bql-history-menu-\(record.id)")
-        }
-        .padding(LedgerSpace.card)
-        .overlay(alignment: .top) { rowRule }
-    }
-
-    @ViewBuilder
-    private var resultsSection: some View {
-        if runs.isEmpty {
-            BalancedEmptyState(glyph: "tablecells", title: String(localized: "等待查询结果"),
-                               detail: String(localized: "运行 BQL 后，这里会显示表格或图表。"))
-        } else {
-            ForEach(Array(runs.enumerated()), id: \.element.id) { index, run in
-                BQLResultPanel(
-                    run: run,
-                    index: index,
-                    activeView: activeViews[run.id] ?? .table,
-                    onViewChange: { activeViews[run.id] = $0 }
-                )
-            }
-        }
+    private func runAll() {
+        startRun(statements, historyQuery: query.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     private var renamePresented: Binding<Bool> {
@@ -490,253 +345,15 @@ private enum BQLResultViewKind: String, CaseIterable {
         case .line: "chart.xyaxis.line"
         }
     }
-}
 
-private struct BQLResultPanel: View {
-    @EnvironmentObject private var session: LedgerSession
-
-    let run: BQLRun
-    let index: Int
-    let activeView: BQLResultViewKind
-    let onViewChange: (BQLResultViewKind) -> Void
-
-    private var chartModel: BQLChartModel? {
-        run.result.flatMap(BQLChartModel.init)
-    }
-
-    private var visibleView: BQLResultViewKind {
-        supports(activeView) ? activeView : .table
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: LedgerSpace.medium) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("结果 \(index + 1)")
-                        .balancedFont(size: LedgerType.body, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .accessibilityIdentifier("bql-result-\(index + 1)")
-                    Text(run.query.replacingOccurrences(of: "\n", with: " "))
-                        .balancedMono(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .lineLimit(2)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                if let result = run.result {
-                    VStack(alignment: .trailing, spacing: LedgerSpace.small) {
-                        Text("\(result.rowCount) 行 · \(result.valuationCurrency)")
-                            .balancedFont(size: LedgerType.note, weight: .medium).monospacedDigit()
-                            .foregroundStyle(BalancedPalette.secondary)
-                        resultModeButtons
-                    }
-                }
-            }
-            .padding(LedgerSpace.medium)
-
-            BalancedPalette.rule.frame(height: 0.5)
-
-            if let error = run.error {
-                HStack(alignment: .top, spacing: LedgerSpace.small) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(BalancedPalette.expense)
-                    Text(error)
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .textSelection(.enabled)
-                }
-                .padding(LedgerSpace.card)
-            } else if let result = run.result {
-                if !result.warnings.isEmpty {
-                    BQLWarningList(warnings: result.warnings)
-                }
-
-                if result.rows.isEmpty {
-                    HStack(spacing: LedgerSpace.small) {
-                        Image(systemName: "tray")
-                            .foregroundStyle(BalancedPalette.ink)
-                        Text("查询完成，没有返回行。")
-                            .balancedFont(size: LedgerType.note, weight: .medium)
-                            .foregroundStyle(BalancedPalette.secondary)
-                    }
-                    .padding(LedgerSpace.card)
-                } else if visibleView == .table {
-                    BQLResultTable(result: result)
-                } else if let chartModel {
-                    BQLResultChart(model: chartModel, kind: visibleView)
-                }
-            } else {
-                LedgerLoadingView(title: String(localized: "正在运行这条查询"))
-                .padding(LedgerSpace.card)
-            }
+    /// Whether what was found can be shown this way.
+    func fits(_ model: BQLChartModel?) -> Bool {
+        switch self {
+        case .table: true
+        case .bar: model?.data.isEmpty == false
+        case .pie: model?.data.contains { $0.value > 0 } == true
+        case .line: model?.canLine == true
         }
-        .background(BalancedPalette.sunken)
-        .clipShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-    }
-
-    private var resultModeButtons: some View {
-        HStack(spacing: 1) {
-            ForEach(BQLResultViewKind.allCases, id: \.self) { kind in
-                let enabled = supports(kind)
-                Button {
-                    onViewChange(kind)
-                } label: {
-                    Image(systemName: kind.systemImage)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(visibleView == kind ? BalancedPalette.onMark : BalancedPalette.secondary)
-                        .frame(width: 34, height: 30)
-                        .background(visibleView == kind ? BalancedPalette.mark : LedgerCardPalette.well)
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .disabled(!enabled)
-                .opacity(enabled ? 1 : 0.36)
-                .accessibilityLabel(kind.title)
-                .accessibilityAddTraits(visibleView == kind ? .isSelected : [])
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-    }
-
-    private func supports(_ kind: BQLResultViewKind) -> Bool {
-        switch kind {
-        case .table:
-            true
-        case .bar:
-            chartModel?.data.isEmpty == false
-        case .pie:
-            chartModel?.data.contains { $0.value > 0 } == true
-        case .line:
-            chartModel?.canLine == true
-        }
-    }
-}
-
-private struct BQLWarningList: View {
-    let warnings: [String]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.small) {
-            ForEach(warnings, id: \.self) { warning in
-                HStack(alignment: .top, spacing: LedgerSpace.small) {
-                    Circle()
-                        .fill(BalancedPalette.ink)
-                        .frame(width: 6, height: 6)
-                        .padding(.top, 4)
-                    Text(warning)
-                        .balancedFont(size: LedgerType.note, weight: .medium)
-                        .foregroundStyle(BalancedPalette.ink)
-                }
-            }
-        }
-        .padding(.horizontal, LedgerSpace.medium)
-        .padding(.vertical, LedgerSpace.small)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BalancedPalette.sunken.opacity(0.62))
-        .overlay(alignment: .bottom) { Rectangle().fill(BalancedPalette.rule).frame(height: 0.5) }
-    }
-}
-
-private struct BQLResultTable: View {
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-    let result: BQLResult
-
-    private var widths: [CGFloat] {
-        result.columns.map { column in
-            if horizontalSizeClass == .regular {
-                if column.isNumeric { return 144 }
-                if column.isTimeDimension { return 120 }
-                return 672
-            }
-            if column.isNumeric { return 104 }
-            if column.isTimeDimension { return 80 }
-            return 190
-        }
-    }
-
-    private var totalWidth: CGFloat {
-        max(widths.reduce(0, +), 320)
-    }
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-                Section {
-                    ForEach(result.rows.indices, id: \.self) { rowIndex in
-                        HStack(spacing: 0) {
-                            ForEach(result.columns.indices, id: \.self) { columnIndex in
-                                BQLCellText(
-                                    cell: result.rows[rowIndex].indices.contains(columnIndex)
-                                        ? result.rows[rowIndex][columnIndex]
-                                        : .null,
-                                    column: result.columns[columnIndex]
-                                )
-                                .padding(.horizontal, LedgerSpace.medium)
-                                .frame(
-                                    width: widths[columnIndex],
-                                    alignment: result.columns[columnIndex].isNumeric ? .trailing : .leading
-                                )
-                            }
-                        }
-                        .frame(height: 42)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(rowIndex.isMultiple(of: 2) ? BalancedPalette.sunken : BalancedPalette.page.opacity(0.54))
-                        .overlay(alignment: .bottom) { Rectangle().fill(BalancedPalette.rule).frame(height: 0.5) }
-                    }
-                } header: {
-                    HStack(spacing: 0) {
-                        ForEach(result.columns.indices, id: \.self) { columnIndex in
-                            Text(result.columns[columnIndex].name)
-                                .balancedMono(size: LedgerType.note, weight: .medium)
-                                .foregroundStyle(BalancedPalette.secondary)
-                                .lineLimit(1)
-                                .padding(.horizontal, LedgerSpace.medium)
-                                .frame(
-                                    width: widths[columnIndex],
-                                    alignment: result.columns[columnIndex].isNumeric ? .trailing : .leading
-                                )
-                        }
-                    }
-                    .frame(height: 36)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(BalancedPalette.sunken)
-                    .overlay(alignment: .bottom) { Rectangle().fill(BalancedPalette.ruleStrong).frame(height: 0.5) }
-                }
-            }
-            .containerRelativeFrame(.horizontal, alignment: .leading) { availableWidth, _ in
-                max(availableWidth, totalWidth)
-            }
-        }
-        .accessibilityLabel("BQL 查询结果表格，\(result.rowCount) 行")
-    }
-}
-
-private struct BQLCellText: View {
-    @EnvironmentObject private var session: LedgerSession
-
-    let cell: BQLCell
-    let column: BQLColumn
-
-    private var text: String {
-        if column.type == "money" {
-            guard session.amountsVisible else { return "••••••" }
-            guard let value = cell.numberValue else { return cell.plainText }
-            return BQLNumberText.money(value)
-        }
-        if column.type == "number", let value = cell.numberValue {
-            return BQLNumberText.number(value)
-        }
-        return cell.plainText
-    }
-
-    var body: some View {
-        Text(text)
-            .balancedFont(size: LedgerType.note, weight: column.isNumeric ? .medium : .regular).monospacedDigit()
-            .foregroundStyle(BalancedPalette.ink)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .textSelection(.enabled)
-            .accessibilityLabel(column.type == "money" && !session.amountsVisible ? String(localized: "金额已隐藏") : text)
     }
 }
 
@@ -796,10 +413,9 @@ private struct BQLChartModel {
 }
 
 private struct BQLResultChart: View {
-    @EnvironmentObject private var session: LedgerSession
-
     let model: BQLChartModel
     let kind: BQLResultViewKind
+    let amountsVisible: Bool
 
     @State private var selectedID: Int?
 
@@ -819,7 +435,7 @@ private struct BQLResultChart: View {
     }
 
     var body: some View {
-        if model.valueColumn.type == "money" && !session.amountsVisible {
+        if model.valueColumn.type == "money" && !amountsVisible {
             VStack(spacing: LedgerSpace.small) {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 20, weight: .medium))
@@ -1053,7 +669,7 @@ private enum BQLChartColors {
     }
 }
 
-private enum BQLNumberText {
+enum BQLNumberText {
     static func money(_ minorUnits: Double) -> String {
         decimal(minorUnits / 100, minimumFractionDigits: 2, maximumFractionDigits: 2)
     }
@@ -1096,6 +712,8 @@ private enum BQLNumberText {
 }
 
 private enum BQLHistoryDateText {
+    static func oneLine(_ query: String) -> String { query.replacingOccurrences(of: "\n", with: " ") }
+
     static func format(_ raw: String) -> String {
         let input = ISO8601DateFormatter()
         input.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
