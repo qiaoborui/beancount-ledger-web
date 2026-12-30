@@ -22,15 +22,6 @@ extension View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
     }
-
-    /// A well inside a card: the page fill with 16pt corners and a hairline,
-    /// for rows (files, fields, steps) that would otherwise run on rules.
-    func ledgerInsetWell() -> some View {
-        let shape = RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous)
-        return self
-            .background(BalancedPalette.page, in: shape)
-            .overlay(shape.stroke(BalancedPalette.rule, lineWidth: 0.5))
-    }
 }
 
 /// The options of an `ask_user` card: each one a capsule on the card. One
@@ -43,74 +34,22 @@ struct LedgerAskCard: View {
     let onAnswer: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(ask.options, id: \.self) { option in
-                Button {
-                    if ask.allowsMultiple {
-                        if picked.contains(option) { picked.remove(option) } else { picked.insert(option) }
-                    } else {
-                        onAnswer(option)
-                    }
-                } label: {
-                    HStack(spacing: 10) {
-                        if ask.allowsMultiple { LedgerRoundTick(on: picked.contains(option)) }
-                        Text(option).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-                            .multilineTextAlignment(.leading)
-                            .padding(.vertical, 10)
-                        Spacer(minLength: 12)
-                        if !ask.allowsMultiple {
-                            Image(systemName: "arrow.up").font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(BalancedPalette.edge)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous)
-                            .stroke(picked.contains(option) ? BalancedPalette.ink : BalancedPalette.rule,
-                                    lineWidth: picked.contains(option) ? 1.2 : 0.5)
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(ask.allowsMultiple && picked.contains(option) ? .isSelected : [])
-                .accessibilityIdentifier(identifier)
-            }
-            HStack(spacing: 10) {
-                Text(ask.allowsMultiple ? String(localized: "可多选；也可以直接在下面输入") : String(localized: "也可以直接在下面输入"))
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                Spacer(minLength: 8)
-                if ask.allowsMultiple {
-                    Button("发送") { onAnswer(ask.answer(picked)) }
-                        .buttonStyle(.balanced(.primary))
-                        .fixedSize()
-                        .disabled(picked.isEmpty)
-                }
-            }
-            .padding(.horizontal, 4)
-            .padding(.top, 2)
-        }
+        LedgerSetupCardHost(card: LedgerUISetupCard(items: ask.options.map { option in
+            LedgerUISetupItem("option-\(option)", LedgerUISetupAnswer(id: identifier, title: option, ticked: ask.allowsMultiple ? picked.contains(option) : nil,
+                                                                      tap: LedgerUIFormAction {
+                if ask.allowsMultiple { picked.formSymmetricDifference([option]) } else { onAnswer(option) }
+            }))
+        } + [foot], spacing: 6))
         .disabled(disabled)
-        .ledgerCard(padding: 12)
     }
-}
 
-/// A round check for a multiple choice.
-struct LedgerRoundTick: View {
-    let on: Bool
-
-    var body: some View {
-        ZStack {
-            Circle().fill(on ? BalancedPalette.fill : Color.clear)
-            Circle().stroke(on ? BalancedPalette.ink : BalancedPalette.edge, lineWidth: 1.5)
-            if on {
-                Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(BalancedPalette.onFill)
-            }
-        }
-        .frame(width: 20, height: 20)
-        .accessibilityHidden(true)
+    private var foot: LedgerUISetupItem {
+        LedgerUISetupItem("foot", LedgerUISetupFoot(
+            hint: ask.allowsMultiple ? String(localized: "可多选；也可以直接在下面输入") : String(localized: "也可以直接在下面输入"),
+            buttons: ask.allowsMultiple ? [
+                .init(id: "\(identifier)-send", title: String(localized: "发送"), variant: .primary, held: picked.isEmpty,
+                      tap: LedgerUIFormAction { _ in onAnswer(ask.answer(picked)) }),
+            ] : []))
     }
 }
 
