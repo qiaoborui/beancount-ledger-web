@@ -62,8 +62,7 @@ extension LedgerUIImportDocument {
         self.init(
             id: document.id, channel: provider?.label ?? String(localized: "其他渠道"), removed: provider?.enabled == false,
             coverage: LedgerImportHistory.coverageText(document), name: document.name ?? String(localized: "账单归档文件"),
-            archived: [LedgerImportHistory.fullArchivedText(document), LedgerImportHistory.fileSizeText(document)]
-                .compactMap(\.self).joined(separator: "  ·  "),
+            archived: LedgerImportHistory.fullArchivedText(document), size: LedgerImportHistory.fileSizeText(document),
             insets: insets)
     }
 }
@@ -73,12 +72,15 @@ struct ImportArchivePage: View {
     /// One channel's bills; nil lists all.
     let provider: String?
     let documents: [LedgerImportDocument]
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    private static let style: LedgerUIFormStyle = {
+    private var style: LedgerUIFormStyle {
         var style = LedgerUIFormStyle.plain
         style.top = LedgerLayout.pageTopInset
+        // Only the wider page has a hairline over its first row.
+        style.capped = horizontalSizeClass == .regular
         return style
-    }()
+    }
 
     private var shown: [LedgerImportDocument] {
         guard let provider else { return documents }
@@ -86,10 +88,11 @@ struct ImportArchivePage: View {
     }
 
     var body: some View {
+        let style = style
         // The list's own room over and under a row, and eight points of the row's.
-        let insets = NSDirectionalEdgeInsets(top: Self.style.pad + 8, leading: Self.style.side,
-                                             bottom: Self.style.pad + 8, trailing: Self.style.side)
-        LedgerUIFormPage(style: Self.style, identifier: "import-archive", sections: [
+        let insets = NSDirectionalEdgeInsets(top: style.pad + 8, leading: style.side,
+                                             bottom: style.pad + 8, trailing: style.side)
+        LedgerUIFormPage(style: style, identifier: "import-archive", sections: [
             LedgerUIFormSection(id: "archive", items: shown.map { document in
                 .content(id: document.id, LedgerUIImportDocument(document, insets: insets), ruled: true)
             }),
