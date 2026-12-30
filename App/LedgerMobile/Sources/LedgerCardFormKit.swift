@@ -80,6 +80,11 @@ struct LedgerUICardEntry: Equatable {
     var tap: LedgerUIFormAction<Void>?
     /// The row opens a menu of these instead.
     var menu: [String] = []
+    /// Before each of them, and the one with the tick.
+    var menuSymbols: [String] = []
+    var chosen: Int?
+    /// The value is written small.
+    var small = false
     var choose: LedgerUIFormAction<Int>?
 }
 
@@ -657,7 +662,7 @@ private final class LedgerUICardItemView: UIView {
 
     private func row(_ entry: LedgerUICardEntry, large: Bool) -> UIView {
         let value = entry.value.map { text in
-            let label = LedgerUI.label(text, font: LedgerUI.font(LedgerType.body, entry.strong ? .medium : .regular).ledgerMonospacedDigits,
+            let label = LedgerUI.label(text, font: LedgerUI.font(entry.small ? LedgerType.note : LedgerType.body, entry.strong ? .medium : .regular).ledgerMonospacedDigits,
                                        color: .ledgerThemed(entry.token), lines: 1)
             label.adjustsFontSizeToFitWidth = true
             label.minimumScaleFactor = 0.7
@@ -697,8 +702,9 @@ private final class LedgerUICardItemView: UIView {
         row.press.isAccessibilityElement = false
         let button = UIButton(type: .custom)
         button.showsMenuAsPrimaryAction = true
-        button.menu = UIMenu(children: entry.menu.enumerated().map { index, title in
-            UIAction(title: title) { [weak self] _ in
+        button.menu = UIMenu(options: entry.chosen == nil ? [] : .singleSelection, children: entry.menu.enumerated().map { index, title in
+            let image = entry.menuSymbols.indices.contains(index) ? UIImage(systemName: entry.menuSymbols[index]) : nil
+            return UIAction(title: title, image: image, state: index == entry.chosen ? .on : .off) { [weak self] _ in
                 guard let self, case let .entry(entry) = item else { return }
                 entry.choose?.run(index)
             }
@@ -706,6 +712,7 @@ private final class LedgerUICardItemView: UIView {
         button.isEnabled = entry.enabled
         button.accessibilityIdentifier = entry.id
         button.accessibilityLabel = LedgerUI.spoken([entry.title, entry.detail ?? ""])
+        button.accessibilityValue = entry.spokenValue ?? entry.value
         button.translatesAutoresizingMaskIntoConstraints = false
         row.addSubview(button)
         NSLayoutConstraint.activate([
