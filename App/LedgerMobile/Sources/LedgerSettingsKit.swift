@@ -157,6 +157,41 @@ enum LedgerUI {
 
 // MARK: - Surfaces
 
+/// A line made smaller until it fits, and no higher than it is then.
+@MainActor
+final class LedgerUIFitLabel: UILabel {
+    private var full: UIFont = .preferredFont(forTextStyle: .body)
+    private let least: CGFloat
+
+    init(least: CGFloat) {
+        self.least = least
+        super.init(frame: .zero)
+        numberOfLines = 1
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ text: String, font: UIFont, color: UIColor) {
+        full = font
+        // At its last width, so that a page drawn again does not move.
+        LedgerUI.set(self, text, font: LedgerUI.fitted(text, font, width: bounds.width, least: least), color: color)
+        invalidateIntrinsicContentSize()
+    }
+
+    /// As wide as the whole line, so that it grows again where there is room.
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: ceil(((text ?? "") as NSString).size(withAttributes: [.font: full]).width), height: super.intrinsicContentSize.height)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let fits = LedgerUI.fitted(text ?? "", full, width: bounds.width, least: least)
+        guard fits.pointSize != font.pointSize else { return }
+        LedgerUI.set(self, text ?? "", font: fits, color: textColor)
+        invalidateIntrinsicContentSize()
+    }
+}
+
 /// A card's ground (`ledgerCardSurface`): the sunken fill, no shadow.
 @MainActor
 class LedgerAgentCardSurface: UIView {

@@ -860,31 +860,26 @@ struct NativeImportFlowView: View {
         let open = openAccountSet
         let accounts = fundingGroups.map(\.account).filter { !ImportReviewQueue.isMissingAccount($0) }
             .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        return ScrollView {
-            VStack(spacing: 0) {
-                ImportWriteSummaryView(
-                    title: [providerLabel(preview.provider), ImportDateText.range(preview.dateStart, preview.dateEnd)]
-                        .compactMap(\.self).joined(separator: "，"),
-                    summary: ImportWriteSummary(selectedEntries),
-                    pendingCount: reviewQueue.pendingIDs.count,
-                    fundingNames: accounts.map(fundingLabel)
-                        + (fundingGroups.contains { ImportReviewQueue.isMissingAccount($0.account) } ? [fundingLabel("")] : []),
-                    newAccountCount: accounts.filter { !open.contains($0) }.count,
-                    postDateFillCount: (preview.postDateFills ?? []).filter { !excludedPostDateFillIDs.contains($0.id) }.count,
-                    warningCount: preview.warnings.count,
-                    duplicateCount: preview.skippedDuplicateCount,
-                    uncheckedCount: reviewedEntries.count - selectedEntries.count,
-                    label: friendlyAccountLabel,
-                    onContinue: { startConfirming() },
-                    onOpenFunding: { route = .funding },
-                    onOpenList: { warningsExpanded = !preview.warnings.isEmpty; route = .entries }
-                )
-            }
-            .ledgerAdaptivePageWidth()
-        }
+        return ImportWriteSummaryView(
+            title: [providerLabel(preview.provider), ImportDateText.range(preview.dateStart, preview.dateEnd)]
+                .compactMap(\.self).joined(separator: "，"),
+            summary: ImportWriteSummary(selectedEntries),
+            pendingCount: reviewQueue.pendingIDs.count,
+            fundingNames: accounts.map(fundingLabel)
+                + (fundingGroups.contains { ImportReviewQueue.isMissingAccount($0.account) } ? [fundingLabel("")] : []),
+            newAccountCount: accounts.filter { !open.contains($0) }.count,
+            postDateFillCount: (preview.postDateFills ?? []).filter { !excludedPostDateFillIDs.contains($0.id) }.count,
+            warningCount: preview.warnings.count,
+            duplicateCount: preview.skippedDuplicateCount,
+            uncheckedCount: reviewedEntries.count - selectedEntries.count,
+            label: friendlyAccountLabel,
+            onContinue: { startConfirming() },
+            onOpenFunding: { route = .funding },
+            onOpenList: { warningsExpanded = !preview.warnings.isEmpty; route = .entries }
+        )
         .ledgerToast($errorMessage)
         .disabled(isCommitting)
-        .accessibilityIdentifier("native-import-preview")
+        .allowsHitTesting(!isCommitting)
         .safeAreaInset(edge: .bottom, spacing: 0) { commitBar(preview, identifier: "import-write") }
     }
 

@@ -1,7 +1,7 @@
 #if os(iOS)
 import UIKit
 
-// What 记一笔 chooses with, in UIKit: the 从 → 到 well, the split, and the
+// What 记一笔 and the import's 逐笔确认 choose with, in UIKit: the 从 → 到 well, the split, and the
 // grids of categories and accounts under them.
 
 /// The lifted half of a well.
@@ -46,10 +46,18 @@ private extension UILabel {
 
 // MARK: - From and to
 
-/// `LedgerFlowWell`: where the money leaves and where it goes.
+/// Where the money leaves and where it goes. The raised half is the one the
+/// choices below set.
 struct LedgerUIFlowWell: LedgerUIFormContent {
-    var from: LedgerFlowWell.Side
-    var to: LedgerFlowWell.Side
+    struct Side: Equatable {
+        /// The account or category; nil while it is still to be chosen.
+        var name: String?
+        var caption: String?
+        var selected: Bool
+    }
+
+    var from: Side
+    var to: Side
     var identifier = "manual-entry"
     /// True for a transfer, whose two accounts can change places.
     var swaps: Bool
@@ -130,7 +138,7 @@ struct LedgerUIFlowWell: LedgerUIFormContent {
 
         required init?(coder: NSCoder) { nil }
 
-        func fill(_ side: LedgerFlowWell.Side, title text: String, id: String) {
+        func fill(_ side: Side, title text: String, id: String) {
             let missing = String(localized: "请选择")
             LedgerUI.set(title, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
             LedgerUIEntryMotion.swap(name, to: side.name ?? missing, font: LedgerUI.font(LedgerType.body, .semibold),
@@ -146,7 +154,7 @@ struct LedgerUIFlowWell: LedgerUIFormContent {
 
 // MARK: - The grids
 
-/// `LedgerCategoryChoiceGrid`: round categories, five to a row.
+/// Round categories, five to a row.
 struct LedgerUIRoundChoices: LedgerUIFormContent {
     struct Choice: Equatable {
         var id: String
@@ -220,7 +228,7 @@ struct LedgerUIRoundChoices: LedgerUIFormContent {
     }
 }
 
-/// `LedgerAccountChoiceGrid`: accounts with their balances, two to a row.
+/// Accounts with their balances, two to a row.
 struct LedgerUIAccountChoices: LedgerUIFormContent {
     struct Choice: Equatable {
         var id: String
@@ -259,15 +267,15 @@ struct LedgerUIAccountChoices: LedgerUIFormContent {
 
     private final class AccountView: LedgerUIEntryControl {
         private let image = UIImageView()
-        private let title = UILabel()
-        private let caption = UILabel()
+        private let title = LedgerUIFitLabel(least: 0.8)
+        private let caption = LedgerUIFitLabel(least: 0.8)
 
         init() {
             super.init(shrinks: true)
             layer.cornerRadius = LedgerRound.inset
             layer.cornerCurve = .continuous
             image.contentMode = .center
-            for label in [title, caption] { label.fitOneLine() }
+            for label in [title, caption] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
             let row = LedgerUI.stack([image, LedgerUI.stack([title, caption], spacing: 2)], axis: .horizontal, spacing: 10, alignment: .center)
             hold(row, NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 24), centered: true)
             NSLayoutConstraint.activate([
@@ -283,9 +291,9 @@ struct LedgerUIAccountChoices: LedgerUIFormContent {
             backgroundColor = .ledgerThemed(choice.selected ? .mark : .sunken)
             image.image = LedgerAgentRowType.symbol(choice.symbol, size: 16)
             image.tintColor = color
-            LedgerUI.set(title, choice.title, font: LedgerUI.font(LedgerType.body, .medium), color: color)
+            title.show(choice.title, font: LedgerUI.font(LedgerType.body, .medium), color: color)
             caption.isHidden = choice.caption == nil
-            LedgerUI.set(caption, choice.caption ?? "", font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits,
+            caption.show(choice.caption ?? "", font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits,
                          color: choice.selected ? color.withAlphaComponent(0.75) : .ledgerThemed(.meta))
             accessibilityIdentifier = choice.id
             accessibilityLabel = LedgerUI.spoken([choice.title, choice.caption ?? ""])

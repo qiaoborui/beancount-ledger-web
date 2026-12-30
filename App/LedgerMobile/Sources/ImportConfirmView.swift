@@ -5,6 +5,8 @@ import SwiftUI
 /// or which account it came from.
 struct ImportConfirmView: View {
     @EnvironmentObject private var session: LedgerSession
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let entry: LedgerImportEntry
     let queue: ImportConfirmQueue
@@ -53,82 +55,65 @@ struct ImportConfirmView: View {
     private var accounts: [LedgerAccount] { session.ledger?.accounts ?? [] }
     private var asksForFunding: Bool { ImportReviewQueue.isMissingAccount(entry.fundingAccount) }
 
+    private static let style: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.page
+        style.top = 0
+        style.foot = LedgerSpace.card
+        return style
+    }()
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                progress
-                head
-                LedgerEntryKindBar(selection: draft.kind, label: String(localized: "交易类型"),
-                                   identifier: "import-confirm-kind", onSelect: { select($0) })
-                    .padding(.bottom, LedgerSpace.medium)
-                LedgerFlowWell(from: flowSide(.from), to: flowSide(.to), identifier: "import-confirm",
-                               onSelectFrom: { side = .from }, onSelectTo: { side = .to },
-                               swaps: draft.kind == .transfer && draft.missingSide == nil, onSwap: { swap() })
-                choices
-                if asksForFunding, sharedCount > 0 { shareToggle }
-                if onLeave != nil, session.agentIsTab {
-                    LedgerAskPilotRow(title: String(localized: "问 Pilot 这笔账单")) { asksPilot = true }
-                        .padding(.horizontal, LedgerSpace.page)
-                        .padding(.top, LedgerSpace.section)
-                }
-            }
-            .padding(.bottom, LedgerSpace.card)
-            .ledgerAdaptivePageWidth()
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .accessibilityIdentifier("import-confirm")
-        .safeAreaInset(edge: .bottom, spacing: 0) { actions }
+        LedgerUIFormPage(style: Self.style, identifier: "import-confirm", sections: [LedgerUIFormSection(id: "entry", items: items)])
+            .padding(.horizontal, horizontalSizeClass == .regular ? LedgerLayout.regularPagePadding : 0)
+            .background(BalancedPalette.page)
+            .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         .sheet(isPresented: $pickerPresented) { accountPicker }
         .ledgerAskPilot(isPresented: $asksPilot, about: .importEntry(entry), onLeave: { onLeave?() })
     }
 
-    // MARK: Head
-
-    private var progress: some View {
-        GeometryReader { proxy in
-            Capsule().fill(BalancedPalette.well)
-                .overlay(alignment: .leading) {
-                    Capsule().fill(BalancedPalette.ink)
-                        .frame(width: proxy.size.width * CGFloat(queue.index + 1) / CGFloat(queue.ids.count))
-                }
+    private var items: [LedgerUIFormItem] {
+        var items: [LedgerUIFormItem] = [
+            .content(id: "head", head),
+            .content(id: "kind", LedgerUIEntryKinds(kind: draft.kind, label: String(localized: "交易类型"), identifier: "import-confirm-kind",
+                                                    foot: LedgerSpace.medium, select: LedgerUIFormAction { select($0) })),
+            .content(id: "well", LedgerUIFlowWell(
+                from: flowSide(.from), to: flowSide(.to), identifier: "import-confirm",
+                swaps: draft.kind == .transfer && draft.missingSide == nil,
+                choose: LedgerUIFormAction { goes in
+                    LedgerFeedback.selection()
+                    side = goes ? .to : .from
+                },
+                swap: LedgerUIFormAction { swap() })),
+            choices,
+        ]
+        if asksForFunding, sharedCount > 0 {
+            items.append(.content(id: "share", LedgerUIImportSwitch(
+                id: "import-confirm-share", title: String(localized: "另外 \(sharedCount) 笔同样付款的也用这个账户"), on: sharesAccount,
+                insets: NSDirectionalEdgeInsets(top: LedgerSpace.page, leading: LedgerSpace.page, bottom: 0, trailing: LedgerSpace.page),
+                set: LedgerUIFormAction { sharesAccount = $0 })))
         }
-        .frame(height: 4)
-        .padding(.horizontal, LedgerSpace.page)
-        .padding(.top, LedgerSpace.small)
-        .accessibilityHidden(true)
+        if onLeave != nil, session.agentIsTab {
+            let row = LedgerUICardEntry(id: "ask-pilot", symbol: "sparkles", title: String(localized: "问 Pilot 这笔账单"), chevron: true,
+                                        tap: LedgerUIFormAction {
+                                            LedgerFeedback.light()
+                                            asksPilot = true
+                                        })
+            items.append(.content(id: "pilot", LedgerUICardRows(
+                items: [.entry(row)],
+                insets: NSDirectionalEdgeInsets(top: LedgerSpace.section, leading: LedgerSpace.page, bottom: 0, trailing: LedgerSpace.page),
+                large: dynamicTypeSize.isAccessibilitySize)))
+        }
+        return items
     }
 
+    // MARK: Head
+
     /// Who, how much and when. A tap opens the entry's other fields.
-    private var head: some View {
-        Button(action: onEdit) {
-            VStack(spacing: LedgerSpace.tight) {
-                Text(entry.payee.isEmpty ? String(localized: "未命名交易") : entry.payee)
-                    .balancedFont(size: LedgerType.title, weight: .semibold, relativeTo: .title2)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                Text(amountText)
-                    .balancedFont(size: LedgerType.hero, weight: .medium, relativeTo: .largeTitle)
-                    .monospacedDigit()
-                    .foregroundStyle(draft.kind == .income && draft.moneyIn ? BalancedPalette.income : BalancedPalette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                HStack(spacing: 5) {
-                    Text(detail).lineLimit(2).multilineTextAlignment(.center)
-                    Image(systemName: "pencil").accessibilityHidden(true)
-                }
-                .balancedFont(size: LedgerType.note)
-                .foregroundStyle(BalancedPalette.meta)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.vertical, LedgerSpace.section)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("编辑日期、标题和标签")
-        .accessibilityIdentifier("import-confirm-edit")
+    private var head: LedgerUIImportEntryHead {
+        LedgerUIImportEntryHead(
+            progress: Double(queue.index + 1) / Double(max(1, queue.ids.count)),
+            payee: entry.payee.isEmpty ? String(localized: "未命名交易") : entry.payee, amount: amountText,
+            income: draft.kind == .income && draft.moneyIn, detail: detail, tap: LedgerUIFormAction { onEdit() })
     }
 
     private var amountText: String {
@@ -148,7 +133,7 @@ struct ImportConfirmView: View {
 
     // MARK: From and to
 
-    private func flowSide(_ value: ImportConfirmDraft.Side) -> LedgerFlowWell.Side {
+    private func flowSide(_ value: ImportConfirmDraft.Side) -> LedgerUIFlowWell.Side {
         let account = draft.account(value)
         return .init(name: account.isEmpty ? nil : name(account), caption: caption(value), selected: side == value)
     }
@@ -172,60 +157,58 @@ struct ImportConfirmView: View {
 
     private func select(_ kind: ManualEntryKind) {
         LedgerFeedback.selection()
-        withLedgerAnimation(LedgerMotion.toggle) {
-            draft.select(kind)
-            side = draft.missingSide ?? draft.fundingSide.other
-        }
+        draft.select(kind)
+        side = draft.missingSide ?? draft.fundingSide.other
     }
 
     private func swap() {
         LedgerFeedback.selection()
-        withLedgerAnimation(LedgerMotion.toggle) { draft.swap() }
+        draft.swap()
     }
 
     /// Sets the raised side and moves on to the other one while it is empty.
     private func pick(_ account: String) {
-        withLedgerAnimation(LedgerMotion.toggle) {
-            draft.pick(account, side)
-            if let missing = draft.missingSide { side = missing }
-        }
+        draft.pick(account, side)
+        if let missing = draft.missingSide { side = missing }
     }
 
     // MARK: Choices
 
-    @ViewBuilder
-    private var choices: some View {
+    private var choices: LedgerUIFormItem {
         let selected = draft.account(side)
         if let kind = draft.categories(side) {
-            LedgerCategoryChoiceGrid {
-                ForEach(shown(categories(kind), selected: selected, limit: 9), id: \.account) { account in
-                    LedgerCategoryChoice(title: account.displayLabel, symbol: LedgerCategoryList.icon(for: account, kind: kind),
-                                         selected: account.account == selected) { pick(account.account) }
-                        .accessibilityIdentifier("import-confirm-category-\(account.account)")
-                }
-                LedgerCategoryChoice(title: String(localized: "全部"), symbol: "ellipsis", selected: false) { pickerPresented = true }
-                    .accessibilityLabel("全部分类")
-                    .accessibilityIdentifier("import-confirm-all-categories")
+            let mark = "import-confirm-category-"
+            let rounds = shown(categories(kind), selected: selected, limit: 9).map { account in
+                LedgerUIRoundChoices.Choice(id: mark + account.account, title: account.displayLabel,
+                                            symbol: LedgerCategoryList.icon(for: account, kind: kind), selected: account.account == selected)
             }
-        } else {
-            let offersNew = suggestion != nil && side == draft.fundingSide
-            LedgerAccountChoiceGrid {
-                if offersNew, let suggestion {
-                    LedgerAccountChoiceTile(title: suggestion.alias, caption: String(localized: "写入时新建"), symbol: "plus",
-                                            selected: suggestion.account == selected) { pick(suggestion.account) }
-                        .accessibilityIdentifier("import-confirm-new-account")
-                }
-                ForEach(shown(moneyAccounts, selected: selected, limit: offersNew ? 4 : 5), id: \.account) { account in
-                    LedgerAccountChoiceTile(title: account.displayLabel, caption: balanceText(account.account),
-                                            symbol: ManualEntryView.symbol(account.account),
-                                            selected: account.account == selected) { pick(account.account) }
-                        .accessibilityIdentifier("import-confirm-account-\(account.account)")
-                }
-                LedgerAccountChoiceTile(title: String(localized: "全部账户"), caption: String(localized: "\(moneyAccounts.count) 个"),
-                                        symbol: "ellipsis", selected: false) { pickerPresented = true }
-                    .accessibilityIdentifier("import-confirm-all-accounts")
-            }
+            let all = LedgerUIRoundChoices.Choice(id: "import-confirm-all-categories", title: String(localized: "全部"), symbol: "ellipsis",
+                                                  spoken: String(localized: "全部分类"))
+            return .content(id: "categories", LedgerUIRoundChoices(choices: rounds + [all], pick: LedgerUIFormAction { id in
+                if id.hasPrefix(mark) { pick(String(id.dropFirst(mark.count))) } else { pickerPresented = true }
+            }))
         }
+        let mark = "import-confirm-account-"
+        var tiles: [LedgerUIAccountChoices.Choice] = []
+        if let suggestion, side == draft.fundingSide {
+            tiles.append(.init(id: "import-confirm-new-account", title: suggestion.alias, caption: String(localized: "写入时新建"),
+                               symbol: "plus", selected: suggestion.account == selected))
+        }
+        tiles += shown(moneyAccounts, selected: selected, limit: tiles.isEmpty ? 5 : 4).map { account in
+            LedgerUIAccountChoices.Choice(id: mark + account.account, title: account.displayLabel, caption: balanceText(account.account),
+                                          symbol: ManualEntryView.symbol(account.account), selected: account.account == selected)
+        }
+        tiles.append(.init(id: "import-confirm-all-accounts", title: String(localized: "全部账户"),
+                           caption: String(localized: "\(moneyAccounts.count) 个"), symbol: "ellipsis"))
+        return .content(id: "accounts", LedgerUIAccountChoices(choices: tiles, pick: LedgerUIFormAction { id in
+            if id.hasPrefix(mark) {
+                pick(String(id.dropFirst(mark.count)))
+            } else if id == "import-confirm-new-account", let suggestion {
+                pick(suggestion.account)
+            } else {
+                pickerPresented = true
+            }
+        }))
     }
 
     private var moneyAccounts: [LedgerAccount] { accounts.filter { $0.active && ManualEntryView.holdsMoney($0) } }
@@ -247,15 +230,6 @@ struct ImportConfirmView: View {
         let amount = MoneyText.format(minorUnits: abs(row.amount), currency: entry.currency)
         if account.hasPrefix("Liabilities:"), row.amount < 0 { return String(localized: "欠 \(amount)") }
         return (row.amount < 0 ? "−" : "") + amount
-    }
-
-    private var shareToggle: some View {
-        Toggle("另外 \(sharedCount) 笔同样付款的也用这个账户", isOn: $sharesAccount)
-            .balancedFont(size: LedgerType.body)
-            .toggleStyle(BalancedToggleStyle())
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.top, LedgerSpace.page)
-            .accessibilityIdentifier("import-confirm-share")
     }
 
     private var accountPicker: some View {
