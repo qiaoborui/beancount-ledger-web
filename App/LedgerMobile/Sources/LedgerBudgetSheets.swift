@@ -33,7 +33,7 @@ struct LedgerBudgetAdjustView: View {
 
     var body: some View {
         NavigationStack {
-            LedgerUICardFormPage(margin: LedgerSpace.page, top: LedgerSpace.small, bottom: LedgerSpace.small, parts: parts, dock: LedgerUICardDock(
+            LedgerUICardFormPage(margin: LedgerSpace.page, top: LedgerSpace.small, bottom: 2 * LedgerSpace.small, parts: parts, dock: LedgerUICardDock(
                 id: "budget-adjust-save", title: String(localized: "保存"), enabled: canSave || busy, busy: busy, rides: true,
                 tap: LedgerUIFormAction { Task { await save() } }))
             .ledgerToast($errorMessage)
@@ -136,7 +136,7 @@ struct LedgerBudgetTidyView: View {
     var body: some View {
         let total = request.report.budgets.count, after = LedgerBudgetTidyRequest.count(total, merging: chosen)
         NavigationStack {
-            LedgerUICardFormPage(margin: LedgerSpace.page, bottom: LedgerSpace.section, parts: parts(total, after))
+            LedgerUICardFormPage(margin: LedgerSpace.page, bottom: LedgerSpace.section + LedgerSpace.small, parts: parts(total, after))
             .ledgerToast($errorMessage)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 LedgerUIFormContentHost(content: LedgerUIBudgetTidyFoot(

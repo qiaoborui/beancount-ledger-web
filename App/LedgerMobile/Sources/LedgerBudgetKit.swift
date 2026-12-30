@@ -89,6 +89,8 @@ struct LedgerUIBudgetLead: LedgerUIFormContent {
         private let used = UILabel()
         private let total = UILabel()
         private let bar = LedgerUIBudgetBar(height: 6)
+        private lazy var whenMost = when.widthAnchor.constraint(lessThanOrEqualToConstant: 0)
+        private lazy var noteMost = note.widthAnchor.constraint(lessThanOrEqualToConstant: 0)
 
         override func build() {
             let card = LedgerAgentCardSurface()
@@ -98,8 +100,7 @@ struct LedgerUIBudgetLead: LedgerUIFormContent {
             symbol.contentMode = .center
             symbol.tintColor = .ledgerThemed(.ink)
             symbol.widthAnchor.constraint(equalToConstant: 24).isActive = true
-            figure.adjustsFontSizeToFitWidth = true
-            figure.minimumScaleFactor = 0.5
+            for label in [when, note] { label.textAlignment = .right }
             for label in [title, figure] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
             word.setContentCompressionResistancePriority(.required, for: .horizontal)
             let head = LedgerUI.stack([symbol, title, Self.space(), when], axis: .horizontal, spacing: LedgerSpace.small, alignment: .center)
@@ -113,8 +114,29 @@ struct LedgerUIBudgetLead: LedgerUIFormContent {
                 column.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -LedgerSpace.card),
                 column.topAnchor.constraint(equalTo: card.topAnchor, constant: LedgerSpace.card),
                 column.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -LedgerSpace.card),
+                whenMost, noteMost,
             ])
             pin(press, .zero)
+        }
+
+        /// What stands at the end of a line leaves the words before it half of
+        /// the line, or what they need.
+        override func layoutSubviews() {
+            let wide = bounds.width - 2 * LedgerSpace.card
+            // Two points more than measured, or the last letter is cut.
+            func most(beside needs: CGFloat, of room: CGFloat) -> CGFloat { max(room / 2, room - ceil(needs) - 2) }
+            let head = most(beside: title.intrinsicContentSize.width, of: max(0, wide - 24 - 4 * LedgerSpace.small))
+            let room = max(0, wide - ceil(word.intrinsicContentSize.width) - 18 - LedgerSpace.small)
+            let whole = LedgerUI.font(LedgerType.hero, .medium).ledgerMonospacedDigits
+            let needs = (content.figure as NSString).size(withAttributes: [.font: whole]).width
+            let amount = most(beside: needs, of: room)
+            // By hand: a label that shrinks itself stands off its baseline.
+            let given = note.isHidden ? room + LedgerSpace.small : most(beside: note.intrinsicContentSize.width, of: room)
+            let scale = needs > 0 ? min(1, max(0.5, given / (ceil(needs) + 2))) : 1
+            if bounds.width > 0, abs(figure.font.pointSize - whole.pointSize * scale) > 0.1 { figure.font = whole.withSize(whole.pointSize * scale) }
+            if whenMost.constant != head { whenMost.constant = head }
+            if noteMost.constant != amount { noteMost.constant = amount }
+            super.layoutSubviews()
         }
 
         private static func space() -> UIView {

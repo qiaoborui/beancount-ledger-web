@@ -495,12 +495,32 @@ struct LedgerUIEventHeading: LedgerUIFormContent, LedgerUIInsetContent {
             set { super.automationElements = newValue }
         }
 
+        override func supports(_ configuration: any UIContentConfiguration) -> Bool {
+            super.supports(configuration) && ((configuration as? LedgerUIEventHeading)?.trailing == nil) == (content.trailing == nil)
+        }
+
         override func build() {
             title.numberOfLines = 0
-            trailing.numberOfLines = 0
-            pin(LedgerUI.stack([title, LedgerUI.spacer(), trailing], axis: .horizontal, spacing: LedgerSpace.small / 2, alignment: .firstBaseline), content.insets)
+            // The title wraps before what stands beside it does.
+            trailing.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+            trailing.numberOfLines = 1
+            // Beside the title, even hidden, it would push the title down.
+            if content.trailing == nil {
+                pin(title, content.insets)
+            } else {
+                pin(LedgerUI.stack([title, LedgerUI.spacer(), trailing], axis: .horizontal, spacing: LedgerSpace.small / 2, alignment: .firstBaseline), content.insets)
+            }
             isAccessibilityElement = true
             accessibilityTraits = .header
+        }
+
+        /// Two labels that may wrap would each get half of the line, whatever
+        /// they need, so the second does only where it is most of it.
+        override func layoutSubviews() {
+            let needs = trailing.attributedText?.size().width ?? 0
+            let lines = needs > 0.7 * (bounds.width - content.insets.leading - content.insets.trailing) ? 0 : 1
+            if bounds.width > 0, trailing.numberOfLines != lines { trailing.numberOfLines = lines }
+            super.layoutSubviews()
         }
 
         override func fill() {
