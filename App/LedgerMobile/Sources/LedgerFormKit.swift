@@ -112,6 +112,8 @@ struct LedgerUIFormSection: Equatable {
     var footed = false
     /// Where the hairlines between its rows start, where that is not the rows' edge.
     var rule: CGFloat?
+    /// Where they end, where that is not the rows' edge.
+    var ruleEnd: CGFloat?
     /// The same of the hairline under its last row.
     var closing: CGFloat?
     /// The footnote's colour and font, where they are not the page's.
@@ -242,6 +244,11 @@ final class LedgerUIFormController: LedgerUIPlainListController {
     private var items: [Item: LedgerUIFormItem] = [:]
     private var typeSize: DynamicTypeSize?
     private var listHeight: CGFloat = 0
+    /// What the keyboard takes of a list that runs on behind it, above what
+    /// the page keeps clear at its foot.
+    private var keyboard: CGFloat = 0
+
+    override var runsOn: Bool { style.typed }
     private var place: LedgerUIFormPlace?
     private var placed = false
     private var source: UICollectionViewDiffableDataSource<String, Item>!
@@ -277,7 +284,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                     separator.topSeparatorVisibility = caps ? .visible : .hidden
                     // A fold's own line starts at its title.
                     if let rule = Self.folds(items[item]) == nil ? sections[index.section].rule : nil {
-                        let insets = NSDirectionalEdgeInsets(top: 0, leading: rule, bottom: 0, trailing: style.side)
+                        let insets = NSDirectionalEdgeInsets(top: 0, leading: rule, bottom: 0, trailing: sections[index.section].ruleEnd ?? style.side)
                         separator.topSeparatorInsets = insets
                         separator.bottomSeparatorInsets = insets
                     }
@@ -516,15 +523,29 @@ final class LedgerUIFormController: LedgerUIPlainListController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         reach()
+        if runsOn {
+            let taken = max(0, view.bounds.maxY - view.keyboardLayoutGuide.layoutFrame.minY - view.safeAreaInsets.bottom)
+            if abs(taken - keyboard) > 0.5 {
+                collection.contentInset.bottom += taken - keyboard
+                collection.verticalScrollIndicatorInsets.bottom += taken - keyboard
+                keyboard = taken
+            }
+        }
         // The keyboard came up: the field being written in stays in sight.
-        let height = collection.bounds.height
+        let height = collection.bounds.height - (runsOn ? collection.adjustedContentInset.bottom : 0)
         defer { listHeight = height }
-        guard height < listHeight, let field = collection.visibleCells.lazy.compactMap({
-            (($0 as? UICollectionViewListCell)?.contentView as? any LedgerUIFormWriting)?.writing
-        }).first else { return }
+        guard height < listHeight, let row = collection.visibleCells.lazy.compactMap({
+            ($0 as? UICollectionViewListCell)?.contentView as? any LedgerUIFormWriting
+        }).first(where: { $0.writing != nil }) else { return }
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            collection.scrollRectToVisible(field.convert(field.bounds, to: collection).insetBy(dx: 0, dy: -4), animated: true)
+            guard let self, let field = row.writing else { return }
+            let place = field.convert(row.caret ?? field.bounds, to: collection).insetBy(dx: 0, dy: -4)
+            guard runsOn else { return collection.scrollRectToVisible(place, animated: true) }
+            // In place at once, and drawn on its way: a tap that follows meets
+            // the field, not the bar that a list still moving has under it.
+            UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.collection.scrollRectToVisible(place, animated: false)
+            }
         }
     }
 
@@ -602,6 +623,8 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
     private var choice = CGSize.zero
     private var choiceSize: (width: NSLayoutConstraint, height: NSLayoutConstraint)?
     private var grounded = true
+    /// Its value can go under its name.
+    private var stacks = false
     /// What a row that is on no card lies on.
     var plain = UIColor.ledgerThemed(.page)
     private var line: UIStackView!
@@ -688,7 +711,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         if case .systemToggle = row.end { tailHead.constant = 0 } else { tailHead.constant = style.pad }
         for constraint in sides { constraint.constant = row.side ?? style.side }
         // The system's arrow keeps some of its own.
-        if row.end == .disclosure { sides[1].constant -= 6 }
+        if row.end == .disclosure { sides[1].constant -= style.typed ? 8 : 6 }
         grounded = style.cards
         accessories = row.end == .disclosure ? [.disclosureIndicator(options: .init(tintColor: row.enabled ? .tertiaryLabel : Self.faint))] : []
         icon.isHidden = row.icon == nil
@@ -719,6 +742,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
                      color: typed ? .secondaryLabel : .ledgerThemed(.meta))
         // Its text came with an alignment of its own.
         value.textAlignment = .right
+        stacks = style.typed
 
         chevron.isHidden = row.end != .chevron
         updown.isHidden = true
@@ -822,6 +846,12 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             choiceSize?.width.constant = choice.width + insets.leading
             choiceSize?.height.constant = choice.height + insets.top + insets.bottom
             line.setCustomSpacing(folded ? 10 / 3 : 8, after: words)
+        } else if stacks {
+            // In large text a value goes under its name.
+            let day = if case .day = tailKind { true } else { false }
+            folded = traitCollection.preferredContentSizeCategory.isAccessibilityCategory && (day || !value.isHidden)
+            line.setCustomSpacing(folded ? (day ? 2 : 5) : day ? 8 : 32, after: words)
+            value.textAlignment = folded ? .natural : .right
         }
         let axis: NSLayoutConstraint.Axis = folded ? .vertical : .horizontal
         guard line.axis != axis else { return }
@@ -1096,8 +1126,9 @@ private final class LedgerUIFormCaption: UICollectionViewListCell {
         pad.constant = header ? style.headerPad : style.footerPad
         rule.isHidden = !ruled
         if style.native || style.typed {
-            LedgerUI.set(label, text, font: .preferredFont(forTextStyle: font ?? (header ? .headline : .footnote)),
-                         color: token.map { UIColor.ledgerThemed($0) } ?? .secondaryLabel)
+            // A plain list sets both in the body font, and a footnote like its rows.
+            LedgerUI.set(label, text, font: .preferredFont(forTextStyle: font ?? (style.typed ? .body : header ? .headline : .footnote)),
+                         color: token.map { UIColor.ledgerThemed($0) } ?? (style.typed && !header ? .label : .secondaryLabel))
         } else {
             LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         }
