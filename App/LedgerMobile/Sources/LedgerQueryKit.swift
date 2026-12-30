@@ -440,7 +440,7 @@ struct LedgerUIQueryResult: LedgerUIFormContent {
 /// Columns that scroll sideways under their names. Only the rows in sight have
 /// views, which move to others as the page scrolls.
 @MainActor
-private final class QueryTable: UIView, UIEditMenuInteractionDelegate {
+private final class QueryTable: UIView, @preconcurrency UIEditMenuInteractionDelegate {
     private static let head: CGFloat = 36, row: CGFloat = 42
     private let result: BQLResult
     private let visible: Bool
