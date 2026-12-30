@@ -124,7 +124,6 @@ private struct LedgerTimeRangeSheet: View {
     /// Custom mode: the start a first tap picked, waiting for the end.
     @State private var pendingStart: Date?
     @State private var years: [Int: LedgerYearExpense] = [:]
-    @State private var scrolledToDraft = false
 
     private var calendar: Calendar { LedgerDateRange.calendar }
     private var now: Date { session.now }
@@ -150,93 +149,77 @@ private struct LedgerTimeRangeSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                hero
-                modeBar
-                if mode == .custom { customHeader }
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        switch mode {
-                        case .month: monthPanel
-                        case .quarter: quarterPanel
-                        case .year: yearPanel
-                        case .custom: customPanel
+            LedgerUIRangePage(range: range, act: act)
+                .tint(BalancedPalette.fill)
+                .navigationTitle("时间范围")
+                .terminalNativeChrome()
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { session.dismissRangePicker() }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("回到本月") {
+                            LedgerFeedback.selection()
+                            pendingStart = nil
+                            browsingYear = nil
+                            session.selectDraftPreset(.month)
                         }
+                        .foregroundStyle(BalancedPalette.secondary)
+                        .accessibilityIdentifier("time-range-reset")
                     }
-                    .scrollIndicators(.hidden)
-                    .onAppear { scrollToDraftMonth(proxy) }
-                    .onChange(of: mode) { _, _ in scrolledToDraft = false; scrollToDraftMonth(proxy) }
                 }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) { dock }
-            .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
-            .navigationTitle("时间范围")
-            .terminalNativeChrome()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { session.dismissRangePicker() }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("回到本月") {
-                        LedgerFeedback.selection()
-                        pendingStart = nil
-                        browsingYear = nil
-                        session.selectDraftPreset(.month)
-                    }
-                    .foregroundStyle(BalancedPalette.secondary)
-                    .accessibilityIdentifier("time-range-reset")
-                }
-            }
         }
         .tint(BalancedPalette.fill)
         .task(id: wantedYears) { await loadYears(wantedYears) }
     }
 
-    // MARK: - Hero
+    // MARK: - What the page shows
 
-    private var hero: some View {
-        HStack(spacing: 4) {
-            stepButton(delta: -1, systemImage: "chevron.left", label: String(localized: "上一周期"))
-            VStack(spacing: 3) {
-                Text(heroTitle)
-                    .balancedFont(size: LedgerType.title, weight: .semibold, relativeTo: .title)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .accessibilityIdentifier("time-range-title")
-                Text(heroMeta)
-                    .balancedFont(size: LedgerType.note, relativeTo: .caption)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            stepButton(delta: 1, systemImage: "chevron.right", label: String(localized: "下一周期"))
-        }
-        .padding(.horizontal, 8)
-        .padding(.top, 6)
-        .padding(.bottom, 14)
+    private var range: LedgerUIRange {
+        let custom = mode == .custom
+        return LedgerUIRange(
+            title: heroTitle, meta: heroMeta, steps: pendingStart == nil,
+            modes: LedgerRangeMode.allCases.map { .init(id: $0.rawValue, title: $0.title) }, mode: LedgerRangeMode.allCases.firstIndex(of: mode) ?? 0,
+            choices: choices, note: custom ? String(localized: "草稿，按下前页面不变") : nil, count: custom ? String(localized: "\(dayCount) 天") : nil,
+            apply: String(localized: "查看 \(applyTitle)"))
     }
 
-    private func stepButton(delta: Int, systemImage: String, label: String) -> some View {
-        Button {
+    private var choices: LedgerUIRange.Choices {
+        switch mode {
+        case .month: .months(yearStrip, months, sum: years[year].map { String(localized: "全年 \(figure($0.total))") },
+                             note: String(localized: "格内为当月支出 · \(currency)"))
+        case .quarter: .periods(yearStrip, quarters)
+        case .year: .periods(nil, yearRows)
+        case .custom: .days(days)
+        }
+    }
+
+    private func act(_ action: LedgerUIRange.Action) {
+        switch action {
+        case let .step(by):
             LedgerFeedback.light()
             browsingYear = nil
-            session.moveDraftRange(by: delta)
-        } label: {
-            Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            session.moveDraftRange(by: by)
+        case let .mode(index): select(LedgerRangeMode.allCases[index])
+        case let .year(year):
+            LedgerFeedback.selection()
+            browsingYear = year
+        case let .month(month):
+            LedgerFeedback.selection()
+            session.setDraftRange(.month(year: year, month: month))
+        case let .period(index):
+            LedgerFeedback.selection()
+            session.setDraftRange(mode == .quarter ? .quarter(year: year, quarter: index + 1) : .year(year: ledgerYears[index]))
+        case let .shortcut(index):
+            LedgerFeedback.selection()
+            pendingStart = nil
+            session.setDraftRange(LedgerRangeShortcut.allCases[index].range(now: now))
+        case let .day(date): pick(date)
+        case .apply:
+            LedgerFeedback.selection()
+            Task { await session.applyDraftRange() }
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(pendingStart == nil ? BalancedPalette.ink : BalancedPalette.ruleStrong)
-        .disabled(pendingStart != nil)
-        .accessibilityLabel(label)
     }
 
     private var heroTitle: String {
@@ -262,30 +245,7 @@ private struct LedgerTimeRangeSheet: View {
         return "\(start) → \(end)"
     }
 
-    // MARK: - Mode bar
-
-    private var modeBar: some View {
-        HStack(spacing: 0) {
-            ForEach(LedgerRangeMode.allCases) { item in
-                let selected = item == mode
-                Button { select(item) } label: {
-                    Text(item.title)
-                        .balancedFont(size: LedgerType.body, weight: selected ? .medium : .regular)
-                        .foregroundStyle(selected ? BalancedPalette.ink : BalancedPalette.meta)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                        .overlay(alignment: .bottom) {
-                            Rectangle().fill(selected ? BalancedPalette.ink : .clear).frame(height: 2)
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("time-range-mode-\(item.rawValue)")
-            }
-        }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .padding(.horizontal, 20)
-    }
+    // MARK: - Modes
 
     /// A mode keeps the period the draft is in: 8月 → 季 is Q3 of the same year.
     private func select(_ item: LedgerRangeMode) {
@@ -305,129 +265,22 @@ private struct LedgerTimeRangeSheet: View {
         }
     }
 
-    // MARK: - Year strip
-
-    private var yearStrip: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                HStack(spacing: 4) {
-                    ForEach(ledgerYears.reversed(), id: \.self) { item in
-                        let selected = item == year
-                        Button {
-                            LedgerFeedback.selection()
-                            browsingYear = item
-                        } label: {
-                            HStack(spacing: 5) {
-                                Text(verbatim: String(item))
-                                if item == currentYear {
-                                    Circle().frame(width: 4, height: 4).opacity(0.7)
-                                }
-                            }
-                            .balancedFont(size: LedgerType.body, weight: selected ? .medium : .regular)
-                            .monospacedDigit()
-                            .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.meta)
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: 32)
-                            .background(selected ? BalancedPalette.mark : .clear, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .id(item)
-                        .accessibilityLabel(Text(verbatim: String(localized: "\(item, format: .number.grouping(.never))年")))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .accessibilityIdentifier("time-range-year-\(item)")
-                    }
-                }
-                .padding(.horizontal, 20)
-            }
-            .scrollIndicators(.hidden)
-            .onAppear { proxy.scrollTo(year, anchor: .trailing) }
-        }
-        .padding(.top, 8)
-    }
+    private var yearStrip: LedgerUIRange.Years { .init(all: ledgerYears.reversed(), chosen: year, current: currentYear) }
 
     // MARK: - Month
 
-    private var monthPanel: some View {
-        VStack(spacing: 0) {
-            yearStrip
-            let stats = years[year]
-            let peak = max(1, stats?.months.max() ?? 1)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                ForEach(1...12, id: \.self) { month in
-                    monthCell(month, stats: stats, peak: peak)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 10)
-            if let stats {
-                HStack {
-                    Text("格内为当月支出 · \(currency)")
-                    Spacer()
-                    Text("全年 \(figure(stats.total))").monospacedDigit()
-                }
-                .balancedFont(size: LedgerType.note, relativeTo: .caption)
-                .foregroundStyle(BalancedPalette.meta)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-            }
+    private var months: [LedgerUIRange.Month] {
+        let stats = years[year]
+        let peak = max(1, stats?.months.max() ?? 1)
+        return (1...12).map { month in
+            let future = year > currentYear || (year == currentYear && month > currentMonth)
+            let amount = future ? nil : stats?.months[month - 1]
+            return .init(
+                title: LedgerDateLabel.month(number: month), spoken: monthAccessibilityLabel(month, amount: amount),
+                amount: amount.map { figure($0, compact: true) }, ratio: Double(amount ?? 0) / Double(peak),
+                chosen: draft.preset == .month && draftYear == year && calendar.component(.month, from: draft.startDate) == month,
+                future: future, current: year == currentYear && month == currentMonth)
         }
-    }
-
-    private func monthCell(_ month: Int, stats: LedgerYearExpense?, peak: Int) -> some View {
-        let selected = draft.preset == .month && draftYear == year && calendar.component(.month, from: draft.startDate) == month
-        let future = year > currentYear || (year == currentYear && month > currentMonth)
-        let isCurrent = year == currentYear && month == currentMonth
-        let amount = stats?.months[month - 1] ?? 0
-        let ink = selected ? BalancedPalette.onMark : BalancedPalette.ink
-        return Button {
-            LedgerFeedback.selection()
-            session.setDraftRange(.month(year: year, month: month))
-        } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(LedgerDateLabel.month(number: month))
-                        .balancedFont(size: LedgerType.body, weight: future ? .regular : .medium)
-                        .foregroundStyle(future ? BalancedPalette.meta : ink)
-                    Spacer(minLength: 0)
-                    if isCurrent {
-                        Text("本月").balancedFont(size: LedgerType.tiny, relativeTo: .caption2)
-                            .foregroundStyle(ink.opacity(0.7))
-                    }
-                }
-                Spacer(minLength: 4)
-                if !future, stats != nil {
-                    Text(figure(amount, compact: true))
-                        .balancedFont(size: LedgerType.note, relativeTo: .caption)
-                        .monospacedDigit()
-                        .foregroundStyle(selected ? BalancedPalette.onMark.opacity(0.7) : BalancedPalette.meta)
-                        .lineLimit(1)
-                    ratioBar(Double(amount) / Double(peak), selected: selected)
-                        .padding(.top, 5)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
-                    .fill(selected ? BalancedPalette.mark : future ? .clear : BalancedPalette.sunken)
-            }
-            .overlay {
-                if future {
-                    RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
-                        .strokeBorder(BalancedPalette.ruleStrong, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(future)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(monthAccessibilityLabel(month, amount: stats == nil || future ? nil : amount)))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("time-range-month-\(month)")
     }
 
     private func monthAccessibilityLabel(_ month: Int, amount: Int?) -> String {
@@ -436,241 +289,45 @@ private struct LedgerTimeRangeSheet: View {
         return String(localized: "\(name)，支出 \(MoneyText.format(minorUnits: amount, currency: currency))")
     }
 
-    private func ratioBar(_ ratio: Double, selected: Bool) -> some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(selected ? BalancedPalette.onMark.opacity(0.2) : BalancedPalette.rule)
-                Capsule().fill(selected ? BalancedPalette.onMark.opacity(0.85) : BalancedPalette.edge)
-                    .frame(width: proxy.size.width * min(1, max(0, ratio)))
-            }
-        }
-        .frame(height: 3)
-        .accessibilityHidden(true)
-    }
-
     // MARK: - Quarter and year rows
 
-    private var quarterPanel: some View {
-        VStack(spacing: 0) {
-            yearStrip
-            let stats = years[year]
-            let peak = max(1, (1...4).map { stats?.quarter($0) ?? 0 }.max() ?? 1)
-            VStack(spacing: 0) {
-                ForEach(1...4, id: \.self) { q in
-                    let range = LedgerDateRange.quarter(year: year, quarter: q)
-                    let selected = draft == range
-                    let future = range.startDate > now
-                    let running = !future && range.endDate >= calendar.startOfDay(for: now)
-                    let months = String(localized: "\((q - 1) * 3 + 1) 月 – \(q * 3) 月")
-                    periodRow(
-                        title: String(localized: "第 \(q) 季度"),
-                        badge: running ? String(localized: "进行中") : nil,
-                        subtitle: stats.map { String(localized: "\(months) · \($0.quarterCount(q)) 笔") } ?? months,
-                        amount: future ? nil : stats?.quarter(q),
-                        ratio: Double(stats?.quarter(q) ?? 0) / Double(peak),
-                        selected: selected,
-                        disabled: future,
-                        identifier: "time-range-quarter-\(q)"
-                    ) {
-                        session.setDraftRange(range)
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 6)
+    private var quarters: [LedgerUIRange.Period] {
+        let stats = years[year]
+        let peak = max(1, (1...4).map { stats?.quarter($0) ?? 0 }.max() ?? 1)
+        return (1...4).map { q in
+            let range = LedgerDateRange.quarter(year: year, quarter: q)
+            let future = range.startDate > now
+            let running = !future && range.endDate >= calendar.startOfDay(for: now)
+            let months = String(localized: "\((q - 1) * 3 + 1) 月 – \(q * 3) 月")
+            return .init(
+                id: "time-range-quarter-\(q)", title: String(localized: "第 \(q) 季度"), badge: running ? String(localized: "进行中") : nil,
+                note: stats.map { String(localized: "\(months) · \($0.quarterCount(q)) 笔") } ?? months,
+                amount: future ? nil : stats.map { figure($0.quarter(q), compact: true) },
+                ratio: Double(stats?.quarter(q) ?? 0) / Double(peak), chosen: draft == range, enabled: !future)
         }
     }
 
-    private var yearPanel: some View {
+    private var yearRows: [LedgerUIRange.Period] {
         let peak = max(1, ledgerYears.compactMap { years[$0]?.total }.max() ?? 1)
-        return VStack(spacing: 0) {
-            ForEach(ledgerYears, id: \.self) { item in
-                let stats = years[item]
-                let first = item == ledgerYears.last && item != currentYear
-                periodRow(
-                    title: String(localized: "\(item, format: .number.grouping(.never)) 年"),
-                    badge: item == currentYear ? String(localized: "至今") : first ? String(localized: "账本开始") : nil,
-                    subtitle: stats.map { String(localized: "\($0.count) 笔") },
-                    amount: stats?.total,
-                    ratio: Double(stats?.total ?? 0) / Double(peak),
-                    selected: draft == .year(year: item),
-                    disabled: item > currentYear,
-                    identifier: "time-range-year-row-\(item)"
-                ) {
-                    session.setDraftRange(.year(year: item))
-                }
-            }
+        return ledgerYears.map { item in
+            let stats = years[item]
+            let first = item == ledgerYears.last && item != currentYear
+            return .init(
+                id: "time-range-year-row-\(item)", title: String(localized: "\(item, format: .number.grouping(.never)) 年"),
+                badge: item == currentYear ? String(localized: "至今") : first ? String(localized: "账本开始") : nil,
+                note: stats.map { String(localized: "\($0.count) 笔") }, amount: stats.map { figure($0.total, compact: true) },
+                ratio: Double(stats?.total ?? 0) / Double(peak), chosen: draft == .year(year: item), enabled: item <= currentYear)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-    }
-
-    // swiftlint:disable:next function_parameter_count
-    private func periodRow(title: String, badge: String?, subtitle: String?, amount: Int?, ratio: Double,
-                           selected: Bool, disabled: Bool, identifier: String,
-                           action: @escaping () -> Void) -> some View {
-        Button {
-            LedgerFeedback.selection()
-            action()
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(BalancedPalette.ink)
-                    .opacity(selected ? 1 : 0)
-                    .frame(width: 18)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(title)
-                            .balancedFont(size: LedgerType.body, weight: selected ? .semibold : .text)
-                            .foregroundStyle(disabled ? BalancedPalette.meta : BalancedPalette.ink)
-                        if let badge {
-                            Text(badge).balancedFont(size: LedgerType.note, relativeTo: .caption).foregroundStyle(BalancedPalette.meta)
-                        }
-                    }
-                    if let subtitle {
-                        Text(subtitle).balancedFont(size: LedgerType.note, relativeTo: .caption)
-                            .foregroundStyle(BalancedPalette.meta).monospacedDigit()
-                    }
-                    if amount != nil {
-                        ratioBar(ratio, selected: false).padding(.top, 5)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let amount {
-                    Text(figure(amount, compact: true))
-                        .balancedFont(size: LedgerType.body)
-                        .monospacedDigit()
-                        .foregroundStyle(BalancedPalette.ink)
-                }
-            }
-            .padding(.vertical, 10)
-            .frame(minHeight: 60)
-            .contentShape(Rectangle())
-            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        }
-        .buttonStyle(.plain)
-        .disabled(disabled)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier(identifier)
     }
 
     // MARK: - Custom
 
-    /// Shortcuts, the two ends and the weekday row stay put while the
-    /// calendar under them scrolls.
-    private var customHeader: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 6) {
-                    ForEach(LedgerRangeShortcut.allCases) { shortcut in
-                        let range = shortcut.range(now: now)
-                        let selected = pendingStart == nil && draft == range
-                        Button {
-                            LedgerFeedback.selection()
-                            pendingStart = nil
-                            session.setDraftRange(range)
-                        } label: {
-                            Text(shortcut.title)
-                                .balancedFont(size: LedgerType.note)
-                                .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.secondary)
-                                .padding(.horizontal, 11)
-                                .frame(minHeight: 32)
-                                .background(selected ? BalancedPalette.mark : .clear, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
-                                        .strokeBorder(selected ? BalancedPalette.ink : BalancedPalette.edge, lineWidth: 1)
-                                }
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .accessibilityIdentifier("time-range-shortcut-\(shortcut.identifier)")
-                    }
-                }
-                .padding(.horizontal, 20)
-            }
-            .scrollIndicators(.hidden)
-            .padding(.top, 6)
-
-            HStack(alignment: .bottom, spacing: 10) {
-                endField(title: String(localized: "开始"), value: draft.start, active: false)
-                Text(verbatim: "→").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.bottom, 9)
-                endField(title: String(localized: "结束"), value: pendingStart == nil ? draft.end : nil, active: pendingStart != nil)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-
-            if pendingStart != nil {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "info.circle").font(.system(size: 13))
-                    Text("只想看这一天？直接按“查看”，开始和结束都是这一天。")
-                }
-                .balancedFont(size: LedgerType.note, relativeTo: .caption)
-                .foregroundStyle(BalancedPalette.secondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-            }
-
-            weekdayHeader.padding(.top, 14)
-        }
-    }
-
-    private var customPanel: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(calendarMonths, id: \.self) { month in
-                    calendarMonth(month).id(month)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 12)
-        }
-    }
-
-    private func endField(title: String, value: String?, active: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(title).balancedFont(size: LedgerType.note, relativeTo: .caption2).foregroundStyle(BalancedPalette.meta)
-            Group {
-                if let value {
-                    Text(verbatim: value).font(.system(size: LedgerType.body, weight: .medium).monospacedDigit())
-                        .foregroundStyle(BalancedPalette.ink)
-                } else {
-                    Text("点选日期").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.meta)
-                }
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-        }
-        .padding(.bottom, active ? 6 : 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(active ? BalancedPalette.ink : BalancedPalette.ruleStrong).frame(height: active ? 2 : 1)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private static let mondayFirst: [Int] = [2, 3, 4, 5, 6, 7, 1]
-
-    private var weekdayHeader: some View {
-        HStack(spacing: 0) {
-            ForEach(Self.mondayFirst, id: \.self) { weekday in
-                Text(LedgerDateLabel.weekday(number: weekday).replacingOccurrences(of: "周", with: ""))
-                    .balancedFont(size: LedgerType.note, relativeTo: .caption2)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .frame(maxWidth: .infinity)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .accessibilityHidden(true)
+    private var days: LedgerUIRange.Days {
+        .init(shortcuts: LedgerRangeShortcut.allCases.map { shortcut in
+                  .init(id: shortcut.identifier, title: shortcut.title, chosen: pendingStart == nil && draft == shortcut.range(now: now))
+              },
+              start: pendingStart.map(LedgerDateRange.format) ?? draft.start, end: draft.end, pending: pendingStart != nil,
+              today: LedgerDateRange.format(now), months: calendarMonths, spent: years.values.reduce(into: []) { $0.formUnion($1.days) })
     }
 
     /// First days of the months the calendar lists: a year before the
@@ -690,74 +347,6 @@ private struct LedgerTimeRangeSheet: View {
         return months
     }
 
-    private func calendarMonth(_ first: Date) -> some View {
-        let days = calendar.range(of: .day, in: .month, for: first)?.count ?? 30
-        let leading = (calendar.component(.weekday, from: first) + 5) % 7
-        let cells: [Date?] = Array(repeating: nil, count: leading)
-            + (0..<days).map { calendar.date(byAdding: .day, value: $0, to: first) }
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(LedgerDateLabel.yearMonth(first))
-                .balancedFont(size: LedgerType.body, weight: .semibold)
-                .foregroundStyle(BalancedPalette.ink)
-                .padding(.horizontal, 4)
-                .padding(.top, 14)
-                .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
-                ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
-                    if let date { dayCell(date) } else { Color.clear.frame(height: 40) }
-                }
-            }
-        }
-    }
-
-    private func dayCell(_ date: Date) -> some View {
-        let key = LedgerDateRange.format(date)
-        let start = pendingStart.map(LedgerDateRange.format) ?? draft.start
-        let end = pendingStart.map(LedgerDateRange.format) ?? draft.end
-        let isStart = key == start
-        let isEnd = key == end
-        let inside = key > start && key < end
-        let muted = pendingStart != nil && key < start
-        let isToday = key == LedgerDateRange.format(now)
-        let hasExpense = years[Int(key.prefix(4)) ?? 0]?.days.contains(key) ?? false
-        return Button {
-            pick(date)
-        } label: {
-            ZStack {
-                // The range band runs edge to edge; its ends stop at the cell's centre.
-                HStack(spacing: 0) {
-                    BalancedPalette.sunken.opacity((inside || (isEnd && !isStart)) ? 1 : 0)
-                    BalancedPalette.sunken.opacity((inside || (isStart && !isEnd)) ? 1 : 0)
-                }
-                .padding(.vertical, 1)
-                Text(verbatim: String(calendar.component(.day, from: date)))
-                    .balancedFont(size: LedgerType.body, weight: isStart || isEnd ? .semibold : .regular)
-                    .monospacedDigit()
-                    .foregroundStyle(isStart || isEnd ? BalancedPalette.onMark : BalancedPalette.ink)
-                    .frame(width: 38, height: 38)
-                    .background {
-                        RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous)
-                            .fill(isStart || isEnd ? BalancedPalette.mark : .clear)
-                    }
-                    .overlay {
-                        if isToday && !(isStart || isEnd) {
-                            RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).strokeBorder(BalancedPalette.edge, lineWidth: 1)
-                        }
-                    }
-                if hasExpense && !(isStart || isEnd) {
-                    Circle().fill(BalancedPalette.meta).frame(width: 3, height: 3).offset(y: 14)
-                }
-            }
-            .frame(height: 40)
-            .opacity(muted ? 0.4 : 1)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(LedgerDateLabel.yearMonthDay(date)))
-        .accessibilityAddTraits(isStart || isEnd ? .isSelected : [])
-        .accessibilityIdentifier("time-range-day-\(key)")
-    }
-
     /// First tap picks the start, the second the end; a second tap before
     /// the start starts over from there.
     private func pick(_ date: Date) {
@@ -769,49 +358,6 @@ private struct LedgerTimeRangeSheet: View {
             pendingStart = date
             session.setDraftRange(.custom(start: date, end: date))
         }
-    }
-
-    private func scrollToDraftMonth(_ proxy: ScrollViewProxy) {
-        guard mode == .custom, !scrolledToDraft else { return }
-        scrolledToDraft = true
-        let first = calendar.date(from: calendar.dateComponents([.year, .month], from: draft.startDate)) ?? draft.startDate
-        DispatchQueue.main.async { proxy.scrollTo(first, anchor: .top) }
-    }
-
-    // MARK: - Dock
-
-    private var dock: some View {
-        VStack(spacing: 9) {
-            if mode == .custom {
-                HStack {
-                    Text("草稿，按下前页面不变")
-                    Spacer()
-                    Text("\(dayCount) 天").monospacedDigit()
-                }
-                .balancedFont(size: LedgerType.note, relativeTo: .caption)
-                .foregroundStyle(BalancedPalette.meta)
-            }
-            Button {
-                LedgerFeedback.selection()
-                Task { await session.applyDraftRange() }
-            } label: {
-                Text("查看 \(applyTitle)")
-                    .balancedFont(size: LedgerType.body, weight: .medium)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .foregroundStyle(BalancedPalette.onFill)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(BalancedPalette.fill, in: Capsule())
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("apply-time-range")
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
-        .background(BalancedPalette.page)
-        .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
     }
 
     private var applyTitle: String {
