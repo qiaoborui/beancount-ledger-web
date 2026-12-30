@@ -147,8 +147,11 @@ project = json.load(open(sys.argv[1] + "/ffi.json"))
 project["build"].pop("tags", None)
 json.dump(project, open(sys.argv[1] + "/ffi-ledger.json", "w"))
 EOF
-"$BUILD/emit-go" "$SOURCE/libswipterm/ffi-ledger.json" GOOS=ios GOARCH=arm64 CGO_ENABLED=1 \
-  "CC=xcrun --sdk iphoneos clang -target arm64-apple-ios17.0" > "$BUILD/bindings.go"
+ios_go=(GOOS=ios GOARCH=arm64 CGO_ENABLED=1 "CC=xcrun --sdk iphoneos clang -target arm64-apple-ios17.0")
+# The generator does not say why a dependency is missing, so have them all, and
+# compiled, before it looks.
+(cd "$SOURCE" && go mod download && env "${ios_go[@]}" go build ./libswipterm)
+"$BUILD/emit-go" "$SOURCE/libswipterm/ffi-ledger.json" "${ios_go[@]}" > "$BUILD/bindings.go"
 grep -q '^func main() {}$' "$BUILD/bindings.go" || { echo "sing-ffi's Go bindings are not what this script expects" >&2; exit 1; }
 sed -e 's/^package main$/package bindings/' -e '/^func main() {}$/d' "$BUILD/bindings.go" > "$SOURCE/libswipterm/bindings/bindings.go"
 SWIPTERMKIT_ROOT="$SOURCE" bash "$ROOT/scripts/build-ledgercore-xcframework.sh"
