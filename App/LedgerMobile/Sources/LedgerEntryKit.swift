@@ -342,7 +342,7 @@ struct LedgerUIEntryMenuLine: Equatable {
     var tap: LedgerUIFormAction<Void>
 }
 
-/// The cross, 支出 / 收入 / 转账 (`LedgerEntryKindBar`) and the menu.
+/// The cross, 支出 / 收入 / 转账 and the menu.
 struct LedgerUIEntryBar: LedgerUIFormContent {
     var kind: ManualEntryKind
     var label: String
@@ -355,16 +355,12 @@ struct LedgerUIEntryBar: LedgerUIFormContent {
     private final class BarView: LedgerUIFormContentView<LedgerUIEntryBar> {
         private let close = LedgerUIRoundButton("xmark", id: "transaction-edit-cancel", spoken: String(localized: "取消"))
         private let more = LedgerUIRoundButton("ellipsis", id: "manual-entry-more", spoken: String(localized: "更多"))
-        private let kinds = LedgerUIWell(radius: nil)
-        private let keys = ManualEntryKind.allCases.map { _ in KindKey() }
+        private let kinds = LedgerUIKindKeys(identifier: "manual-entry-kind")
 
         override func build() {
             close.addAction(UIAction { [weak self] _ in self?.content.close.run(()) }, for: .touchUpInside)
             more.showsMenuAsPrimaryAction = true
-            let row = LedgerUI.stack(keys, axis: .horizontal)
-            row.translatesAutoresizingMaskIntoConstraints = false
-            kinds.addSubview(row)
-            kinds.accessibilityContainerType = .semanticGroup
+            kinds.pick = { [weak self] in self?.content.select.run($0) }
             let whole = UIView()
             for view in [close, kinds, more] {
                 view.translatesAutoresizingMaskIntoConstraints = false
@@ -372,10 +368,6 @@ struct LedgerUIEntryBar: LedgerUIFormContent {
             }
             pin(whole, NSDirectionalEdgeInsets(top: 14, leading: LedgerSpace.page, bottom: 6, trailing: LedgerSpace.page))
             NSLayoutConstraint.activate([
-                row.leadingAnchor.constraint(equalTo: kinds.leadingAnchor, constant: 4),
-                row.trailingAnchor.constraint(equalTo: kinds.trailingAnchor, constant: -4),
-                row.topAnchor.constraint(equalTo: kinds.topAnchor),
-                row.bottomAnchor.constraint(equalTo: kinds.bottomAnchor),
                 close.leadingAnchor.constraint(equalTo: whole.leadingAnchor),
                 close.topAnchor.constraint(equalTo: whole.topAnchor),
                 close.bottomAnchor.constraint(equalTo: whole.bottomAnchor),
@@ -385,15 +377,10 @@ struct LedgerUIEntryBar: LedgerUIFormContent {
                 kinds.centerYAnchor.constraint(equalTo: whole.centerYAnchor),
                 kinds.leadingAnchor.constraint(greaterThanOrEqualTo: close.trailingAnchor, constant: LedgerSpace.small),
             ])
-            for (key, kind) in zip(keys, ManualEntryKind.allCases) {
-                key.accessibilityIdentifier = "manual-entry-kind-\(kind.rawValue)"
-                key.tap = { [weak self] in self?.content.select.run(kind) }
-            }
         }
 
         override func fill() {
-            kinds.accessibilityLabel = content.label
-            for (key, kind) in zip(keys, ManualEntryKind.allCases) { key.fill(kind.title, selected: kind == content.kind) }
+            kinds.fill(content.kind, label: content.label)
             rebind()
         }
 
@@ -404,6 +391,33 @@ struct LedgerUIEntryBar: LedgerUIFormContent {
                 return action
             })
         }
+    }
+}
+
+/// 支出 / 收入 / 转账, in a capsule.
+@MainActor
+final class LedgerUIKindKeys: UIView {
+    var pick: (ManualEntryKind) -> Void = { _ in }
+    private let keys = ManualEntryKind.allCases.map { _ in KindKey() }
+
+    init(identifier: String) {
+        super.init(frame: .zero)
+        let ground = LedgerUIWell(radius: nil)
+        let row = LedgerUI.stack(keys, axis: .horizontal)
+        LedgerUIPins(ground, in: self).set(.zero)
+        LedgerUIPins(row, in: self).set(NSDirectionalEdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+        accessibilityContainerType = .semanticGroup
+        for (key, kind) in zip(keys, ManualEntryKind.allCases) {
+            key.accessibilityIdentifier = "\(identifier)-\(kind.rawValue)"
+            key.tap = { [weak self] in self?.pick(kind) }
+        }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func fill(_ chosen: ManualEntryKind, label: String) {
+        accessibilityLabel = label
+        for (key, kind) in zip(keys, ManualEntryKind.allCases) { key.fill(kind.title, selected: kind == chosen) }
     }
 
     private final class KindKey: LedgerUIEntryControl {
@@ -438,6 +452,29 @@ struct LedgerUIEntryBar: LedgerUIFormContent {
             accessibilityTraits = selected ? [.button, .selected] : .button
             LedgerUIEntryMotion.toggle(self) { self.ground.alpha = selected ? 1 : 0 }
         }
+    }
+}
+
+/// The same alone, in the middle of a page.
+struct LedgerUIEntryKinds: LedgerUIFormContent {
+    var kind: ManualEntryKind
+    var label: String
+    var identifier: String
+    var foot: CGFloat
+    var select: LedgerUIFormAction<ManualEntryKind>
+
+    func makeContentView() -> any UIView & UIContentView { KindsView(self) }
+
+    private final class KindsView: LedgerUIFormContentView<LedgerUIEntryKinds> {
+        private var keys: LedgerUIKindKeys!
+
+        override func build() {
+            keys = LedgerUIKindKeys(identifier: content.identifier)
+            keys.pick = { [weak self] in self?.content.select.run($0) }
+            pin(LedgerUI.stack([keys], alignment: .center), NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: content.foot, trailing: 0))
+        }
+
+        override func fill() { keys.fill(content.kind, label: content.label) }
     }
 }
 

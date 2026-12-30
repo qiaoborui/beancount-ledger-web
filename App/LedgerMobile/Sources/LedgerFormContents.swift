@@ -93,6 +93,8 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     var centered = false
     /// Its digits are all as wide.
     var figures = false
+    /// What tests find the words by.
+    var identifier: String?
 
     func makeContentView() -> any UIView & UIContentView { WordsView(self) }
 
@@ -146,6 +148,7 @@ struct LedgerUIFormWords: LedgerUIFormContent {
             ])
             words.textAlignment = content.centered ? .center : .natural
             words.accessibilityLabel = content.text
+            words.accessibilityIdentifier = content.identifier
             words.accessibilityValue = ""
             words.accessibilityTraits = .staticText
         }

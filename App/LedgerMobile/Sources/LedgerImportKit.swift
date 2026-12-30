@@ -7,7 +7,7 @@ import UIKit
 
 /// A row or a tile that can be tapped; UI tests find its words.
 @MainActor
-private final class ImportPress: LedgerUIEntryControl {
+final class ImportPress: LedgerUIEntryControl {
     var words: [UILabel] = []
 
     /// Drawn quieter, and deaf, while it cannot be used.
@@ -25,7 +25,7 @@ private final class ImportPress: LedgerUIEntryControl {
 
 /// Words read as one, whose texts UI tests still find by themselves.
 @MainActor
-private final class ImportWords: UIView {
+final class ImportWords: UIView {
     private let words: [UILabel]
 
     init(_ view: UIView, words: [UILabel], identifier: String? = nil) {
@@ -46,12 +46,12 @@ private final class ImportWords: UIView {
     }
 }
 
-/// A 4pt bar on the grey of a card, filled as far as `progress`.
+/// A 4pt bar, on the grey of a card or the page, filled as far as `progress`.
 @MainActor
-private final class ImportBar: UIView {
-    init(_ progress: Double, token: LedgerThemeToken) {
+final class ImportBar: UIView {
+    init(_ progress: Double, token: LedgerThemeToken, ground: LedgerThemeToken = .edge) {
         super.init(frame: .zero)
-        let track = LedgerUIWell(color: .ledgerThemed(.edge), radius: 2), mark = LedgerUIWell(color: .ledgerThemed(token), radius: nil)
+        let track = LedgerUIWell(color: .ledgerThemed(ground), radius: 2), mark = LedgerUIWell(color: .ledgerThemed(token), radius: nil)
         for view in [track, mark] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -102,10 +102,14 @@ private final class ImportFit: UILabel {
 }
 
 @MainActor
-private enum ImportPiece {
+enum ImportPiece {
     static func words(_ text: String, _ size: CGFloat = LedgerType.note, _ weight: UIFont.Weight = .regular,
                       _ token: LedgerThemeToken = .meta, lines: Int = 1, least: CGFloat? = nil, figures: Bool = false) -> UILabel {
-        let font = size == LedgerType.title ? LedgerAgentRowType.font(size, weight, relativeTo: .title2) : LedgerUI.font(size, weight)
+        let font = switch size {
+        case LedgerType.hero: LedgerAgentRowType.font(size, weight, relativeTo: .largeTitle)
+        case LedgerType.title: LedgerAgentRowType.font(size, weight, relativeTo: .title2)
+        default: LedgerUI.font(size, weight)
+        }
         let drawn = figures ? font.ledgerMonospacedDigits : font
         if let least { return ImportFit(text, font: drawn, color: .ledgerThemed(token), least: least) }
         return LedgerUI.label(text, font: drawn, color: .ledgerThemed(token), lines: lines)
@@ -156,7 +160,7 @@ private enum ImportPiece {
 
 /// A content drawn anew, in one column, whenever it says something else.
 @MainActor
-private class ImportColumnView<Content: LedgerUIFormContent & LedgerUIInsetContent>: LedgerUIInsetContentView<Content> {
+class ImportColumnView<Content: LedgerUIFormContent & LedgerUIInsetContent>: LedgerUIInsetContentView<Content> {
     let column = UIStackView()
 
     override func build() {

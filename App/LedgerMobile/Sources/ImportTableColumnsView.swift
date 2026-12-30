@@ -33,18 +33,8 @@ struct ImportTableColumnsView: View {
     private var canConfirm: Bool { !isReading && problem == nil && !trimmedName.isEmpty }
 
     var body: some View {
-        List {
-            sampleSection
-            nameSection
-            columnSections
-            tableSection
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .listRowSeparatorTint(BalancedPalette.rule)
-        .tint(BalancedPalette.fill)
-        .scrollDismissesKeyboard(.interactively)
-        .accessibilityIdentifier("import-table-columns")
+        LedgerUIFormPage(style: .plain, identifier: "import-table-columns",
+                         sections: [sampleSection, nameSection, columnSection, amountSection, tableSection])
         .task(id: columns) { await read() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button("按这样导入") {
@@ -80,40 +70,20 @@ struct ImportTableColumnsView: View {
 
     // MARK: 读出来的结果
 
-    private var sampleSection: some View {
-        Section {
-            if let problem {
-                Text(problem).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.expense)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 6)
-                    .accessibilityIdentifier("import-table-problem")
-            } else {
-                ForEach(Array(choice.sample.enumerated()), id: \.offset) { _, row in sampleRow(row) }
-            }
-        } header: {
-            header(String(localized: "这样读对吗"))
-        } footer: {
-            if problem == nil { footer(readingSummary) }
-        }
-        .opacity(isReading ? 0.5 : 1)
-    }
-
-    private func sampleRow(_ row: LedgerImportTableChoice.Row) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(row.title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                Text(row.detail).balancedFont(size: LedgerType.note).monospacedDigit()
-                    .foregroundStyle(BalancedPalette.meta).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 3) {
-                Text(row.amount + " " + row.currency).balancedFont(size: LedgerType.body).monospacedDigit()
-                    .foregroundStyle(row.isOutflow ? BalancedPalette.expense : BalancedPalette.income)
-                Text(row.isOutflow ? "支出" : "收入").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+    private var sampleSection: LedgerUIFormSection {
+        var section = LedgerUIFormSection(id: "sample", header: String(localized: "这样读对吗"), items: [])
+        if let problem {
+            section.items = [.content(id: "problem", LedgerUIFormWords(
+                text: problem, token: .expense, insets: NSDirectionalEdgeInsets(top: 21, leading: 16, bottom: 21, trailing: 16),
+                size: LedgerType.body, identifier: "import-table-problem"), ruled: true)]
+        } else {
+            section.footer = readingSummary
+            section.items = choice.sample.enumerated().map { index, row in
+                .content(id: "sample-\(index)", LedgerUIImportSample(title: row.title, detail: row.detail, amount: row.amount + " " + row.currency,
+                                                                     out: row.isOutflow, dimmed: isReading), ruled: true)
             }
         }
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
+        return section
     }
 
     private var readingSummary: String {
@@ -129,85 +99,73 @@ struct ImportTableColumnsView: View {
 
     // MARK: 名称
 
-    private var nameSection: some View {
-        Section {
-            TextField("例如 某某银行储蓄卡", text: $name)
-                .balancedFont(size: LedgerType.body)
-                .accessibilityIdentifier("import-table-name")
-        } header: {
-            header(String(localized: "这是哪张卡"))
-        } footer: {
-            footer(String(localized: "核对时会用这个名称问你对应哪个账户。"))
-        }
+    private var nameSection: LedgerUIFormSection {
+        LedgerUIFormSection(id: "name", header: String(localized: "这是哪张卡"), footer: String(localized: "核对时会用这个名称问你对应哪个账户。"), items: [
+            .content(id: "name", LedgerUIFormField(id: "import-table-name", placeholder: String(localized: "例如 某某银行储蓄卡"), text: name,
+                                                   change: LedgerUIFormAction { name = $0 }), ruled: true),
+        ])
     }
 
     // MARK: 各列
 
-    @ViewBuilder
-    private var columnSections: some View {
-        Section {
-            columnPicker(String(localized: "日期"), \.date, optional: false)
-            if columns.dateOrder != nil {
-                Picker("日期顺序", selection: $columns.dateOrder) {
-                    Text("日 / 月 / 年").tag(LedgerImportTableColumns.DateOrder?.some(.dmy))
-                    Text("月 / 日 / 年").tag(LedgerImportTableColumns.DateOrder?.some(.mdy))
-                }
-                .balancedFont(size: LedgerType.body)
-            }
-            columnPicker(String(localized: "商户或对方"), \.payee)
-            columnPicker(String(localized: "说明"), \.description)
-        } header: {
-            header(String(localized: "每一列是什么"))
+    private var columnSection: LedgerUIFormSection {
+        var items = [column("date", String(localized: "日期"), \.date, optional: false)]
+        if let order = columns.dateOrder {
+            let orders: [LedgerImportTableColumns.DateOrder] = [.dmy, .mdy]
+            items.append(.row(LedgerUIFormRow(
+                id: "import-table-date-order", title: String(localized: "日期顺序"),
+                end: .picker([String(localized: "日 / 月 / 年"), String(localized: "月 / 日 / 年")], chosen: orders.firstIndex(of: order) ?? 0),
+                choose: LedgerUIFormAction { columns.dateOrder = orders[$0] })))
         }
-
-        Section {
-            Picker("金额的写法", selection: Binding(get: { twoAmounts }, set: { two in
-                guard two != twoAmounts else { return }
-                twoAmounts = two
-                columns.useTwoAmounts(two)
-            })) {
-                Text("一列金额").tag(false)
-                Text("支出、收入各一列").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            if twoAmounts {
-                columnPicker(String(localized: "支出"), \.outflow)
-                columnPicker(String(localized: "收入"), \.inflow)
-            } else {
-                columnPicker(String(localized: "金额"), \.amount, optional: false)
-                columnPicker(String(localized: "收支方向"), \.direction)
-                if columns.direction == nil {
-                    Picker("正负的意思", selection: Binding(get: { columns.sign ?? .negativeOut }, set: { columns.sign = $0 })) {
-                        Text("负数是支出").tag(LedgerImportTableColumns.Sign.negativeOut)
-                        Text("正数是支出").tag(LedgerImportTableColumns.Sign.positiveOut)
-                        Text("不分正负，看说明").tag(LedgerImportTableColumns.Sign.words)
-                    }
-                    .balancedFont(size: LedgerType.body)
-                    .accessibilityIdentifier("import-table-sign")
-                }
-            }
-            columnPicker(String(localized: "币种"), \.currency)
-            columnPicker(String(localized: "余额"), \.balance)
-            columnPicker(String(localized: "卡号"), \.card)
-            Toggle("这是信用卡", isOn: Binding(get: { columns.creditCard ?? false }, set: { columns.creditCard = $0 }))
-                .balancedFont(size: LedgerType.body).toggleStyle(BalancedToggleStyle())
-        } header: {
-            header(String(localized: "金额"))
-        } footer: {
-            footer(String(localized: "确认一次就会记住，下次同样的表格直接导入。"))
-        }
+        items.append(column("payee", String(localized: "商户或对方"), \.payee))
+        items.append(column("description", String(localized: "说明"), \.description))
+        return LedgerUIFormSection(id: "columns", header: String(localized: "每一列是什么"), items: items)
     }
 
-    private func columnPicker(_ title: String, _ key: WritableKeyPath<LedgerImportTableColumns, Int?>,
-                              optional: Bool = true) -> some View {
-        Picker(title, selection: Binding(get: { columns[keyPath: key] }, set: { columns[keyPath: key] = $0 })) {
-            if optional || columns[keyPath: key] == nil { Text(optional ? "没有" : "请选择").tag(Int?.none) }
-            ForEach(choice.header.indices, id: \.self) { index in
-                Text(columnTitle(index)).tag(Int?.some(index))
-            }
+    private var amountSection: LedgerUIFormSection {
+        var items: [LedgerUIFormItem] = [
+            .content(id: "layout", LedgerUIFormPicker(
+                label: String(localized: "金额的写法"), titles: [String(localized: "一列金额"), String(localized: "支出、收入各一列")],
+                chosen: twoAmounts ? 1 : 0, side: 16, choose: LedgerUIFormAction { index in
+                    let two = index == 1
+                    guard two != twoAmounts else { return }
+                    twoAmounts = two
+                    columns.useTwoAmounts(two)
+                }), ruled: true),
+        ]
+        if twoAmounts {
+            items += [column("outflow", String(localized: "支出"), \.outflow), column("inflow", String(localized: "收入"), \.inflow)]
+        } else {
+            items += [column("amount", String(localized: "金额"), \.amount, optional: false),
+                      column("direction", String(localized: "收支方向"), \.direction)]
+            if columns.direction == nil { items.append(signRow) }
         }
-        .balancedFont(size: LedgerType.body)
+        items += [column("currency", String(localized: "币种"), \.currency), column("balance", String(localized: "余额"), \.balance),
+                  column("card", String(localized: "卡号"), \.card)]
+        items.append(.row(LedgerUIFormRow(id: "import-table-credit-card", title: String(localized: "这是信用卡"),
+                                          end: .toggle(columns.creditCard ?? false), set: LedgerUIFormAction { columns.creditCard = $0 })))
+        return LedgerUIFormSection(id: "amount", header: String(localized: "金额"),
+                                   footer: String(localized: "确认一次就会记住，下次同样的表格直接导入。"), items: items)
+    }
+
+    private var signRow: LedgerUIFormItem {
+        let signs: [LedgerImportTableColumns.Sign] = [.negativeOut, .positiveOut, .words]
+        return .row(LedgerUIFormRow(
+            id: "import-table-sign", title: String(localized: "正负的意思"),
+            end: .picker([String(localized: "负数是支出"), String(localized: "正数是支出"), String(localized: "不分正负，看说明")],
+                         chosen: signs.firstIndex(of: columns.sign ?? .negativeOut) ?? 0),
+            choose: LedgerUIFormAction { columns.sign = signs[$0] }))
+    }
+
+    /// Which column of the table a part of an entry is in.
+    private func column(_ id: String, _ title: String, _ key: WritableKeyPath<LedgerImportTableColumns, Int?>,
+                        optional: Bool = true) -> LedgerUIFormItem {
+        let chosen = columns[keyPath: key]
+        let none = optional || chosen == nil ? [optional ? String(localized: "没有") : String(localized: "请选择")] : []
+        return .row(LedgerUIFormRow(
+            id: "import-table-column-\(id)", title: title,
+            end: .picker(none + choice.header.indices.map(columnTitle), chosen: chosen.map { $0 + none.count } ?? 0),
+            choose: LedgerUIFormAction { index in columns[keyPath: key] = index < none.count ? nil : index - none.count }))
     }
 
     private func columnTitle(_ index: Int) -> String {
@@ -218,39 +176,9 @@ struct ImportTableColumnsView: View {
 
     // MARK: 原始表格
 
-    private var tableSection: some View {
-        Section {
-            ScrollView(.horizontal) {
-                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                    GridRow {
-                        ForEach(choice.header.indices, id: \.self) { index in
-                            cell(choice.header[index]).foregroundStyle(BalancedPalette.ink)
-                        }
-                    }
-                    ForEach(Array(choice.rows.enumerated()), id: \.offset) { _, row in
-                        GridRow {
-                            ForEach(choice.header.indices, id: \.self) { index in
-                                cell(row.indices.contains(index) ? row[index] : "").foregroundStyle(BalancedPalette.meta)
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 6)
-            }
-        } header: {
-            header(String(localized: "表格的前几行"))
-        }
-    }
-
-    private func cell(_ text: String) -> some View {
-        Text(text).balancedFont(size: LedgerType.note).monospacedDigit().lineLimit(1).frame(maxWidth: 200, alignment: .leading)
-    }
-
-    private func header(_ text: String) -> some View {
-        TerminalSectionLabel(text: text).listRowBackground(BalancedPalette.page)
-    }
-
-    private func footer(_ text: String) -> some View {
-        Text(text).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+    private var tableSection: LedgerUIFormSection {
+        LedgerUIFormSection(id: "table", header: String(localized: "表格的前几行"), items: [
+            .content(id: "table", LedgerUIImportTable(header: choice.header, rows: choice.rows), ruled: true),
+        ])
     }
 }

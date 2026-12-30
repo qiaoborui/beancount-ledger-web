@@ -9,6 +9,7 @@ struct LedgerUIFormPicker: LedgerUIFormContent {
     var label: String
     var titles: [String]
     var chosen: Int
+    var side: CGFloat = 20
     var choose: LedgerUIFormAction<Int>
 
     func makeContentView() -> any UIView & UIContentView { PickerView(self) }
@@ -21,7 +22,7 @@ struct LedgerUIFormPicker: LedgerUIFormContent {
                 guard let self else { return }
                 content.choose.run(segments.selectedSegmentIndex)
             }, for: .valueChanged)
-            pin(segments, NSDirectionalEdgeInsets(top: 15, leading: 20, bottom: 15, trailing: 20))
+            pin(segments, NSDirectionalEdgeInsets(top: 15, leading: content.side, bottom: 15, trailing: content.side))
         }
 
         override func fill() {

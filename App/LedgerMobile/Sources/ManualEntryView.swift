@@ -128,7 +128,7 @@ struct ManualEntryView: View {
                          swap: LedgerUIFormAction { swapSides() })
     }
 
-    private func side(divided: Bool) -> LedgerFlowWell.Side {
+    private func side(divided: Bool) -> LedgerUIFlowWell.Side {
         let account = divided ? draft.dividedAccount : draft.wholeAccount
         return .init(name: account.isEmpty ? nil : Self.label(account, in: accounts),
                      caption: caption(for: account, receiving: divided != dividedIsFrom),
