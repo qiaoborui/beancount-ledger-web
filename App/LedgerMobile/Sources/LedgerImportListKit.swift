@@ -219,9 +219,8 @@ struct LedgerUIImportFilters: LedgerUIFormContent {
 
             private func write() {
                 let words = LedgerUI.font(LedgerType.body, picked ? .semibold : .regular)
-                let figures = LedgerUI.font(LedgerType.note).ledgerMonospacedDigits
                 name.font = words.withSize(words.pointSize * scale)
-                count.font = figures.withSize(figures.pointSize * scale)
+                count.font = LedgerUI.font(LedgerType.note).ledgerMonospacedDigits
                 name.text = title
             }
 
@@ -236,10 +235,9 @@ struct LedgerUIImportFilters: LedgerUIFormContent {
                 let before = scale
                 scale = 1
                 write()
-                let whole = name.intrinsicContentSize.width + 4 + count.intrinsicContentSize.width
-                scale = min(1, max(0.8, bounds.width / whole))
-                if scale < 1 { write() }
                 let digits = count.intrinsicContentSize, room = bounds.width - 4 - digits.width
+                scale = min(1, max(0.8, room / name.intrinsicContentSize.width))
+                if scale < 1 { write() }
                 var kept = title
                 while name.intrinsicContentSize.width > room + 0.5, !kept.isEmpty {
                     kept.removeLast()
@@ -363,7 +361,11 @@ struct LedgerUIImportPair: LedgerUIFormContent {
             let title = ImportPiece.words(content.title, lines: 0)
             let value = ImportPiece.words(content.value, LedgerType.note, .regular, .secondary, lines: 0)
             value.textAlignment = .right
-            row.addArrangedSubview(ImportWords(LedgerUI.stack([title, LedgerUI.spacer(), value], axis: .horizontal, spacing: 4, alignment: .center),
+            // The name keeps its width and the value wraps in all that is left.
+            title.setContentHuggingPriority(.required, for: .horizontal)
+            title.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+            value.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+            row.addArrangedSubview(ImportWords(LedgerUI.stack([title, value], axis: .horizontal, spacing: 12, alignment: .center),
                                                words: [title, value]))
         }
     }
