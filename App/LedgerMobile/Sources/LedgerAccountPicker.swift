@@ -26,12 +26,17 @@ struct LedgerAccountPicker: View {
     @State private var opened = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// Without the hidden accounts, except one already chosen.
+    private var offered: [LedgerAccountChoice] {
+        LedgerAccountChoices.offered(accounts, ledger: session.ledger?.accounts ?? [], selecting: selection)
+    }
+
     private var family: Family { chosenFamily ?? LedgerAccountChoices.family(selecting: selection, in: accounts) }
     private var hasQuery: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         let known = Dictionary((session.ledger?.accounts ?? []).map { ($0.account, $0) }, uniquingKeysWith: { first, _ in first })
-        let families = LedgerAccountChoices.families(accounts)
+        let families = LedgerAccountChoices.families(offered)
         VStack(spacing: 0) {
             VStack(spacing: LedgerSpace.medium) {
                 LedgerUIFormContentHost(content: LedgerUISearchBox(
@@ -108,12 +113,12 @@ struct LedgerAccountPicker: View {
     // MARK: Pages
 
     private var frequent: [LedgerAccountChoice] {
-        LedgerAccountChoices.frequent(accounts.filter { $0.active && Family($0.account) == family },
+        LedgerAccountChoices.frequent(offered.filter { $0.active && Family($0.account) == family },
                                       history: history, limit: family.kind == nil ? 5 : 8)
     }
 
     private func browse(_ known: [String: LedgerAccount]) -> [LedgerUIFormItem] {
-        let shown = accounts.filter { Family($0.account) == family }
+        let shown = offered.filter { Family($0.account) == family }
         let open = shown.filter(\.active)
         let closed = shown.filter { !$0.active }
         let frequent = self.frequent
@@ -147,7 +152,7 @@ struct LedgerAccountPicker: View {
     }
 
     private func results(_ known: [String: LedgerAccount]) -> [LedgerUIFormItem] {
-        let found = LedgerAccountChoices.matching(query, in: accounts)
+        let found = LedgerAccountChoices.matching(query, in: offered)
         guard !found.isEmpty else {
             return [empty(String(localized: "没有匹配的结果"), detail: String(localized: "换个名称或路径试试，也可以点右上角 + 新建。"))]
         }
@@ -157,9 +162,9 @@ struct LedgerAccountPicker: View {
     /// The current choice, unless it is in 常用: that is on screen as the page opens.
     private func place(_ known: [String: LedgerAccount]) -> LedgerUIFormPlace? {
         guard !selection.isEmpty, !frequent.contains(where: { $0.account == selection }),
-              let choice = accounts.first(where: { $0.account == selection }) else { return nil }
+              let choice = offered.first(where: { $0.account == selection }) else { return nil }
         guard choice.active, let kind = family.kind else { return LedgerUIFormPlace(item: selection) }
-        let open = accounts.filter { $0.active && Family($0.account) == family }.map { category($0, known) }
+        let open = offered.filter { $0.active && Family($0.account) == family }.map { category($0, known) }
         let group = LedgerCategoryList.groups(open, kind: kind).first { $0.rows.contains { $0.account == selection } }
         return group.map { LedgerUIFormPlace(item: "grid-group-\($0.id)", view: Self.identifier(selection, frequent: false)) }
     }

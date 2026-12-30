@@ -202,7 +202,7 @@ func (s *Server) dashboard(c *gin.Context) {
 		return
 	}
 	start, end = transactionQueryEffectiveRange(start, end, filters.query)
-	c.JSON(http.StatusOK, BuildDashboardSummaryWithFiltersInCurrency(snapshot, start, end, filters, c.Query("valuationCurrency")))
+	c.JSON(http.StatusOK, BuildDashboardSummaryWithFiltersInCurrency(s.counted(snapshot), start, end, filters, c.Query("valuationCurrency")))
 }
 
 func (s *Server) homeReport(c *gin.Context) {
@@ -211,7 +211,7 @@ func (s *Server) homeReport(c *gin.Context) {
 		return
 	}
 	start, end := parseTimeParams(c)
-	c.JSON(http.StatusOK, BuildHomeReportInCurrency(snapshot, start, end, c.Query("valuationCurrency")))
+	c.JSON(http.StatusOK, BuildHomeReportInCurrency(s.counted(snapshot), start, end, c.Query("valuationCurrency")))
 }
 
 func (s *Server) investments(c *gin.Context) {
@@ -219,7 +219,7 @@ func (s *Server) investments(c *gin.Context) {
 	if !ok {
 		return
 	}
-	c.JSON(http.StatusOK, BuildInvestmentSummaryFromSnapshot(snapshot))
+	c.JSON(http.StatusOK, BuildInvestmentSummaryFromSnapshot(s.counted(snapshot)))
 }
 
 func (s *Server) portfolio(c *gin.Context) {
@@ -231,7 +231,7 @@ func (s *Server) portfolio(c *gin.Context) {
 	if _, err := time.Parse("2006-01-02", today); err != nil {
 		today = time.Now().Format("2006-01-02")
 	}
-	c.JSON(http.StatusOK, BuildPortfolio(snapshot, c.Query("valuationCurrency"), today))
+	c.JSON(http.StatusOK, BuildPortfolio(s.counted(snapshot), c.Query("valuationCurrency"), today))
 }
 
 func parseDashboardFilters(c *gin.Context) (DashboardFilters, error) {
@@ -358,7 +358,7 @@ func (s *Server) reconciliation(c *gin.Context) {
 		return
 	}
 	start, end := parseTimeParams(c)
-	c.JSON(http.StatusOK, gin.H{"start": start, "end": end, "monthPrefix": start[:7], "rows": buildReconciliationRows(snapshot, start, end)})
+	c.JSON(http.StatusOK, gin.H{"start": start, "end": end, "monthPrefix": start[:7], "rows": buildReconciliationRows(s.counted(snapshot), start, end)})
 }
 
 func buildReconciliationRows(snapshot *LedgerSnapshot, start, end string) []ReconciliationRow {

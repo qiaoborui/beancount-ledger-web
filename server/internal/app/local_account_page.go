@@ -92,7 +92,7 @@ func localAccountPageResponse(cfg Config, snapshot *LedgerSnapshot, query map[st
 	// latest assertion is filled in at the end; the header reserves its bytes.
 	assertions := accountAssertions(snapshot.Transactions, snapshot.BalanceAssertions, account, currency, start, end, 0)
 	page.Detail.Assertions = assertions
-	txns := snapshotTransactionsAsc(snapshot)
+	txns := snapshotTransactionsAsc(snapshot).listed(snapshot)
 	if offset > txns.Len() {
 		return 400, nil, errors.New("invalid account cursor position")
 	}

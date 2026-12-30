@@ -63,6 +63,8 @@ struct AccountsView: View {
     @State private var selectedAccount: AccountSelection?
     /// The account pushed from the list, when it fills the page.
     @State private var openedAccount: AccountSelection?
+    @State private var showingHidden = false
+    @State private var hiding = LedgerAccountHiding()
     var isRoot = true
 
     private struct AccountSelection: Hashable {
@@ -152,6 +154,7 @@ struct AccountsView: View {
         .navigationDestination(item: $openedAccount) { opened in
             AccountDetailView(account: opened.account, currency: opened.currency)
         }
+        .navigationDestination(isPresented: $showingHidden) { HiddenAccountsView() }
         .onChange(of: session.externalAccount, initial: true) { _, target in selectExternal(target) }
         .onChange(of: splits) { _, _ in selectExternal(session.externalAccount) }
         .sheet(isPresented: $showingAddAccount) { AddAccountView().ledgerPrivacyProtectedSheet() }
@@ -177,6 +180,7 @@ struct AccountsView: View {
         LedgerUIListPage(make: { AccountListController() }, update: { controller in
             let rows = Dictionary(sections.flatMap(\.rows).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             controller.canReconcile = !session.isReadOnlyLedger
+            controller.canHide = session.canHideAccounts
             controller.onRefresh = { [session] in await session.refresh() }
             controller.actions = AccountListActions(
                 toggleAmounts: { session.toggleAmounts() },
@@ -196,11 +200,24 @@ struct AccountsView: View {
                         openedAccount = selection
                     }
                 },
-                reconcile: { selectedAccountForReconciliation = rows[$0] })
+                reconcile: { selectedAccountForReconciliation = rows[$0] },
+                hide: { id in
+                    guard let row = rows[id] else { return }
+                    if selectedAccount?.account == row.account { selectedAccount = nil }
+                    setHidden(true, account: row.account, label: row.label)
+                },
+                openHidden: { showingHidden = true })
             controller.show(listEntries(history: history, allSections: allSections, sections: sections, totals: totals, sidebar: sidebar),
                             textSize: LedgerTextSizeOverride.scaledValue(100, style: .body), typeSize: dynamicTypeSize)
         })
-        .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
+        .ledgerToast(session.errorMessage.map { LedgerToast(message: $0, onDismiss: session.dismissError) }
+            ?? hiding.toast(clear: { hiding.notice = nil }, undo: { setHidden(false, account: $0.account, label: $0.label) }))
+    }
+
+    private func setHidden(_ hidden: Bool, account: String, label: String) {
+        guard !hiding.saving else { return }
+        hiding.saving = true
+        Task { hiding = await LedgerAccountHiding.set(hidden, account: account, label: label, session: session) }
     }
 
     private func select(_ filter: AccountFilterCategory, in allSections: [AccountBalanceSection]) {
@@ -249,6 +266,13 @@ struct AccountsView: View {
             }
         }
         if sections.isEmpty { add(.empty, .empty) }
+        let hidden = session.canHideAccounts ? (session.ledger?.accounts.filter(\.isHidden).count ?? 0) : 0
+        if hidden > 0 {
+            let count = String(localized: "\(hidden) 个账户")
+            add(.hidden, .row(.init(identifier: "accounts-hidden-row", symbol: "eye.slash", title: String(localized: "已隐藏"),
+                                    amount: .init(text: count, spoken: count, token: .meta),
+                                    place: .sidebar(selected: false), minHeight: 56)))
+        }
         return entries
     }
 
@@ -702,6 +726,7 @@ struct AccountDetailView: View {
     @State private var reloadToken = 0
     @State private var showingReconcileSheet = false
     @State private var asksPilot = false
+    @State private var hiding = LedgerAccountHiding()
     @State private var localWindow: LedgerSession.LocalAccountWindow?
     @State private var completeTrend: LocalAccountTrendScan.Result?
     @State private var trendError: String?
@@ -729,6 +754,12 @@ struct AccountDetailView: View {
     /// The account's name from the ledger, before its page is read.
     private var knownLabel: String? {
         session.ledger?.accounts.first { $0.account == account }?.label
+    }
+    private var isHidden: Bool {
+        session.ledger?.accounts.first { $0.account == account }?.isHidden == true
+    }
+    private var canHide: Bool {
+        session.canHideAccounts && (account.hasPrefix("Assets:") || account.hasPrefix("Liabilities:"))
     }
     private var trendKey: AccountDetailRequestKey {
         var key = requestKey
@@ -783,7 +814,8 @@ struct AccountDetailView: View {
         }
         .background(BalancedPalette.page)
         .navigationDestination(item: $opened) { TransactionDetailView(transaction: $0.transaction) }
-        .modifier(AccountDetailChrome(embedded: embedded, title: detail?.label ?? knownLabel ?? String(localized: "账户详情")))
+        .modifier(AccountDetailChrome(embedded: embedded, title: detail?.label ?? knownLabel ?? String(localized: "账户详情"),
+                                      actions: canHide ? AnyView(hideMenu) : nil))
         .ledgerAskPilot(isPresented: $asksPilot, about: .account(
             account: account, label: detail?.label ?? knownLabel ?? account, currency: currency))
         .sheet(isPresented: $showingReconcileSheet, onDismiss: {
@@ -818,6 +850,39 @@ struct AccountDetailView: View {
         .onChange(of: session.localTransactionPresentationRevision) { _, _ in resetHistory() }
     }
 
+    private var hideMenu: some View {
+        let hidden = isHidden
+        return Menu {
+            Button { setHidden(!hidden) } label: {
+                Label(hidden ? "恢复显示" : "隐藏账户", systemImage: hidden ? "eye" : "eye.slash")
+            }
+            .disabled(hiding.saving)
+            .accessibilityIdentifier("account-detail-hide")
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 16)).foregroundStyle(BalancedPalette.ink).frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("账户操作")
+        .accessibilityIdentifier("account-detail-more")
+    }
+
+    private func setHidden(_ hidden: Bool) {
+        guard !hiding.saving else { return }
+        hiding.saving = true
+        Task {
+            hiding = await LedgerAccountHiding.set(hidden, account: account, label: detail?.label ?? knownLabel ?? account, session: session)
+        }
+    }
+
+    /// What went wrong reading the page, else what hiding it came to.
+    private var toast: LedgerToast? {
+        if let errorMessage {
+            return LedgerToast(message: errorMessage, action: session.isLocal ? .init(title: String(localized: "重试")) { reloadToken += 1 } : nil) {
+                self.errorMessage = nil
+            }
+        }
+        return hiding.toast(clear: { hiding.notice = nil }, undo: { _ in setHidden(false) })
+    }
+
     private func detailContent(_ detail: LedgerAccountDetail) -> some View {
         LedgerUIListPage(make: { AccountDetailController() }, update: { controller in
             controller.onRefresh = {
@@ -838,11 +903,7 @@ struct AccountDetailView: View {
                             textSize: LedgerTextSizeOverride.scaledValue(100, style: .body), typeSize: dynamicTypeSize)
         })
         .modifier(LedgerTransactionActionPresenter(model: menuActions))
-        .ledgerToast(errorMessage.map { text in
-            LedgerToast(message: text, action: session.isLocal ? .init(title: String(localized: "重试")) { reloadToken += 1 } : nil) {
-                errorMessage = nil
-            }
-        })
+        .ledgerToast(toast)
         .ledgerReadableWidth(embedded ? LedgerLayout.regularContentWidth + LedgerLayout.regularPagePadding * 2 : nil)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             if embedded { paneWidth = width }
@@ -860,8 +921,8 @@ struct AccountDetailView: View {
         var entries: [LedgerUIEntry<AccountDetailItem, AccountDetailContent>] = []
         func add(_ item: AccountDetailItem, _ content: AccountDetailContent) { entries.append(.init(item: item, content: content)) }
 
-        add(.summary, .summary(.init(detail: detail, amountsVisible: session.amountsVisible, canReconcile: !session.isReadOnlyLedger),
-                               sideBySide: sideBySide))
+        add(.summary, .summary(.init(detail: detail, hidden: isHidden, amountsVisible: session.amountsVisible,
+                                     canReconcile: !session.isReadOnlyLedger), sideBySide: sideBySide))
         if session.agentIsTab { add(.pilot, .pilot) }
         add(.heading, .heading(count: session.isLocal && !accumulatedRows.isEmpty
             ? accumulatedRows.count : (localWindow?.page.rowCount ?? detail.rows.count)))
@@ -1001,10 +1062,11 @@ struct AccountDetailView: View {
 
 /// The account detail's bar when pushed; none beside 账户's list, whose bar
 /// already carries the period and the page's actions. 校对 sits in the
-/// balance card either way, so the bar holds only the period and sync.
+/// balance card either way, so the bar holds the period, sync and hiding.
 private struct AccountDetailChrome: ViewModifier {
     let embedded: Bool
     let title: String
+    let actions: AnyView?
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -1012,7 +1074,7 @@ private struct AccountDetailChrome: ViewModifier {
             content
         } else {
             content.terminalPageChrome(title, compactTitle: String(localized: "账户详情"), isRoot: false,
-                                       showsTimeRange: true)
+                                       showsTimeRange: true, actions: actions)
         }
     }
 }

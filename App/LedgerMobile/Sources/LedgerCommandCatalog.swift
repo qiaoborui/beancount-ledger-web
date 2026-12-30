@@ -182,7 +182,7 @@ enum LedgerCommandPaletteCatalog {
 
     /// The palette's rows for the ledger's open accounts.
     static func accountItems(_ accounts: [LedgerAccount]) -> [LedgerCommandPaletteItem] {
-        accounts.filter(\.active).map(accountItem)
+        accounts.filter { $0.active && !$0.isHidden }.map(accountItem)
     }
 
     static func accountItem(_ account: LedgerAccount) -> LedgerCommandPaletteItem {

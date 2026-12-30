@@ -332,8 +332,11 @@ func (o AccountOperation) Validate() error {
 	if o.Icon != "" && !accountIconPattern.MatchString(o.Icon) {
 		return fmt.Errorf("icon is invalid")
 	}
-	if o.Kind == "update" && strings.TrimSpace(o.Alias) == "" && strings.TrimSpace(o.Group) == "" && o.Icon == "" {
-		return fmt.Errorf("update requires alias, group, or icon")
+	if o.Hidden != nil && (o.Kind != "update" || !moneyAccount(o.Account)) {
+		return fmt.Errorf("hidden is only for updating an asset or liability account")
+	}
+	if o.Kind == "update" && strings.TrimSpace(o.Alias) == "" && strings.TrimSpace(o.Group) == "" && o.Icon == "" && o.Hidden == nil {
+		return fmt.Errorf("update requires alias, group, icon, or hidden")
 	}
 	return nil
 }
