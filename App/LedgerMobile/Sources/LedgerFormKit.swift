@@ -103,6 +103,8 @@ struct LedgerUIFormSection: Equatable {
     var items: [LedgerUIFormItem]
     /// Behind the rows of a page whose rows are not on cards.
     var ground: UIColor?
+    /// The footnote lies on it too.
+    var footed = false
     /// Where the hairlines between its rows start, where that is not the rows' edge.
     var rule: CGFloat?
 }
@@ -287,8 +289,9 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.cards ? style.gap : style.foot, right: 0)
         collection.selfSizingInvalidation = .enabledIncludingConstraints
         if style.hushes { collection.keyboardDismissMode = .onDrag }
-        let rows = UICollectionView.CellRegistration<LedgerUIFormCell, Item> { [weak self] cell, _, item in
+        let rows = UICollectionView.CellRegistration<LedgerUIFormCell, Item> { [weak self] cell, index, item in
             guard let self, case let .row(row) = items[item] else { return }
+            cell.plain = ground(at: index.section) ?? .ledgerThemed(.page)
             cell.fill(row, style: style, form: self)
         }
         let notes = UICollectionView.CellRegistration<LedgerUIFormNoteCell, Item> { [weak self] cell, _, item in
@@ -310,8 +313,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             }
             // None at all would be the tint.
             var ground = UIBackgroundConfiguration.clear()
-            ground.backgroundColor = source.sectionIdentifier(for: index.section).flatMap { id in self.sections.first { $0.id == id }?.ground }
-                ?? .clear
+            ground.backgroundColor = self.ground(at: index.section) ?? .clear
             cell.backgroundConfiguration = ground
         }
         let headers = UICollectionView.SupplementaryRegistration<LedgerUIFormCaption>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] view, _, index in
@@ -335,8 +337,15 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         }
     }
 
+    private func ground(at section: Int) -> UIColor? {
+        sections.indices.contains(section) ? sections[section].ground : nil
+    }
+
     private func fill(_ view: LedgerUIFormCaption, header: Bool, section: Int) {
         guard sections.indices.contains(section) else { return }
+        var under = UIBackgroundConfiguration.clear()
+        under.backgroundColor = !header && sections[section].footed ? ground(at: section) ?? .clear : .clear
+        view.backgroundConfiguration = under
         if header {
             view.fill(sections[section].header ?? "", header: true, first: section == 0, ruled: false, style: style)
         } else {
@@ -534,7 +543,13 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
     /// The control of a row that has one of the system's.
     private let tail = UIStackView()
     private var tailKind: LedgerUIFormRow.End?
+    /// The size of a picker's choice on one line, which its button is held to:
+    /// one drawn again is laid out with insets that it no longer has.
+    private var choice = CGSize.zero
+    private var choiceSize: (width: NSLayoutConstraint, height: NSLayoutConstraint)?
     private var grounded = true
+    /// What a row that is on no card lies on.
+    var plain = UIColor.ledgerThemed(.page)
     private var line: UIStackView!
     private var sides: [NSLayoutConstraint] = []
     private var least: NSLayoutConstraint!
@@ -677,6 +692,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         end.isHidden = value.isHidden && commit.isHidden
         line.setCustomSpacing(toggle.isHidden ? 32 : 8, after: words)
         fillTail(row, form: form)
+        fold(in: contentView.bounds.width)
         let switched = if case .systemToggle = row.end { true } else { !toggle.isHidden }
         line.alpha = row.enabled || switched ? 1 : 0.5
 
@@ -716,6 +732,34 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         if !row.enabled { body.accessibilityTraits.insert(.notEnabled) }
     }
 
+    override func preferredLayoutAttributesFitting(_ attributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
+        fold(in: attributes.size.width)
+        return super.preferredLayoutAttributesFitting(attributes)
+    }
+
+    private static let folded = NSDirectionalEdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 0)
+
+    /// A choice too long to stand beside the row's title goes under it, on
+    /// one line, as a `Picker` in a list puts it, and so does any in large text.
+    private func fold(in width: CGFloat) {
+        guard width > 0 else { return }
+        let button = if case .picker = tailKind { tail.arrangedSubviews.first as? UIButton } else { UIButton?.none }
+        var folded = false
+        if let button {
+            let room = width - sides[0].constant - sides[1].constant - (icon.isHidden ? 0 : 38) - 8
+            folded = title.intrinsicContentSize.width + choice.width > room || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            let insets = folded ? Self.folded : .zero
+            if button.configuration?.contentInsets != insets { button.configuration?.contentInsets = insets }
+            choiceSize?.width.constant = choice.width + insets.leading
+            choiceSize?.height.constant = choice.height + insets.top + insets.bottom
+            line.setCustomSpacing(folded ? 10 / 3 : 8, after: words)
+        }
+        let axis: NSLayoutConstraint.Axis = folded ? .vertical : .horizontal
+        guard line.axis != axis else { return }
+        line.axis = axis
+        line.alignment = folded ? .leading : .center
+    }
+
     /// The system's controls are kept while the row has the same one.
     private func fillTail(_ row: LedgerUIFormRow, form: LedgerUIFormController) {
         let id = row.id
@@ -737,13 +781,22 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             (tail.arrangedSubviews.first as? UISwitch)?.isEnabled = row.enabled
         case let .picker(choices, chosen):
             let button = (tail.arrangedSubviews.first as? UIButton) ?? UIButton(configuration: .plain())
-            if button.superview == nil { put(button) }
+            if button.superview == nil {
+                put(button)
+                let size = (width: button.widthAnchor.constraint(lessThanOrEqualToConstant: 0), height: button.heightAnchor.constraint(equalToConstant: 0))
+                NSLayoutConstraint.activate([size.width, size.height])
+                choiceSize = size
+            }
             var look = UIButton.Configuration.plain()
-            look.attributedTitle = AttributedString(choices.indices.contains(chosen) ? choices[chosen] : "",
+            // The hair space keeps the first letter whole: the button cuts it at its edge.
+            look.attributedTitle = AttributedString(choices.indices.contains(chosen) ? "\u{200A}" + choices[chosen] : "",
                                                     attributes: AttributeContainer([.font: UIFont.preferredFont(forTextStyle: .body)]))
             look.indicator = .popup
+            look.titleLineBreakMode = .byTruncatingMiddle
             look.contentInsets = .zero
             look.baseForegroundColor = .ledgerThemed(.fill)
+            choice = UIButton(configuration: look).intrinsicContentSize
+            look.contentInsets = line.axis == .vertical ? Self.folded : .zero
             button.configuration = look
             button.setContentHuggingPriority(.required, for: .horizontal)
             button.showsMenuAsPrimaryAction = true
@@ -792,7 +845,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
     override func updateConfiguration(using state: UICellConfigurationState) {
         super.updateConfiguration(using: state)
         var ground = Self.ground
-        if !grounded { ground.backgroundColor = .ledgerThemed(.page) }
+        if !grounded { ground.backgroundColor = plain }
         if state.isHighlighted || state.isSelected { ground.backgroundColor = LedgerUIPalette.well }
         backgroundConfiguration = ground
     }

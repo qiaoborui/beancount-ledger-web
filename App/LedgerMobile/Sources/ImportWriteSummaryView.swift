@@ -19,6 +19,7 @@ struct ImportWriteSummaryView: View {
     let onOpenList: () -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.isEnabled) private var isEnabled
 
     private static let style: LedgerUIFormStyle = {
         var style = LedgerUIFormStyle.page
@@ -39,13 +40,13 @@ struct ImportWriteSummaryView: View {
         var items: [LedgerUIFormItem] = [.content(id: "total", total)]
         if pendingCount > 0 {
             items.append(.content(id: "waiting", LedgerUIImportWaiting(
-                title: String(localized: "还有 \(pendingCount) 笔待确认"), detail: String(localized: "现在写入会留在「待整理」"),
+                title: String(localized: "还有 \(pendingCount) 笔待确认"), detail: String(localized: "现在写入会留在「待整理」"), enabled: isEnabled,
                 insets: insets(bottom: LedgerSpace.small), tap: LedgerUIFormAction { onContinue() })))
         }
         if !summary.categories.isEmpty {
             items.append(.content(id: "categories", LedgerUIImportLines(lines: categoryLines, insets: insets(bottom: LedgerSpace.small))))
         }
-        if !otherLines.isEmpty { items.append(.content(id: "others", LedgerUIImportLines(lines: otherLines, insets: insets()))) }
+        if !otherLines.isEmpty { items.append(.content(id: "others", LedgerUIImportLines(lines: otherLines, enabled: isEnabled, insets: insets()))) }
         if !notes.isEmpty { items.append(.content(id: "notes", LedgerUIFormWords(text: notes, insets: insets(top: 10)))) }
         return items
     }

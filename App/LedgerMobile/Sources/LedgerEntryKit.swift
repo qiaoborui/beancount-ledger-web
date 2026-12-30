@@ -446,7 +446,9 @@ final class LedgerUIKindKeys: UIView {
         required init?(coder: NSCoder) { nil }
 
         func fill(_ text: String, selected: Bool) {
-            LedgerUI.set(title, text, font: LedgerUI.font(LedgerType.body, selected ? .medium : .regular),
+            let font = LedgerUI.font(LedgerType.body, selected ? .medium : .regular)
+            // Large text keeps to the height of the key.
+            LedgerUI.set(title, text, font: font.withSize(font.pointSize * max(0.7, min(1, 36 / font.lineHeight))),
                          color: .ledgerThemed(selected ? .onMark : .secondary))
             accessibilityLabel = text
             accessibilityTraits = selected ? [.button, .selected] : .button

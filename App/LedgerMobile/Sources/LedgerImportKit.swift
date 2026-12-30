@@ -71,36 +71,6 @@ final class ImportBar: UIView {
     required init?(coder: NSCoder) { nil }
 }
 
-/// A line made smaller until it fits, and no higher than it is then.
-@MainActor
-private final class ImportFit: UILabel {
-    private let full: UIFont
-    private let least: CGFloat
-
-    init(_ text: String, font: UIFont, color: UIColor, least: CGFloat) {
-        full = font
-        self.least = least
-        super.init(frame: .zero)
-        numberOfLines = 1
-        LedgerUI.set(self, text, font: font, color: color)
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    /// As wide as the whole line, so that it grows again where there is room.
-    override var intrinsicContentSize: CGSize {
-        CGSize(width: ceil(((text ?? "") as NSString).size(withAttributes: [.font: full]).width), height: super.intrinsicContentSize.height)
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let fits = LedgerUI.fitted(text ?? "", full, width: bounds.width, least: least)
-        guard fits.pointSize != font.pointSize else { return }
-        LedgerUI.set(self, text ?? "", font: fits, color: textColor)
-        invalidateIntrinsicContentSize()
-    }
-}
-
 @MainActor
 enum ImportPiece {
     static func words(_ text: String, _ size: CGFloat = LedgerType.note, _ weight: UIFont.Weight = .regular,
@@ -111,7 +81,11 @@ enum ImportPiece {
         default: LedgerUI.font(size, weight)
         }
         let drawn = figures ? font.ledgerMonospacedDigits : font
-        if let least { return ImportFit(text, font: drawn, color: .ledgerThemed(token), least: least) }
+        if let least {
+            let label = LedgerUIFitLabel(least: least)
+            label.show(text, font: drawn, color: .ledgerThemed(token))
+            return label
+        }
         return LedgerUI.label(text, font: drawn, color: .ledgerThemed(token), lines: lines)
     }
 
