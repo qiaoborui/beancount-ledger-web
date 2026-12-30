@@ -8,7 +8,7 @@ struct LedgerBudgetDetailView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// As the page before it read it; this one reads its own after a change,
     /// since a covered page does not.
-    private let opened: LedgerBudgetEntry
+    private let given: LedgerBudgetEntry
 
     private static let preview = 5
     /// The engine's largest page.
@@ -32,12 +32,12 @@ struct LedgerBudgetDetailView: View {
     @State private var opened: LedgerTransaction?
 
     init(entry: LedgerBudgetEntry, report: LedgerBudgetReport) {
-        opened = entry
+        given = entry
         _key = State(initialValue: entry.id)
         _report = State(initialValue: report)
     }
 
-    private var now: LedgerBudgetEntry { current ?? opened }
+    private var now: LedgerBudgetEntry { current ?? given }
     private var entry: LedgerBudgetEntry { past ?? now }
     private var line: LedgerBudgetLine { entry.line }
     private var readable: Bool { session.phase == .ready && !session.privacyShielded }
