@@ -171,6 +171,15 @@ struct LedgerUIListPage<Controller: LedgerUIPlainListController>: View {
     }
 }
 
+extension View {
+    /// A list on a page that comes in with a transition: it stands where it
+    /// ends up at once. Its frame first ends at the bar, and would be seen to
+    /// slide under it.
+    func ledgerListInPlace() -> some View {
+        transaction { $0.animation = nil }
+    }
+}
+
 // MARK: - A list of entries
 
 /// One row: its place in the list and what it is drawn with.

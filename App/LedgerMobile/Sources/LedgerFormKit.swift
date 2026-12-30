@@ -55,6 +55,8 @@ struct LedgerUIFormRow: Equatable {
     var delete: LedgerUIFormAction<Void>?
     /// Hairlines around the row.
     var ruled = true
+    /// Its symbol grows with the text, as a `Label`'s in a list does.
+    var labelled = false
     /// Its least height, where that is not the form's.
     var least: CGFloat?
     /// Between its edge and its content, where that is not the form's.
@@ -107,6 +109,16 @@ struct LedgerUIFormSection: Equatable {
     var footed = false
     /// Where the hairlines between its rows start, where that is not the rows' edge.
     var rule: CGFloat?
+    /// The same of the hairline under its last row.
+    var closing: CGFloat?
+
+    /// On the system's own ground, footnote and all, as a plain list of SwiftUI's lies.
+    var listed: LedgerUIFormSection {
+        var section = self
+        section.ground = .systemBackground
+        section.footed = true
+        return section
+    }
 }
 
 /// The measures of a form.
@@ -247,7 +259,11 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                         separator.bottomSeparatorInsets = insets
                     }
                     if last {
-                        separator.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: style.side, bottom: 0, trailing: style.side)
+                        // The hairline starts at the titles.
+                        let label: CGFloat? = if case let .row(row) = items[item], row.labelled {
+                            style.side + LedgerUIFormLabel.width + LedgerUIFormLabel.spacing
+                        } else { nil }
+                        separator.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: label ?? sections[index.section].closing ?? style.side, bottom: 0, trailing: style.side)
                     }
                 }
                 return separator
@@ -410,6 +426,9 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         }
         let captions = Dictionary(lastSections.map { ($0.id, caption($0, lastSections)) }, uniquingKeysWith: { first, _ in first })
         let renamed = sections.filter { section in captions[section.id].map { $0 != caption(section, sections) } ?? false }
+        // So is one that lies on another ground, which its rows do not say.
+        let grounds = Dictionary(lastSections.map { ($0.id, $0.ground) }, uniquingKeysWith: { first, _ in first })
+        let moved = sections.filter { section in grounds[section.id].map { $0 != section.ground } ?? false }.map(\.id)
         // A view that looks the same still has to be told what it does now.
         for (item, content) in items where item.kind == .content {
             guard case let .content(_, content, _) = content, let index = source.indexPath(for: item),
@@ -419,13 +438,13 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         let redrawn = snapshot.itemIdentifiers.filter { last[$0] != nil && last[$0] != items[$0] }
         let structureChanged = source.snapshot().itemIdentifiers != snapshot.itemIdentifiers
             || source.snapshot().sectionIdentifiers != snapshot.sectionIdentifiers
-        guard structureChanged || !redrawn.isEmpty || !renamed.isEmpty else { return }
+        guard structureChanged || !redrawn.isEmpty || !renamed.isEmpty || !moved.isEmpty else { return }
         func shape(_ caption: [String?]) -> [String?] { [caption[0].map { _ in "" }, caption[1].map { _ in "" }, caption[2], caption[3]] }
         let reworded = structureChanged ? [] : renamed.filter { section in
-            captions[section.id].map { shape($0) == shape(caption(section, sections)) } ?? false
+            !moved.contains(section.id) && captions[section.id].map { shape($0) == shape(caption(section, sections)) } ?? false
         }
         defer { if !reworded.isEmpty { reword(reworded) } }
-        snapshot.reloadSections(renamed.map(\.id).filter { id in !reworded.contains { $0.id == id } })
+        snapshot.reloadSections(renamed.map(\.id).filter { id in !reworded.contains { $0.id == id } && !moved.contains(id) } + moved)
         snapshot.reconfigureItems(redrawn)
         // A page of contents changes at once, as it did in SwiftUI.
         source.apply(snapshot, animatingDifferences: structureChanged && !style.bare && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
@@ -530,6 +549,7 @@ struct LedgerUIFormPage: View {
 private final class LedgerUIFormCell: UICollectionViewListCell {
     private let body = LedgerUIFormRowBody()
     private let icon = UIImageView()
+    private lazy var iconWidth = icon.widthAnchor.constraint(equalToConstant: 26)
     private let title = UILabel()
     private let detail = UILabel()
     private let value = UILabel()
@@ -612,7 +632,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             menu.trailingAnchor.constraint(equalTo: body.trailingAnchor),
             menu.topAnchor.constraint(equalTo: body.topAnchor),
             menu.bottomAnchor.constraint(equalTo: body.bottomAnchor),
-            icon.widthAnchor.constraint(equalToConstant: 26),
+            iconWidth,
             icon.heightAnchor.constraint(equalToConstant: 26),
             // The hairline starts at the titles.
             separatorLayoutGuide.leadingAnchor.constraint(equalTo: words.leadingAnchor),
@@ -632,7 +652,9 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         grounded = style.cards
         accessories = row.end == .disclosure ? [.disclosureIndicator()] : []
         icon.isHidden = row.icon == nil
-        icon.image = row.icon.flatMap { LedgerAgentRowType.symbol($0, size: 17) }
+        icon.image = row.icon.flatMap { LedgerAgentRowType.symbol($0, size: row.labelled ? LedgerUIFormLabel.symbol : 17) }
+        iconWidth.constant = row.labelled ? LedgerUIFormLabel.width : 26
+        line.setCustomSpacing(row.labelled ? LedgerUIFormLabel.spacing : 12, after: icon)
         icon.tintColor = .ledgerThemed(row.token == .ink ? .secondary : row.token)
         LedgerUI.set(title, row.title, font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(row.token))
         if let aside = row.aside {
@@ -690,11 +712,11 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             commit.accessibilityLabel = String(localized: "构建提交 \(hash ?? "")")
         }
         end.isHidden = value.isHidden && commit.isHidden
-        line.setCustomSpacing(toggle.isHidden ? 32 : 8, after: words)
+        let switches = if case .systemToggle = row.end { true } else { !toggle.isHidden }
+        line.setCustomSpacing(switches ? 8 : 32, after: words)
         fillTail(row, form: form)
         fold(in: contentView.bounds.width)
-        let switched = if case .systemToggle = row.end { true } else { !toggle.isHidden }
-        line.alpha = row.enabled || switched ? 1 : 0.5
+        line.alpha = row.enabled || switches ? 1 : 0.5
 
         // One name, on the control that answers to it.
         body.accessibilityIdentifier = body.control == nil ? row.id : nil
@@ -747,7 +769,9 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         var folded = false
         if let button {
             let room = width - sides[0].constant - sides[1].constant - (icon.isHidden ? 0 : 38) - 8
-            folded = title.intrinsicContentSize.width + choice.width > room || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            // Not the label's own size, which it reports as endless while it is filled again.
+            let name = title.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)).width
+            folded = name + choice.width > room || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
             let insets = folded ? Self.folded : .zero
             if button.configuration?.contentInsets != insets { button.configuration?.contentInsets = insets }
             choiceSize?.width.constant = choice.width + insets.leading
@@ -849,6 +873,15 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         if state.isHighlighted || state.isSelected { ground.backgroundColor = LedgerUIPalette.well }
         backgroundConfiguration = ground
     }
+}
+
+/// The room of a symbol that grows with the text.
+private enum LedgerUIFormLabel {
+    /// 0 at the standard size, 1 at the largest.
+    static var grown: CGFloat { max(0, (LedgerTextSizeOverride.growth - 1) / 1.84) }
+    static var symbol: CGFloat { 17 + 14 * grown }
+    static var width: CGFloat { 26 + 41 * grown }
+    static var spacing: CGFloat { 12 + 4.7 * grown }
 }
 
 /// The one element a row is.

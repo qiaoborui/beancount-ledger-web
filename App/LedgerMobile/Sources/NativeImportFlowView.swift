@@ -5,6 +5,7 @@ struct NativeImportFlowView: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     let file: LedgerImportSelectedFile
     let providers: [LedgerImportProviderInfo]
@@ -31,7 +32,6 @@ struct NativeImportFlowView: View {
     @State private var fundingMappings: [String: String] = [:]
     @State private var rememberFundingMappings = true
     @State private var fundingPickerMethod: String?
-    @State private var fundingPick = ""
     /// The pass of 逐笔确认 on screen; nil shows the page before writing.
     @State private var confirmQueue: ImportConfirmQueue?
     /// The last pass, which 返回 on the page before writing goes back to.
@@ -41,6 +41,7 @@ struct NativeImportFlowView: View {
     @State private var ranking = ManualEntryHistory()
     @State private var batchSheetPresented = false
     @State private var parseOptionsPresented = false
+    @State private var parseOptionsDetent = PresentationDetent.medium
     @State private var parseOptionsApplied = false
     @State private var optionsBeforeSheet: (provider: String?, rounding: Bool)?
     @State private var pendingInboxPresented = false
@@ -67,6 +68,7 @@ struct NativeImportFlowView: View {
     @State private var pendingExit: ImportExitAction?
     @State private var warningsExpanded = false
     @State private var completionRevealTrigger = false
+    @State private var completionReveal = LedgerUIImportClosing.Reveal()
 
     private enum ImportExitAction { case close, preparation }
 
@@ -312,7 +314,7 @@ struct NativeImportFlowView: View {
             if !parseOptionsApplied { restoreParseOptions() }
         }) {
             parseOptionsSheet
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.medium, .large], selection: $parseOptionsDetent)
                 .ledgerPrivacyProtectedSheet()
         }
         .sheet(isPresented: $pendingInboxPresented) {
@@ -440,123 +442,51 @@ struct NativeImportFlowView: View {
     }
 
     /// The file being imported, as the head of the parsing and input steps.
-    private var fileHead: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(file.name).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(fileSizeText).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
+    private var fileHead: LedgerUIFormSection {
+        LedgerUIFormSection(id: "file", items: [
+            .content(id: "file", LedgerUIImportNote(title: file.name, detail: fileSizeText, figures: true), ruled: true),
+        ])
     }
 
     /// Picking a file starts parsing straight away; this page names what the
     /// one parse call is checking, without inventing progress it can't report.
     private var parsingView: some View {
-        List {
-            Section { fileHead }
-            Section {
-                parsingStep(String(localized: "读取文件"), detail: fileSizeText, state: .done)
+        LedgerUIFormPage(style: .plain, identifier: "native-import-parsing", sections: [
+            fileHead.listed,
+            LedgerUIFormSection(id: "steps", footer: String(localized: "离开这一页会停止解析，原始账单文件保留。"), items: [
+                parsingStep(String(localized: "读取文件"), detail: fileSizeText, step: .done),
                 parsingStep(String(localized: "识别渠道并解析交易"),
                             detail: providerOverride.map { String(localized: "指定渠道 · \(providerLabel($0))") }
                                 ?? String(localized: "自动识别 · 可在核对页改选渠道"),
-                            state: .running)
-                parsingStep(String(localized: "与账本比对重复"), detail: String(localized: "同日同额的交易默认排除"), state: .waiting)
-            } footer: {
-                Text("离开这一页会停止解析，原始账单文件保留。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .listRowSeparatorTint(BalancedPalette.rule)
-        .accessibilityIdentifier("native-import-parsing")
+                            step: .running),
+                parsingStep(String(localized: "与账本比对重复"), detail: String(localized: "同日同额的交易默认排除"), step: .waiting),
+            ], rule: 50, closing: 50).listed,
+        ])
+        .ledgerListInPlace()
     }
 
-    private enum ParsingStepState { case done, running, waiting }
-
-    private func parsingStep(_ title: String, detail: String, state: ParsingStepState) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Group {
-                switch state {
-                case .done:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(BalancedPalette.ink)
-                case .running:
-                    ProgressView().controlSize(.small).tint(BalancedPalette.fill)
-                case .waiting:
-                    Image(systemName: "circle").foregroundStyle(BalancedPalette.edge)
-                }
-            }
-            .font(.system(size: 15))
-            .frame(width: 22, height: 20)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).balancedFont(size: LedgerType.body, weight: state == .waiting ? .regular : .medium)
-                    .foregroundStyle(state == .waiting ? BalancedPalette.meta : BalancedPalette.ink)
-                Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
+    private func parsingStep(_ title: String, detail: String, step: LedgerUIImportNote.Step) -> LedgerUIFormItem {
+        .content(id: title, LedgerUIImportNote(step: step, title: title, detail: detail), ruled: true)
     }
 
     /// Only reached when parsing can't go on by itself: a ZIP or PDF that
     /// may need its password, or a failed attempt. The options the old preparation page
     /// always showed live here and in the review page's 解析选项.
     private var preparationView: some View {
-        List {
-            Section { fileHead }
-
-            if let errorMessage {
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("没能生成预览").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                        Text(errorMessage).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !file.isImage {
-                            Text("检查文件或手动指定渠道后重试。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        }
-                    }
-                    .padding(.vertical, 6)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("import-preview-error")
-                    if canHandToPilot {
-                        Button("交给 Pilot 读", systemImage: "sparkles") { Task { await handToPilot() } }
-                            .balancedFont(size: LedgerType.body)
-                            .accessibilityIdentifier("import-hand-to-pilot")
-                    }
-                } footer: {
-                    if canHandToPilot {
-                        Text("文件会发给你设置的模型。读出的交易先给你核对，确认后才写入。")
-                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    }
-                }
-            }
-
-            if takesPassword {
-                Section {
-                    SecureField("输入账单密码", text: $archivePassword)
-                        .balancedFont(size: LedgerType.body)
-                        .textContentType(.password)
-                        .accessibilityIdentifier("import-archive-password")
-                } header: {
-                    TerminalSectionLabel(text: String(localized: "账单密码")).listRowBackground(BalancedPalette.page)
-                } footer: {
-                    Text("没有密码就留空。密码只用来打开这份账单，不会保存。")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-            }
-
-            if !file.isImage { parseOptionsSections }
+        var sections = [fileHead]
+        if let errorMessage { sections.append(failureSection(errorMessage)) }
+        if takesPassword {
+            sections.append(LedgerUIFormSection(
+                id: "password", header: String(localized: "账单密码"), footer: String(localized: "没有密码就留空。密码只用来打开这份账单，不会保存。"), items: [
+                    .content(id: "password", LedgerUIFormField(
+                        id: "import-archive-password", placeholder: String(localized: "输入账单密码"), text: archivePassword, kind: .secret,
+                        change: LedgerUIFormAction { archivePassword = $0 }), ruled: true),
+                ]))
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .listRowSeparatorTint(BalancedPalette.rule)
-        .tint(BalancedPalette.fill)
-        .disabled(isPreparing)
-        .scrollDismissesKeyboard(.interactively)
-        .accessibilityIdentifier("native-import-preparation")
+        if !file.isImage { sections += parseOptions }
+        return LedgerUIFormPage(style: .plain, identifier: "native-import-preparation", sections: sections.map(\.listed))
+        .ledgerListInPlace()
+        .allowsHitTesting(!isPreparing)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !file.isImage {
                 Button {
@@ -571,6 +501,21 @@ struct NativeImportFlowView: View {
                 .ledgerGlassDock()
             }
         }
+    }
+
+    private func failureSection(_ message: String) -> LedgerUIFormSection {
+        var section = LedgerUIFormSection(id: "failure", items: [
+            .content(id: "failure", LedgerUIImportNote(
+                title: String(localized: "没能生成预览"), strong: true, detail: message, plain: true,
+                hint: file.isImage ? nil : String(localized: "检查文件或手动指定渠道后重试。"), identifier: "import-preview-error"), ruled: true),
+        ])
+        if canHandToPilot {
+            section.footer = String(localized: "文件会发给你设置的模型。读出的交易先给你核对，确认后才写入。")
+            section.items.append(.row(LedgerUIFormRow(id: "import-hand-to-pilot", icon: "sparkles", title: String(localized: "交给 Pilot 读"), token: .fill,
+                                                      tap: LedgerUIFormAction { Task { await handToPilot() } },
+                                                      labelled: true, least: LedgerUIFormStyle.plain.leastRow)))
+        }
+        return section
     }
 
     // MARK: 交给 Pilot
@@ -606,55 +551,38 @@ struct NativeImportFlowView: View {
 
     /// Channel and Alipay rounding: shared by the input step and the review
     /// page's 解析选项 sheet.
-    @ViewBuilder
-    private var parseOptionsSections: some View {
-        Section {
-            Picker("账单渠道", selection: $providerOverride) {
-                Text("自动识别").tag(String?.none)
-                ForEach(LedgerMobileImportCapabilities.fileImportProviders(from: providers)) { provider in
-                    Text(provider.label).tag(Optional(provider.id))
-                }
-            }
-            .balancedFont(size: LedgerType.body).tint(BalancedPalette.fill)
-            .accessibilityIdentifier("import-provider-menu")
-        } header: {
-            TerminalSectionLabel(text: String(localized: "解析选项")).listRowBackground(BalancedPalette.page)
-        } footer: {
-            Text(selectedProviderDetail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-        }
-
+    private var parseOptions: [LedgerUIFormSection] {
+        let known = LedgerMobileImportCapabilities.fileImportProviders(from: providers)
+        var sections = [
+            LedgerUIFormSection(id: "channel", header: String(localized: "解析选项"), footer: selectedProviderDetail, items: [
+                .row(LedgerUIFormRow(
+                    id: "import-provider-menu", title: String(localized: "账单渠道"),
+                    end: .picker([String(localized: "自动识别")] + known.map(\.label),
+                                 chosen: known.firstIndex { $0.id == providerOverride }.map { $0 + 1 } ?? 0),
+                    choose: LedgerUIFormAction { providerOverride = $0 == 0 ? nil : known[$0 - 1].id })),
+            ]),
+        ]
         if providerOverride.map({ LedgerImportChannelRegistry.current.channel($0)?.has(.fundRounding) == true }) ?? true {
-            Section {
-                Toggle("支付宝基金 9.99 → 10.00 补差", isOn: $alipayFundRounding)
-                    .balancedFont(size: LedgerType.body).toggleStyle(BalancedToggleStyle())
-            } footer: {
-                Text("仅在确认该基金定投需要补 0.01 时开启。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
+            sections.append(LedgerUIFormSection(id: "rounding", footer: String(localized: "仅在确认该基金定投需要补 0.01 时开启。"), items: [
+                .row(LedgerUIFormRow(id: "import-fund-rounding", title: String(localized: "支付宝基金 9.99 → 10.00 补差"),
+                                     end: .toggle(alipayFundRounding), set: LedgerUIFormAction { alipayFundRounding = $0 }, least: 61)),
+            ]))
         }
+        return sections
     }
 
+    /// One list without gaps, whose rows let the glass of a low sheet through.
+    private static let sheetStyle: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.plain
+        style.gap = 0
+        return style
+    }()
+
     private var parseOptionsSheet: some View {
-        NavigationStack {
-            List {
-                parseOptionsSections
-                if preview?.provider == LedgerImportChannel.tableID, session.localRepository != nil {
-                    Section {
-                        Button("重新选择各列") {
-                            parseOptionsPresented = false
-                            Task { await chooseColumnsAgain() }
-                        }
-                        .balancedFont(size: LedgerType.body)
-                        .accessibilityIdentifier("import-choose-columns")
-                    } footer: {
-                        Text("日期、金额或正负读错时用。本次核对修改会清除。")
-                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    }
-                }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+        let sections = parseOptions + columnsAgain
+        return NavigationStack {
+            LedgerUIFormPage(style: Self.sheetStyle, sections: parseOptionsDetent == .large ? sections.map(\.listed) : sections)
             .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
             .navigationTitle("解析选项")
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -677,6 +605,18 @@ struct NativeImportFlowView: View {
                 .ledgerGlassDock()
             }
         }
+    }
+
+    /// For a table whose columns came out wrong.
+    private var columnsAgain: [LedgerUIFormSection] {
+        guard preview?.provider == LedgerImportChannel.tableID, session.localRepository != nil else { return [] }
+        return [LedgerUIFormSection(id: "columns", footer: String(localized: "日期、金额或正负读错时用。本次核对修改会清除。"), items: [
+            .row(LedgerUIFormRow(id: "import-choose-columns", title: String(localized: "重新选择各列"), token: .fill,
+                                 tap: LedgerUIFormAction {
+                                     parseOptionsPresented = false
+                                     Task { await chooseColumnsAgain() }
+                                 }, least: LedgerUIFormStyle.plain.leastRow)),
+        ])]
     }
 
     private func friendlyAccountLabel(_ account: String) -> String {
@@ -706,86 +646,70 @@ struct NativeImportFlowView: View {
     private func fundingPage(_ preview: LedgerImportPreview) -> some View {
         let open = openAccountSet
         let groups = fundingGroups
-        return List {
-            Section {
-                ForEach(groups) { group in fundingRow(group, provider: preview.provider, open: open) }
-                if canRememberFunding(preview), groups.contains(where: { !$0.method.isEmpty }) {
-                    Toggle("记住这些对应关系", isOn: $rememberFundingMappings)
-                        .balancedFont(size: LedgerType.body)
-                        .accessibilityIdentifier("import-funding-remember")
-                }
-            } footer: {
-                Text("新建的账户在你写入账单时才会开立，放弃导入不会留下空账户。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
+        var items: [LedgerUIFormItem] = groups.map { group in
+            .content(id: "method-\(group.method)", fundingRow(group, provider: preview.provider, open: open), ruled: true)
         }
+        if canRememberFunding(preview), groups.contains(where: { !$0.method.isEmpty }) {
+            items.append(.row(LedgerUIFormRow(id: "import-funding-remember", title: String(localized: "记住这些对应关系"),
+                                              end: .systemToggle(rememberFundingMappings),
+                                              set: LedgerUIFormAction { rememberFundingMappings = $0 })))
+        }
+        return LedgerUIFormPage(style: Self.listStyle, identifier: "import-funding", sections: [
+            LedgerUIFormSection(id: "funding", footer: String(localized: "新建的账户在你写入账单时才会开立，放弃导入不会留下空账户。"), items: items).listed,
+        ])
         .ledgerToast($errorMessage)
-        .ledgerReadingList()
-        .tint(BalancedPalette.fill)
-        .disabled(isCommitting)
-        .accessibilityIdentifier("import-funding")
+        .allowsHitTesting(!isCommitting)
         .sheet(isPresented: Binding(get: { fundingPickerMethod != nil }, set: { if !$0 { fundingPickerMethod = nil } })) {
             fundingPicker
         }
     }
 
+    /// A plain list under the page's own bar.
+    private static let listStyle: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.plain
+        style.top = LedgerLayout.pageTopInset
+        return style
+    }()
+
     private var fundingPicker: some View {
         NavigationStack {
-            LedgerAccountPicker(title: String(localized: "选择付款账户"), accounts: bulkFundingChoices, selection: $fundingPick)
+            LedgerAccountPicker(title: String(localized: "选择付款账户"), accounts: bulkFundingChoices,
+                                selection: Binding(get: { "" }, set: { pickFunding($0) }))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("取消") { fundingPickerMethod = nil } }
                 }
         }
-        .onChange(of: fundingPick) { _, account in
-            guard !account.isEmpty, let method = fundingPickerMethod else { return }
-            fundingPick = ""
-            fundingPickerMethod = nil
-            if let group = ImportFundingMapping.groups(reviewedEntries).first(where: { $0.method == method }) {
-                chooseFunding(account, alias: nil, for: group)
-            }
-        }
+    }
+
+    /// At once, while the method is known: the picker closes itself with the choice.
+    private func pickFunding(_ account: String) {
+        guard !account.isEmpty, let method = fundingPickerMethod,
+              let group = ImportFundingMapping.groups(reviewedEntries).first(where: { $0.method == method }) else { return }
+        chooseFunding(account, alias: nil, for: group)
     }
 
     private func canRememberFunding(_ preview: LedgerImportPreview) -> Bool {
         session.localRepository != nil
     }
 
-    private func fundingRow(_ group: ImportFundingGroup, provider: String, open: Set<String>) -> some View {
-        let attention = ImportFundingMapping.needsAttention(group, open: open)
+    private func fundingRow(_ group: ImportFundingGroup, provider: String, open: Set<String>) -> LedgerUIImportFunding {
         let suggestion = ImportFundingMapping.suggestion(forMethod: group.method, provider: provider)
         let existing = suggestion.flatMap { ImportFundingMapping.existingAccount(for: $0, open: open) }
-        let methodTitle = group.method.isEmpty ? String(localized: "未标注付款方式") : group.method
-        return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(methodTitle).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                Text(fundingDetail(group, open: open))
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(attention ? BalancedPalette.secondary : BalancedPalette.meta)
-                    .lineLimit(2)
-            }
-            Spacer(minLength: 0)
-            Menu {
-                if let suggestion, existing == nil {
-                    Button("新建「\(suggestion.alias)」") {
-                        chooseFunding(suggestion.account, alias: suggestion.alias, for: group)
-                    }
-                }
-                if let existing, existing != group.account {
-                    Button("使用「\(friendlyAccountLabel(existing))」") { chooseFunding(existing, alias: nil, for: group) }
-                }
-                Button("选择已有账户…") { fundingPickerMethod = group.method }
-            } label: {
-                Text(attention ? "指定" : "更改")
-                    .balancedFont(size: LedgerType.body, weight: attention ? .semibold : .regular)
-                    .foregroundStyle(attention ? BalancedPalette.ink : BalancedPalette.meta)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityIdentifier("import-funding-menu-\(group.method)")
+        var choices: [LedgerUIImportFunding.Choice] = []
+        if let suggestion, existing == nil {
+            choices.append(.init(title: String(localized: "新建「\(suggestion.alias)」"), tap: LedgerUIFormAction {
+                chooseFunding(suggestion.account, alias: suggestion.alias, for: group)
+            }))
         }
-        .frame(minHeight: 48)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("import-funding-row-\(group.method)")
+        if let existing, existing != group.account {
+            choices.append(.init(title: String(localized: "使用「\(friendlyAccountLabel(existing))」"), tap: LedgerUIFormAction {
+                chooseFunding(existing, alias: nil, for: group)
+            }))
+        }
+        choices.append(.init(title: String(localized: "选择已有账户…"), tap: LedgerUIFormAction { fundingPickerMethod = group.method }))
+        return LedgerUIImportFunding(
+            method: group.method, title: group.method.isEmpty ? String(localized: "未标注付款方式") : group.method,
+            detail: fundingDetail(group, open: open), waits: ImportFundingMapping.needsAttention(group, open: open), choices: choices)
     }
 
     private func fundingDetail(_ group: ImportFundingGroup, open: Set<String>) -> String {
@@ -908,6 +832,7 @@ struct NativeImportFlowView: View {
             Button {
                 optionsBeforeSheet = (providerOverride, alipayFundRounding)
                 parseOptionsApplied = false
+                parseOptionsDetent = .medium
                 parseOptionsPresented = true
             } label: {
                 Image(systemName: "slider.horizontal.3")
@@ -1015,31 +940,15 @@ struct NativeImportFlowView: View {
         let currency = reviewedEntries.first?.currency ?? "CNY"
         let selectedTotals = ImportReviewTotals.byCurrency(selectedEntries)
         return Section {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(providerLabel(preview.provider) + " · " + importRangeText(preview))
-                        .balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.secondary).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text("已勾选 \(selectedEntries.count) / \(reviewedEntries.count)")
-                        .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                }.padding(.bottom, 14)
-                settleRow(String(localized: "勾选金额合计"), totalsText(selectedTotals, fallbackCurrency: currency))
-                settleRow(String(localized: "重复，已跳过"), amountText(preview.skippedDuplicateCount, currency: "", suffix: String(localized: " 行")))
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text("将写入").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    Spacer(minLength: 0)
-                    Text("\(selectedEntries.count) 笔")
-                        .font(BalancedWeight.medium.font(size: LedgerType.title, relativeTo: .title2))
-                        .monospacedDigit().foregroundStyle(BalancedPalette.ink).lineLimit(1).fixedSize()
-                }
-                .padding(.top, 14)
-                .overlay(alignment: .top) { BalancedPalette.ink.frame(height: 1) }
-            }
-            .padding(EdgeInsets(top: 18, leading: 20, bottom: 16, trailing: 20))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(BalancedPalette.sunken)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("import-preview-summary")
+            LedgerUIFormContentHost(content: LedgerUIImportSettled(
+                headline: providerLabel(preview.provider) + " · " + importRangeText(preview),
+                aside: String(localized: "已勾选 \(selectedEntries.count) / \(reviewedEntries.count)"),
+                lines: [
+                    .init(title: String(localized: "勾选金额合计"), value: totalsText(selectedTotals, fallbackCurrency: currency)),
+                    .init(title: String(localized: "重复，已跳过"), value: "\(preview.skippedDuplicateCount)" + String(localized: " 行")),
+                ],
+                title: String(localized: "将写入"), value: String(localized: "\(selectedEntries.count) 笔"),
+                top: 18, bottom: 16, headRoom: 14, lastRoom: 14, identifier: "import-preview-summary"))
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
@@ -1080,31 +989,13 @@ struct NativeImportFlowView: View {
         return parts.isEmpty ? String(localized: "解析详情") : parts.joined(separator: " · ")
     }
 
-    private func settleRow(_ label: String, _ value: Text) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(label).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
-            Spacer(minLength: 0)
-            value.lineLimit(1).fixedSize()
-        }.padding(.vertical, 6)
-    }
-
-    private func amountText(_ minorUnits: Int, currency: String, suffix: String = "") -> Text {
-        let formatted = currency.isEmpty ? "\(minorUnits)\(suffix)" : MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: false) + suffix
-        return Text(formatted)
-            .font(BalancedWeight.text.font(size: LedgerType.body, relativeTo: .body))
-            .monospacedDigit().foregroundColor(BalancedPalette.ink)
-    }
-
-    /// Per-currency totals on one line. A single currency keeps the bare figure
-    /// `amountText` shows; several each carry their own symbol.
-    private func totalsText(_ totals: [(currency: String, minorUnits: Int)], fallbackCurrency: String) -> Text {
+    /// Per-currency totals on one line. A single currency keeps the bare
+    /// figure; several each carry their own symbol.
+    private func totalsText(_ totals: [(currency: String, minorUnits: Int)], fallbackCurrency: String) -> String {
         guard totals.count > 1 else {
-            return amountText(totals.first?.minorUnits ?? 0, currency: totals.first?.currency ?? fallbackCurrency)
+            return MoneyText.format(minorUnits: totals.first?.minorUnits ?? 0, currency: totals.first?.currency ?? fallbackCurrency, showsCurrency: false)
         }
-        let formatted = totals.map { MoneyText.format(minorUnits: $0.minorUnits, currency: $0.currency) }.joined(separator: " · ")
-        return Text(formatted)
-            .font(BalancedWeight.text.font(size: LedgerType.body, relativeTo: .body))
-            .monospacedDigit().foregroundColor(BalancedPalette.ink)
+        return totals.map { MoneyText.format(minorUnits: $0.minorUnits, currency: $0.currency) }.joined(separator: " · ")
     }
 
     private func kvRow(_ label: String, _ value: String) -> some View {
@@ -1401,150 +1292,17 @@ struct NativeImportFlowView: View {
     /// The written batch as a closed account: the double rule, the totals the
     /// person just confirmed, then where to go next.
     private func completionView(_ result: LedgerImportCommitResult) -> some View {
-        let currency = committedEntries.first?.currency ?? reviewedEntries.first?.currency ?? "CNY"
-        let writtenTotals = ImportReviewTotals.byCurrency(committedEntries)
-        let unclassified = committedEntries.filter { ImportReviewQueue.isMissingAccount($0.categoryAccount) }.count
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 6) {
-                    // The double rule closes the account: its two strokes draw in
-                    // from the leading edge, the second a beat after the first,
-                    // then the heading settles. One pass, on arrival only. No
-                    // success haptic here: the island already gives one.
-                    VStack(alignment: .leading, spacing: 2) {
-                        BalancedPalette.ink.frame(width: 40, height: 1)
-                            .keyframeAnimator(initialValue: completionStartsDrawn ? 1.0 : 0, trigger: completionRevealTrigger) { rule, draw in
-                                rule.scaleEffect(x: draw, anchor: .leading)
-                            } keyframes: { _ in
-                                CubicKeyframe(1, duration: 0.28)
-                            }
-                        BalancedPalette.ink.frame(width: 40, height: 1)
-                            .keyframeAnimator(initialValue: completionStartsDrawn ? 1.0 : 0, trigger: completionRevealTrigger) { rule, draw in
-                                rule.scaleEffect(x: draw, anchor: .leading)
-                            } keyframes: { _ in
-                                LinearKeyframe(0, duration: 0.08)
-                                CubicKeyframe(1, duration: 0.28)
-                            }
-                    }
-                    .padding(.bottom, 12)
-                    .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(result.count == 0 ? "账单已归档" : "已写入 \(result.count) 条交易")
-                            .font(BalancedWeight.medium.font(size: LedgerType.title, relativeTo: .title2))
-                            .foregroundStyle(BalancedPalette.ink)
-                        Text(completionDetail(result))
-                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let fillCount = result.postDateFillCount, fillCount > 0 {
-                            Text("另为 \(fillCount) 笔已有交易补写了记账日。")
-                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("import-post-date-fill-count")
-                        }
-                        if let skipped = result.skippedDuplicateCount, skipped > 0 {
-                            Text("\(skipped) 笔账本里已经有了，没有重复写入。")
-                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("import-skipped-duplicate-count")
-                        }
-                    }
-                    .keyframeAnimator(initialValue: completionStartsDrawn ? 1.0 : 0, trigger: completionRevealTrigger) { heading, settle in
-                        heading.opacity(settle).offset(y: (1 - settle) * 6)
-                    } keyframes: { _ in
-                        LinearKeyframe(0, duration: 0.2)
-                        CubicKeyframe(1, duration: 0.3)
-                    }
-                }
-                .padding(EdgeInsets(top: 18, leading: 20, bottom: 20, trailing: 20))
-                .onAppear(perform: revealCompletionIfReady)
-                .onChange(of: preparedBookkeeping == nil) { _, _ in revealCompletionIfReady() }
-
-                if result.count > 0 {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if let preview {
-                            Text(providerLabel(preview.provider) + " · " + importRangeText(preview))
-                                .balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.secondary)
-                                .padding(.bottom, 10)
-                        }
-                        if !committedEntries.isEmpty {
-                            settleRow(String(localized: "写入金额合计"), totalsText(writtenTotals, fallbackCurrency: currency))
-                        }
-                        if reviewedEntries.count > committedEntries.count, !committedEntries.isEmpty {
-                            settleRow(String(localized: "未写入"), amountText(reviewedEntries.count - committedEntries.count,
-                                                                              currency: "", suffix: String(localized: " 笔")))
-                        }
-                        if let preview, preview.skippedDuplicateCount > 0 {
-                            settleRow(String(localized: "重复，已跳过"), amountText(preview.skippedDuplicateCount, currency: "",
-                                                                               suffix: String(localized: " 行")))
-                        }
-                        HStack(alignment: .firstTextBaseline, spacing: 16) {
-                            Text("写入").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                            Spacer(minLength: 0)
-                            Text("\(result.count) 笔")
-                                .font(BalancedWeight.medium.font(size: LedgerType.title, relativeTo: .title2))
-                                .monospacedDigit().foregroundStyle(BalancedPalette.ink)
-                        }
-                        .padding(.top, 12)
-                        .overlay(alignment: .top) { BalancedPalette.ink.frame(height: 1) }
-                    }
-                    .padding(EdgeInsets(top: 16, leading: 20, bottom: 14, trailing: 20))
-                    .background(BalancedPalette.sunken)
-                    .accessibilityElement(children: .combine)
-                }
-
-                if result.readModelPending == true, let progress = session.importIndexProgress {
-                    completionRow(
-                        title: progress.phase == .indexed ? String(localized: "索引已完成") : String(localized: "正在更新索引"),
-                        detail: progress.phase == .indexed ? String(localized: "最新数据已经可以查询。") : String(localized: "系统允许实时活动时会显示在灵动岛。"),
-                        busy: progress.phase != .indexed
-                    )
-                    .accessibilityIdentifier("import-index-progress")
-                }
-
-                if let documentFile = result.documentFile {
-                    completionRow(title: String(localized: "归档位置"),
-                                  detail: URL(fileURLWithPath: documentFile).lastPathComponent, mono: true)
-                }
-
-                if let cleanupError = result.runtimeCleanupError, !cleanupWarningDismissed {
-                    StatusBanner(message: cleanupError) { cleanupWarningDismissed = true }
-                        .padding(.horizontal, 20).padding(.top, 12)
-                }
-
-                if let warning = result.gmailPendingStatusWarning, !cleanupWarningDismissed {
-                    StatusBanner(message: warning) { cleanupWarningDismissed = true }
-                        .padding(.horizontal, 20).padding(.top, 12)
-                }
-
-                if unclassified > 0 {
-                    Text("接下来").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .padding(EdgeInsets(top: 24, leading: 20, bottom: 6, trailing: 20))
-                    Button {
-                        pendingInboxPresented = true
-                    } label: {
-                        HStack(spacing: 14) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("整理 \(unclassified) 笔未分类").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-                                Text("这批里分类仍是 Unknown 的交易").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                            }
-                            Spacer(minLength: 0)
-                            Text("待整理").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
-                        }
-                        .padding(.horizontal, 20)
-                        .frame(minHeight: 48)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                    .accessibilityIdentifier("import-open-pending")
-                }
-            }
-            .padding(.bottom, 24)
-            .ledgerAdaptivePageWidth()
-        }
+        LedgerUIFormPage(style: Self.completionStyle, identifier: "native-import-complete",
+                         sections: [LedgerUIFormSection(id: "written", items: completionItems(result))], host: { id in
+            AnyView(StatusBanner(message: (id == "cleanup" ? result.runtimeCleanupError : result.gmailPendingStatusWarning) ?? "") {
+                cleanupWarningDismissed = true
+            }.padding(.top, 12))
+        })
+        .ledgerListInPlace()
+        .padding(.horizontal, horizontalSizeClass == .regular ? LedgerLayout.regularPagePadding : 0)
         .background(BalancedPalette.page)
-        .accessibilityIdentifier("native-import-complete")
+        .onAppear(perform: revealCompletionIfReady)
+        .onChange(of: preparedBookkeeping == nil) { _, _ in revealCompletionIfReady() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button("完成") { dismiss() }
                 .buttonStyle(.balanced(.primary))
@@ -1554,27 +1312,71 @@ struct NativeImportFlowView: View {
         }
     }
 
-    private func completionRow(title: String, detail: String, busy: Bool = false, mono: Bool = false) -> some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-                Group {
-                    if mono {
-                        Text(detail).balancedMono(size: LedgerType.note)
-                    } else {
-                        Text(detail).balancedFont(size: LedgerType.note)
-                    }
-                }
-                .foregroundStyle(BalancedPalette.meta)
-                .lineLimit(2)
-            }
-            Spacer(minLength: 0)
-            if busy { ProgressView().controlSize(.small).tint(BalancedPalette.fill) }
+    private static let completionStyle: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.page
+        style.top = 0
+        return style
+    }()
+
+    private func completionItems(_ result: LedgerImportCommitResult) -> [LedgerUIFormItem] {
+        var items: [LedgerUIFormItem] = [.content(id: "closing", completionHead(result))]
+        if result.count > 0 { items.append(.content(id: "settled", completionFigures(result))) }
+        if result.readModelPending == true, let progress = session.importIndexProgress {
+            let indexed = progress.phase == .indexed
+            items.append(.content(id: "index", LedgerUIImportOutcome(
+                title: indexed ? String(localized: "索引已完成") : String(localized: "正在更新索引"),
+                detail: indexed ? String(localized: "最新数据已经可以查询。") : String(localized: "系统允许实时活动时会显示在灵动岛。"),
+                busy: !indexed, identifier: "import-index-progress")))
         }
-        .padding(.horizontal, 20)
-        .frame(minHeight: 56)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .accessibilityElement(children: .combine)
+        if let documentFile = result.documentFile {
+            items.append(.content(id: "document", LedgerUIImportOutcome(
+                title: String(localized: "归档位置"), detail: URL(fileURLWithPath: documentFile).lastPathComponent, mono: true)))
+        }
+        if !cleanupWarningDismissed {
+            if result.runtimeCleanupError != nil { items.append(.hosted(id: "cleanup")) }
+            if result.gmailPendingStatusWarning != nil { items.append(.hosted(id: "gmail")) }
+        }
+        let unclassified = committedEntries.filter { ImportReviewQueue.isMissingAccount($0.categoryAccount) }.count
+        if unclassified > 0 {
+            items.append(.content(id: "next", LedgerUIFormWords(text: String(localized: "接下来"),
+                                                                insets: NSDirectionalEdgeInsets(top: 24, leading: 20, bottom: 6, trailing: 20))))
+            items.append(.content(id: "unclassified", LedgerUIImportOutcome(
+                title: String(localized: "整理 \(unclassified) 笔未分类"), detail: String(localized: "这批里分类仍是 Unknown 的交易"), least: 48,
+                identifier: "import-open-pending", value: String(localized: "待整理"), tap: LedgerUIFormAction { pendingInboxPresented = true })))
+        }
+        return items
+    }
+
+    private func completionHead(_ result: LedgerImportCommitResult) -> LedgerUIImportClosing {
+        var lines = [LedgerUIImportClosing.Line(text: completionDetail(result))]
+        if let fills = result.postDateFillCount, fills > 0 {
+            lines.append(.init(text: String(localized: "另为 \(fills) 笔已有交易补写了记账日。"), identifier: "import-post-date-fill-count"))
+        }
+        if let skipped = result.skippedDuplicateCount, skipped > 0 {
+            lines.append(.init(text: String(localized: "\(skipped) 笔账本里已经有了，没有重复写入。"), identifier: "import-skipped-duplicate-count"))
+        }
+        return LedgerUIImportClosing(
+            title: result.count == 0 ? String(localized: "账单已归档") : String(localized: "已写入 \(result.count) 条交易"),
+            lines: lines, drawn: completionStartsDrawn || completionRevealTrigger,
+            reveal: completionStartsDrawn ? nil : completionReveal)
+    }
+
+    private func completionFigures(_ result: LedgerImportCommitResult) -> LedgerUIImportSettled {
+        let currency = committedEntries.first?.currency ?? reviewedEntries.first?.currency ?? "CNY"
+        var lines: [LedgerUIImportSettled.Line] = []
+        if !committedEntries.isEmpty {
+            lines.append(.init(title: String(localized: "写入金额合计"),
+                               value: totalsText(ImportReviewTotals.byCurrency(committedEntries), fallbackCurrency: currency)))
+            if reviewedEntries.count > committedEntries.count {
+                lines.append(.init(title: String(localized: "未写入"), value: "\(reviewedEntries.count - committedEntries.count)" + String(localized: " 笔")))
+            }
+        }
+        if let preview, preview.skippedDuplicateCount > 0 {
+            lines.append(.init(title: String(localized: "重复，已跳过"), value: "\(preview.skippedDuplicateCount)" + String(localized: " 行")))
+        }
+        return LedgerUIImportSettled(
+            headline: preview.map { providerLabel($0.provider) + " · " + importRangeText($0) }, lines: lines,
+            title: String(localized: "写入"), value: String(localized: "\(result.count) 笔"), top: 16, bottom: 14, headRoom: 10, lastRoom: 12)
     }
 
     private func completionDetail(_ result: LedgerImportCommitResult) -> String {

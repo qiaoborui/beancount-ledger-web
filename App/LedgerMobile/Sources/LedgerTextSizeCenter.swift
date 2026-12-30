@@ -71,6 +71,11 @@ enum LedgerTextSizeOverride {
         return UIFontMetrics(forTextStyle: style).scaledValue(for: value)
     }
 
+    /// How much body text has grown, 1 at the standard size.
+    static var growth: CGFloat { scaledValue(17, style: .body) / 17 }
+    /// Text is at one of the accessibility sizes.
+    static var isLarge: Bool { growth > 1.5 }
+
     static func scaledFont(_ font: UIFont, style: UIFont.TextStyle) -> UIFont {
         if let ratio { return font.withSize((font.pointSize * ratio).rounded(.toNearestOrEven)) }
         return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
