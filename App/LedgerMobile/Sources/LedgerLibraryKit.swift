@@ -96,14 +96,12 @@ struct LedgerUILibraryLedger: LedgerUIFormContent, LedgerUISwipedContent {
             done(false)
         }
         remove.image = UIImage(systemName: "trash")
-        remove.accessibilityIdentifier = "local-ledger-swipe-delete-\(key)"
         let edit = UIContextualAction(style: .normal, title: String(localized: "编辑")) { _, _, done in
             self.edit.run(())
             done(true)
         }
         edit.image = UIImage(systemName: "pencil")
         edit.backgroundColor = .ledgerThemed(.fill)
-        edit.accessibilityIdentifier = "local-ledger-swipe-edit-\(key)"
         let swipe = UISwipeActionsConfiguration(actions: [remove, edit])
         swipe.performsFirstActionWithFullSwipe = false
         return swipe
