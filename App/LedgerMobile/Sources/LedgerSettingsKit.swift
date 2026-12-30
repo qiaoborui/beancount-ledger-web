@@ -558,6 +558,7 @@ final class LedgerUIListCardRow: UIView {
     let press = LedgerUIPressable()
     private let title: UILabel
     private let detail: UILabel
+    private let content: UIStackView
     private var least: NSLayoutConstraint!
 
     /// At the accessibility sizes (`large`) the symbol gives its room to the text.
@@ -567,11 +568,11 @@ final class LedgerUIListCardRow: UIView {
         let detailLabel = UILabel()
         self.title = titleLabel
         self.detail = detailLabel
-        super.init(frame: .zero)
         let text = LedgerUI.stack([titleLabel, detailLabel], spacing: 2)
         let icon = large ? nil : symbol.map { LedgerUI.symbol($0, size: 19, color: .ledgerThemed(.ink)) }
         icon?.widthAnchor.constraint(equalToConstant: symbolWidth).isActive = true
-        let content = LedgerUI.stack([icon, text, trailing].compactMap { $0 }, axis: .horizontal, spacing: 12, alignment: .center)
+        content = LedgerUI.stack([icon, text, trailing].compactMap { $0 }, axis: .horizontal, spacing: 12, alignment: .center)
+        super.init(frame: .zero)
         titleLabel.numberOfLines = 0
         detailLabel.numberOfLines = large ? 0 : 1
         for view in [titleLabel, detailLabel, text] {
@@ -618,6 +619,8 @@ final class LedgerUIListCardRow: UIView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    func dim(_ dimmed: Bool) { content.alpha = dimmed ? 0.45 : 1 }
 
     func set(title: String, detail: String?) {
         LedgerUI.set(self.title, title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink))

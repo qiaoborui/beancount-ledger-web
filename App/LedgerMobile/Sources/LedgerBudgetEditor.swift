@@ -151,7 +151,7 @@ struct LedgerBudgetEditor: View {
                 let figure = LedgerBudgetText.figure(usual, currency: report.currency, home: report.currency, visible: session.amountsVisible)
                 return String(localized: "按平时的花法，\(LedgerBudgetText.every(draft.period))大约 \(figure)")
             },
-            begins: request.line == nil && request.account == nil,
+            begins: request.line == nil && request.account == nil ? .amount : nil,
             rename: LedgerUIFormAction { draft.name = $0 }, write: LedgerUIFormAction { amount = $0 },
             choose: LedgerUIFormAction { draft.currency = $0 },
             useUsual: LedgerUIFormAction {

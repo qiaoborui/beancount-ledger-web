@@ -622,6 +622,13 @@ final class LedgerUIRollingLabel: UILabel {
         attributedText = next
     }
 
+    /// Shows `next` at once, whatever is still rolling.
+    func settle(on next: NSAttributedString) {
+        last = nil
+        if !ghosts.isEmpty { sweep() }
+        attributedText = next
+    }
+
     func play() {
         guard let last, let next = attributedText else { return }
         self.last = nil

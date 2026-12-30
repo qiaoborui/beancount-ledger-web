@@ -20,9 +20,6 @@ struct LedgerCashFlowEditor: View {
     @State private var busy = false
     @State private var deleting = false
     @State private var errorMessage: String?
-    @FocusState private var focused: Field?
-
-    private enum Field { case name, amount }
 
     init(request: LedgerCashFlowEditRequest) {
         self.request = request
@@ -51,45 +48,10 @@ struct LedgerCashFlowEditor: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                    details
-                    Text("只用来预测，不会记进账本的收支。等真的发生了，记下那一笔，这条就自动划掉。")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, LedgerSpace.card).padding(.top, LedgerSpace.small)
-                    preview
-                    if request.planned != nil {
-                        Button { deleting = true } label: {
-                            Text("删除这一笔").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.expense)
-                                .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(busy)
-                        .padding(.top, LedgerSpace.page)
-                        .accessibilityIdentifier("cash-flow-delete")
-                    }
-                }
-                .padding(.horizontal, LedgerSpace.page)
-                .padding(.top, 6)
-                .padding(.bottom, LedgerSpace.section)
-            }
+            LedgerUICardFormPage(margin: LedgerSpace.page, top: 6, bottom: LedgerSpace.section, parts: parts, dock: LedgerUICardDock(
+                id: "cash-flow-save", title: String(localized: "保存"), enabled: canSave || busy, busy: busy, rides: true,
+                tap: LedgerUIFormAction { Task { await save() } }))
             .ledgerToast($errorMessage)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
-            .safeAreaInset(edge: .bottom) {
-                Button { Task { await save() } } label: { PrimaryButtonLabel(title: String(localized: "保存"), loading: busy) }
-                    .buttonStyle(.plain)
-                    .disabled(!canSave)
-                    .opacity(canSave || busy ? 1 : 0.4)
-                    .padding(.horizontal, LedgerSpace.page)
-                    .padding(.vertical, LedgerSpace.small)
-                    .background(BalancedPalette.page)
-                    .accessibilityIdentifier("cash-flow-save")
-            }
             .navigationTitle(request.planned == nil ? "加一笔预计" : "编辑预计")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -106,89 +68,69 @@ struct LedgerCashFlowEditor: View {
             }
         }
         .interactiveDismissDisabled(busy)
-        .onAppear { if request.planned == nil { focused = .name } }
     }
 
-    private var header: some View {
-        VStack(spacing: 2) {
-            TextField("例如：车险", text: $draft.name)
-                .balancedFont(size: LedgerType.title, weight: .semibold)
-                .multilineTextAlignment(.center)
-                .focused($focused, equals: .name)
-                .submitLabel(.next)
-                .onSubmit { focused = .amount }
-                .frame(minHeight: 44)
-                .accessibilityLabel("名称")
-                .accessibilityIdentifier("cash-flow-name")
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: MoneyText.currencySymbol(for: draft.currency)).balancedFont(size: LedgerType.title, weight: .medium)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .frame(minWidth: 44, alignment: .trailing)
-                TextField("0", text: $amount)
-                    .keyboardType(.decimalPad)
-                    .balancedFont(size: LedgerType.hero, weight: .medium).monospacedDigit()
-                    .fixedSize()
-                    .focused($focused, equals: .amount)
-                    .foregroundStyle(LedgerBudgetInput.minorUnits(amount) == nil ? BalancedPalette.expense : BalancedPalette.ink)
-                    .accessibilityLabel("金额")
-                    .accessibilityIdentifier("cash-flow-amount")
-                // As wide as the currency, so the number stays in the middle.
-                Color.clear.frame(width: 44, height: 1)
-            }
+    // MARK: Content
+
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = [
+            .content(id: "header", LedgerUIBudgetAmount(
+                prefix: "cash-flow", name: draft.name, suggestion: String(localized: "例如：车险"), amount: amount,
+                valid: LedgerBudgetInput.minorUnits(amount) != nil, currency: draft.currency, begins: request.planned == nil ? .name : nil,
+                rename: LedgerUIFormAction { draft.name = $0 }, write: LedgerUIFormAction { amount = $0 })),
+            .card(id: "details", details),
+            .content(id: "note", LedgerUIFormWords(
+                text: String(localized: "只用来预测，不会记进账本的收支。等真的发生了，记下那一笔，这条就自动划掉。"),
+                insets: NSDirectionalEdgeInsets(top: 0, leading: LedgerSpace.card, bottom: 0, trailing: LedgerSpace.card)), gap: LedgerSpace.small),
+        ]
+        parts += preview
+        if request.planned != nil {
+            parts.append(.plain(id: "cash-flow-delete", title: String(localized: "删除这一笔"), token: .expense, enabled: !busy, gap: LedgerSpace.page,
+                                tap: LedgerUIFormAction { deleting = true }))
         }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, LedgerSpace.page)
+        return parts
     }
 
-    private var details: some View {
-        LedgerCard {
-            LedgerCardSegments(options: [false, true], selection: $draft.isIncome,
-                               title: { $0 ? String(localized: "收入") : String(localized: "支出") },
-                               identifier: { $0 ? "cash-flow-income" : "cash-flow-expense" })
-                .padding(LedgerSpace.medium)
-            LedgerCardField(title: String(localized: "哪天")) {
-                DatePicker("哪天", selection: $date, in: firstDay..., displayedComponents: .date).labelsHidden().recurringControlSize()
-                    .accessibilityIdentifier("cash-flow-date")
-            }
-            LedgerCardField(title: String(localized: "每年都有")) {
-                Toggle(isOn: $draft.yearly) { EmptyView() }.toggleStyle(BalancedToggleStyle())
-                    .accessibilityLabel("每年都有")
-                    .accessibilityIdentifier("cash-flow-yearly")
-            }
-        }
+    private var details: [LedgerUICardItem] {
+        [
+            .choice(LedgerUICardChoice(
+                id: "kind", titles: [String(localized: "支出"), String(localized: "收入")], identifiers: ["cash-flow-expense", "cash-flow-income"],
+                chosen: draft.isIncome ? 1 : 0, choose: LedgerUIFormAction { draft.isIncome = $0 == 1 })),
+            .field(LedgerUICardField(id: "cash-flow-date", title: String(localized: "哪天"), control: .date(date), earliest: firstDay,
+                                     pick: LedgerUIFormAction { date = $0 })),
+            .field(LedgerUICardField(id: "cash-flow-yearly", title: String(localized: "每年都有"), control: .toggle(draft.yearly), own: true,
+                                     set: LedgerUIFormAction { draft.yearly = $0 })),
+        ]
     }
 
     // MARK: Preview
 
     /// Only in the page's own currency: a foreign sum is valued by the engine.
-    @ViewBuilder private var preview: some View {
+    private var preview: [LedgerUICardPart] {
         let draft = filled
-        if draft.amount > 0, draft.currency == request.report.currency {
-            let forecast = LedgerCashFlowForecast(request.report, settings: session.cashFlowSettings, span: request.report.daily.days.count,
-                                                  extra: draft.item)
-            LedgerEventHeading(title: String(localized: "加上以后")).padding(.top, 28).padding(.bottom, LedgerSpace.medium)
-            if let day = forecast.days.first(where: { $0.offset > 0 && $0.date >= draft.date }) {
-                // Until a month after it: a year ahead says little about this one.
-                let lowest = forecast.lowest(within: max(LedgerCashFlowScreen.near, day.offset + 31))
-                LedgerCard {
-                    previewRow(String(localized: "\(LedgerEventText.monthDay(day.date))剩"), day, forecast)
-                    previewRow(lowest.offset == 0 ? String(localized: "最低，今天") : String(localized: "最低，\(LedgerEventText.monthDay(lowest.date))"),
-                               lowest, forecast)
-                }
-                .accessibilityIdentifier("cash-flow-preview")
-            } else {
-                Text("在一年以后，到时候才会算进来。").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
-            }
+        guard draft.amount > 0, draft.currency == request.report.currency else { return [] }
+        let forecast = LedgerCashFlowForecast(request.report, settings: session.cashFlowSettings, span: request.report.daily.days.count,
+                                              extra: draft.item)
+        let heading = LedgerUICardPart.content(id: "preview-heading", LedgerUIEventHeading(
+            title: String(localized: "加上以后"), insets: NSDirectionalEdgeInsets(top: 28, leading: 0, bottom: LedgerSpace.medium, trailing: 0)))
+        guard let day = forecast.days.first(where: { $0.offset > 0 && $0.date >= draft.date }) else {
+            return [heading, .content(id: "far", LedgerUIFormWords(
+                text: String(localized: "在一年以后，到时候才会算进来。"), token: .secondary, insets: .zero, size: LedgerType.body))]
         }
+        // Until a month after it: a year ahead says little about this one.
+        let lowest = forecast.lowest(within: max(LedgerCashFlowScreen.near, day.offset + 31))
+        return [heading, .card(id: "preview", [
+            row("day", String(localized: "\(LedgerEventText.monthDay(day.date))剩"), day, forecast),
+            row("lowest", lowest.offset == 0 ? String(localized: "最低，今天") : String(localized: "最低，\(LedgerEventText.monthDay(lowest.date))"),
+                lowest, forecast),
+        ])]
     }
 
-    private func previewRow(_ title: String, _ day: LedgerCashFlowForecast.Day, _ forecast: LedgerCashFlowForecast) -> some View {
-        LedgerCardField(title: title) {
-            Text(LedgerCashFlowText.figure(day.balance, currency: forecast.currency, visible: session.amountsVisible))
-                .monospacedDigit()
-                .foregroundStyle(day.balance < forecast.floor ? BalancedPalette.expense : BalancedPalette.ink)
-        }
-        .accessibilityElement(children: .combine)
+    private func row(_ id: String, _ title: String, _ day: LedgerCashFlowForecast.Day, _ forecast: LedgerCashFlowForecast) -> LedgerUICardItem {
+        .entry(LedgerUICardEntry(
+            id: "cash-flow-preview-" + id, title: title,
+            value: LedgerCashFlowText.figure(day.balance, currency: forecast.currency, visible: session.amountsVisible),
+            token: day.balance < forecast.floor ? .expense : .ink, strong: false))
     }
 
     // MARK: Changes
@@ -206,7 +148,7 @@ struct LedgerCashFlowEditor: View {
 
     private func write(_ change: () async throws -> Void) async {
         guard !busy else { return }
-        focused = nil
+        LedgerUI.endEditing()
         busy = true
         defer { busy = false }
         do {

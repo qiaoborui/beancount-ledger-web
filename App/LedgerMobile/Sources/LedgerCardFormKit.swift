@@ -38,6 +38,8 @@ struct LedgerUICardField: Equatable {
     /// The app's own switch rather than the system's, whose white knob is
     /// lost on the light fill of dark mode.
     var own = false
+    /// Before an amount that is as wide as what is written, such as a currency.
+    var unit: String?
     var write: LedgerUIFormAction<String>?
     var pick: LedgerUIFormAction<Date>?
     var step: LedgerUIFormAction<Int>?
@@ -72,6 +74,9 @@ struct LedgerUICardEntry: Equatable {
     /// Between the value and what follows it.
     var spacing: CGFloat = 12
     var enabled = true
+    /// The row ends in the app's switch, which alone takes the touches.
+    var on: Bool?
+    var set: LedgerUIFormAction<Bool>?
     var tap: LedgerUIFormAction<Void>?
     /// The row opens a menu of these instead.
     var menu: [String] = []
@@ -465,6 +470,12 @@ struct LedgerUICardFormPage: View {
 }
 
 extension LedgerUI {
+    /// What is written in a field, or its placeholder, and the caret after it.
+    static func width(of field: UITextField) -> CGFloat {
+        let text = field.text.flatMap { $0.isEmpty ? nil : $0 } ?? field.placeholder ?? ""
+        return ceil((text as NSString).size(withAttributes: [.font: field.font ?? font(LedgerType.body)]).width) + 3
+    }
+
     /// Ends whatever is being written, wherever the caret is.
     static func endEditing() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -549,6 +560,8 @@ private final class LedgerUICardView: LedgerAgentCardSurface {
             } else if let old = shown[item.id], old.item == item, let row = old.view as? LedgerUICardItemView {
                 row.item = item
                 view = row
+            } else if let row = shown[item.id]?.view as? LedgerUICardItemView, row.turns(to: item) {
+                view = row
             } else if case let .choice(choice) = item, let row = shown[item.id]?.view as? LedgerUICardChoiceRow {
                 row.fill(choice)
                 view = row
@@ -579,6 +592,7 @@ private final class LedgerUICardView: LedgerAgentCardSurface {
 @MainActor
 private final class LedgerUICardItemView: UIView {
     var item: LedgerUICardItem
+    private var knob: LedgerUISwitch?
 
     init(_ item: LedgerUICardItem, large: Bool) {
         self.item = item
@@ -601,6 +615,35 @@ private final class LedgerUICardItemView: UIView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// Whether `next` is the same row with its switch, or how dim it is, changed.
+    func turns(to next: LedgerUICardItem) -> Bool {
+        guard case var .entry(old) = item, case let .entry(new) = next, let knob, let on = new.on else { return false }
+        (old.on, old.dimmed) = (new.on, new.dimmed)
+        guard old == new else { return false }
+        item = next
+        knob.set(on, animated: window != nil)
+        knob.accessibilityValue = on ? "1" : "0"
+        (subviews.first as? LedgerUIListCardRow)?.dim(new.dimmed)
+        return true
+    }
+
+    private func makeKnob(_ entry: LedgerUICardEntry, _ on: Bool) -> UIView {
+        let knob = LedgerUISwitch()
+        knob.set(on, animated: false)
+        knob.isEnabled = entry.enabled
+        knob.isAccessibilityElement = true
+        knob.accessibilityTraits = entry.enabled ? LedgerUISwitch.traits : [LedgerUISwitch.traits, .notEnabled]
+        knob.accessibilityIdentifier = entry.id
+        knob.accessibilityLabel = entry.title
+        knob.accessibilityValue = on ? "1" : "0"
+        knob.onChange = { [weak self] on in
+            guard let self, case let .entry(entry) = item else { return }
+            entry.set?.run(on)
+        }
+        self.knob = knob
+        return knob
+    }
+
     private func run() {
         switch item {
         case let .entry(entry): entry.tap?.run(())
@@ -620,7 +663,7 @@ private final class LedgerUICardItemView: UIView {
             return label
         }
         let mark = entry.mark.map { LedgerUI.symbol($0.symbol, size: $0.size, weight: $0.strong ? .semibold : .regular, color: .ledgerThemed($0.token)) }
-        let ends: [UIView] = [value as UIView?, mark, entry.chevron ? LedgerUI.chevron() : nil].compactMap { $0 }
+        let ends: [UIView] = [value as UIView?, mark, entry.on.map { makeKnob(entry, $0) }, entry.chevron ? LedgerUI.chevron() : nil].compactMap { $0 }
         let trailing = ends.count > 1 ? LedgerUI.stack(ends, axis: .horizontal, spacing: entry.spacing, alignment: .center) : ends.first
         let row = LedgerUIListCardRow(symbol: entry.symbol, title: entry.title, detail: entry.detail, large: large, dimmed: entry.dimmed,
                                       trailing: trailing, onTap: entry.tap == nil && entry.menu.isEmpty ? nil : { [weak self] in self?.run() })
@@ -628,6 +671,8 @@ private final class LedgerUICardItemView: UIView {
             choices(entry, over: row)
             return row
         }
+        // Its words and its switch are read one by one.
+        if entry.on != nil { return row }
         guard entry.tap != nil else {
             row.isAccessibilityElement = true
             row.accessibilityTraits = .staticText
@@ -722,6 +767,8 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
     private let press = LedgerUIPressable()
     private let input = UITextField()
     private let suffix = UILabel()
+    private let unit = UILabel()
+    private var wide: NSLayoutConstraint?
     private let picker = UIDatePicker()
     private let stepper = UIStepper()
     private let toggle = UISwitch()
@@ -789,7 +836,7 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
     /// Whether the row's own control can show `next`.
     func takes(_ next: LedgerUICardField) -> Bool {
         guard next.title == field.title || !isWriting, next.bare == field.bare,
-              next.grand == field.grand, next.own == field.own else { return false }
+              next.grand == field.grand, (next.unit == nil) == (field.unit == nil), next.own == field.own else { return false }
         return switch (field.control, next.control) {
         case let (.text(_, _, old, _), .text(_, _, new, _)): old == new
         case (.date, .date), (.time, .time), (.stepper, .stepper), (.toggle, .toggle), (.open, .open), (.value, .value): true
@@ -806,22 +853,25 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
             input.textColor = .ledgerThemed(.ink)
             input.font = field.grand ? LedgerUI.font(LedgerType.title, .medium).ledgerMonospacedDigits
                 : kind == .amount ? LedgerUI.font(LedgerType.body).ledgerMonospacedDigits : LedgerUI.font(LedgerType.body)
-            if !field.grand { input.inputAccessoryView = LedgerUI.keyboardBar(for: input) }
+            if !field.grand, field.unit == nil { input.inputAccessoryView = LedgerUI.keyboardBar(for: input) }
             input.setContentHuggingPriority(.defaultLow - 2, for: .horizontal)
             input.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             kind.dress(input)
             input.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
+                measure()
                 field.write?.run(input.text ?? "")
             }, for: .editingChanged)
             suffix.setContentHuggingPriority(.required, for: .horizontal)
             suffix.setContentCompressionResistancePriority(.required, for: .horizontal)
+            if field.unit != nil { controls.addArrangedSubview(unit) }
             controls.addArrangedSubview(input)
             controls.addArrangedSubview(suffix)
-            // The field takes what the title leaves.
+            // The field takes what the title leaves, unless it follows a unit.
             let wide = input.widthAnchor.constraint(equalToConstant: 2000)
-            wide.priority = .defaultLow - 1
+            wide.priority = field.unit == nil ? .defaultLow - 1 : .defaultHigh - 1
             wide.isActive = true
+            self.wide = wide
         case .date, .time:
             if case .time = field.control { picker.datePickerMode = .time } else { picker.datePickerMode = .date }
             picker.preferredDatePickerStyle = .compact
@@ -859,6 +909,10 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
         }
     }
 
+    private func measure() {
+        if field.unit != nil { wide?.constant = LedgerUI.width(of: input) }
+    }
+
     func fill(_ next: LedgerUICardField) {
         if next.title != field.title { LedgerUI.set(title, next.title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink)) }
         field = next
@@ -869,6 +923,8 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
             input.placeholder = placeholder
             // Setting the same words would move the caret and end a word half typed.
             if input.markedTextRange == nil, input.text != text { input.text = text }
+            measure()
+            LedgerUI.set(self.unit, next.unit ?? "", font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.meta))
             suffix.isHidden = unit == nil
             LedgerUI.set(suffix, unit ?? "", font: LedgerUI.font(next.grand ? LedgerType.note : LedgerType.body), color: .ledgerThemed(.meta))
         case let .date(date), let .time(date):

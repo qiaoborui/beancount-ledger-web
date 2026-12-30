@@ -3,7 +3,7 @@ import UIKit
 
 // The days as slim bars that slide under the middle of the page. It is a
 // UIScrollView with a layer for each bar in view, so that a finger, its fling
-// and the scale all move without SwiftUI drawing anything.
+// and the scale all move without the page drawing anything.
 
 /// The day in the middle. Only what shows it observes this, not the page.
 @MainActor
@@ -36,21 +36,48 @@ final class LedgerCashFlowCursor: ObservableObject {
     }
 }
 
-struct LedgerCashFlowTimeline: UIViewRepresentable {
-    let screen: LedgerCashFlowScreen
-    let cursor: LedgerCashFlowCursor
+/// The bars on the page, and the day in the middle for VoiceOver, which steps
+/// through them.
+struct LedgerUICashFlowTimeline: LedgerUIFormContent {
+    var screen: LedgerCashFlowScreen
+    var visible: Bool
+    var cursor: LedgerCashFlowCursor
 
-    func makeUIView(context: Context) -> LedgerCashFlowTimelineView {
-        let view = LedgerCashFlowTimelineView()
-        view.accessibilityElementsHidden = true
-        return view
-    }
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.screen === rhs.screen && lhs.visible == rhs.visible && lhs.cursor === rhs.cursor }
 
-    func updateUIView(_ view: LedgerCashFlowTimelineView, context: Context) {
-        cursor.timeline = view
-        let cursor = cursor, screen = screen
-        view.arrived = { cursor.arrived($0, in: screen) }
-        view.show(screen)
+    func makeContentView() -> any UIView & UIContentView { TimelineView(self) }
+
+    private final class TimelineView: LedgerUIFormContentView<LedgerUICashFlowTimeline> {
+        private let timeline = LedgerCashFlowTimelineView()
+
+        override func build() {
+            // Out to the page's edges: the days come from before and go on.
+            pin(timeline, NSDirectionalEdgeInsets(top: 0, leading: -LedgerSpace.page, bottom: 0, trailing: -LedgerSpace.page))
+            timeline.heightAnchor.constraint(equalToConstant: 226).isActive = true
+            isAccessibilityElement = true
+            accessibilityTraits = .adjustable
+            accessibilityLabel = String(localized: "余额走势")
+            accessibilityIdentifier = "cash-flow-chart"
+        }
+
+        override func fill() {
+            let cursor = content.cursor, screen = content.screen
+            cursor.timeline = timeline
+            timeline.arrived = { cursor.arrived($0, in: screen) }
+            timeline.show(screen)
+        }
+
+        override var accessibilityValue: String? {
+            get {
+                let day = content.screen.day(content.cursor.day)
+                return LedgerCashFlowText.title(day, in: content.screen) + " "
+                    + LedgerCashFlowText.figure(day.balance, currency: content.screen.report.currency, visible: content.visible)
+            }
+            set {}
+        }
+
+        override func accessibilityIncrement() { content.cursor.go(content.cursor.day + 1) }
+        override func accessibilityDecrement() { content.cursor.go(content.cursor.day - 1) }
     }
 }
 
@@ -87,7 +114,7 @@ final class LedgerCashFlowTimelineView: UIView, UIScrollViewDelegate {
     private var drawn: CFTimeInterval = 0
     private var width: CGFloat = 0
     private var opened = false
-    /// In the middle of a SwiftUI update or a layout, where nothing may be
+    /// In the middle of an update or a layout, where nothing may be
     /// published.
     private var isPlacing = false
 

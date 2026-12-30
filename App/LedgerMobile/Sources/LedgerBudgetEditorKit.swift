@@ -2,24 +2,30 @@
 import UIKit
 
 // What the sheet of one budget shows, in UIKit: its name and amount, and the
-// spending it covers; and the two buttons under 整理预算.
+// spending it covers; and the two buttons under 整理预算. The name and amount
+// stand on 加一笔预计 too.
 
 /// The name over the amount with its currency, both in the middle, and what
 /// the categories usually cost.
 struct LedgerUIBudgetAmount: LedgerUIFormContent {
+    enum Start { case name, amount }
+
+    /// What tests find its fields by begins with this.
+    var prefix = "budget"
     var name: String
     var suggestion: String
     var amount: String
     var valid: Bool
     var currency: String
-    var currencies: [String]
+    /// None where the currency cannot be changed.
+    var currencies: [String] = []
     var usual: String?
-    /// The amount is written in as soon as it is on the page.
-    var begins: Bool
+    /// The field written in as soon as it is on the page.
+    var begins: Start?
     var rename: LedgerUIFormAction<String>
     var write: LedgerUIFormAction<String>
-    var choose: LedgerUIFormAction<String>
-    var useUsual: LedgerUIFormAction<Void>
+    var choose: LedgerUIFormAction<String>?
+    var useUsual: LedgerUIFormAction<Void>?
 
     func makeContentView() -> any UIView & UIContentView { AmountView(self) }
 
@@ -36,9 +42,9 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
 
         override func build() {
             name.delegate = self
-            name.returnKeyType = .done
+            name.returnKeyType = content.currencies.isEmpty ? .next : .done
             name.accessibilityLabel = String(localized: "名称")
-            name.accessibilityIdentifier = "budget-name"
+            name.accessibilityIdentifier = content.prefix + "-name"
             name.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 content.rename.run(name.text ?? "")
@@ -46,20 +52,20 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
             amount.keyboardType = .decimalPad
             amount.placeholder = "0"
             amount.accessibilityLabel = String(localized: "金额")
-            amount.accessibilityIdentifier = "budget-amount"
+            amount.accessibilityIdentifier = content.prefix + "-amount"
             amount.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 measure()
                 content.write.run(amount.text ?? "")
             }, for: .editingChanged)
             currency.showsMenuAsPrimaryAction = true
-            currency.accessibilityIdentifier = "budget-currency"
+            currency.accessibilityIdentifier = content.prefix + "-currency"
             symbol.isUserInteractionEnabled = false
             words.textAlignment = .center
             usual.hold(words, centered: true)
             usual.accessibilityHint = String(localized: "用这个金额")
             usual.accessibilityIdentifier = "budget-usual"
-            usual.tap = { [weak self] in self?.content.useUsual.run(()) }
+            usual.tap = { [weak self] in self?.content.useUsual?.run(()) }
 
             let line = UIView()
             for view in [symbol, currency, amount] as [UIView] {
@@ -76,7 +82,7 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
                 amount.topAnchor.constraint(equalTo: line.topAnchor),
                 amount.bottomAnchor.constraint(equalTo: line.bottomAnchor),
                 amount.trailingAnchor.constraint(lessThanOrEqualTo: line.trailingAnchor),
-                line.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+                line.heightAnchor.constraint(greaterThanOrEqualToConstant: content.currencies.isEmpty ? 0 : 44),
                 symbol.trailingAnchor.constraint(equalTo: amount.leadingAnchor, constant: -6),
                 symbol.leadingAnchor.constraint(greaterThanOrEqualTo: line.leadingAnchor),
                 symbol.firstBaselineAnchor.constraint(equalTo: amount.firstBaselineAnchor),
@@ -93,8 +99,7 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
 
         /// As wide as what is written, and the caret after it.
         private func measure() {
-            let text = amount.text.flatMap { $0.isEmpty ? nil : $0 } ?? "0"
-            wide.constant = ceil((text as NSString).size(withAttributes: [.font: amount.font ?? LedgerUI.font(LedgerType.hero)]).width) + 3
+            wide.constant = LedgerUI.width(of: amount)
         }
 
         override func fill() {
@@ -107,8 +112,9 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
             LedgerUI.set(symbol, MoneyText.currencySymbol(for: content.currency), font: LedgerUI.font(LedgerType.title, .medium), color: .ledgerThemed(.ink))
             currency.accessibilityLabel = String(localized: "币种，当前为\(content.currency)")
             currency.menu = UIMenu(title: String(localized: "币种"), options: .singleSelection, children: content.currencies.map { code in
-                UIAction(title: code, state: code == content.currency ? .on : .off) { [weak self] _ in self?.content.choose.run(code) }
+                UIAction(title: code, state: code == content.currency ? .on : .off) { [weak self] _ in self?.content.choose?.run(code) }
             })
+            currency.isHidden = content.currencies.isEmpty
             LedgerUI.set(words, content.usual ?? "", font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits, color: .ledgerThemed(.meta))
             words.textAlignment = .center
             usual.accessibilityLabel = content.usual
@@ -126,13 +132,13 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            guard window != nil, content.begins, !began else { return }
+            guard window != nil, let start = content.begins, !began else { return }
             began = true
-            DispatchQueue.main.async { [weak self] in self?.amount.becomeFirstResponder() }
+            DispatchQueue.main.async { [weak self] in (start == .name ? self?.name : self?.amount)?.becomeFirstResponder() }
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-            textField.resignFirstResponder()
+            if textField.returnKeyType == .next { amount.becomeFirstResponder() } else { textField.resignFirstResponder() }
             return true
         }
     }
