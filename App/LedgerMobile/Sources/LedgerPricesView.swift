@@ -124,25 +124,9 @@ struct LedgerPriceEntrySheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    field("代码", prompt: "VOO", text: $commodity, identifier: "price-commodity")
-                    field("单价", prompt: "0.00", text: $amount, identifier: "price-amount")
-                        .keyboardType(.decimalPad)
-                    field("计价货币", prompt: "CNY", text: $currency, identifier: "price-currency")
-                    DatePicker(selection: $date, in: ...Date(), displayedComponents: .date) {
-                        Text("日期").balancedFont(size: LedgerType.body, weight: .text)
-                    }
-                    .listRowBackground(BalancedPalette.page)
-                } footer: {
-                    Text(entry?.directive ?? String(localized: "代码要和账本里的一致。"))
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                }
-            }
+            LedgerUIFormPage(style: .plain, sections: [section])
             .ledgerToast($errorMessage)
             .terminalNativeChrome()
-            .disabled(saving)
             .navigationTitle("录入价格")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -160,17 +144,19 @@ struct LedgerPriceEntrySheet: View {
         .interactiveDismissDisabled(saving)
     }
 
-    private func field(_ title: LocalizedStringKey, prompt: String, text: Binding<String>, identifier: String) -> some View {
-        HStack {
-            Text(title).balancedFont(size: LedgerType.body, weight: .text)
-            TextField(text: text, prompt: Text(verbatim: prompt)) { Text(title) }
-                .multilineTextAlignment(.trailing)
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier(identifier)
-        }
-        .frame(minHeight: 44)
-        .listRowBackground(BalancedPalette.page)
+    private var section: LedgerUIFormSection {
+        LedgerUIFormSection(id: "price", footer: entry?.directive ?? String(localized: "代码要和账本里的一致。"), items: [
+            field(String(localized: "代码"), prompt: "VOO", text: $commodity, id: "price-commodity"),
+            field(String(localized: "单价"), prompt: "0.00", text: $amount, id: "price-amount", kind: .amount),
+            field(String(localized: "计价货币"), prompt: "CNY", text: $currency, id: "price-currency"),
+            .content(id: "price-date", LedgerUIPriceDay(date: date, enabled: !saving, pick: LedgerUIFormAction { date = $0 }), ruled: true),
+        ])
+    }
+
+    private func field(_ title: String, prompt: String, text: Binding<String>, id: String,
+                       kind: LedgerUIFormField.Kind = .capitals) -> LedgerUIFormItem {
+        .content(id: id, LedgerUIPriceField(id: id, title: title, placeholder: prompt, text: text.wrappedValue, kind: kind,
+                                            enabled: !saving, change: LedgerUIFormAction { text.wrappedValue = $0 }), ruled: true)
     }
 
     private func save() async {
