@@ -9,6 +9,8 @@ import UIKit
 @MainActor
 final class ImportPress: LedgerUIEntryControl {
     var words: [UILabel] = []
+    /// What else in it tests look for.
+    var others: [UIView] = []
 
     /// Drawn quieter, and deaf, while it cannot be used.
     func allow(_ allowed: Bool) {
@@ -18,7 +20,7 @@ final class ImportPress: LedgerUIEntryControl {
     }
 
     override var automationElements: [Any]? {
-        get { words }
+        get { words + others }
         set { super.automationElements = newValue }
     }
 }

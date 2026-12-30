@@ -7,13 +7,21 @@ import UIKit
 
 /// The system's small spinner, which UIKit has only in the next size up. It
 /// is the large one in large text.
-private final class SmallWheel: UIView {
-    init() {
-        super.init(frame: .zero)
+@MainActor
+final class LedgerUISmallWheel: UIView {
+    /// How wide it is in a line that makes room for the larger one.
+    static var room: CGFloat { LedgerTextSizeOverride.isLarge ? 39.5 : 14 }
+
+    private let side: CGFloat
+
+    init(roomy: Bool = false) {
         let large = LedgerTextSizeOverride.isLarge
+        side = roomy ? Self.room : 14
+        super.init(frame: .zero)
         let wheel = UIActivityIndicatorView(style: large ? .large : .medium)
         wheel.color = .ledgerThemed(.fill)
         if !large { wheel.transform = CGAffineTransform(scaleX: 0.7, y: 0.7) }
+        if large, roomy { wheel.transform = CGAffineTransform(scaleX: 1.13, y: 1.13) }
         wheel.startAnimating()
         wheel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(wheel)
@@ -25,7 +33,7 @@ private final class SmallWheel: UIView {
 
     required init?(coder: NSCoder) { nil }
 
-    override var intrinsicContentSize: CGSize { CGSize(width: 14, height: 14) }
+    override var intrinsicContentSize: CGSize { CGSize(width: side, height: side) }
 }
 
 // MARK: - The file
@@ -73,7 +81,7 @@ struct LedgerUIImportNote: LedgerUIFormContent {
             case .done: mark = LedgerUI.symbol("checkmark.circle.fill", size: 15, color: .ledgerThemed(.ink))
             case .waiting: mark = LedgerUI.symbol("circle", size: 15, color: .ledgerThemed(.edge))
             case .running:
-                mark = SmallWheel()
+                mark = LedgerUISmallWheel()
             }
             NSLayoutConstraint.activate([
                 mark.widthAnchor.constraint(equalToConstant: 22),
@@ -382,7 +390,7 @@ struct LedgerUIImportOutcome: LedgerUIFormContent {
             }
             if content.tap != nil { pieces.append(LedgerUI.chevron()) }
             if content.busy {
-                let wheel = SmallWheel()
+                let wheel = LedgerUISmallWheel()
                 wheel.setContentHuggingPriority(.required, for: .horizontal)
                 pieces.append(wheel)
             }
