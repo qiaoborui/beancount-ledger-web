@@ -19,15 +19,12 @@ private final class InvestmentHeadView: UIView {
     private let caption = UILabel()
     private let figure = UILabel()
     private let line = UILabel()
+    private var font = UIFont.systemFont(ofSize: 0)
+    private var pieces: [Piece] = []
+    private var gap: CGFloat = 0
 
     init() {
         super.init(frame: .zero)
-        for label in [figure, line] {
-            label.adjustsFontSizeToFitWidth = true
-            label.baselineAdjustment = .alignBaselines
-        }
-        figure.minimumScaleFactor = 0.6
-        line.minimumScaleFactor = 0.7
         LedgerUIPins(LedgerUI.stack([caption, figure, line], spacing: LedgerSpace.tight), in: self).set(.zero)
         isAccessibilityElement = true
         accessibilityTraits = .staticText
@@ -43,21 +40,47 @@ private final class InvestmentHeadView: UIView {
 
     /// `gap` lies between two pieces of the line.
     func show(_ title: String, _ amount: String, _ pieces: [Piece], gap: CGFloat) {
+        font = LedgerAgentRowType.font(LedgerType.hero, .semibold, relativeTo: .title1).ledgerMonospacedDigits
+        self.pieces = pieces
+        self.gap = gap
         LedgerUI.set(caption, title, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
-        LedgerUI.set(figure, amount, font: LedgerAgentRowType.font(LedgerType.hero, .semibold, relativeTo: .title1).ledgerMonospacedDigits,
-                     color: .ledgerThemed(.ink))
-        let font = LedgerUI.font(LedgerType.body).ledgerMonospacedDigits
+        LedgerUI.set(figure, amount, font: font, color: .ledgerThemed(.ink))
+        line.isHidden = pieces.isEmpty
+        accessibilityLabel = LedgerUI.spoken([title, amount] + pieces.map(\.text))
+        fit()
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        fit()
+        super.layoutSubviews()
+    }
+
+    /// By hand: a label that shrinks itself keeps the height of the large one.
+    private func fit() {
+        let small = LedgerUI.fitted(figure.text ?? "", font, width: bounds.width, least: 0.6)
+        if figure.font != small { figure.font = small }
+        let full = LedgerUI.font(LedgerType.body).ledgerMonospacedDigits
+        var text = words(full)
+        var size = full.pointSize
+        while bounds.width > 0, size > full.pointSize * 0.7, ceil(text.size().width) > bounds.width {
+            size = max(full.pointSize * 0.7, size - 0.5)
+            text = words(full.withSize(size))
+        }
+        if line.attributedText != text { line.attributedText = text }
+    }
+
+    private func words(_ font: UIFont) -> NSAttributedString {
         let text = NSMutableAttributedString()
         for (index, piece) in pieces.enumerated() {
             if index > 0 {
+                // In the digits' font, not the one of the words before it.
                 let space = (" " as NSString).size(withAttributes: [.font: font]).width
-                text.append(NSAttributedString(string: " ", attributes: [.font: font, .kern: gap - space]))
+                text.append(NSAttributedString(string: "\u{200B}", attributes: [.font: font, .kern: max(0, gap - space / 2)]))
             }
             text.append(NSAttributedString(string: piece.text, attributes: [.font: font, .foregroundColor: UIColor.ledgerThemed(piece.token)]))
         }
-        line.attributedText = text
-        line.isHidden = pieces.isEmpty
-        accessibilityLabel = LedgerUI.spoken([title, amount] + pieces.map(\.text))
+        return text
     }
 }
 
@@ -914,11 +937,12 @@ struct LedgerUIInvestmentRealized: LedgerUIFormContent, LedgerUIInsetContent {
         private let amount = UILabel()
         private let arrow = LedgerUI.symbol("chevron.right", size: 11, weight: .semibold, color: .ledgerThemed(.edge))
         private let foot = LedgerUIRule()
+        private var line = UIStackView()
 
         override func build() {
             amount.setContentCompressionResistancePriority(.required, for: .horizontal)
-            let line = LedgerUI.stack([LedgerUI.stack([title, caption], spacing: 2), LedgerUI.spacer(), amount, arrow],
-                                      axis: .horizontal, spacing: LedgerSpace.small, alignment: .center)
+            line = LedgerUI.stack([LedgerUI.stack([title, caption], spacing: 2), LedgerUI.spacer(), amount, arrow],
+                                  axis: .horizontal, spacing: LedgerSpace.small, alignment: .center)
             press.hold(line, centered: true)
             press.heightAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
             press.accessibilityIdentifier = "investments-realized"
@@ -952,6 +976,7 @@ struct LedgerUIInvestmentRealized: LedgerUIFormContent, LedgerUIInsetContent {
                 }
             }
             press.isEnabled = sold
+            line.alpha = sold ? 1 : 0.5
             press.accessibilityLabel = LedgerUI.spoken([String(localized: "已实现收益"), detail, content.amount])
             press.accessibilityValue = !sold ? nil : content.open ? String(localized: "已展开") : String(localized: "已收起")
         }
@@ -979,9 +1004,21 @@ struct LedgerUIInvestmentFact: LedgerUIFormContent, LedgerUIInsetContent {
             set { super.automationElements = newValue }
         }
 
+        override func supports(_ configuration: any UIContentConfiguration) -> Bool {
+            super.supports(configuration) && ((configuration as? LedgerUIInvestmentFact)?.note == nil) == (content.note == nil)
+        }
+
         override func build() {
             for label in [title, note] { label.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal) }
-            let row = LedgerUI.stack([title, note, LedgerUI.spacer(), value], axis: .horizontal, spacing: LedgerSpace.small, alignment: .firstBaseline)
+            // Beside the title, even hidden, the note would push it down. In
+            // large text it stands under both, or the value has no room.
+            let under = content.note != nil && traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            let words = content.note == nil || under ? [title] : [title, note]
+            var row = LedgerUI.stack(words + [LedgerUI.spacer(), value], axis: .horizontal, spacing: LedgerSpace.small, alignment: .firstBaseline)
+            if under {
+                note.numberOfLines = 0
+                row = LedgerUI.stack([row, note], spacing: 2)
+            }
             let box = LedgerUI.padded(row, UIEdgeInsets(top: 10, left: 0, bottom: 10, right: 0))
             pin(box, content.insets)
             InvestmentRule.draw(.foot, on: box, in: self)
@@ -1073,6 +1110,8 @@ struct LedgerUIPriceField: LedgerUIFormContent {
             title.setContentHuggingPriority(.required, for: .horizontal)
             field.textAlignment = .right
             field.delegate = self
+            // Once: dressed again, a field drops what is being typed.
+            content.kind.dress(field)
             field.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 content.change.run(field.text ?? "")
@@ -1087,7 +1126,6 @@ struct LedgerUIPriceField: LedgerUIFormContent {
             field.textColor = .ledgerThemed(.ink)
             field.placeholder = content.placeholder
             field.isEnabled = content.enabled
-            content.kind.dress(field)
             field.accessibilityIdentifier = content.id
             field.accessibilityLabel = content.title
             rebind()
@@ -1129,7 +1167,7 @@ struct LedgerUIPriceDay: LedgerUIFormContent {
                 content.pick.run(picker.date)
             }, for: .valueChanged)
             pin(LedgerUI.stack([title, LedgerUI.spacer(), picker], axis: .horizontal, spacing: 8, alignment: .center),
-                NSDirectionalEdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 16))
+                NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16))
         }
 
         override func fill() {
