@@ -95,6 +95,8 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     var figures = false
     /// What tests find the words by.
     var identifier: String?
+    /// In the system's body font.
+    var typed = false
 
     func makeContentView() -> any UIView & UIContentView { WordsView(self) }
 
@@ -142,7 +144,7 @@ struct LedgerUIFormWords: LedgerUIFormContent {
             words.isSelectable = content.selectable
             words.isUserInteractionEnabled = content.selectable
             words.attributedText = NSAttributedString(string: content.text, attributes: [
-                .font: content.mono ? LedgerUI.mono(content.size)
+                .font: content.typed ? UIFont.preferredFont(forTextStyle: .body) : content.mono ? LedgerUI.mono(content.size)
                     : content.figures ? LedgerUI.font(content.size).ledgerMonospacedDigits : LedgerUI.font(content.size),
                 .foregroundColor: UIColor.ledgerThemed(content.token),
             ])
