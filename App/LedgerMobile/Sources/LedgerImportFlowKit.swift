@@ -5,6 +5,29 @@ import UIKit
 // The pages around an import's review, in UIKit: the file being read, what
 // went wrong, the accounts its payment methods book to, and what was written.
 
+/// The system's small spinner, which UIKit has only in the next size up. It
+/// is the large one in large text.
+private final class SmallWheel: UIView {
+    init() {
+        super.init(frame: .zero)
+        let large = LedgerTextSizeOverride.isLarge
+        let wheel = UIActivityIndicatorView(style: large ? .large : .medium)
+        wheel.color = .ledgerThemed(.fill)
+        if !large { wheel.transform = CGAffineTransform(scaleX: 0.7, y: 0.7) }
+        wheel.startAnimating()
+        wheel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(wheel)
+        NSLayoutConstraint.activate([
+            wheel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            wheel.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override var intrinsicContentSize: CGSize { CGSize(width: 14, height: 14) }
+}
+
 // MARK: - The file
 
 /// The file being imported, a step of reading it, or why it was not read.
@@ -50,16 +73,13 @@ struct LedgerUIImportNote: LedgerUIFormContent {
             case .done: mark = LedgerUI.symbol("checkmark.circle.fill", size: 15, color: .ledgerThemed(.ink))
             case .waiting: mark = LedgerUI.symbol("circle", size: 15, color: .ledgerThemed(.edge))
             case .running:
-                let wheel = UIActivityIndicatorView(style: .medium)
-                wheel.color = .ledgerThemed(.fill)
-                wheel.startAnimating()
-                mark = wheel
+                mark = SmallWheel()
             }
             NSLayoutConstraint.activate([
                 mark.widthAnchor.constraint(equalToConstant: 22),
                 mark.heightAnchor.constraint(equalToConstant: 20),
             ])
-            row.addArrangedSubview(ImportWords(LedgerUI.stack([mark, column], axis: .horizontal, spacing: 12, alignment: .top),
+            row.addArrangedSubview(ImportWords(LedgerUI.stack([mark, column, LedgerUI.spacer()], axis: .horizontal, spacing: 12, alignment: .top),
                                                words: words, identifier: content.identifier))
         }
     }
@@ -84,9 +104,17 @@ struct LedgerUIImportFunding: LedgerUIFormContent {
 
     func makeContentView() -> any UIView & UIContentView { FundingView(self) }
 
+    /// One element to UI tests, whose title would take its taps.
+    private final class MenuButton: UIButton {
+        override var automationElements: [Any]? {
+            get { [] }
+            set { super.automationElements = newValue }
+        }
+    }
+
     private final class FundingView: LedgerUIFormContentView<LedgerUIImportFunding> {
         private let row = UIStackView()
-        private let menu = UIButton(type: .custom)
+        private let menu = MenuButton(type: .custom)
 
         override func build() {
             row.axis = .horizontal
@@ -99,19 +127,20 @@ struct LedgerUIImportFunding: LedgerUIFormContent {
                 menu.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
                 menu.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             ])
+            row.addArrangedSubview(menu)
             pin(row, NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16), least: 48)
         }
 
         override func fill() {
-            for old in row.arrangedSubviews { old.removeFromSuperview() }
+            // The button stays: it is the source of a menu that may still be closing.
+            for old in row.arrangedSubviews where old !== menu { old.removeFromSuperview() }
             let title = ImportPiece.words(content.title, LedgerType.body, .regular, .ink)
             let detail = ImportPiece.words(content.detail, LedgerType.note, .regular, content.waits ? .secondary : .meta, lines: 2)
             detail.lineBreakMode = .byTruncatingTail
             let words = ImportWords(LedgerUI.stack([title, detail], spacing: 3), words: [title, detail],
                                     identifier: "import-funding-row-\(content.method)")
             words.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
-            row.addArrangedSubview(words)
-            row.addArrangedSubview(menu)
+            row.insertArrangedSubview(words, at: 0)
             let word = content.waits ? String(localized: "指定") : String(localized: "更改")
             menu.setAttributedTitle(NSAttributedString(string: word, attributes: [
                 .font: LedgerUI.font(LedgerType.body, content.waits ? .semibold : .regular),
@@ -175,10 +204,11 @@ struct LedgerUIImportSettled: LedgerUIFormContent {
             let whole = UIStackView()
             whole.axis = .vertical
             if let headline = content.headline {
-                let name = ImportPiece.words(headline, LedgerType.note, .medium, .secondary)
+                let name = ImportPiece.words(headline, LedgerType.note, .medium, .secondary, lines: content.aside == nil ? 0 : 1)
                 words.append(name)
-                var pieces: [UIView] = [name, LedgerUI.spacer()]
+                var pieces: [UIView] = [name]
                 if let aside = content.aside {
+                    pieces.append(LedgerUI.spacer())
                     let label = ImportPiece.words(aside, figures: true)
                     label.setContentCompressionResistancePriority(.required, for: .horizontal)
                     words.append(label)
@@ -189,6 +219,15 @@ struct LedgerUIImportSettled: LedgerUIFormContent {
             }
             for line in content.lines {
                 let value = ImportPiece.words(line.value, LedgerType.body, .regular, .ink, figures: true)
+                // Amounts in several currencies go under their name in large text.
+                if line.value.contains(" · "), LedgerTextSizeOverride.isLarge {
+                    let name = ImportPiece.words(line.title, LedgerType.body, .regular, .secondary, lines: 0)
+                    value.numberOfLines = 0
+                    words += [name, value]
+                    whole.addArrangedSubview(LedgerUI.padded(LedgerUI.stack([name, value], spacing: 3),
+                                                             UIEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)))
+                    continue
+                }
                 whole.addArrangedSubview(LedgerUI.padded(pair(line.title, value, size: LedgerType.body, token: .secondary),
                                                          UIEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)))
             }
@@ -218,6 +257,14 @@ struct LedgerUIImportSettled: LedgerUIFormContent {
 /// strokes draw in from the leading edge, one a beat after the other, and the
 /// words settle after them, once.
 struct LedgerUIImportClosing: LedgerUIFormContent {
+    /// Whether the rule has been drawn in, whichever view did it.
+    @MainActor
+    final class Reveal: Equatable {
+        fileprivate var played = false
+
+        nonisolated static func == (lhs: Reveal, rhs: Reveal) -> Bool { lhs === rhs }
+    }
+
     struct Line: Equatable {
         var text: String
         var identifier: String?
@@ -226,13 +273,14 @@ struct LedgerUIImportClosing: LedgerUIFormContent {
     var title: String
     var lines: [Line]
     var drawn: Bool
+    /// None where the page is drawn from the start.
+    var reveal: Reveal?
 
     func makeContentView() -> any UIView & UIContentView { ClosingView(self) }
 
     private final class ClosingView: LedgerUIFormContentView<LedgerUIImportClosing> {
         private let strokes = [UIView(), UIView()]
         private let words = UIStackView()
-        private var drawn: Bool?
 
         override func build() {
             for stroke in strokes {
@@ -259,17 +307,29 @@ struct LedgerUIImportClosing: LedgerUIFormContent {
                 label.accessibilityIdentifier = line.identifier
                 words.addArrangedSubview(label)
             }
-            guard drawn != content.drawn else { return }
-            let reveals = drawn == false && content.drawn && window != nil
-            drawn = content.drawn
+            show()
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { show() }
+        }
+
+        private func show() {
+            let waits = content.drawn && content.reveal?.played == false
+            let drawn = content.drawn && !waits
             // Grown from the leading end.
             let flat = CGAffineTransform(translationX: -20, y: 0).scaledBy(x: 0.001, y: 1)
-            guard reveals else {
-                for stroke in strokes { stroke.transform = content.drawn ? .identity : flat }
-                words.alpha = content.drawn ? 1 : 0
-                words.transform = content.drawn ? .identity : CGAffineTransform(translationX: 0, y: 6)
-                return
-            }
+            for stroke in strokes { stroke.transform = drawn ? .identity : flat }
+            words.alpha = drawn ? 1 : 0
+            words.transform = drawn ? .identity : CGAffineTransform(translationX: 0, y: 6)
+            // The list puts its rows in place without animation, and would take this one's.
+            if waits { DispatchQueue.main.async { [weak self] in self?.play() } }
+        }
+
+        private func play() {
+            guard window != nil, content.drawn, let reveal = content.reveal, !reveal.played else { return }
+            reveal.played = true
             for (index, stroke) in strokes.enumerated() {
                 UIView.animate(withDuration: 0.28, delay: Double(index) * 0.08, options: .curveEaseInOut) { stroke.transform = .identity }
             }
@@ -312,8 +372,7 @@ struct LedgerUIImportOutcome: LedgerUIFormContent {
             detail.lineBreakMode = .byTruncatingTail
             var words = [title, detail]
             let names = LedgerUI.stack([title, detail], spacing: 3)
-            names.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
-            var pieces: [UIView] = [names]
+            var pieces: [UIView] = [names, LedgerUI.spacer()]
             if let text = content.value {
                 let value = ImportPiece.words(text)
                 value.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -323,9 +382,7 @@ struct LedgerUIImportOutcome: LedgerUIFormContent {
             }
             if content.tap != nil { pieces.append(LedgerUI.chevron()) }
             if content.busy {
-                let wheel = UIActivityIndicatorView(style: .medium)
-                wheel.color = .ledgerThemed(.fill)
-                wheel.startAnimating()
+                let wheel = SmallWheel()
                 wheel.setContentHuggingPriority(.required, for: .horizontal)
                 pieces.append(wheel)
             }

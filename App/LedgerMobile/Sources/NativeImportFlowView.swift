@@ -42,6 +42,7 @@ struct NativeImportFlowView: View {
     @State private var ranking = ManualEntryHistory()
     @State private var batchSheetPresented = false
     @State private var parseOptionsPresented = false
+    @State private var parseOptionsDetent = PresentationDetent.medium
     @State private var parseOptionsApplied = false
     @State private var optionsBeforeSheet: (provider: String?, rounding: Bool)?
     @State private var pendingInboxPresented = false
@@ -68,6 +69,7 @@ struct NativeImportFlowView: View {
     @State private var pendingExit: ImportExitAction?
     @State private var warningsExpanded = false
     @State private var completionRevealTrigger = false
+    @State private var completionReveal = LedgerUIImportClosing.Reveal()
 
     private enum ImportExitAction { case close, preparation }
 
@@ -313,7 +315,7 @@ struct NativeImportFlowView: View {
             if !parseOptionsApplied { restoreParseOptions() }
         }) {
             parseOptionsSheet
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.medium, .large], selection: $parseOptionsDetent)
                 .ledgerPrivacyProtectedSheet()
         }
         .sheet(isPresented: $pendingInboxPresented) {
@@ -451,7 +453,7 @@ struct NativeImportFlowView: View {
     /// one parse call is checking, without inventing progress it can't report.
     private var parsingView: some View {
         LedgerUIFormPage(style: .plain, identifier: "native-import-parsing", sections: [
-            fileHead,
+            fileHead.listed,
             LedgerUIFormSection(id: "steps", footer: String(localized: "离开这一页会停止解析，原始账单文件保留。"), items: [
                 parsingStep(String(localized: "读取文件"), detail: fileSizeText, step: .done),
                 parsingStep(String(localized: "识别渠道并解析交易"),
@@ -459,7 +461,7 @@ struct NativeImportFlowView: View {
                                 ?? String(localized: "自动识别 · 可在核对页改选渠道"),
                             step: .running),
                 parsingStep(String(localized: "与账本比对重复"), detail: String(localized: "同日同额的交易默认排除"), step: .waiting),
-            ]),
+            ], rule: 50, closing: 50).listed,
         ])
     }
 
@@ -482,7 +484,7 @@ struct NativeImportFlowView: View {
                 ]))
         }
         if !file.isImage { sections += parseOptions }
-        return LedgerUIFormPage(style: .plain, identifier: "native-import-preparation", sections: sections)
+        return LedgerUIFormPage(style: .plain, identifier: "native-import-preparation", sections: sections.map(\.listed))
         .allowsHitTesting(!isPreparing)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !file.isImage {
@@ -510,7 +512,7 @@ struct NativeImportFlowView: View {
             section.footer = String(localized: "文件会发给你设置的模型。读出的交易先给你核对，确认后才写入。")
             section.items.append(.row(LedgerUIFormRow(id: "import-hand-to-pilot", icon: "sparkles", title: String(localized: "交给 Pilot 读"), token: .fill,
                                                       tap: LedgerUIFormAction { Task { await handToPilot() } },
-                                                      least: LedgerUIFormStyle.plain.leastRow)))
+                                                      labelled: true, least: LedgerUIFormStyle.plain.leastRow)))
         }
         return section
     }
@@ -562,15 +564,23 @@ struct NativeImportFlowView: View {
         if providerOverride.map({ LedgerImportChannelRegistry.current.channel($0)?.has(.fundRounding) == true }) ?? true {
             sections.append(LedgerUIFormSection(id: "rounding", footer: String(localized: "仅在确认该基金定投需要补 0.01 时开启。"), items: [
                 .row(LedgerUIFormRow(id: "import-fund-rounding", title: String(localized: "支付宝基金 9.99 → 10.00 补差"),
-                                     end: .toggle(alipayFundRounding), set: LedgerUIFormAction { alipayFundRounding = $0 })),
+                                     end: .toggle(alipayFundRounding), set: LedgerUIFormAction { alipayFundRounding = $0 }, least: 61)),
             ]))
         }
         return sections
     }
 
+    /// One list without gaps, whose rows let the glass of a low sheet through.
+    private static let sheetStyle: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.plain
+        style.gap = 0
+        return style
+    }()
+
     private var parseOptionsSheet: some View {
-        NavigationStack {
-            LedgerUIFormPage(style: .plain, sections: parseOptions + columnsAgain)
+        let sections = parseOptions + columnsAgain
+        return NavigationStack {
+            LedgerUIFormPage(style: Self.sheetStyle, sections: parseOptionsDetent == .large ? sections.map(\.listed) : sections)
             .background(BalancedPalette.page)
             .navigationTitle("解析选项")
             .navigationBarTitleDisplayMode(.inline)
@@ -644,7 +654,7 @@ struct NativeImportFlowView: View {
                                               set: LedgerUIFormAction { rememberFundingMappings = $0 })))
         }
         return LedgerUIFormPage(style: Self.listStyle, identifier: "import-funding", sections: [
-            LedgerUIFormSection(id: "funding", footer: String(localized: "新建的账户在你写入账单时才会开立，放弃导入不会留下空账户。"), items: items),
+            LedgerUIFormSection(id: "funding", footer: String(localized: "新建的账户在你写入账单时才会开立，放弃导入不会留下空账户。"), items: items).listed,
         ])
         .ledgerToast($errorMessage)
         .allowsHitTesting(!isCommitting)
@@ -821,6 +831,7 @@ struct NativeImportFlowView: View {
             Button {
                 optionsBeforeSheet = (providerOverride, alipayFundRounding)
                 parseOptionsApplied = false
+                parseOptionsDetent = .medium
                 parseOptionsPresented = true
             } label: {
                 Image(systemName: "slider.horizontal.3")
@@ -1344,7 +1355,8 @@ struct NativeImportFlowView: View {
         }
         return LedgerUIImportClosing(
             title: result.count == 0 ? String(localized: "账单已归档") : String(localized: "已写入 \(result.count) 条交易"),
-            lines: lines, drawn: completionStartsDrawn || completionRevealTrigger)
+            lines: lines, drawn: completionStartsDrawn || completionRevealTrigger,
+            reveal: completionStartsDrawn ? nil : completionReveal)
     }
 
     private func completionFigures(_ result: LedgerImportCommitResult) -> LedgerUIImportSettled {
