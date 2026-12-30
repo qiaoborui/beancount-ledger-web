@@ -10872,16 +10872,6 @@
         }
       }
     },
-    "内置 Linux 的终端 · MIT" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Built-in Linux terminal · MIT"
-          }
-        }
-      }
-    },
     "内置 Linux 的运行环境 · GPL" : {
       "localizations" : {
         "en" : {
