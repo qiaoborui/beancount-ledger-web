@@ -72,6 +72,14 @@ struct LedgerAnalysisView: View {
         return resource
     }
 
+    /// What the page shows. One branch for all of it, so the page keeps its
+    /// place while a newer reading takes over.
+    private var shown: (resource: LedgerAnalysisResource, stale: Bool)? {
+        if let resource, loadedKey == requestKey, session.phase == .ready, !session.privacyShielded { return (resource, false) }
+        if let cached = session.cachedAnalysisResource(kind.resourceKind) { return (cached, false) }
+        return staleInvestments.map { ($0, true) }
+    }
+
     private var portfolio: LedgerPortfolio? {
         guard session.phase == .ready, !session.privacyShielded,
               case let .investments(data)? = session.cachedAnalysisResource(.investments) ?? staleInvestments else { return nil }
@@ -86,12 +94,10 @@ struct LedgerAnalysisView: View {
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                if let resource, loadedKey == requestKey, session.phase == .ready, !session.privacyShielded {
-                    content(resource)
-                } else if let cached = session.cachedAnalysisResource(kind.resourceKind) {
-                    content(cached)
-                } else if let staleInvestments {
-                    content(staleInvestments).opacity(0.45).allowsHitTesting(false)
+                if let shown {
+                    content(shown.resource)
+                        .opacity(shown.stale ? 0.45 : 1)
+                        .allowsHitTesting(!shown.stale)
                 } else if let errorMessage {
                     VStack(spacing: LedgerSpacing.lg) {
                         EmptyLedgerState(icon: "exclamationmark.triangle", title: String(localized: "分析数据加载失败"), detail: errorMessage)
@@ -123,24 +129,23 @@ struct LedgerAnalysisView: View {
 
     @ViewBuilder
     private func content(_ resource: LedgerAnalysisResource) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: LedgerSpacing.lg) {
-                switch resource {
-                case let .incomeExpense(data):
+        Group {
+            switch resource {
+            case let .incomeExpense(data):
+                ScrollView {
                     TerminalIncomeExpenseReport(data: data)
-                case let .investments(data):
-                    InvestmentsReport(data: data, showsNative: investmentsInNativeCurrency)
+                        .padding(.horizontal, horizontalSizeClass == .regular ? 0 : 20)
+                        .padding(.bottom, 24)
+                        .ledgerAdaptivePageWidth()
                 }
+                .accessibilityIdentifier("analysis-content-\(kind.rawValue)")
+                .refreshable { await refresh() }
+            case let .investments(data):
+                InvestmentsReport(data: data, showsNative: investmentsInNativeCurrency, refresh: refresh)
             }
-            .padding(.horizontal, horizontalSizeClass == .regular ? 0 : 20)
-            .padding(.top, 0)
-            .padding(.bottom, 24)
-            .ledgerAdaptivePageWidth()
         }
         .ledgerToast($errorMessage)
         .id(kind)
-        .accessibilityIdentifier("analysis-content-\(kind.rawValue)")
-        .refreshable { await refresh() }
     }
 
     private func load(replacingContent: Bool = true) async {
