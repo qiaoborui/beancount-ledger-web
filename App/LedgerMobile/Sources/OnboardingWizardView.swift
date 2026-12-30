@@ -72,7 +72,7 @@ struct OnboardingWizardView: View {
 
     @State private var categoryDrafts: [CategoryDraft] = CategoryPresets.sections.map { section in
         let subnames = section.items.map(\.name).joined(separator: String(localized: "、"))
-        let isRecommended = ["exp_food", "exp_daily", "exp_transport", "exp_home", "exp_fun", "exp_health", "inc_career", "inc_invest"].contains(section.id)
+        let isRecommended = Self.recommended.contains(section.id)
         return CategoryDraft(
             id: section.id,
             name: section.name,
@@ -213,62 +213,32 @@ struct OnboardingWizardView: View {
         }
     }
 
+    /// A step's page, whose parts are in line with the page's margins.
+    private func page(_ identifier: String, top: CGFloat = 2, _ parts: [LedgerUICardPart]) -> some View {
+        LedgerUICardFormPage(identifier: identifier, margin: 20, top: top, bottom: 48, parts: parts)
+    }
+
+    private func words(_ id: String, _ text: String, size: CGFloat = LedgerType.note, token: LedgerThemeToken = .meta, strong: Bool = false,
+                       gap: CGFloat = 0) -> LedgerUICardPart {
+        .content(id: id, LedgerUIFormWords(text: text, token: token, insets: .zero, size: size, strong: strong), gap: gap)
+    }
+
     // MARK: - 步骤 1: 起名字与货币（d02）
     private var welcomeStepView: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("先给它起个名字")
-                    .balancedFont(size: LedgerType.title, weight: .semibold)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .padding(.top, 6)
-                    .padding(.bottom, 8)
-                Text("账本是磁盘上的一个文件夹。名字只影响这里的显示，文件名之后随时可以改。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .padding(.bottom, 24)
-
-                Text("账本名称").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                TextField("账本名称", text: $ledgerName)
-                    .balancedFont(size: LedgerType.body)
-                    .padding(.vertical, 10)
-                    .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-                    .padding(.bottom, 16)
-
-                BalancedSectionLabel(text: String(localized: "记账货币"))
-                VStack(spacing: 0) {
-                    ForEach(AccountPresets.commonCurrencies, id: \.self) { cur in
-                        Button {
-                            selectedCurrency = cur
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(currencyName(for: cur)).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                    Text("\(cur) · \(currencySymbol(for: cur))").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                }
-                                Spacer()
-                                if selectedCurrency == cur {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(BalancedPalette.ink)
-                                }
-                            }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                    }
-                }
-                Text("这是估值货币。其它币种按录入当日的汇率折算到它。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .padding(.top, 10)
-
-                Spacer(minLength: 24)
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
-        }
+        let currencies = AccountPresets.commonCurrencies
+        return page("wizard-welcome", top: 6, [
+            words("title", String(localized: "先给它起个名字"), size: LedgerType.title, token: .ink, strong: true),
+            words("about", String(localized: "账本是磁盘上的一个文件夹。名字只影响这里的显示，文件名之后随时可以改。"), gap: 8),
+            words("name-label", String(localized: "账本名称"), gap: 24),
+            .content(id: "name", LedgerUIFormField(
+                id: "wizard-name", placeholder: String(localized: "账本名称"), text: ledgerName, underlined: true,
+                insets: NSDirectionalEdgeInsets(top: 10, leading: 0, bottom: 0, trailing: 0), change: LedgerUIFormAction { ledgerName = $0 })),
+            .content(id: "currency-label", LedgerUIWizardLabel(text: String(localized: "记账货币")), gap: 16),
+            .content(id: "currency", LedgerUIWizardChoices(
+                lines: currencies.map { .init(id: "wizard-currency-\($0)", title: currencyName(for: $0), code: "\($0) · \(currencySymbol(for: $0))") },
+                chosen: currencies.firstIndex(of: selectedCurrency), choose: LedgerUIFormAction { selectedCurrency = currencies[$0] })),
+            words("currency-note", String(localized: "这是估值货币。其它币种按录入当日的汇率折算到它。"), gap: 10),
+        ])
     }
 
     private func currencyName(for currency: String) -> String {
@@ -284,173 +254,97 @@ struct OnboardingWizardView: View {
     }
 
     // MARK: - 步骤 2: 常用账户与期初余额（d03）
-    private var accountsStepView: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("已勾选 \(accountDrafts.filter(\.isSelected).count) 个。填了余额的账户会在 accounts.bean 里生成一条 open 加上期初 balance 断言。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .padding(.top, 2)
-                    .padding(.bottom, 10)
+    private var accountsStepView: some View { page("wizard-accounts", accountParts) }
 
-                accountSection(title: String(localized: "移动支付"), category: .wallet)
-                accountSection(title: String(localized: "银行储蓄卡"), category: .bank, showsMore: true)
-                accountSection(title: String(localized: "信用卡与信用消费 (负债)"), liabilityOnly: true, showsMore: true)
-                Text("信用卡填的是当前待还欠款（已还清请留空）。切勿填写信用总额度，避免净资产被扣减。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .padding(.top, 2)
-                    .padding(.bottom, 8)
-                accountSection(title: String(localized: "现钞与备用金"), category: .cash)
+    private var accountParts: [LedgerUICardPart] {
+        let count = accountDrafts.filter(\.isSelected).count
+        var parts = [words("count", String(localized: "已勾选 \(count) 个。填了余额的账户会在 accounts.bean 里生成一条 open 加上期初 balance 断言。"))]
+        parts += accountSection("wallet", title: String(localized: "移动支付"), gap: 10) { $0.category == .wallet }
+        parts += accountSection("bank", title: String(localized: "银行储蓄卡"), showsMore: true) { $0.category == .bank }
+        parts += accountSection("credit", title: String(localized: "信用卡与信用消费 (负债)"), showsMore: true) { $0.isLiability }
+        parts.append(words("credit-note", String(localized: "信用卡填的是当前待还欠款（已还清请留空）。切勿填写信用总额度，避免净资产被扣减。"), gap: 2))
+        parts += accountSection("cash", title: String(localized: "现钞与备用金"), gap: 8) { $0.category == .cash }
+        let add = LedgerUIWizardLinks.Link(id: "wizard-add-account", title: String(localized: "添加其他自定义账户…"),
+                                           tap: LedgerUIFormAction { showingAddCustomAccount = true })
+        parts.append(.content(id: "add", LedgerUIWizardLinks(links: [add], size: LedgerType.body, token: .ink, least: 44)))
+        parts.append(words("empty-note", String(localized: "没填余额的账户只生成 open，之后第一次对账再补。"), gap: 6))
+        return parts
+    }
 
-                Button {
-                    showingAddCustomAccount = true
-                } label: {
-                    Text("添加其他自定义账户…")
-                        .balancedFont(size: LedgerType.body)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .frame(minHeight: 44, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-
-                Text("没填余额的账户只生成 open，之后第一次对账再补。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .padding(.top, 6)
-
-                Spacer(minLength: 24)
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
+    private func accountSection(_ id: String, title: String, showsMore: Bool = false, gap: CGFloat = 0,
+                                _ holds: (AccountDraft) -> Bool) -> [LedgerUICardPart] {
+        let drafts = accountDrafts.filter(holds)
+        let head = LedgerUICardPart.content(id: id, LedgerUIWizardHead(
+            title: title, count: "\(drafts.filter(\.isSelected).count) / \(drafts.count)", more: showsMore ? "wizard-more-\(id)" : nil,
+            open: LedgerUIFormAction { showingInstitutionPicker = true }), gap: gap)
+        return [head] + drafts.map { draft -> LedgerUICardPart in
+            .content(id: "account-\(draft.id)", LedgerUIWizardAccount(
+                id: draft.id, name: draft.name, account: draft.account, on: draft.isSelected, symbol: currencySymbol(for: selectedCurrency),
+                prompt: draft.isLiability ? String(localized: "待还欠款") : String(localized: "期初余额"), balance: draft.initialBalance,
+                toggle: LedgerUIFormAction { change(draft.id) { $0.isSelected.toggle() } },
+                write: LedgerUIFormAction { text in change(draft.id) { $0.initialBalance = text } }))
         }
     }
 
-    private func accountSection(title: String, category: AccountTypeCategory? = nil, liabilityOnly: Bool = false, showsMore: Bool = false) -> some View {
-        let rows = accountDrafts.indices.filter { idx in
-            liabilityOnly ? accountDrafts[idx].isLiability : accountDrafts[idx].category == category
-        }
-        let selectedCount = rows.filter { accountDrafts[$0].isSelected }.count
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(title)
-                    .balancedFont(size: LedgerType.note, weight: .medium)
-                    .tracking(0.375)
-                    .foregroundStyle(BalancedPalette.meta)
-                Spacer()
-                Text("\(selectedCount) / \(rows.count)")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                if showsMore {
-                    Button {
-                        showingInstitutionPicker = true
-                    } label: {
-                        Text("更多…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                    }
-                }
-            }
-            .frame(minHeight: 28, alignment: .bottom)
-            ForEach(rows, id: \.self) { idx in
-                OnboardingAccountRow(draft: $accountDrafts[idx], currency: selectedCurrency, currencySymbol: currencySymbol(for: selectedCurrency))
-            }
-        }
+    private func change(_ id: String, _ edit: (inout AccountDraft) -> Void) {
+        guard let index = accountDrafts.firstIndex(where: { $0.id == id }) else { return }
+        edit(&accountDrafts[index])
     }
 
     // MARK: - 步骤 3: 收支分类
-    private var categoriesStepView: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                let selectedExpenseCount = categoryDrafts.filter { $0.kind == .expense && $0.isSelected }.count
-                let selectedIncomeCount = categoryDrafts.filter { $0.kind == .income && $0.isSelected }.count
+    private static let recommended: Set<String> = [
+        "exp_food", "exp_daily", "exp_transport", "exp_home", "exp_fun", "exp_health", "inc_career", "inc_invest",
+    ]
 
-                HStack(spacing: 0) {
-                    Button { selectedCategoryTab = .expense } label: {
-                        BalancedMark(title: String(localized: "支出分类 (\(selectedExpenseCount))"), selected: selectedCategoryTab == .expense, size: LedgerType.body)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }.buttonStyle(.plain)
-                    Button { selectedCategoryTab = .income } label: {
-                        BalancedMark(title: String(localized: "收入分类 (\(selectedIncomeCount))"), selected: selectedCategoryTab == .income, size: LedgerType.body)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }.buttonStyle(.plain)
-                }
-                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                .padding(.bottom, 10)
+    private var categoriesStepView: some View { page("wizard-categories", top: 0, categoryParts) }
 
-                HStack(spacing: 14) {
-                    Button("推荐常用") {
-                        for i in categoryDrafts.indices {
-                            let item = categoryDrafts[i]
-                            categoryDrafts[i].isSelected = ["exp_food", "exp_daily", "exp_transport", "exp_home", "exp_fun", "exp_health", "inc_career", "inc_invest"].contains(item.id)
-                        }
-                    }
-                    Button("全选") {
-                        for i in categoryDrafts.indices where categoryDrafts[i].kind == selectedCategoryTab {
-                            categoryDrafts[i].isSelected = true
-                        }
-                    }
-                    Button("清空") {
-                        for i in categoryDrafts.indices where categoryDrafts[i].kind == selectedCategoryTab {
-                            categoryDrafts[i].isSelected = false
-                        }
-                    }
-                    Spacer()
-                }
-                .balancedFont(size: LedgerType.note)
-                .foregroundStyle(BalancedPalette.secondary)
-                .padding(.bottom, 4)
-
-                VStack(spacing: 0) {
-                    ForEach($categoryDrafts) { $draft in
-                        if draft.kind == selectedCategoryTab {
-                            OnboardingCategoryRow(draft: $draft)
-                        }
-                    }
-                }
-
-                Spacer(minLength: 24)
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
+    private var categoryParts: [LedgerUICardPart] {
+        func count(_ kind: CategoryKind) -> Int { categoryDrafts.filter { $0.kind == kind && $0.isSelected }.count }
+        let (expenses, incomes) = (count(.expense), count(.income))
+        let tabs = LedgerUIWizardTabs(tabs: [
+            .init(id: "wizard-expense", title: String(localized: "支出分类 (\(expenses))")),
+            .init(id: "wizard-income", title: String(localized: "收入分类 (\(incomes))")),
+        ], chosen: selectedCategoryTab == .expense ? 0 : 1, choose: LedgerUIFormAction { selectedCategoryTab = $0 == 0 ? .expense : .income })
+        let links = LedgerUIWizardLinks(links: [
+            .init(id: "wizard-recommended", title: String(localized: "推荐常用"), tap: LedgerUIFormAction { selectRecommended() }),
+            .init(id: "wizard-all", title: String(localized: "全选"), tap: LedgerUIFormAction { selectShown(true) }),
+            .init(id: "wizard-none", title: String(localized: "清空"), tap: LedgerUIFormAction { selectShown(false) }),
+        ])
+        var parts: [LedgerUICardPart] = [.content(id: "tabs", tabs), .content(id: "links", links, gap: 10)]
+        for (index, draft) in categoryDrafts.filter({ $0.kind == selectedCategoryTab }).enumerated() {
+            parts.append(.content(id: "category-\(draft.id)", LedgerUIWizardCategory(
+                id: draft.id, name: draft.name, account: draft.account, detail: draft.detail, on: draft.isSelected,
+                toggle: LedgerUIFormAction { toggleCategory(draft.id) }), gap: index == 0 ? 4 : 0))
         }
+        return parts
+    }
+
+    private func toggleCategory(_ id: String) {
+        guard let index = categoryDrafts.firstIndex(where: { $0.id == id }) else { return }
+        categoryDrafts[index].isSelected.toggle()
+    }
+
+    private func selectRecommended() {
+        for index in categoryDrafts.indices { categoryDrafts[index].isSelected = Self.recommended.contains(categoryDrafts[index].id) }
+    }
+
+    private func selectShown(_ selected: Bool) {
+        for index in categoryDrafts.indices where categoryDrafts[index].kind == selectedCategoryTab { categoryDrafts[index].isSelected = selected }
     }
 
     // MARK: - 步骤 4: 命名与确认开账（透明展示资产负债与净资产）
     private var summaryStepView: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("你填了 \(accountDrafts.filter { $0.isSelected && !$0.initialBalance.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count) 个账户的余额。加起来应当等于你的净值——这是这张表唯一要说的话。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .padding(.top, 2)
-                    .padding(.bottom, 16)
-
-                VStack(alignment: .leading, spacing: 0) {
-                    BalancedKeyRow(label: String(localized: "资产"), minorUnits: minorUnits(totalAssetBalance), currency: selectedCurrency)
-                    BalancedKeyRow(label: String(localized: "负债"), minorUnits: minorUnits(totalLiabilityBalance), currency: selectedCurrency, color: totalLiabilityBalance > 0 ? BalancedPalette.expense : BalancedPalette.ink)
-                    BalancedPalette.rule.frame(height: 0.5).padding(.top, 6)
-                    BalancedKeyRow(label: String(localized: "净值"), minorUnits: minorUnits(netWorth), currency: selectedCurrency, isTotal: true, settle: true)
-                }
-                .balancedBand(lead: true)
-
-                BalancedSectionLabel(text: String(localized: "将写入 accounts.bean"))
-                ScrollView(.horizontal, showsIndicators: false) {
-                    Text(accountsBeanPreview)
-                        .balancedMono(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.secondary)
-                        .lineSpacing(5)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                .balancedBand()
-
-                Text("余额会写成 balance 断言放在同一天。之后每次改动都要通过 bean-check 才会落盘。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                    .padding(.top, 10)
-
-                Spacer(minLength: 24)
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
-        }
+        let filled = accountDrafts.filter { $0.isSelected && !$0.initialBalance.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
+        return page("wizard-summary", [
+            words("about", String(localized: "你填了 \(filled) 个账户的余额。加起来应当等于你的净值——这是这张表唯一要说的话。")),
+            .content(id: "sums", LedgerUIWizardSums(lines: [
+                .init(label: String(localized: "资产"), minorUnits: minorUnits(totalAssetBalance)),
+                .init(label: String(localized: "负债"), minorUnits: minorUnits(totalLiabilityBalance), token: totalLiabilityBalance > 0 ? .expense : .ink),
+            ], total: .init(label: String(localized: "净值"), minorUnits: minorUnits(netWorth)), currency: selectedCurrency, visible: session.amountsVisible), gap: 16),
+            .content(id: "file-label", LedgerUIWizardLabel(text: String(localized: "将写入 accounts.bean"))),
+            .content(id: "file", LedgerUIWizardCode(text: accountsBeanPreview)),
+            words("file-note", String(localized: "余额会写成 balance 断言放在同一天。之后每次改动都要通过 bean-check 才会落盘。"), gap: 10),
+        ])
     }
 
     private func minorUnits(_ amount: Decimal) -> Int {
@@ -549,21 +443,19 @@ struct OnboardingWizardView: View {
     // MARK: - 添加自定义账户弹窗
     private var addCustomAccountSheet: some View {
         NavigationStack {
-            List {
-                Section {
-                    TextField("例如：招行二类卡、现金钱包", text: $customAccountName).balancedFont(size: LedgerType.body)
-                } header: { TerminalSectionLabel(text: String(localized: "账户名称")) }
-                Section {
-                    Picker("类型", selection: $customAccountCategory) {
-                        ForEach(AccountTypeCategory.allCases) { cat in
-                            Text(cat.title).tag(cat)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                } header: { TerminalSectionLabel(text: String(localized: "账户类型")) }
-            }
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
+            LedgerUIFormPage(style: .plain, sections: [
+                LedgerUIFormSection(id: "name", header: String(localized: "账户名称"), items: [
+                    .content(id: "name", LedgerUIFormField(
+                        id: "wizard-account-name", placeholder: String(localized: "例如：招行二类卡、现金钱包"), text: customAccountName,
+                        change: LedgerUIFormAction { customAccountName = $0 }), ruled: true),
+                ]).listed,
+                LedgerUIFormSection(id: "type", header: String(localized: "账户类型"), items: [
+                    .row(LedgerUIFormRow(
+                        id: "wizard-account-type", title: String(localized: "类型"),
+                        end: .picker(AccountTypeCategory.allCases.map(\.title), chosen: AccountTypeCategory.allCases.firstIndex(of: customAccountCategory) ?? 0),
+                        choose: LedgerUIFormAction { customAccountCategory = AccountTypeCategory.allCases[$0] })),
+                ]).listed,
+            ])
             .navigationTitle("添加账户")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -629,94 +521,5 @@ private struct OnboardingRail: View {
                     .frame(height: 2)
             }
         }
-    }
-}
-
-/// `.imp .box` — a checkbox drawn as a rule-cornered square, paired with an
-/// `.acct` path and the current/entered balance. Used by the account and
-/// category checklists (d03).
-private struct OnboardingCheckbox: View {
-    let isOn: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(isOn ? BalancedPalette.fill : Color.clear)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .stroke(isOn ? BalancedPalette.ink : BalancedPalette.edge, lineWidth: 1)
-                }
-                .frame(width: 20, height: 20)
-                .overlay {
-                    if isOn {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(BalancedPalette.onFill)
-                    }
-                }
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// An `.imp row` — checkbox, title over `.acct` path, and the balance field
-/// (or a dash when nothing is selected).
-private struct OnboardingAccountRow: View {
-    @Binding var draft: OnboardingWizardView.AccountDraft
-    let currency: String
-    let currencySymbol: String
-
-    var body: some View {
-        HStack(spacing: 12) {
-            OnboardingCheckbox(isOn: draft.isSelected) { draft.isSelected.toggle() }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(draft.name)
-                    .balancedFont(size: LedgerType.body, weight: .text)
-                    .foregroundStyle(draft.isSelected ? BalancedPalette.ink : BalancedPalette.meta)
-                Text(draft.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-            Spacer(minLength: 8)
-            if draft.isSelected {
-                HStack(spacing: 2) {
-                    Text(currencySymbol).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    TextField(draft.isLiability ? "待还欠款" : "期初余额", text: $draft.initialBalance)
-                        .keyboardType(.decimalPad)
-                        .balancedFont(size: LedgerType.note)
-                        .monospacedDigit()
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 76)
-                }
-            } else {
-                Text("—").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-        }
-        .padding(.vertical, 8)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-    }
-}
-
-/// An `.imp row` for a category: checkbox, name, and sub-items as a one-line
-/// `--ink-3` caption.
-private struct OnboardingCategoryRow: View {
-    @Binding var draft: OnboardingWizardView.CategoryDraft
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            OnboardingCheckbox(isOn: draft.isSelected) { draft.isSelected.toggle() }
-                .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text(draft.name).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                    Spacer()
-                    Text(draft.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-                if !draft.detail.isEmpty {
-                    Text(draft.detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                }
-            }
-        }
-        .padding(.vertical, 8)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
     }
 }
