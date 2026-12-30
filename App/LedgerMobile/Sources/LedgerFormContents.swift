@@ -560,6 +560,12 @@ private final class LedgerUIFormChip: UIControl {
 protocol LedgerUIFormWriting: UIView {
     /// The field that is being written in.
     var writing: UIView? { get }
+    /// The part of it to keep in sight, where the field can be taller than the page.
+    var caret: CGRect? { get }
+}
+
+extension LedgerUIFormWriting {
+    var caret: CGRect? { nil }
 }
 
 /// A field to write in, under its name where the page gives it one.
