@@ -52,10 +52,11 @@ private final class ReportStack: UIStackView {
     }
 }
 
-/// Two columns of sections beside each other, for an iPad or a Mac.
+/// Sections one under another, all in one: they keep their views while they are
+/// out of sight. With `trailing`, two columns of them, for an iPad or a Mac.
 struct LedgerUIReportColumns: LedgerUIFormContent, LedgerUIInsetContent {
     var leading: [LedgerUIReportPart]
-    var trailing: [LedgerUIReportPart]
+    var trailing: [LedgerUIReportPart]?
     var spacing: CGFloat = 8
     var insets: NSDirectionalEdgeInsets
 
@@ -65,7 +66,12 @@ struct LedgerUIReportColumns: LedgerUIFormContent, LedgerUIInsetContent {
         private let leading = ReportStack()
         private let trailing = ReportStack()
 
+        override func supports(_ configuration: any UIContentConfiguration) -> Bool {
+            super.supports(configuration) && ((configuration as? LedgerUIReportColumns)?.trailing == nil) == (content.trailing == nil)
+        }
+
         override func build() {
+            guard content.trailing != nil else { return pin(leading, content.insets) }
             let row = LedgerUI.stack([leading, trailing], axis: .horizontal, spacing: content.spacing, alignment: .top)
             row.distribution = .fillEqually
             pin(row, content.insets)
@@ -73,7 +79,7 @@ struct LedgerUIReportColumns: LedgerUIFormContent, LedgerUIInsetContent {
 
         override func fill() {
             leading.show(content.leading)
-            trailing.show(content.trailing)
+            trailing.show(content.trailing ?? [])
         }
 
         override func rebind() { fill() }

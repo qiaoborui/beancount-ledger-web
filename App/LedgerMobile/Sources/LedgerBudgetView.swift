@@ -237,30 +237,6 @@ struct LedgerBudgetView: View {
 
 // MARK: - The bar
 
-/// Spent of the budget, with a mark at today unless it keeps no pace.
-struct LedgerBudgetBar: View {
-    let entry: LedgerBudgetEntry
-    var height: CGFloat = 6
-    var visible = true
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(BalancedPalette.ruleStrong).frame(height: height)
-                Capsule().fill(entry.line.isOver ? BalancedPalette.expense : BalancedPalette.chartAccent)
-                    .frame(width: visible ? proxy.size.width * min(1, entry.line.ratio) : 0, height: height)
-                if let mark = entry.mark {
-                    Capsule().fill(BalancedPalette.ink).frame(width: 2, height: height + 8)
-                        .offset(x: min(proxy.size.width * mark, proxy.size.width - 2))
-                }
-            }
-            .frame(maxHeight: .infinity)
-        }
-        .frame(height: height + 8)
-        .accessibilityHidden(true)
-    }
-}
-
 // MARK: - Words
 
 /// Budgets and categories by the name and symbol they have elsewhere.
