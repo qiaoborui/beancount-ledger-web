@@ -111,8 +111,9 @@ ledger, secrets, imports, and runtime data outside this repository.
 
 The [`beancount-ledger-setup`](.agents/skills/beancount-ledger-setup/SKILL.md)
 skill has an AI assistant ask for your bills (Alipay, WeChat Pay, bank and card
-statements) and current balances, and build a ledger the app opens. Install it
-for both, then ask either to “帮我开账”:
+statements) and current balances, build a ledger the app opens, and
+help you keep it in a private Git repository. Install it for both, then ask
+either to “帮我开账”:
 
 ```bash
 npx skills add qiaoborui/beancount-ledger-web --skill beancount-ledger-setup -g -a claude-code -a codex

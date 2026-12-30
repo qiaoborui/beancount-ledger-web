@@ -551,7 +551,7 @@ def write(plan: Plan, book: Book, target: Path, record: Path) -> None:
     ours = last.get("files", {}) if last.get("folder") == str(target) else {}
     if target.exists():
         present = {path.relative_to(target).as_posix(): path for path in target.rglob("*")
-                   if path.is_file() and path.name != ".DS_Store"}
+                   if path.is_file() and path.name != ".DS_Store" and path.relative_to(target).parts[0] != ".git"}
         changed = [name for name, path in present.items() if digest(path.read_bytes()) != ours.get(name)]
         if changed:
             raise PlanError(f"{target} 里已有别的内容或改动（{'、'.join(sorted(changed)[:5])}），不会覆盖。换一个空文件夹")

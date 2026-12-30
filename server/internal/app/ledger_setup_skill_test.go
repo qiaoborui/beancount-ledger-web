@@ -115,6 +115,8 @@ func TestLedgerSetupSkillWritesNothingItIsNotSureOf(t *testing.T) {
 	if _, err := os.Stat(fresh); err == nil {
 		t.Error("a refused plan left a ledger behind")
 	}
+	// Putting the ledger in a Git repository is not a change to it.
+	mustWrite(t, filepath.Join(ledger, ".git", "HEAD"), "ref: refs/heads/main\n")
 	if out, err := build(strings.Replace(plan, `"我的账本"`, `"新名字"`, 1), ledger); err != nil {
 		t.Errorf("building again: %v\n%s", err, out)
 	}
