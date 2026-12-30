@@ -22,20 +22,28 @@ struct LedgerUIWizardLabel: LedgerUIFormContent {
 /// `OnboardingCheckbox`: a tick in a square.
 @MainActor
 private final class WizardBox: UIView {
+    private let square = UIView()
     private let tick = LedgerUI.symbol("checkmark", size: 11, weight: .semibold, color: .ledgerThemed(.onFill))
     private var on = false
 
     init() {
         super.init(frame: .zero)
-        layer.cornerRadius = 2
-        layer.cornerCurve = .continuous
-        layer.borderWidth = 1
+        square.layer.cornerRadius = 2.5
+        square.layer.cornerCurve = .continuous
+        square.layer.borderWidth = 1
         isUserInteractionEnabled = false
-        tick.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(tick)
+        for view in [square, tick] as [UIView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: 20),
             heightAnchor.constraint(equalToConstant: 20),
+            // Its line is drawn half outside.
+            square.widthAnchor.constraint(equalTo: widthAnchor, constant: 1),
+            square.heightAnchor.constraint(equalTo: heightAnchor, constant: 1),
+            square.centerXAnchor.constraint(equalTo: centerXAnchor),
+            square.centerYAnchor.constraint(equalTo: centerYAnchor),
             tick.centerXAnchor.constraint(equalTo: centerXAnchor),
             tick.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
@@ -51,8 +59,8 @@ private final class WizardBox: UIView {
 
     private func paint() {
         tick.isHidden = !on
-        backgroundColor = on ? .ledgerThemed(.fill) : .clear
-        layer.borderColor = UIColor.ledgerThemed(on ? .ink : .edge).resolvedColor(with: traitCollection).cgColor
+        square.backgroundColor = on ? .ledgerThemed(.fill) : .clear
+        square.layer.borderColor = UIColor.ledgerThemed(on ? .ink : .edge).resolvedColor(with: traitCollection).cgColor
     }
 }
 
@@ -229,7 +237,10 @@ struct LedgerUIWizardAccount: LedgerUIFormContent {
             }
             let words = LedgerUI.stack([name, account], spacing: 1)
             words.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+            symbol.setContentHuggingPriority(.required, for: .horizontal)
             let row = LedgerUI.stack([check, words, entry, dash], axis: .horizontal, spacing: 12, alignment: .center)
+            // An open space of eight points at least comes between, with twelve on either side.
+            row.setCustomSpacing(32, after: words)
             let box = LedgerUI.padded(row, UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0))
             pin(box, .zero)
             LedgerUIFormLine.under(box, in: self)
@@ -336,7 +347,16 @@ struct LedgerUIWizardLinks: LedgerUIFormContent {
 
         override func build() {
             row.spacing = 14
-            pin(row, .zero, least: content.least)
+            let box = UIView()
+            row.translatesAutoresizingMaskIntoConstraints = false
+            box.addSubview(row)
+            NSLayoutConstraint.activate([
+                row.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+                row.trailingAnchor.constraint(lessThanOrEqualTo: box.trailingAnchor),
+                row.topAnchor.constraint(equalTo: box.topAnchor),
+                row.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            ])
+            pin(box, .zero, least: content.least)
         }
 
         override func fill() {
@@ -354,7 +374,6 @@ struct LedgerUIWizardLinks: LedgerUIFormContent {
                 press.accessibilityLabel = link.title
                 row.addArrangedSubview(press)
             }
-            row.addArrangedSubview(LedgerUI.spacer())
         }
     }
 }
