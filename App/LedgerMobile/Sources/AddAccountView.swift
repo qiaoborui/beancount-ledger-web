@@ -196,7 +196,7 @@ struct AddAccountView: View {
     /// A name the generated path follows: editing one takes the path back
     /// from a hand-written value.
     private func name(_ id: String, _ title: String, _ prompt: String, _ text: Binding<String>) -> LedgerUICardItem {
-        .field(LedgerUICardField(id: id, title: title, control: .text(text.wrappedValue, placeholder: prompt, kind: .code),
+        .field(LedgerUICardField(id: id, title: title, control: .text(text.wrappedValue, placeholder: prompt, kind: .code), bar: false,
                                  write: LedgerUIFormAction { written in
                                      guard written != text.wrappedValue else { return }
                                      text.wrappedValue = written
@@ -209,10 +209,10 @@ struct AddAccountView: View {
         var items: [LedgerUICardItem] = [
             .entry(LedgerUICardEntry(
                 id: "add-account-currency", title: String(localized: "主要币种"), value: currency, strong: false, mark: Self.menuMark, spacing: 8,
-                menu: currencies, chosen: currencies.firstIndex(of: currency), choose: LedgerUIFormAction { currency = currencies[$0] })),
+                menu: currencies, chosen: currencies.firstIndex(of: currency), stacked: true, choose: LedgerUIFormAction { currency = currencies[$0] })),
             .field(LedgerUICardField(
                 id: "add-account-balance", title: selectedCategory.isLiability ? String(localized: "当前待还欠款") : String(localized: "当前账户余额"),
-                control: .text(openingBalance, placeholder: "0.00", kind: .amount), write: LedgerUIFormAction { openingBalance = $0 })),
+                control: .text(openingBalance, placeholder: "0.00", kind: .amount), bar: false, write: LedgerUIFormAction { openingBalance = $0 })),
             .field(LedgerUICardField(id: "add-account-inception", title: String(localized: "账本起始日生效 (推荐)"), control: .toggle(useLedgerInceptionDate),
                                      set: LedgerUIFormAction { useLedgerInceptionDate = $0 })),
         ]
