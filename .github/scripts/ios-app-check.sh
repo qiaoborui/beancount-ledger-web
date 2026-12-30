@@ -211,7 +211,7 @@ if [[ "$needs_frameworks" == true ]]; then
   # so it is rebuilt when either changes. After the Linux build, whose
   # licence folder it adds SwiptermKit's licence to.
   build_framework swipterm scripts/build-swipterm-ios.sh \
-    "$server_build/swipterm-ios/SwiptermKit/Frameworks/LibSwipterm.xcframework" \
+    "$server_build/swipterm-ios/SwiptermKit/Frameworks/CLibSwipterm.xcframework" \
     HEAD:scripts/build-ledgercore-xcframework.sh \
     HEAD:server/go.mod HEAD:server/go.sum HEAD:server/internal \
     HEAD:server/mobilecore HEAD:server/mobilegit HEAD:server/mobileagent
