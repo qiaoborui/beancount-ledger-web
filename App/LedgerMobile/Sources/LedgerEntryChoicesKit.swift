@@ -267,15 +267,15 @@ struct LedgerUIAccountChoices: LedgerUIFormContent {
 
     private final class AccountView: LedgerUIEntryControl {
         private let image = UIImageView()
-        private let title = UILabel()
-        private let caption = UILabel()
+        private let title = LedgerUIFitLabel(least: 0.8)
+        private let caption = LedgerUIFitLabel(least: 0.8)
 
         init() {
             super.init(shrinks: true)
             layer.cornerRadius = LedgerRound.inset
             layer.cornerCurve = .continuous
             image.contentMode = .center
-            for label in [title, caption] { label.fitOneLine() }
+            for label in [title, caption] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
             let row = LedgerUI.stack([image, LedgerUI.stack([title, caption], spacing: 2)], axis: .horizontal, spacing: 10, alignment: .center)
             hold(row, NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 24), centered: true)
             NSLayoutConstraint.activate([
@@ -291,9 +291,9 @@ struct LedgerUIAccountChoices: LedgerUIFormContent {
             backgroundColor = .ledgerThemed(choice.selected ? .mark : .sunken)
             image.image = LedgerAgentRowType.symbol(choice.symbol, size: 16)
             image.tintColor = color
-            LedgerUI.set(title, choice.title, font: LedgerUI.font(LedgerType.body, .medium), color: color)
+            title.show(choice.title, font: LedgerUI.font(LedgerType.body, .medium), color: color)
             caption.isHidden = choice.caption == nil
-            LedgerUI.set(caption, choice.caption ?? "", font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits,
+            caption.show(choice.caption ?? "", font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits,
                          color: choice.selected ? color.withAlphaComponent(0.75) : .ledgerThemed(.meta))
             accessibilityIdentifier = choice.id
             accessibilityLabel = LedgerUI.spoken([choice.title, choice.caption ?? ""])

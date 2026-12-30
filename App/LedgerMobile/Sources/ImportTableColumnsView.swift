@@ -34,7 +34,12 @@ struct ImportTableColumnsView: View {
 
     var body: some View {
         LedgerUIFormPage(style: .plain, identifier: "import-table-columns",
-                         sections: [sampleSection, nameSection, columnSection, amountSection, tableSection])
+                         sections: [sampleSection, nameSection, columnSection, amountSection, tableSection].map { section in
+                             var section = section
+                             section.ground = .systemBackground
+                             section.footed = true
+                             return section
+                         })
         .task(id: columns) { await read() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button("按这样导入") {
@@ -143,7 +148,7 @@ struct ImportTableColumnsView: View {
         items += [column("currency", String(localized: "币种"), \.currency), column("balance", String(localized: "余额"), \.balance),
                   column("card", String(localized: "卡号"), \.card)]
         items.append(.row(LedgerUIFormRow(id: "import-table-credit-card", title: String(localized: "这是信用卡"),
-                                          end: .toggle(columns.creditCard ?? false), set: LedgerUIFormAction { columns.creditCard = $0 })))
+                                          end: .toggle(columns.creditCard ?? false), set: LedgerUIFormAction { columns.creditCard = $0 }, least: 61)))
         return LedgerUIFormSection(id: "amount", header: String(localized: "金额"),
                                    footer: String(localized: "确认一次就会记住，下次同样的表格直接导入。"), items: items)
     }

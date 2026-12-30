@@ -614,7 +614,7 @@ final class LedgerAgentChatModel: ObservableObject {
     #if DEBUG && targetEnvironment(simulator)
     /// For UI tests of the running turn (`LEDGER_TEST_AGENT_LIVE=stage`):
     /// an invented turn sends its events up to `stage`, then holds there
-    /// until stopped. 0 is still connecting; 1 thinking; 2 a call running;
+    /// until stopped (7 ends by itself). 0 is still connecting; 1 thinking; 2 a call running;
     /// 3 the reply streaming after a finished round; 4 compacting too; 5,
     /// after all that, a second round and a reply streamed in over seconds.
     nonisolated private static func testLiveTurn(stage: Int, report: @escaping LedgerAgentSteps.Handler)
@@ -684,6 +684,14 @@ final class LedgerAgentChatModel: ObservableObject {
                 rest = rest.dropFirst(3)
                 try await Task.sleep(for: .milliseconds(40))
             }
+        }
+        // 7 ends after a few seconds with an artifact, long enough for the
+        // test to send the app away first.
+        if stage == 7 {
+            try await Task.sleep(for: .seconds(5))
+            return .init(ok: true, reply: "做好了：\n\n```artifact\n"
+                + #"{"id":"test-spending","title":"测试看板","summary":"十一月支出","blocks":[{"type":"stats","items":[{"label":"支出","value":8214.5}]}]}"#
+                + "\n```")
         }
         try await Task.sleep(for: .seconds(3600))
         return .init(ok: false, cancelled: true)

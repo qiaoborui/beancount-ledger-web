@@ -23,7 +23,7 @@ struct LedgerUIImportEntryHead: LedgerUIFormContent {
         private let bar = UIStackView()
         private let press = ImportPress()
         private let payee = UILabel()
-        private let amount = UILabel()
+        private let amount = UIStackView()
         private let detail = UILabel()
 
         override func build() {
@@ -32,15 +32,11 @@ struct LedgerUIImportEntryHead: LedgerUIFormContent {
                 label.numberOfLines = 2
                 label.textAlignment = .center
             }
-            amount.numberOfLines = 1
-            amount.adjustsFontSizeToFitWidth = true
-            amount.minimumScaleFactor = 0.5
             let pencil = LedgerUI.symbol("pencil", size: LedgerType.note, color: .ledgerThemed(.meta))
             // Grows with the words beside it.
             pencil.image = UIImage(systemName: "pencil", withConfiguration: UIImage.SymbolConfiguration(font: LedgerUI.font(LedgerType.note)))
             let column = LedgerUI.stack([payee, amount, LedgerUI.stack([detail, pencil], axis: .horizontal, spacing: 5, alignment: .center)],
                                         spacing: LedgerSpace.tight, alignment: .center)
-            press.words = [payee, amount, detail]
             press.hold(column, NSDirectionalEdgeInsets(top: LedgerSpace.section, leading: LedgerSpace.page,
                                                        bottom: LedgerSpace.section, trailing: LedgerSpace.page))
             press.tap = { [weak self] in self?.content.tap.run(()) }
@@ -55,8 +51,10 @@ struct LedgerUIImportEntryHead: LedgerUIFormContent {
             bar.addArrangedSubview(ImportBar(content.progress, token: .ink, ground: .well))
             LedgerUI.set(payee, content.payee, font: LedgerAgentRowType.font(LedgerType.title, .semibold, relativeTo: .title2),
                          color: .ledgerThemed(.ink))
-            LedgerUI.set(amount, content.amount, font: LedgerAgentRowType.font(LedgerType.hero, .medium, relativeTo: .largeTitle).ledgerMonospacedDigits,
-                         color: .ledgerThemed(content.income ? .income : .ink))
+            for old in amount.arrangedSubviews { old.removeFromSuperview() }
+            let figure = ImportPiece.words(content.amount, LedgerType.hero, .medium, content.income ? .income : .ink, least: 0.5, figures: true)
+            amount.addArrangedSubview(figure)
+            press.words = [payee, figure, detail]
             LedgerUI.set(detail, content.detail, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
             // Their text came with an alignment of its own.
             for label in [payee, detail] {
@@ -148,13 +146,18 @@ struct LedgerUIImportSample: LedgerUIFormContent {
             let amount = ImportPiece.words(content.amount, LedgerType.body, .regular, content.out ? .expense : .income, figures: true)
             let way = ImportPiece.words(content.out ? String(localized: "支出") : String(localized: "收入"))
             for label in [amount, way] {
-                label.setContentCompressionResistancePriority(.required, for: .horizontal)
+                label.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
                 label.setContentHuggingPriority(.required, for: .horizontal)
             }
+            amount.numberOfLines = 0
+            amount.lineBreakMode = .byWordWrapping
+            amount.textAlignment = .right
             let names = LedgerUI.stack([title, detail], spacing: 3)
             names.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             let line = LedgerUI.stack([names, LedgerUI.stack([amount, way], spacing: 3, alignment: .trailing)], axis: .horizontal,
                                       spacing: LedgerSpace.medium, alignment: .top)
+            // No more than half, so that the name is read in large text too.
+            amount.widthAnchor.constraint(lessThanOrEqualTo: line.widthAnchor, multiplier: 0.5, constant: -LedgerSpace.medium).isActive = true
             row.addArrangedSubview(ImportWords(line, words: [title, detail, amount, way]))
             alpha = content.dimmed ? 0.5 : 1
         }
@@ -278,6 +281,7 @@ struct LedgerUIImportTotal: LedgerUIFormContent, LedgerUIInsetContent {
 struct LedgerUIImportWaiting: LedgerUIFormContent, LedgerUIInsetContent {
     var title: String
     var detail: String
+    var enabled = true
     var insets: NSDirectionalEdgeInsets
     var tap: LedgerUIFormAction<Void>
 
@@ -297,10 +301,13 @@ struct LedgerUIImportWaiting: LedgerUIFormContent, LedgerUIInsetContent {
             go.tap = { [weak self] in self?.content.tap.run(()) }
             go.accessibilityLabel = word.text
             go.accessibilityIdentifier = "import-continue-confirm"
+            // Keeps its colour while it cannot be used.
+            go.isEnabled = content.enabled
+            if !content.enabled { go.accessibilityTraits = [.button, .notEnabled] }
             let names = LedgerUI.stack([title, detail], spacing: 2)
             names.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             let row = LedgerUI.stack([names, go], axis: .horizontal, spacing: LedgerSpace.medium, alignment: .center)
-            let ground = LedgerUIWell(radius: 0)
+            let ground = LedgerAgentCardSurface()
             let side = LedgerSpace.card
             LedgerUIPins(row, in: ground, top: side, bottom: side).set(NSDirectionalEdgeInsets(top: 0, leading: side, bottom: 0, trailing: side))
             column.addArrangedSubview(ground)
@@ -323,6 +330,8 @@ struct LedgerUIImportLines: LedgerUIFormContent, LedgerUIInsetContent {
     }
 
     var lines: [Line]
+    /// Whether its rows open their pages now; not while the import is written.
+    var enabled = true
     var insets: NSDirectionalEdgeInsets
 
     func makeContentView() -> any UIView & UIContentView { LinesView(self) }
@@ -339,7 +348,9 @@ struct LedgerUIImportLines: LedgerUIFormContent, LedgerUIInsetContent {
             let line = content.lines[index]
             let title = ImportPiece.words(line.title, LedgerType.body, .medium, .ink)
             let detail = ImportPiece.words(line.detail, figures: true)
-            title.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+            // The longer of the two is cut, a short name never for a count.
+            let long = title.intrinsicContentSize.width > detail.intrinsicContentSize.width * 2
+            title.setContentCompressionResistancePriority(long ? .defaultHigh - 1 : .defaultHigh + 1, for: .horizontal)
             title.setContentHuggingPriority(.required, for: .horizontal)
             var words = [title, detail]
             let names = LedgerUI.stack([title, detail, LedgerUI.spacer()], axis: .horizontal, spacing: LedgerSpace.small, alignment: .firstBaseline)
@@ -381,6 +392,7 @@ struct LedgerUIImportLines: LedgerUIFormContent, LedgerUIInsetContent {
                 press.tap = { [weak self] in self?.content.lines[index].tap?.run(()) }
                 press.accessibilityIdentifier = line.id
                 press.accessibilityLabel = LedgerUI.spoken(words.map { $0.text ?? "" })
+                press.allow(content.enabled)
                 box = press
             }
             box.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true

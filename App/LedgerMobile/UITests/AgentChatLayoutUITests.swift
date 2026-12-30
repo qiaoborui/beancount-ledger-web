@@ -153,6 +153,34 @@ final class AgentChatLayoutUITests: XCTestCase {
         }
     }
 
+    /// An artifact whose reply ended while the app was away: its row was
+    /// drawn then, and must not keep the privacy redaction of that moment.
+    /// Opened back in front, the page shows its numbers, not grey blocks.
+    func testArtifactFinishedInBackgroundIsNotRedacted() throws {
+        let app = try launchAssistant(live: 7)
+        let field = input(app)
+        XCTAssertTrue(field.waitForExistence(timeout: 30), app.debugDescription)
+        field.tap()
+        app.typeText("做个看板")
+        app.buttons["ledger-agent-send"].tap()
+        XCTAssertTrue(app.staticTexts["做个看板"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        let card = app.buttons["ledger-agent-artifact-card"].firstMatch
+        XCTAssertFalse(card.exists, "the reply ended before the app went away")
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        Thread.sleep(forTimeInterval: 8)
+        app.activate()
+        XCTAssertTrue(card.waitForExistence(timeout: 20), app.debugDescription)
+        Thread.sleep(forTimeInterval: 2)
+        card.tap()
+        let probe = app.descendants(matching: .any)["ledger-agent-artifact-redaction"].firstMatch
+        XCTAssertTrue(probe.waitForExistence(timeout: 10), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        shot("artifact-finished-in-background")
+        XCTAssertEqual(probe.label, "drawn", "the artifact page is drawn redacted")
+    }
+
     /// The cards under a conversation: a change waiting to be written (two
     /// files, then one opened), with its recap; a change that failed
     /// validation under a recap older than the last answer; a conflict with

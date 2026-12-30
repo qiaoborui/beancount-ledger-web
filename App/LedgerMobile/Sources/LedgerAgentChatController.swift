@@ -865,6 +865,13 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
     /// size) reaches a hosting controller through the traits, and copying the
     /// whole environment (`\.self`) left a page out of the accessibility tree
     /// while it was drawn (IOS-75).
+    ///
+    /// `redactionReasons` is not among them: it says whether the app is in
+    /// front right now, and a row keeps the values it was drawn with. A row
+    /// drawn while the app was away (a reply that ended in the background)
+    /// kept that redaction, and an artifact opened from it was all grey
+    /// blocks. A sheet's privacy cover hides it while the app is away
+    /// (`ledgerPrivacyProtectedSheet`).
     func host<Content: View>(_ content: Content) -> AnyView {
         AnyView(LedgerAgentHostedScene(content: content)
             .balancedRoundedControls()
@@ -874,8 +881,6 @@ final class LedgerAgentChatController: UIViewController, UIDropInteractionDelega
             .environment(\.ledgerChromeDrawsOwnBar, true)
             .environment(\.ledgerTabSelected, tabSelected)
             .environment(\.openURL, environment.openURL)
-            // Amounts hidden for privacy stay hidden in what the page draws.
-            .environment(\.redactionReasons, environment.redactionReasons)
             .environment(\.ledgerAgentReviseArtifact, environment.ledgerAgentReviseArtifact))
     }
 
