@@ -129,9 +129,9 @@ echo "Building ${label} at ${commit:0:8}."
 tree_of() {
   echo "$(git -C "$1" rev-parse "HEAD:$2")-$(git -C "$1" diff HEAD -- "$2" | git hash-object --stdin)"
 }
-rebuild_if_changed() { # <product> <sources> <script>
+rebuild_if_changed() { # <product> <sources> <script> [<another source>]
   local stamp="$src/server/.build/$1.dev-install-tree" tree
-  tree="$(tree_of "$src" "$2")"
+  tree="$(tree_of "$src" "$2")${4:+-$(tree_of "$src" "$4")}"
   if [[ ! -d "$src/server/.build/$1" || "$(cat "$stamp" 2>/dev/null)" != "$tree" ]]; then
     bash "$src/scripts/$3"
     echo "$tree" >"$stamp"
@@ -144,7 +144,7 @@ fi
 rebuild_if_changed beancount-ios/BeancountRuntime.xcframework App/LedgerMobile/Runtime build-beancount-ios.sh
 rebuild_if_changed linux-ios/LedgerLinux.xcframework App/LedgerMobile/Linux build-linux-ios.sh
 # LedgerCore with the built-in Linux engine bound into it (build-swipterm-ios.sh).
-rebuild_if_changed ledgercore/LedgerCore.xcframework server build-swipterm-ios.sh
+rebuild_if_changed ledgercore/LedgerCore.xcframework server build-swipterm-ios.sh scripts/build-swipterm-ios.sh
 
 project_dir="$src/App/LedgerMobile"
 team="$(sed -n 's/^ *LEDGER_TEAM_ID: *\([A-Z0-9]*\) *$/\1/p' "$project_dir/project.yml" | head -n 1)"
