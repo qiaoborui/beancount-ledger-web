@@ -56,7 +56,7 @@ struct LedgerUIQueryEditor: LedgerUIFormContent {
     func makeContentView() -> any UIView & UIContentView { EditorView(self) }
 
     private final class EditorView: LedgerUIFormContentView<LedgerUIQueryEditor>, LedgerUIFormWriting, UITextViewDelegate {
-        private let count = UILabel()
+        private let count = FlowLabel()
         private let title = UILabel()
         private let button = LedgerUIEntryControl(shrinks: true)
         private let word = UILabel()
@@ -69,7 +69,10 @@ struct LedgerUIQueryEditor: LedgerUIFormContent {
         override func build() {
             for label in [title, count] { label.numberOfLines = 0 }
             wheel.color = .ledgerThemed(.onFill)
-            word.setContentCompressionResistancePriority(.required, for: .horizontal)
+            // Where the two do not fit, the button's word breaks and the title does not.
+            word.numberOfLines = 0
+            title.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+            count.setContentCompressionResistancePriority(.init(300), for: .horizontal)
             let ground = LedgerUIWell(color: .ledgerThemed(.fill), radius: nil)
             let words = LedgerUI.stack([wheel, play, word], axis: .horizontal, spacing: LedgerSpace.small, alignment: .center)
             words.translatesAutoresizingMaskIntoConstraints = false
@@ -87,10 +90,14 @@ struct LedgerUIQueryEditor: LedgerUIFormContent {
                 self?.content.run.run(())
             }
             button.accessibilityIdentifier = "bql-run-all"
-            button.setContentHuggingPriority(.required, for: .horizontal)
-            button.setContentCompressionResistancePriority(.required, for: .horizontal)
-            let head = LedgerUI.stack([LedgerUI.stack([title, count], spacing: 2), LedgerUI.spacer(), button], axis: .horizontal,
-                                      spacing: LedgerSpace.medium, alignment: .center)
+            word.setContentHuggingPriority(.required, for: .horizontal)
+            // No wider than its word: the rest is the title's.
+            let tight = button.widthAnchor.constraint(equalToConstant: 0)
+            tight.priority = .init(260)
+            tight.isActive = true
+            let names = LedgerUI.stack([title, count], spacing: 2)
+            for label in [title, count] { label.setContentHuggingPriority(.defaultLow - 1, for: .horizontal) }
+            let head = LedgerUI.stack([names, button], axis: .horizontal, spacing: LedgerSpace.medium * 2, alignment: .center)
 
             editor.isScrollEnabled = false
             editor.backgroundColor = .clear
@@ -104,10 +111,10 @@ struct LedgerUIQueryEditor: LedgerUIFormContent {
 
             let hint = LedgerUI.label(String(localized: "⌘ Return 运行全部语句。支持 AND / OR / NOT、IN、BETWEEN、正则、DISTINCT 与 HAVING。"),
                                       font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary))
-            func box(_ view: UIView, _ across: CGFloat, _ down: CGFloat) -> UIView {
-                LedgerUI.padded(view, UIEdgeInsets(top: down, left: across, bottom: down, right: across))
+            func box(_ view: UIView, _ across: CGFloat, _ down: CGFloat, line: CGFloat = 0) -> UIView {
+                LedgerUI.padded(view, UIEdgeInsets(top: down, left: across, bottom: down + line, right: across))
             }
-            let first = box(head, LedgerSpace.card, LedgerSpace.card), second = box(editor, LedgerSpace.medium, LedgerSpace.small)
+            let first = box(head, LedgerSpace.card, LedgerSpace.card, line: 0.5), second = box(editor, LedgerSpace.medium, LedgerSpace.small, line: 0.5)
             let card = LedgerUIListCard([first, second, box(hint, LedgerSpace.card, LedgerSpace.card)])
             LedgerUIFormLine.under(first, in: card)
             LedgerUIFormLine.under(second, in: card)
@@ -275,6 +282,15 @@ struct LedgerUIQueryHistory: LedgerUIFormContent {
     }
 }
 
+/// Lines that break at the width they are given. A label beside others keeps
+/// the first width it was measured at, and with it a wrong height.
+private final class FlowLabel: UILabel {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if preferredMaxLayoutWidth != bounds.width { preferredMaxLayoutWidth = bounds.width }
+    }
+}
+
 extension LedgerUI {
     /// `LedgerLoadingView`: SwiftUI's own, among UIKit's views.
     static func waiting(_ title: String) -> UIView {
@@ -326,6 +342,8 @@ struct LedgerUIQueryResult: LedgerUIFormContent {
 
     private final class ResultView: LedgerUIFormContentView<LedgerUIQueryResult> {
         private let column = UIStackView()
+        /// Kept from one kind of chart to the next, with the point chosen in it.
+        private var chart: (any UIView & UIContentView)?
 
         override func build() {
             column.axis = .vertical
@@ -337,7 +355,7 @@ struct LedgerUIQueryResult: LedgerUIFormContent {
 
         override func fill() {
             for old in column.arrangedSubviews { old.removeFromSuperview() }
-            let head = LedgerUI.padded(self.head(), UIEdgeInsets(top: LedgerSpace.medium, left: LedgerSpace.medium, bottom: LedgerSpace.medium, right: LedgerSpace.medium))
+            let head = LedgerUI.padded(self.head(), UIEdgeInsets(top: LedgerSpace.medium, left: LedgerSpace.medium, bottom: LedgerSpace.medium + 0.5, right: LedgerSpace.medium))
             LedgerUIFormLine.under(head, in: head)
             column.addArrangedSubview(head)
             if let warnings = content.result?.warnings, !warnings.isEmpty { column.addArrangedSubview(notes(warnings)) }
@@ -347,14 +365,23 @@ struct LedgerUIQueryResult: LedgerUIFormContent {
         private func head() -> UIView {
             let title = LedgerUI.label(String(localized: "结果 \(content.number)"), font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(.ink))
             title.accessibilityIdentifier = "bql-result-\(content.number)"
-            let query = LedgerUI.label(content.query, font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(.secondary), lines: 2)
+            let query = FlowLabel()
+            query.numberOfLines = 2
+            LedgerUI.set(query, content.query, font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(.secondary))
             query.lineBreakMode = .byTruncatingTail
             let words = LedgerUI.stack([title, query], spacing: 3)
-            words.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+            for label in [title, query] { label.setContentHuggingPriority(.defaultLow - 1, for: .horizontal) }
             guard let count = content.count else { return words }
             let rows = LedgerUI.label(count, font: LedgerUI.font(LedgerType.note, .medium).ledgerMonospacedDigits, color: .ledgerThemed(.secondary))
-            rows.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
-            return LedgerUI.stack([words, LedgerUI.stack([rows, buttons()], spacing: LedgerSpace.small, alignment: .trailing)], axis: .horizontal,
+            rows.setContentHuggingPriority(.required, for: .horizontal)
+            rows.setContentCompressionResistancePriority(.defaultHigh - 2, for: .horizontal)
+            let end = LedgerUI.stack([rows, buttons()], spacing: LedgerSpace.small, alignment: .trailing)
+            // No wider than what is in it: the rest is the query's.
+            let tight = end.widthAnchor.constraint(equalToConstant: 0)
+            tight.priority = .defaultHigh - 1
+            tight.isActive = true
+            // In a plain view: next to a stack with lines of its own, a stack gets half the row.
+            return LedgerUI.stack([words, LedgerUI.padded(end, .zero)], axis: .horizontal,
                                   spacing: LedgerSpace.medium, alignment: .top)
         }
 
@@ -403,6 +430,7 @@ struct LedgerUIQueryResult: LedgerUIFormContent {
 
         private func body() -> UIView {
             let around = UIEdgeInsets(top: LedgerSpace.card, left: LedgerSpace.card, bottom: LedgerSpace.card, right: LedgerSpace.card)
+            if case .chart = content.found {} else { chart = nil }
             switch content.found {
             case .waiting:
                 return LedgerUI.padded(LedgerUI.waiting(String(localized: "正在运行这条查询")), around)
@@ -419,9 +447,15 @@ struct LedgerUIQueryResult: LedgerUIFormContent {
                 guard let result = content.result else { return UIView() }
                 return QueryTable(result, visible: content.visible, wide: content.wide)
             case .chart:
-                guard let chart = content.chart?() else { return UIView() }
-                let view = UIHostingConfiguration { LedgerAgentHostedScene(content: chart) }.margins(.all, 0).makeContentView()
+                guard let drawn = content.chart?() else { return UIView() }
+                let configuration = UIHostingConfiguration { LedgerAgentHostedScene(content: drawn) }.margins(.all, 0)
+                if let chart {
+                    chart.configuration = configuration
+                    return chart
+                }
+                let view = configuration.makeContentView()
                 view.backgroundColor = .clear
+                chart = view
                 return view
             }
         }
