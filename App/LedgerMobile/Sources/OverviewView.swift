@@ -14,13 +14,21 @@ struct OverviewView: View {
     }
 }
 
+/// Hands on the width the page's chrome leaves, which only a view inside the
+/// chrome can read.
+private struct OverviewWidth<Content: View>: View {
+    @ViewBuilder let content: (CGFloat?) -> Content
+    @Environment(\.ledgerReadableContentWidth) private var contentWidth
+
+    var body: some View { content(contentWidth) }
+}
+
 private struct OverviewPage: View, Equatable {
     /// Read, not observed: `inputs` says when to draw again.
     let session: LedgerSession
     var isRoot = true
     let inputs: Inputs
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.ledgerReadableContentWidth) private var contentWidth
     @ObservedObject private var shelf = LedgerAgentArtifactShelf.shared
     @State private var comparisonDetails: OverviewComparisonDetails?
     @State private var customizing = false
@@ -70,9 +78,11 @@ private struct OverviewPage: View, Equatable {
     }()
 
     var body: some View {
-        LedgerUIFormPage(style: Self.style, identifier: "overview-page",
-                         refresh: { [session] in await Task { await session.refresh() }.value },
-                         sections: [LedgerUIFormSection(id: "overview", items: items)])
+        OverviewWidth { contentWidth in
+            LedgerUIFormPage(style: Self.style, identifier: "overview-page",
+                             refresh: { [session] in await Task { await session.refresh() }.value },
+                             sections: [LedgerUIFormSection(id: "overview", items: items(contentWidth))])
+        }
         .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
         .background(BalancedPalette.page)
         .terminalPageChrome(String(localized: "财务概览"), compactTitle: String(localized: "概览"), isRoot: isRoot, showsTimeRange: true,
@@ -94,7 +104,7 @@ private struct OverviewPage: View, Equatable {
         .task(id: "\(shelf.revision)|" + pinned.joined(separator: "|")) { await loadArtifacts() }
         .sheet(item: $comparisonDetails) { details in
             NavigationStack {
-                LedgerUIFormPage(style: .system, sections: comparisonSections(details))
+                LedgerUIFormPage(style: .rows, sections: comparisonSections(details))
                     .navigationTitle("\(details.title) · 比较口径").terminalNativeChrome()
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { comparisonDetails = nil } } }
             }.ledgerPrivacyProtectedSheet()
@@ -145,7 +155,7 @@ private struct OverviewPage: View, Equatable {
     /// page `twoColumnMinWidth`, two columns filled left, right, left… so the
     /// order still reads across and then down. A section with nothing to show
     /// draws nothing in either layout.
-    private var items: [LedgerUIFormItem] {
+    private func items(_ contentWidth: CGFloat?) -> [LedgerUIFormItem] {
         var items: [LedgerUIFormItem] = []
         if inputs.isLocal, due > 0 {
             items.append(.content(id: "due", LedgerUICardRows(items: [.entry(LedgerUICardEntry(
@@ -456,30 +466,40 @@ private struct OverviewPage: View, Equatable {
 
     // MARK: 比较口径
 
+    /// The rows run from edge to edge, each part under its heading.
     private func comparisonSections(_ details: OverviewComparisonDetails) -> [LedgerUIFormSection] {
         let month = details.comparisons.monthOverMonth, year = details.comparisons.yearOverYear
-        func words(_ id: String, _ text: String) -> LedgerUIFormItem { .row(LedgerUIFormRow(id: id, title: text)) }
-        func section(_ id: String, _ title: String, _ value: LedgerPeriodComparison) -> LedgerUIFormSection {
-            var items = [words(id + "-range", String(localized: "对比 \(value.baselineRange.start) 至 \(value.baselineRange.end)"))]
-            func add(_ key: String, _ title: String, _ amount: Int?, sign: Bool = false) {
-                guard let amount else { return }
-                let text = money(amount, details.currency, prefix: sign && amount > 0 ? "+" : "").replacingOccurrences(of: "-", with: "−")
-                items.append(.row(LedgerUIFormRow(id: id + "-" + key, title: title, value: text)))
+        func section(_ id: String, _ title: String, _ rows: [(String, LedgerUIOverviewBasis.Value)]) -> LedgerUIFormSection {
+            var items = [LedgerUIFormItem.content(id: id, LedgerUIOverviewBasis(title: title, heading: true, ends: id == "period"))]
+            for (index, row) in rows.enumerated() {
+                items.append(.content(id: "\(id)-\(index)", LedgerUIOverviewBasis(
+                    title: row.0, value: row.1, ends: index == rows.count - 1, last: id == "basis")))
             }
-            add("current", String(localized: "本期"), value.current)
-            add("baseline", String(localized: "基期"), value.baseline)
-            add("delta", String(localized: "变化金额"), value.delta, sign: true)
-            items.append(.row(LedgerUIFormRow(id: id + "-change", title: String(localized: "变化率"), value: changeText(value))))
-            return LedgerUIFormSection(id: id, header: title, items: items)
+            return LedgerUIFormSection(id: id, items: items)
+        }
+        func compared(_ id: String, _ title: String, _ value: LedgerPeriodComparison) -> LedgerUIFormSection {
+            var rows: [(String, LedgerUIOverviewBasis.Value)] = [
+                (String(localized: "对比 \(value.baselineRange.start) 至 \(value.baselineRange.end)"), .none),
+            ]
+            func add(_ title: String, _ amount: Int?, sign: Bool = false) {
+                guard let amount else { return }
+                rows.append((title, .amount(money(amount, details.currency, prefix: sign && amount > 0 ? "+" : "")
+                        .replacingOccurrences(of: "-", with: "−"))))
+            }
+            add(String(localized: "本期"), value.current)
+            add(String(localized: "基期"), value.baseline)
+            add(String(localized: "变化金额"), value.delta, sign: true)
+            rows.append((String(localized: "变化率"), .words(changeText(value))))
+            return section(id, title, rows)
         }
         return [
-            LedgerUIFormSection(id: "period", header: String(localized: "当前期间"), items: [
-                words("period-range", String(localized: "\(month.currentRange.start) 至 \(month.currentRange.end)")),
+            section("period", String(localized: "当前期间"), [
+                (String(localized: "\(month.currentRange.start) 至 \(month.currentRange.end)"), .none),
             ]),
-            section("month", String(localized: "环比"), month),
-            section("year", String(localized: "同比"), year),
-            LedgerUIFormSection(id: "basis", header: String(localized: "计算口径"), items: [
-                words("basis-words", String(localized: "变化金额 = 本期 − 基期；变化率 = 变化金额 ÷ 基期绝对值。基期为零时不计算变化率。结余 = 收入 − 支出，转账不计收支。")),
+            compared("month", String(localized: "环比"), month),
+            compared("year", String(localized: "同比"), year),
+            section("basis", String(localized: "计算口径"), [
+                (String(localized: "变化金额 = 本期 − 基期；变化率 = 变化金额 ÷ 基期绝对值。基期为零时不计算变化率。结余 = 收入 − 支出，转账不计收支。"), .none),
             ]),
         ]
     }

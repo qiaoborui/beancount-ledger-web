@@ -158,6 +158,14 @@ struct LedgerUIFormStyle {
         return style
     }
 
+    /// The same, with nothing over the first and as much under the last as a plain list.
+    static var rows: LedgerUIFormStyle {
+        var style = page
+        style.top = 0
+        style.foot = 8
+        return style
+    }
+
     /// Rows edge to edge on the page, as a plain list has them.
     static var plain: LedgerUIFormStyle {
         LedgerUIFormStyle(cards: false, side: 16, leastRow: 52 + 1 / 3, gap: 8, top: 0, pad: 15, leastTap: 74,

@@ -322,15 +322,20 @@ struct LedgerUIOverviewLine: LedgerUIFormContent, LedgerUIInsetContent {
         private let amount = overviewLabel(least: 0.6)
         private let share = overviewLabel()
         private let press = OverviewPress()
+        /// In large text the name has a line of its own, or there is no room for it.
+        private lazy var stacked = large
+        private var large: Bool {
+            content.share != nil && content.look != .columns && traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        }
 
         override func supports(_ configuration: any UIContentConfiguration) -> Bool {
             guard super.supports(configuration), let next = configuration as? LedgerUIOverviewLine else { return false }
-            return next.look == content.look && (next.share == nil) == (content.share == nil)
+            return stacked == large && next.look == content.look && (next.share == nil) == (content.share == nil)
                 && (next.caption == nil) == (content.caption == nil) && (next.aside == nil) == (content.aside == nil)
         }
 
         override func build() {
-            title.numberOfLines = content.look == .over ? 2 : 1
+            title.numberOfLines = content.look == .over || stacked ? 2 : 1
             for label in [aside, caption] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
             title.setContentCompressionResistancePriority(.defaultLow + 1, for: .horizontal)
             amount.setContentHuggingPriority(.required, for: .horizontal)
@@ -343,14 +348,18 @@ struct LedgerUIOverviewLine: LedgerUIFormContent, LedgerUIInsetContent {
             }
             if content.caption != nil { names = LedgerUI.stack([names, caption], spacing: 3) }
             names.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
-            var views = [names, amount]
+            var views = [stacked ? LedgerUI.spacer() : names, amount]
             if content.share != nil {
                 // Grows past 54pt at large text sizes rather than cut "68.4%" short.
                 share.widthAnchor.constraint(greaterThanOrEqualToConstant: 54).isActive = true
                 views.append(share)
             }
-            let row = LedgerUI.stack(views, axis: .horizontal, spacing: LedgerSpace.card, alignment: .firstBaseline)
-            if content.share != nil { row.setCustomSpacing(8, after: names) }
+            var row = LedgerUI.stack(views, axis: .horizontal, spacing: LedgerSpace.card, alignment: .firstBaseline)
+            if stacked {
+                row = LedgerUI.stack([names, row], spacing: 2)
+            } else if content.share != nil {
+                row.setCustomSpacing(8, after: names)
+            }
             press.words = [title, aside, caption, amount, share]
             press.opens(false)
             let pad: CGFloat = switch content.look {
@@ -877,7 +886,7 @@ struct LedgerUIOverviewBudget: LedgerUIFormContent, LedgerUIInsetContent {
                     label.adjustsFontSizeToFitWidth = true
                     label.minimumScaleFactor = 0.7
                 }
-                status.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+                name.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
                 let row = LedgerUI.stack([name, LedgerUI.spacer(), status], axis: .horizontal, spacing: LedgerSpace.small, alignment: .firstBaseline)
                 let box = LedgerUI.padded(row, UIEdgeInsets(top: 11, left: 0, bottom: 11, right: 0))
                 overviewRule(on: box, in: box)
@@ -887,6 +896,92 @@ struct LedgerUIOverviewBudget: LedgerUIFormContent, LedgerUIInsetContent {
             others.isHidden = content.others.isEmpty
             press.words = words
             press.accessibilityLabel = LedgerUI.spoken(words.map { $0.text ?? "" })
+        }
+    }
+}
+
+// MARK: - 比较口径
+
+/// A row of the sheet a tile opens, or the heading over some, as a plain list
+/// of the system's draws them.
+struct LedgerUIOverviewBasis: LedgerUIFormContent {
+    enum Value: Equatable {
+        case none
+        case amount(String)
+        case words(String)
+    }
+
+    var title: String
+    var value = Value.none
+    var heading = false
+    /// The first heading of the sheet, or the last row under a heading.
+    var ends = false
+    /// The last row of all, over the page's end.
+    var last = false
+
+    func makeContentView() -> any UIView & UIContentView { BasisView(self) }
+
+    private final class BasisView: LedgerUIFormContentView<LedgerUIOverviewBasis> {
+        private let title = UILabel()
+        private let value = UILabel()
+        private lazy var stacked = large
+        private var large: Bool { traitCollection.preferredContentSizeCategory.isAccessibilityCategory }
+
+        override func supports(_ configuration: any UIContentConfiguration) -> Bool {
+            guard let next = configuration as? LedgerUIOverviewBasis else { return false }
+            return stacked == large && next.heading == content.heading && next.ends == content.ends && next.last == content.last
+                && (next.value == .none) == (content.value == .none)
+        }
+
+        override func build() {
+            var line: UIView = title
+            if content.value != .none {
+                title.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+                value.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+                line = LedgerUI.stack([title, value], axis: stacked ? .vertical : .horizontal, spacing: stacked ? 4 : 8,
+                                      alignment: stacked ? .leading : .firstBaseline)
+            }
+            let box = UIView()
+            box.addSubview(line)
+            line.translatesAutoresizingMaskIntoConstraints = false
+            let top: CGFloat = content.heading ? (content.ends ? 10 : 18) : 15
+            let bottom: CGFloat = content.heading ? 10 : 15
+            NSLayoutConstraint.activate([
+                line.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 16),
+                line.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -16),
+                line.topAnchor.constraint(greaterThanOrEqualTo: box.topAnchor, constant: top),
+                line.centerYAnchor.constraint(equalTo: box.centerYAnchor, constant: (top - bottom) / 2),
+            ])
+            if !content.heading {
+                box.backgroundColor = .systemBackground
+                if !content.ends || content.last {
+                    // As high as a plain list's, which is more than a hairline.
+                    let rule = UIView()
+                    rule.backgroundColor = .separator
+                    rule.translatesAutoresizingMaskIntoConstraints = false
+                    box.addSubview(rule)
+                    NSLayoutConstraint.activate([
+                        rule.leadingAnchor.constraint(equalTo: line.leadingAnchor),
+                        rule.trailingAnchor.constraint(equalTo: line.trailingAnchor),
+                        rule.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+                        rule.heightAnchor.constraint(equalToConstant: 1),
+                    ])
+                }
+            }
+            pin(box, .zero, least: content.heading ? 0 : 52 + 1 / 3)
+        }
+
+        override func fill() {
+            let body = UIFont.preferredFont(forTextStyle: .body)
+            title.numberOfLines = 0
+            LedgerUI.set(title, content.title, font: body, color: content.heading ? .secondaryLabel : .label)
+            title.accessibilityTraits = content.heading ? .header : .staticText
+            switch content.value {
+            case .none: break
+            case let .amount(text):
+                LedgerUI.set(value, text, font: LedgerUI.font(LedgerType.body).ledgerMonospacedDigits, color: .ledgerThemed(.ink))
+            case let .words(text): LedgerUI.set(value, text, font: body, color: .secondaryLabel)
+            }
         }
     }
 }
