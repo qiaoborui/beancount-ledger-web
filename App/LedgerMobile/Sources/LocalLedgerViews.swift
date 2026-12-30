@@ -19,182 +19,9 @@ struct LedgerLibraryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("AI 开账").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                            Spacer()
-                            Text("聊几句就好").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        }
-                        Text("告诉 Pilot 你用哪些卡和钱包、主要的收支，它会搭好账户、分类和期初余额。确认后才创建，数据只存放在本设备。")
-                            .balancedFont(size: LedgerType.note)
-                            .foregroundStyle(BalancedPalette.secondary)
-                            .lineSpacing(3)
-
-                        Button("开始 AI 开账") { showingAIOnboarding = true }
-                            .buttonStyle(.balanced(.primary))
-                            .accessibilityIdentifier("local-ledger-open-ai-onboarding")
-                        Button("手动开账向导") { showingWizard = true }
-                            .buttonStyle(.balanced())
-                            .accessibilityIdentifier("local-ledger-open-wizard")
-                    }
-                    .balancedBand(lead: true)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 18, trailing: 20))
-                    .listRowBackground(Color.clear)
-                }
-
-                Section {
-                    LibraryActionRow(title: String(localized: "新建本地账本"), detail: String(localized: "从零开始，自己写账户")) { creating = true }
-                        .accessibilityIdentifier("local-ledger-create")
-                    LibraryActionRow(title: String(localized: "导入账本文件夹"), detail: String(localized: "已有 .bean 文件，直接接管")) { importing = true }
-                        .accessibilityIdentifier("local-ledger-import")
-                    #if targetEnvironment(macCatalyst)
-                    LibraryActionRow(title: String(localized: "打开 Beancount 文件夹"),
-                                     detail: String(localized: "文件夹就是账本，可同时用 VS Code 等编辑器修改")) { openingDiskFolder = true }
-                        .accessibilityIdentifier("local-ledger-open-disk-folder")
-                        .fileImporter(isPresented: $openingDiskFolder, allowedContentTypes: [.folder]) { result in
-                            switch result {
-                            case let .success(url): Task { await session.openDiskFolderLedger(url) }
-                            case let .failure(error): session.errorMessage = error.localizedDescription
-                            }
-                        }
-                    #endif
-                    LibraryActionRow(title: String(localized: "从 Git 添加账本"), detail: String(localized: "用仓库做版本交换，多设备共用")) { addingGit = true }
-                        .accessibilityIdentifier("local-ledger-add-git")
-                    // A second importer on the list would replace the backup one, so this row owns it.
-                    LibraryActionRow(title: String(localized: "从 iCloud 加入账本"), detail: String(localized: "另一台设备已开启 iCloud 同步的账本")) { joiningICloud = true }
-                        .accessibilityIdentifier("local-ledger-join-folder")
-                        .fileImporter(isPresented: $joiningFolder, allowedContentTypes: [.folder]) { result in
-                            switch result {
-                            case let .success(url): Task { await session.importFolderLedger(url) }
-                            case let .failure(error): session.errorMessage = error.localizedDescription
-                            }
-                        }
-                    LibraryActionRow(title: String(localized: "从备份恢复"), detail: String(localized: "选择 iCloud 云盘或“文件”中的 .ledgerbackup")) { restoringBackup = true }
-                        .accessibilityIdentifier("local-ledger-restore-backup")
-                } header: { TerminalSectionLabel(text: String(localized: "快速操作")).listRowBackground(BalancedPalette.page) }
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-
-                if !session.localLedgers.isEmpty {
-                    Section {
-                        ForEach(session.localLedgers) { ledger in
-                            HStack(spacing: 0) {
-                                Button {
-                                    Task { await session.openLocalLedger(ledger) }
-                                } label: {
-                                    HStack(alignment: .top, spacing: 0) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(ledger.name)
-                                                .balancedFont(size: LedgerType.body, weight: .text)
-                                                .foregroundStyle(BalancedPalette.ink)
-                                            HStack(spacing: 4) {
-                                                Text(ledger.disk != nil ? "磁盘文件夹" : ledger.folder?.isICloudContainer == true ? "iCloud 同步"
-                                                     : ledger.folder != nil ? "iCloud 云盘文件夹同步" : ledger.git != nil ? "Git 同步" : "仅本机")
-                                                    .balancedFont(size: LedgerType.note)
-                                                Text("·").balancedFont(size: LedgerType.note)
-                                                Text(ledger.entrypoint).balancedMono(size: LedgerType.note)
-                                            }
-                                            .foregroundStyle(BalancedPalette.meta)
-                                        }
-                                        Spacer(minLength: 8)
-                                    }
-                                    .frame(minHeight: 44, alignment: .leading)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-
-                                Menu {
-                                    Button {
-                                        Task { await session.openLocalLedger(ledger) }
-                                    } label: {
-                                        Label("打开账本", systemImage: "arrow.right.circle")
-                                    }
-                                    Button {
-                                        editingLedger = ledger
-                                    } label: {
-                                        Label("编辑信息", systemImage: "pencil")
-                                    }
-                                    Divider()
-                                    Button(role: .destructive) {
-                                        deletingLedger = ledger
-                                        confirmingDelete = true
-                                    } label: {
-                                        Label("删除账本", systemImage: "trash")
-                                    }
-                                } label: {
-                                    Image(systemName: "ellipsis")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(BalancedPalette.ink)
-                                        .frame(width: 44, height: 44)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("local-ledger-menu-\(ledger.id.uuidString)")
-                            }
-                            .padding(.vertical, 2)
-                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) {
-                                    deletingLedger = ledger
-                                    confirmingDelete = true
-                                } label: {
-                                    Label("删除", systemImage: "trash")
-                                }
-                                .accessibilityIdentifier("local-ledger-swipe-delete-\(ledger.id.uuidString)")
-
-                                Button {
-                                    editingLedger = ledger
-                                } label: {
-                                    Label("编辑", systemImage: "pencil")
-                                }
-                                .tint(BalancedPalette.fill)
-                                .accessibilityIdentifier("local-ledger-swipe-edit-\(ledger.id.uuidString)")
-                            }
-                            .contextMenu {
-                                Button {
-                                    Task { await session.openLocalLedger(ledger) }
-                                } label: {
-                                    Label("打开账本", systemImage: "arrow.right.circle")
-                                }
-                                Button {
-                                    editingLedger = ledger
-                                } label: {
-                                    Label("编辑信息", systemImage: "pencil")
-                                }
-                                Divider()
-                                Button(role: .destructive) {
-                                    deletingLedger = ledger
-                                    confirmingDelete = true
-                                } label: {
-                                    Label("删除账本", systemImage: "trash")
-                                }
-                            }
-                            .accessibilityIdentifier("local-ledger-\(ledger.id.uuidString)")
-                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                        }
-                    } header: { TerminalSectionLabel(text: String(localized: "本地账本")).listRowBackground(BalancedPalette.page) }
-                }
-                if session.isLocalOperationBusy { Section { ProgressView("正在打开账本") } }
-
-                Section {
-                    Text("查询、统计、校验与保存都在本机执行。存储提供方只负责版本交换。")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                }
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
+            LedgerUIFormPage(style: .banded, sections: sections)
+            .background(importers)
             .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
-            .listStyle(.plain)
-            .listSectionSpacing(8)
             .terminalPageChrome(String(localized: "账本"), isRoot: true, showsTimeRange: false, showsSync: false)
             .disabled(session.isLocalOperationBusy)
             .task { await session.refreshLocalLedgers() }
@@ -232,6 +59,99 @@ struct LedgerLibraryView: View {
             }
         }
     }
+
+    /// A page has one importer of its own, which is the backups': the others each need a view.
+    private var importers: some View {
+        ZStack {
+            Color.clear
+                .fileImporter(isPresented: $joiningFolder, allowedContentTypes: [.folder]) { result in
+                    switch result {
+                    case let .success(url): Task { await session.importFolderLedger(url) }
+                    case let .failure(error): session.errorMessage = error.localizedDescription
+                    }
+                }
+            #if targetEnvironment(macCatalyst)
+            Color.clear
+                .fileImporter(isPresented: $openingDiskFolder, allowedContentTypes: [.folder]) { result in
+                    switch result {
+                    case let .success(url): Task { await session.openDiskFolderLedger(url) }
+                    case let .failure(error): session.errorMessage = error.localizedDescription
+                    }
+                }
+            #endif
+        }
+    }
+
+    // MARK: The page's sections
+
+    private var ready: Bool { !session.isLocalOperationBusy }
+
+    private var sections: [LedgerUIFormSection] {
+        var sections = [startSection, actionSection]
+        if !session.localLedgers.isEmpty {
+            sections.append(LedgerUIFormSection(id: "ledgers", header: String(localized: "本地账本"), items: session.localLedgers.map(entry)))
+        }
+        if session.isLocalOperationBusy {
+            sections.append(LedgerUIFormSection(id: "busy", items: [
+                .content(id: "busy", LedgerUILibraryWait(text: String(localized: "正在打开账本")), ruled: true),
+            ], ground: .systemBackground))
+        }
+        sections.append(LedgerUIFormSection(id: "note", items: [
+            .content(id: "note", LedgerUIFormWords(
+                text: String(localized: "查询、统计、校验与保存都在本机执行。存储提供方只负责版本交换。"),
+                insets: NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20), least: LedgerUIFormStyle.banded.leastRow)),
+        ]))
+        return sections
+    }
+
+    private var startSection: LedgerUIFormSection {
+        LedgerUIFormSection(id: "start", items: [
+            .content(id: "start", LedgerUILibraryStart(
+                title: String(localized: "AI 开账"), note: String(localized: "聊几句就好"),
+                detail: String(localized: "告诉 Pilot 你用哪些卡和钱包、主要的收支，它会搭好账户、分类和期初余额。确认后才创建，数据只存放在本设备。"),
+                buttons: [
+                    .init(id: "local-ledger-open-ai-onboarding", title: String(localized: "开始 AI 开账"), variant: .primary, enabled: ready,
+                          tap: LedgerUIFormAction { _ in showingAIOnboarding = true }),
+                    .init(id: "local-ledger-open-wizard", title: String(localized: "手动开账向导"), enabled: ready,
+                          tap: LedgerUIFormAction { _ in showingWizard = true }),
+                ]), ruled: true),
+        ])
+    }
+
+    private var actionSection: LedgerUIFormSection {
+        func row(_ id: String, _ title: String, _ detail: String, _ run: @escaping () -> Void) -> LedgerUIFormItem {
+            .content(id: id, LedgerUIFormEntry(id: id, title: title, detail: detail, chevron: true, enabled: ready, tap: LedgerUIFormAction { run() }))
+        }
+        var items = [
+            row("local-ledger-create", String(localized: "新建本地账本"), String(localized: "从零开始，自己写账户")) { creating = true },
+            row("local-ledger-import", String(localized: "导入账本文件夹"), String(localized: "已有 .bean 文件，直接接管")) { importing = true },
+        ]
+        #if targetEnvironment(macCatalyst)
+        items.append(row("local-ledger-open-disk-folder", String(localized: "打开 Beancount 文件夹"),
+                         String(localized: "文件夹就是账本，可同时用 VS Code 等编辑器修改")) { openingDiskFolder = true })
+        #endif
+        items += [
+            row("local-ledger-add-git", String(localized: "从 Git 添加账本"), String(localized: "用仓库做版本交换，多设备共用")) { addingGit = true },
+            row("local-ledger-join-folder", String(localized: "从 iCloud 加入账本"), String(localized: "另一台设备已开启 iCloud 同步的账本")) { joiningICloud = true },
+            row("local-ledger-restore-backup", String(localized: "从备份恢复"), String(localized: "选择 iCloud 云盘或“文件”中的 .ledgerbackup")) { restoringBackup = true },
+        ]
+        return LedgerUIFormSection(id: "actions", header: String(localized: "快速操作"), items: items)
+    }
+
+    private func entry(_ ledger: LocalLedgerDescriptor) -> LedgerUIFormItem {
+        let place = ledger.disk != nil ? String(localized: "磁盘文件夹")
+            : ledger.folder?.isICloudContainer == true ? String(localized: "iCloud 同步")
+            : ledger.folder != nil ? String(localized: "iCloud 云盘文件夹同步")
+            : ledger.git != nil ? String(localized: "Git 同步") : String(localized: "仅本机")
+        return .content(id: ledger.id.uuidString, LedgerUILibraryLedger(
+            key: ledger.id.uuidString, name: ledger.name, place: place, file: ledger.entrypoint, enabled: ready,
+            open: LedgerUIFormAction { Task { await session.openLocalLedger(ledger) } },
+            edit: LedgerUIFormAction { editingLedger = ledger },
+            remove: LedgerUIFormAction {
+                deletingLedger = ledger
+                confirmingDelete = true
+            }))
+    }
 }
 
 struct LocalLedgerSetupView: View {
@@ -247,47 +167,7 @@ struct LocalLedgerSetupView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if !importing {
-                    Section {
-                        LibraryActionRow(title: String(localized: "用 AI 开账（推荐）"), detail: String(localized: "和 Pilot 聊几句，按你的账户和习惯搭好账本")) {
-                            showingAIOnboarding = true
-                        }
-                        .accessibilityIdentifier("local-ledger-setup-ai-onboarding")
-                        LibraryActionRow(title: String(localized: "手动开账向导"), detail: String(localized: "可视化配置微信、支付宝、银行卡与日常分类")) {
-                            showingWizard = true
-                        }
-                    }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
-                Section {
-                    TextField("名称", text: $name)
-                        .balancedFont(size: LedgerType.body)
-                        .accessibilityIdentifier("local-ledger-name")
-                    if importing {
-                        TextField("入口文件", text: $entrypoint)
-                            .balancedMono(size: LedgerType.note)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    } else {
-                        TextField("主要币种", text: $currency)
-                            .balancedFont(size: LedgerType.body)
-                            .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                            .accessibilityIdentifier("local-ledger-currency")
-                    }
-                } header: { TerminalSectionLabel(text: String(localized: "账本信息")).listRowBackground(BalancedPalette.page) }
-                Section {
-                    Text("存储在这台设备 · 生物识别保护")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.secondary)
-                } footer: {
-                    Text(importing ? "选择包含入口文件及 include 文件的完整文件夹。导入时会在本机校验账本。" : "创建空账本和常用账户。之后可直接编辑 .bean 文件、记账或导入账单。")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                        .listRowBackground(BalancedPalette.page)
-                }
-            }
+            LedgerUIFormPage(style: .plain, sections: sections)
             .ledgerToast(session.errorMessage, onDismiss: session.dismissError)
             .navigationTitle(importing ? "导入本地账本" : "新建本地账本")
             .terminalNativeChrome()
@@ -337,6 +217,38 @@ struct LocalLedgerSetupView: View {
                 if newPhase == .ready { dismiss() }
             }
         }
+    }
+
+    private var sections: [LedgerUIFormSection] {
+        var sections: [LedgerUIFormSection] = []
+        if !importing {
+            sections.append(LedgerUIFormSection(id: "ways", items: [
+                .content(id: "ai", LedgerUIFormEntry(
+                    id: "local-ledger-setup-ai-onboarding", title: String(localized: "用 AI 开账（推荐）"),
+                    detail: String(localized: "和 Pilot 聊几句，按你的账户和习惯搭好账本"), chevron: true,
+                    tap: LedgerUIFormAction { showingAIOnboarding = true })),
+                .content(id: "wizard", LedgerUIFormEntry(
+                    title: String(localized: "手动开账向导"), detail: String(localized: "可视化配置微信、支付宝、银行卡与日常分类"), chevron: true,
+                    tap: LedgerUIFormAction { showingWizard = true })),
+            ]))
+        }
+        let second = importing
+            ? LedgerUIFormField(id: "local-ledger-entrypoint", placeholder: String(localized: "入口文件"), text: entrypoint, kind: .code,
+                                mono: true, size: LedgerType.note, change: LedgerUIFormAction { entrypoint = $0 })
+            : LedgerUIFormField(id: "local-ledger-currency", placeholder: String(localized: "主要币种"), text: currency, kind: .capitals,
+                                change: LedgerUIFormAction { currency = $0 })
+        sections.append(LedgerUIFormSection(id: "basics", header: String(localized: "账本信息"), items: [
+            .content(id: "name", LedgerUIFormField(id: "local-ledger-name", placeholder: String(localized: "名称"), text: name,
+                                                   change: LedgerUIFormAction { name = $0 }), ruled: true),
+            .content(id: "second", second, ruled: true),
+        ], ground: .systemBackground))
+        sections.append(LedgerUIFormSection(
+            id: "place",
+            footer: importing ? String(localized: "选择包含入口文件及 include 文件的完整文件夹。导入时会在本机校验账本。")
+                : String(localized: "创建空账本和常用账户。之后可直接编辑 .bean 文件、记账或导入账单。"),
+            items: [.content(id: "place", LedgerUIFormWords(text: String(localized: "存储在这台设备 · 生物识别保护"), token: .secondary), ruled: true)],
+            ground: .systemBackground))
+        return sections
     }
 }
 
@@ -564,9 +476,6 @@ struct EditLedgerSheet: View {
     }
 }
 
-/// `.row row--tap` used for a tappable action with a title/detail pair and an
-/// `--edge` chevron — the library's "快速操作" rows (d01) and the setup sheet's
-/// wizard shortcut.
 /// Lists the ledgers other devices keep in the app's iCloud container and
 /// adds the one tapped. Builds without iCloud (SideStore), or a ledger set up
 /// in a picked iCloud Drive folder, go through `pickFolder` instead.
@@ -581,55 +490,7 @@ struct ICloudJoinSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if available == false {
-                    Section {
-                        Text("这个版本或这台设备现在用不了 App 的 iCloud 空间。请确认已登录 Apple 账户，并在“设置 › Apple 账户 › iCloud”里允许本 App 使用 iCloud 云盘。也可以选择 iCloud 云盘里的同步文件夹。")
-                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                    }
-                } else if loading {
-                    Section { ProgressView("正在读取 iCloud") }
-                } else if ledgers.isEmpty {
-                    Section {
-                        Text("iCloud 里还没有其他设备的账本。在那台设备的“设置 › 存储与同步”里开启 iCloud 同步，等几秒再回来刷新。")
-                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                    }
-                } else {
-                    Section {
-                        ForEach(ledgers) { ledger in
-                            Button {
-                                Task {
-                                    await session.importICloudLedger(folder: ledger.folder)
-                                    if session.phase == .ready, session.errorMessage == nil { dismiss() }
-                                }
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(ledger.name).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                    Text(detail(ledger)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                }
-                                .frame(minHeight: 44, alignment: .leading)
-                            }
-                            .disabled(session.isLocalOperationBusy)
-                        }
-                    } header: { TerminalSectionLabel(text: String(localized: "iCloud 里的账本")) }
-                }
-                if let error = session.errorMessage {
-                    Section { Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense) }
-                }
-                Section {
-                    Button("选择 iCloud 云盘文件夹") {
-                        dismiss()
-                        // The picker cannot open while this sheet is still on screen.
-                        Task { try? await Task.sleep(for: .milliseconds(450)); pickFolder() }
-                    }
-                    .buttonStyle(.balanced(.quiet))
-                } footer: {
-                    Text("用旧版本在 iCloud 云盘里选过同步文件夹的账本，从这里选同一个文件夹加入。")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
+            LedgerUIFormPage(style: .plain, refresh: { await reload() }, sections: sections)
             .navigationTitle("从 iCloud 加入")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -646,8 +507,46 @@ struct ICloudJoinSheet: View {
             }
             .interactiveDismissDisabled(session.isLocalOperationBusy)
             .task { await reload() }
-            .refreshable { await reload() }
         }
+    }
+
+    private var sections: [LedgerUIFormSection] {
+        func words(_ id: String, _ text: String, _ token: LedgerThemeToken = .secondary) -> LedgerUIFormSection {
+            LedgerUIFormSection(id: id, items: [.content(id: id, LedgerUIFormWords(text: text, token: token), ruled: true)]).listed
+        }
+        var sections: [LedgerUIFormSection] = []
+        if available == false {
+            sections.append(words("unavailable", String(localized: "这个版本或这台设备现在用不了 App 的 iCloud 空间。请确认已登录 Apple 账户，并在“设置 › Apple 账户 › iCloud”里允许本 App 使用 iCloud 云盘。也可以选择 iCloud 云盘里的同步文件夹。")))
+        } else if loading {
+            sections.append(LedgerUIFormSection(id: "loading", items: [
+                .content(id: "loading", LedgerUILibraryWait(text: String(localized: "正在读取 iCloud")), ruled: true),
+            ]).listed)
+        } else if ledgers.isEmpty {
+            sections.append(words("empty", String(localized: "iCloud 里还没有其他设备的账本。在那台设备的“设置 › 存储与同步”里开启 iCloud 同步，等几秒再回来刷新。")))
+        } else {
+            sections.append(LedgerUIFormSection(id: "ledgers", header: String(localized: "iCloud 里的账本"), items: ledgers.map { ledger in
+                .row(LedgerUIFormRow(id: "icloud-ledger-\(ledger.id)", title: ledger.name, detail: detail(ledger), enabled: !session.isLocalOperationBusy,
+                                     tap: LedgerUIFormAction {
+                                         Task {
+                                             await session.importICloudLedger(folder: ledger.folder)
+                                             if session.phase == .ready, session.errorMessage == nil { dismiss() }
+                                         }
+                                     }))
+            }).listed)
+        }
+        if let error = session.errorMessage { sections.append(words("error", error, .expense)) }
+        sections.append(LedgerUIFormSection(
+            id: "folder", footer: String(localized: "用旧版本在 iCloud 云盘里选过同步文件夹的账本，从这里选同一个文件夹加入。"),
+            items: [
+                .content(id: "folder", LedgerUIFormButtons(buttons: [
+                    .init(id: "local-icloud-pick-folder", title: String(localized: "选择 iCloud 云盘文件夹"), variant: .quiet, tap: LedgerUIFormAction { _ in
+                        dismiss()
+                        // The picker cannot open while this sheet is still on screen.
+                        Task { try? await Task.sleep(for: .milliseconds(450)); pickFolder() }
+                    }),
+                ]), ruled: true),
+            ]).listed)
+        return sections
     }
 
     private func reload() async {
@@ -666,30 +565,5 @@ struct ICloudJoinSheet: View {
         if let date = ledger.updatedAt { parts.append(date.formatted(date: .abbreviated, time: .shortened)) }
         parts.append(ledger.entrypoint)
         return parts.joined(separator: " · ")
-    }
-}
-
-private struct LibraryActionRow: View {
-    let title: String
-    let detail: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(BalancedPalette.edge)
-            }
-            .frame(minHeight: 44)
-            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
