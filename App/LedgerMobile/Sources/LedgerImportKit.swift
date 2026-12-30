@@ -71,17 +71,44 @@ private final class ImportBar: UIView {
     required init?(coder: NSCoder) { nil }
 }
 
+/// A line made smaller until it fits, and no higher than it is then.
+@MainActor
+private final class ImportFit: UILabel {
+    private let full: UIFont
+    private let least: CGFloat
+
+    init(_ text: String, font: UIFont, color: UIColor, least: CGFloat) {
+        full = font
+        self.least = least
+        super.init(frame: .zero)
+        numberOfLines = 1
+        LedgerUI.set(self, text, font: font, color: color)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    /// As wide as the whole line, so that it grows again where there is room.
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: ceil(((text ?? "") as NSString).size(withAttributes: [.font: full]).width), height: super.intrinsicContentSize.height)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let fits = LedgerUI.fitted(text ?? "", full, width: bounds.width, least: least)
+        guard fits.pointSize != font.pointSize else { return }
+        LedgerUI.set(self, text ?? "", font: fits, color: textColor)
+        invalidateIntrinsicContentSize()
+    }
+}
+
 @MainActor
 private enum ImportPiece {
     static func words(_ text: String, _ size: CGFloat = LedgerType.note, _ weight: UIFont.Weight = .regular,
                       _ token: LedgerThemeToken = .meta, lines: Int = 1, least: CGFloat? = nil, figures: Bool = false) -> UILabel {
         let font = size == LedgerType.title ? LedgerAgentRowType.font(size, weight, relativeTo: .title2) : LedgerUI.font(size, weight)
-        let label = LedgerUI.label(text, font: figures ? font.ledgerMonospacedDigits : font, color: .ledgerThemed(token), lines: lines)
-        if let least {
-            label.adjustsFontSizeToFitWidth = true
-            label.minimumScaleFactor = least
-        }
-        return label
+        let drawn = figures ? font.ledgerMonospacedDigits : font
+        if let least { return ImportFit(text, font: drawn, color: .ledgerThemed(token), least: least) }
+        return LedgerUI.label(text, font: drawn, color: .ledgerThemed(token), lines: lines)
     }
 
     /// A row's symbol on a round ground.
@@ -102,6 +129,8 @@ private enum ImportPiece {
     static func symbol(_ name: String) -> UIView {
         let image = LedgerUI.symbol(name, size: 15, color: .ledgerThemed(.ink))
         image.widthAnchor.constraint(equalToConstant: 20).isActive = true
+        // The name beside it says how high the line is.
+        image.heightAnchor.constraint(equalToConstant: 16).isActive = true
         return image
     }
 
@@ -441,25 +470,58 @@ struct LedgerUIImportDocument: LedgerUIFormContent, LedgerUIInsetContent {
     var coverage: String
     var name: String
     var archived: String
+    var size: String?
     var insets: NSDirectionalEdgeInsets
 
     func makeContentView() -> any UIView & UIContentView { DocumentView(self) }
 
     private final class DocumentView: ImportColumnView<LedgerUIImportDocument> {
         override func draw() {
-            let channel = ImportPiece.words(content.channel, LedgerType.body, .medium, .ink, lines: 0)
-            let coverage = ImportPiece.words(content.coverage, lines: 0, figures: true)
+            var head = [ImportPiece.words(content.channel, LedgerType.body, .medium, .ink, lines: 0)]
+            if content.removed { head.append(ImportPiece.words(String(localized: "渠道已移除"))) }
+            head.append(ImportPiece.words(content.coverage, lines: 0, figures: true))
             let name = ImportPiece.words(content.name, lines: 2)
             name.lineBreakMode = .byTruncatingTail
-            let archived = ImportPiece.words(content.archived, lines: 0, figures: true)
-            var head = [channel]
-            if content.removed { head.append(ImportPiece.words(String(localized: "渠道已移除"))) }
-            head.append(coverage)
-            // The days give way before the names do.
-            for label in head.dropLast() { label.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal) }
-            let first = LedgerUI.stack(head + [LedgerUI.spacer()], axis: .horizontal, spacing: 10, alignment: .firstBaseline)
-            column.addArrangedSubview(ImportWords(LedgerUI.stack([first, name, archived], spacing: 4), words: head + [name, archived],
-                                                  identifier: "import-document-\(content.id)"))
+            var last = [ImportPiece.words(content.archived, lines: 0, figures: true)]
+            if let size = content.size { last += ["·", size].map { ImportPiece.words($0, figures: true) } }
+            let first = line(head, spacing: 10)
+            if traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
+                // A long name breaks too, and leaves the days half the line.
+                head[0].widthAnchor.constraint(lessThanOrEqualTo: first.widthAnchor, multiplier: 0.5, constant: -5).isActive = true
+            }
+            column.addArrangedSubview(ImportWords(
+                LedgerUI.stack([first, name, line(last, spacing: LedgerSpace.small)], spacing: 4),
+                words: head + [name] + last, identifier: "import-document-\(content.id)"))
+        }
+
+        /// Words one after the other; the last take the room that is left. Not
+        /// a stack, which shares the width out between labels that may break.
+        private func line(_ labels: [UILabel], spacing: CGFloat) -> UIView {
+            let box = UIView()
+            var before: UILabel?
+            for label in labels {
+                label.translatesAutoresizingMaskIntoConstraints = false
+                label.setContentHuggingPriority(label === labels.last ? .defaultLow - 1 : .defaultHigh, for: .horizontal)
+                if label.numberOfLines == 1 || label === labels.first, label !== labels.last {
+                    label.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+                }
+                box.addSubview(label)
+                NSLayoutConstraint.activate([
+                    label.topAnchor.constraint(greaterThanOrEqualTo: box.topAnchor),
+                    label.bottomAnchor.constraint(lessThanOrEqualTo: box.bottomAnchor),
+                    before.map { label.leadingAnchor.constraint(equalTo: $0.trailingAnchor, constant: spacing) }
+                        ?? label.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+                ])
+                if let before { label.firstBaselineAnchor.constraint(equalTo: before.firstBaselineAnchor).isActive = true }
+                // No higher than its words ask for.
+                for edge in [label.topAnchor.constraint(equalTo: box.topAnchor), label.bottomAnchor.constraint(equalTo: box.bottomAnchor)] {
+                    edge.priority = .defaultLow
+                    edge.isActive = true
+                }
+                before = label
+            }
+            before?.trailingAnchor.constraint(equalTo: box.trailingAnchor).isActive = true
+            return box
         }
     }
 }
