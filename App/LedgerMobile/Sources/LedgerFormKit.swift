@@ -154,6 +154,8 @@ struct LedgerUIFormStyle {
     var capped = true
     /// Any drag puts the keyboard away.
     var hushes = false
+    /// Rows come and go at once, but for the lines of a fold.
+    var steady = false
 
     /// `Form` as SwiftUI draws it.
     static var system: LedgerUIFormStyle {
@@ -446,8 +448,15 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         defer { if !reworded.isEmpty { reword(reworded) } }
         snapshot.reloadSections(renamed.map(\.id).filter { id in !reworded.contains { $0.id == id } && !moved.contains(id) } + moved)
         snapshot.reconfigureItems(redrawn)
+        let folds = redrawn.contains { items[$0].map(Self.folds) != last[$0].map(Self.folds) }
         // A page of contents changes at once, as it did in SwiftUI.
-        source.apply(snapshot, animatingDifferences: structureChanged && !style.bare && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+        source.apply(snapshot, animatingDifferences: structureChanged && !style.bare && (!style.steady || folds) && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    /// Whether a fold is open; nil for anything else.
+    private static func folds(_ item: LedgerUIFormItem) -> Bool? {
+        guard case let .content(_, content, _) = item else { return nil }
+        return (content as? LedgerUIImportFold)?.open
     }
 
     /// Opens the page with this in the middle, once.

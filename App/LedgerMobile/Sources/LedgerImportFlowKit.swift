@@ -7,7 +7,8 @@ import UIKit
 
 /// The system's small spinner, which UIKit has only in the next size up. It
 /// is the large one in large text.
-private final class SmallWheel: UIView {
+@MainActor
+final class LedgerUISmallWheel: UIView {
     init() {
         super.init(frame: .zero)
         let large = LedgerTextSizeOverride.isLarge
@@ -73,7 +74,7 @@ struct LedgerUIImportNote: LedgerUIFormContent {
             case .done: mark = LedgerUI.symbol("checkmark.circle.fill", size: 15, color: .ledgerThemed(.ink))
             case .waiting: mark = LedgerUI.symbol("circle", size: 15, color: .ledgerThemed(.edge))
             case .running:
-                mark = SmallWheel()
+                mark = LedgerUISmallWheel()
             }
             NSLayoutConstraint.activate([
                 mark.widthAnchor.constraint(equalToConstant: 22),
@@ -382,7 +383,7 @@ struct LedgerUIImportOutcome: LedgerUIFormContent {
             }
             if content.tap != nil { pieces.append(LedgerUI.chevron()) }
             if content.busy {
-                let wheel = SmallWheel()
+                let wheel = LedgerUISmallWheel()
                 wheel.setContentHuggingPriority(.required, for: .horizontal)
                 pieces.append(wheel)
             }

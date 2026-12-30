@@ -21,28 +21,10 @@ struct PostDateBackfillView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if let result {
-                    summarySection(result)
-                    fillSection(result)
-                    reviewSection(result)
-                    duplicateSection(result)
-                } else if isScanning {
-                    Section {
-                        HStack(spacing: 10) {
-                            ProgressView().controlSize(.small)
-                            Text("正在扫描已归档的汇丰账单…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        }
-                        .padding(.vertical, 8)
-                    }
-                }
-            }
+            LedgerUIFormPage(style: Self.style, refresh: { await scan() }, sections: sections)
             .ledgerToast(errorMessage.map { text in LedgerToast(message: text) { errorMessage = nil } }
                 ?? notice.map { text in LedgerToast(message: text, style: .confirmed) { notice = nil } })
-            .ledgerReadingList()
-            .tint(BalancedPalette.fill)
             .privacySensitive()
-            .refreshable { await scan() }
             .navigationTitle("补写汇丰记账日")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -76,109 +58,69 @@ struct PostDateBackfillView: View {
         .ledgerPrivacyProtectedSheet()
     }
 
-    private func summarySection(_ result: LedgerPostDateBackfill) -> some View {
-        Section {
-            Text("扫描 \(result.documents) 份账单、\(result.bankRows) 条银行记录；账本里还有 \(result.missingPostDate) 笔卡片分录缺少记账日。")
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            ForEach(result.warnings, id: \.self) { warning in
-                Text(warning).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if result.fills.isEmpty && result.reviews.isEmpty && result.possibleDuplicates.isEmpty {
-                Text("没有可补写的记账日，也没有发现疑似重复。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
+    private static let style: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.plain
+        style.top = LedgerLayout.pageTopInset
+        style.steady = true
+        return style
+    }()
+
+    private var sections: [LedgerUIFormSection] {
+        guard let result else {
+            let busy = LedgerUIImportBusy(text: String(localized: "正在扫描已归档的汇丰账单…"))
+            return isScanning ? [LedgerUIFormSection(id: "scan", items: [.content(id: "scan", busy, ruled: true)]).listed] : []
         }
-        .listRowBackground(BalancedPalette.page)
+        return [summarySection(result), fillSection(result), reviewSection(result), duplicateSection(result)].compactMap { $0 }
     }
 
-    @ViewBuilder
-    private func fillSection(_ result: LedgerPostDateBackfill) -> some View {
-        if !result.fills.isEmpty {
-            Section {
-                ForEach(result.fills) { fill in
-                    ImportPostDateFillRow(fill: fill, included: selectedIDs.contains(fill.id)) {
-                        if selectedIDs.contains(fill.id) { selectedIDs.remove(fill.id) } else { selectedIDs.insert(fill.id) }
-                    }
-                    .disabled(busy)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 16))
+    private func summarySection(_ result: LedgerPostDateBackfill) -> LedgerUIFormSection {
+        func words(_ id: String, _ text: String, _ token: LedgerThemeToken) -> LedgerUIFormItem {
+            .content(id: id, LedgerUIFormWords(text: text, token: token), ruled: true)
+        }
+        var items = [words("scanned", String(localized: "扫描 \(result.documents) 份账单、\(result.bankRows) 条银行记录；账本里还有 \(result.missingPostDate) 笔卡片分录缺少记账日。"), .secondary)]
+        for (index, warning) in result.warnings.enumerated() { items.append(words("warning-\(index)", warning, .ink)) }
+        if result.fills.isEmpty && result.reviews.isEmpty && result.possibleDuplicates.isEmpty {
+            items.append(words("nothing", String(localized: "没有可补写的记账日，也没有发现疑似重复。"), .meta))
+        }
+        return LedgerUIFormSection(id: "summary", items: items)
+    }
+
+    private func fillSection(_ result: LedgerPostDateBackfill) -> LedgerUIFormSection? {
+        guard !result.fills.isEmpty else { return nil }
+        return LedgerUIFormSection(
+            id: "fills", header: String(localized: "补写记账日 \(selectedIDs.count) / \(result.fills.count)"),
+            footer: String(localized: "这些已有分录与汇丰账单里的同一笔金额一致、日期相近，补写后可以按结单账期对账。"),
+            items: result.fills.map { fill in
+                LedgerUIImportRow.fill(fill, on: selectedIDs.contains(fill.id), enabled: !busy) {
+                    if selectedIDs.contains(fill.id) { selectedIDs.remove(fill.id) } else { selectedIDs.insert(fill.id) }
                 }
-            } header: {
-                TerminalSectionLabel(text: String(localized: "补写记账日 \(selectedIDs.count) / \(result.fills.count)"))
-                    .listRowBackground(BalancedPalette.page)
-            } footer: {
-                Text("这些已有分录与汇丰账单里的同一笔金额一致、日期相近，补写后可以按结单账期对账。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+            }, rule: 64, closing: 64).listed
     }
 
-    @ViewBuilder
-    private func reviewSection(_ result: LedgerPostDateBackfill) -> some View {
-        if !result.reviews.isEmpty {
-            Section {
-                ForEach(Array(result.reviews.enumerated()), id: \.offset) { _, review in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("\(review.bankDate) · \(review.bankPayee)")
-                                .balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                            Spacer(minLength: 8)
-                            Text(Self.unsigned(review.amount, review.currency))
-                                .balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-                        }
-                        Text(review.hint.summary).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("记账日 \(review.postDate)").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    }
-                    .padding(.vertical, 6)
-                }
-            } header: {
-                TerminalSectionLabel(text: String(localized: "需要人工确认 \(result.reviews.count)"))
-                    .listRowBackground(BalancedPalette.page)
-            } footer: {
-                Text("金额略有差异或有多条同金额候选，没有自动补写。确认是同一笔后，请在交易详情里修改金额并补上记账日。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+    private func reviewSection(_ result: LedgerPostDateBackfill) -> LedgerUIFormSection? {
+        guard !result.reviews.isEmpty else { return nil }
+        return LedgerUIFormSection(
+            id: "reviews", header: String(localized: "需要人工确认 \(result.reviews.count)"),
+            footer: String(localized: "金额略有差异或有多条同金额候选，没有自动补写。确认是同一笔后，请在交易详情里修改金额并补上记账日。"),
+            items: result.reviews.enumerated().map { index, review in
+                .content(id: "review-\(index)", LedgerUIImportFindings(lines: [.init(
+                    title: "\(review.bankDate) · \(review.bankPayee)", amount: Self.unsigned(review.amount, review.currency),
+                    hint: review.hint.summary, code: String(localized: "记账日 \(review.postDate)"))]), ruled: true)
+            }).listed
     }
 
-    @ViewBuilder
-    private func duplicateSection(_ result: LedgerPostDateBackfill) -> some View {
-        if !result.possibleDuplicates.isEmpty {
-            Section {
-                ForEach(Array(result.possibleDuplicates.enumerated()), id: \.offset) { _, pair in
-                    VStack(alignment: .leading, spacing: 6) {
-                        duplicateLine(pair.bank)
-                        duplicateLine(pair.existing)
-                    }
-                    .padding(.vertical, 6)
-                }
-            } header: {
-                TerminalSectionLabel(text: String(localized: "疑似重复记账 \(result.possibleDuplicates.count)"))
-                    .listRowBackground(BalancedPalette.page)
-            } footer: {
-                Text("同一张卡上，银行导入的分录与支付宝/微信/美团/手记分录金额接近、日期相近，可能记了两次。请核对后手动删除多余的一条，这里不会自动删除。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+    private func duplicateSection(_ result: LedgerPostDateBackfill) -> LedgerUIFormSection? {
+        guard !result.possibleDuplicates.isEmpty else { return nil }
+        func line(_ entry: LedgerPostDateBackfill.Entry) -> LedgerUIImportFindings.Line {
+            .init(title: "\(entry.date) · \(entry.payee.isEmpty ? entry.narration : entry.payee)", amount: Self.unsigned(entry.amount, entry.currency),
+                  code: "\(entry.source ?? "-") · \(entry.file):\(entry.line)", place: true)
         }
-    }
-
-    private func duplicateLine(_ entry: LedgerPostDateBackfill.Entry) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(entry.date) · \(entry.payee.isEmpty ? entry.narration : entry.payee)")
-                    .balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                Spacer(minLength: 8)
-                Text(Self.unsigned(entry.amount, entry.currency))
-                    .balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-            }
-            Text("\(entry.source ?? "-") · \(entry.file):\(entry.line)")
-                .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1).truncationMode(.middle)
-        }
+        return LedgerUIFormSection(
+            id: "duplicates", header: String(localized: "疑似重复记账 \(result.possibleDuplicates.count)"),
+            footer: String(localized: "同一张卡上，银行导入的分录与支付宝/微信/美团/手记分录金额接近、日期相近，可能记了两次。请核对后手动删除多余的一条，这里不会自动删除。"),
+            items: result.possibleDuplicates.enumerated().map { index, pair in
+                .content(id: "pair-\(index)", LedgerUIImportFindings(lines: [line(pair.bank), line(pair.existing)]), ruled: true)
+            }).listed
     }
 
     private static func unsigned(_ amount: String, _ currency: String) -> String {

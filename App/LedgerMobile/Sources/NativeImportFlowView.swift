@@ -40,6 +40,8 @@ struct NativeImportFlowView: View {
     @State private var route: ImportReviewRoute?
     @State private var ranking = ManualEntryHistory()
     @State private var batchSheetPresented = false
+    /// The account page opened over the batch sheet.
+    @State private var batchPick: ImportBatchPick?
     @State private var parseOptionsPresented = false
     @State private var parseOptionsDetent = PresentationDetent.medium
     @State private var parseOptionsApplied = false
@@ -917,30 +919,29 @@ struct NativeImportFlowView: View {
     private func entriesPage(_ preview: LedgerImportPreview) -> some View {
         let queue = reviewQueue
         let filter = reviewFilter ?? queue.defaultFilter
-        return List {
-            previewSummary(preview)
-            postDateFillSection(preview)
-            reviewFilterBar(queue, selected: filter)
-            entrySection(filter, ids: queue.ids(for: filter))
-        }
+        return LedgerUIFormPage(style: Self.entriesStyle, identifier: "import-entries", sections: [
+            previewSummary(preview), postDateFillSection(preview), reviewFilterBar(queue, selected: filter),
+            entrySection(filter, ids: queue.ids(for: filter)),
+        ].compactMap { $0 })
         .ledgerToast($errorMessage)
-        .ledgerReadingList()
-        .contentMargins(.top, LedgerLayout.pageTopInset, for: .scrollContent)
-        .tint(BalancedPalette.fill)
-        .disabled(isCommitting)
-        .accessibilityIdentifier("import-entries")
-        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { commitBar(preview, identifier: "import-commit") }
     }
+
+    private static let entriesStyle: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.plain
+        style.top = LedgerLayout.pageTopInset
+        style.steady = true
+        return style
+    }()
 
     /// `.settle` filter-result block (b15/b16): 已勾选 N/M, 勾选金额合计, 重复已
     /// 跳过, 将写入 — the one verified total on this screen. Dedup, warnings
     /// and detection detail fold into one disclosure under it.
-    private func previewSummary(_ preview: LedgerImportPreview) -> some View {
+    private func previewSummary(_ preview: LedgerImportPreview) -> LedgerUIFormSection {
         let currency = reviewedEntries.first?.currency ?? "CNY"
         let selectedTotals = ImportReviewTotals.byCurrency(selectedEntries)
-        return Section {
-            LedgerUIFormContentHost(content: LedgerUIImportSettled(
+        var items: [LedgerUIFormItem] = [
+            .content(id: "summary", LedgerUIImportSettled(
                 headline: providerLabel(preview.provider) + " · " + importRangeText(preview),
                 aside: String(localized: "已勾选 \(selectedEntries.count) / \(reviewedEntries.count)"),
                 lines: [
@@ -948,34 +949,37 @@ struct NativeImportFlowView: View {
                     .init(title: String(localized: "重复，已跳过"), value: "\(preview.skippedDuplicateCount)" + String(localized: " 行")),
                 ],
                 title: String(localized: "将写入"), value: String(localized: "\(selectedEntries.count) 笔"),
-                top: 18, bottom: 16, headRoom: 14, lastRoom: 14, identifier: "import-preview-summary"))
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+                top: 18, bottom: 16, headRoom: 14, lastRoom: 14, identifier: "import-preview-summary")),
+            .content(id: "details", LedgerUIImportFold(
+                id: "import-preview-details", title: previewDetailTitle(preview), open: warningsExpanded, enabled: !isCommitting,
+                tap: LedgerUIFormAction { warningsExpanded.toggle() }), ruled: true),
+        ]
+        if warningsExpanded { items += previewDetails(preview) }
+        return LedgerUIFormSection(id: "summary", items: items)
+    }
 
-            DisclosureGroup(isExpanded: $warningsExpanded) {
-                if preview.skippedDuplicateCount > 0, !preview.dedupReport.isEmpty {
-                    Text(preview.dedupReport).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                kvRow(String(localized: "识别渠道"), providerLabel(preview.provider))
-                kvRow(String(localized: "交易区间"), importRangeText(preview))
-                kvRow(String(localized: "候选交易"), String(localized: "\(preview.candidateCount) 条"))
-                if preview.skippedDuplicateCount > 0 { kvRow(String(localized: "已跳过重复"), String(localized: "\(preview.skippedDuplicateCount) 条")) }
-                if !preview.providerDetection.reason.isEmpty {
-                    Text(preview.providerDetection.reason).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-                ForEach(Array(preview.warnings.enumerated()), id: \.offset) { _, warning in
-                    Text(warning).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
-                        .fixedSize(horizontal: false, vertical: true).padding(.vertical, 2)
-                }
-            } label: {
-                Text(previewDetailTitle(preview)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-            }
-            .tint(BalancedPalette.fill)
-            .listRowBackground(BalancedPalette.page)
-            .accessibilityIdentifier("import-preview-details")
+    /// What was found out about the bill, one line each.
+    private func previewDetails(_ preview: LedgerImportPreview) -> [LedgerUIFormItem] {
+        func words(_ id: String, _ text: String, _ token: LedgerThemeToken, room: CGFloat = 15) -> LedgerUIFormItem {
+            .content(id: id, LedgerUIFormWords(text: text, token: token,
+                                               insets: NSDirectionalEdgeInsets(top: room, leading: 16, bottom: room, trailing: 16)), ruled: true)
         }
+        func pair(_ id: String, _ title: String, _ value: String) -> LedgerUIFormItem {
+            .content(id: id, LedgerUIImportPair(title: title, value: value), ruled: true)
+        }
+        var items: [LedgerUIFormItem] = []
+        if preview.skippedDuplicateCount > 0, !preview.dedupReport.isEmpty { items.append(words("dedup", preview.dedupReport, .secondary)) }
+        items += [
+            pair("provider", String(localized: "识别渠道"), providerLabel(preview.provider)),
+            pair("range", String(localized: "交易区间"), importRangeText(preview)),
+            pair("candidates", String(localized: "候选交易"), String(localized: "\(preview.candidateCount) 条")),
+        ]
+        if preview.skippedDuplicateCount > 0 {
+            items.append(pair("skipped", String(localized: "已跳过重复"), String(localized: "\(preview.skippedDuplicateCount) 条")))
+        }
+        if !preview.providerDetection.reason.isEmpty { items.append(words("reason", preview.providerDetection.reason, .meta)) }
+        for (index, warning) in preview.warnings.enumerated() { items.append(words("warning-\(index)", warning, .ink, room: 17)) }
+        return items
     }
 
     private func previewDetailTitle(_ preview: LedgerImportPreview) -> String {
@@ -998,80 +1002,51 @@ struct NativeImportFlowView: View {
         return totals.map { MoneyText.format(minorUnits: $0.minorUnits, currency: $0.currency) }.joined(separator: " · ")
     }
 
-    private func kvRow(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            Spacer()
-            Text(value).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-        }
-    }
-
     /// 待确认 / 已就绪 / 未勾选 / 全部 as one glass segment: the page opens on
     /// the entries that need the person, so the rest can be written as they are.
-    private func reviewFilterBar(_ queue: ImportReviewQueue, selected: ImportReviewFilter) -> some View {
-        Section {
-            HStack(spacing: 2) {
-                ForEach(ImportReviewFilter.allCases) { filter in
-                    let isSelected = filter == selected
-                    Button {
-                        reviewFilter = filter
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(filter.title).balancedFont(size: LedgerType.body, weight: isSelected ? .semibold : .regular)
-                            Text("\(queue.count(for: filter))").balancedFont(size: LedgerType.note).monospacedDigit()
-                                .foregroundStyle(BalancedPalette.meta)
-                        }
-                        .foregroundStyle(isSelected ? BalancedPalette.ink : BalancedPalette.meta)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                        .background {
-                            if isSelected { Capsule().fill(BalancedPalette.ink.opacity(0.08)) }
-                        }
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    .accessibilityIdentifier("import-filter-\(filter.rawValue)")
-                }
-            }
-            .padding(3)
-            .ledgerGlassField()
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-        }
+    private func reviewFilterBar(_ queue: ImportReviewQueue, selected: ImportReviewFilter) -> LedgerUIFormSection {
+        let filters = ImportReviewFilter.allCases
+        return LedgerUIFormSection(id: "filters", items: [.content(id: "filters", LedgerUIImportFilters(
+            choices: filters.map { .init(id: "import-filter-\($0.rawValue)", title: $0.title, count: queue.count(for: $0)) },
+            chosen: filters.firstIndex(of: selected) ?? 0, enabled: !isCommitting,
+            choose: LedgerUIFormAction { reviewFilter = filters[$0] }))])
     }
 
-    private func entrySection(_ filter: ImportReviewFilter, ids: [String]) -> some View {
+    private func entrySection(_ filter: ImportReviewFilter, ids: [String]) -> LedgerUIFormSection {
         let entriesByID = Dictionary(reviewedEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return Section {
-            if ids.isEmpty {
-                Text(emptyFilterText(filter))
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 18)
-                    .listRowSeparator(.hidden)
-                    .accessibilityIdentifier("import-filter-empty")
-            }
-            ForEach(ids, id: \.self) { id in
-                if let entry = entriesByID[id] {
-                    ImportEntryReviewRow(
-                        entry: entry,
-                        included: includedEntryIDs.contains(entry.id),
-                        category: LedgerCategoryLabel(account: entry.categoryAccount, labels: categoryLabels),
-                        attention: attentionText(for: entry),
-                        onToggle: { toggle(entry.id) },
-                        onEdit: { editingEntry = entry }
-                    )
-                    .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 16))
-                }
-            }
-        } footer: {
-            Text("点按勾选框决定是否写入；点按一行其余位置打开编辑。")
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .padding(.top, 8)
+        let labels = categoryLabels
+        var items: [LedgerUIFormItem] = ids.compactMap { id in entriesByID[id].map { entryRow($0, labels: labels) } }
+        if items.isEmpty {
+            items = [.content(id: "empty", LedgerUIFormWords(
+                text: emptyFilterText(filter), insets: NSDirectionalEdgeInsets(top: 33, leading: 16, bottom: 33, trailing: 16),
+                identifier: "import-filter-empty"))]
         }
+        return LedgerUIFormSection(id: "entries", footer: String(localized: "点按勾选框决定是否写入；点按一行其余位置打开编辑。"),
+                                   items: items, rule: 64, closing: 64).listed
+    }
+
+    /// An entry that still needs the person says why in ink; a tap opens the
+    /// editor. One left out dims to grey rather than drawing a status colour.
+    private func entryRow(_ entry: LedgerImportEntry, labels: [String: String]) -> LedgerUIFormItem {
+        let on = includedEntryIDs.contains(entry.id)
+        let payee = entry.payee.isEmpty ? String(localized: "未命名交易") : entry.payee
+        let detail = [entry.method, entry.narration].compactMap { $0 }.first { !$0.isEmpty } ?? String(localized: "无摘要")
+        // Direction comes from the funding posting, as the ledger will record it:
+        // money leaving the funding account is "−", money entering it is "+".
+        let funding = entry.postings.first { $0.account == entry.fundingAccount }.flatMap { Double($0.amount) } ?? 0
+        let sign = funding < 0 ? "−" : funding > 0 ? "+" : ""
+        let amount = MoneyText.format(minorUnits: Int((entry.amount * 100).rounded()), currency: entry.currency, showsCurrency: false)
+        let tags = (entry.tags ?? []).prefix(2).map { "#\($0)" }.joined(separator: " ")
+        return .content(id: "entry-\(entry.id)", LedgerUIImportRow(
+            title: payee, detail: "\(entry.date) · \(detail)", amount: sign + amount, on: on,
+            category: LedgerCategoryLabel(account: entry.categoryAccount, labels: labels), categoryID: "import-entry-category-\(entry.id)",
+            suggestion: entry.suggestionText.map { .init(text: $0, identifier: "import-entry-suggestion-\(entry.id)") },
+            tags: tags.isEmpty ? nil : tags,
+            hint: entry.duplicateHint.map { .init(text: $0.summary, identifier: "import-entry-duplicate-hint-\(entry.id)") },
+            attention: attentionText(for: entry).map { .init(text: $0, identifier: "import-entry-attention-\(entry.id)") },
+            enabled: !isCommitting, toggleID: "import-entry-toggle-\(entry.id)",
+            toggleLabel: on ? String(localized: "排除 \(payee)") : String(localized: "包含 \(payee)"), editID: "import-entry-edit-\(entry.id)",
+            toggle: LedgerUIFormAction { toggle(entry.id) }, edit: LedgerUIFormAction { editingEntry = entry }), ruled: true)
     }
 
     private var categoryLabels: [String: String] {
@@ -1126,99 +1101,71 @@ struct NativeImportFlowView: View {
     /// for writing within the current filter.
     private var batchSheet: some View {
         let targets = batchTargetIDs
-        let uncheckedCount = reviewedEntries.count - includedEntryIDs.count
         return NavigationStack {
-            List {
-                Section {
-                    TextField("travel, trip-2026", text: $bulkTagInput)
-                        .balancedFont(size: LedgerType.body)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("import-bulk-tag-input")
-                    HStack(spacing: 10) {
-                        Button("添加标签") { applyBulkTags(mode: .add, to: targets) }
-                            .buttonStyle(.balanced(.primary, disabled: targets.isEmpty))
-                            .disabled(targets.isEmpty)
-                            .accessibilityIdentifier("import-bulk-tag-add")
-                        Button("移除标签") { applyBulkTags(mode: .remove, to: targets) }
-                            .buttonStyle(.balanced(.outline, disabled: targets.isEmpty))
-                            .disabled(targets.isEmpty)
-                            .accessibilityIdentifier("import-bulk-tag-remove")
+            LedgerUIFormPage(style: .plain, sections: [batchTagSection(targets).listed, batchChoiceSection(targets).listed])
+                .navigationTitle("批量修改")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { batchSheetPresented = false }
+                            .accessibilityIdentifier("import-batch-done")
                     }
-                    .listRowSeparator(.hidden)
-                } header: {
-                    TerminalSectionLabel(text: String(localized: "标签")).listRowBackground(BalancedPalette.page)
-                } footer: {
-                    Text("作用于「\(activeFilter.title)」里已勾选的 \(targets.count) 笔。")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
                 }
-
-                Section {
-                    NavigationLink {
+                .navigationDestination(item: $batchPick) { pick in
+                    switch pick {
+                    case .category:
                         LedgerAccountPicker(title: String(localized: "选择分类账户"), accounts: bulkCategoryChoices, selection: $bulkCategory)
-                    } label: {
-                        batchRowLabel(String(localized: "统一设置分类"),
-                                      String(localized: "为这 \(targets.count) 笔选择同一个分类账户"))
-                    }
-                    .disabled(targets.isEmpty)
-                    .accessibilityIdentifier("import-bulk-category")
-                    NavigationLink {
+                    case .funding:
                         LedgerAccountPicker(title: String(localized: "选择资金账户"), accounts: bulkFundingChoices, selection: $bulkFunding)
-                    } label: {
-                        batchRowLabel(String(localized: "统一设置资金账户"),
-                                      String(localized: "这 \(targets.count) 笔从同一个账户付款或入账"))
                     }
-                    .disabled(targets.isEmpty || bulkFundingChoices.isEmpty)
-                    .accessibilityIdentifier("import-bulk-funding")
-                    Button {
-                        includedEntryIDs = Set(reviewedEntries.map(\.id))
-                        persistDraft()
-                    } label: {
-                        batchRowLabel(String(localized: "全部勾选"), String(localized: "把 \(uncheckedCount) 笔未勾选的也加入写入"))
-                    }
-                    .disabled(uncheckedCount == 0)
-                    .accessibilityIdentifier("import-select-all")
-                    Button {
-                        includedEntryIDs = []
-                        persistDraft()
-                    } label: {
-                        batchRowLabel(String(localized: "全部取消勾选"), String(localized: "不写入交易时，只归档原始账单"))
-                    }
-                    .disabled(includedEntryIDs.isEmpty)
-                    .accessibilityIdentifier("import-deselect-all")
-                } header: {
-                    TerminalSectionLabel(text: String(localized: "也可以")).listRowBackground(BalancedPalette.page)
                 }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("批量修改")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { batchSheetPresented = false }
-                        .accessibilityIdentifier("import-batch-done")
+                .onChange(of: bulkCategory) { _, account in
+                    applyBulkCategory(account, to: targets)
                 }
-            }
-            .onChange(of: bulkCategory) { _, account in
-                applyBulkCategory(account, to: targets)
-            }
-            .onChange(of: bulkFunding) { _, account in
-                applyBulkFunding(account, to: targets)
-            }
+                .onChange(of: bulkFunding) { _, account in
+                    applyBulkFunding(account, to: targets)
+                }
         }
+        .onDisappear { batchPick = nil }
     }
 
-    private func batchRowLabel(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-            Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+    private func batchTagSection(_ targets: Set<String>) -> LedgerUIFormSection {
+        LedgerUIFormSection(
+            id: "tags", header: String(localized: "标签"),
+            footer: String(localized: "作用于「\(activeFilter.title)」里已勾选的 \(targets.count) 笔。"),
+            items: [
+                .content(id: "tag", LedgerUIFormField(id: "import-bulk-tag-input", placeholder: "travel, trip-2026", text: bulkTagInput, kind: .code,
+                                                      change: LedgerUIFormAction { bulkTagInput = $0 }), ruled: true),
+                .content(id: "tag-buttons", LedgerUIFormButtons(buttons: [
+                    .init(id: "import-bulk-tag-add", title: String(localized: "添加标签"), variant: .primary, enabled: !targets.isEmpty,
+                          tap: LedgerUIFormAction { _ in applyBulkTags(mode: .add, to: targets) }),
+                    .init(id: "import-bulk-tag-remove", title: String(localized: "移除标签"), enabled: !targets.isEmpty,
+                          tap: LedgerUIFormAction { _ in applyBulkTags(mode: .remove, to: targets) }),
+                ])),
+            ])
+    }
+
+    private func batchChoiceSection(_ targets: Set<String>) -> LedgerUIFormSection {
+        let unchecked = reviewedEntries.count - includedEntryIDs.count
+        func row(_ id: String, _ title: String, _ detail: String, opens: Bool = false, enabled: Bool, tap: @escaping () -> Void) -> LedgerUIFormItem {
+            .row(LedgerUIFormRow(id: id, title: title, detail: detail, end: opens ? .disclosure : .none, enabled: enabled,
+                                 tap: LedgerUIFormAction { tap() }))
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
+        return LedgerUIFormSection(id: "choices", header: String(localized: "也可以"), items: [
+            row("import-bulk-category", String(localized: "统一设置分类"), String(localized: "为这 \(targets.count) 笔选择同一个分类账户"),
+                opens: true, enabled: !targets.isEmpty) { batchPick = .category },
+            row("import-bulk-funding", String(localized: "统一设置资金账户"), String(localized: "这 \(targets.count) 笔从同一个账户付款或入账"),
+                opens: true, enabled: !targets.isEmpty && !bulkFundingChoices.isEmpty) { batchPick = .funding },
+            row("import-select-all", String(localized: "全部勾选"), String(localized: "把 \(unchecked) 笔未勾选的也加入写入"), enabled: unchecked > 0) {
+                includedEntryIDs = Set(reviewedEntries.map(\.id))
+                persistDraft()
+            },
+            row("import-deselect-all", String(localized: "全部取消勾选"), String(localized: "不写入交易时，只归档原始账单"),
+                enabled: !includedEntryIDs.isEmpty) {
+                includedEntryIDs = []
+                persistDraft()
+            },
+        ])
     }
 
     /// `.sheet-actions` on glass: status lines above 批量… and the write action.
@@ -1513,28 +1460,16 @@ struct NativeImportFlowView: View {
 
     /// Bank rows the server matched to existing Alipay/WeChat entries: their post
     /// date is written onto those entries, so they never appear as new rows.
-    @ViewBuilder
-    private func postDateFillSection(_ preview: LedgerImportPreview) -> some View {
+    private func postDateFillSection(_ preview: LedgerImportPreview) -> LedgerUIFormSection? {
         let fills = preview.postDateFills ?? []
-        if !fills.isEmpty {
-            let included = fills.filter { !excludedPostDateFillIDs.contains($0.id) }.count
-            Section {
-                ForEach(fills) { fill in
-                    ImportPostDateFillRow(fill: fill, included: !excludedPostDateFillIDs.contains(fill.id)) {
-                        togglePostDateFill(fill.id)
-                    }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 16))
-                }
-            } header: {
-                TerminalSectionLabel(text: String(localized: "补写记账日 \(included) / \(fills.count)"))
-                    .listRowBackground(BalancedPalette.page)
-            } footer: {
-                Text("这些银行行与账本里已有的支付宝/微信/美团分录金额一致，写入时只把记账日补到已有分录上，不新增交易。取消勾选则跳过补写。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityIdentifier("import-post-date-fills")
-        }
+        guard !fills.isEmpty else { return nil }
+        let included = fills.filter { !excludedPostDateFillIDs.contains($0.id) }.count
+        return LedgerUIFormSection(
+            id: "fills", header: String(localized: "补写记账日 \(included) / \(fills.count)"),
+            footer: String(localized: "这些银行行与账本里已有的支付宝/微信/美团分录金额一致，写入时只把记账日补到已有分录上，不新增交易。取消勾选则跳过补写。"),
+            items: fills.map { fill in
+                LedgerUIImportRow.fill(fill, on: !excludedPostDateFillIDs.contains(fill.id), enabled: !isCommitting) { togglePostDateFill(fill.id) }
+            }, rule: 64, closing: 64).listed
     }
 
     private func toggle(_ id: String) {
@@ -2156,167 +2091,15 @@ private struct ImportEntryEditor: View {
     }
 }
 
+private enum ImportBatchPick: Hashable, Identifiable {
+    case category
+    case funding
+
+    var id: Self { self }
+}
+
 struct ImportEditorPosition: Equatable {
     let title: String
     let index: Int
     let count: Int
-}
-
-/// `.imp` — a flat checkbox box, who/meta/cat stacked left, amount right.
-/// An entry that still needs the person says why in ink; a tap opens the
-/// editor. Excluded rows dim to ink-3 rather than drawing a status colour.
-private struct ImportEntryReviewRow: View {
-    let entry: LedgerImportEntry
-    let included: Bool
-    let category: LedgerCategoryLabel
-    let attention: String?
-    let onToggle: () -> Void
-    let onEdit: () -> Void
-
-    private var payeeText: String {
-        entry.payee.isEmpty ? String(localized: "未命名交易") : entry.payee
-    }
-
-    private var metaText: String {
-        let detail = [entry.method, entry.narration.isEmpty ? nil : entry.narration]
-            .compactMap { $0 }.filter { !$0.isEmpty }.first ?? String(localized: "无摘要")
-        return "\(entry.date) · \(detail)"
-    }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Button(action: onToggle) {
-                ZStack {
-                    Rectangle().fill(included ? BalancedPalette.ink : Color.clear)
-                    Rectangle().stroke(included ? BalancedPalette.ink : BalancedPalette.edge, lineWidth: 1)
-                }
-                .frame(width: 18, height: 18)
-                .frame(width: 44, height: 44)
-                // A clear fill is not hit-tested, so an excluded entry would
-                // only respond on its 1pt border without an explicit shape.
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(included ? "排除 \(payeeText)" : "包含 \(payeeText)")
-            .accessibilityIdentifier("import-entry-toggle-\(entry.id)")
-
-            VStack(alignment: .leading, spacing: 0) {
-                Button(action: onEdit) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(payeeText)
-                                .balancedFont(size: LedgerType.body, weight: .medium)
-                                .foregroundStyle(included ? BalancedPalette.ink : BalancedPalette.meta)
-                                .lineLimit(1)
-                            Text(metaText)
-                                .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                                .lineLimit(1)
-                            // Wraps with the text size instead of cutting the
-                            // category off; a missing one is outlined.
-                            LedgerCategoryTag(label: category, identifier: "import-entry-category-\(entry.id)")
-                            if let suggestion = entry.suggestionText {
-                                Text(suggestion)
-                                    .balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .accessibilityIdentifier("import-entry-suggestion-\(entry.id)")
-                            }
-                            if let tags = entry.tags, !tags.isEmpty {
-                                Text(tags.prefix(2).map { "#\($0)" }.joined(separator: " "))
-                                    .balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                            }
-                            if let hint = entry.duplicateHint {
-                                Text(hint.summary)
-                                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .padding(.top, 2)
-                                    .accessibilityIdentifier("import-entry-duplicate-hint-\(entry.id)")
-                            }
-                            if let attention {
-                                HStack(spacing: 6) {
-                                    Circle().stroke(BalancedPalette.ink, lineWidth: 1.5).frame(width: 6, height: 6)
-                                    Text(attention).balancedFont(size: LedgerType.note, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                .padding(.top, 2)
-                                .accessibilityIdentifier("import-entry-attention-\(entry.id)")
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(importAmountText(entry))
-                            .font(BalancedWeight.medium.font(size: LedgerType.body, relativeTo: .body))
-                            .monospacedDigit().foregroundStyle(included ? BalancedPalette.ink : BalancedPalette.meta)
-                            .lineLimit(1).fixedSize()
-                    }
-                    .padding(.vertical, 12)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("打开编辑")
-                .accessibilityIdentifier("import-entry-edit-\(entry.id)")
-            }
-        }
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-    }
-
-    private func importAmountText(_ entry: LedgerImportEntry) -> String {
-        let minorUnits = Int((entry.amount * 100).rounded())
-        // Direction comes from the funding posting, as the ledger will record it:
-        // money leaving the funding account is "−", money entering it is "+".
-        let fundingAmount = entry.postings.first { $0.account == entry.fundingAccount }.flatMap { Double($0.amount) } ?? 0
-        let sign = fundingAmount < 0 ? "−" : fundingAmount > 0 ? "+" : ""
-        return sign + MoneyText.format(minorUnits: minorUnits, currency: entry.currency, showsCurrency: false)
-    }
-}
-
-/// One matched bank row: the existing entry it belongs to and the post date
-/// the commit writes onto it. Same flat checkbox as the entry rows.
-struct ImportPostDateFillRow: View {
-    let fill: LedgerImportPostDateFill
-    let included: Bool
-    let onToggle: () -> Void
-
-    private var payeeText: String {
-        let name = fill.payee.isEmpty ? fill.narration : fill.payee
-        return name.isEmpty ? String(localized: "未命名交易") : name
-    }
-
-    private var amountText: String {
-        let unsigned = fill.amount.hasPrefix("-") ? String(fill.amount.dropFirst()) : fill.amount
-        return "\(unsigned) \(fill.currency)"
-    }
-
-    var body: some View {
-        Button(action: onToggle) {
-            HStack(alignment: .top, spacing: 12) {
-                ZStack {
-                    Rectangle().fill(included ? BalancedPalette.ink : Color.clear)
-                    Rectangle().stroke(included ? BalancedPalette.ink : BalancedPalette.edge, lineWidth: 1)
-                }
-                .frame(width: 18, height: 18)
-                .frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(payeeText)
-                        .balancedFont(size: LedgerType.body, weight: .medium)
-                        .foregroundStyle(included ? BalancedPalette.ink : BalancedPalette.meta)
-                        .lineLimit(1)
-                    Text("\(fill.date) · 银行 \(fill.bankPayee)")
-                        .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                        .lineLimit(1)
-                    Text("记账日 \(fill.postDate)")
-                        .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(amountText)
-                    .font(BalancedWeight.medium.font(size: LedgerType.body, relativeTo: .body))
-                    .monospacedDigit().foregroundStyle(included ? BalancedPalette.ink : BalancedPalette.meta)
-                    .lineLimit(1).fixedSize()
-            }
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(included ? "跳过为 \(payeeText) 补写记账日" : "为 \(payeeText) 补写记账日")
-        .accessibilityIdentifier("import-post-date-fill-\(fill.id)")
-    }
 }
