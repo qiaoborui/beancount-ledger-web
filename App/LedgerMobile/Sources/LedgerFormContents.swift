@@ -310,6 +310,8 @@ struct LedgerUIFormButtons: LedgerUIFormContent {
         var id: String
         var title: String
         var symbol: String?
+        /// The symbol is as in a list: larger than the words, in a column.
+        var listed = true
         var variant = Variant.outline
         var token: LedgerThemeToken?
         var enabled = true
@@ -376,11 +378,10 @@ private final class LedgerUIFormCapsule: UIControl {
         title.textAlignment = .center
         // The words fade against their capsule as well as with it.
         if button.variant == .primary { title.alpha = button.enabled ? 1 : 0.38 }
-        let icon = button.symbol.map { LedgerUI.symbol($0, size: LedgerUI.font(LedgerType.body).pointSize * 1.27, weight: .medium, color: color) }
-        // As a label in a list: a symbol larger than the words, in a column.
+        let icon = button.symbol.map { LedgerUI.symbol($0, size: LedgerUI.font(LedgerType.body).pointSize * (button.listed ? 1.27 : 1), weight: .medium, color: color) }
         icon?.contentMode = .center
-        icon?.widthAnchor.constraint(equalToConstant: 22).isActive = true
-        let line = LedgerUI.stack([icon, title].compactMap { $0 }, axis: .horizontal, spacing: 17, alignment: .center)
+        if button.listed { icon?.widthAnchor.constraint(equalToConstant: 22).isActive = true }
+        let line = LedgerUI.stack([icon, title].compactMap { $0 }, axis: .horizontal, spacing: button.listed ? 17 : 8, alignment: .center)
         for view in [capsule, line] {
             view.isUserInteractionEnabled = false
             view.translatesAutoresizingMaskIntoConstraints = false

@@ -846,6 +846,8 @@ class LedgerUIColumnController: UIViewController, LedgerUIKitTopInset {
     private let top: CGFloat
     private let bottom: CGFloat
     private var sides: [NSLayoutConstraint] = []
+    /// The column, with its margins, is no wider, in the middle of a wide page.
+    var widest: CGFloat? { didSet { if widest != oldValue { fitColumn() } } }
     /// What the page watches; each change draws it again, once per turn of
     /// the run loop.
     private var watching: Set<AnyCancellable> = []
@@ -909,14 +911,24 @@ class LedgerUIColumnController: UIViewController, LedgerUIKitTopInset {
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         fitTop()
+        fitColumn()
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        if widest != nil { fitColumn() }
+    }
+
+    private func fitColumn() {
         guard sides.count == 3 else { return }
         // The column scrolls one way only, so the scroll view does not keep
         // it clear of the sides (a notch on its side, an iPad's margins).
         let safe = view.safeAreaInsets
         let rightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
-        sides[0].constant = margin + (rightToLeft ? safe.right : safe.left)
-        sides[1].constant = -margin - (rightToLeft ? safe.left : safe.right)
-        sides[2].constant = -2 * margin - safe.left - safe.right
+        let spare = widest.map { max(0, (view.bounds.width - safe.left - safe.right - $0) / 2) } ?? 0
+        let constants = [margin + spare + (rightToLeft ? safe.right : safe.left), -margin - spare - (rightToLeft ? safe.left : safe.right),
+                         -2 * (margin + spare) - safe.left - safe.right]
+        for (side, constant) in zip(sides, constants) where side.constant != constant { side.constant = constant }
     }
 
     /// Lays the page out once.

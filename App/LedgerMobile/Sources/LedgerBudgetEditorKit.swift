@@ -286,14 +286,16 @@ private final class LedgerUIBudgetChip: LedgerUIEntryControl {
 
 /// Views that wrap to the next line.
 @MainActor
-private final class LedgerUIBudgetFlow: UIView {
-    private static let spacing = LedgerSpace.small
+final class LedgerUIBudgetFlow: UIView {
+    private let spacing, gap: CGFloat
     private let pieces: [UIView]
     private let sizes: [CGSize]
     private var height: NSLayoutConstraint!
 
-    init(_ pieces: [UIView]) {
+    init(_ pieces: [UIView], spacing: CGFloat = LedgerSpace.small, gap: CGFloat = 0) {
         self.pieces = pieces
+        self.spacing = spacing
+        self.gap = gap
         sizes = pieces.map { $0.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize) }
         super.init(frame: .zero)
         for piece in pieces { addSubview(piece) }
@@ -313,9 +315,9 @@ private final class LedgerUIBudgetFlow: UIView {
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0
         for (piece, size) in zip(pieces, sizes) {
             let wide = min(ceil(size.width), width)
-            if x > 0, x + wide > width { (x, y, line) = (0, y + line, 0) }
+            if x > 0, x + wide > width { (x, y, line) = (0, y + line + gap, 0) }
             piece.frame = CGRect(x: mirrored ? width - x - wide : x, y: y, width: wide, height: size.height)
-            x += wide + Self.spacing
+            x += wide + spacing
             line = max(line, size.height)
         }
         if height.constant != y + line { height.constant = y + line }

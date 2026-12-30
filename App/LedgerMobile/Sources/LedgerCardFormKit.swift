@@ -453,6 +453,8 @@ struct LedgerUICardFormPage: View {
     var margin: CGFloat = 16
     var top: CGFloat = 0
     var bottom: CGFloat = 24
+    /// The page's column is no wider than this.
+    var widest: CGFloat?
     let parts: [LedgerUICardPart]
     var dock: LedgerUICardDock?
     /// The page has a dock, though maybe not from the start.
@@ -470,6 +472,7 @@ struct LedgerUICardFormPage: View {
             LedgerUICardFormController(identifier: identifier, margin: margin, top: top, bottom: bottom, docked: docked)
         }, update: { controller in
             controller.host = host
+            controller.widest = widest
             controller.show(parts, typeSize: dynamicTypeSize)
             controller.show(dock: dock)
             controller.leave(room)
