@@ -3,8 +3,8 @@ import UniformTypeIdentifiers
 
 struct ImportHistoryView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject private var session: LedgerSession
-    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     /// Set under a local ledger's icon bar (`LedgerIconTabs`).
     @Environment(\.ledgerIconTabBar) private var iconTabBar
@@ -26,18 +26,6 @@ struct ImportHistoryView: View {
     @State private var isReadingFile = false
     @State private var debugImportFlowPresented = false
     @State private var postDateBackfillPresented = false
-    @State private var gmailStatus: LedgerGmailStatus?
-    @State private var gmailPending: [LedgerGmailPendingImport] = []
-    @State private var gmailErrorMessage: String?
-    @State private var gmailResultMessage: String?
-    @State private var isLoadingGmail = true
-    @State private var gmailAction: GmailAction?
-    @State private var gmailReview: GmailImportReview?
-    @State private var disconnectConfirmationPresented = false
-    @State private var pendingToDismiss: LedgerGmailPendingImport?
-    @State private var gmailRealtimeConnected = false
-    @State private var handledGmailOAuthResultID: UUID?
-    @State private var gmailLoadGeneration = 0
     /// The page's bottom safe area outside the import dock.
     @State private var pageBottomInset: CGFloat = 0
 
@@ -109,39 +97,6 @@ struct ImportHistoryView: View {
             }
             .environmentObject(session)
         }
-        .sheet(item: $gmailReview) { review in
-            NativeImportFlowView(preview: review.preview, providers: providers) { _ in
-                Task { await refreshAll(replacingContent: false) }
-            }
-            .environmentObject(session)
-        }
-        .confirmationDialog(
-            "断开 Gmail？",
-            isPresented: $disconnectConfirmationPresented,
-            titleVisibility: .visible
-        ) {
-            Button("断开 Gmail", role: .destructive) {
-                Task { await disconnectGmail() }
-            }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("服务器会撤销授权并停止接收新邮件；已有导入记录和账本内容不会删除。")
-        }
-        .confirmationDialog(
-            "忽略这封账单？",
-            isPresented: Binding(
-                get: { pendingToDismiss != nil },
-                set: { if !$0 { pendingToDismiss = nil } }
-            ),
-            presenting: pendingToDismiss
-        ) { item in
-            Button("忽略账单", role: .destructive) {
-                Task { await dismissPending(item) }
-            }
-            Button("取消", role: .cancel) { pendingToDismiss = nil }
-        } message: { item in
-            Text("“\(pendingTitle(item))”会从待核对列表移除，不会写入账本。")
-        }
         .confirmationDialog("移除待导入文件？", isPresented: Binding(
             get: { sharedItemToRemove != nil },
             set: { if !$0 { sharedItemToRemove = nil } }
@@ -163,10 +118,7 @@ struct ImportHistoryView: View {
             presentDebugImportFlowIfNeeded()
         }
         .onChange(of: scenePhase) { _, updatedPhase in
-            guard updatedPhase == .active else {
-                gmailRealtimeConnected = false
-                return
-            }
+            guard updatedPhase == .active else { return }
             Task {
                 loadImportDraft()
                 await loadSharedInbox()
@@ -196,33 +148,75 @@ struct ImportHistoryView: View {
         importDraft != nil || !sharedItems.isEmpty || sharedInboxError != nil
     }
 
+    private static let style: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.page
+        style.top = LedgerLayout.pageTopInset
+        style.foot = LedgerLayout.pageTopInset
+        return style
+    }()
+
+    private var content: some View {
+        LedgerUIFormPage(style: Self.style, identifier: "import-history-content", refresh: { await refreshAll(replacingContent: false) },
+                         sections: [LedgerUIFormSection(id: "import", items: items)])
+            .ledgerToast($errorMessage)
+            .background(BalancedPalette.page)
+            .privacySensitive()
+            .safeAreaInset(edge: .bottom, spacing: 0) { importDock }
+            // Read outside the dock's own inset, so the dock's height never
+            // feeds back into it.
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { pageBottomInset = $0 }
+    }
+
+    private func insets(top: CGFloat = 0, bottom: CGFloat = 0) -> NSDirectionalEdgeInsets {
+        .importPage(regular: horizontalSizeClass == .regular, top: top, bottom: bottom)
+    }
+
     /// What waits, then how long ago each channel's last bill was, then the
     /// archive.
-    private var content: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                pendingCard
-                if sortedDocuments.isEmpty {
-                    if !hasPendingWork { firstImportGuide }
-                } else {
-                    channelTiles
-                    archiveRow
-                }
-            }
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.vertical, LedgerLayout.pageTopInset)
-            .ledgerAdaptivePageWidth()
+    private var items: [LedgerUIFormItem] {
+        var items: [LedgerUIFormItem] = []
+        if hasPendingWork { items.append(.content(id: "pending", pending)) }
+        if !sortedDocuments.isEmpty {
+            items += channels
+            items.append(.content(id: "archive", LedgerUIImportArchive(
+                count: sortedDocuments.count, insets: insets(top: LedgerSpace.small),
+                tap: LedgerUIFormAction { route = .archive(provider: nil) })))
+        } else if !hasPendingWork {
+            items.append(.content(id: "guide", LedgerUIImportGuide(welcomes: true, insets: insets())))
         }
-        .ledgerToast($errorMessage)
-        .background(BalancedPalette.page)
-        .tint(BalancedPalette.fill)
-        .refreshable { await refreshAll(replacingContent: false) }
-        .privacySensitive()
-        .accessibilityIdentifier("import-history-content")
-        .safeAreaInset(edge: .bottom, spacing: 0) { importDock }
-        // Read outside the dock's own inset, so the dock's height never
-        // feeds back into it.
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { pageBottomInset = $0 }
+        return items
+    }
+
+    private var pending: LedgerUIImportPending {
+        LedgerUIImportPending(
+            draft: importDraft.map { draft in
+                LedgerUIImportPending.Draft(draft) { activeImportFile = draft.selectedFile }
+            },
+            problem: sharedInboxError,
+            files: sharedItems.map { item in
+                LedgerUIImportPending.File(
+                    id: "\(item.id)", name: item.name,
+                    open: LedgerUIFormAction { Task { await reviewSharedItem(item) } },
+                    remove: LedgerUIFormAction { sharedItemToRemove = item })
+            },
+            enabled: !(isReadingFile || session.isReadOnlyLedger), insets: insets(bottom: LedgerSpace.section))
+    }
+
+    /// A tile per channel, the longest ago first.
+    private var channels: [LedgerUIFormItem] {
+        let tiles = ImportChannelTiles(statuses)
+        let others = tiles.others.map(\.provider.compactLabel).joined(separator: String(localized: "、"))
+        return [
+            .content(id: "coverage", LedgerUIImportHeading(
+                title: String(localized: "距上次账单"), aside: String(localized: "超过 \(ImportChannelTiles.dueDays) 天标红"),
+                identifier: "import-channel-coverage", insets: insets(bottom: LedgerSpace.medium))),
+            .content(id: "tiles", LedgerUIImportTiles(
+                tiles: tiles.recorded.map { status in
+                    LedgerUIImportTiles.Tile(status) { route = .archive(provider: status.provider.id) }
+                },
+                others: tiles.others.isEmpty ? nil : .init(names: others, tap: LedgerUIFormAction { route = .guide }),
+                across: dynamicTypeSize.isAccessibilitySize ? 1 : 2, insets: insets())),
+        ]
     }
 
     private var moreMenu: some View {
@@ -277,70 +271,6 @@ struct ImportHistoryView: View {
         .ledgerGlassDock()
     }
 
-    /// An unfinished review and the files shared from other apps, in one card.
-    @ViewBuilder
-    private var pendingCard: some View {
-        if hasPendingWork {
-            let disabled = isReadingFile || session.isReadOnlyLedger
-            VStack(alignment: .leading, spacing: 0) {
-                if let importDraft {
-                    ImportDraftCard(draft: importDraft, disabled: disabled) { activeImportFile = importDraft.selectedFile }
-                }
-                if let sharedInboxError {
-                    Text(sharedInboxError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
-                        .padding(.vertical, LedgerSpace.small)
-                }
-                ForEach(Array(sharedItems.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 || importDraft != nil {
-                        BalancedPalette.rule.frame(height: 0.5).padding(.vertical, LedgerSpace.medium)
-                    }
-                    sharedRow(item, disabled: disabled)
-                }
-            }
-            .ledgerCard(padding: LedgerSpace.card)
-            .padding(.bottom, LedgerSpace.section)
-        }
-    }
-
-    private func sharedRow(_ item: LedgerSharedImportInbox.Item, disabled: Bool) -> some View {
-        HStack(spacing: 0) {
-            Button { Task { await reviewSharedItem(item) } } label: {
-                HStack(spacing: LedgerSpace.medium) {
-                    ImportHubGlyph(systemImage: LedgerImportChannel.genericImage)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.name).balancedFont(size: LedgerType.body, weight: .medium)
-                            .foregroundStyle(BalancedPalette.ink).lineLimit(1).truncationMode(.middle)
-                        Text("从其他 App 分享，还没核对").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(disabled)
-            .accessibilityIdentifier("shared-import-review-\(item.name)")
-            Button { sharedItemToRemove = item } label: {
-                Image(systemName: "trash").font(.system(size: 14)).foregroundStyle(BalancedPalette.meta)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("移除待导入文件")
-        }
-    }
-
-    /// First run: what can be imported and where each app exports it.
-    private var firstImportGuide: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.small) {
-            Text("还没有导入过账单").balancedFont(size: LedgerType.title, weight: .semibold, relativeTo: .title2)
-                .foregroundStyle(BalancedPalette.ink)
-            Text("从支付宝或微信导出账单，用系统分享发到 BeanPilot，或在下面选择文件。账单会先生成预览，核对后才写入。")
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .fixedSize(horizontal: false, vertical: true)
-            ImportExportGuide().padding(.top, LedgerSpace.medium)
-        }
-    }
-
     /// An unfinished review is offered as a 待处理 row instead of reopening by
     /// itself; a draft whose import already reached the archive is dropped.
     private func loadImportDraft() {
@@ -393,295 +323,6 @@ struct ImportHistoryView: View {
         } catch { sharedInboxError = error.localizedDescription }
     }
 
-    private var gmailAutomationSection: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.small) {
-            SectionHeading(title: String(localized: "Gmail 自动账单"), detail: gmailSectionDetail)
-            LedgerCard {
-                VStack(spacing: 0) {
-                    gmailStatusContent
-
-                    if !visibleGmailPending.isEmpty {
-                        Divider().overlay(BalancedPalette.rule)
-                        VStack(spacing: 0) {
-                            ForEach(Array(visibleGmailPending.enumerated()), id: \.element.id) { index, item in
-                                gmailPendingRow(item)
-                                if index < visibleGmailPending.count - 1 {
-                                    Divider().overlay(BalancedPalette.rule).padding(.leading, 64)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var gmailStatusContent: some View {
-        if isLoadingGmail, gmailStatus == nil {
-            HStack(spacing: LedgerSpace.medium) {
-                ProgressView().tint(BalancedPalette.fill)
-                Text("正在检查 Gmail 自动导入")
-                    .balancedFont(size: LedgerType.body, weight: .medium)
-                    .foregroundStyle(BalancedPalette.secondary)
-                Spacer(minLength: 0)
-            }
-            .frame(minHeight: 44)
-            .padding(LedgerSpace.card)
-            .accessibilityElement(children: .combine)
-            .accessibilityValue("处理中")
-        } else if let status = gmailStatus {
-            VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-                HStack(alignment: .center, spacing: LedgerSpace.medium) {
-                    Image(systemName: status.connected ? "envelope.badge.fill" : "envelope.badge")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(status.connected ? BalancedPalette.income : BalancedPalette.ink)
-                        .frame(width: 44, height: 44)
-                        .background((status.connected ? BalancedPalette.income : BalancedPalette.ink).opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(gmailStatusTitle(status))
-                            .balancedFont(size: LedgerType.body, weight: .semibold)
-                            .foregroundStyle(BalancedPalette.ink)
-                            .lineLimit(2)
-                        Text(gmailDeliveryDetail(status))
-                            .balancedFont(size: LedgerType.note)
-                            .foregroundStyle(BalancedPalette.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    if status.connected, isLoadingGmail {
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(BalancedPalette.fill)
-                            .accessibilityLabel("正在刷新 Gmail 状态")
-                    }
-                }
-
-                if let lastError = status.lastError, !lastError.isEmpty {
-                    Label(lastError, systemImage: "exclamationmark.triangle.fill")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.expense)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let gmailErrorMessage {
-                    Label(gmailErrorMessage, systemImage: "wifi.exclamationmark")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.expense)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("gmail-action-error")
-                }
-                if let gmailResultMessage {
-                    Label(gmailResultMessage, systemImage: "checkmark.circle.fill")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.income)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("gmail-action-result")
-                }
-
-                gmailActions(status)
-            }
-            .padding(LedgerSpace.card)
-        } else {
-            VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-                Label("Gmail 自动导入暂不可用", systemImage: "envelope.badge")
-                    .balancedFont(size: LedgerType.body, weight: .semibold)
-                    .foregroundStyle(BalancedPalette.ink)
-                Text(gmailErrorMessage ?? String(localized: "请更新服务器后重试，文件导入和已有导入记录不受影响。"))
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("重新检查") {
-                    Task { await loadGmail(replacingContent: true) }
-                }
-                .balancedFont(size: LedgerType.body, weight: .semibold)
-                .foregroundStyle(BalancedPalette.ink)
-                .frame(minHeight: 44)
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityIdentifier("gmail-reload")
-            }
-            .padding(LedgerSpace.card)
-        }
-    }
-
-    @ViewBuilder
-    private func gmailActions(_ status: LedgerGmailStatus) -> some View {
-        if !status.configured {
-            Text("请先在服务器配置 Google OAuth；App 不会在设备上保存 Gmail 凭据。")
-                .balancedFont(size: LedgerType.note)
-                .foregroundStyle(BalancedPalette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: 44, alignment: .leading)
-                .accessibilityIdentifier("gmail-not-configured")
-        } else if !status.connected {
-            Button {
-                Task { await connectGmail() }
-            } label: {
-                PrimaryButtonLabel(title: String(localized: "连接 Gmail"), loading: gmailAction == .connect)
-            }
-            .buttonStyle(PressScaleButtonStyle())
-            .disabled(gmailAction != nil)
-            .opacity(gmailAction == nil ? 1 : 0.72)
-            .accessibilityValue(gmailAction == .connect ? "处理中" : "未连接")
-            .accessibilityIdentifier("gmail-connect")
-        } else {
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: LedgerSpace.small))
-                : AnyLayout(HStackLayout(spacing: LedgerSpace.small))
-            layout {
-                gmailSyncButton
-                gmailDisconnectButton
-            }
-        }
-    }
-
-    private var gmailSyncButton: some View {
-        Button {
-            Task { await syncGmail() }
-        } label: {
-            HStack(spacing: LedgerSpace.small) {
-                if gmailAction == .sync {
-                    ProgressView().controlSize(.small).tint(BalancedPalette.onFill)
-                } else {
-                    Image(systemName: "arrow.clockwise")
-                }
-                Text(gmailAction == .sync ? "正在同步" : "立即同步")
-            }
-            .balancedFont(size: LedgerType.body, weight: .semibold)
-            .foregroundStyle(BalancedPalette.onFill)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(BalancedPalette.fill)
-            .clipShape(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .disabled(gmailAction != nil)
-        .opacity(gmailAction == nil ? 1 : 0.72)
-        .accessibilityValue(gmailAction == .sync ? "处理中" : "可以同步")
-        .accessibilityIdentifier("gmail-sync")
-    }
-
-    private var gmailDisconnectButton: some View {
-        Button(role: .destructive) {
-            disconnectConfirmationPresented = true
-        } label: {
-            HStack(spacing: LedgerSpace.small) {
-                if gmailAction == .disconnect {
-                    ProgressView().controlSize(.small).tint(BalancedPalette.expense)
-                }
-                Text(gmailAction == .disconnect ? "正在断开" : "断开")
-            }
-            .balancedFont(size: LedgerType.body, weight: .semibold)
-            .foregroundStyle(BalancedPalette.expense)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(BalancedPalette.expense.opacity(0.1))
-            .clipShape(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .disabled(gmailAction != nil)
-        .accessibilityValue(gmailAction == .disconnect ? "处理中" : "已连接")
-        .accessibilityIdentifier("gmail-disconnect")
-    }
-
-    private func gmailPendingRow(_ item: LedgerGmailPendingImport) -> some View {
-        HStack(alignment: .center, spacing: LedgerSpace.medium) {
-            Image(systemName: gmailPendingIcon(item))
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(gmailPendingColor(item))
-                .frame(width: 36, height: 36)
-                .background(gmailPendingColor(item).opacity(0.11))
-                .clipShape(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(pendingTitle(item))
-                    .balancedFont(size: LedgerType.body, weight: .semibold)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .lineLimit(2)
-                Text(gmailPendingDetail(item))
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(item.isRetryable ? BalancedPalette.expense : BalancedPalette.secondary)
-                    .lineLimit(3)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            gmailPendingActions(item)
-        }
-        .padding(LedgerSpace.card)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("gmail-pending-\(item.id)")
-    }
-
-    @ViewBuilder
-    private func gmailPendingActions(_ item: LedgerGmailPendingImport) -> some View {
-        if item.isReviewable {
-            Button {
-                Task { await openPending(item) }
-            } label: {
-                Group {
-                    if gmailAction == .pending(item.id) {
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(BalancedPalette.fill)
-                    } else {
-                        Text("核对")
-                    }
-                }
-                .balancedFont(size: LedgerType.body, weight: .semibold)
-                .foregroundStyle(BalancedPalette.ink)
-                .frame(minWidth: 52, minHeight: 44)
-            }
-            .buttonStyle(PressScaleButtonStyle())
-            .disabled(gmailAction != nil)
-            .accessibilityValue(gmailAction == .pending(item.id) ? "处理中" : "可以核对")
-            .accessibilityIdentifier("gmail-review-\(item.id)")
-        } else if item.isRetryable {
-            Menu {
-                Button("重新处理") { Task { await retryPending(item) } }
-                Button("忽略", role: .destructive) { pendingToDismiss = item }
-            } label: {
-                Image(systemName: gmailAction == .pending(item.id) ? "hourglass" : "ellipsis.circle")
-                    .font(.system(size: 19))
-                    .foregroundStyle(BalancedPalette.ink)
-                    .frame(width: 44, height: 44)
-            }
-            .disabled(gmailAction != nil)
-            .accessibilityLabel("处理失败账单")
-            .accessibilityIdentifier("gmail-failed-menu-\(item.id)")
-        } else {
-            ProgressView()
-                .controlSize(.small)
-                .tint(BalancedPalette.fill)
-                .frame(width: 44, height: 44)
-                .accessibilityLabel("账单处理中")
-                .accessibilityValue("处理中")
-        }
-    }
-
-    /// A tile per channel, the longest ago first.
-    private var channelTiles: some View {
-        let tiles = ImportChannelTiles(statuses)
-        return VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("距上次账单").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: LedgerSpace.small)
-                Text("超过 \(ImportChannelTiles.dueDays) 天标红").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("import-channel-coverage")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: LedgerSpace.small),
-                                     count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: LedgerSpace.small) {
-                ForEach(tiles.recorded) { status in
-                    ImportChannelTile(status: status) { route = .archive(provider: status.provider.id) }
-                }
-                if !tiles.others.isEmpty {
-                    ImportOtherChannelsTile(channels: tiles.others.map(\.provider)) { route = .guide }
-                }
-            }
-        }
-    }
-
     /// The open channels that declare post-date backfill and have an archived
     /// statement: older card entries from other channels can take their bank
     /// post date from it.
@@ -691,281 +332,15 @@ struct ImportHistoryView: View {
         return registry.enabledChannels.filter { $0.has(.postDateBackfill) && archived.contains($0.id) }
     }
 
-    private var archiveRow: some View {
-        Button { route = .archive(provider: nil) } label: {
-            HStack(spacing: LedgerSpace.small) {
-                Text("归档").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                Spacer(minLength: LedgerSpace.small)
-                Text("\(sortedDocuments.count) 份账单").balancedFont(size: LedgerType.note).monospacedDigit()
-                    .foregroundStyle(BalancedPalette.meta)
-                LedgerCardChevron()
-            }
-            .padding(.horizontal, LedgerSpace.card)
-            .frame(minHeight: 52)
-            .ledgerCard()
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("import-open-archive")
-        .padding(.top, LedgerSpace.small)
-    }
-
     /// The channels come from the app's own registry, never the server.
     private func loadProviders() async {
         providers = LedgerImportChannelRegistry.current.enabledChannels.map(\.info)
-    }
-
-    private var visibleGmailPending: [LedgerGmailPendingImport] {
-        gmailPending.filter(\.isVisible)
-    }
-
-    private var gmailSectionDetail: String {
-        guard let status = gmailStatus else { return String(localized: "服务器处理，App 前台实时更新") }
-        guard status.connected else { return status.configured ? String(localized: "等待连接") : String(localized: "需要服务器配置") }
-        let count = visibleGmailPending.count
-        return count == 0 ? String(localized: "暂无待核对") : String(localized: "\(count) 封待处理")
-    }
-
-    private var gmailEventTaskID: String {
-        let phase = scenePhase == .active ? "active" : "inactive"
-        return "\(gmailStatus?.connected == true)-\(phase)"
-    }
-
-    private func gmailStatusTitle(_ status: LedgerGmailStatus) -> String {
-        if status.connected {
-            return status.email.map { String(localized: "已连接 \($0)") } ?? String(localized: "Gmail 已连接")
-        }
-        return status.configured ? String(localized: "连接后自动识别账单邮件") : String(localized: "服务器尚未配置 Gmail")
-    }
-
-    private func gmailDeliveryDetail(_ status: LedgerGmailStatus) -> String {
-        guard status.connected else {
-            return String(localized: "授权由服务器保管，账单仍需在 App 中预览确认。")
-        }
-        if status.usesServerPush {
-            return gmailRealtimeConnected
-                ? String(localized: "Gmail 推送 · 当前页面已实时连接")
-                : String(localized: "Gmail 推送 · 正在连接实时更新")
-        }
-        return String(localized: "服务器轮询 · 可点“立即同步”，当前页面仍会实时接收处理结果")
-    }
-
-    private func gmailPendingIcon(_ item: LedgerGmailPendingImport) -> String {
-        if item.isReviewable { return "doc.text.magnifyingglass" }
-        if item.isRetryable { return "exclamationmark.arrow.triangle.2.circlepath" }
-        return "hourglass"
-    }
-
-    private func gmailPendingColor(_ item: LedgerGmailPendingImport) -> Color {
-        if item.isReviewable { return BalancedPalette.ink }
-        if item.isRetryable { return BalancedPalette.expense }
-        return BalancedPalette.ink
-    }
-
-    private func pendingTitle(_ item: LedgerGmailPendingImport) -> String {
-        let subject = item.subject.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !subject.isEmpty { return subject }
-        let filename = item.filename.trimmingCharacters(in: .whitespacesAndNewlines)
-        return filename.isEmpty ? String(localized: "邮件账单") : filename
-    }
-
-    private func gmailPendingDetail(_ item: LedgerGmailPendingImport) -> String {
-        if item.isRetryable, let error = item.error, !error.isEmpty { return error }
-        if item.isReviewable {
-            let source = item.sender.isEmpty ? item.filename : item.sender
-            return String(localized: "\(source) · \(item.candidateCount) 条候选交易")
-        }
-        return String(localized: "服务器正在解析、去重并生成预览")
     }
 
     private func refreshAll(replacingContent: Bool) async {
         async let history: Void = load(replacingContent: replacingContent)
         async let providerInfo: Void = loadProviders()
         _ = await (history, providerInfo)
-    }
-
-    private func loadGmail(replacingContent: Bool) async {
-        guard !session.isLocal else { isLoadingGmail = false; return }
-        gmailLoadGeneration += 1
-        let generation = gmailLoadGeneration
-        if replacingContent || gmailStatus == nil { isLoadingGmail = true }
-        defer {
-            if generation == gmailLoadGeneration { isLoadingGmail = false }
-        }
-        do {
-            let (status, pending) = try await session.gmailAutomation()
-            guard !Task.isCancelled, generation == gmailLoadGeneration else { return }
-            gmailStatus = status
-            gmailPending = pending
-            gmailErrorMessage = nil
-        } catch is CancellationError {
-            return
-        } catch {
-            guard generation == gmailLoadGeneration else { return }
-            if gmailStatus == nil { gmailPending = [] }
-            gmailErrorMessage = error.localizedDescription
-        }
-    }
-
-    private func connectGmail() async {
-        guard gmailAction == nil else { return }
-        gmailAction = .connect
-        gmailErrorMessage = nil
-        gmailResultMessage = nil
-        defer { gmailAction = nil }
-        do {
-            let url = try await session.connectGmail()
-            guard !Task.isCancelled else { return }
-            openURL(url)
-            gmailResultMessage = String(localized: "已打开 Google 授权；完成后返回 App，将自动检查连接状态。")
-        } catch is CancellationError {
-            return
-        } catch {
-            gmailErrorMessage = error.localizedDescription
-        }
-    }
-
-    private func applyGmailOAuthResult(_ result: LedgerGmailOAuthResult?) async {
-        guard let result, handledGmailOAuthResultID != result.id else { return }
-        handledGmailOAuthResultID = result.id
-        session.consumeGmailOAuthResult(id: result.id)
-        switch result.status {
-        case .connected:
-            await loadGmail(replacingContent: false)
-            if gmailStatus?.connected == true {
-                gmailErrorMessage = nil
-                gmailResultMessage = String(localized: "Gmail 授权成功，正在接收自动账单。")
-            } else {
-                gmailResultMessage = nil
-                gmailErrorMessage = String(localized: "授权回调已返回，但服务器尚未确认连接；请刷新后重试。")
-            }
-        case .error:
-            gmailResultMessage = nil
-            gmailErrorMessage = result.reason == "cancelled"
-                ? String(localized: "Google 授权已取消，未更改 Gmail 连接。")
-                : String(localized: "Google 授权未完成，请重新连接。")
-        }
-    }
-
-    private func syncGmail() async {
-        guard gmailAction == nil else { return }
-        gmailAction = .sync
-        gmailErrorMessage = nil
-        gmailResultMessage = nil
-        defer { gmailAction = nil }
-        do {
-            let result = try await session.syncGmail()
-            gmailResultMessage = result.retryPending == true
-                ? String(localized: "同步已接收，服务器会继续重试临时失败的邮件。")
-                : String(localized: "同步完成，处理了 \(result.processed ?? 0) 个邮件事件。")
-            await loadGmail(replacingContent: false)
-        } catch is CancellationError {
-            return
-        } catch {
-            gmailErrorMessage = error.localizedDescription
-        }
-    }
-
-    private func disconnectGmail() async {
-        guard gmailAction == nil else { return }
-        gmailAction = .disconnect
-        gmailErrorMessage = nil
-        gmailResultMessage = nil
-        defer { gmailAction = nil }
-        do {
-            try await session.disconnectGmail()
-            gmailRealtimeConnected = false
-            gmailResultMessage = String(localized: "Gmail 已断开；已有导入记录保持不变。")
-            await loadGmail(replacingContent: false)
-        } catch is CancellationError {
-            return
-        } catch {
-            gmailErrorMessage = error.localizedDescription
-        }
-    }
-
-    private func openPending(_ item: LedgerGmailPendingImport) async {
-        guard gmailAction == nil else { return }
-        gmailAction = .pending(item.id)
-        gmailErrorMessage = nil
-        defer { gmailAction = nil }
-        do {
-            let detail = try await session.gmailPendingImport(id: item.id)
-            guard let preview = detail.preview else {
-                gmailErrorMessage = String(localized: "这封邮件尚未生成可核对的预览，请稍后重试。")
-                return
-            }
-            gmailReview = GmailImportReview(itemID: detail.item.id, preview: preview)
-        } catch is CancellationError {
-            return
-        } catch {
-            gmailErrorMessage = error.localizedDescription
-        }
-    }
-
-    private func retryPending(_ item: LedgerGmailPendingImport) async {
-        guard gmailAction == nil else { return }
-        gmailAction = .pending(item.id)
-        gmailErrorMessage = nil
-        gmailResultMessage = nil
-        defer { gmailAction = nil }
-        do {
-            _ = try await session.syncGmail(pendingID: item.id)
-            gmailResultMessage = String(localized: "已重新处理“\(pendingTitle(item))”。")
-            await loadGmail(replacingContent: false)
-        } catch is CancellationError {
-            return
-        } catch {
-            gmailErrorMessage = error.localizedDescription
-        }
-    }
-
-    private func dismissPending(_ item: LedgerGmailPendingImport) async {
-        guard gmailAction == nil else { return }
-        pendingToDismiss = nil
-        gmailAction = .pending(item.id)
-        gmailErrorMessage = nil
-        gmailResultMessage = nil
-        defer { gmailAction = nil }
-        do {
-            try await session.dismissGmailPendingImport(id: item.id)
-            gmailResultMessage = String(localized: "已忽略“\(pendingTitle(item))”，未写入账本。")
-            await loadGmail(replacingContent: false)
-        } catch is CancellationError {
-            return
-        } catch {
-            gmailErrorMessage = error.localizedDescription
-        }
-    }
-
-    private func listenForGmailPendingEvents() async {
-        guard !session.isLocal else { return }
-        guard scenePhase == .active, gmailStatus?.connected == true else {
-            gmailRealtimeConnected = false
-            return
-        }
-        var reconnectDelay: UInt64 = 1_000_000_000
-        while !Task.isCancelled, scenePhase == .active, gmailStatus?.connected == true {
-            do {
-                let events = try session.gmailPendingEvents()
-                for try await _ in events {
-                    guard !Task.isCancelled else { return }
-                    gmailRealtimeConnected = true
-                    reconnectDelay = 1_000_000_000
-                    await loadGmail(replacingContent: false)
-                }
-            } catch is CancellationError {
-                return
-            } catch {
-                // Transient stream failures reconnect below without replacing actionable content.
-            }
-            gmailRealtimeConnected = false
-            guard !Task.isCancelled else { return }
-            try? await Task.sleep(nanoseconds: reconnectDelay)
-            reconnectDelay = min(reconnectDelay * 2, 30_000_000_000)
-        }
-        gmailRealtimeConnected = false
     }
 
     private func handleFileSelection(_ result: Result<[URL], Error>) async {
@@ -1049,20 +424,6 @@ struct ImportHistoryView: View {
             errorMessage = error.localizedDescription
         }
     }
-}
-
-private enum GmailAction: Equatable {
-    case connect
-    case sync
-    case disconnect
-    case pending(String)
-}
-
-private struct GmailImportReview: Identifiable {
-    let itemID: String
-    let preview: LedgerImportPreview
-
-    var id: String { itemID }
 }
 
 /// The import page's dock.

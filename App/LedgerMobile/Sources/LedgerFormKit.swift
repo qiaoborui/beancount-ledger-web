@@ -136,6 +136,8 @@ struct LedgerUIFormStyle {
     var bare = false
     /// Under the last section of a page without cards.
     var foot: CGFloat = 0
+    /// A hairline over the first row of a page without cards or a heading.
+    var capped = true
     /// Any drag puts the keyboard away.
     var hushes = false
 
@@ -235,7 +237,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                     let last = index.item == collection.numberOfItems(inSection: index.section) - 1
                     let bare = last && titled(after: index.section) && sections[index.section].footer == nil
                     separator.bottomSeparatorVisibility = bare ? .hidden : .visible
-                    separator.topSeparatorVisibility = index == IndexPath(item: 0, section: 0) && sections[0].header == nil ? .visible : .hidden
+                    let caps = style.capped && index == IndexPath(item: 0, section: 0) && sections[0].header == nil
+                    separator.topSeparatorVisibility = caps ? .visible : .hidden
                     if let rule = sections[index.section].rule {
                         let insets = NSDirectionalEdgeInsets(top: 0, leading: rule, bottom: 0, trailing: style.side)
                         separator.topSeparatorInsets = insets
