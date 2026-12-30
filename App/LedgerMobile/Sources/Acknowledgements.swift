@@ -20,7 +20,7 @@ struct AcknowledgedComponent: Identifiable {
                   detail: String(localized: "内置 Linux 的运行环境 · GPL"),
                   files: urls(["ShellBox-LICENSE.md", "ShellBox-LICENSE.IOS"], in: "licenses")),
             .init(id: "swipterm", name: "SwiptermKit",
-                  detail: String(localized: "内置 Linux 的终端 · MIT"),
+                  detail: String(localized: "内置 Linux 的运行环境 · GPL"),
                   files: urls(["SwiptermKit-LICENSE"], in: "licenses")),
             .init(id: "xterm", name: "xterm.js",
                   detail: String(localized: "终端显示 · MIT"), files: urls(["xterm-LICENSE.txt"])),
