@@ -145,10 +145,13 @@ struct LedgerUIFormWords: LedgerUIFormContent {
         override func fill() {
             words.isSelectable = content.selectable
             words.isUserInteractionEnabled = content.selectable
+            let lines = NSMutableParagraphStyle()
+            lines.lineBreakStrategy = .standard
             words.attributedText = NSAttributedString(string: content.text, attributes: [
                 .font: content.typed ? UIFont.preferredFont(forTextStyle: .body) : content.mono ? LedgerUI.mono(content.size)
                     : content.figures ? LedgerUI.font(content.size).ledgerMonospacedDigits : LedgerUI.font(content.size, content.strong ? .semibold : .regular),
                 .foregroundColor: UIColor.ledgerThemed(content.token),
+                .paragraphStyle: lines,
             ])
             words.textAlignment = content.centered ? .center : .natural
             words.accessibilityLabel = content.text
