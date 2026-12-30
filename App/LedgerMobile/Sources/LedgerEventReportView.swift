@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// One event settled on its own: what it cost before and during it, each day,
 /// where the money went, its documents, and a diary of its days. A 长期标签
@@ -8,6 +9,7 @@ import SwiftUI
 /// of at most a hundred rows on a local ledger.
 struct EventTagReportView: View {
     @EnvironmentObject private var session: LedgerSession
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let tag: String
     /// See `EventTagListView.barless`; the sheets that show this page alone
     /// keep the system bar.
@@ -25,6 +27,9 @@ struct EventTagReportView: View {
     @State private var editError: String?
     @State private var aggregate: LocalEventTagReportScan.Result?
     @State private var selectedTransaction: LedgerTransaction?
+    @State private var selectedDocument: LedgerDocument?
+    /// Where a new attachment comes from, and what it starts with.
+    @State private var adding: LedgerDocumentOrigin?
     @State private var window: LocalTransactionWindow.Window?
     @State private var aggregateScope: ReadScope?
     @State private var windowScope: ReadScope?
@@ -106,30 +111,11 @@ struct EventTagReportView: View {
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if let message = exportError {
-                    EventReportErrorPanel(title: String(localized: "完整事件文件生成失败"), detail: message, action: String(localized: "关闭")) { exportError = nil }
-                }
-                if exportID != nil { LedgerLoadingView(title: String(localized: "正在生成完整事件文件…")) }
-                if !session.isLocal || aggregateCurrent || (summary != nil && !session.privacyShielded && aggregateError == nil) {
-                    // The list already has the figures; the rest follows them.
-                    sections(event, complete: !session.isLocal || aggregateCurrent)
-                } else if let aggregateError {
-                    EventReportErrorPanel(title: String(localized: "事件汇总读取失败"), detail: aggregateError, action: String(localized: "重试汇总")) { reload += 1 }
-                } else {
-                    LedgerLoadingView(title: String(localized: "正在核算完整事件…"))
-                }
-            }
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.bottom, LedgerSpace.section)
-            .frame(maxWidth: LedgerLayout.readableContentWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
+        LedgerUICardFormPage(margin: LedgerSpace.page, bottom: LedgerSpace.section, parts: parts, host: { id in AnyView(hosted(id)) })
+        .frame(maxWidth: LedgerLayout.readableContentWidth)
+        .frame(maxWidth: .infinity)
+        .background(BalancedPalette.page.ignoresSafeArea())
         .ledgerToast(pageToast)
-        .scrollContentBackground(.hidden)
-        .background(BalancedPalette.page)
-        .tint(BalancedPalette.fill)
         .ledgerSubpageChrome("", actions: AnyView(actions))
         .environment(\.ledgerBarlessPush, barless)
         .modifier(Presentations(view: self))
@@ -167,18 +153,16 @@ struct EventTagReportView: View {
                     // Totals and category shares always come from the complete aggregate.
                     // The local transaction list is a bounded window, so the sheet labels
                     // it as a preview and points at the complete Markdown file export.
-                    EventReportShareSheet(report: view.report, accountLabels: view.accountLabels,
+                    EventReportShareSheet(report: view.report,
                         completeTransactionCount: view.session.isLocal ? view.aggregate?.summary.transactionCount : nil)
                         .ledgerPrivacyProtectedSheet()
                 }
                 .sheet(item: view.$export, onDismiss: view.cancelExport) { value in
                     NavigationStack {
-                        VStack(spacing: 16) {
-                            Text("完整事件 Markdown").font(.headline)
-                            Text("共 \(value.count) 笔流水，包含全部分类与核算结果。")
-                            ShareLink(item: value.url) { Label("分享完整文件", systemImage: "square.and.arrow.up") }
-                                .accessibilityIdentifier("event-report-file-share")
-                        }
+                        LedgerUIFormContentHost(hugs: true, content: LedgerUIShareFile(
+                            id: "event-report-file-share", title: String(localized: "完整事件 Markdown"),
+                            detail: String(localized: "共 \(value.count) 笔流水，包含全部分类与核算结果。"), button: String(localized: "分享完整文件"),
+                            tap: LedgerUIFormAction { LedgerUI.share([value.url], from: $0) }))
                         .padding()
                         .navigationTitle("事件文件导出")
                         .terminalNativeChrome()
@@ -188,6 +172,10 @@ struct EventTagReportView: View {
                 }
                 .sheet(item: view.$editing) { event in
                     LedgerEventEditor(event: event).ledgerPrivacyProtectedSheet()
+                }
+                .sheet(item: view.$adding) { origin in
+                    LedgerDocumentAddSheet(origin: origin, base: view.draft(view.event), onAdded: { view.documentsReload += 1 })
+                        .ledgerPrivacyProtectedSheet()
                 }
                 .alert("去掉名称和日期？", isPresented: view.$removing) {
                     Button("去掉", role: .destructive) { Task { await view.remove() } }
@@ -201,6 +189,12 @@ struct EventTagReportView: View {
                     set: { if !$0 { view.selectedTransaction = nil } }
                 )) {
                     if let transaction = view.selectedTransaction { TransactionDetailView(transaction: transaction) }
+                }
+                .navigationDestination(isPresented: Binding(
+                    get: { view.selectedDocument != nil },
+                    set: { if !$0 { view.selectedDocument = nil } }
+                )) {
+                    if let document = view.selectedDocument { LedgerDocumentDetailView(document: document) }
                 }
         }
     }
@@ -241,51 +235,79 @@ struct EventTagReportView: View {
 
     // MARK: Sections
 
-    @ViewBuilder private func sections(_ event: LedgerEvent, complete: Bool) -> some View {
-        let shown = event.amounts.first { $0.currency == currency }?.currency ?? event.amounts.first?.currency
-            ?? session.ledger?.valuationCurrency ?? "CNY"
-        let related = relatedDocuments
-        header(event, currency: shown)
-        split(event, currency: shown)
-        rhythm(event, currency: shown)
-        if complete {
-            categories(currency: shown)
-            let draft = draft(event)
-            if documents != nil, draft != nil || !related.isEmpty {
-                LedgerDocumentStrip(documents: related, draft: draft, onChange: { documentsReload += 1 })
-                    .padding(.top, LedgerSpace.section)
-            }
-            LedgerEventHeading(title: String(localized: "流水"), trailing: String(localized: "\(event.transactionCount) 笔"))
-                .padding(.top, LedgerSpace.section)
-                .padding(.bottom, LedgerSpace.medium)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("\(event.transactionCount) 笔流水"))
-                .accessibilityIdentifier("event-report-count")
-            diary(event, currency: shown, documents: related)
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = []
+        if let message = exportError { parts.append(.hosted(id: "export-error", key: message)) }
+        if exportID != nil { parts.append(.hosted(id: "export-loading")) }
+        if !session.isLocal || aggregateCurrent || (summary != nil && !session.privacyShielded && aggregateError == nil) {
+            // The list already has the figures; the rest follows them.
+            return parts + sections(event, complete: !session.isLocal || aggregateCurrent)
+        }
+        return parts + [aggregateError.map { LedgerUICardPart.hosted(id: "error", key: $0) } ?? .hosted(id: "loading")]
+    }
+
+    /// The states of reading, which the kit does not draw.
+    @ViewBuilder private func hosted(_ id: String) -> some View {
+        switch id {
+        case "export-error":
+            EventReportErrorPanel(title: String(localized: "完整事件文件生成失败"), detail: exportError ?? "", action: String(localized: "关闭")) { exportError = nil }
+        case "export-loading": LedgerLoadingView(title: String(localized: "正在生成完整事件文件…"))
+        case "error":
+            EventReportErrorPanel(title: String(localized: "事件汇总读取失败"), detail: aggregateError ?? "", action: String(localized: "重试汇总")) { reload += 1 }
+        case "diary-error":
+            EventReportErrorPanel(title: String(localized: "事件流水读取失败"), detail: windowError ?? "", action: String(localized: "重试流水")) { reload += 1 }
+        case "diary-loading": LedgerLoadingView(title: String(localized: "正在读取事件流水…"))
+        default: LedgerLoadingView(title: String(localized: "正在核算完整事件…"))
         }
     }
 
-    private func header(_ event: LedgerEvent, currency: String) -> some View {
-        let amount = event.amount(currency)
-        return VStack(alignment: .leading, spacing: 0) {
-            Text(event.name).balancedFont(size: LedgerType.title, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text(subtitle(event)).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
-            LedgerEventAmount(net: amount.net, currency: currency, size: LedgerType.hero, showsCurrency: true, currencyScale: 0.62)
-                .padding(.top, LedgerSpace.medium)
-            if amount.income != 0 {
-                // Otherwise the parts below would not add up to the figure above.
-                Text(session.amountsVisible
-                    ? String(localized: "支出 \(money(amount.spend, currency)) · 收入 \(money(amount.income, currency))")
-                    : String(localized: "已减去收入"))
-                    .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            }
-            LedgerEventCurrencyPicker(amounts: event.amounts, selection: currency) { self.currency = $0; selectedColumn = nil }
-                .padding(.top, LedgerSpace.small)
+    private func sections(_ event: LedgerEvent, complete: Bool) -> [LedgerUICardPart] {
+        let shown = event.amounts.first { $0.currency == currency }?.currency ?? event.amounts.first?.currency
+            ?? session.ledger?.valuationCurrency ?? "CNY"
+        let parts = header(event, currency: shown) + split(event, currency: shown) + rhythm(event, currency: shown)
+        return complete ? parts + details(event, currency: shown) : parts
+    }
+
+    /// What follows the figures once the whole event has been read.
+    private func details(_ event: LedgerEvent, currency: String) -> [LedgerUICardPart] {
+        var parts = categories(currency: currency)
+        let related = relatedDocuments
+        let draft = draft(event)
+        if documents != nil, draft != nil || !related.isEmpty {
+            parts.append(.content(id: "documents", LedgerUIDocumentStrip(
+                related, in: session, large: dynamicTypeSize.isAccessibilitySize, open: { selectedDocument = $0 },
+                add: draft == nil || session.isReadOnlyLedger ? nil : { adding = $0 }), gap: LedgerSpace.section))
         }
-        .padding(.top, LedgerSpace.small)
+        parts.append(.content(id: "count", LedgerUIEventHeading(
+            title: String(localized: "流水"), trailing: String(localized: "\(event.transactionCount) 笔"),
+            insets: NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: LedgerSpace.medium, trailing: 0),
+            spoken: String(localized: "\(event.transactionCount) 笔流水"), identifier: "event-report-count"), gap: LedgerSpace.section))
+        return parts + diary(event, currency: currency, documents: related)
+    }
+
+    private func figure(_ net: Int, _ currency: String) -> LedgerUIEventMoney {
+        LedgerUIEventMoney(net: net, currency: currency, visible: session.amountsVisible)
+    }
+
+    private func header(_ event: LedgerEvent, currency: String) -> [LedgerUICardPart] {
+        let amount = event.amount(currency)
+        var words: String?
+        if amount.income != 0 {
+            // Otherwise the parts below would not add up to the figure above.
+            words = session.amountsVisible
+                ? String(localized: "支出 \(money(amount.spend, currency)) · 收入 \(money(amount.income, currency))")
+                : String(localized: "已减去收入")
+        }
+        var parts: [LedgerUICardPart] = [.content(id: "head", LedgerUIEventHead(
+            name: event.name, detail: subtitle(event), total: figure(amount.net, currency), parts: words))]
+        if event.amounts.count > 1 {
+            parts.append(.content(id: "currencies", LedgerUIEventCurrencies(
+                amounts: event.amounts.map { figure($0.net, $0.currency) }, chosen: currency, choose: LedgerUIFormAction { code in
+                    self.currency = code
+                    selectedColumn = nil
+                }), gap: LedgerSpace.small))
+        }
+        return parts
     }
 
     private func subtitle(_ event: LedgerEvent) -> String {
@@ -308,102 +330,53 @@ struct EventTagReportView: View {
         return parts.joined(separator: " · ")
     }
 
-    @ViewBuilder private func split(_ event: LedgerEvent, currency: String) -> some View {
-        if event.start != nil, !event.days.isEmpty {
-            let before = event.spend(.before, currency: currency), during = event.spend(.during, currency: currency)
-            let after = event.spend(.after, currency: currency)
-            let average = event.dailyAverage(currency, today: today)
-            let parts = [
-                Part(id: "before", title: LedgerEventText.before(event), amount: before, color: BalancedPalette.ink),
-                Part(id: "during", title: LedgerEventText.during(event), amount: during, color: BalancedPalette.chartMuted, average: average),
-                Part(id: "after", title: LedgerEventText.after(event), amount: after, color: BalancedPalette.edge),
-            ].filter { $0.amount != 0 || $0.id == "during" }
-            VStack(spacing: LedgerSpace.small) {
-                if parts.filter({ $0.amount > 0 }).count > 1 { bar(parts.filter { $0.amount > 0 }) }
-                PartsLayout(parts: parts) { part in legend(part, currency: currency, showsDot: parts.count > 1) }
-            }
-            .padding(.top, LedgerSpace.medium)
+    private func split(_ event: LedgerEvent, currency: String) -> [LedgerUICardPart] {
+        guard event.start != nil, !event.days.isEmpty else { return [] }
+        func part(_ phase: LedgerEvent.Phase, _ title: String, _ token: LedgerThemeToken) -> LedgerUIEventSplit.Part {
+            LedgerUIEventSplit.Part(title: title, money: figure(event.spend(phase, currency: currency), currency), token: token)
         }
-    }
-
-    private struct Part: Identifiable {
-        let id: String
-        let title: String
-        let amount: Int
-        let color: Color
-        var average: Int?
-    }
-
-    /// The parts beside each other, the last at the trailing edge; under each
-    /// other at the largest text sizes.
-    private struct PartsLayout<Legend: View>: View {
-        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-        let parts: [Part]
-        @ViewBuilder let legend: (Part) -> Legend
-
-        var body: some View {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: LedgerSpace.small) { ForEach(parts) { legend($0) } }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                HStack(alignment: .top, spacing: LedgerSpace.small) {
-                    ForEach(parts) { part in
-                        if part.id != parts.first?.id { Spacer(minLength: 0) }
-                        legend(part)
-                    }
-                    if parts.count == 1 { Spacer(minLength: 0) }
-                }
-            }
+        var during = part(.during, LedgerEventText.during(event), .chartMuted)
+        if let average = event.dailyAverage(currency, today: today) {
+            during.title += " · " + String(localized: "日均 \(session.amountsVisible ? money(average, currency) : "••••••")")
+            during.long = true
         }
+        let sides = [part(.before, LedgerEventText.before(event), .ink), part(.after, LedgerEventText.after(event), .edge)]
+        let parts = (sides[0].money.net != 0 ? [sides[0]] : []) + [during] + (sides[1].money.net != 0 ? [sides[1]] : [])
+        return [.content(id: "split", LedgerUIEventSplit(parts: parts, large: dynamicTypeSize.isAccessibilitySize), gap: LedgerSpace.medium)]
     }
 
-    private func bar(_ parts: [Part]) -> some View {
-        let total = parts.reduce(0.0) { $0 + Double($1.amount) }
-        return GeometryReader { proxy in
-            HStack(spacing: 3) {
-                ForEach(parts) { part in
-                    Capsule().fill(part.color)
-                        .frame(width: max(6, (proxy.size.width - 3 * CGFloat(parts.count - 1)) * CGFloat(Double(part.amount) / total)))
-                }
-            }
-            .frame(width: proxy.size.width, alignment: .leading)
-            .clipped()
-        }
-        .frame(height: 8)
-        .accessibilityHidden(true)
-    }
-
-    private func legend(_ part: Part, currency: String, showsDot: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                if showsDot { Circle().fill(part.color).frame(width: 7, height: 7).accessibilityHidden(true) }
-                Text(part.average.map { part.title + " · " + String(localized: "日均 \(session.amountsVisible ? money($0, currency) : "••••••")") } ?? part.title)
-                    .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            }
-            // Alone, it is the figure at the top.
-            if showsDot { LedgerEventAmount(net: part.amount, currency: currency) }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private func rhythm(_ event: LedgerEvent, currency: String) -> some View {
+    private func rhythm(_ event: LedgerEvent, currency: String) -> [LedgerUICardPart] {
         let unit = rhythmUnit(event)
         let columns = rhythmColumns(event, unit: unit, currency: currency)
-        if columns.count > 1, columns.contains(where: { $0.spend > 0 }) {
-            let selected = columns.first { $0.id == selectedColumn } ?? columns.max { $0.spend < $1.spend }
-            VStack(alignment: .leading, spacing: LedgerSpace.small) {
-                LedgerEventHeading(title: rhythmTitle(event, unit: unit), trailing: selected.map { column in
-                    (column.start == column.end ? LedgerEventText.monthDay(column.start) + " " + LedgerEventText.weekday(column.start)
-                        : LedgerEventText.monthDay(column.start) + " – " + LedgerEventText.monthDay(column.end))
-                        + " · " + String(localized: "\(column.count) 笔")
-                })
-                LedgerEventRhythmChart(columns: columns, unit: unit, currency: currency, selection: selected?.id) { id in
-                    LedgerFeedback.selection()
-                    withLedgerAnimation(.easeOut(duration: 0.15)) { selectedColumn = id }
-                }
-            }
-            .padding(.top, LedgerSpace.section)
+        guard columns.count > 1, columns.contains(where: { $0.spend > 0 }) else { return [] }
+        let selected = columns.first { $0.id == selectedColumn } ?? columns.max { $0.spend < $1.spend }
+        let when = selected.map { column in
+            (column.start == column.end ? LedgerEventText.monthDay(column.start) + " " + LedgerEventText.weekday(column.start)
+                : LedgerEventText.monthDay(column.start) + " – " + LedgerEventText.monthDay(column.end))
+                + " · " + String(localized: "\(column.count) 笔")
         }
+        // At most seven labels, evenly apart.
+        let step = columns.count > 7 ? Int((Double(columns.count) / 6).rounded(.up)) : 1
+        let drawn = columns.enumerated().map { index, column in
+            LedgerUIEventRhythm.Column(id: column.id, money: figure(column.spend, currency),
+                                       label: index % step == 0 ? axis(column, unit: unit) : nil, spoken: spoken(column, currency: currency))
+        }
+        return [
+            .content(id: "rhythm-title", LedgerUIEventHeading(title: rhythmTitle(event, unit: unit), trailing: when), gap: LedgerSpace.section),
+            .content(id: "rhythm", LedgerUIEventRhythm(columns: drawn, chosen: selected?.id, choose: LedgerUIFormAction { id in
+                LedgerFeedback.selection()
+                selectedColumn = id
+            }), gap: LedgerSpace.small),
+        ]
+    }
+
+    private func axis(_ column: LedgerEventRhythm.Column, unit: LedgerEventRhythm.Unit) -> String {
+        unit == .month ? LedgerDateLabel.month(number: Int(column.start.dropFirst(5).prefix(2)) ?? 1) : LedgerEventText.short(column.start)
+    }
+
+    private func spoken(_ column: LedgerEventRhythm.Column, currency: String) -> String {
+        let day = column.start == column.end ? LedgerEventText.monthDay(column.start) : LedgerEventText.range(column.start, column.end)
+        return "\(day), \(figure(column.spend, currency).spoken), " + String(localized: "\(column.count) 笔")
     }
 
     private func rhythmUnit(_ event: LedgerEvent) -> LedgerEventRhythm.Unit {
@@ -430,37 +403,20 @@ struct EventTagReportView: View {
         }
     }
 
-    @ViewBuilder private func categories(currency: String) -> some View {
+    private func categories(currency: String) -> [LedgerUICardPart] {
         let all = session.isLocal ? aggregate?.categoryAmounts ?? []
             : EventTagCategoryAmount.of(report.transactions, labels: accountLabels)
         let shown = all.filter { $0.currency == currency }
-        if !shown.isEmpty {
-            let total = shown.reduce(0.0) { $0 + Double($1.amount) }, largest = Double(max(1, shown[0].amount))
-            VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-                LedgerEventHeading(title: String(localized: "花在哪"), trailing: String(localized: "\(shown.count) 个分类"))
-                ForEach(shown) { category in
-                    VStack(spacing: 6) {
-                        HStack(alignment: .firstTextBaseline, spacing: LedgerSpace.small) {
-                            Text(category.label).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(verbatim: session.amountsVisible ? String(format: "%.1f%%", Double(category.amount) / total * 100) : "—")
-                                .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                            BalancedAmount(minorUnits: category.amount, currency: currency)
-                        }
-                        GeometryReader { proxy in
-                            Capsule().fill(BalancedPalette.rule)
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(BalancedPalette.ink)
-                                        .frame(width: max(4, proxy.size.width * CGFloat(Double(category.amount) / largest)))
-                                }
-                        }
-                        .frame(height: 4)
-                        .accessibilityHidden(true)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .padding(.top, LedgerSpace.section)
+        guard !shown.isEmpty else { return [] }
+        let total = shown.reduce(0.0) { $0 + Double($1.amount) }, largest = Double(max(1, shown[0].amount))
+        let heading = LedgerUICardPart.content(id: "categories", LedgerUIEventHeading(
+            title: String(localized: "花在哪"), trailing: String(localized: "\(shown.count) 个分类")), gap: LedgerSpace.section)
+        return [heading] + shown.map { category in
+            LedgerUICardPart.content(id: "category-" + category.id, LedgerUIEventCategory(
+                title: category.label,
+                share: session.amountsVisible ? String(format: "%.1f%%", Double(category.amount) / total * 100) : "—",
+                amount: LedgerUIEventFigure(minorUnits: category.amount, currency: currency, visible: session.amountsVisible),
+                part: Double(category.amount) / largest), gap: LedgerSpace.medium)
         }
     }
 
@@ -485,47 +441,69 @@ struct EventTagReportView: View {
 
     // MARK: Diary
 
-    @ViewBuilder private func diary(_ event: LedgerEvent, currency: String, documents: [LedgerDocument]) -> some View {
+    private func diary(_ event: LedgerEvent, currency: String, documents: [LedgerDocument]) -> [LedgerUICardPart] {
         if session.isLocal, !windowCurrent {
-            if let windowError {
-                EventReportErrorPanel(title: String(localized: "事件流水读取失败"), detail: windowError, action: String(localized: "重试流水")) { reload += 1 }
-            } else {
-                LedgerLoadingView(title: String(localized: "正在读取事件流水…"))
-            }
-        } else {
-            let whole = !session.isLocal || (displayedPage == 0 && window?.isComplete != false)
-            let groups = LedgerEventDiaryGroup.groups(event, transactions: report.transactions, documents: documents, isWhole: whole)
-            if groups.isEmpty {
-                Text("给交易加上 #\(tag) 标签，它们就会出现在这里。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-            let labels = accountLabels
-            ForEach(groups) { group in
-                LedgerEventDiarySection(event: event, group: group, currency: currency, accountLabels: labels,
-                                        disabled: session.isLocal && windowLoading) { selectedTransaction = $0 }
-                    .padding(.bottom, LedgerSpace.page)
-            }
-            if !whole { paginationControls }
+            return [windowError.map { LedgerUICardPart.hosted(id: "diary-error", key: $0) } ?? .hosted(id: "diary-loading")]
         }
+        let whole = !session.isLocal || (displayedPage == 0 && window?.isComplete != false)
+        let groups = LedgerEventDiaryGroup.groups(event, transactions: report.transactions, documents: documents, isWhole: whole)
+        var parts: [LedgerUICardPart] = []
+        if groups.isEmpty {
+            parts.append(.content(id: "diary-empty", LedgerUIFormWords(text: String(localized: "给交易加上 #\(tag) 标签，它们就会出现在这里。"), insets: .zero)))
+        }
+        let labels = accountLabels
+        parts += groups.map { LedgerUICardPart.content(id: "day-" + $0.id, day($0, of: event, currency: currency, labels: labels)) }
+        if !whole {
+            parts.append(.content(id: "pager", LedgerUIEventPager(
+                page: displayedPage + 1, hasLast: displayedPage > 0 && !windowLoading, hasNext: window?.isComplete == false && !windowLoading,
+                turn: LedgerUIFormAction { step in
+                    let target = max(0, displayedPage + step)
+                    if page == target { reload += 1 } else { page = target }
+                })))
+        }
+        return parts
     }
 
-    private var paginationControls: some View {
-        HStack {
-            Button("上一页") {
-                let target = max(0, displayedPage - 1)
-                if page == target { reload += 1 } else { page = target }
-            }.disabled(displayedPage == 0 || windowLoading)
-            Spacer()
-            Text("第 \(displayedPage + 1) 页").foregroundStyle(BalancedPalette.meta)
-                .accessibilityIdentifier("event-report-page")
-            Spacer()
-            Button("下一页") {
-                let target = displayedPage + 1
-                if page == target { reload += 1 } else { page = target }
-            }.disabled(window?.isComplete != false || windowLoading)
+    private func day(_ group: LedgerEventDiaryGroup, of event: LedgerEvent, currency: String, labels: [String: String]) -> LedgerUIEventDay {
+        let first = LedgerEventText.short(group.first), last = LedgerEventText.short(group.last)
+        let title: String, detail: String
+        var dated = false
+        switch group.kind {
+        case let .day(number):
+            title = number.map { String(localized: "第 \($0) 天") } ?? LedgerEventText.monthDay(group.first)
+            detail = number == nil ? String(LedgerEventDay.year(group.first)) : first + " " + LedgerEventText.weekday(group.first)
+        case .before, .after:
+            title = group.kind == .before ? LedgerEventText.before(event) : LedgerEventText.after(event)
+            detail = first == last ? first : first + " – " + last
+            dated = true
         }
-        .balancedFont(size: LedgerType.note)
-        .frame(minHeight: 44)
+        let spend = group.spend(event, currency: currency)
+        return LedgerUIEventDay(
+            title: title, detail: detail, spend: spend == 0 ? nil : figure(spend, currency),
+            rows: group.transactions.map { row($0, currency: currency, labels: labels, dated: dated) },
+            enabled: !(session.isLocal && windowLoading),
+            documents: group.documents.map { document in
+                LedgerUIDocumentRow(document, in: session, labels: labels, today: today, side: 0, large: dynamicTypeSize.isAccessibilitySize) {
+                    selectedDocument = document
+                }
+            }, large: dynamicTypeSize.isAccessibilitySize)
+    }
+
+    /// `dated`: the row says its day, which the rail does not.
+    private func row(_ transaction: LedgerTransaction, currency: String, labels: [String: String], dated: Bool) -> LedgerUIEventDay.Row {
+        let presentation = TransactionPresentation(transaction: transaction)
+        let income = presentation.kind == .income
+        let category = transaction.postings.first { $0.account.hasPrefix("Expenses:") || $0.account.hasPrefix("Income:") }
+        let funding = transaction.postings.first { $0.account.hasPrefix("Assets:") || $0.account.hasPrefix("Liabilities:") }
+        // "餐饮 · 现金"
+        let names = [category, funding].compactMap { $0?.account }.map { labels[$0] ?? $0.split(separator: ":").last.map(String.init) ?? $0 }
+        return LedgerUIEventDay.Row(
+            id: transaction.id, title: presentation.title,
+            detail: ((dated ? [LedgerEventText.short(transaction.date)] : []) + names).joined(separator: " · "),
+            amount: LedgerUIEventFigure(minorUnits: presentation.minorUnits, currency: presentation.currency, prefix: income ? "+" : "",
+                                        token: income ? .income : presentation.kind == .transfer ? .meta : .ink,
+                                        showsCurrency: presentation.currency != currency, visible: session.amountsVisible),
+            tap: LedgerUIFormAction { selectedTransaction = transaction })
     }
 
     private func money(_ minorUnits: Int, _ currency: String) -> String {
@@ -592,118 +570,5 @@ struct EventTagReportView: View {
                 if !Task.isCancelled, exportID == id { exportError = error.localizedDescription }
             }
         }
-    }
-}
-
-/// One day of the diary: its number and date beside a rail, then what it
-/// cost, its transactions and its documents.
-private struct LedgerEventDiarySection: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .body) private var leadWidth: CGFloat = 56
-    let event: LedgerEvent
-    let group: LedgerEventDiaryGroup
-    let currency: String
-    let accountLabels: [String: String]
-    let disabled: Bool
-    let open: (LedgerTransaction) -> Void
-
-    var body: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: LedgerSpace.small) { lead; content }
-        } else {
-            HStack(alignment: .top, spacing: 0) {
-                lead.frame(width: leadWidth, alignment: .leading)
-                content
-                    .padding(.leading, LedgerSpace.card)
-                    .overlay(alignment: .leading) { BalancedPalette.rule.frame(width: 1) }
-                    .padding(.leading, LedgerSpace.medium)
-            }
-        }
-    }
-
-    private var lead: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-            if let subtitle { Text(subtitle).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta) }
-        }
-        .monospacedDigit()
-        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-        .minimumScaleFactor(0.8)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-
-    private var title: String {
-        switch group.kind {
-        case .before: LedgerEventText.before(event)
-        case .after: LedgerEventText.after(event)
-        case let .day(number?): String(localized: "第 \(number) 天")
-        case .day: LedgerEventText.monthDay(group.first)
-        }
-    }
-
-    private var subtitle: String? {
-        switch group.kind {
-        case .day(number: nil): return String(LedgerEventDay.year(group.first))
-        case .day: return LedgerEventText.short(group.first) + " " + LedgerEventText.weekday(group.first)
-        case .before, .after:
-            let first = LedgerEventText.short(group.first), last = LedgerEventText.short(group.last)
-            return first == last ? first : first + " – " + last
-        }
-    }
-
-    private var isDay: Bool { if case .day = group.kind { true } else { false } }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            let spend = group.spend(event, currency: currency)
-            if spend != 0 {
-                LedgerEventAmount(net: spend, currency: currency, size: LedgerType.note, color: BalancedPalette.meta)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.bottom, 2)
-            }
-            ForEach(group.transactions) { transaction in
-                Button { open(transaction) } label: { row(transaction) }
-                    .buttonStyle(LedgerCardPressStyle())
-                    .disabled(disabled)
-                    .accessibilityIdentifier("event-report-row-" + transaction.id)
-            }
-            if !group.documents.isEmpty {
-                VStack(spacing: 6) { ForEach(group.documents) { LedgerDocumentRow(document: $0) } }
-                    .padding(.top, LedgerSpace.small)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func row(_ transaction: LedgerTransaction) -> some View {
-        let presentation = TransactionPresentation(transaction: transaction)
-        let large = dynamicTypeSize.isAccessibilitySize
-        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: LedgerSpace.medium))
-        return layout {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(presentation.title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                Text(detail(transaction)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-            .lineLimit(large ? nil : 1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            BalancedAmount(minorUnits: presentation.minorUnits, currency: presentation.currency,
-                           color: presentation.kind == .income ? BalancedPalette.income
-                               : presentation.kind == .transfer ? BalancedPalette.meta : BalancedPalette.ink,
-                           prefix: presentation.kind == .income ? "+" : "", showsCurrency: presentation.currency != currency)
-                .layoutPriority(1)
-        }
-        .padding(.vertical, 9)
-        .frame(minHeight: 50)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-
-    /// "餐饮 · 现金"; a booking also says its day, which the rail does not.
-    private func detail(_ transaction: LedgerTransaction) -> String {
-        let category = transaction.postings.first { $0.account.hasPrefix("Expenses:") || $0.account.hasPrefix("Income:") }
-        let funding = transaction.postings.first { $0.account.hasPrefix("Assets:") || $0.account.hasPrefix("Liabilities:") }
-        let names = [category, funding].compactMap { $0?.account }.map { accountLabels[$0] ?? $0.split(separator: ":").last.map(String.init) ?? $0 }
-        return ((isDay ? [] : [LedgerEventText.short(transaction.date)]) + names).joined(separator: " · ")
     }
 }

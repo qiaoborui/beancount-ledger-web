@@ -13,6 +13,7 @@ struct LedgerBudgetEditRequest: Identifiable {
 struct LedgerBudgetEditor: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject private var reminders = LedgerLocalReminders.shared
     let request: LedgerBudgetEditRequest
     /// The key it is saved under.
@@ -33,9 +34,6 @@ struct LedgerBudgetEditor: View {
     @State private var prepared = false
     @State private var busy = false
     @State private var errorMessage: String?
-    @FocusState private var focused: Field?
-
-    private enum Field { case name, amount }
 
     private var report: LedgerBudgetReport { request.report }
 
@@ -74,34 +72,11 @@ struct LedgerBudgetEditor: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                    periodCard
-                    scopeCard
-                    if draft.period != .once { rolloverCard }
-                    alertCard
-                }
-                .padding(.horizontal, LedgerSpace.page)
-                .padding(.top, 6)
-                .padding(.bottom, LedgerSpace.section)
-            }
-            .ledgerToast($errorMessage)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background(BalancedPalette.page)
-            .tint(BalancedPalette.fill)
-            .safeAreaInset(edge: .bottom) {
+            LedgerUICardFormPage(margin: LedgerSpace.page, top: 6, bottom: LedgerSpace.section + LedgerSpace.small, parts: parts, dock: LedgerUICardDock(
                 // Over the keyboard too, which comes up by itself.
-                Button { Task { await save() } } label: { PrimaryButtonLabel(title: String(localized: "保存"), loading: busy) }
-                    .buttonStyle(.plain)
-                    .disabled(!canSave)
-                    .opacity(canSave || busy ? 1 : 0.4)
-                    .padding(.horizontal, LedgerSpace.page)
-                    .padding(.vertical, LedgerSpace.small)
-                    .background(BalancedPalette.page)
-                    .accessibilityIdentifier("budget-save")
-            }
+                id: "budget-save", title: String(localized: "保存"), enabled: canSave || busy, busy: busy, rides: true,
+                tap: LedgerUIFormAction { Task { await save() } }), host: { _ in AnyView(LedgerReminderDeniedButton().padding(.horizontal, LedgerSpace.card)) })
+            .ledgerToast($errorMessage)
             .navigationTitle(request.line == nil ? "新预算" : "编辑预算")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -115,6 +90,8 @@ struct LedgerBudgetEditor: View {
         }
         .interactiveDismissDisabled(busy)
         .onAppear(perform: prepare)
+        .onChange(of: start) { _, day in until = max(until, day) }
+        .task { await reminders.refreshPermission() }
     }
 
     private func changed(_ filled: LedgerBudgetDraft) -> Bool {
@@ -124,56 +101,62 @@ struct LedgerBudgetEditor: View {
         return before != filled
     }
 
+    // MARK: Content
+
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = [
+            .content(id: "header", header),
+            .card(id: "period", period),
+            heading("scope-heading", String(localized: "算哪些支出"),
+                    trailing: draft.accounts.isEmpty ? String(localized: "不选就是所有分类") : String(localized: "选几个都行")),
+            .content(id: "scope", scope),
+        ]
+        if draft.period != .once {
+            parts.append(heading("rollover-heading", String(localized: "到期以后")))
+            parts.append(.card(id: "rollover", [
+                toggle(String(localized: "没花完的留到下一期"), draft.carryLeft, id: "budget-carry-left") { draft.carryLeft = $0 },
+                toggle(String(localized: "超出的从下一期扣"), draft.carryOver, id: "budget-carry-over") { draft.carryOver = $0 },
+            ]))
+        }
+        parts.append(.card(id: "alert", [toggle(String(localized: "超支时提醒"), alert, id: "budget-alert") {
+            alert = $0
+            alertChanged = true
+        }], gap: draft.period == .once ? 28 : LedgerSpace.small))
+        if alert, !reminders.settings.budget.isEnabled {
+            parts.append(.content(id: "alert-off", LedgerUIFormWords(
+                text: String(localized: "超支提醒现在是关的。保存后会打开，别的预算超支也会提醒。"),
+                insets: NSDirectionalEdgeInsets(top: 0, leading: LedgerSpace.card, bottom: 0, trailing: LedgerSpace.card)), gap: LedgerSpace.small))
+        } else if alert, reminders.permission == .denied {
+            parts.append(.hosted(id: "alert-denied", gap: LedgerSpace.small))
+        }
+        return parts
+    }
+
+    private func heading(_ id: String, _ title: String, trailing: String? = nil) -> LedgerUICardPart {
+        .content(id: id, LedgerUIEventHeading(title: title, trailing: trailing, insets: NSDirectionalEdgeInsets(
+            top: 28, leading: 0, bottom: LedgerSpace.medium, trailing: 0)))
+    }
+
+    private func toggle(_ title: String, _ on: Bool, id: String, set: @escaping (Bool) -> Void) -> LedgerUICardItem {
+        .field(LedgerUICardField(id: id, title: title, control: .toggle(on), own: true, set: LedgerUIFormAction(set)))
+    }
+
     // MARK: Name and amount
 
-    private var header: some View {
-        VStack(spacing: 2) {
-            TextField(suggestion, text: $draft.name)
-                .balancedFont(size: LedgerType.title, weight: .semibold)
-                .multilineTextAlignment(.center)
-                .focused($focused, equals: .name)
-                .submitLabel(.done)
-                .frame(minHeight: 44)
-                .accessibilityLabel("名称")
-                .accessibilityIdentifier("budget-name")
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Menu {
-                    Picker("币种", selection: $draft.currency) {
-                        ForEach(currencies, id: \.self) { Text(verbatim: $0).tag($0) }
-                    }
-                } label: {
-                    Text(verbatim: MoneyText.currencySymbol(for: draft.currency)).balancedFont(size: LedgerType.title, weight: .medium)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(String(localized: "币种，当前为\(draft.currency)"))
-                .accessibilityIdentifier("budget-currency")
-                TextField("0", text: $amount)
-                    .keyboardType(.decimalPad)
-                    .balancedFont(size: LedgerType.hero, weight: .medium).monospacedDigit()
-                    .fixedSize()
-                    .focused($focused, equals: .amount)
-                    .foregroundStyle(LedgerBudgetInput.minorUnits(amount) == nil ? BalancedPalette.expense : BalancedPalette.ink)
-                    .accessibilityLabel("金额")
-                    .accessibilityIdentifier("budget-amount")
-                // As wide as the currency, so the number stays in the middle.
-                Color.clear.frame(width: 44, height: 1)
-            }
-            if let usual {
-                Button { amount = LedgerBudgetInput.field(minorUnits: LedgerBudgetReport.rounded(usual)) } label: {
-                    Text("按平时的花法，\(LedgerBudgetText.every(draft.period))大约 \(LedgerBudgetText.figure(usual, currency: report.currency, home: report.currency, visible: session.amountsVisible))")
-                        .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                        .frame(minHeight: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("用这个金额")
-                .accessibilityIdentifier("budget-usual")
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, LedgerSpace.page)
+    private var header: LedgerUIBudgetAmount {
+        LedgerUIBudgetAmount(
+            name: draft.name, suggestion: suggestion, amount: amount, valid: LedgerBudgetInput.minorUnits(amount) != nil,
+            currency: draft.currency, currencies: currencies,
+            usual: usual.map { usual in
+                let figure = LedgerBudgetText.figure(usual, currency: report.currency, home: report.currency, visible: session.amountsVisible)
+                return String(localized: "按平时的花法，\(LedgerBudgetText.every(draft.period))大约 \(figure)")
+            },
+            begins: request.line == nil && request.account == nil ? .amount : nil,
+            rename: LedgerUIFormAction { draft.name = $0 }, write: LedgerUIFormAction { amount = $0 },
+            choose: LedgerUIFormAction { draft.currency = $0 },
+            useUsual: LedgerUIFormAction {
+                if let usual { amount = LedgerBudgetInput.field(minorUnits: LedgerBudgetReport.rounded(usual)) }
+            })
     }
 
     private var currencies: [String] {
@@ -193,97 +176,37 @@ struct LedgerBudgetEditor: View {
         }
     }
 
-    private var periodCard: some View {
-        LedgerCard {
-            LedgerCardSegments(options: LedgerBudgetPeriod.allCases, selection: $draft.period, title: LedgerBudgetText.every,
-                               identifier: { "budget-period-\($0.rawValue)" })
-                .padding(LedgerSpace.medium)
-            if draft.period == .once {
-                LedgerCardField(title: String(localized: "开始")) {
-                    DatePicker("开始", selection: $start, displayedComponents: .date).labelsHidden().recurringControlSize()
-                        .onChange(of: start) { _, day in until = max(until, day) }
-                        .accessibilityIdentifier("budget-start")
-                }
-                LedgerCardField(title: String(localized: "结束")) {
-                    DatePicker("结束", selection: $until, in: start..., displayedComponents: .date).labelsHidden().recurringControlSize()
-                        .accessibilityIdentifier("budget-until")
-                }
-            }
-        }
+    private var period: [LedgerUICardItem] {
+        let periods = LedgerBudgetPeriod.allCases
+        var items: [LedgerUICardItem] = [.choice(LedgerUICardChoice(
+            id: "budget-period", titles: periods.map(LedgerBudgetText.every), identifiers: periods.map { "budget-period-\($0.rawValue)" },
+            chosen: periods.firstIndex(of: draft.period) ?? 0, choose: LedgerUIFormAction { draft.period = periods[$0] }))]
+        guard draft.period == .once else { return items }
+        items.append(.field(LedgerUICardField(id: "budget-start", title: String(localized: "开始"), control: .date(start),
+                                              pick: LedgerUIFormAction { start = $0 })))
+        items.append(.field(LedgerUICardField(id: "budget-until", title: String(localized: "结束"), control: .date(until), earliest: start,
+                                              pick: LedgerUIFormAction { until = $0 })))
+        return items
     }
 
     // MARK: Scope
 
-    private var scopeCard: some View {
+    private var scope: LedgerUIBudgetScope {
         let names = LedgerBudgetNames(session)
-        return VStack(alignment: .leading, spacing: 0) {
-            LedgerEventHeading(title: String(localized: "算哪些支出"),
-                               trailing: draft.accounts.isEmpty ? String(localized: "不选就是所有分类") : String(localized: "选几个都行"))
-                .padding(.top, 28).padding(.bottom, LedgerSpace.medium)
-            LedgerCard {
-                LedgerBudgetFlow(spacing: LedgerSpace.small) {
-                    ForEach(draft.accounts, id: \.self) { account in
-                        chip(names.title(account)) { draft.accounts.removeAll { $0 == account } }
-                    }
-                    Button { focused = nil; picking = .category } label: { chipLabel(String(localized: "加分类"), systemImage: "plus") }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("budget-add-category")
+        func chips(_ accounts: [String]) -> [LedgerUIBudgetScope.Chip] { accounts.map { LedgerUIBudgetScope.Chip(account: $0, title: names.title($0)) } }
+        return LedgerUIBudgetScope(
+            categories: chips(draft.accounts), tags: draft.tags.map { "#" + $0 }.joined(separator: " "), accounts: chips(draft.paidFrom),
+            large: dynamicTypeSize.isAccessibilitySize,
+            removeCategory: LedgerUIFormAction { account in draft.accounts.removeAll { $0 == account } },
+            removeAccount: LedgerUIFormAction { account in draft.paidFrom.removeAll { $0 == account } },
+            pick: LedgerUIFormAction { pick in
+                LedgerUI.endEditing()
+                picking = switch pick {
+                case .category: .category
+                case .tags: .tags
+                case .payingAccount: .payingAccount
                 }
-                .padding(LedgerSpace.medium)
-                scopeRow(String(localized: "标签"), value: draft.tags.map { "#" + $0 }.joined(separator: " "), id: "budget-tags") { picking = .tags }
-                if draft.paidFrom.isEmpty {
-                    scopeRow(String(localized: "付款账户"), value: "", id: "budget-paid-from") { picking = .payingAccount }
-                } else {
-                    VStack(alignment: .leading, spacing: LedgerSpace.small) {
-                        Text("付款账户").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                        LedgerBudgetFlow(spacing: LedgerSpace.small) {
-                            ForEach(draft.paidFrom, id: \.self) { account in
-                                chip(names.title(account)) { draft.paidFrom.removeAll { $0 == account } }
-                            }
-                            Button { focused = nil; picking = .payingAccount } label: { chipLabel(String(localized: "加账户"), systemImage: "plus") }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("budget-paid-from")
-                        }
-                    }
-                    .padding(LedgerSpace.medium)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5).padding(.horizontal, LedgerSpace.card) }
-                }
-            }
-        }
-    }
-
-    private func scopeRow(_ title: String, value: String, id: String, action: @escaping () -> Void) -> some View {
-        Button { focused = nil; action() } label: {
-            LedgerCardRow(systemImage: nil, title: title) {
-                HStack(spacing: 6) {
-                    Text(value.isEmpty ? String(localized: "不限") : value).balancedFont(size: LedgerType.note)
-                        .foregroundStyle(value.isEmpty ? BalancedPalette.secondary : BalancedPalette.ink).lineLimit(1)
-                    LedgerCardChevron()
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
-    }
-
-    private func chip(_ title: String, remove: @escaping () -> Void) -> some View {
-        Button(action: remove) { chipLabel(title, systemImage: "xmark") }
-            .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "去掉\(title)"))
-    }
-
-    private func chipLabel(_ title: String, systemImage: String) -> some View {
-        HStack(spacing: 6) {
-            Text(title).balancedFont(size: LedgerType.note, weight: .medium).lineLimit(1)
-            Image(systemName: systemImage).font(.system(size: 10, weight: .semibold)).accessibilityHidden(true)
-        }
-        .foregroundStyle(BalancedPalette.ink)
-        .padding(.horizontal, 12)
-        .frame(minHeight: 34)
-        .background(LedgerCardPalette.well, in: Capsule())
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
+            })
     }
 
     @ViewBuilder private func picker(_ picking: Picking) -> some View {
@@ -309,45 +232,6 @@ struct LedgerBudgetEditor: View {
         draft[keyPath: list].append(account)
     }
 
-    // MARK: Rollover and alert
-
-    private var rolloverCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LedgerEventHeading(title: String(localized: "到期以后")).padding(.top, 28).padding(.bottom, LedgerSpace.medium)
-            LedgerCard {
-                toggle(String(localized: "没花完的留到下一期"), isOn: $draft.carryLeft, identifier: "budget-carry-left")
-                toggle(String(localized: "超出的从下一期扣"), isOn: $draft.carryOver, identifier: "budget-carry-over")
-            }
-        }
-    }
-
-    /// The app's own switch: the system's white knob is lost on the light fill
-    /// of dark mode.
-    private func toggle(_ title: String, isOn: Binding<Bool>, identifier: String) -> some View {
-        LedgerCardField(title: title) {
-            Toggle(isOn: isOn) { EmptyView() }.toggleStyle(BalancedToggleStyle())
-                .accessibilityLabel(title).accessibilityIdentifier(identifier)
-        }
-    }
-
-    private var alertCard: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.small) {
-            LedgerCard {
-                toggle(String(localized: "超支时提醒"), isOn: Binding(get: { alert }, set: { alert = $0; alertChanged = true }),
-                       identifier: "budget-alert")
-            }
-            if alert, !reminders.settings.budget.isEnabled {
-                Text("超支提醒现在是关的。保存后会打开，别的预算超支也会提醒。").balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta).fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, LedgerSpace.card)
-            } else if alert, reminders.permission == .denied {
-                LedgerReminderDeniedButton().padding(.horizontal, LedgerSpace.card)
-            }
-        }
-        .padding(.top, draft.period == .once ? 28 : LedgerSpace.small)
-        .task { await reminders.refreshPermission() }
-    }
-
     // MARK: Changes
 
     private func prepare() {
@@ -361,15 +245,13 @@ struct LedgerBudgetEditor: View {
         } else if let account = request.account {
             draft.accounts = [account]
             if let usual { amount = LedgerBudgetInput.field(minorUnits: LedgerBudgetReport.rounded(usual)) }
-        } else {
-            focused = .amount
         }
     }
 
     private func save() async {
         guard canSave else { return }
         let draft = filled
-        focused = nil
+        LedgerUI.endEditing()
         busy = true
         defer { busy = false }
         do {
@@ -383,35 +265,5 @@ struct LedgerBudgetEditor: View {
         } catch {
             errorMessage = error.localizedDescription
         }
-    }
-}
-
-/// Chips that wrap to the next line.
-private struct LedgerBudgetFlow: Layout {
-    let spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let placed = place(subviews, width: proposal.width ?? .infinity)
-        return CGSize(width: proposal.width ?? placed.size.width, height: placed.size.height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (subview, frame) in zip(subviews, place(subviews, width: bounds.width).frames) {
-            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
-        }
-    }
-
-    private func place(_ subviews: Subviews, width: CGFloat) -> (frames: [CGRect], size: CGSize) {
-        var frames: [CGRect] = [], x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
-        for subview in subviews {
-            var size = subview.sizeThatFits(.unspecified)
-            size.width = min(size.width, width)
-            if x > 0, x + size.width > width { (x, y, line) = (0, y + line, 0) }
-            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
-            x += size.width + spacing
-            widest = max(widest, x - spacing)
-            line = max(line, size.height)
-        }
-        return (frames, CGSize(width: widest, height: y + line))
     }
 }

@@ -28,6 +28,18 @@ struct LedgerUICardField: Equatable {
     var enabled = true
     /// Without a hairline over it, a little lower, and on one line at every text size.
     var bare = false
+    /// The first day a date can be.
+    var earliest: Date?
+    /// What a value is written in.
+    var token = LedgerThemeToken.meta
+    /// An amount in large figures that takes the keyboard as it comes, on a
+    /// page whose main button stands over the keyboard.
+    var grand = false
+    /// The app's own switch rather than the system's, whose white knob is
+    /// lost on the light fill of dark mode.
+    var own = false
+    /// Before an amount that is as wide as what is written, such as a currency.
+    var unit: String?
     var write: LedgerUIFormAction<String>?
     var pick: LedgerUIFormAction<Date>?
     var step: LedgerUIFormAction<Int>?
@@ -37,6 +49,14 @@ struct LedgerUICardField: Equatable {
 
 /// A row that says something, and may open it.
 struct LedgerUICardEntry: Equatable {
+    /// A symbol that ends the row, such as a tick.
+    struct Mark: Equatable {
+        var symbol: String
+        var size: CGFloat
+        var strong = false
+        var token = LedgerThemeToken.ink
+    }
+
     var id: String
     var symbol: String?
     var title: String
@@ -46,8 +66,17 @@ struct LedgerUICardEntry: Equatable {
     var value: String?
     var spokenValue: String?
     var token = LedgerThemeToken.ink
+    /// The value in the weight of a title.
+    var strong = true
     var chevron = false
+    var mark: Mark?
+    var selected = false
+    /// Between the value and what follows it.
+    var spacing: CGFloat = 12
     var enabled = true
+    /// The row ends in the app's switch, which alone takes the touches.
+    var on: Bool?
+    var set: LedgerUIFormAction<Bool>?
     var tap: LedgerUIFormAction<Void>?
     /// The row opens a menu of these instead.
     var menu: [String] = []
@@ -143,6 +172,14 @@ struct LedgerUICardDock: Equatable {
     var id: String
     var title: String
     var enabled = true
+    var busy = false
+    /// The page's main button as a card's, which the keyboard covers: its
+    /// 完成 stands there. Else a capsule that rides on the keyboard.
+    var covered = false
+    /// The main button as a card's, which rides on the keyboard.
+    var rides = false
+    /// The capsule keeps its colours and fades while it is off.
+    var fades = false
     var tap: LedgerUIFormAction<Void>
 }
 
@@ -194,7 +231,11 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
             band.backgroundColor = .ledgerThemed(.page)
             band.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(band)
+            // Nothing at all until it has its button.
+            let none = band.heightAnchor.constraint(equalToConstant: 0)
+            none.priority = .init(1)
             NSLayoutConstraint.activate([
+                none,
                 band.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 band.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                 band.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -205,16 +246,30 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
 
     func show(dock next: LedgerUICardDock?) {
         loadViewIfNeeded()
-        guard let band, let next else { return }
+        guard let band else { return }
+        guard let next else {
+            dock?.button.removeFromSuperview()
+            dock = nil
+            return
+        }
         if let dock, dock.part == next {
             dock.button.tap = next.tap
             return
         }
         dock?.button.removeFromSuperview()
-        let button = LedgerUICardButton(id: next.id, wide: next.title, enabled: next.enabled, tap: next.tap)
+        let plain = next.covered || next.rides
+        let button = plain
+            ? LedgerUICardButton(id: next.id, title: next.title, busy: next.busy, enabled: next.enabled, tap: next.tap)
+            : LedgerUICardButton(id: next.id, wide: next.title, busy: next.busy, enabled: next.enabled, fades: next.fades, tap: next.tap)
+        if plain, !next.enabled {
+            button.alpha *= 0.4
+            // Its words fade over its ground, as SwiftUI's do.
+            button.layer.allowsGroupOpacity = false
+        }
+        let space: CGFloat = plain || next.fades ? LedgerSpace.small : 12
         button.translatesAutoresizingMaskIntoConstraints = false
         band.addSubview(button)
-        let rest = button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12)
+        let rest = button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -space)
         rest.priority = .defaultHigh
         // No taller than its words need: the page above has no height of its own.
         let least = button.heightAnchor.constraint(equalToConstant: 0)
@@ -223,11 +278,11 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
             least,
             button.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
             button.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
-            button.topAnchor.constraint(equalTo: band.topAnchor, constant: 12),
-            button.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
-            button.bottomAnchor.constraint(lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor, constant: -12),
+            button.topAnchor.constraint(equalTo: band.topAnchor, constant: space),
+            button.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -space),
             rest,
         ])
+        if !next.covered { button.bottomAnchor.constraint(lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor, constant: -space).isActive = true }
         dock = (next, button)
     }
 
@@ -264,8 +319,14 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // The page runs on behind the keyboard, and scrolls clear of it; with
-        // a band at its foot it ends there, over the keyboard.
-        let inset = band == nil ? max(0, covered.frame.height - view.safeAreaInsets.bottom) : 0
+        // a band at its foot it ends there, over the keyboard or behind it.
+        let inset = if let band {
+            dock?.part.covered == true ? max(0, covered.frame.height - band.frame.height) : 0
+        } else {
+            max(0, covered.frame.height - view.safeAreaInsets.bottom)
+        }
+        // Not through the keyboard's glass either.
+        if dock?.part.covered == true { band?.isHidden = inset > 0.5 }
         if abs(inset - keyboard) > 0.5 {
             keyboard = inset
             clearFoot()
@@ -284,7 +345,10 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
         }).first else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, row.window != nil else { return }
-            scroll.scrollRectToVisible(row.convert(row.bounds, to: scroll).insetBy(dx: 0, dy: -8), animated: true)
+            // Not past the page's top, for a field right under it.
+            var place = row.convert(row.bounds, to: scroll).insetBy(dx: 0, dy: -8)
+            if place.minY < 0 { place = CGRect(x: place.minX, y: 0, width: place.width, height: place.maxY) }
+            scroll.scrollRectToVisible(place, animated: true)
         }
     }
 
@@ -382,6 +446,8 @@ struct LedgerUICardFormPage: View {
     var bottom: CGFloat = 24
     let parts: [LedgerUICardPart]
     var dock: LedgerUICardDock?
+    /// The page has a dock, though maybe not from the start.
+    var docks = false
     /// The part to bring to the top, and room under the page's end.
     var reveal: String?
     var room: CGFloat = 0
@@ -391,7 +457,7 @@ struct LedgerUICardFormPage: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        LedgerUIKitPage(make: { [identifier, margin, top, bottom, docked = dock != nil] in
+        LedgerUIKitPage(make: { [identifier, margin, top, bottom, docked = docks || dock != nil] in
             LedgerUICardFormController(identifier: identifier, margin: margin, top: top, bottom: bottom, docked: docked)
         }, update: { controller in
             controller.host = host
@@ -407,6 +473,12 @@ struct LedgerUICardFormPage: View {
 }
 
 extension LedgerUI {
+    /// What is written in a field, or its placeholder, and the caret after it.
+    static func width(of field: UITextField) -> CGFloat {
+        let text = field.text.flatMap { $0.isEmpty ? nil : $0 } ?? field.placeholder ?? ""
+        return ceil((text as NSString).size(withAttributes: [.font: field.font ?? font(LedgerType.body)]).width) + 3
+    }
+
     /// Ends whatever is being written, wherever the caret is.
     static func endEditing() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -427,6 +499,25 @@ extension LedgerUI {
 }
 
 // MARK: - The card
+
+/// A card among the contents of a list (`LedgerUIFormStyle.page`), which has
+/// no parts of its own.
+struct LedgerUICardRows: LedgerUIFormContent, LedgerUIInsetContent {
+    var items: [LedgerUICardItem]
+    var insets = NSDirectionalEdgeInsets.zero
+    var large: Bool
+
+    func makeContentView() -> any UIView & UIContentView { RowsView(self) }
+
+    private final class RowsView: LedgerUIInsetContentView<LedgerUICardRows> {
+        private let card = LedgerUICardView()
+
+        override func build() { pin(card, content.insets) }
+        override func fill() { card.fill(content.items, large: content.large) }
+        // It looks the same, but may do something else now.
+        override func rebind() { fill() }
+    }
+}
 
 @MainActor
 private final class LedgerUICardView: LedgerAgentCardSurface {
@@ -472,6 +563,8 @@ private final class LedgerUICardView: LedgerAgentCardSurface {
             } else if let old = shown[item.id], old.item == item, let row = old.view as? LedgerUICardItemView {
                 row.item = item
                 view = row
+            } else if let row = shown[item.id]?.view as? LedgerUICardItemView, row.turns(to: item) {
+                view = row
             } else if case let .choice(choice) = item, let row = shown[item.id]?.view as? LedgerUICardChoiceRow {
                 row.fill(choice)
                 view = row
@@ -502,6 +595,7 @@ private final class LedgerUICardView: LedgerAgentCardSurface {
 @MainActor
 private final class LedgerUICardItemView: UIView {
     var item: LedgerUICardItem
+    private var knob: LedgerUISwitch?
 
     init(_ item: LedgerUICardItem, large: Bool) {
         self.item = item
@@ -524,6 +618,35 @@ private final class LedgerUICardItemView: UIView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// Whether `next` is the same row with its switch, or how dim it is, changed.
+    func turns(to next: LedgerUICardItem) -> Bool {
+        guard case var .entry(old) = item, case let .entry(new) = next, let knob, let on = new.on else { return false }
+        (old.on, old.dimmed) = (new.on, new.dimmed)
+        guard old == new else { return false }
+        item = next
+        knob.set(on, animated: window != nil)
+        knob.accessibilityValue = on ? "1" : "0"
+        (subviews.first as? LedgerUIListCardRow)?.dim(new.dimmed)
+        return true
+    }
+
+    private func makeKnob(_ entry: LedgerUICardEntry, _ on: Bool) -> UIView {
+        let knob = LedgerUISwitch()
+        knob.set(on, animated: false)
+        knob.isEnabled = entry.enabled
+        knob.isAccessibilityElement = true
+        knob.accessibilityTraits = entry.enabled ? LedgerUISwitch.traits : [LedgerUISwitch.traits, .notEnabled]
+        knob.accessibilityIdentifier = entry.id
+        knob.accessibilityLabel = entry.title
+        knob.accessibilityValue = on ? "1" : "0"
+        knob.onChange = { [weak self] on in
+            guard let self, case let .entry(entry) = item else { return }
+            entry.set?.run(on)
+        }
+        self.knob = knob
+        return knob
+    }
+
     private func run() {
         switch item {
         case let .entry(entry): entry.tap?.run(())
@@ -534,21 +657,25 @@ private final class LedgerUICardItemView: UIView {
 
     private func row(_ entry: LedgerUICardEntry, large: Bool) -> UIView {
         let value = entry.value.map { text in
-            let label = LedgerUI.label(text, font: LedgerUI.font(LedgerType.body, .medium).ledgerMonospacedDigits, color: .ledgerThemed(entry.token), lines: 1)
+            let label = LedgerUI.label(text, font: LedgerUI.font(LedgerType.body, entry.strong ? .medium : .regular).ledgerMonospacedDigits,
+                                       color: .ledgerThemed(entry.token), lines: 1)
             label.adjustsFontSizeToFitWidth = true
             label.minimumScaleFactor = 0.7
             label.accessibilityLabel = entry.spokenValue ?? text
             label.setContentHuggingPriority(.required, for: .horizontal)
             return label
         }
-        let ends: [UIView] = [value as UIView?, entry.chevron ? LedgerUI.chevron() : nil].compactMap { $0 }
-        let trailing = ends.count > 1 ? LedgerUI.stack(ends, axis: .horizontal, spacing: 12, alignment: .center) : ends.first
+        let mark = entry.mark.map { LedgerUI.symbol($0.symbol, size: $0.size, weight: $0.strong ? .semibold : .regular, color: .ledgerThemed($0.token)) }
+        let ends: [UIView] = [value as UIView?, mark, entry.on.map { makeKnob(entry, $0) }, entry.chevron ? LedgerUI.chevron() : nil].compactMap { $0 }
+        let trailing = ends.count > 1 ? LedgerUI.stack(ends, axis: .horizontal, spacing: entry.spacing, alignment: .center) : ends.first
         let row = LedgerUIListCardRow(symbol: entry.symbol, title: entry.title, detail: entry.detail, large: large, dimmed: entry.dimmed,
                                       trailing: trailing, onTap: entry.tap == nil && entry.menu.isEmpty ? nil : { [weak self] in self?.run() })
         if !entry.menu.isEmpty {
             choices(entry, over: row)
             return row
         }
+        // Its words and its switch are read one by one.
+        if entry.on != nil { return row }
         guard entry.tap != nil else {
             row.isAccessibilityElement = true
             row.accessibilityTraits = .staticText
@@ -559,6 +686,7 @@ private final class LedgerUICardItemView: UIView {
         row.press.isEnabled = entry.enabled
         row.press.accessibilityIdentifier = entry.id
         row.press.accessibilityTraits = entry.enabled ? .button : [.button, .notEnabled]
+        if entry.selected { row.press.accessibilityTraits.insert(.selected) }
         row.press.accessibilityLabel = LedgerUI.spoken([entry.title, entry.detail ?? "", entry.spokenValue ?? entry.value ?? ""])
         return row
     }
@@ -609,7 +737,7 @@ private final class LedgerUICardChoiceRow: UIView {
     init(_ choice: LedgerUICardChoice) {
         self.choice = choice
         super.init(frame: .zero)
-        segments = LedgerUISegments(title: { [weak self] index in self?.choice.titles[index] ?? "" },
+        segments = LedgerUISegments(marked: true, title: { [weak self] index in self?.choice.titles[index] ?? "" },
                                     identifier: { choice.identifiers.indices.contains($0) ? choice.identifiers[$0] : nil })
         segments.onSelect = { [weak self] index in self?.choice.choose.run(index) }
         segments.translatesAutoresizingMaskIntoConstraints = false
@@ -642,10 +770,14 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
     private let press = LedgerUIPressable()
     private let input = UITextField()
     private let suffix = UILabel()
+    private let unit = UILabel()
+    private var wide: NSLayoutConstraint?
     private let picker = UIDatePicker()
     private let stepper = UIStepper()
     private let toggle = UISwitch()
+    private let knob = LedgerUISwitch()
     private let value = UILabel()
+    private var began = false
 
     var isWriting: Bool { input.isFirstResponder }
 
@@ -706,7 +838,8 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
 
     /// Whether the row's own control can show `next`.
     func takes(_ next: LedgerUICardField) -> Bool {
-        guard next.title == field.title || !isWriting, next.bare == field.bare else { return false }
+        guard next.title == field.title || !isWriting, next.bare == field.bare,
+              next.grand == field.grand, (next.unit == nil) == (field.unit == nil), next.own == field.own else { return false }
         return switch (field.control, next.control) {
         case let (.text(_, _, old, _), .text(_, _, new, _)): old == new
         case (.date, .date), (.time, .time), (.stepper, .stepper), (.toggle, .toggle), (.open, .open), (.value, .value): true
@@ -721,23 +854,27 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
             input.delegate = self
             input.textAlignment = .right
             input.textColor = .ledgerThemed(.ink)
-            input.font = kind == .amount ? LedgerUI.font(LedgerType.body).ledgerMonospacedDigits : LedgerUI.font(LedgerType.body)
-            input.inputAccessoryView = LedgerUI.keyboardBar(for: input)
+            input.font = field.grand ? LedgerUI.font(LedgerType.title, .medium).ledgerMonospacedDigits
+                : kind == .amount ? LedgerUI.font(LedgerType.body).ledgerMonospacedDigits : LedgerUI.font(LedgerType.body)
+            if !field.grand, field.unit == nil { input.inputAccessoryView = LedgerUI.keyboardBar(for: input) }
             input.setContentHuggingPriority(.defaultLow - 2, for: .horizontal)
             input.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             kind.dress(input)
             input.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
+                measure()
                 field.write?.run(input.text ?? "")
             }, for: .editingChanged)
             suffix.setContentHuggingPriority(.required, for: .horizontal)
             suffix.setContentCompressionResistancePriority(.required, for: .horizontal)
+            if field.unit != nil { controls.addArrangedSubview(unit) }
             controls.addArrangedSubview(input)
             controls.addArrangedSubview(suffix)
-            // The field takes what the title leaves.
+            // The field takes what the title leaves, unless it follows a unit.
             let wide = input.widthAnchor.constraint(equalToConstant: 2000)
-            wide.priority = .defaultLow - 1
+            wide.priority = field.unit == nil ? .defaultLow - 1 : .defaultHigh - 1
             wide.isActive = true
+            self.wide = wide
         case .date, .time:
             if case .time = field.control { picker.datePickerMode = .time } else { picker.datePickerMode = .date }
             picker.preferredDatePickerStyle = .compact
@@ -754,6 +891,12 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
                 field.step?.run(Int(stepper.value))
             }, for: .valueChanged)
             controls.addArrangedSubview(stepper)
+        case .toggle where field.own:
+            knob.isAccessibilityElement = true
+            knob.accessibilityTraits = LedgerUISwitch.traits
+            knob.accessibilityIdentifier = field.id
+            knob.onChange = { [weak self] in self?.field.set?.run($0) }
+            controls.addArrangedSubview(knob)
         case .toggle:
             toggle.onTintColor = .ledgerThemed(.fill)
             toggle.addAction(UIAction { [weak self] _ in
@@ -769,19 +912,26 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
         }
     }
 
+    private func measure() {
+        if field.unit != nil { wide?.constant = LedgerUI.width(of: input) }
+    }
+
     func fill(_ next: LedgerUICardField) {
         if next.title != field.title { LedgerUI.set(title, next.title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink)) }
         field = next
-        for view in [input, picker, stepper, toggle] as [UIView] { view.accessibilityLabel = next.title }
-        for control in [input, picker, stepper, toggle, press] as [UIControl] where control.isEnabled != next.enabled { control.isEnabled = next.enabled }
+        for view in [input, picker, stepper, toggle, knob] as [UIView] { view.accessibilityLabel = next.title }
+        for control in [input, picker, stepper, toggle, knob, press] as [UIControl] where control.isEnabled != next.enabled { control.isEnabled = next.enabled }
         switch next.control {
         case let .text(text, placeholder, _, unit):
             input.placeholder = placeholder
             // Setting the same words would move the caret and end a word half typed.
             if input.markedTextRange == nil, input.text != text { input.text = text }
+            measure()
+            LedgerUI.set(self.unit, next.unit ?? "", font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.meta))
             suffix.isHidden = unit == nil
-            LedgerUI.set(suffix, unit ?? "", font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.meta))
+            LedgerUI.set(suffix, unit ?? "", font: LedgerUI.font(next.grand ? LedgerType.note : LedgerType.body), color: .ledgerThemed(.meta))
         case let .date(date), let .time(date):
+            if picker.minimumDate != next.earliest { picker.minimumDate = next.earliest }
             if picker.date != date { picker.date = date }
         case let .stepper(number, range):
             stepper.minimumValue = Double(range.lowerBound)
@@ -789,15 +939,27 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
             stepper.value = Double(number)
             stepper.accessibilityValue = "\(number)"
         case let .toggle(on):
-            if toggle.isOn != on { toggle.setOn(on, animated: window != nil) }
+            if field.own {
+                knob.set(on, animated: window != nil)
+                knob.accessibilityValue = on ? "1" : "0"
+            } else if toggle.isOn != on {
+                toggle.setOn(on, animated: window != nil)
+            }
         case let .open(text, chosen):
             LedgerUI.set(value, text, font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(chosen ? .ink : .meta))
             press.accessibilityIdentifier = next.id
             press.accessibilityLabel = LedgerUI.spoken([next.title, text])
         case let .value(text):
-            LedgerUI.set(value, text, font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.meta))
+            LedgerUI.set(value, text, font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(next.token))
             value.accessibilityIdentifier = next.id
         }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard field.grand, window != nil, !began else { return }
+        began = true
+        DispatchQueue.main.async { [weak self] in self?.input.becomeFirstResponder() }
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
@@ -810,7 +972,7 @@ private final class LedgerUICardFieldRow: UIView, UITextFieldDelegate {
 
 /// `PrimaryButtonLabel`, words that are a button, or a capsule in the middle.
 @MainActor
-private final class LedgerUICardButton: UIControl {
+final class LedgerUICardButton: UIControl {
     var tap: LedgerUIFormAction<Void>?
 
     init(id: String, title: String, busy: Bool, enabled: Bool, tap: LedgerUIFormAction<Void>) {
@@ -864,13 +1026,25 @@ private final class LedgerUICardButton: UIControl {
     }
 
     /// `CategoryCapsuleLabel` across the page.
-    init(id: String, wide title: String, enabled: Bool, tap: LedgerUIFormAction<Void>) {
+    init(id: String, wide title: String, busy: Bool = false, enabled: Bool, fades: Bool = false, tap: LedgerUIFormAction<Void>) {
         super.init(frame: .zero)
-        fill(LedgerUIWell(color: enabled ? .ledgerThemed(.fill) : LedgerUIPalette.well, radius: nil))
-        let label = LedgerUI.label(title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(enabled ? .onFill : .meta))
+        let lit = enabled || fades
+        fill(LedgerUIWell(color: lit ? .ledgerThemed(.fill) : LedgerUIPalette.well, radius: nil))
+        let label = LedgerUI.label(title, font: LedgerUI.font(LedgerType.body, .semibold), color: .ledgerThemed(lit ? .onFill : .meta))
         label.textAlignment = .center
         put(label, sides: 20)
+        if fades, busy {
+            label.alpha = 0
+            let wheel = UIActivityIndicatorView(style: .medium)
+            wheel.color = .ledgerThemed(.onFill)
+            wheel.startAnimating()
+            put(wheel, sides: 0)
+        }
         finish(id: id, title: title, least: 50, enabled: enabled, tap: tap)
+        guard fades, !enabled else { return }
+        // On top of what a plain button of SwiftUI's loses while it is off.
+        alpha *= busy ? 1 : 0.35
+        layer.allowsGroupOpacity = false
     }
 
     required init?(coder: NSCoder) { nil }

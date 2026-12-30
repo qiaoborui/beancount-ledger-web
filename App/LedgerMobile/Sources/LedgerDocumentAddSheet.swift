@@ -6,6 +6,7 @@ import SwiftUI
 struct LedgerDocumentAddSheet: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let base: LedgerDocumentDraft?
     private let existing: LedgerUnregisteredDocument?
@@ -34,7 +35,6 @@ struct LedgerDocumentAddSheet: View {
     @State private var previewError: String?
     @State private var saving = false
     @State private var errorMessage: String?
-    @FocusState private var nameFocused: Bool
 
     /// The text on screen and the draft it was made from.
     private struct Shown: Equatable {
@@ -87,25 +87,12 @@ struct LedgerDocumentAddSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    fileRow
-                    if hasFile {
-                        relationSection
-                        LedgerDocumentFieldsCard(values: values, editable: true) { editing = $0 }
-                            .padding(.top, LedgerSpace.section)
-                        previewCard.padding(.top, LedgerSpace.card)
-                    }
-                }
-                .padding(.horizontal, LedgerSpace.page)
-                .padding(.vertical, LedgerSpace.medium)
+            LedgerUICardFormPage(margin: LedgerSpace.page, top: LedgerSpace.medium, bottom: LedgerSpace.medium, parts: parts, dock: dock, docks: true,
+                                 host: { id in AnyView(hosted(id)) })
                 .ledgerAdaptivePageWidth()
-            }
-            .ledgerToast($errorMessage)
-            .scrollDismissesKeyboard(.interactively)
-            .disabled(saving)
-            .background(BalancedPalette.page)
-            .safeAreaInset(edge: .bottom) { if hasFile { saveButton } }
+                .allowsHitTesting(!saving)
+                .background(BalancedPalette.page.ignoresSafeArea())
+                .ledgerToast($errorMessage)
             .navigationTitle(existing == nil ? "添加附件" : "登记附件")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -140,46 +127,27 @@ struct LedgerDocumentAddSheet: View {
 
     // MARK: Pieces
 
-    @ViewBuilder private var fileRow: some View {
-        if hasFile {
-            HStack(spacing: 14) {
-                LedgerDocumentThumbnail(source: existing.map { .ledger($0.file) }
-                                            ?? .picked(file?.url ?? URL(fileURLWithPath: "/")),
-                                        width: 56, height: 70, cornerRadius: 9)
-                VStack(alignment: .leading, spacing: 2) {
-                    if existing == nil {
-                        TextField("附件名称", text: $name)
-                            .balancedFont(size: LedgerType.body, weight: .medium)
-                            .foregroundStyle(BalancedPalette.ink)
-                            .focused($nameFocused)
-                            .submitLabel(.done)
-                            .frame(minHeight: 32)
-                            .accessibilityLabel("附件名称")
-                            .accessibilityIdentifier("documents-add-name")
-                    } else {
-                        Text(name).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                    }
-                    Text(fileDetail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if existing == nil {
-                    LedgerDocumentOriginMenu { origin = $0 } label: { LedgerDocumentPill(title: String(localized: "更换")) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("documents-add-replace")
-                }
-            }
-        } else if importing {
-            LedgerLoadingView(title: String(localized: "正在读取文件"))
-        } else {
-            LedgerDocumentOriginMenu { origin = $0 } label: {
-                LedgerCard {
-                    LedgerCardRow(systemImage: "paperclip", title: String(localized: "选择文件"),
-                                  detail: String(localized: "PDF、图片、表格等，最大 25 MB")) { LedgerCardChevron() }
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("documents-add-choose")
+    private var parts: [LedgerUICardPart] {
+        guard hasFile else {
+            guard !importing else { return [.hosted(id: "importing")] }
+            return [.content(id: "choose", LedgerUIDocumentOffer(
+                id: "documents-add-choose", title: String(localized: "选择文件"), detail: String(localized: "PDF、图片、表格等，最大 25 MB"),
+                large: large, choose: LedgerUIFormAction { origin = $0 }))]
         }
+        let source = existing.map { LedgerDocumentFileSource.ledger($0.file) } ?? .picked(file?.url ?? URL(fileURLWithPath: "/"))
+        let chosen = LedgerUICardPart.content(id: "file", LedgerUIDocumentChosen(
+            paper: LedgerUIDocumentPaper(source, in: session), name: name, detail: fileDetail,
+            rename: existing == nil ? LedgerUIFormAction { name = $0 } : nil, replace: existing == nil ? LedgerUIFormAction { origin = $0 } : nil))
+        return [chosen] + relationParts + [
+            .content(id: "fields", LedgerUIDocumentFields(values, in: session, editable: true, large: large) { editing = $0 }, gap: LedgerSpace.section),
+            .content(id: "writing", LedgerUIDocumentWriting(state: writing, stale: preview != nil && preview?.draft != draft), gap: LedgerSpace.card),
+        ]
+    }
+
+    private var large: Bool { dynamicTypeSize.isAccessibilitySize }
+
+    private func hosted(_ id: String) -> some View {
+        LedgerLoadingView(title: id == "importing" ? String(localized: "正在读取文件") : String(localized: "正在识别金额和日期"))
     }
 
     private var fileDetail: String {
@@ -188,28 +156,22 @@ struct LedgerDocumentAddSheet: View {
         return type + " · " + LedgerDocumentPresentation.size(bytes)
     }
 
-    @ViewBuilder private var relationSection: some View {
-        LedgerDocumentHeading(title: String(localized: "关联交易"), trailing: relationNote)
-            .padding(.top, 28)
-            .padding(.bottom, LedgerSpace.small)
+    private var relationParts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = [.content(id: "relation", LedgerUIDocumentHeading(
+            title: String(localized: "关联交易"), trailing: relationNote, bottom: LedgerSpace.small, side: 0))]
         if let transaction, relation != .none {
-            LedgerDocumentTransactionCard(transaction: transaction, selected: true)
-                .accessibilityIdentifier("documents-add-transaction")
+            parts.append(.content(id: "transaction", LedgerUIDocumentTransaction(
+                transaction, id: "documents-add-transaction", in: session, selected: true, large: large)))
         } else if transactionSource != nil {
-            Text("会关联到打开的这笔交易").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
+            parts.append(.content(id: "opened", LedgerUIFormWords(
+                text: String(localized: "会关联到打开的这笔交易"), token: .ink, insets: .zero, size: LedgerType.body)))
         }
-        if reading {
-            LedgerLoadingView(title: String(localized: "正在识别金额和日期"))
-        }
-        Button { choosingTransaction = true } label: {
-            Text(transactionSource == nil ? "选择交易，或只挂在账户上" : "选其他交易，或只挂在账户上")
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                .padding(.horizontal, LedgerSpace.card)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("documents-add-choose-transaction")
+        if reading { parts.append(.hosted(id: "reading")) }
+        parts.append(.content(id: "choose-transaction", LedgerUIDocumentLine(
+            id: "documents-add-choose-transaction",
+            title: transactionSource == nil ? String(localized: "选择交易，或只挂在账户上") : String(localized: "选其他交易，或只挂在账户上"),
+            tap: LedgerUIFormAction { choosingTransaction = true })))
+        return parts
     }
 
     private var relationNote: String? {
@@ -221,35 +183,14 @@ struct LedgerDocumentAddSheet: View {
         return String(localized: "按识别出的 \(amount) 找到")
     }
 
-    private var previewCard: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.small) {
-            if let shown = preview {
-                Text("写入 \(shown.text.sourceFile)").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                Text(directive(shown.text)).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
-                    .lineSpacing(4)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("documents-add-directive")
-                if let link = shown.text.addedLink {
-                    let caret = link.hasPrefix("^") ? link : "^" + link
-                    if let transaction {
-                        Text("「\(TransactionPresentation(transaction: transaction).title)」这笔交易也会加上 \(caret)")
-                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    } else {
-                        Text("这笔交易也会加上 \(caret)").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    }
-                }
-            } else if let previewError {
-                Text(previewError).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
-                    .accessibilityIdentifier("documents-add-preview-error")
-            } else {
-                Text(missingFieldNote).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
+    private var writing: LedgerUIDocumentWriting.State {
+        guard let shown = preview else { return previewError.map { LedgerUIDocumentWriting.State.failed($0) } ?? .waiting(missingFieldNote) }
+        let also = shown.text.addedLink.map { link -> String in
+            let caret = link.hasPrefix("^") ? link : "^" + link
+            guard let transaction else { return String(localized: "这笔交易也会加上 \(caret)") }
+            return String(localized: "「\(TransactionPresentation(transaction: transaction).title)」这笔交易也会加上 \(caret)")
         }
-        .padding(LedgerSpace.card)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .ledgerCardSurface(cornerRadius: LedgerRound.card)
-        .opacity(preview == nil || preview?.draft == draft ? 1 : 0.5)
+        return .text(into: shown.text.sourceFile, directive: directive(shown.text), also: also)
     }
 
     private var missingFieldNote: String {
@@ -263,25 +204,10 @@ struct LedgerDocumentAddSheet: View {
         session.amountsVisible ? text.directive : LedgerDocumentPresentation.hidingAmounts(text.directive)
     }
 
-    private var saveButton: some View {
-        Button { Task { await save() } } label: {
-            Text(existing == nil ? "添加到账本" : "登记到账本")
-                .balancedFont(size: LedgerType.body, weight: .semibold)
-                .opacity(saving ? 0 : 1)
-                .overlay { if saving { ProgressView().tint(BalancedPalette.onFill) } }
-                .foregroundStyle(BalancedPalette.onFill)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(BalancedPalette.fill, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .opacity(ready || saving ? 1 : 0.35)
-        .disabled(!ready)
-        .accessibilityIdentifier("documents-add-save")
-        .padding(.horizontal, LedgerSpace.page)
-        .padding(.vertical, LedgerSpace.small)
-        .ledgerAdaptivePageWidth()
-        .background(BalancedPalette.page)
+    private var dock: LedgerUICardDock? {
+        guard hasFile else { return nil }
+        return LedgerUICardDock(id: "documents-add-save", title: existing == nil ? String(localized: "添加到账本") : String(localized: "登记到账本"),
+                                enabled: ready, busy: saving, fades: true, tap: LedgerUIFormAction { Task { await save() } })
     }
 
     // MARK: Work
@@ -399,7 +325,7 @@ struct LedgerDocumentAddSheet: View {
 
     private func save() async {
         guard ready, let draft else { return }
-        nameFocused = false
+        LedgerUI.endEditing()
         saving = true
         defer { saving = false }
         do {
@@ -423,6 +349,7 @@ struct LedgerDocumentAddSheet: View {
 private struct LedgerDocumentTransactionPicker: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let selected: TransactionSource?
     let onChoose: (LedgerTransaction?) -> Void
@@ -433,28 +360,9 @@ private struct LedgerDocumentTransactionPicker: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: LedgerSpace.small) {
-                    LedgerAgentSearchField(prompt: "搜索商户、备注、账户或金额", text: $query, identifier: "documents-transaction-search")
-                    Button { finish(nil) } label: {
-                        LedgerCard {
-                            LedgerCardRow(systemImage: nil, title: String(localized: "只挂在账户上"),
-                                          detail: String(localized: "不关联任何交易")) {
-                                if selected == nil {
-                                    Image(systemName: "checkmark").font(.system(size: 14)).foregroundStyle(BalancedPalette.ink)
-                                }
-                            }
-                        }
-                    }
-                    .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
-                    .accessibilityIdentifier("documents-transaction-none")
-                    results
-                }
-                .padding(LedgerSpace.page)
+            LedgerUIFormPage(style: Self.style, sections: [LedgerUIFormSection(id: "transactions", items: items)], host: { id in AnyView(hosted(id)) })
                 .ledgerAdaptivePageWidth()
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .background(BalancedPalette.page)
+                .background(BalancedPalette.page.ignoresSafeArea())
             .navigationTitle("选择交易")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
@@ -463,23 +371,47 @@ private struct LedgerDocumentTransactionPicker: View {
         .task(id: query) { await search() }
     }
 
-    @ViewBuilder private var results: some View {
-        if let rows {
-            if rows.isEmpty {
-                Text("没有匹配的交易").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.meta)
-                    .frame(maxWidth: .infinity).padding(.top, LedgerSpace.section)
-            }
-            ForEach(rows) { row in
-                Button { finish(row) } label: { LedgerDocumentTransactionCard(transaction: row, selected: row.source == selected) }
-                    .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
-                    .accessibilityIdentifier("documents-transaction-row")
-            }
-            if rows.count == 100 {
-                Text("只显示最近 100 笔，可以搜索更早的交易。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .padding(.horizontal, LedgerSpace.card)
-            }
-        } else if let errorMessage {
-            EventReportErrorPanel(title: String(localized: "交易没有读出来"), detail: errorMessage,
+    private static var style: LedgerUIFormStyle {
+        var style = LedgerUIFormStyle.page
+        style.top = LedgerSpace.page
+        style.foot = LedgerSpace.page
+        return style
+    }
+
+    /// Under each, the room to the next.
+    private static let insets = NSDirectionalEdgeInsets(top: 0, leading: LedgerSpace.page, bottom: LedgerSpace.small, trailing: LedgerSpace.page)
+
+    private var items: [LedgerUIFormItem] {
+        var items: [LedgerUIFormItem] = [
+            .content(id: "search", LedgerUIEventSearch(
+                identifier: "documents-transaction-search", placeholder: String(localized: "搜索商户、备注、账户或金额"), text: query, height: 40,
+                inset: LedgerSpace.medium, side: LedgerSpace.page, clears: true, begins: false, bottom: LedgerSpace.small,
+                change: LedgerUIFormAction { query = $0 })),
+            .content(id: "none", LedgerUIDocumentUnrelated(chosen: selected == nil, large: dynamicTypeSize.isAccessibilitySize, insets: Self.insets,
+                                                           tap: LedgerUIFormAction { finish(nil) })),
+        ]
+        guard let rows else { return items + [.hosted(id: errorMessage == nil ? "loading" : "error")] }
+        if rows.isEmpty {
+            items.append(.content(id: "no-match", LedgerUIFormWords(
+                text: String(localized: "没有匹配的交易"), insets: NSDirectionalEdgeInsets(top: LedgerSpace.section, leading: LedgerSpace.page, bottom: 0,
+                                                                                   trailing: LedgerSpace.page), size: LedgerType.body, centered: true)))
+        }
+        items += rows.map { row in
+            LedgerUIFormItem.content(id: "row-" + row.id, LedgerUIDocumentTransaction(
+                row, id: "documents-transaction-row", in: session, selected: row.source == selected, large: dynamicTypeSize.isAccessibilitySize,
+                insets: Self.insets) { finish(row) })
+        }
+        if rows.count == 100 {
+            items.append(.content(id: "more", LedgerUIFormWords(
+                text: String(localized: "只显示最近 100 笔，可以搜索更早的交易。"),
+                insets: NSDirectionalEdgeInsets(top: 0, leading: LedgerSpace.page + LedgerSpace.card, bottom: 0, trailing: LedgerSpace.page + LedgerSpace.card))))
+        }
+        return items
+    }
+
+    @ViewBuilder private func hosted(_ id: String) -> some View {
+        if id == "error" {
+            EventReportErrorPanel(title: String(localized: "交易没有读出来"), detail: errorMessage ?? "",
                                   action: String(localized: "重试")) { Task { await search() } }
         } else {
             LedgerLoadingView(title: String(localized: "正在读取交易"))

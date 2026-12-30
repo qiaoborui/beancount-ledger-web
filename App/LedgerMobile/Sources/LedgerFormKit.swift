@@ -103,6 +103,8 @@ struct LedgerUIFormSection: Equatable {
     var items: [LedgerUIFormItem]
     /// Behind the rows of a page whose rows are not on cards.
     var ground: UIColor?
+    /// Where the hairlines between its rows start, where that is not the rows' edge.
+    var rule: CGFloat?
 }
 
 /// The measures of a form.
@@ -128,6 +130,33 @@ struct LedgerUIFormStyle {
     var footerPad: CGFloat = 0
     /// Between a heading's or a footnote's edge and its words, where that is not `side`.
     var captionSide: CGFloat?
+    /// A form in the system's own colours rather than the app's.
+    var native = false
+    /// Contents alone on the page, which draw their own hairlines and margins.
+    var bare = false
+    /// Under the last section of a page without cards.
+    var foot: CGFloat = 0
+    /// Any drag puts the keyboard away.
+    var hushes = false
+
+    /// `Form` as SwiftUI draws it.
+    static var system: LedgerUIFormStyle {
+        LedgerUIFormStyle(side: 20, leastRow: 52, gap: 0, top: 0, leastHeader: 40 + 1 / 3, leastFooter: 28, headerPad: 10, footerPad: 5, native: true)
+    }
+
+    /// A page of the app's that draws all it shows, in a list that makes a row as it comes.
+    static var page: LedgerUIFormStyle {
+        LedgerUIFormStyle(cards: false, side: LedgerSpace.page, leastRow: 0, gap: 0, top: 6, bare: true, foot: 24)
+    }
+
+    /// The same, to pick one thing from.
+    static var picker: LedgerUIFormStyle {
+        var style = page
+        style.top = 0
+        style.foot = LedgerSpace.section
+        style.hushes = true
+        return style
+    }
 
     /// Rows edge to edge on the page, as a plain list has them.
     static var plain: LedgerUIFormStyle {
@@ -146,6 +175,12 @@ struct LedgerUIFormStyle {
     }
 }
 
+/// A place on a page to open it at: an item, or a view in it by its identifier.
+struct LedgerUIFormPlace: Equatable {
+    var item: String
+    var view: String?
+}
+
 @MainActor
 final class LedgerUIFormController: LedgerUIPlainListController {
     private struct Item: Hashable {
@@ -161,6 +196,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
     private var items: [Item: LedgerUIFormItem] = [:]
     private var typeSize: DynamicTypeSize?
     private var listHeight: CGFloat = 0
+    private var place: LedgerUIFormPlace?
+    private var placed = false
     private var source: UICollectionViewDiffableDataSource<String, Item>!
 
     init(style: LedgerUIFormStyle = LedgerUIFormStyle()) {
@@ -175,12 +212,13 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         configuration.interSectionSpacing = style.gap
         return UICollectionViewCompositionalLayout(sectionProvider: { [weak self] index, environment in
             var list = UICollectionLayoutListConfiguration(appearance: self?.style.cards == false ? .plain : .insetGrouped)
-            list.backgroundColor = .clear
+            // A form of the system's has its own ground, clear on a sheet of glass.
+            if self?.style.native != true { list.backgroundColor = .clear }
             list.headerTopPadding = 0
             list.itemSeparatorHandler = { [weak self] index, separator in
                 guard let self, let item = source.itemIdentifier(for: index) else { return separator }
                 var separator = separator
-                if items[item]?.ruled == false {
+                if style.bare || items[item]?.ruled == false {
                     separator.topSeparatorVisibility = .hidden
                     separator.bottomSeparatorVisibility = .hidden
                 } else if !style.cards {
@@ -190,6 +228,11 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                     let bare = last && titled(after: index.section) && sections[index.section].footer == nil
                     separator.bottomSeparatorVisibility = bare ? .hidden : .visible
                     separator.topSeparatorVisibility = index == IndexPath(item: 0, section: 0) && sections[0].header == nil ? .visible : .hidden
+                    if let rule = sections[index.section].rule {
+                        let insets = NSDirectionalEdgeInsets(top: 0, leading: rule, bottom: 0, trailing: style.side)
+                        separator.topSeparatorInsets = insets
+                        separator.bottomSeparatorInsets = insets
+                    }
                     if last {
                         separator.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: style.side, bottom: 0, trailing: style.side)
                     }
@@ -220,8 +263,19 @@ final class LedgerUIFormController: LedgerUIPlainListController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.cards ? style.gap : 0, right: 0)
+        if style.native {
+            view.backgroundColor = .clear
+            collection.backgroundColor = nil
+            // The same ground behind the keyboard, where the list ends.
+            let ground = UITableView(frame: view.bounds, style: .insetGrouped)
+            ground.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            ground.isUserInteractionEnabled = false
+            ground.accessibilityElementsHidden = true
+            view.insertSubview(ground, at: 0)
+        }
+        collection.contentInset = UIEdgeInsets(top: style.top, left: 0, bottom: style.cards ? style.gap : style.foot, right: 0)
         collection.selfSizingInvalidation = .enabledIncludingConstraints
+        if style.hushes { collection.keyboardDismissMode = .onDrag }
         let rows = UICollectionView.CellRegistration<LedgerUIFormCell, Item> { [weak self] cell, _, item in
             guard let self, case let .row(row) = items[item] else { return }
             cell.fill(row, style: style, form: self)
@@ -234,14 +288,19 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             guard let self else { return }
             cell.contentConfiguration = UIHostingConfiguration { self.host(item.id) }
                 .margins(.horizontal, style.side).margins(.vertical, 0)
-            cell.backgroundConfiguration = LedgerUIFormCell.ground
+            cell.backgroundConfiguration = style.bare ? .clear() : LedgerUIFormCell.ground
         }
         let contents = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, index, item in
             guard let self, case let .content(_, content, _) = items[item] else { return }
             cell.contentConfiguration = content
+            if style.native {
+                cell.backgroundConfiguration = cell.defaultBackgroundConfiguration()
+                return
+            }
             // None at all would be the tint.
             var ground = UIBackgroundConfiguration.clear()
-            ground.backgroundColor = source.sectionIdentifier(for: index.section).flatMap { id in self.sections.first { $0.id == id }?.ground } ?? .clear
+            ground.backgroundColor = source.sectionIdentifier(for: index.section).flatMap { id in self.sections.first { $0.id == id }?.ground }
+                ?? .clear
             cell.backgroundConfiguration = ground
         }
         let headers = UICollectionView.SupplementaryRegistration<LedgerUIFormCaption>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] view, _, index in
@@ -320,11 +379,42 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         guard structureChanged || !redrawn.isEmpty || !renamed.isEmpty else { return }
         snapshot.reloadSections(renamed.map(\.id))
         snapshot.reconfigureItems(redrawn)
-        source.apply(snapshot, animatingDifferences: structureChanged && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+        // A page of contents changes at once, as it did in SwiftUI.
+        source.apply(snapshot, animatingDifferences: structureChanged && !style.bare && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    /// Opens the page with this in the middle, once.
+    func open(at place: LedgerUIFormPlace?) {
+        guard let place, self.place == nil else { return }
+        self.place = place
+        view.setNeedsLayout()
+    }
+
+    private func reach() {
+        guard let place, !placed, view.window != nil, collection.bounds.height > 0,
+              let index = source.indexPath(for: Item(id: place.item, kind: .content)) else { return }
+        placed = true
+        // The rows on the way are only as high as the list guessed at first.
+        for _ in 0..<3 {
+            collection.scrollToItem(at: index, at: .centeredVertically, animated: false)
+            collection.layoutIfNeeded()
+        }
+        guard let id = place.view, let cell = collection.cellForItem(at: index), let view = Self.find(id, in: cell) else { return }
+        let inset = collection.adjustedContentInset
+        let middle = view.convert(view.bounds, to: collection).midY - (collection.bounds.height + inset.top - inset.bottom) / 2
+        let most = max(-inset.top, collection.contentSize.height + inset.bottom - collection.bounds.height)
+        collection.setContentOffset(CGPoint(x: 0, y: min(most, max(-inset.top, middle))), animated: false)
+    }
+
+    private static func find(_ id: String, in view: UIView) -> UIView? {
+        if view.accessibilityIdentifier == id { return view }
+        for child in view.subviews { if let found = find(id, in: child) { return found } }
+        return nil
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        reach()
         // The keyboard came up: the field being written in stays in sight.
         let height = collection.bounds.height
         defer { listHeight = height }
@@ -364,16 +454,22 @@ final class LedgerUIFormController: LedgerUIPlainListController {
 /// A form in SwiftUI's stack.
 struct LedgerUIFormPage: View {
     var style = LedgerUIFormStyle()
+    /// What tests find the list by.
+    var identifier: String?
     var refresh: (() async -> Void)?
     let sections: [LedgerUIFormSection]
+    /// Where the page opens, once it is told; its top without.
+    var opens: LedgerUIFormPlace?
     var host: (String) -> AnyView = { _ in AnyView(EmptyView()) }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         LedgerUIListPage(make: { [style] in LedgerUIFormController(style: style) }, update: { controller in
             controller.host = host
+            if let identifier { controller.collection.accessibilityIdentifier = identifier }
             if (controller.onRefresh == nil) != (refresh == nil) || refresh != nil { controller.onRefresh = refresh }
             controller.show(sections, typeSize: dynamicTypeSize)
+            controller.open(at: opens)
         })
     }
 }
@@ -828,13 +924,17 @@ private final class LedgerUIFormCaption: UICollectionViewListCell {
         least.constant = header ? style.leastHeader : style.leastFooter
         pad.constant = header ? style.headerPad : style.footerPad
         rule.isHidden = !ruled
-        LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        if style.native {
+            LedgerUI.set(label, text, font: .preferredFont(forTextStyle: header ? .headline : .footnote), color: .secondaryLabel)
+        } else {
+            LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        }
         label.accessibilityTraits = header ? .header : .staticText
         // A plain list keeps this over its first heading.
         let side = style.captionSide ?? style.side
         ruleEnd.constant = side - style.side
         pins.set(NSDirectionalEdgeInsets(top: 0, leading: side, bottom: 0, trailing: side),
-                 top: first && !style.cards ? 22 : 0, bottom: 0)
+                 top: first && !style.cards ? 22 : style.native && !header ? 5 / 3 : 0, bottom: 0)
     }
 }
 #endif

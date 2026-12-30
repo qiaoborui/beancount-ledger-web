@@ -886,6 +886,39 @@ final class PageShotsUITests: XCTestCase {
         writeFrames(app, prefix: "transaction-edit-", name: "\(name)-more-frames")
     }
 
+    func testManualEntryCost() { shootCost("cost", textSize: "UICTContentSizeCategoryL") }
+
+    func testManualEntryCostLarge() { shootCost("cost-large", textSize: "UICTContentSizeCategoryAccessibilityL") }
+
+    /// A posting's 成本与价格, without amounts, with one and while it is written.
+    private func shootCost(_ name: String, textSize: String) {
+        XCUIDevice.shared.appearance = .light
+        let app = openEntry(textSize)
+        func element(_ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
+        for key in ["3", "8"] { element("manual-entry-key-\(key)").tap() }
+        app.buttons["manual-entry-more"].firstMatch.tap()
+        app.buttons["分录与元数据"].firstMatch.tap()
+        // Plain money of the ledger's own currency has no cost. The caret goes
+        // to the end of what is written.
+        element("transaction-edit-posting-currency-0").coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "USD")
+        element("transaction-edit-keyboard-done").tap()
+        let cost = element("transaction-edit-posting-cost-0")
+        XCTAssertTrue(cost.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !cost.isHittable { app.swipeUp(velocity: .slow) }
+        cost.tap()
+        XCTAssertTrue(app.navigationBars["成本与价格"].waitForExistence(timeout: 5))
+        shoot(name)
+        app.buttons["单价"].firstMatch.tap()
+        shoot("\(name)-unit")
+        app.textFields["金额"].firstMatch.tap()
+        app.typeText("12.5")
+        shoot("\(name)-writing", settle: 1.5)
+        app.buttons["完成"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["成本与价格"].waitForNonExistence(timeout: 5))
+        shoot("\(name)-done")
+    }
+
     func testManualEntrySheets() { shootEntrySheets("entry-sheets", textSize: "UICTContentSizeCategoryL") }
 
     func testManualEntrySheetsLarge() { shootEntrySheets("entry-sheets-large", textSize: "UICTContentSizeCategoryAccessibilityL") }

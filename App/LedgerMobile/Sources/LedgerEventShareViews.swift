@@ -20,18 +20,6 @@ private struct EventReportLink: View {
     }
 }
 
-/// What the exported picture leaves out, in the page.
-struct EventReportInlineNotice: View {
-    let text: String
-
-    var body: some View {
-        Text(text).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 6)
-    }
-}
-
 /// Error row: title, detail and a retry link. No status colour or card.
 struct EventReportErrorPanel: View {
     let title: String
@@ -55,15 +43,14 @@ struct EventReportErrorPanel: View {
 // MARK: - Event Report Share Sheet
 
 struct EventReportShareSheet: View {
+    @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let report: EventTagReport
-    let accountLabels: [String: String]
     /// Complete all-history transaction count. The local `report.transactions`
     /// array is only the first bounded page, so the preview must say so.
-    var completeTransactionCount: Int? = nil
+    var completeTransactionCount: Int?
 
-    @State private var renderedImage: UIImage?
-    @State private var isRendering = false
     @State private var copiedFeedback = false
 
     private var previewIsPartial: Bool {
@@ -73,53 +60,8 @@ struct EventReportShareSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    // Export Card Preview
-                    EventReportShareCard(report: report, accountLabels: accountLabels)
-                        .padding(16)
-
-                    if previewIsPartial, let completeTransactionCount {
-                        EventReportInlineNotice(
-                            text: String(localized: "长图与文本仅含前 \(report.transactions.count) 笔，共 \(completeTransactionCount) 笔。完整清单请用「导出完整 Markdown 文件」。"))
-                            .padding(.horizontal, 16)
-                    }
-
-                    // Action buttons
-                    VStack(spacing: 10) {
-                        Button {
-                            renderAndShare()
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "square.and.arrow.up")
-                                Text(previewIsPartial ? "分享 / 保存结算单长图（前 \(report.transactions.count) 笔）" : "分享 / 保存结算单长图")
-                            }
-                            .font(.system(size: LedgerType.body, weight: .semibold))
-                            .foregroundStyle(BalancedPalette.onFill)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 46)
-                            .background(BalancedPalette.fill, in: RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
-                        }
-                        .buttonStyle(PressScaleButtonStyle())
-
-                        Button {
-                            copyMarkdown()
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
-                                Text(copiedFeedback ? "已复制文本明细" : (previewIsPartial ? "复制 Markdown 预览清单" : "复制 Markdown 文本清单"))
-                            }
-                            .font(.system(size: LedgerType.body, weight: .medium))
-                            .foregroundStyle(BalancedPalette.ink)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
-                        }
-                        .buttonStyle(PressScaleButtonStyle())
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 20)
-                }
+            GeometryReader { proxy in
+                LedgerUICardFormPage(top: 16, bottom: 20, parts: parts(width: proxy.size.width - 32))
             }
             .background(BalancedPalette.page)
             .navigationTitle("事件核算单导出")
@@ -133,24 +75,33 @@ struct EventReportShareSheet: View {
         }
     }
 
-    @MainActor
-    private func renderAndShare() {
-        let card = EventReportShareCard(report: report, accountLabels: accountLabels)
-            .frame(width: 380)
-            .background(Color(uiColor: .systemBackground))
-        let renderer = ImageRenderer(content: card)
-        renderer.scale = UIScreen.main.scale
-        if let uiImage = renderer.uiImage {
-            let activityVC = UIActivityViewController(activityItems: [uiImage], applicationActivities: nil)
-            if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-               let rootVC = windowScene.windows.first?.rootViewController {
-                var topVC = rootVC
-                while let presented = topVC.presentedViewController {
-                    topVC = presented
-                }
-                topVC.present(activityVC, animated: true)
-            }
+    private func parts(width: CGFloat) -> [LedgerUICardPart] {
+        let shareTitle = previewIsPartial
+            ? String(localized: "分享 / 保存结算单长图（前 \(report.transactions.count) 笔）")
+            : String(localized: "分享 / 保存结算单长图")
+        let copyTitle = previewIsPartial ? String(localized: "复制 Markdown 预览清单") : String(localized: "复制 Markdown 文本清单")
+        var parts: [LedgerUICardPart] = [
+            .content(id: "card", LedgerUIShareCard(kind: .event(report, width: width, ratio: LedgerScaledFontModifier.ratio(min(dynamicTypeSize, .xxxLarge)),
+                                                                amountsVisible: session.amountsVisible))),
+        ]
+        if previewIsPartial, let completeTransactionCount {
+            parts.append(.content(id: "partial", LedgerUIFormWords(
+                text: String(localized: "长图与文本仅含前 \(report.transactions.count) 笔，共 \(completeTransactionCount) 笔。完整清单请用「导出完整 Markdown 文件」。"),
+                insets: NSDirectionalEdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0)), gap: 32))
         }
+        parts.append(.content(id: "share", LedgerUIShareButton(title: shareTitle, symbol: "square.and.arrow.up", primary: true,
+                                                               tap: LedgerUIFormAction { share(from: $0) }), gap: previewIsPartial ? 16 : 32))
+        parts.append(.content(id: "copy", LedgerUIShareButton(title: copiedFeedback ? String(localized: "已复制文本明细") : copyTitle,
+                                                              symbol: copiedFeedback ? "checkmark" : "doc.on.doc", primary: false,
+                                                              tap: LedgerUIFormAction { _ in copyMarkdown() }), gap: 10))
+        return parts
+    }
+
+    private func share(from source: UIView) {
+        // At the usual text size, whatever the page's is.
+        let image = LedgerUIShareCard.picture(.event(report, width: 380, ratio: 1, amountsVisible: session.amountsVisible),
+                                              scale: UIScreen.main.scale)
+        LedgerUI.share([image], from: source)
     }
 
     private func copyMarkdown() {
@@ -180,158 +131,5 @@ struct EventReportShareSheet: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             copiedFeedback = false
         }
-    }
-}
-
-// MARK: - Event Report Share Card (结算长图卡片)
-
-struct EventReportShareCard: View {
-    let report: EventTagReport
-    let accountLabels: [String: String]
-
-    var body: some View {
-        VStack(spacing: 0) {
-            // Receipt Header Notch
-            VStack(spacing: 12) {
-                HStack {
-                    HStack(spacing: 6) {
-                        Image(systemName: "tag.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(BalancedPalette.ink)
-                        Text("#" + report.tag)
-                            .ledgerScaledFont(size: LedgerType.body, weight: .semibold)
-                            .foregroundStyle(BalancedPalette.ink)
-                    }
-                    Spacer()
-                    Text("事件财务结算单")
-                        .ledgerScaledFont(size: LedgerType.note, weight: .medium)
-                        .foregroundStyle(BalancedPalette.secondary)
-                }
-
-                VStack(spacing: 4) {
-                    Text("结算总支出")
-                        .ledgerScaledFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.secondary)
-                    AmountLabel(
-                        minorUnits: report.netSpend,
-                        currency: report.currency,
-                        font: .system(size: LedgerType.hero, weight: .semibold).monospacedDigit(),
-                        color: BalancedPalette.expense
-                    )
-                }
-                .padding(.vertical, 4)
-
-                // Date & Days
-                if let s = report.startDate, let e = report.endDate {
-                    Text(s == e ? s : String(localized: "\(s) 至 \(e) · 共 \(report.daysCount) 天 · 日均 \(MoneyText.format(minorUnits: report.dailyAverage, currency: report.currency))"))
-                        .font(.system(size: LedgerType.note).monospacedDigit())
-                        .foregroundStyle(BalancedPalette.secondary)
-                }
-            }
-            .padding(18)
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-
-            // Receipt Jagged Divider
-            Rectangle()
-                .fill(Color(uiColor: .separator))
-                .frame(height: 0.8)
-
-            // Category Breakdown Section
-            if !report.categoryBreakdown.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("分类构成")
-                        .ledgerScaledFont(size: LedgerType.note, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.secondary)
-
-                    ForEach(Array(report.categoryBreakdown.prefix(5))) { cat in
-                        HStack {
-                            Text(cat.label)
-                                .ledgerScaledFont(size: LedgerType.note, weight: .medium)
-                                .foregroundStyle(BalancedPalette.ink)
-                            Spacer()
-                            Text(String(format: "%.1f%%", cat.percentage * 100))
-                                .font(.system(size: LedgerType.note, weight: .semibold).monospacedDigit())
-                                .foregroundStyle(BalancedPalette.secondary)
-                            Text(MoneyText.format(minorUnits: cat.amount, currency: report.currency))
-                                .font(.system(size: LedgerType.note, weight: .semibold).monospacedDigit())
-                                .foregroundStyle(BalancedPalette.ink)
-                        }
-                    }
-                }
-                .padding(18)
-                .background(Color(uiColor: .secondarySystemGroupedBackground))
-
-                Rectangle()
-                    .fill(Color(uiColor: .separator))
-                    .frame(height: 0.8)
-            }
-
-            // Key Transactions Preview
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("精选流水")
-                        .ledgerScaledFont(size: LedgerType.note, weight: .semibold)
-                        .foregroundStyle(BalancedPalette.secondary)
-                    Spacer()
-                    Text("共 \(report.transactions.count) 笔")
-                        .ledgerScaledFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.secondary)
-                }
-
-                ForEach(Array(report.transactions.prefix(6))) { tx in
-                    let p = TransactionPresentation(transaction: tx)
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(p.title)
-                                .ledgerScaledFont(size: LedgerType.note, weight: .medium)
-                                .foregroundStyle(BalancedPalette.ink)
-                                .lineLimit(1)
-                            Text(tx.date)
-                                .ledgerScaledFont(size: LedgerType.note)
-                                .foregroundStyle(BalancedPalette.secondary)
-                        }
-                        Spacer()
-                        AmountLabel(
-                            minorUnits: p.minorUnits,
-                            currency: p.currency,
-                            prefix: amountPrefix(p.kind),
-                            font: .system(size: LedgerType.note, weight: .semibold).monospacedDigit(),
-                            color: amountColor(p.kind)
-                        )
-                    }
-                }
-            }
-            .padding(18)
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-
-            // Footer
-            VStack(spacing: 4) {
-                Rectangle()
-                    .fill(Color(uiColor: .separator))
-                    .frame(height: 0.8)
-                HStack {
-                    HStack(spacing: 4) {
-                        Image(systemName: "waveform.path.ecg")
-                            .font(.system(size: 10))
-                        Text("Beancount Ledger Web")
-                            .ledgerScaledFont(size: LedgerType.note, weight: .medium)
-                    }
-                    .foregroundStyle(BalancedPalette.secondary)
-                    Spacer()
-                    Text(Date().formatted(.dateTime.year().month().day()))
-                        .ledgerScaledFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.secondary)
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
-            }
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-        }
-        .clipShape(RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                .stroke(BalancedPalette.edge, lineWidth: 1)
-        )
-
     }
 }

@@ -8,40 +8,25 @@ import SwiftUI
 /// the figure, and the panel and the list only when the month changes.
 struct LedgerCashFlowView: View {
     @EnvironmentObject private var session: LedgerSession
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var model = LedgerCashFlowModel()
     @State private var cursor = LedgerCashFlowCursor()
     @State private var editing: LedgerCashFlowEditRequest?
-
-    private static let top = "cash-flow-top"
+    @State private var showsBasis = false
 
     var body: some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if !session.cashFlowReadable {
-                        EmptyView()
-                    } else if let screen = model.screen(session.cashFlowSettings) {
-                        if screen.report.counted.isEmpty { empty } else { content(screen, scroll) }
-                    } else if model.errorMessage == nil {
-                        LedgerLoadingView(title: String(localized: "正在估算现金流…"))
-                    }
-                }
-                .padding(.horizontal, LedgerSpace.page)
-                .padding(.bottom, LedgerSpace.section)
-                .frame(maxWidth: LedgerLayout.readableContentWidth, alignment: .leading)
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(BalancedPalette.page)
-        .tint(BalancedPalette.fill)
-        .accessibilityIdentifier("cash-flow-page")
+        LedgerUICardFormPage(identifier: "cash-flow-page", margin: LedgerSpace.page, bottom: LedgerSpace.section, parts: parts,
+                             host: { _ in AnyView(LedgerLoadingView(title: String(localized: "正在估算现金流…"))) })
+        .frame(maxWidth: LedgerLayout.readableContentWidth)
+        .frame(maxWidth: .infinity)
+        .background(BalancedPalette.page.ignoresSafeArea())
         .ledgerSubpageChrome(String(localized: "现金流"), actions: AnyView(actions))
         .environment(\.ledgerBarlessPush, true)
         .modifier(LedgerCashFlowReading(model: model))
         .sheet(item: $editing) { request in
             LedgerCashFlowEditor(request: request).ledgerPrivacyProtectedSheet()
         }
+        .navigationDestination(isPresented: $showsBasis) { LedgerCashFlowBasisView(model: model) }
     }
 
     @ViewBuilder private var actions: some View {
@@ -54,321 +39,37 @@ struct LedgerCashFlowView: View {
         }
     }
 
-    private var empty: some View {
-        BalancedEmptyState(glyph: "chart.line.downtrend.xyaxis", title: String(localized: "还没有现金账户"),
-                           detail: String(localized: "账本里有了现金、银行卡或余额宝这样的账户，这里就能估算接下来的余额。"))
-    }
-
     // MARK: Content
 
-    @ViewBuilder private func content(_ screen: LedgerCashFlowScreen, _ scroll: ScrollViewProxy) -> some View {
-        LedgerCashFlowHero(screen: screen, visible: session.amountsVisible, cursor: cursor).id(Self.top)
-        LedgerCashFlowTimeline(screen: screen, cursor: cursor)
-            .frame(height: 226)
-            // Out to the page's edges: the days come from before and go on.
-            .padding(.horizontal, -LedgerSpace.page)
-            .privacySensitive()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("余额走势")
-            .modifier(LedgerCashFlowSpoken(screen: screen, visible: session.amountsVisible, cursor: cursor))
-            .accessibilityIdentifier("cash-flow-chart")
-        LedgerCashFlowPanel(screen: screen, visible: session.amountsVisible, cursor: cursor, month: cursor.month)
-            .padding(.top, LedgerSpace.medium)
-        LedgerCashFlowList(screen: screen, visible: session.amountsVisible, canEdit: session.canEditCashFlow, cursor: cursor, month: cursor.month) { group, item in
-            if session.canEditCashFlow, item.source == .planned, let planned = screen.report.planned.first(where: { $0.id == item.key }) {
-                editing = LedgerCashFlowEditRequest(report: screen.report, planned: planned)
-            } else {
-                cursor.go(group.day.offset)
-                withLedgerAnimation(LedgerMotion.stage) { scroll.scrollTo(Self.top, anchor: .top) }
-            }
+    private var parts: [LedgerUICardPart] {
+        guard session.cashFlowReadable else { return [] }
+        guard let screen = model.screen(session.cashFlowSettings) else { return model.errorMessage == nil ? [.hosted(id: "loading")] : [] }
+        if screen.report.counted.isEmpty {
+            return [.content(id: "empty", LedgerUIEmptyNote(
+                symbol: "chart.line.downtrend.xyaxis", title: String(localized: "还没有现金账户"),
+                detail: String(localized: "账本里有了现金、银行卡或余额宝这样的账户，这里就能估算接下来的余额。")))]
         }
-        .padding(.top, LedgerSpace.card)
-        basisRow(screen)
+        let visible = session.amountsVisible, large = dynamicTypeSize.isAccessibilitySize
+        return [
+            .content(id: "hero", LedgerUICashFlowHero(screen: screen, visible: visible, large: large, cursor: cursor)),
+            .content(id: "timeline", LedgerUICashFlowTimeline(screen: screen, visible: visible, cursor: cursor)),
+            .content(id: "month", LedgerUICashFlowMonth(screen: screen, visible: visible, cursor: cursor), gap: LedgerSpace.medium),
+            .content(id: "days", LedgerUICashFlowDays(screen: screen, visible: visible, editable: session.canEditCashFlow, cursor: cursor,
+                                                      edit: LedgerUIFormAction { item in
+                guard let planned = screen.report.planned.first(where: { $0.id == item.key }) else { return }
+                editing = LedgerCashFlowEditRequest(report: screen.report, planned: planned)
+            }), gap: LedgerSpace.card),
+            .card(id: "basis", [.entry(basis(screen))], gap: LedgerSpace.page),
+        ]
     }
 
-    private func basisRow(_ screen: LedgerCashFlowScreen) -> some View {
+    private func basis(_ screen: LedgerCashFlowScreen) -> LedgerUICardEntry {
         let accounts = String(localized: "\(screen.report.counted.count) 个现金账户")
         let line = screen.forecast.line.map {
             String(localized: "安全线 \(LedgerCashFlowText.figure($0, currency: screen.report.currency, visible: session.amountsVisible))")
         } ?? String(localized: "没设安全线")
-        return NavigationLink { LedgerCashFlowBasisView(model: model) } label: {
-            LedgerCard {
-                LedgerCardRow(systemImage: nil, title: String(localized: "怎么算的"), detail: accounts + String(localized: "，") + line)
-            }
-        }
-        .buttonStyle(.plain)
-        .padding(.top, LedgerSpace.page)
-        .accessibilityIdentifier("cash-flow-basis")
-    }
-}
-
-/// The day in the middle for VoiceOver, which steps through them.
-private struct LedgerCashFlowSpoken: ViewModifier {
-    let screen: LedgerCashFlowScreen
-    let visible: Bool
-    @ObservedObject var cursor: LedgerCashFlowCursor
-
-    func body(content: Content) -> some View {
-        let day = screen.day(cursor.day)
-        content
-            .accessibilityValue(LedgerCashFlowText.title(day, in: screen) + " "
-                + LedgerCashFlowText.figure(day.balance, currency: screen.report.currency, visible: visible))
-            .accessibilityAdjustableAction { cursor.go(cursor.day + ($0 == .increment ? 1 : -1)) }
-    }
-}
-
-// MARK: - Figure
-
-/// The day in the middle: what is left, and what comes in and goes out on it.
-/// Its height is the same for every day.
-private struct LedgerCashFlowHero: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let screen: LedgerCashFlowScreen
-    let visible: Bool
-    @ObservedObject var cursor: LedgerCashFlowCursor
-
-    var body: some View {
-        let day = screen.day(cursor.day)
-        let isShort = day.balance < screen.forecast.floor
-        let lines = typeSize.isAccessibilitySize ? 2 : 1
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(LedgerCashFlowText.title(day, in: screen))
-                    .monospacedDigit().foregroundStyle(BalancedPalette.meta).lineLimit(lines, reservesSpace: true)
-                Spacer(minLength: LedgerSpace.small)
-                jump
-            }
-            .balancedFont(size: LedgerType.note)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(LedgerCashFlowText.figure(day.balance, currency: screen.report.currency, visible: visible))
-                    .balancedFont(size: LedgerType.entry, weight: .medium).monospacedDigit()
-                    .foregroundStyle(isShort ? BalancedPalette.expense : BalancedPalette.ink)
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                    // In a fling the digits only change: rolls would pile up.
-                    .contentTransition(reduceMotion || !cursor.isSlow ? .identity : .numericText(value: Double(day.balance)))
-                    .animation(reduceMotion || !cursor.isSlow ? nil : LedgerMotion.entry, value: day.balance)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Circle().fill(isShort ? BalancedPalette.expense : BalancedPalette.income).frame(width: 7, height: 7)
-                    Text(LedgerCashFlowText.note(day, in: screen, visible: visible))
-                        .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.secondary)
-                        .lineLimit(lines, reservesSpace: true).truncationMode(.tail)
-                }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("cash-flow-hero")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, LedgerSpace.small)
-    }
-
-    /// To the low point, and from there to today.
-    @ViewBuilder private var jump: some View {
-        let lowest = screen.lowest.offset, isThere = cursor.day == lowest
-        if lowest != 0 || !isThere {
-            Button { cursor.go(isThere ? 0 : lowest) } label: {
-                Text(isThere || lowest == 0 ? String(localized: "回到今天") : String(localized: "看最低点"))
-                    .foregroundStyle(BalancedPalette.meta).lineLimit(1).fixedSize()
-                    .padding(.vertical, LedgerSpace.card).padding(.leading, LedgerSpace.card)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.vertical, -LedgerSpace.card)
-            .accessibilityIdentifier("cash-flow-jump")
-        }
-    }
-}
-
-// MARK: - Month
-
-/// What the month in the middle comes to, and the way to the ones beside it.
-private struct LedgerCashFlowPanel: View {
-    let screen: LedgerCashFlowScreen
-    let visible: Bool
-    let cursor: LedgerCashFlowCursor
-    @ObservedObject var month: LedgerCashFlowCursor.Month
-
-    var body: some View {
-        let index = min(month.index ?? screen.month(of: 0), screen.months.count - 1), shown = screen.months[index]
-        LedgerCard {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 0) {
-                    step("chevron.left", String(localized: "上个月"), to: index - 1)
-                    Text(LedgerCashFlowText.month(shown.id + "-01", withYear: true))
-                        .balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                        .frame(minWidth: 40)
-                    step("chevron.right", String(localized: "下个月"), to: index + 1)
-                    Spacer(minLength: LedgerSpace.small)
-                    Text(shown.days.upperBound > 0 ? String(localized: "月底预计剩 \(figure(shown.left))") : String(localized: "月底剩 \(figure(shown.left))"))
-                        .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                        .minimumScaleFactor(0.8)
-                        .padding(.trailing, LedgerSpace.card)
-                }
-                .lineLimit(1)
-                VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-                    HStack(alignment: .top, spacing: LedgerSpace.small) {
-                        sum(String(localized: "进来"), shown.income, BalancedPalette.income)
-                        sum(String(localized: "固定要付"), -shown.fixed, BalancedPalette.ink)
-                        sum(String(localized: "日常花销"), -shown.spending, BalancedPalette.ink)
-                    }
-                    LedgerCashFlowShares(amounts: [shown.income, shown.fixed, max(0, shown.spending)],
-                                         colors: [BalancedPalette.income, BalancedPalette.fill, BalancedPalette.edge])
-                        .frame(height: 8)
-                        .accessibilityHidden(true)
-                }
-                .padding(.horizontal, LedgerSpace.card)
-                .padding(.bottom, LedgerSpace.card)
-            }
-        }
-        .accessibilityIdentifier("cash-flow-month")
-    }
-
-    private func step(_ systemImage: String, _ label: String, to index: Int) -> some View {
-        let isThere = screen.months.indices.contains(index)
-        return Button {
-            LedgerFeedback.selection()
-            cursor.go(screen.months[index].days.lowerBound)
-        } label: {
-            Image(systemName: systemImage).font(.system(size: 13, weight: .medium)).foregroundStyle(BalancedPalette.meta)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!isThere)
-        .opacity(isThere ? 1 : 0.3)
-        .accessibilityLabel(label)
-    }
-
-    private func figure(_ minorUnits: Int) -> String {
-        LedgerCashFlowText.figure(minorUnits, currency: screen.report.currency, visible: visible)
-    }
-
-    private func sum(_ title: String, _ minorUnits: Int, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            Text(LedgerCashFlowText.signed(minorUnits, currency: screen.report.currency, visible: visible))
-                .balancedFont(size: LedgerType.title, weight: .medium).monospacedDigit().foregroundStyle(color)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Sums side by side, as long as they are large.
-private struct LedgerCashFlowShares: View {
-    let amounts: [Int]
-    let colors: [Color]
-
-    var body: some View {
-        let total = max(1, amounts.reduce(0, +))
-        GeometryReader { proxy in
-            HStack(spacing: 3) {
-                ForEach(amounts.indices, id: \.self) { index in
-                    Capsule().fill(colors[index])
-                        .frame(width: max(0, (proxy.size.width - 6) * CGFloat(amounts[index]) / CGFloat(total)))
-                }
-            }
-            .ledgerAnimation(LedgerMotion.value, value: amounts)
-        }
-    }
-}
-
-/// The days of the month with something on them, and what is left after each.
-private struct LedgerCashFlowList: View {
-    let screen: LedgerCashFlowScreen
-    let visible: Bool
-    let canEdit: Bool
-    let cursor: LedgerCashFlowCursor
-    @ObservedObject var month: LedgerCashFlowCursor.Month
-    let open: (LedgerCashFlowGroup, LedgerCashFlowItem) -> Void
-
-    var body: some View {
-        let shown = screen.months[min(month.index ?? screen.month(of: 0), screen.months.count - 1)]
-        VStack(alignment: .leading, spacing: 0) {
-            if shown.groups.isEmpty {
-                Text(shown.days.upperBound > 0 ? String(localized: "这个月还没有能预计的进出，只算了日常花销。记下周期账单，或者点右上角加一笔。")
-                        : String(localized: "这个月只有日常花销。"))
-                    .balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            ForEach(shown.groups) { group in
-                day(group, isFirst: group.id == shown.groups.first?.id)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func day(_ group: LedgerCashFlowGroup, isFirst: Bool) -> some View {
-        let isShort = group.day.balance < screen.forecast.floor
-        return HStack(alignment: .top, spacing: 0) {
-            LedgerCashFlowDayMark(day: group.day, isShort: isShort, cursor: cursor)
-                .frame(width: 52, alignment: .leading)
-                .padding(.top, LedgerSpace.medium)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
-                    row(item, group)
-                }
-                Text("余 \(LedgerCashFlowText.figure(group.day.balance, currency: screen.report.currency, visible: visible))")
-                    .balancedFont(size: LedgerType.note).monospacedDigit()
-                    .foregroundStyle(isShort ? BalancedPalette.expense : BalancedPalette.meta)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.bottom, LedgerSpace.medium)
-            }
-            .overlay(alignment: .top) {
-                if !isFirst { Rectangle().fill(BalancedPalette.rule).frame(height: 0.5) }
-            }
-        }
-    }
-
-    private func row(_ item: LedgerCashFlowItem, _ group: LedgerCashFlowGroup) -> some View {
-        let edits = canEdit && item.source == .planned
-        return Button { open(group, item) } label: {
-            HStack(spacing: LedgerSpace.medium) {
-                LedgerIconWell(systemImage: LedgerCashFlowText.icon(item)).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                    Text(LedgerCashFlowText.source(item)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-                .lineLimit(2)
-                Spacer(minLength: LedgerSpace.small)
-                Text(LedgerCashFlowText.signed(item.amount, currency: screen.report.currency, visible: visible))
-                    .balancedFont(size: LedgerType.body, weight: .medium).monospacedDigit()
-                    .foregroundStyle(item.amount > 0 ? BalancedPalette.income : BalancedPalette.ink)
-                    .lineLimit(1).fixedSize()
-            }
-            .frame(minHeight: 54)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(LedgerCardPressStyle())
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(edits ? String(localized: "编辑这一笔") : String(localized: "在走势上看这一天"))
-        .accessibilityIdentifier(edits ? "cash-flow-planned-row" : "cash-flow-row")
-    }
-}
-
-/// The date beside a day's rows, on a disc while it is the one in the middle.
-private struct LedgerCashFlowDayMark: View {
-    let day: LedgerCashFlowForecast.Day
-    let isShort: Bool
-    @ObservedObject var cursor: LedgerCashFlowCursor
-
-    var body: some View {
-        let isPicked = cursor.day == day.offset
-        VStack(spacing: 2) {
-            Text(verbatim: LedgerCashFlowText.dayOfMonth(day.date))
-                .balancedFont(size: LedgerType.title, weight: .medium).monospacedDigit()
-                .foregroundStyle(isPicked ? BalancedPalette.onFill : isShort ? BalancedPalette.expense : BalancedPalette.ink)
-                .frame(width: 32, height: 32)
-                .background(isPicked ? (isShort ? BalancedPalette.expense : BalancedPalette.fill) : .clear, in: Circle())
-            Text(LedgerEventText.weekday(day.date)).balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-        .frame(width: 32)
-        .padding(.leading, -6)
-        .accessibilityElement(children: .combine)
+        return LedgerUICardEntry(id: "cash-flow-basis", title: String(localized: "怎么算的"), detail: accounts + String(localized: "，") + line,
+                                 chevron: true, tap: LedgerUIFormAction { showsBasis = true })
     }
 }
 

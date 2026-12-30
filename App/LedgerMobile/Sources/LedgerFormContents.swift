@@ -62,6 +62,19 @@ class LedgerUIFormContentView<Content: LedgerUIFormContent>: UIView, UIContentVi
     }
 }
 
+/// A content that is set in from its edges where it is among others.
+protocol LedgerUIInsetContent {
+    var insets: NSDirectionalEdgeInsets { get }
+}
+
+/// A view whose insets are laid once: it does not take a content with others.
+@MainActor
+class LedgerUIInsetContentView<Content: LedgerUIFormContent & LedgerUIInsetContent>: LedgerUIFormContentView<Content> {
+    override func supports(_ configuration: any UIContentConfiguration) -> Bool {
+        (configuration as? Content)?.insets == content.insets
+    }
+}
+
 // MARK: - Words
 
 /// Words of the page's own, which may be long, and may be selected.
@@ -76,6 +89,10 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     var most: CGFloat?
     /// A hairline under the words, between the row's margins.
     var underlined = false
+    var size = LedgerType.note
+    var centered = false
+    /// Its digits are all as wide.
+    var figures = false
 
     func makeContentView() -> any UIView & UIContentView { WordsView(self) }
 
@@ -117,9 +134,11 @@ struct LedgerUIFormWords: LedgerUIFormContent {
             words.isSelectable = content.selectable
             words.isUserInteractionEnabled = content.selectable
             words.attributedText = NSAttributedString(string: content.text, attributes: [
-                .font: content.mono ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.note),
+                .font: content.mono ? LedgerUI.mono(content.size)
+                    : content.figures ? LedgerUI.font(content.size).ledgerMonospacedDigits : LedgerUI.font(content.size),
                 .foregroundColor: UIColor.ledgerThemed(content.token),
             ])
+            words.textAlignment = content.centered ? .center : .natural
             words.accessibilityLabel = content.text
             words.accessibilityValue = ""
             words.accessibilityTraits = .staticText
@@ -532,7 +551,7 @@ protocol LedgerUIFormWriting: UIView {
 
 /// A field to write in, under its name where the page gives it one.
 struct LedgerUIFormField: LedgerUIFormContent {
-    enum Kind { case words, code, address, secret, capitals, amount }
+    enum Kind { case words, code, address, secret, capitals, amount, ascii }
 
     /// What tests find the field by.
     var id: String
@@ -603,6 +622,7 @@ extension LedgerUIFormField.Kind {
         field.keyboardType = switch self {
         case .address: .URL
         case .amount: .decimalPad
+        case .ascii: .asciiCapable
         default: .default
         }
         field.textContentType = switch self {

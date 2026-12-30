@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 更多 › 附件: every document by month or by account.
 struct LedgerDocumentsView: View {
@@ -17,7 +18,9 @@ struct LedgerDocumentsView: View {
     @State private var searching = false
     @State private var query = ""
     @State private var adding: LedgerDocumentOrigin?
-    @FocusState private var searchFocused: Bool
+    @State private var opened: LedgerDocument?
+    @State private var folder: String?
+    @State private var attending = false
 
     private var writable: Bool { !session.isReadOnlyLedger }
     private var labels: [String: String] {
@@ -25,34 +28,18 @@ struct LedgerDocumentsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if let snapshot, !session.privacyShielded {
-                    if snapshot.documents.isEmpty, snapshot.unregistered.isEmpty { emptyState } else { content(snapshot) }
-                } else if let errorMessage {
-                    EventReportErrorPanel(title: String(localized: "附件没有读出来"), detail: errorMessage,
-                                          action: String(localized: "重试")) { Task { await load() } }
-                        .accessibilityIdentifier("documents-error")
-                } else {
-                    LedgerLoadingView(title: String(localized: "正在读取附件"))
-                }
-            }
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.top, 6)
-            .padding(.bottom, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
+        LedgerUIFormPage(style: .page, identifier: "documents-list", refresh: { await load() },
+                         sections: [LedgerUIFormSection(id: "documents", items: items)], host: { id in AnyView(hosted(id)) })
         .ledgerToast(snapshot == nil ? nil : errorMessage) { errorMessage = nil }
-        .scrollDismissesKeyboard(.interactively)
-        .scrollContentBackground(.hidden)
-        .background(BalancedPalette.page)
-        .accessibilityIdentifier("documents-list")
+        .background(BalancedPalette.page.ignoresSafeArea())
         .terminalPageChrome(String(localized: "附件"), isRoot: false, showsSync: false, actions: AnyView(actions))
         .task(id: LedgerDocumentLoadKey(session)) { await load() }
-        .refreshable { await load() }
         .sheet(item: $adding, onDismiss: { Task { await load() } }) { origin in
             LedgerDocumentAddSheet(origin: origin).ledgerPrivacyProtectedSheet()
         }
+        .modifier(LedgerDocumentPush(value: $opened) { LedgerDocumentDetailView(document: $0) })
+        .modifier(LedgerDocumentPush(value: $folder) { LedgerDocumentAccountView(account: $0) })
+        .navigationDestination(isPresented: $attending) { LedgerDocumentAttentionView() }
     }
 
     private var actions: some View {
@@ -79,147 +66,79 @@ struct LedgerDocumentsView: View {
             .contentShape(Rectangle())
     }
 
-    @ViewBuilder private func content(_ snapshot: LedgerDocumentsSnapshot) -> some View {
-        if searching {
-            LedgerAgentSearchField(prompt: "搜索名称、账户、标签或交易", text: $query, identifier: "documents-search")
-                .focused($searchFocused)
-                .onAppear { searchFocused = true }
-                .padding(.bottom, LedgerSpace.medium)
+    private var items: [LedgerUIFormItem] {
+        guard let snapshot, !session.privacyShielded else { return [.hosted(id: errorMessage == nil ? "loading" : "error")] }
+        guard !snapshot.documents.isEmpty || !snapshot.unregistered.isEmpty else {
+            return [.content(id: "empty", LedgerUIDocumentNothing(
+                id: "documents-empty", emblem: .sheet, title: String(localized: "还没有附件"),
+                detail: String(localized: "把发票、合同和账单存进账本，并挂到对应的账户或交易上。"),
+                add: writable ? LedgerUIFormAction { adding = $0 } : nil))]
         }
-        modePicker
-        if mode == .time { kindChips(snapshot.documents) }
-        if snapshot.attentionCount > 0, query.isEmpty { attentionCard(snapshot) }
+        return content(snapshot)
+    }
 
+    /// The states of reading the documents.
+    @ViewBuilder private func hosted(_ id: String) -> some View {
+        if id == "error" {
+            EventReportErrorPanel(title: String(localized: "附件没有读出来"), detail: errorMessage ?? "",
+                                  action: String(localized: "重试")) { Task { await load() } }
+                .accessibilityIdentifier("documents-error")
+        } else {
+            LedgerLoadingView(title: String(localized: "正在读取附件"))
+        }
+    }
+
+    private func content(_ snapshot: LedgerDocumentsSnapshot) -> [LedgerUIFormItem] {
+        var items: [LedgerUIFormItem] = []
+        if searching {
+            items.append(.content(id: "search", LedgerUIEventSearch(
+                identifier: "documents-search", placeholder: String(localized: "搜索名称、账户、标签或交易"), text: query, height: 40,
+                inset: LedgerSpace.medium, side: LedgerSpace.page, clears: true, change: LedgerUIFormAction { query = $0 })))
+        }
+        items.append(.content(id: "modes", LedgerUIDocumentModes(
+            titles: Mode.allCases.map(\.title), identifiers: Mode.allCases.map { "documents-mode-" + $0.rawValue },
+            chosen: mode == .time ? 0 : 1, choose: LedgerUIFormAction { mode = Mode.allCases[$0] })))
+        let counts = LedgerDocumentPresentation.kindCounts(snapshot.documents)
+        if mode == .time, counts.count > 1 {
+            let kinds: [LedgerDocumentKind?] = [nil] + counts.map { Optional($0.kind) }
+            items.append(.content(id: "kinds", LedgerUIDocumentKinds(
+                kinds: [LedgerUIDocumentKinds.Kind(id: "all", title: String(localized: "全部") + " \(snapshot.documents.count)")]
+                    + counts.map { LedgerUIDocumentKinds.Kind(id: $0.kind.rawValue, title: "\($0.kind.title) \($0.count)") },
+                chosen: kinds.firstIndex(of: kind) ?? 0, choose: LedgerUIFormAction { kind = kinds[$0] })))
+        }
+        if snapshot.attentionCount > 0, query.isEmpty {
+            items.append(.content(id: "attention", LedgerUIDocumentAttention(
+                title: String(localized: "\(snapshot.attentionCount) 份附件要处理"), detail: LedgerDocumentPresentation.attentionDetail(snapshot),
+                top: mode == .time ? LedgerSpace.small : LedgerSpace.card, tap: LedgerUIFormAction { attending = true })))
+        }
         let shown = LedgerDocumentPresentation.filtered(snapshot.documents, kind: mode == .time ? kind : nil,
                                                         query: query, labels: labels)
         if shown.isEmpty, !snapshot.documents.isEmpty {
-            Text("没有符合的附件").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.meta)
-                .frame(maxWidth: .infinity).padding(.top, 48)
-                .accessibilityIdentifier("documents-no-match")
+            items.append(.content(id: "no-match", LedgerUIDocumentNothing(id: "documents-no-match", title: String(localized: "没有符合的附件"))))
         } else if mode == .time {
-            LedgerDocumentMonthList(documents: shown)
+            items += LedgerDocumentMonth.items(shown, in: session, large: dynamicTypeSize.isAccessibilitySize) { opened = $0 }
         } else {
-            ForEach(LedgerDocumentPresentation.folderGroups(shown)) { folders($0) }
+            for group in LedgerDocumentPresentation.folderGroups(shown) { items += folders(group) }
         }
+        return items
     }
 
-    private var modePicker: some View {
-        HStack(spacing: 0) {
-            ForEach(Mode.allCases, id: \.self) { option in
-                let selected = option == mode
-                Button { withLedgerAnimation(LedgerMotion.segment) { mode = option } } label: {
-                    Text(option.title)
-                        .balancedFont(size: LedgerType.body, weight: selected ? .medium : .regular)
-                        .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                        .background(selected ? BalancedPalette.mark : .clear, in: Capsule())
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("documents-mode-\(option.rawValue)")
-            }
-        }
-        .padding(LedgerSpace.tight)
-        .background(BalancedPalette.sunken, in: Capsule())
-    }
-
-    @ViewBuilder private func kindChips(_ documents: [LedgerDocument]) -> some View {
-        let counts = LedgerDocumentPresentation.kindCounts(documents)
-        if counts.count > 1 {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: LedgerSpace.small) {
-                    chip(String(localized: "全部"), count: documents.count, value: nil)
-                    ForEach(counts, id: \.kind) { chip($0.kind.title, count: $0.count, value: $0.kind) }
-                }
-                .padding(.horizontal, LedgerSpace.page)
-            }
-            .padding(.horizontal, -LedgerSpace.page)
-            .padding(.top, LedgerSpace.small)
-        }
-    }
-
-    private func chip(_ title: String, count: Int, value: LedgerDocumentKind?) -> some View {
-        let selected = kind == value
-        return Button { withLedgerAnimation(LedgerMotion.segment) { kind = value } } label: {
-            Text(verbatim: "\(title) \(count)").balancedFont(size: LedgerType.body).monospacedDigit()
-                .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.secondary)
-                .padding(.horizontal, 13).padding(.vertical, 6)
-                .background(selected ? BalancedPalette.mark : BalancedPalette.sunken, in: Capsule())
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("documents-kind-\(value?.rawValue ?? "all")")
-    }
-
-    private func attentionCard(_ snapshot: LedgerDocumentsSnapshot) -> some View {
-        NavigationLink {
-            LedgerDocumentAttentionView()
-        } label: {
-            HStack(spacing: LedgerSpace.card) {
-                Image(systemName: "exclamationmark.circle").font(.system(size: 16)).foregroundStyle(BalancedPalette.expense)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(snapshot.attentionCount) 份附件要处理").balancedFont(size: LedgerType.body, weight: .medium)
-                        .foregroundStyle(BalancedPalette.ink)
-                    Text(LedgerDocumentPresentation.attentionDetail(snapshot)).balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                LedgerCardChevron()
-            }
-            .padding(.horizontal, LedgerSpace.card)
-            .padding(.vertical, LedgerSpace.medium)
-            .ledgerCardSurface(cornerRadius: LedgerRound.card)
-            .contentShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-        }
-        .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
-        .padding(.top, mode == .time ? LedgerSpace.small : LedgerSpace.card)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("documents-attention")
-    }
-
-    private func folders(_ group: LedgerDocumentFolderGroup) -> some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-            LedgerDocumentHeading(title: group.title, trailing: String(localized: "\(group.count) 份"))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 280 : 150),
-                                         spacing: LedgerSpace.small, alignment: .top)], spacing: LedgerSpace.small) {
-                ForEach(group.folders) { folder in
-                    NavigationLink {
-                        LedgerDocumentAccountView(account: folder.account)
-                    } label: { LedgerDocumentFolderCard(folder: folder, label: LedgerDocumentPresentation.accountLabel(folder.account, labels: labels)) }
-                        .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
-                        .accessibilityIdentifier("documents-folder-\(folder.account)")
-                }
-            }
-        }
-        .padding(.top, 28)
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: LedgerSpace.medium) {
-            LedgerDocumentPlaceholder(kind: .pdf)
-                .frame(width: 56, height: 70)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(BalancedPalette.ruleStrong, lineWidth: 1))
-            Text("还没有附件").balancedFont(size: LedgerType.title, weight: .medium).foregroundStyle(BalancedPalette.ink)
-            Text("把发票、合同和账单存进账本，并挂到对应的账户或交易上。")
-                .balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.meta)
-                .multilineTextAlignment(.center)
-            if writable {
-                LedgerDocumentOriginMenu { adding = $0 } label: {
-                    LedgerDocumentPill(title: String(localized: "添加附件"), fill: BalancedPalette.sunken)
-                }
-                .accessibilityIdentifier("documents-empty-add")
-            }
-        }
-        .frame(maxWidth: 320)
-        .frame(maxWidth: .infinity)
-        .padding(.top, 96)
-        .accessibilityIdentifier("documents-empty")
+    private func folders(_ group: LedgerDocumentFolderGroup) -> [LedgerUIFormItem] {
+        let today = LedgerDateRange.today(now: session.now)
+        let labels = labels
+        return [
+            .content(id: "group-" + group.kind.rawValue, LedgerUIDocumentHeading(
+                title: group.title, trailing: String(localized: "\(group.count) 份"), bottom: LedgerSpace.medium)),
+            .content(id: "folders-" + group.kind.rawValue, LedgerUIDocumentFolders(
+                folders: group.folders.map { folder in
+                    let latest = LedgerDocumentPresentation.shortDate(folder.documents.first?.date ?? "", today: today)
+                    return LedgerUIDocumentFolders.Folder(
+                        account: folder.account, title: LedgerDocumentPresentation.accountLabel(folder.account, labels: labels),
+                        detail: String(localized: "\(folder.documents.count) 份 · 最近 \(latest)"),
+                        papers: folder.documents.prefix(3).map { LedgerUIDocumentPaper(.init($0), in: session) })
+                },
+                large: dynamicTypeSize.isAccessibilitySize, open: LedgerUIFormAction { folder = $0 })),
+        ]
     }
 
     private func load() async {
@@ -250,94 +169,95 @@ struct LedgerDocumentLoadKey: Equatable {
     }
 }
 
-/// Documents under their months.
-struct LedgerDocumentMonthList: View {
-    @EnvironmentObject private var session: LedgerSession
-    let documents: [LedgerDocument]
+/// Pushes a page for a value while there is one. A page of UIKit's has no
+/// links of the stack it stands in.
+struct LedgerDocumentPush<Value, Page: View>: ViewModifier {
+    @Binding var value: Value?
+    @ViewBuilder let page: (Value) -> Page
 
-    var body: some View {
-        let today = LedgerDateRange.today(now: session.now)
-        LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(LedgerDocumentPresentation.months(documents)) { month in
-                LedgerDocumentHeading(title: month.title(today: today), trailing: String(localized: "\(month.documents.count) 份"))
-                    .padding(.top, 28)
-                    .padding(.bottom, LedgerSpace.tight)
-                ForEach(month.documents) { document in
-                    LedgerDocumentRow(document: document)
-                        .overlay(alignment: .bottom) {
-                            if document.id != month.documents.last?.id { BalancedPalette.rule.frame(height: 0.5) }
-                        }
-                }
-            }
+    func body(content: Content) -> some View {
+        // Read here: a value only read in the closure would be an older one.
+        let value = value
+        content.navigationDestination(isPresented: Binding(get: { value != nil }, set: { if !$0 { self.value = nil } })) {
+            if let value { page(value) }
         }
     }
 }
 
-private struct LedgerDocumentFolderCard: View {
-    @EnvironmentObject private var session: LedgerSession
-    let folder: LedgerDocumentFolder
-    let label: String
-
-    var body: some View {
-        let latest = LedgerDocumentPresentation.shortDate(folder.documents.first?.date ?? "",
-                                                          today: LedgerDateRange.today(now: session.now))
-        VStack(alignment: .leading, spacing: LedgerSpace.card) {
-            ZStack(alignment: .bottomLeading) {
-                ForEach(Array(folder.documents.prefix(3).enumerated()).reversed(), id: \.element.id) { index, document in
-                    LedgerDocumentThumbnail(source: .init(document), width: 44, height: 56, cornerRadius: 8)
-                        .rotationEffect(.degrees([0, 3, 7][index]))
-                        .offset(x: CGFloat(index) * 17, y: [0, -4, -8][index])
+extension LedgerDocumentMonth {
+    /// Documents under their months, as a list's rows.
+    @MainActor
+    static func items(_ documents: [LedgerDocument], in session: LedgerSession, large: Bool,
+                      open: @escaping (LedgerDocument) -> Void) -> [LedgerUIFormItem] {
+        let today = LedgerDateRange.today(now: session.now)
+        let labels = TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
+        return LedgerDocumentPresentation.months(documents).flatMap { month in
+            [LedgerUIFormItem.content(id: "month-" + month.id, LedgerUIDocumentHeading(
+                title: month.title(today: today), trailing: String(localized: "\(month.documents.count) 份")))]
+                + month.documents.map { document in
+                    LedgerUIFormItem.content(id: "document-" + document.id, LedgerUIDocumentRow(
+                        document, in: session, labels: labels, today: today, ruled: document.id != month.documents.last?.id, large: large) {
+                            open(document)
+                        })
                 }
-            }
-            .padding(.top, LedgerSpace.small)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                    .lineLimit(2)
-                Text("\(folder.documents.count) 份 · 最近 \(latest)").balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta).monospacedDigit()
-            }
-            .multilineTextAlignment(.leading)
         }
-        .padding(LedgerSpace.card)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .ledgerCardSurface(cornerRadius: LedgerRound.card)
-        .contentShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-        .accessibilityElement(children: .combine)
+    }
+}
+
+extension LedgerUIDocumentRow {
+    @MainActor
+    init(_ document: LedgerDocument, in session: LedgerSession, labels: [String: String], today: String, side: CGFloat = LedgerSpace.page,
+         ruled: Bool = false, large: Bool, open: @escaping () -> Void) {
+        self.init(
+            id: document.name, paper: LedgerUIDocumentPaper(.init(document), in: session),
+            name: session.amountsVisible ? document.name : LedgerDocumentPresentation.hidingAmounts(document.name),
+            detail: document.exists ? LedgerDocumentPresentation.detail(document, labels: labels) : String(localized: "找不到文件"),
+            missing: !document.exists, date: LedgerDocumentPresentation.shortDate(document.date, today: today),
+            spokenDate: LedgerDocumentPresentation.longDate(document.date), ruled: ruled, side: side, large: large,
+            tap: LedgerUIFormAction { open() })
     }
 }
 
 /// One account's documents, opened from its card.
 struct LedgerDocumentAccountView: View {
     @EnvironmentObject private var session: LedgerSession
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let account: String
     @State private var documents: [LedgerDocument]?
     @State private var errorMessage: String?
+    @State private var opened: LedgerDocument?
+
+    private static var style: LedgerUIFormStyle {
+        var style = LedgerUIFormStyle.page
+        style.top = 0
+        return style
+    }
 
     var body: some View {
-        ScrollView {
-            Group {
-                if let documents, !session.privacyShielded {
-                    if documents.isEmpty {
-                        Text("这个账户没有附件了").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.meta)
-                            .frame(maxWidth: .infinity).padding(.top, 48)
-                    } else {
-                        LedgerDocumentMonthList(documents: documents)
-                    }
-                } else if let errorMessage {
-                    EventReportErrorPanel(title: String(localized: "附件没有读出来"), detail: errorMessage,
-                                          action: String(localized: "重试")) { Task { await load() } }
-                } else {
-                    LedgerLoadingView(title: String(localized: "正在读取附件"))
-                }
-            }
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.bottom, 24)
-        }
-        .background(BalancedPalette.page)
-        .accessibilityIdentifier("documents-account")
+        LedgerUIFormPage(style: Self.style, identifier: "documents-account", sections: [LedgerUIFormSection(id: "documents", items: items)],
+                         host: { id in AnyView(hosted(id)) })
+        .background(BalancedPalette.page.ignoresSafeArea())
+        .modifier(LedgerDocumentPush(value: $opened) { LedgerDocumentDetailView(document: $0) })
         .terminalPageChrome(LedgerDocumentPresentation.accountLabel(account,
             labels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])), isRoot: false, showsSync: false)
         .task(id: LedgerDocumentLoadKey(session)) { await load() }
+    }
+
+    private var items: [LedgerUIFormItem] {
+        guard let documents, !session.privacyShielded else { return [.hosted(id: errorMessage == nil ? "loading" : "error")] }
+        guard !documents.isEmpty else {
+            return [.content(id: "empty", LedgerUIDocumentNothing(id: "documents-account-empty", title: String(localized: "这个账户没有附件了")))]
+        }
+        return LedgerDocumentMonth.items(documents, in: session, large: dynamicTypeSize.isAccessibilitySize) { opened = $0 }
+    }
+
+    @ViewBuilder private func hosted(_ id: String) -> some View {
+        if id == "error" {
+            EventReportErrorPanel(title: String(localized: "附件没有读出来"), detail: errorMessage ?? "",
+                                  action: String(localized: "重试")) { Task { await load() } }
+        } else {
+            LedgerLoadingView(title: String(localized: "正在读取附件"))
+        }
     }
 
     private func load() async {
@@ -352,52 +272,21 @@ struct LedgerDocumentAccountView: View {
     }
 }
 
-/// One document as a row: thumbnail, name, account and relation, date.
-/// Tapping opens its page.
-struct LedgerDocumentRow: View {
-    @EnvironmentObject private var session: LedgerSession
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let document: LedgerDocument
-
-    var body: some View {
-        NavigationLink { LedgerDocumentDetailView(document: document) } label: {
-            HStack(spacing: 14) {
-                LedgerDocumentThumbnail(source: .init(document))
-                let layout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: LedgerSpace.medium))
-                layout {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(session.amountsVisible ? document.name : LedgerDocumentPresentation.hidingAmounts(document.name))
-                            .balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                            .lineLimit(2)
-                        Text(document.exists ? detail : String(localized: "找不到文件"))
-                            .balancedFont(size: LedgerType.note)
-                            .foregroundStyle(document.exists ? BalancedPalette.meta : BalancedPalette.expense)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(LedgerDocumentPresentation.shortDate(document.date, today: LedgerDateRange.today(now: session.now)))
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).monospacedDigit()
-                        .accessibilityLabel(LedgerDocumentPresentation.longDate(document.date))
-                }
-            }
-            .padding(.vertical, LedgerSpace.small)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(LedgerCardPressStyle())
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("documents-row-\(document.name)")
-    }
-
-    private var detail: String {
-        LedgerDocumentPresentation.detail(document,
-            labels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? []))
+extension LedgerUIDocumentStrip {
+    /// Without `add` it only shows what there is.
+    @MainActor
+    init(_ documents: [LedgerDocument], in session: LedgerSession, large: Bool, open: @escaping (LedgerDocument) -> Void,
+         add: ((LedgerDocumentOrigin) -> Void)?) {
+        self.init(tiles: documents.map { document in
+            Tile(document: document, paper: LedgerUIDocumentPaper(.init(document), in: session),
+                 name: session.amountsVisible ? document.name : LedgerDocumentPresentation.hidingAmounts(document.name),
+                 detail: document.exists ? document.kind.title : String(localized: "找不到文件"))
+        }, large: large, open: LedgerUIFormAction(open), add: add.map { LedgerUIFormAction($0) })
     }
 }
 
-/// The 附件 section of an event or a transaction: a heading with the count,
-/// thumbnails in a strip, and 添加. It takes the documents from its caller, so
-/// a page reads the snapshot once.
+/// The strip on a page of SwiftUI's. It takes the documents from its caller,
+/// so a page reads the snapshot once.
 struct LedgerDocumentStrip: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -408,87 +297,20 @@ struct LedgerDocumentStrip: View {
     var onChange: () -> Void = {}
 
     @State private var adding: LedgerDocumentOrigin?
-
-    init(documents: [LedgerDocument], draft: LedgerDocumentDraft? = nil, onChange: @escaping () -> Void = {}) {
-        self.documents = documents
-        self.draft = draft
-        self.onChange = onChange
-    }
+    @State private var opened: LedgerDocument?
 
     private var addable: Bool { draft != nil && !session.isReadOnlyLedger }
 
     var body: some View {
         if !documents.isEmpty || addable {
-            VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-                if documents.isEmpty {
-                    emptyRow
-                } else {
-                    LedgerDocumentHeading(title: String(localized: "附件"), trailing: String(localized: "\(documents.count) 份"))
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 140 : 80, maximum: 180),
-                                                 spacing: LedgerSpace.small, alignment: .top)],
-                              alignment: .leading, spacing: LedgerSpace.medium) {
-                        ForEach(documents) { tile($0) }
-                        if addable { addTile }
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("documents-strip")
+            LedgerUIFormContentHost(content: LedgerUIDocumentStrip(
+                documents, in: session, large: dynamicTypeSize.isAccessibilitySize, open: { opened = $0 }, add: addable ? { adding = $0 } : nil))
+            // Its fonts are made for one text size.
+            .id(dynamicTypeSize)
+            .modifier(LedgerDocumentPush(value: $opened) { LedgerDocumentDetailView(document: $0) })
             .sheet(item: $adding) { origin in
                 LedgerDocumentAddSheet(origin: origin, base: draft, onAdded: onChange).ledgerPrivacyProtectedSheet()
             }
         }
-    }
-
-    private func tile(_ document: LedgerDocument) -> some View {
-        NavigationLink { LedgerDocumentDetailView(document: document) } label: {
-            VStack(alignment: .leading, spacing: LedgerSpace.small) {
-                LedgerDocumentThumbnail(source: .init(document), width: nil, height: 98, cornerRadius: 12)
-                caption(session.amountsVisible ? document.name : LedgerDocumentPresentation.hidingAmounts(document.name),
-                        document.exists ? document.kind.title : String(localized: "找不到文件"))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("documents-tile-\(document.name)")
-    }
-
-    private var addTile: some View {
-        LedgerDocumentOriginMenu { adding = $0 } label: {
-            VStack(alignment: .leading, spacing: LedgerSpace.small) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(BalancedPalette.edge, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .frame(height: 98)
-                    .overlay { Image(systemName: "plus").font(.system(size: 17)).foregroundStyle(BalancedPalette.secondary) }
-                    .contentShape(Rectangle())
-                caption(String(localized: "添加"), String(localized: "拍照或选文件"))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("添加附件")
-        .accessibilityIdentifier("documents-strip-add")
-    }
-
-    private func caption(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.ink).lineLimit(2)
-            Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-        }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var emptyRow: some View {
-        LedgerDocumentOriginMenu { adding = $0 } label: {
-            LedgerCard {
-                LedgerCardRow(systemImage: "paperclip", title: String(localized: "添加附件"), detail: String(localized: "拍照或选文件")) {
-                    Image(systemName: "plus").font(.system(size: 14)).foregroundStyle(BalancedPalette.secondary)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("添加附件")
-        .accessibilityIdentifier("documents-strip-add")
     }
 }

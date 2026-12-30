@@ -18,27 +18,17 @@ struct LedgerDocumentAttentionView: View {
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if let snapshot, !session.privacyShielded {
-                    if snapshot.attentionCount == 0 { done } else { content(snapshot) }
-                } else if let errorMessage {
-                    EventReportErrorPanel(title: String(localized: "附件没有读出来"), detail: errorMessage,
-                                          action: String(localized: "重试")) { Task { await load() } }
-                } else {
-                    LedgerLoadingView(title: String(localized: "正在读取附件"))
-                }
-            }
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.bottom, 24)
-            .disabled(busy)
-        }
+        LedgerUIFormPage(style: Self.style, identifier: "documents-attention-list",
+                         sections: [LedgerUIFormSection(id: "documents", items: items)], host: { id in AnyView(hosted(id)) })
+        .allowsHitTesting(!busy)
         .ledgerToast(snapshot == nil ? nil : errorMessage) { errorMessage = nil }
-        .background(BalancedPalette.page)
+        .background(BalancedPalette.page.ignoresSafeArea())
         .overlay { if busy { ProgressView().controlSize(.large) } }
-        .accessibilityIdentifier("documents-attention-list")
         .terminalPageChrome(String(localized: "待处理"), isRoot: false, showsSync: false)
-        .task(id: LedgerDocumentLoadKey(session)) { await load() }
+        .task(id: LedgerDocumentLoadKey(session)) {
+            // The sheet's own change shows once it is away (`onDismiss`), not under it.
+            if registering == nil { await load() }
+        }
         .sheet(item: $registering, onDismiss: { Task { await load() } }) { file in
             LedgerDocumentAddSheet(existing: file).ledgerPrivacyProtectedSheet()
         }
@@ -59,46 +49,47 @@ struct LedgerDocumentAttentionView: View {
         }
     }
 
-    @ViewBuilder private func content(_ snapshot: LedgerDocumentsSnapshot) -> some View {
+    private static var style: LedgerUIFormStyle {
+        var style = LedgerUIFormStyle.page
+        style.top = 0
+        return style
+    }
+
+    private func shown(_ text: String) -> String { session.amountsVisible ? text : LedgerDocumentPresentation.hidingAmounts(text) }
+
+    private var items: [LedgerUIFormItem] {
+        guard let snapshot, !session.privacyShielded else { return [.hosted(id: errorMessage == nil ? "loading" : "error")] }
+        guard snapshot.attentionCount > 0 else {
+            return [.content(id: "done", LedgerUIDocumentNothing(id: "documents-attention-done", emblem: .check, title: String(localized: "都处理好了")))]
+        }
+        var items: [LedgerUIFormItem] = []
         if !snapshot.unregistered.isEmpty {
-            LedgerDocumentHeading(title: String(localized: "没有登记"), trailing: String(localized: "文件在 documents 里，账本没有记录"))
-                .padding(.top, 28).padding(.bottom, LedgerSpace.tight)
-            ForEach(snapshot.unregistered) { file in
-                looseRow(file).overlay(alignment: .bottom) {
-                    if file.id != snapshot.unregistered.last?.id { BalancedPalette.rule.frame(height: 0.5) }
-                }
-            }
+            items.append(.content(id: "loose", LedgerUIDocumentHeading(
+                title: String(localized: "没有登记"), trailing: String(localized: "文件在 documents 里，账本没有记录"))))
+            items += snapshot.unregistered.map { loose($0, last: $0.id == snapshot.unregistered.last?.id) }
         }
         if !snapshot.missing.isEmpty {
-            LedgerDocumentHeading(title: String(localized: "找不到文件"), trailing: String(localized: "账本校验会报错"))
-                .padding(.top, 28).padding(.bottom, LedgerSpace.tight)
-            ForEach(snapshot.missing) { document in
-                missingRow(document).overlay(alignment: .bottom) {
-                    if document.id != snapshot.missing.last?.id { BalancedPalette.rule.frame(height: 0.5) }
-                }
-            }
+            items.append(.content(id: "missing", LedgerUIDocumentHeading(
+                title: String(localized: "找不到文件"), trailing: String(localized: "账本校验会报错"))))
+            items += snapshot.missing.map { lost($0, last: $0.id == snapshot.missing.last?.id) }
+        }
+        return items
+    }
+
+    @ViewBuilder private func hosted(_ id: String) -> some View {
+        if id == "error" {
+            EventReportErrorPanel(title: String(localized: "附件没有读出来"), detail: errorMessage ?? "",
+                                  action: String(localized: "重试")) { Task { await load() } }
+        } else {
+            LedgerLoadingView(title: String(localized: "正在读取附件"))
         }
     }
 
-    private func looseRow(_ file: LedgerUnregisteredDocument) -> some View {
+    private func loose(_ file: LedgerUnregisteredDocument, last: Bool) -> LedgerUIFormItem {
         let name = (file.path as NSString).lastPathComponent
-        return HStack(spacing: 14) {
-            LedgerDocumentThumbnail(source: .ledger(file.file))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(session.amountsVisible ? name : LedgerDocumentPresentation.hidingAmounts(name))
-                    .balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                Text(looseDetail(file)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            if writable {
-                Button { registering = file } label: { LedgerDocumentPill(title: String(localized: "登记")) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("登记 \(session.amountsVisible ? name : LedgerDocumentPresentation.hidingAmounts(name))")
-                    .accessibilityIdentifier("documents-register-\(name)")
-            }
-        }
-        .padding(.vertical, LedgerSpace.small)
+        return .content(id: "loose-" + file.id, LedgerUIDocumentLoose(
+            id: name, paper: LedgerUIDocumentPaper(.ledger(file.file), in: session), name: shown(name), detail: looseDetail(file), ruled: !last,
+            register: writable ? LedgerUIFormAction { registering = file } : nil))
     }
 
     private func looseDetail(_ file: LedgerUnregisteredDocument) -> String {
@@ -108,54 +99,16 @@ struct LedgerDocumentAttentionView: View {
         return LedgerDocumentPresentation.accountLabel(account, labels: labels) + " · " + day
     }
 
-    private func missingRow(_ document: LedgerDocument) -> some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.small) {
-            HStack(alignment: .top, spacing: 14) {
-                LedgerDocumentThumbnail(source: .init(document))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(session.amountsVisible ? document.name : LedgerDocumentPresentation.hidingAmounts(document.name))
-                        .balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                    Text(LedgerDocumentPresentation.accountLabel(document.account, labels: labels) + " · "
-                         + LedgerDocumentPresentation.longDate(document.date))
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    Text(session.amountsVisible ? document.path : LedgerDocumentPresentation.hidingAmounts(document.path))
-                        .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .padding(.top, LedgerSpace.tight)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .accessibilityElement(children: .combine)
-            if writable {
-                HStack(spacing: LedgerSpace.small) {
-                    LedgerDocumentOriginMenu {
-                        restoring = document
-                        origin = $0
-                    } label: {
-                        LedgerDocumentPill(title: String(localized: "重新选择文件"), fill: BalancedPalette.sunken, expands: true)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("documents-missing-choose-\(document.name)")
-                    if document.isWritten {
-                        Button { removing = document } label: {
-                            LedgerDocumentPill(title: String(localized: "删除这条记录"), fill: BalancedPalette.sunken, expands: true)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("documents-missing-remove-\(document.name)")
-                    }
-                }
-            }
-        }
-        .padding(.vertical, LedgerSpace.medium)
-    }
-
-    private var done: some View {
-        VStack(spacing: LedgerSpace.small) {
-            Image(systemName: "checkmark").font(.system(size: 22)).foregroundStyle(BalancedPalette.ink).accessibilityHidden(true)
-            Text("都处理好了").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 96)
-        .accessibilityIdentifier("documents-attention-done")
+    private func lost(_ document: LedgerDocument, last: Bool) -> LedgerUIFormItem {
+        .content(id: "missing-" + document.id, LedgerUIDocumentLost(
+            id: document.name, paper: LedgerUIDocumentPaper(.init(document), in: session), name: shown(document.name),
+            detail: LedgerDocumentPresentation.accountLabel(document.account, labels: labels) + " · " + LedgerDocumentPresentation.longDate(document.date),
+            path: shown(document.path), ruled: !last,
+            choose: writable ? LedgerUIFormAction { source in
+                restoring = document
+                origin = source
+            } : nil,
+            remove: writable && document.isWritten ? LedgerUIFormAction { removing = document } : nil))
     }
 
     private func load() async {

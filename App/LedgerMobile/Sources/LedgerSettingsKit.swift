@@ -47,6 +47,23 @@ enum LedgerUI {
         label.attributedText = NSAttributedString(string: text, attributes: attributes)
     }
 
+    /// Up to the next whole pixel, as text is measured.
+    static func pixels(_ points: CGFloat) -> CGFloat {
+        let scale = max(1, UITraitCollection.current.displayScale)
+        return (points * scale).rounded(.up) / scale
+    }
+
+    /// `font`, made smaller until the line fits, down to `least` of it.
+    static func fitted(_ text: String, _ font: UIFont, width: CGFloat, least: CGFloat, height: CGFloat = .infinity) -> UIFont {
+        guard width > 0, !text.isEmpty else { return font }
+        var fits = font.withSize(font.pointSize * max(least, min(1, height / font.lineHeight)))
+        // Small letters stand wider apart, so the width is measured again.
+        while fits.pointSize > font.pointSize * least, ceil((text as NSString).size(withAttributes: [.font: fits]).width) > width {
+            fits = fits.withSize(max(font.pointSize * least, fits.pointSize - 0.5))
+        }
+        return fits.pointSize < font.pointSize ? fits : font
+    }
+
     static func symbol(_ name: String, size: CGFloat, weight: UIImage.SymbolWeight = .regular, color: UIColor) -> UIImageView {
         let view = UIImageView(image: LedgerAgentRowType.symbol(name, size: size, weight: weight))
         view.tintColor = color
@@ -216,7 +233,7 @@ final class LedgerUIWell: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if radius == nil { layer.cornerRadius = bounds.height / 2 }
+        if radius == nil { layer.cornerRadius = min(bounds.width, bounds.height) / 2 }
     }
 }
 
@@ -558,6 +575,7 @@ final class LedgerUIListCardRow: UIView {
     let press = LedgerUIPressable()
     private let title: UILabel
     private let detail: UILabel
+    private let content: UIStackView
     private var least: NSLayoutConstraint!
 
     /// At the accessibility sizes (`large`) the symbol gives its room to the text.
@@ -567,11 +585,11 @@ final class LedgerUIListCardRow: UIView {
         let detailLabel = UILabel()
         self.title = titleLabel
         self.detail = detailLabel
-        super.init(frame: .zero)
         let text = LedgerUI.stack([titleLabel, detailLabel], spacing: 2)
         let icon = large ? nil : symbol.map { LedgerUI.symbol($0, size: 19, color: .ledgerThemed(.ink)) }
         icon?.widthAnchor.constraint(equalToConstant: symbolWidth).isActive = true
-        let content = LedgerUI.stack([icon, text, trailing].compactMap { $0 }, axis: .horizontal, spacing: 12, alignment: .center)
+        content = LedgerUI.stack([icon, text, trailing].compactMap { $0 }, axis: .horizontal, spacing: 12, alignment: .center)
+        super.init(frame: .zero)
         titleLabel.numberOfLines = 0
         detailLabel.numberOfLines = large ? 0 : 1
         for view in [titleLabel, detailLabel, text] {
@@ -619,6 +637,8 @@ final class LedgerUIListCardRow: UIView {
 
     required init?(coder: NSCoder) { nil }
 
+    func dim(_ dimmed: Bool) { content.alpha = dimmed ? 0.45 : 1 }
+
     func set(title: String, detail: String?) {
         LedgerUI.set(self.title, title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink))
         self.detail.isHidden = detail == nil
@@ -628,7 +648,8 @@ final class LedgerUIListCardRow: UIView {
     }
 }
 
-/// `LedgerCardSegments`: a full-width choice, the selected segment in ink.
+/// `LedgerCardSegments`: a full-width choice, the selected segment in ink, or
+/// `marked` as a chosen thing on a page is.
 @MainActor
 final class LedgerUISegments<Value: Hashable>: UIView {
     private var options: [Value] = []
@@ -637,9 +658,11 @@ final class LedgerUISegments<Value: Hashable>: UIView {
     private var selection: Value?
     private let title: (Value) -> String
     private let identifier: (Value) -> String?
+    private let marked: Bool
     var onSelect: ((Value) -> Void)?
 
-    init(title: @escaping (Value) -> String, identifier: @escaping (Value) -> String? = { _ in nil }) {
+    init(marked: Bool = false, title: @escaping (Value) -> String, identifier: @escaping (Value) -> String? = { _ in nil }) {
+        self.marked = marked
         self.title = title
         self.identifier = identifier
         super.init(frame: .zero)
@@ -694,10 +717,10 @@ final class LedgerUISegments<Value: Hashable>: UIView {
         let apply = {
             for (option, button) in zip(self.options, self.buttons) {
                 let selected = option == selection
-                button.backgroundColor = selected ? .ledgerThemed(.ink) : .clear
+                button.backgroundColor = selected ? .ledgerThemed(self.marked ? .mark : .ink) : .clear
                 button.setAttributedTitle(NSAttributedString(string: self.title(option), attributes: [
                     .font: LedgerUI.font(LedgerType.note, selected ? .semibold : .regular),
-                    .foregroundColor: selected ? UIColor.ledgerThemed(.page) : .ledgerThemed(.meta),
+                    .foregroundColor: selected ? UIColor.ledgerThemed(self.marked ? .onMark : .page) : .ledgerThemed(.meta),
                 ]), for: .normal)
                 button.accessibilityTraits = selected ? [.button, .selected] : .button
             }

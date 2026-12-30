@@ -1,4 +1,3 @@
-import PDFKit
 import QuickLook
 import SwiftUI
 
@@ -7,11 +6,13 @@ import SwiftUI
 struct LedgerDocumentDetailView: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var document: LedgerDocument
     @State private var file: URL?
     @State private var fileError: String?
     @State private var transactions: [String: LedgerTransaction] = [:]
+    @State private var opened: LedgerTransaction?
     @State private var editing: LedgerDocumentField?
     @State private var fullScreen: URL?
     @State private var origin: LedgerDocumentOrigin?
@@ -31,29 +32,15 @@ struct LedgerDocumentDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                previewPanel
-                if !document.transactions.isEmpty { related }
-                LedgerDocumentFieldsCard(
-                    values: LedgerDocumentValues(account: document.account, date: document.date, tags: document.tags),
-                    tagNote: String(localized: "也出现在同名标签的事件里"), editable: editable) { editing = $0 }
-                    .padding(.top, LedgerSpace.card)
-                source
-            }
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.top, 6)
-            .padding(.bottom, 24)
-        }
+        LedgerUICardFormPage(identifier: "documents-detail", margin: LedgerSpace.page, top: 6, bottom: 24, parts: parts)
         .ledgerToast($errorMessage)
-        .background(BalancedPalette.page)
         .overlay { if busy { ProgressView().controlSize(.large) } }
-        .accessibilityIdentifier("documents-detail")
         .terminalPageChrome(name, isRoot: false, showsSync: false, actions: AnyView(actions))
         .task(id: LedgerDocumentLoadKey(session)) {
             await load()
             await loadTransactions()
         }
+        .modifier(LedgerDocumentPush(value: $opened) { TransactionDetailView(transaction: $0) })
         .quickLookPreview($fullScreen)
         .onChange(of: session.privacyShielded) { _, shielded in if shielded { fullScreen = nil } }
         .onChange(of: session.amountsVisible) { _, visible in if !visible { fullScreen = nil } }
@@ -109,96 +96,51 @@ struct LedgerDocumentDetailView: View {
             .contentShape(Rectangle())
     }
 
-    // MARK: Preview
+    // MARK: Parts
 
-    private var previewPanel: some View {
-        ZStack(alignment: .bottomTrailing) {
-            Group {
-                if !document.exists {
-                    note("exclamationmark.circle", String(localized: "找不到文件"), color: BalancedPalette.expense)
-                } else if !session.amountsVisible {
-                    VStack(spacing: LedgerSpace.small) {
-                        note("eye.slash", String(localized: "金额已隐藏，附件内容也不显示"), color: BalancedPalette.meta)
-                        Button("显示金额") { session.toggleAmounts() }.buttonStyle(.balanced(.quiet))
-                            .accessibilityIdentifier("documents-reveal")
-                    }
-                } else if let file {
-                    LedgerDocumentFilePreview(url: file, kind: document.kind)
-                        .padding(LedgerSpace.card)
-                        .accessibilityLabel(String(localized: "\(name) 的预览"))
-                } else if let fileError {
-                    note("exclamationmark.circle", fileError, color: BalancedPalette.expense)
-                } else {
-                    LedgerLoadingView(title: String(localized: "正在读取文件"), layout: .page)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if document.exists, session.amountsVisible, let file {
-                Button { fullScreen = file } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(BalancedPalette.ink)
-                        .frame(width: 44, height: 44)
-                        .background(BalancedPalette.page, in: Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .padding(LedgerSpace.medium)
-                .accessibilityLabel("全屏查看")
-                .accessibilityIdentifier("documents-full-screen")
-            }
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = [.content(id: "preview", LedgerUIDocumentPanel(
+            state: preview, name: name, session: session, reveal: LedgerUIFormAction { session.toggleAmounts() },
+            enlarge: LedgerUIFormAction { fullScreen = $0 }))]
+        if !document.transactions.isEmpty { parts += related }
+        parts.append(.content(id: "fields", LedgerUIDocumentFields(
+            LedgerDocumentValues(account: document.account, date: document.date, tags: document.tags), in: session,
+            tagNote: String(localized: "也出现在同名标签的事件里"), editable: editable, large: dynamicTypeSize.isAccessibilitySize) { editing = $0 },
+            gap: LedgerSpace.card))
+        let sides = NSDirectionalEdgeInsets(top: 0, leading: LedgerSpace.card, bottom: 0, trailing: LedgerSpace.card)
+        parts.append(.content(id: "path", LedgerUIFormWords(
+            text: shown(document.path) + (document.bytes.map { " · " + LedgerDocumentPresentation.size($0) } ?? ""),
+            mono: true, selectable: true, insets: sides), gap: LedgerSpace.card))
+        if !document.isWritten {
+            parts.append(.content(id: "unwritten", LedgerUIFormWords(
+                text: String(localized: "由 option \"documents\" 自动收录，没有单独的记录，所以不能在这里修改。"), insets: sides), gap: LedgerSpace.tight))
         }
-        .frame(height: 300)
-        .background(LedgerCardPalette.well)
-        .clipShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
+        return parts
     }
 
-    private func note(_ symbol: String, _ text: String, color: Color) -> some View {
-        VStack(spacing: LedgerSpace.small) {
-            Image(systemName: symbol).font(.system(size: 22)).accessibilityHidden(true)
-            Text(text).balancedFont(size: LedgerType.note).multilineTextAlignment(.center)
-        }
-        .foregroundStyle(color)
-        .padding(LedgerSpace.page)
+    private var preview: LedgerUIDocumentPanel.State {
+        if !document.exists { return .lost }
+        if !session.amountsVisible { return .hidden }
+        if let file { return .file(file, document.kind) }
+        return fileError.map { LedgerUIDocumentPanel.State.failed($0) } ?? .loading
     }
 
-    // MARK: Relations
-
-    private var related: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.small) {
-            LedgerDocumentHeading(title: String(localized: "关联交易"),
-                                  trailing: document.transactions.count > 1 ? String(localized: "\(document.transactions.count) 笔") : nil)
-                .padding(.bottom, LedgerSpace.tight)
-            ForEach(document.transactions) { reference in
-                if let transaction = transactions[reference.id] {
-                    NavigationLink { TransactionDetailView(transaction: transaction) } label: {
-                        LedgerDocumentTransactionCard(transaction: transaction)
-                    }
-                    .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
-                    .accessibilityIdentifier("documents-transaction-\(reference.id)")
-                } else {
-                    LedgerCard {
-                        LedgerCardRow(systemImage: nil,
-                                      title: [reference.payee, reference.narration].first { !$0.isEmpty } ?? String(localized: "未命名交易"),
-                                      detail: LedgerDocumentPresentation.longDate(reference.date)) { EmptyView() }
-                    }
-                }
+    private var related: [LedgerUICardPart] {
+        let count = document.transactions.count
+        let heading = LedgerUICardPart.content(id: "related", LedgerUIDocumentHeading(
+            title: String(localized: "关联交易"), trailing: count > 1 ? String(localized: "\(count) 笔") : nil,
+            bottom: LedgerSpace.medium, side: 0))
+        return [heading] + document.transactions.enumerated().map { index, reference -> LedgerUICardPart in
+            let id = "documents-transaction-" + reference.id, gap = index == 0 ? 0 : LedgerSpace.small
+            guard let transaction = transactions[reference.id] else {
+                return .card(id: id, [.entry(LedgerUICardEntry(
+                    id: "unread-" + reference.id,
+                    title: [reference.payee, reference.narration].first { !$0.isEmpty } ?? String(localized: "未命名交易"),
+                    detail: LedgerDocumentPresentation.longDate(reference.date)))], gap: gap)
             }
+            return .content(id: id, LedgerUIDocumentTransaction(
+                transaction, id: id, in: session, large: dynamicTypeSize.isAccessibilitySize) { opened = transaction }, gap: gap)
         }
-        .padding(.top, 28)
-    }
-
-    private var source: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.tight) {
-            Text(shown(document.path) + (document.bytes.map { " · " + LedgerDocumentPresentation.size($0) } ?? ""))
-                .balancedMono(size: LedgerType.note)
-                .textSelection(.enabled)
-            if !document.isWritten {
-                Text("由 option \"documents\" 自动收录，没有单独的记录，所以不能在这里修改。").balancedFont(size: LedgerType.note)
-            }
-        }
-        .foregroundStyle(BalancedPalette.meta)
-        .padding(.horizontal, LedgerSpace.card)
-        .padding(.top, LedgerSpace.card)
     }
 
     // MARK: Work
@@ -280,74 +222,5 @@ struct LedgerDocumentDetailView: View {
             errorMessage = error.localizedDescription
             LedgerFeedback.error()
         }
-    }
-}
-
-/// The file itself, fitted into the panel: PDF pages scroll, a photo is drawn
-/// at screen size, and anything else shows its Quick Look thumbnail.
-private struct LedgerDocumentFilePreview: View {
-    let url: URL
-    let kind: LedgerDocumentKind
-    @State private var image: UIImage?
-
-    var body: some View {
-        Group {
-            switch kind {
-            case .pdf: LedgerDocumentPDFView(url: url)
-            case .image:
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                } else {
-                    LedgerLoadingView(title: String(localized: "正在读取文件"), layout: .page)
-                }
-            case .table, .other:
-                LedgerDocumentThumbnail(source: .picked(url), width: 200, height: 260, cornerRadius: 9)
-            }
-        }
-        .task(id: url) {
-            guard kind == .image else { return }
-            let url = url
-            image = await Task.detached(priority: .userInitiated) {
-                (try? Data(contentsOf: url, options: .mappedIfSafe))
-                    .flatMap { LedgerAgentAttachments.downscaledImage($0) }
-                    .map { UIImage(cgImage: $0.cgImage) }
-            }.value
-        }
-    }
-}
-
-private struct LedgerDocumentPDFView: UIViewRepresentable {
-    let url: URL
-
-    func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
-        view.autoScales = true
-        view.displayMode = .singlePageContinuous
-        view.backgroundColor = .clear
-        view.pageShadowsEnabled = false
-        view.isAccessibilityElement = false
-        return view
-    }
-
-    func updateUIView(_ view: PDFView, context: Context) {
-        guard context.coordinator.url != url else { return }
-        context.coordinator.url = url
-        context.coordinator.loading?.cancel()
-        context.coordinator.loading = Task { [weak view] in
-            let data = await Task.detached(priority: .userInitiated) { [url] in try? Data(contentsOf: url, options: .mappedIfSafe) }.value
-            guard !Task.isCancelled, let view, let data else { return }
-            view.document = PDFDocument(data: data)
-            view.autoScales = true
-        }
-    }
-
-    static func dismantleUIView(_ view: PDFView, coordinator: Coordinator) { coordinator.loading?.cancel() }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    @MainActor final class Coordinator {
-        var url: URL?
-        var loading: Task<Void, Never>?
     }
 }

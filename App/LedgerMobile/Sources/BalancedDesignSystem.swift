@@ -281,7 +281,7 @@ struct BalancedMonoFontModifier: ViewModifier {
 /// Text once set at a fixed system size, scaled with the text size (the
 /// system's Dynamic Type or 文字与界面大小) up to the largest non-
 /// accessibility size, so the denser pages keep their layout there.
-private struct LedgerScaledFontModifier: ViewModifier {
+struct LedgerScaledFontModifier: ViewModifier {
     let size: CGFloat
     let weight: Font.Weight
     let design: Font.Design
@@ -295,7 +295,8 @@ private struct LedgerScaledFontModifier: ViewModifier {
                              weight: weight, design: design))
     }
 
-    private static func ratio(_ size: DynamicTypeSize) -> CGFloat {
+    /// How much larger the words are than at the usual size.
+    static func ratio(_ size: DynamicTypeSize) -> CGFloat {
         switch size {
         case .xSmall: 14.0 / 17
         case .small: 15.0 / 17
