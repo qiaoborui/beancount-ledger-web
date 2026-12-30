@@ -304,13 +304,10 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             cell.backgroundConfiguration = ground
         }
         let headers = UICollectionView.SupplementaryRegistration<LedgerUIFormCaption>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] view, _, index in
-            guard let self, sections.indices.contains(index.section) else { return }
-            view.fill(sections[index.section].header ?? "", header: true, first: index.section == 0, ruled: false, style: style)
+            self?.fill(view, header: true, section: index.section)
         }
         let footers = UICollectionView.SupplementaryRegistration<LedgerUIFormCaption>(elementKind: UICollectionView.elementKindSectionFooter) { [weak self] view, _, index in
-            guard let self, sections.indices.contains(index.section) else { return }
-            // A plain list draws a footnote as one more row, unless a heading comes next.
-            view.fill(sections[index.section].footer ?? "", header: false, first: false, ruled: !style.cards && !titled(after: index.section), style: style)
+            self?.fill(view, header: false, section: index.section)
         }
         source = UICollectionViewDiffableDataSource(collectionView: collection) { collection, index, item in
             switch item.kind {
@@ -325,6 +322,32 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                 ? collection.dequeueConfiguredReusableSupplementary(using: headers, for: index)
                 : collection.dequeueConfiguredReusableSupplementary(using: footers, for: index)
         }
+    }
+
+    private func fill(_ view: LedgerUIFormCaption, header: Bool, section: Int) {
+        guard sections.indices.contains(section) else { return }
+        if header {
+            view.fill(sections[section].header ?? "", header: true, first: section == 0, ruled: false, style: style)
+        } else {
+            // A plain list draws a footnote as one more row, unless a heading comes next.
+            view.fill(sections[section].footer ?? "", header: false, first: false, ruled: !style.cards && !titled(after: section), style: style)
+        }
+    }
+
+    /// Writes the headings and footnotes that only say something else where
+    /// they stand. A section drawn again would end the writing in its fields.
+    private func reword(_ changed: [LedgerUIFormSection]) {
+        let context = UICollectionViewLayoutInvalidationContext()
+        for section in changed {
+            guard let index = sections.firstIndex(of: section) else { continue }
+            for (kind, header) in [(UICollectionView.elementKindSectionHeader, true), (UICollectionView.elementKindSectionFooter, false)] {
+                let place = IndexPath(item: 0, section: index)
+                guard let view = collection.supplementaryView(forElementKind: kind, at: place) as? LedgerUIFormCaption else { continue }
+                fill(view, header: header, section: index)
+                context.invalidateSupplementaryElements(ofKind: kind, at: [place])
+            }
+        }
+        collection.collectionViewLayout.invalidateLayout(with: context)
     }
 
     /// The section after this one has a heading.
@@ -377,7 +400,12 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         let structureChanged = source.snapshot().itemIdentifiers != snapshot.itemIdentifiers
             || source.snapshot().sectionIdentifiers != snapshot.sectionIdentifiers
         guard structureChanged || !redrawn.isEmpty || !renamed.isEmpty else { return }
-        snapshot.reloadSections(renamed.map(\.id))
+        func shape(_ caption: [String?]) -> [String?] { [caption[0].map { _ in "" }, caption[1].map { _ in "" }, caption[2], caption[3]] }
+        let reworded = structureChanged ? [] : renamed.filter { section in
+            captions[section.id].map { shape($0) == shape(caption(section, sections)) } ?? false
+        }
+        defer { if !reworded.isEmpty { reword(reworded) } }
+        snapshot.reloadSections(renamed.map(\.id).filter { id in !reworded.contains { $0.id == id } })
         snapshot.reconfigureItems(redrawn)
         // A page of contents changes at once, as it did in SwiftUI.
         source.apply(snapshot, animatingDifferences: structureChanged && !style.bare && view.window != nil && !UIAccessibility.isReduceMotionEnabled)
