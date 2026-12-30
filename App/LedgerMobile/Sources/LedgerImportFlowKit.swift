@@ -9,12 +9,19 @@ import UIKit
 /// is the large one in large text.
 @MainActor
 final class LedgerUISmallWheel: UIView {
-    init() {
-        super.init(frame: .zero)
+    /// How wide it is in a line that makes room for the larger one.
+    static var room: CGFloat { LedgerTextSizeOverride.isLarge ? 39.5 : 14 }
+
+    private let side: CGFloat
+
+    init(roomy: Bool = false) {
         let large = LedgerTextSizeOverride.isLarge
+        side = roomy ? Self.room : 14
+        super.init(frame: .zero)
         let wheel = UIActivityIndicatorView(style: large ? .large : .medium)
         wheel.color = .ledgerThemed(.fill)
         if !large { wheel.transform = CGAffineTransform(scaleX: 0.7, y: 0.7) }
+        if large, roomy { wheel.transform = CGAffineTransform(scaleX: 1.13, y: 1.13) }
         wheel.startAnimating()
         wheel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(wheel)
@@ -26,7 +33,7 @@ final class LedgerUISmallWheel: UIView {
 
     required init?(coder: NSCoder) { nil }
 
-    override var intrinsicContentSize: CGSize { CGSize(width: 14, height: 14) }
+    override var intrinsicContentSize: CGSize { CGSize(width: side, height: side) }
 }
 
 // MARK: - The file

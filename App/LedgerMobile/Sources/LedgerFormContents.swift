@@ -369,6 +369,8 @@ private final class LedgerUIFormCapsule: UIControl {
         }
         let title = LedgerUI.label(button.title, font: LedgerUI.font(LedgerType.body, .medium), color: color)
         title.textAlignment = .center
+        // The words fade against their capsule as well as with it.
+        if button.variant == .primary { title.alpha = button.enabled ? 1 : 0.38 }
         let icon = button.symbol.map { LedgerUI.symbol($0, size: LedgerUI.font(LedgerType.body).pointSize * 1.27, weight: .medium, color: color) }
         // As a label in a list: a symbol larger than the words, in a column.
         icon?.contentMode = .center

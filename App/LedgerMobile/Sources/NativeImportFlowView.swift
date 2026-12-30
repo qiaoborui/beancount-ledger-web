@@ -955,14 +955,16 @@ struct NativeImportFlowView: View {
                 tap: LedgerUIFormAction { warningsExpanded.toggle() }), ruled: true),
         ]
         if warningsExpanded { items += previewDetails(preview) }
-        return LedgerUIFormSection(id: "summary", items: items)
+        let inset = warningsExpanded ? LedgerUIImportFold.inset : nil
+        return LedgerUIFormSection(id: "summary", items: items, rule: inset, closing: inset)
     }
 
     /// What was found out about the bill, one line each.
     private func previewDetails(_ preview: LedgerImportPreview) -> [LedgerUIFormItem] {
         func words(_ id: String, _ text: String, _ token: LedgerThemeToken, room: CGFloat = 15) -> LedgerUIFormItem {
-            .content(id: id, LedgerUIFormWords(text: text, token: token,
-                                               insets: NSDirectionalEdgeInsets(top: room, leading: 16, bottom: room, trailing: 16)), ruled: true)
+            .content(id: id, LedgerUIFormWords(
+                text: text, token: token, insets: NSDirectionalEdgeInsets(top: room, leading: LedgerUIImportFold.inset, bottom: room, trailing: 16),
+                least: LedgerUIFormStyle.plain.leastRow - 2 * room), ruled: true)
         }
         func pair(_ id: String, _ title: String, _ value: String) -> LedgerUIFormItem {
             .content(id: id, LedgerUIImportPair(title: title, value: value), ruled: true)
@@ -1102,7 +1104,7 @@ struct NativeImportFlowView: View {
     private var batchSheet: some View {
         let targets = batchTargetIDs
         return NavigationStack {
-            LedgerUIFormPage(style: .plain, sections: [batchTagSection(targets).listed, batchChoiceSection(targets).listed])
+            LedgerUIFormPage(style: Self.batchStyle, sections: [batchTagSection(targets).listed, batchChoiceSection(targets).listed])
                 .navigationTitle("批量修改")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -1129,13 +1131,20 @@ struct NativeImportFlowView: View {
         .onDisappear { batchPick = nil }
     }
 
+    private static let batchStyle: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.plain
+        style.gap = 22
+        style.lined = true
+        return style
+    }()
+
     private func batchTagSection(_ targets: Set<String>) -> LedgerUIFormSection {
         LedgerUIFormSection(
             id: "tags", header: String(localized: "标签"),
             footer: String(localized: "作用于「\(activeFilter.title)」里已勾选的 \(targets.count) 笔。"),
             items: [
                 .content(id: "tag", LedgerUIFormField(id: "import-bulk-tag-input", placeholder: "travel, trip-2026", text: bulkTagInput, kind: .code,
-                                                      change: LedgerUIFormAction { bulkTagInput = $0 }), ruled: true),
+                                                      change: LedgerUIFormAction { bulkTagInput = $0 })),
                 .content(id: "tag-buttons", LedgerUIFormButtons(buttons: [
                     .init(id: "import-bulk-tag-add", title: String(localized: "添加标签"), variant: .primary, enabled: !targets.isEmpty,
                           tap: LedgerUIFormAction { _ in applyBulkTags(mode: .add, to: targets) }),
@@ -1149,7 +1158,7 @@ struct NativeImportFlowView: View {
         let unchecked = reviewedEntries.count - includedEntryIDs.count
         func row(_ id: String, _ title: String, _ detail: String, opens: Bool = false, enabled: Bool, tap: @escaping () -> Void) -> LedgerUIFormItem {
             .row(LedgerUIFormRow(id: id, title: title, detail: detail, end: opens ? .disclosure : .none, enabled: enabled,
-                                 tap: LedgerUIFormAction { tap() }))
+                                 tap: LedgerUIFormAction { tap() }, spread: 3))
         }
         return LedgerUIFormSection(id: "choices", header: String(localized: "也可以"), items: [
             row("import-bulk-category", String(localized: "统一设置分类"), String(localized: "为这 \(targets.count) 笔选择同一个分类账户"),
