@@ -40,6 +40,7 @@ struct ImportTableColumnsView: View {
                              section.footed = true
                              return section
                          })
+        .ledgerListInPlace()
         .task(id: columns) { await read() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button("按这样导入") {

@@ -463,6 +463,7 @@ struct NativeImportFlowView: View {
                 parsingStep(String(localized: "与账本比对重复"), detail: String(localized: "同日同额的交易默认排除"), step: .waiting),
             ], rule: 50, closing: 50).listed,
         ])
+        .ledgerListInPlace()
     }
 
     private func parsingStep(_ title: String, detail: String, step: LedgerUIImportNote.Step) -> LedgerUIFormItem {
@@ -485,6 +486,7 @@ struct NativeImportFlowView: View {
         }
         if !file.isImage { sections += parseOptions }
         return LedgerUIFormPage(style: .plain, identifier: "native-import-preparation", sections: sections.map(\.listed))
+        .ledgerListInPlace()
         .allowsHitTesting(!isPreparing)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !file.isImage {
@@ -1297,6 +1299,7 @@ struct NativeImportFlowView: View {
                 cleanupWarningDismissed = true
             }.padding(.top, 12))
         })
+        .ledgerListInPlace()
         .padding(.horizontal, horizontalSizeClass == .regular ? LedgerLayout.regularPagePadding : 0)
         .background(BalancedPalette.page)
         .onAppear(perform: revealCompletionIfReady)

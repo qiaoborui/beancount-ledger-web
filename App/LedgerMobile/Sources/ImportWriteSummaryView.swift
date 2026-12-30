@@ -30,6 +30,7 @@ struct ImportWriteSummaryView: View {
 
     var body: some View {
         LedgerUIFormPage(style: Self.style, identifier: "native-import-preview", sections: [LedgerUIFormSection(id: "summary", items: items)])
+        .ledgerListInPlace()
     }
 
     private func insets(top: CGFloat = 0, bottom: CGFloat = 0) -> NSDirectionalEdgeInsets {

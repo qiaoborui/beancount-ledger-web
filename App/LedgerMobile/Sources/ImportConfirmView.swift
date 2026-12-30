@@ -64,6 +64,7 @@ struct ImportConfirmView: View {
 
     var body: some View {
         LedgerUIFormPage(style: Self.style, identifier: "import-confirm", sections: [LedgerUIFormSection(id: "entry", items: items)])
+        .ledgerListInPlace()
             .padding(.horizontal, horizontalSizeClass == .regular ? LedgerLayout.regularPagePadding : 0)
             .background(BalancedPalette.page)
             .safeAreaInset(edge: .bottom, spacing: 0) { actions }
