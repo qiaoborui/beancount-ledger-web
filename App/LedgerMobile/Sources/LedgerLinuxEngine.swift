@@ -106,7 +106,7 @@ enum LedgerLinuxEngine {
         // asked for.
         if ProcessInfo.processInfo.environment["LEDGER_LINUX_JIT"] == "1" {
             do {
-                if !LinuxRuntime.isJITPrepared { try LinuxRuntime.prepareJIT() }
+                if !LinuxRuntime.isJITPrepared { try blocking { try await LinuxRuntime.prepareJIT { _ in } } }
                 LinuxRuntime.isJITEnabled = true
             } catch {
                 LinuxRuntime.isJITEnabled = false
@@ -217,7 +217,7 @@ enum LedgerLinuxEngine {
     }
 
     private enum Ending: Sendable {
-        case exited(LinuxProcess.Termination)
+        case exited(ProcessTermination)
         case timedOut
         case cancelled
     }
@@ -234,7 +234,7 @@ enum LedgerLinuxEngine {
             }
         }
         let pidFile = "/tmp/.ledger-run-\(UUID().uuidString).pid"
-        let terminal = try runtime.makeTerminal(size: LinuxTerminal.Size(columns: 200, rows: 50))
+        let terminal = try await runtime.makeTerminal(size: TerminalSize(columns: 200, rows: 50))
         let capture = Capture(limit: maxOutput)
         let reader = Task.detached {
             for await chunk in terminal.output { capture.append(chunk) }
@@ -269,7 +269,7 @@ enum LedgerLinuxEngine {
         if alreadyCancelled { continuation.yield(.cancelled) }
 
         var result = RunResult()
-        var termination: LinuxProcess.Termination?
+        var termination: ProcessTermination?
         var iterator = endings.makeAsyncIterator()
         switch await iterator.next() {
         case .exited(let value)?:
@@ -351,8 +351,8 @@ enum LedgerLinuxEngine {
     static func openTerminal(cols: Int, rows: Int, output: @escaping @Sendable (Data) -> Void,
                              exit: @escaping @Sendable (Int32) -> Void) throws -> Int32 {
         let runtime = try currentRuntime()
-        let size = LinuxTerminal.Size(columns: UInt16(clamping: cols), rows: UInt16(clamping: rows))
-        let terminal = try runtime.makeTerminal(size: size)
+        let size = TerminalSize(columns: UInt16(clamping: cols), rows: UInt16(clamping: rows))
+        let terminal = try blocking { try await runtime.makeTerminal(size: size) }
         let entry = Terminal(terminal: terminal)
         let id = state.lock.withLock { () -> Int32 in
             let id = state.nextTerminal
@@ -395,7 +395,7 @@ enum LedgerLinuxEngine {
 
     static func resizeTerminal(_ id: Int32, cols: Int, rows: Int) {
         guard let entry = state.lock.withLock({ state.terminals[id] }) else { return }
-        entry.terminal.resize(LinuxTerminal.Size(columns: UInt16(clamping: cols), rows: UInt16(clamping: rows)))
+        entry.terminal.resize(TerminalSize(columns: UInt16(clamping: cols), rows: UInt16(clamping: rows)))
     }
 
     /// Hangs up and kills the shell; its exit callback does not run.
