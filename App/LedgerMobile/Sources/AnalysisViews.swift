@@ -36,7 +36,6 @@ enum LedgerAnalysisKind: String, CaseIterable, Hashable {
 
 struct LedgerAnalysisView: View {
     @EnvironmentObject private var session: LedgerSession
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     let kind: LedgerAnalysisKind
     var isRoot = false
@@ -132,14 +131,7 @@ struct LedgerAnalysisView: View {
         Group {
             switch resource {
             case let .incomeExpense(data):
-                ScrollView {
-                    TerminalIncomeExpenseReport(data: data)
-                        .padding(.horizontal, horizontalSizeClass == .regular ? 0 : 20)
-                        .padding(.bottom, 24)
-                        .ledgerAdaptivePageWidth()
-                }
-                .accessibilityIdentifier("analysis-content-\(kind.rawValue)")
-                .refreshable { await refresh() }
+                TerminalIncomeExpenseReport(data: data, refresh: refresh)
             case let .investments(data):
                 InvestmentsReport(data: data, showsNative: investmentsInNativeCurrency, refresh: refresh)
             }

@@ -165,21 +165,9 @@ struct EventTagListView: View {
     }
 
     private func row(_ event: LedgerEvent, currency: String?, selected: Bool) -> LedgerUICardPart {
-        var end: String?
-        if let start = event.start {
-            if event.isOngoing(today: today) {
-                end = String(localized: "今天")
-            } else if let last = event.end, last != start {
-                end = LedgerEventText.short(last)
-            }
-        }
-        // The page's currency first.
-        let first = event.amounts.filter { $0.currency == currency }
-        let amounts = first + event.amounts.filter { $0.currency != currency }
-        return .content(id: "event-" + event.id, LedgerUIEventRow(
-            id: event.tag, start: event.start.map(LedgerEventText.short), end: end, name: event.name,
-            detail: LedgerEventText.detail(event, today: today), amounts: amounts.map(money), chosen: selected,
-            large: dynamicTypeSize.isAccessibilitySize, tap: LedgerUIFormAction { openTag = event.tag }))
+        .content(id: "event-" + event.id, LedgerUIEventRow(
+            event, currency: currency, today: today, visible: session.amountsVisible, chosen: selected,
+            large: dynamicTypeSize.isAccessibilitySize) { openTag = event.tag })
     }
 
     private func results(_ catalog: LedgerEventCatalog) -> [LedgerUICardPart] {
@@ -221,65 +209,25 @@ struct EventTagListSheet: View {
     }
 }
 
-/// One event or tag: when, its name, how long and how many, what it cost.
-struct LedgerEventRow: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .body) private var dateWidth: CGFloat = 44
-    let event: LedgerEvent
-    /// The one the page draws; nil lists each.
-    let currency: String?
-    let today: String
-
-    var body: some View {
-        let large = dynamicTypeSize.isAccessibilitySize
-        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: LedgerSpace.medium))
-        layout {
-            lead.frame(width: large ? nil : dateWidth, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(event.name).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                    .lineLimit(large ? nil : 1)
-                Text(LedgerEventText.detail(event, today: today)).balancedFont(size: LedgerType.note).monospacedDigit()
-                    .foregroundStyle(BalancedPalette.meta).lineLimit(large ? nil : 1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 2) {
-                let amounts = ordered
-                ForEach(amounts) { amount in
-                    let first = amount.id == amounts.first?.id
-                    LedgerEventAmount(net: amount.net, currency: amount.currency, size: first ? LedgerType.body : LedgerType.note,
-                                      color: first ? BalancedPalette.ink : BalancedPalette.meta, showsCurrency: amounts.count > 1)
-                }
-                if amounts.isEmpty { Text(verbatim: "—").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.meta) }
-            }
-            .layoutPriority(1)
-        }
-        .padding(.vertical, 10)
-        .frame(minHeight: 58)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// The page's currency first.
-    private var ordered: [EventTagAmount] {
-        guard let currency, let first = event.amounts.first(where: { $0.currency == currency }) else { return event.amounts }
-        return [first] + event.amounts.filter { $0.currency != currency }
-    }
-
-    @ViewBuilder private var lead: some View {
+extension LedgerUIEventRow {
+    /// `currency` is the one the page draws; nil lists each.
+    @MainActor
+    init(_ event: LedgerEvent, currency: String?, today: String, visible: Bool, chosen: Bool, large: Bool, open: @escaping () -> Void) {
+        var end: String?
         if let start = event.start {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: LedgerEventText.short(start)).balancedFont(size: LedgerType.body, weight: .medium)
-                    .foregroundStyle(BalancedPalette.ink)
-                if event.isOngoing(today: today) {
-                    Text("今天").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                } else if let end = event.end, end != start {
-                    Text(verbatim: LedgerEventText.short(end)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
+            if event.isOngoing(today: today) {
+                end = String(localized: "今天")
+            } else if let last = event.end, last != start {
+                end = LedgerEventText.short(last)
             }
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-        } else {
-            Text(verbatim: "#").balancedFont(size: LedgerType.title).foregroundStyle(BalancedPalette.meta).accessibilityHidden(true)
         }
+        // The page's currency first.
+        let first = event.amounts.filter { $0.currency == currency }
+        let amounts = first + event.amounts.filter { $0.currency != currency }
+        self.init(
+            id: event.tag, start: event.start.map(LedgerEventText.short), end: end, name: event.name,
+            detail: LedgerEventText.detail(event, today: today),
+            amounts: amounts.map { LedgerUIEventMoney(net: $0.net, currency: $0.currency, visible: visible) },
+            chosen: chosen, large: large, tap: LedgerUIFormAction { open() })
     }
 }
