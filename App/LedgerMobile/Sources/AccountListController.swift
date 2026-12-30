@@ -13,6 +13,8 @@ enum AccountListItem: Hashable {
     case group(String)
     case account(String)
     case empty
+    /// Opens the accounts taken off the list.
+    case hidden
 }
 
 /// What a row is drawn with. A row is drawn again only when this changes.
@@ -86,6 +88,8 @@ struct AccountListActions {
     /// By `AccountBalanceRow.id`.
     var open: (String) -> Void = { _ in }
     var reconcile: (String) -> Void = { _ in }
+    var hide: (String) -> Void = { _ in }
+    var openHidden: () -> Void = {}
 }
 
 @MainActor
@@ -93,6 +97,7 @@ final class AccountListController: LedgerUIEntriesController<AccountListItem, Ac
     var actions = AccountListActions()
     /// An account can be reconciled: not in a ledger that is only read.
     var canReconcile = true
+    var canHide = false
     private let reveals = LedgerChartRevealMemory()
 
     private lazy var worth = register(AccountListWorthCell.self) { [weak self] cell, content, _ in
@@ -136,7 +141,7 @@ final class AccountListController: LedgerUIEntriesController<AccountListItem, Ac
         case .range: collection.dequeueConfiguredReusableCell(using: range, for: index, item: item)
         case .filters: collection.dequeueConfiguredReusableCell(using: filters, for: index, item: item)
         case .group: collection.dequeueConfiguredReusableCell(using: group, for: index, item: item)
-        case .overview, .account: collection.dequeueConfiguredReusableCell(using: row, for: index, item: item)
+        case .overview, .account, .hidden: collection.dequeueConfiguredReusableCell(using: row, for: index, item: item)
         case .trend, .empty: collection.dequeueConfiguredReusableCell(using: hosted, for: index, item: item)
         }
     }
@@ -169,7 +174,7 @@ final class AccountListController: LedgerUIEntriesController<AccountListItem, Ac
 
     override func opens(_ item: AccountListItem) -> Bool {
         switch item {
-        case .overview, .group, .account: true
+        case .overview, .group, .account, .hidden: true
         default: false
         }
     }
@@ -179,15 +184,20 @@ final class AccountListController: LedgerUIEntriesController<AccountListItem, Ac
         case .overview: actions.openOverview()
         case .group(let id): actions.toggleGroup(id)
         case .account(let id): actions.open(id)
+        case .hidden: actions.openHidden()
         default: break
         }
     }
 
     override func menu(for item: AccountListItem) -> UIMenu? {
         guard case .account(let id) = item else { return nil }
-        return UIMenu(children: [UIAction(title: String(localized: "校对余额 (对账)"), image: UIImage(systemName: "checkmark.seal"),
-                                          attributes: canReconcile ? [] : .disabled) { [weak self] _ in
+        let reconcile = UIAction(title: String(localized: "校对余额 (对账)"), image: UIImage(systemName: "checkmark.seal"),
+                                 attributes: canReconcile ? [] : .disabled) { [weak self] _ in
             self?.actions.reconcile(id)
+        }
+        guard canHide else { return UIMenu(children: [reconcile]) }
+        return UIMenu(children: [reconcile, UIAction(title: String(localized: "隐藏账户"), image: UIImage(systemName: "eye.slash")) { [weak self] _ in
+            self?.actions.hide(id)
         }])
     }
 

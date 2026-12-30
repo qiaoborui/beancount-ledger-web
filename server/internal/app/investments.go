@@ -139,7 +139,7 @@ func BuildInvestmentSummaryFromSnapshot(snapshot *LedgerSnapshot) InvestmentSumm
 		return InvestmentSummary{}
 	}
 	if len(snapshot.BeanEntries) > 0 {
-		return BuildInvestmentSummaryFromBeanEntries(snapshot.BeanEntries, snapshot.Accounts, snapshot.Prices)
+		return BuildInvestmentSummaryFromBeanEntries(snapshot.visibleEntries(), snapshot.Accounts, snapshot.Prices)
 	}
 	return BuildInvestmentSummaryFromTransactions(snapshot.Transactions, snapshot.Accounts, snapshot.Prices, snapshot.Commodities)
 }

@@ -217,7 +217,9 @@ func (b *portfolioBuilder) securityEntries(snapshot *LedgerSnapshot) []BeanEntry
 	}
 	if len(snapshot.BeanEntries) > 0 {
 		for _, entry := range snapshot.BeanEntries {
-			keep(entry)
+			if entry, ok := snapshot.visibleEntry(entry); ok {
+				keep(entry)
+			}
 		}
 	} else {
 		for _, txn := range snapshot.Transactions {

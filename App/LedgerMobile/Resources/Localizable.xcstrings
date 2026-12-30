@@ -1064,6 +1064,26 @@
         }
       }
     },
+    "已恢复显示“%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is shown again"
+          }
+        }
+      }
+    },
+    "已隐藏“%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is hidden"
+          }
+        }
+      }
+    },
     "市值走势" : {
       "localizations" : {
         "en" : {
@@ -1110,6 +1130,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transactions before the first day count as “Before it started” and stay out of the daily average."
+          }
+        }
+      }
+    },
+    "恢复显示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Again"
           }
         }
       }
@@ -1604,6 +1634,16 @@
         }
       }
     },
+    "查看账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Account"
+          }
+        }
+      }
+    },
     "标准格式" : {
       "localizations" : {
         "en" : {
@@ -1800,6 +1840,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No matching attachments"
+          }
+        }
+      }
+    },
+    "没有隐藏的账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hidden accounts"
           }
         }
       }
@@ -2284,6 +2334,16 @@
         }
       }
     },
+    "这些账户不算进净资产、投资、流水、报表和预算，账本里的记录都还在。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These accounts are left out of net worth, investments, transactions, reports and budgets. Their records are still in the ledger."
+          }
+        }
+      }
+    },
     "这是一个文件夹，不能作为附件。请选择单个文件。" : {
       "localizations" : {
         "en" : {
@@ -2590,6 +2650,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t load attachments"
+          }
+        }
+      }
+    },
+    "隐藏账户" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Account"
           }
         }
       }

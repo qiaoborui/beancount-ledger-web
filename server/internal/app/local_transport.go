@@ -120,21 +120,21 @@ func DispatchLocalRequest(input LocalRequest) (int, json.RawMessage, error) {
 		if err != nil {
 			return http.StatusBadRequest, nil, err
 		}
-		return localReconciliationSnapshotResponse(snapshot, input.Query)
+		return localReconciliationSnapshotResponse(visibleSnapshot(snapshot), input.Query)
 	}
 	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && input.Path == "/api/ledger/bootstrap/page" {
 		snapshot, err := cache.Snapshot()
 		if err != nil {
 			return http.StatusBadRequest, nil, err
 		}
-		return localBootstrapPageResponse(cfg, snapshot, input.Query)
+		return localBootstrapPageResponse(cfg, visibleSnapshot(snapshot), input.Query)
 	}
 	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && input.Path == "/api/ledger/accounts/detail/page" {
 		snapshot, err := cache.Snapshot()
 		if err != nil {
 			return http.StatusBadRequest, nil, err
 		}
-		return localAccountPageResponse(cfg, snapshot, input.Query)
+		return localAccountPageResponse(cfg, accountSnapshot(snapshot, input.Query["account"]), input.Query)
 	}
 	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && input.Path == "/api/ledger/transactions/detail" {
 		snapshot, err := cache.Snapshot()
@@ -151,7 +151,7 @@ func DispatchLocalRequest(input LocalRequest) (int, json.RawMessage, error) {
 		if err != nil {
 			return http.StatusBadRequest, nil, err
 		}
-		return localTransactionPageProjection(cfg, snapshot, input.Query, input.Path == "/api/ledger/transactions/history-page")
+		return localTransactionPageProjection(cfg, visibleSnapshot(snapshot), input.Query, input.Path == "/api/ledger/transactions/history-page")
 	}
 	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && (input.Path == localTotalsPath || input.Path == localEventTagsPath) {
 		if input.Staging {
@@ -162,16 +162,16 @@ func DispatchLocalRequest(input LocalRequest) (int, json.RawMessage, error) {
 			return http.StatusBadRequest, nil, err
 		}
 		if input.Path == localEventTagsPath {
-			return localEventTagsResponse(snapshot, input.Query)
+			return localEventTagsResponse(visibleSnapshot(snapshot), input.Query)
 		}
-		return localTransactionTotalsResponse(snapshot, input.Query)
+		return localTransactionTotalsResponse(visibleSnapshot(snapshot), input.Query)
 	}
 	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && input.Path == "/api/ledger/overview/categories" {
 		snapshot, err := cache.Snapshot()
 		if err != nil {
 			return http.StatusBadRequest, nil, err
 		}
-		return localOverviewCategoriesResponse(cfg, snapshot, input.Query)
+		return localOverviewCategoriesResponse(cfg, visibleSnapshot(snapshot), input.Query)
 	}
 	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && input.Path == "/api/ledger/documents" {
 		snapshot, err := cache.Snapshot()
@@ -185,14 +185,14 @@ func DispatchLocalRequest(input LocalRequest) (int, json.RawMessage, error) {
 		if err != nil {
 			return http.StatusBadRequest, nil, err
 		}
-		return localBudgetResponse(cfg, snapshot, input.Query)
+		return localBudgetResponse(cfg, visibleSnapshot(snapshot), input.Query)
 	}
 	if (input.Method == "" || strings.EqualFold(input.Method, http.MethodGet)) && input.Path == "/api/ledger/cash-flow" {
 		snapshot, err := cache.Snapshot()
 		if err != nil {
 			return http.StatusBadRequest, nil, err
 		}
-		return localCashFlowResponse(cfg, snapshot, input.Query)
+		return localCashFlowResponse(cfg, visibleSnapshot(snapshot), input.Query)
 	}
 	if strings.EqualFold(input.Method, http.MethodPost) && input.Path == "/api/ledger/bql" {
 		if input.ImportFile != nil {
@@ -294,7 +294,7 @@ func newLocalServer(cfg Config, cache *LedgerCache, staging bool) (*Server, erro
 		reconcileService: NewReconciliationService(cache, writer)}
 	var err error
 	s.notificationService, err = newNotificationService(NotificationServiceDependencies{
-		Config: cfg, RuntimeStore: runtime, SnapshotPort: reader,
+		Config: cfg, RuntimeStore: runtime, SnapshotPort: countedSnapshots{reader},
 	}, newNotificationChannelRegistry())
 	if err != nil {
 		return nil, err

@@ -265,7 +265,7 @@ func (s *LedgerReadService) BQL(ctx context.Context, rawQuery, rawValuationCurre
 	if err != nil {
 		return BQLResult{}, err
 	}
-	return ExecuteBQL(snapshot, rawQuery, rawValuationCurrency)
+	return ExecuteBQL(s.counted(snapshot), rawQuery, rawValuationCurrency)
 }
 
 func ExecuteBQL(snapshot *LedgerSnapshot, rawQuery, rawValuationCurrency string) (BQLResult, error) {
