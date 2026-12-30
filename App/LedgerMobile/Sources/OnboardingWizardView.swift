@@ -448,13 +448,13 @@ struct OnboardingWizardView: View {
                     .content(id: "name", LedgerUIFormField(
                         id: "wizard-account-name", placeholder: String(localized: "例如：招行二类卡、现金钱包"), text: customAccountName,
                         change: LedgerUIFormAction { customAccountName = $0 }), ruled: true),
-                ]).listed,
+                ]),
                 LedgerUIFormSection(id: "type", header: String(localized: "账户类型"), items: [
                     .row(LedgerUIFormRow(
                         id: "wizard-account-type", title: String(localized: "类型"),
                         end: .picker(AccountTypeCategory.allCases.map(\.title), chosen: AccountTypeCategory.allCases.firstIndex(of: customAccountCategory) ?? 0),
-                        choose: LedgerUIFormAction { customAccountCategory = AccountTypeCategory.allCases[$0] })),
-                ]).listed,
+                        choose: LedgerUIFormAction { customAccountCategory = AccountTypeCategory.allCases[$0] }, typed: true)),
+                ]),
             ])
             .navigationTitle("添加账户")
             .terminalNativeChrome()
