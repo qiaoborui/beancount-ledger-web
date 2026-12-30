@@ -26,115 +26,22 @@ struct LedgerOnboardingCardView: View {
             }
         }
         .disabled(disabled)
-        .accessibilityIdentifier("ai-onboarding-card-\(card.kind.rawValue)")
     }
 }
 
-/// A card's title line.
-private struct LedgerCardTitle: View {
-    let title: String
-    var detail: String? = nil
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-            if let detail {
-                Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineSpacing(2)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 4)
+/// What several of the cards have.
+private extension LedgerUISetupItem {
+    static func done(_ hint: String, allowed: Bool = true, before: [LedgerUIFormButtons.Button] = [], tap: @escaping () -> Void) -> LedgerUISetupItem {
+        LedgerUISetupItem("foot", LedgerUISetupFoot(hint: hint, buttons: before + [
+            .init(id: "ai-onboarding-card-done", title: String(localized: "好了"), variant: .primary, held: !allowed,
+                  tap: LedgerUIFormAction { _ in tap() }),
+        ]))
     }
-}
 
-/// A capsule that is on or off, for categories, channels and dates.
-private struct LedgerToggleChip: View {
-    let title: String
-    let on: Bool
-    var adds = false
-    let action: () -> Void
-    @Environment(\.ledgerOnboardingPoke) private var poke
-
-    var body: some View {
-        Button(action: { poke(); action() }) {
-            HStack(spacing: 5) {
-                if on {
-                    Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                } else if adds {
-                    Image(systemName: "plus").font(.system(size: 10, weight: .bold)).foregroundStyle(BalancedPalette.meta)
-                }
-                Text(title).balancedFont(size: LedgerType.note)
-            }
-            .foregroundStyle(on ? BalancedPalette.onMark : BalancedPalette.ink)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 32)
-            .background(Capsule().fill(on ? BalancedPalette.mark : BalancedPalette.page))
-            .overlay {
-                Capsule().stroke(on ? Color.clear : BalancedPalette.rule,
-                                 style: StrokeStyle(lineWidth: 0.8, dash: adds && !on ? [3, 3] : []))
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(LedgerChipPressStyle())
-        .sensoryFeedback(.selection, trigger: on)
-        .animation(.spring(duration: 0.3, bounce: 0.3), value: on)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
-/// A chip dips a little under the finger and springs back, so a tap is felt
-/// before the card reflows.
-private struct LedgerChipPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.spring(duration: 0.22, bounce: 0.3), value: configuration.isPressed)
-    }
-}
-
-/// The footer of a card: a hint and its buttons.
-private struct LedgerCardFooter<Buttons: View>: View {
-    let hint: String
-    @ViewBuilder let buttons: () -> Buttons
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(hint).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(2)
-            Spacer(minLength: 8)
-            buttons()
-        }
-        .padding(.horizontal, 4)
-        .padding(.top, 2)
-    }
-}
-
-// MARK: Currency
-
-/// A capsule that shows a currency and opens the common ones.
-private struct LedgerCurrencyMenu: View {
-    let currency: String
-    let onPick: (String) -> Void
-
-    var body: some View {
-        Menu {
-            ForEach(LedgerOnboardingDraft.currencies, id: \.self) { code in
-                Button {
-                    onPick(code)
-                } label: {
-                    if code == currency { Label(code, systemImage: "checkmark") } else { Text(code) }
-                }
-            }
-        } label: {
-            HStack(spacing: 3) {
-                Text(currency).balancedMono(size: LedgerType.note)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .semibold))
-            }
-            .foregroundStyle(BalancedPalette.secondary)
-            .padding(.horizontal, 8)
-            .frame(minHeight: 26)
-            .background(Capsule().fill(BalancedPalette.sunken))
-        }
-        .accessibilityLabel(String(localized: "币种 \(currency)"))
+    static func currency(_ chosen: String, pick: @escaping (String) -> Void) -> LedgerUISetupMenu {
+        let codes = LedgerOnboardingDraft.currencies
+        return LedgerUISetupMenu(title: chosen, choices: codes, chosen: codes.firstIndex(of: chosen), look: .currency,
+                                 spoken: String(localized: "币种 \(chosen)"), choose: LedgerUIFormAction { pick(codes[$0]) })
     }
 }
 
@@ -156,79 +63,54 @@ private struct LedgerAccountsCard: View {
     @State private var customName = ""
     @State private var customKind = "bank_card"
     @State private var seeded = false
+    @Environment(\.ledgerOnboardingPoke) private var poke
 
     private var pickedPaths: Set<String> { Set(picked.map(\.account)) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LedgerCardTitle(title: String(localized: "钱都放在哪"),
-                            detail: String(localized: "点选你在用的，常见的都在这里；没有的在最下面加。信用卡、花呗这类欠款也一起选上。"))
-            VStack(alignment: .leading, spacing: 6) {
-                Text("主要用什么货币记账").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
-                LedgerSetupFlow(spacing: 6) {
-                    ForEach(LedgerOnboardingDraft.currencies, id: \.self) { code in
-                        LedgerToggleChip(title: code, on: currency == code) { currency = code }
-                    }
-                }
+        LedgerSetupCardHost(card: LedgerUISetupCard(id: "ai-onboarding-card-accounts", items: items, spacing: 12))
+            .animation(.spring(duration: 0.34, bounce: 0.15), value: picked)
+            .animation(.easeOut(duration: 0.18), value: expanded)
+            .onAppear {
+                guard !seeded else { return }
+                seeded = true
+                currency = draft.currency.isEmpty ? LedgerOnboardingDraft.regionCurrency() : draft.currency
+                picked = draft.accounts
             }
-            ForEach(Self.sections, id: \.self) { kind in presetSection(kind) }
-            // Below the chips, not above them: a pick adds a row here, and
-            // above the chips it would push the very chip being tapped down.
-            if !picked.isEmpty {
-                pickedList.transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
-            }
-            customRow
-            LedgerCardFooter(hint: picked.contains { !$0.isLiability }
-                             ? String(localized: "已选 \(picked.count) 个")
-                             : String(localized: "至少选一个放钱的地方")) {
-                Button("好了") { onSubmit(.accounts(currency: currency, picked)) }
-                    .buttonStyle(.balanced(.primary))
-                    .fixedSize()
-                    .disabled(!picked.contains { !$0.isLiability })
-                    .accessibilityIdentifier("ai-onboarding-card-done")
-            }
-        }
-        .ledgerCard(padding: 12)
-        .animation(.spring(duration: 0.34, bounce: 0.15), value: picked)
-        .onAppear {
-            guard !seeded else { return }
-            seeded = true
-            currency = draft.currency.isEmpty ? LedgerOnboardingDraft.regionCurrency() : draft.currency
-            picked = draft.accounts
-        }
     }
 
-    /// The accounts picked so far, each with its currency.
-    private var pickedList: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(picked.enumerated()), id: \.element.id) { index, account in
-                if index > 0 { Divider().overlay(BalancedPalette.rule).padding(.leading, 14) }
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(account.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                        Text(LedgerOnboardingDraft.kindTitle(account.kind)).balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
-                    }
-                    Spacer(minLength: 6)
-                    LedgerCurrencyMenu(currency: account.currency.isEmpty ? currency : account.currency) { code in
-                        picked[index].currency = code == currency ? "" : code
-                    }
-                    Button {
-                        picked.removeAll { $0.account == account.account }
-                    } label: {
-                        Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(BalancedPalette.meta)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(String(localized: "去掉 \(account.name)"))
-                }
-                .padding(.leading, 14)
-                .padding(.trailing, 6)
-                .frame(minHeight: 46)
-            }
-        }
-        .ledgerInsetWell()
+    private var items: [LedgerUISetupItem] {
+        var items = [
+            LedgerUISetupItem("head", LedgerUISetupHead(title: String(localized: "钱都放在哪"),
+                                                        detail: String(localized: "点选你在用的，常见的都在这里；没有的在最下面加。信用卡、花呗这类欠款也一起选上。"))),
+            LedgerUISetupItem("currency", LedgerUISetupNote(text: String(localized: "主要用什么货币记账"))),
+            LedgerUISetupItem("currencies", LedgerUISetupChips(chips: LedgerOnboardingDraft.currencies.map { code in
+                LedgerUISetupChip(id: code, title: code, on: currency == code, tap: LedgerUIFormAction { poke(); currency = code })
+            }), gap: 6),
+        ]
+        for section in Self.sections { items += presetSection(section) }
+        // Below the chips, not above them: a pick adds a row here, and
+        // above the chips it would push the very chip being tapped down.
+        if !picked.isEmpty { items.append(LedgerUISetupItem("picked", LedgerUISetupRows(items: picked.map(pickedRow)))) }
+        let able = picked.contains { !$0.isLiability }
+        items.append(customRow)
+        items.append(.done(able ? String(localized: "已选 \(picked.count) 个") : String(localized: "至少选一个放钱的地方"), allowed: able) {
+            onSubmit(.accounts(currency: currency, picked))
+        })
+        return items
+    }
+
+    /// An account picked so far, with its currency.
+    private func pickedRow(_ account: LedgerOnboardingDraft.Account) -> LedgerUISetupItem {
+        LedgerUISetupItem(account.account, LedgerUISetupAccount(
+            name: account.name, detail: LedgerOnboardingDraft.kindTitle(account.kind),
+            currency: LedgerUISetupItem.currency(account.currency.isEmpty ? currency : account.currency) { code in
+                guard let index = picked.firstIndex(where: { $0.account == account.account }) else { return }
+                picked[index].currency = code == currency ? "" : code
+            },
+            removal: .init(spoken: String(localized: "去掉 \(account.name)"), tap: LedgerUIFormAction {
+                picked.removeAll { $0.account == account.account }
+            })))
     }
 
     private struct Choice: Identifiable {
@@ -252,28 +134,23 @@ private struct LedgerAccountsCard: View {
         }
     }
 
-    @ViewBuilder
-    private func presetSection(_ section: AccountTypeCategory) -> some View {
+    private func presetSection(_ section: AccountTypeCategory) -> [LedgerUISetupItem] {
         let all = presets(section)
+        guard !all.isEmpty else { return [] }
         let open = expanded.contains(section) || all.count <= Self.collapsedCount + 1
         let shown = open ? all : Array(all.prefix(Self.collapsedCount))
-        if !all.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(section.title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
-                LedgerSetupFlow(spacing: 6) {
-                    ForEach(shown) { item in
-                        LedgerToggleChip(title: item.account.name, on: pickedPaths.contains(item.account.account)) {
-                            toggle(item.account)
-                        }
-                    }
-                    if !open {
-                        LedgerToggleChip(title: String(localized: "更多 \(all.count - shown.count) 个"), on: false, adds: true) {
-                            withAnimation(.easeOut(duration: 0.18)) { _ = expanded.insert(section) }
-                        }
-                    }
-                }
-            }
+        var chips = shown.map { item in
+            LedgerUISetupChip(id: item.id, title: item.account.name, on: pickedPaths.contains(item.account.account),
+                              tap: LedgerUIFormAction { poke(); toggle(item.account) })
         }
+        if !open {
+            chips.append(LedgerUISetupChip(id: "more", title: String(localized: "更多 \(all.count - shown.count) 个"), on: false, adds: true,
+                                           tap: LedgerUIFormAction { poke(); expanded.insert(section) }))
+        }
+        return [
+            LedgerUISetupItem("title-\(section)", LedgerUISetupNote(text: section.title)),
+            LedgerUISetupItem("chips-\(section)", LedgerUISetupChips(chips: chips), gap: 6),
+        ]
     }
 
     private func toggle(_ account: LedgerOnboardingDraft.Account) {
@@ -285,35 +162,15 @@ private struct LedgerAccountsCard: View {
         }
     }
 
-    private var customRow: some View {
-        HStack(spacing: 8) {
-            Menu {
-                ForEach(LedgerOnboardingDraft.customKinds, id: \.kind) { item in
-                    Button(LedgerOnboardingDraft.kindTitle(item.kind)) { customKind = item.kind }
-                }
-            } label: {
-                HStack(spacing: 3) {
-                    Text(LedgerOnboardingDraft.kindTitle(customKind)).balancedFont(size: LedgerType.note)
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .semibold))
-                }
-                .foregroundStyle(BalancedPalette.ink)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 32)
-                .background(Capsule().fill(BalancedPalette.sunken))
-            }
-            TextField("其他账户，如 工资卡", text: $customName)
-                .balancedFont(size: LedgerType.body)
-                .submitLabel(.done)
-                .onSubmit(addCustom)
-            Button("添加", action: addCustom)
-                .buttonStyle(.balanced(.quiet))
-                .fixedSize()
-                .disabled(customName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
-        .padding(.leading, 6)
-        .padding(.vertical, 4)
-        .padding(.trailing, 4)
-        .ledgerInsetWell()
+    private var customRow: LedgerUISetupItem {
+        let kinds = LedgerOnboardingDraft.customKinds.map(\.kind)
+        return LedgerUISetupItem("custom", LedgerUISetupRows(items: [
+            LedgerUISetupItem("add", LedgerUISetupAdd(
+                kind: LedgerUISetupMenu(title: LedgerOnboardingDraft.kindTitle(customKind), choices: kinds.map(LedgerOnboardingDraft.kindTitle),
+                                        choose: LedgerUIFormAction { customKind = kinds[$0] }),
+                placeholder: String(localized: "其他账户，如 工资卡"), text: customName,
+                write: LedgerUIFormAction { customName = $0 }, add: LedgerUIFormAction { addCustom() })),
+        ]))
     }
 
     private func addCustom() {
@@ -338,7 +195,7 @@ private struct LedgerBalancesCard: View {
     @State private var start: Start = .today
     @State private var date = Date()
     @State private var seeded = false
-    @FocusState private var focused: String?
+    @Environment(\.ledgerOnboardingPoke) private var poke
 
     private var invalid: Set<String> {
         Set(amounts.filter { LedgerOnboardingCardAnswer.normalizedAmount($0.value) == nil }.keys)
@@ -354,51 +211,43 @@ private struct LedgerBalancesCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            LedgerCardTitle(title: String(localized: "现在各有多少"),
-                            detail: String(localized: "填当前余额，可以带小数；信用卡和贷款填欠多少。币种不对点一下就能改。不确定的先空着，以后对账再补。"))
-            VStack(spacing: 0) {
-                ForEach(Array(draft.accounts.enumerated()), id: \.element.id) { index, account in
-                    if index > 0 { Divider().overlay(BalancedPalette.rule).padding(.leading, 14) }
-                    row(account)
+        LedgerSetupCardHost(card: LedgerUISetupCard(id: "ai-onboarding-card-balances", items: items))
+            .onAppear {
+                guard !seeded else { return }
+                seeded = true
+                amounts = Dictionary(draft.accounts.map { ($0.account, $0.openingBalance) }, uniquingKeysWith: { first, _ in first })
+                if !draft.startDate.isEmpty, let parsed = Self.parse(draft.startDate) {
+                    start = .custom
+                    date = parsed
                 }
             }
-            .ledgerInsetWell()
-            VStack(alignment: .leading, spacing: 6) {
-                Text("从哪天开始记").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
-                LedgerSetupFlow(spacing: 6) {
-                    LedgerToggleChip(title: String(localized: "今天"), on: start == .today) { start = .today }
-                    LedgerToggleChip(title: String(localized: "本月 1 日"), on: start == .monthStart) { start = .monthStart }
-                    LedgerToggleChip(title: String(localized: "选一天"), on: start == .custom) { start = .custom }
-                }
-                if start == .custom {
-                    DatePicker("期初日期", selection: $date, in: ...Date(), displayedComponents: .date)
-                        .datePickerStyle(.compact)
-                        .balancedFont(size: LedgerType.body)
-                        .padding(.horizontal, 4)
-                }
-            }
-            LedgerCardFooter(hint: invalid.isEmpty ? String(localized: "最多两位小数") : String(localized: "有金额看不懂，标红的再看看")) {
-                Button("先不填") { onSubmit(.balances([:], startDate: startDate, currencies: currencies)) }
-                    .buttonStyle(.balanced(.quiet))
-                    .fixedSize()
-                Button("好了") { onSubmit(.balances(amounts, startDate: startDate, currencies: currencies)) }
-                    .buttonStyle(.balanced(.primary))
-                    .fixedSize()
-                    .disabled(!invalid.isEmpty)
-                    .accessibilityIdentifier("ai-onboarding-card-done")
-            }
+    }
+
+    private var items: [LedgerUISetupItem] {
+        var items = [
+            LedgerUISetupItem("head", LedgerUISetupHead(title: String(localized: "现在各有多少"),
+                                                        detail: String(localized: "填当前余额，可以带小数；信用卡和贷款填欠多少。币种不对点一下就能改。不确定的先空着，以后对账再补。"))),
+            LedgerUISetupItem("accounts", LedgerUISetupRows(items: draft.accounts.map(row))),
+            LedgerUISetupItem("since", LedgerUISetupNote(text: String(localized: "从哪天开始记"))),
+            LedgerUISetupItem("starts", LedgerUISetupChips(chips: [
+                chip("today", String(localized: "今天"), .today), chip("month", String(localized: "本月 1 日"), .monthStart),
+                chip("custom", String(localized: "选一天"), .custom),
+            ]), gap: 6),
+        ]
+        if start == .custom {
+            items.append(LedgerUISetupItem("day", LedgerUISetupDay(title: String(localized: "期初日期"), date: date, pick: LedgerUIFormAction { date = $0 }), gap: 6))
         }
-        .ledgerCard(padding: 12)
-        .onAppear {
-            guard !seeded else { return }
-            seeded = true
-            amounts = Dictionary(draft.accounts.map { ($0.account, $0.openingBalance) }, uniquingKeysWith: { first, _ in first })
-            if !draft.startDate.isEmpty, let parsed = Self.parse(draft.startDate) {
-                start = .custom
-                date = parsed
-            }
-        }
+        let later = LedgerUIFormButtons.Button(id: "ai-onboarding-card-skip", title: String(localized: "先不填"), variant: .quiet, tap: LedgerUIFormAction { _ in
+            onSubmit(.balances([:], startDate: startDate, currencies: currencies))
+        })
+        items.append(.done(invalid.isEmpty ? String(localized: "最多两位小数") : String(localized: "有金额看不懂，标红的再看看"), allowed: invalid.isEmpty, before: [later]) {
+            onSubmit(.balances(amounts, startDate: startDate, currencies: currencies))
+        })
+        return items
+    }
+
+    private func chip(_ id: String, _ title: String, _ value: Start) -> LedgerUISetupChip {
+        LedgerUISetupChip(id: id, title: title, on: start == value, tap: LedgerUIFormAction { poke(); start = value })
     }
 
     private func currency(of account: LedgerOnboardingDraft.Account) -> String {
@@ -406,31 +255,15 @@ private struct LedgerBalancesCard: View {
         return account.currency.isEmpty ? draft.currency : account.currency
     }
 
-    private func row(_ account: LedgerOnboardingDraft.Account) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(account.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                Text(account.isLiability ? String(localized: "\(LedgerOnboardingDraft.kindTitle(account.kind)) · 欠多少")
-                                         : LedgerOnboardingDraft.kindTitle(account.kind))
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(account.isLiability ? BalancedPalette.expense : BalancedPalette.meta)
-            }
-            Spacer(minLength: 6)
-            TextField("0.00", text: Binding(get: { amounts[account.account] ?? "" }, set: { amounts[account.account] = $0 }))
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .balancedMono(size: LedgerType.body)
-                .foregroundStyle(invalid.contains(account.account) ? BalancedPalette.expense : BalancedPalette.ink)
-                .focused($focused, equals: account.account)
-                .frame(maxWidth: 130)
-                .accessibilityLabel(account.isLiability ? String(localized: "\(account.name) 欠款") : String(localized: "\(account.name) 余额"))
-            LedgerCurrencyMenu(currency: currency(of: account)) { code in currencies[account.account] = code }
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 8)
-        .frame(minHeight: 48)
-        .contentShape(Rectangle())
-        .onTapGesture { focused = account.account }
+    private func row(_ account: LedgerOnboardingDraft.Account) -> LedgerUISetupItem {
+        let kind = LedgerOnboardingDraft.kindTitle(account.kind)
+        return LedgerUISetupItem(account.account, LedgerUISetupAccount(
+            name: account.name, detail: account.isLiability ? String(localized: "\(kind) · 欠多少") : kind,
+            detailSize: LedgerType.note, token: account.isLiability ? .expense : .meta,
+            amount: .init(text: amounts[account.account] ?? "", wrong: invalid.contains(account.account),
+                          spoken: account.isLiability ? String(localized: "\(account.name) 欠款") : String(localized: "\(account.name) 余额"),
+                          write: LedgerUIFormAction { amounts[account.account] = $0 }),
+            currency: LedgerUISetupItem.currency(currency(of: account)) { currencies[account.account] = $0 }))
     }
 
     private static func parse(_ day: String) -> Date? {
@@ -463,35 +296,30 @@ private struct LedgerCategoriesCard: View {
     @State private var customName = ""
     @State private var customIncome = false
     @State private var seeded = false
+    @Environment(\.ledgerOnboardingPoke) private var poke
 
     private var chosenPaths: Set<String> { Set(chosen.map(\.account)) }
     private var incomeCount: Int { chosen.filter(\.isIncome).count }
     private var expenseCount: Int { chosen.count - incomeCount }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LedgerCardTitle(title: String(localized: "收支分类"),
-                            detail: String(localized: "已经按你的情况勾了一组。展开分组可以多选，点掉不要的；没有的在最下面加。"))
-            side(income: false)
-            side(income: true)
-            customRow
-            LedgerCardFooter(hint: incomeCount == 0 || expenseCount == 0
-                             ? String(localized: "收入和支出各选至少一个")
-                             : String(localized: "收入 \(incomeCount) · 支出 \(expenseCount)")) {
-                Button("好了") {
-                    let inDraft = Set((draft.incomeCategories + draft.expenseCategories).map(\.account))
-                    onSubmit(.categories(kept: chosenPaths.intersection(inDraft),
-                                         added: chosen.filter { !inDraft.contains($0.account) }))
-                }
-                .buttonStyle(.balanced(.primary))
-                .fixedSize()
-                .disabled(incomeCount == 0 || expenseCount == 0)
-                .accessibilityIdentifier("ai-onboarding-card-done")
-            }
-        }
-        .ledgerCard(padding: 12)
-        .animation(.spring(duration: 0.3, bounce: 0.12), value: chosen)
-        .onAppear(perform: seed)
+        LedgerSetupCardHost(card: LedgerUISetupCard(id: "ai-onboarding-card-categories", items: items, spacing: 12))
+            .animation(.spring(duration: 0.3, bounce: 0.12), value: chosen)
+            .animation(.easeOut(duration: 0.18), value: expanded)
+            .onAppear(perform: seed)
+    }
+
+    private var items: [LedgerUISetupItem] {
+        let whole = incomeCount > 0 && expenseCount > 0
+        let head = LedgerUISetupItem("head", LedgerUISetupHead(title: String(localized: "收支分类"),
+                                                               detail: String(localized: "已经按你的情况勾了一组。展开分组可以多选，点掉不要的；没有的在最下面加。")))
+        return [head] + side(income: false) + side(income: true) + [
+            customRow,
+            .done(whole ? String(localized: "收入 \(incomeCount) · 支出 \(expenseCount)") : String(localized: "收入和支出各选至少一个"), allowed: whole) {
+                let inDraft = Set((draft.incomeCategories + draft.expenseCategories).map(\.account))
+                onSubmit(.categories(kept: chosenPaths.intersection(inDraft), added: chosen.filter { !inDraft.contains($0.account) }))
+            },
+        ]
     }
 
     private static let presetPaths: Set<String> = Set(CategoryPresets.sections.flatMap { section in
@@ -516,72 +344,36 @@ private struct LedgerCategoriesCard: View {
         }.map(\.id))
     }
 
-    @ViewBuilder
-    private func side(income: Bool) -> some View {
-        let kind: CategoryKind = income ? .income : .expense
+    private func side(income: Bool) -> [LedgerUISetupItem] {
         // Not built in: the assistant's own or typed by the user, kept in
         // place whether ticked or not.
-        let own = extras.filter { $0.isIncome == income }
-        VStack(alignment: .leading, spacing: 8) {
-            Text(income ? String(localized: "收入 \(incomeCount)") : String(localized: "支出 \(expenseCount)"))
-                .balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.ink).padding(.horizontal, 4)
-                .contentTransition(.numericText())
-            if !own.isEmpty {
-                LedgerSetupFlow(spacing: 6) {
-                    ForEach(own) { item in
-                        let on = chosenPaths.contains(item.account)
-                        LedgerToggleChip(title: item.name, on: on, adds: !on) { toggle(item) }
-                    }
-                }
-            }
-            VStack(spacing: 0) {
-                let sections = CategoryPresets.sections(for: kind)
-                ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-                    if index > 0 { Divider().overlay(BalancedPalette.rule).padding(.leading, 14) }
-                    group(section, income: income)
-                }
-            }
-            .ledgerInsetWell()
+        let own = extras.filter { $0.isIncome == income }, name = income ? "income" : "expense"
+        var items = [
+            LedgerUISetupItem(name, LedgerUISetupNote(text: income ? String(localized: "收入 \(incomeCount)") : String(localized: "支出 \(expenseCount)"),
+                                                      token: .ink, strong: true)),
+        ]
+        if !own.isEmpty {
+            items.append(LedgerUISetupItem("\(name)-own", LedgerUISetupChips(chips: own.map { item in
+                let on = chosenPaths.contains(item.account)
+                return LedgerUISetupChip(id: item.id, title: item.name, on: on, adds: !on, tap: LedgerUIFormAction { poke(); toggle(item) })
+            }), gap: 8))
         }
+        items.append(LedgerUISetupItem("\(name)-groups", LedgerUISetupRows(items: CategoryPresets.sections(for: income ? .income : .expense).map { group($0, income: income) }), gap: 8))
+        return items
     }
 
-    private func group(_ section: CategorySectionPreset, income: Bool) -> some View {
+    private func group(_ section: CategorySectionPreset, income: Bool) -> LedgerUISetupItem {
         let items = section.items.map { Item(kind: income ? "income" : "expense", name: $0.name,
                                              account: LedgerOnboardingCard.path(section, $0)) }
-        let count = items.filter { chosenPaths.contains($0.account) }.count
+        let paths = chosenPaths
+        let count = items.filter { paths.contains($0.account) }.count
         let open = expanded.contains(section.id)
-        return VStack(alignment: .leading, spacing: 8) {
-            Button {
-                withAnimation(.easeOut(duration: 0.18)) {
-                    if open { expanded.remove(section.id) } else { expanded.insert(section.id) }
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: section.icon).font(.system(size: 13)).foregroundStyle(BalancedPalette.secondary)
-                        .frame(width: 20)
-                    Text(section.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-                    Spacer(minLength: 6)
-                    if count > 0 {
-                        Text("\(count)/\(items.count)").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
-                    }
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(BalancedPalette.meta)
-                        .rotationEffect(.degrees(open ? 180 : 0))
-                }
-                .frame(minHeight: 42)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            if open {
-                LedgerSetupFlow(spacing: 6) {
-                    ForEach(items) { item in
-                        LedgerToggleChip(title: item.name, on: chosenPaths.contains(item.account)) { toggle(item) }
-                    }
-                }
-                .padding(.bottom, 10)
-            }
-        }
-        .padding(.horizontal, 14)
+        return LedgerUISetupItem(section.id, LedgerUISetupGroup(
+            title: section.name, symbol: section.icon, count: count > 0 ? "\(count)/\(items.count)" : nil, open: open,
+            chips: open ? items.map { item in
+                LedgerUISetupChip(id: item.id, title: item.name, on: paths.contains(item.account), tap: LedgerUIFormAction { poke(); toggle(item) })
+            } : [],
+            turn: LedgerUIFormAction { expanded.formSymmetricDifference([section.id]) }))
     }
 
     private func toggle(_ item: Item) {
@@ -593,34 +385,14 @@ private struct LedgerCategoriesCard: View {
         }
     }
 
-    private var customRow: some View {
-        HStack(spacing: 8) {
-            Menu {
-                Button(String(localized: "支出")) { customIncome = false }
-                Button(String(localized: "收入")) { customIncome = true }
-            } label: {
-                HStack(spacing: 3) {
-                    Text(customIncome ? String(localized: "收入") : String(localized: "支出")).balancedFont(size: LedgerType.note)
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .semibold))
-                }
-                .foregroundStyle(BalancedPalette.ink)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 32)
-                .background(Capsule().fill(BalancedPalette.sunken))
-            }
-            TextField("其他分类，如 猫粮", text: $customName)
-                .balancedFont(size: LedgerType.body)
-                .submitLabel(.done)
-                .onSubmit(addCustom)
-            Button("添加", action: addCustom)
-                .buttonStyle(.balanced(.quiet))
-                .fixedSize()
-                .disabled(customName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
-        .padding(.leading, 6)
-        .padding(.vertical, 4)
-        .padding(.trailing, 4)
-        .ledgerInsetWell()
+    private var customRow: LedgerUISetupItem {
+        let kinds = [String(localized: "支出"), String(localized: "收入")]
+        return LedgerUISetupItem("custom", LedgerUISetupRows(items: [
+            LedgerUISetupItem("add", LedgerUISetupAdd(
+                kind: LedgerUISetupMenu(title: kinds[customIncome ? 1 : 0], choices: kinds, choose: LedgerUIFormAction { customIncome = $0 == 1 }),
+                placeholder: String(localized: "其他分类，如 猫粮"), text: customName,
+                write: LedgerUIFormAction { customName = $0 }, add: LedgerUIFormAction { addCustom() })),
+        ]))
     }
 
     private func addCustom() {
@@ -656,108 +428,59 @@ private struct LedgerStorageCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            LedgerCardTitle(title: String(localized: "账本放在哪"))
+        LedgerSetupCardHost(card: LedgerUISetupCard(id: "ai-onboarding-card-storage", items: items))
+            .animation(.easeOut(duration: 0.18), value: storage)
+            .onAppear {
+                guard !seeded else { return }
+                seeded = true
+                if draft.storage == "git" {
+                    storage = "git"
+                    remote = draft.remote
+                } else if draft.storage == "icloud" {
+                    storage = "icloud"
+                }
+            }
+            .task {
+                iCloudAvailable = await LedgerICloud.available()
+                if !iCloudAvailable, storage == "icloud" { storage = "device" }
+            }
+    }
+
+    private var items: [LedgerUISetupItem] {
+        let git = storage == "git"
+        var items = [
+            LedgerUISetupItem("head", LedgerUISetupHead(title: String(localized: "账本放在哪"))),
             option("device", title: String(localized: "只存在这台设备上"),
-                   detail: String(localized: "最简单。之后随时可以在设置里接 Git 或 iCloud。"), symbol: "iphone")
-            if iCloudAvailable {
-                option("icloud", title: String(localized: "存进 iCloud"),
-                       detail: String(localized: "同一个 Apple 账户的 iPhone、iPad 自动同步，不用准备什么。"), symbol: "icloud")
-            }
-            option("git", title: String(localized: "同步到 Git 仓库"),
-                   detail: String(localized: "准备一个空仓库，建好后自动推上去，电脑上也能用。"), symbol: "arrow.triangle.branch")
-            if storage == "git" { gitFields }
-            LedgerCardFooter(hint: storage == "git" ? String(localized: "令牌只存钥匙串，不进对话") : "") {
-                Button("好了") {
-                    onSubmit(storage == "git" ? .storage("git", remote: address ?? "") : .storage(storage, remote: ""))
-                }
-                .buttonStyle(.balanced(.primary))
-                .fixedSize()
-                .disabled(storage == "git" && address == nil)
-                .accessibilityIdentifier("ai-onboarding-card-done")
-            }
+                   detail: String(localized: "最简单。之后随时可以在设置里接 Git 或 iCloud。"), symbol: "iphone"),
+        ]
+        if iCloudAvailable {
+            items.append(option("icloud", title: String(localized: "存进 iCloud"),
+                                detail: String(localized: "同一个 Apple 账户的 iPhone、iPad 自动同步，不用准备什么。"), symbol: "icloud"))
         }
-        .ledgerCard(padding: 12)
-        .onAppear {
-            guard !seeded else { return }
-            seeded = true
-            if draft.storage == "git" {
-                storage = "git"
-                remote = draft.remote
-            } else if draft.storage == "icloud" {
-                storage = "icloud"
-            }
+        items.append(option("git", title: String(localized: "同步到 Git 仓库"),
+                            detail: String(localized: "准备一个空仓库，建好后自动推上去，电脑上也能用。"), symbol: "arrow.triangle.branch"))
+        if git {
+            items.append(LedgerUISetupItem("fields", LedgerUISetupRows(items: [
+                field("remote", String(localized: "地址"), String(localized: "https://github.com/你/账本"), $remote, kind: .address, id: "ai-onboarding-storage-remote"),
+                field("token", String(localized: "令牌"), String(localized: "有写入权限的访问令牌"), $gitToken, kind: .secret),
+                field("user", String(localized: "用户名"), String(localized: "可不填"), $gitUser),
+            ])))
         }
-        .task {
-            iCloudAvailable = await LedgerICloud.available()
-            if !iCloudAvailable, storage == "icloud" { storage = "device" }
-        }
+        items.append(.done(git ? String(localized: "令牌只存钥匙串，不进对话") : "", allowed: !git || address != nil) {
+            onSubmit(git ? .storage("git", remote: address ?? "") : .storage(storage, remote: ""))
+        })
+        return items
     }
 
-    private func option(_ value: String, title: String, detail: String, symbol: String) -> some View {
-        let on = storage == value
-        return Button {
-            withAnimation(.easeOut(duration: 0.18)) { storage = value }
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: symbol).font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(BalancedPalette.ink)
-                    .frame(width: 22, height: 22)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineSpacing(2)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 8)
-                LedgerRoundTick(on: on)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous)
-                    .stroke(on ? BalancedPalette.ink : BalancedPalette.rule, lineWidth: on ? 1.2 : 0.5)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("ai-onboarding-storage-\(value)")
+    private func option(_ value: String, title: String, detail: String, symbol: String) -> LedgerUISetupItem {
+        LedgerUISetupItem(value, LedgerUISetupOption(id: "ai-onboarding-storage-\(value)", title: title, detail: detail, symbol: symbol,
+                                                     on: storage == value, tap: LedgerUIFormAction { storage = value }))
     }
 
-    private var gitFields: some View {
-        VStack(spacing: 0) {
-            field(String(localized: "地址")) {
-                TextField("https://github.com/你/账本", text: $remote)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                    .accessibilityIdentifier("ai-onboarding-storage-remote")
-            }
-            Divider().overlay(BalancedPalette.rule).padding(.leading, 14)
-            field(String(localized: "令牌")) {
-                SecureField("有写入权限的访问令牌", text: $gitToken)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            }
-            Divider().overlay(BalancedPalette.rule).padding(.leading, 14)
-            field(String(localized: "用户名")) {
-                TextField("可不填", text: $gitUser)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            }
-        }
-        .balancedFont(size: LedgerType.body)
-        .ledgerInsetWell()
-    }
-
-    private func field<Field: View>(_ label: String, @ViewBuilder content: () -> Field) -> some View {
-        HStack(spacing: 10) {
-            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).frame(width: 52, alignment: .leading)
-            content()
-        }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 46)
+    private func field(_ name: String, _ label: String, _ placeholder: String, _ text: Binding<String>,
+                       kind: LedgerUIFormField.Kind = .code, id: String? = nil) -> LedgerUISetupItem {
+        LedgerUISetupItem(name, LedgerUISetupField(id: id, label: label, width: 52, placeholder: placeholder, text: text.wrappedValue, kind: kind,
+                                                   write: LedgerUIFormAction { text.wrappedValue = $0 }))
     }
 }
 
@@ -775,50 +498,52 @@ private struct LedgerImportsCard: View {
     @State private var links: [String: Set<String>] = [:]
     @State private var tails: [String: String] = [:]
     @State private var seeded = false
-    @FocusState private var focusedTail: String?
+    @Environment(\.ledgerOnboardingPoke) private var poke
 
     private var wallets: [String] { LedgerOnboardingDraft.wallets.filter(channels.contains) }
     private var cards: [LedgerOnboardingDraft.Account] { draft.cards }
     private var asksAboutCards: Bool { !wallets.isEmpty && !cards.isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            LedgerCardTitle(title: String(localized: "平时导入哪些账单"),
-                            detail: draft.importChannels.contains { $0 != LedgerImportChannelRegistry.manual }
-                                ? String(localized: "已经按你的账户勾好了。勾上的会在建账时备好导入规则，之后把账单文件发给 Pilot 就行；还有别的来源就补上。")
-                                : String(localized: "选了的会先备好导入规则，到时把账单文件发给 Pilot 就行。"))
-            LedgerSetupFlow(spacing: 6) {
-                ForEach(LedgerOnboardingDraft.channels, id: \.self) { channel in
-                    LedgerToggleChip(title: LedgerOnboardingDraft.channelTitle(channel), on: channels.contains(channel)) {
-                        toggle(channel)
-                    }
+        LedgerSetupCardHost(card: LedgerUISetupCard(id: "ai-onboarding-card-imports", items: items))
+            .animation(.spring(duration: 0.4, bounce: 0.2), value: asksAboutCards)
+            .animation(.spring(duration: 0.3, bounce: 0.25), value: links)
+            .onAppear {
+                guard !seeded else { return }
+                seeded = true
+                channels = Set(draft.importChannels)
+                for card in draft.cards {
+                    links[card.account] = Set(card.payVia)
+                    if !card.tail.isEmpty { tails[card.account] = card.tail }
                 }
+                if !draft.cardsBound { preselect(wallets) }
             }
-            if asksAboutCards {
-                cardsSection
-                    .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.97, anchor: .top)),
-                                            removal: .opacity))
-            }
-            LedgerCardFooter(hint: hint) {
-                Button("好了") { onSubmit(.imports(LedgerOnboardingDraft.channels.filter(channels.contains), cards: asksAboutCards ? answer : nil)) }
-                    .buttonStyle(.balanced(.primary))
-                    .fixedSize()
-                    .accessibilityIdentifier("ai-onboarding-card-done")
-            }
+    }
+
+    private var items: [LedgerUISetupItem] {
+        var items = [
+            LedgerUISetupItem("head", LedgerUISetupHead(title: String(localized: "平时导入哪些账单"),
+                                                        detail: draft.importChannels.contains { $0 != LedgerImportChannelRegistry.manual }
+                                                            ? String(localized: "已经按你的账户勾好了。勾上的会在建账时备好导入规则，之后把账单文件发给 Pilot 就行；还有别的来源就补上。")
+                                                            : String(localized: "选了的会先备好导入规则，到时把账单文件发给 Pilot 就行。"))),
+            LedgerUISetupItem("channels", LedgerUISetupChips(chips: LedgerOnboardingDraft.channels.map { channel in
+                LedgerUISetupChip(id: channel, title: LedgerOnboardingDraft.channelTitle(channel), on: channels.contains(channel),
+                                  tap: LedgerUIFormAction { poke(); toggle(channel) })
+            })),
+        ]
+        if asksAboutCards {
+            let names = wallets.map(LedgerOnboardingDraft.channelTitle).joined(separator: String(localized: "、"))
+            let loose = ambiguous
+            items += [
+                LedgerUISetupItem("linked", LedgerUISetupNote(text: String(localized: "\(names)绑了哪些卡"), token: .ink, strong: true, symbol: "link")),
+                LedgerUISetupItem("why", LedgerUISetupNote(text: String(localized: "账单按“招商银行储蓄卡(1234)”这样认卡，对上了才会自动记到对的账户。同一家银行有两张卡，就填尾号。"), lineSpacing: 2), gap: 8),
+                LedgerUISetupItem("cards", LedgerUISetupRows(items: cards.map { cardRow($0, needsTail: loose.contains($0.account)) }), gap: 8),
+            ]
         }
-        .ledgerCard(padding: 12)
-        .animation(.spring(duration: 0.4, bounce: 0.2), value: asksAboutCards)
-        .animation(.spring(duration: 0.3, bounce: 0.25), value: links)
-        .onAppear {
-            guard !seeded else { return }
-            seeded = true
-            channels = Set(draft.importChannels)
-            for card in draft.cards {
-                links[card.account] = Set(card.payVia)
-                if !card.tail.isEmpty { tails[card.account] = card.tail }
-            }
-            if !draft.cardsBound { preselect(wallets) }
-        }
+        items.append(.done(hint) {
+            onSubmit(.imports(LedgerOnboardingDraft.channels.filter(channels.contains), cards: asksAboutCards ? answer : nil))
+        })
+        return items
     }
 
     private var hint: String {
@@ -870,91 +595,20 @@ private struct LedgerImportsCard: View {
         }
     }
 
-    private var cardsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "link").font(.system(size: 12, weight: .semibold))
-                    .symbolEffect(.bounce, value: wallets)
-                Text("\(wallets.map(LedgerOnboardingDraft.channelTitle).joined(separator: String(localized: "、")))绑了哪些卡")
-                    .balancedFont(size: LedgerType.note, weight: .medium)
-            }
-            .foregroundStyle(BalancedPalette.ink)
-            .padding(.horizontal, 4)
-            Text("账单按“招商银行储蓄卡(1234)”这样认卡，对上了才会自动记到对的账户。同一家银行有两张卡，就填尾号。")
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineSpacing(2).padding(.horizontal, 4)
-            VStack(spacing: 0) {
-                ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                    if index > 0 { Divider().overlay(BalancedPalette.rule).padding(.leading, 14) }
-                    cardRow(card)
-                }
-            }
-            .ledgerInsetWell()
-        }
-    }
-
-    private func cardRow(_ card: LedgerOnboardingDraft.Account) -> some View {
+    private func cardRow(_ card: LedgerOnboardingDraft.Account, needsTail: Bool) -> LedgerUISetupItem {
         let linked = links[card.account] ?? []
-        let needsTail = ambiguous.contains(card.account)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(card.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                    Text(LedgerOnboardingDraft.kindTitle(card.kind)).balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
-                }
-                Spacer(minLength: 6)
-                ForEach(wallets, id: \.self) { wallet in
-                    LedgerToggleChip(title: LedgerOnboardingDraft.channelTitle(wallet), on: linked.contains(wallet)) {
-                        if linked.contains(wallet) { links[card.account, default: []].remove(wallet) }
-                        else { links[card.account, default: []].insert(wallet) }
-                    }
-                    .accessibilityIdentifier("ai-onboarding-link-\(card.account)-\(wallet)")
-                }
-            }
-            if !linked.isEmpty {
-                HStack(spacing: 8) {
-                    Text("尾号").balancedFont(size: LedgerType.note).foregroundStyle(needsTail ? BalancedPalette.ink : BalancedPalette.meta)
-                    TextField("4 位数字", text: Binding(get: { tails[card.account] ?? "" },
-                                                        set: { tails[card.account] = String($0.filter(\.isNumber).prefix(4)) }))
-                        .keyboardType(.numberPad)
-                        .balancedMono(size: LedgerType.body)
-                        .focused($focusedTail, equals: card.account)
-                        .accessibilityIdentifier("ai-onboarding-tail-\(card.account)")
-                        .frame(maxWidth: 90)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 30)
-                        .background(Capsule().fill(BalancedPalette.page))
-                        .overlay {
-                            Capsule().stroke(needsTail ? BalancedPalette.ink : BalancedPalette.rule, lineWidth: needsTail ? 1.2 : 0.5)
-                        }
-                        .modifier(LedgerNudge(active: needsTail))
-                    Text(needsTail ? String(localized: "和另一张分开，填一下") : String(localized: "可不填"))
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    Spacer(minLength: 0)
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .animation(.spring(duration: 0.32, bounce: 0.2), value: linked.isEmpty)
-    }
-}
-
-/// A small sideways shake, once, when something needs the person's eye.
-private struct LedgerNudge: ViewModifier {
-    let active: Bool
-    @State private var shakes = 0
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: shakes % 2 == 1 ? 3 : 0)
-            .animation(.spring(duration: 0.12, bounce: 0.6), value: shakes)
-            .onChange(of: active) { _, now in
-                guard now else { return }
-                Task { @MainActor in
-                    for _ in 0..<4 { shakes += 1; try? await Task.sleep(for: .milliseconds(90)) }
-                    shakes = 0
-                }
-            }
+        return LedgerUISetupItem(card.account, LedgerUISetupLink(
+            name: card.name, detail: LedgerOnboardingDraft.kindTitle(card.kind),
+            wallets: wallets.map { wallet in
+                LedgerUISetupChip(id: wallet, title: LedgerOnboardingDraft.channelTitle(wallet), on: linked.contains(wallet),
+                                  identifier: "ai-onboarding-link-\(card.account)-\(wallet)", tap: LedgerUIFormAction {
+                    poke()
+                    links[card.account, default: []].formSymmetricDifference([wallet])
+                })
+            },
+            tail: linked.isEmpty ? nil : .init(
+                id: "ai-onboarding-tail-\(card.account)", text: tails[card.account] ?? "", needed: needsTail,
+                note: needsTail ? String(localized: "和另一张分开，填一下") : String(localized: "可不填"),
+                write: LedgerUIFormAction { tails[card.account] = $0 })))
     }
 }

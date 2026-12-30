@@ -359,115 +359,65 @@ struct LedgerSetupView: View {
             .padding(.horizontal, 20)
     }
 
-    private func cardHeader(_ title: String, lock: String? = nil) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-            Spacer(minLength: 8)
-            if let lock {
-                Label(lock, systemImage: "lock.fill").labelStyle(.titleAndIcon)
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.income)
-            }
-        }
-        .padding(.horizontal, 4)
+    private func card(_ items: [LedgerUISetupItem], id: String? = nil, spacing: CGFloat = 10, padding: CGFloat = 12) -> some View {
+        LedgerSetupCardHost(card: LedgerUISetupCard(id: id, items: items, spacing: spacing, padding: padding))
+            .padding(.horizontal, 16)
     }
 
-    private func fieldRow<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
-        HStack(spacing: 10) {
-            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .frame(width: 64, alignment: .leading)
-            field()
-        }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 46)
+    private func field(_ name: String, _ label: String, _ placeholder: String, _ text: Binding<String>, kind: LedgerUIFormField.Kind = .code,
+                       mono: Bool = true, id: String? = nil, done: LedgerUIFormAction<Void>? = nil) -> LedgerUISetupItem {
+        LedgerUISetupItem(name, LedgerUISetupField(id: id, label: label, width: 64, placeholder: placeholder, text: text.wrappedValue, kind: kind,
+                                                   mono: mono, enabled: !session.isLocalOperationBusy,
+                                                   write: LedgerUIFormAction { text.wrappedValue = $0 }, done: done))
+    }
+
+    private func buttons(_ name: String, _ buttons: [LedgerUIFormButtons.Button], spacing: CGFloat = 10) -> LedgerUISetupItem {
+        LedgerUISetupItem(name, LedgerUIFormButtons(buttons: buttons, insets: .zero, spacing: spacing))
+    }
+
+    /// The form wizard, which needs no model and costs nothing.
+    private func wizardButton(_ id: String = "ai-onboarding-skip") -> LedgerUIFormButtons.Button {
+        .init(id: id, title: String(localized: "不用 AI，用表单向导"), variant: .quiet, tap: LedgerUIFormAction { _ in wizardPresented = true })
     }
 
     // MARK: Git
 
     private var gitCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            cardHeader(String(localized: "连接 Git 仓库"), lock: String(localized: "令牌只存钥匙串"))
-            VStack(spacing: 0) {
-                fieldRow(String(localized: "地址")) {
-                    TextField("https://github.com/你/账本", text: $gitURL)
-                        .balancedMono(size: LedgerType.note)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityIdentifier("local-git-clone-url")
-                }
-                Divider().overlay(BalancedPalette.rule)
-                fieldRow(String(localized: "分支")) {
-                    TextField("main", text: $gitBranch)
-                        .balancedMono(size: LedgerType.note)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                }
-                Divider().overlay(BalancedPalette.rule)
-                fieldRow(String(localized: "令牌")) {
-                    SecureField(String(localized: "私有仓库需要"), text: $gitToken)
-                        .balancedMono(size: LedgerType.note)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityIdentifier("ledger-setup-git-token")
-                }
-                if gitAdvanced {
-                    Divider().overlay(BalancedPalette.rule)
-                    fieldRow(String(localized: "用户名")) {
-                        TextField(String(localized: "可选"), text: $gitUser)
-                            .balancedFont(size: LedgerType.body)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    }
-                    Divider().overlay(BalancedPalette.rule)
-                    fieldRow(String(localized: "入口文件")) {
-                        TextField("main.bean", text: $gitEntrypoint)
-                            .balancedMono(size: LedgerType.note)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    }
-                }
-            }
-            .ledgerInsetWell()
-            .disabled(session.isLocalOperationBusy)
-
-            HStack(spacing: 6) {
-                Text("令牌不会出现在对话里，也不会发给模型。")
-                Spacer(minLength: 4)
-                if !gitAdvanced {
-                    Button("更多选项") { withAnimation(.snappy) { gitAdvanced = true } }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(BalancedPalette.ink)
-                }
-            }
-            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            .padding(.horizontal, 4)
-
-            if session.isLocalOperationBusy {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text("正在下载仓库并在本机校验…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                }
-                .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .ledgerInsetWell()
-                .accessibilityIdentifier("ledger-setup-git-progress")
-            } else if let gitFailure {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("没有连上").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.expense)
-                    Text(gitFailure).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                        .textSelection(.enabled)
-                    Text(gitHint(for: gitFailure)).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-                .padding(.horizontal, 4)
-                .accessibilityIdentifier("ledger-setup-git-error")
-            }
-
-            Button {
-                connectGit()
-            } label: {
-                if session.isLocalOperationBusy { ProgressView().tint(BalancedPalette.onFill) } else { Text(gitFailure == nil ? "连接" : "再试一次") }
-            }
-            .buttonStyle(.balanced(.primary))
-            .disabled(!canConnectGit)
-            .accessibilityIdentifier("ledger-setup-git-connect")
+        let busy = session.isLocalOperationBusy
+        var fields = [
+            field("url", String(localized: "地址"), String(localized: "https://github.com/你/账本"), $gitURL, kind: .address, id: "local-git-clone-url"),
+            field("branch", String(localized: "分支"), "main", $gitBranch),
+            field("token", String(localized: "令牌"), String(localized: "私有仓库需要"), $gitToken, kind: .secret, id: "ledger-setup-git-token"),
+        ]
+        if gitAdvanced {
+            fields.append(field("user", String(localized: "用户名"), String(localized: "可选"), $gitUser, mono: false))
+            fields.append(field("entry", String(localized: "入口文件"), "main.bean", $gitEntrypoint))
         }
-        .ledgerCard(padding: 12)
-        .padding(.horizontal, 16)
+        var items = [
+            LedgerUISetupItem("head", LedgerUISetupHead(title: String(localized: "连接 Git 仓库"), lock: String(localized: "令牌只存钥匙串"))),
+            LedgerUISetupItem("fields", LedgerUISetupRows(items: fields, inset: 0)),
+            LedgerUISetupItem("promise", LedgerUISetupPromise(
+                text: String(localized: "令牌不会出现在对话里，也不会发给模型。"), more: gitAdvanced ? nil : String(localized: "更多选项"),
+                tap: LedgerUIFormAction { withAnimation(.snappy) { gitAdvanced = true } })),
+        ]
+        if busy {
+            items.append(LedgerUISetupItem("progress", LedgerUISetupRows(id: "ledger-setup-git-progress", items: [
+                LedgerUISetupItem("wait", LedgerUISetupWait(text: String(localized: "正在下载仓库并在本机校验…"))),
+            ])))
+        } else if let gitFailure {
+            items += [
+                LedgerUISetupItem("failed", LedgerUISetupNote(text: String(localized: "没有连上"), size: LedgerType.body, token: .expense, strong: true)),
+                LedgerUISetupItem("why", LedgerUIFormWords(text: gitFailure, token: .secondary, selectable: true,
+                                                           insets: NSDirectionalEdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4),
+                                                           identifier: "ledger-setup-git-error"), gap: 4),
+                LedgerUISetupItem("hint", LedgerUISetupNote(text: gitHint(for: gitFailure)), gap: 4),
+            ]
+        }
+        items.append(buttons("connect", [
+            .init(id: "ledger-setup-git-connect", title: gitFailure == nil ? String(localized: "连接") : String(localized: "再试一次"),
+                  variant: .primary, held: !canConnectGit, busy: busy, tap: LedgerUIFormAction { _ in connectGit() }),
+        ]))
+        return card(items)
     }
 
     private var canConnectGit: Bool {
@@ -521,45 +471,21 @@ struct LedgerSetupView: View {
     // MARK: Other ways
 
     private var otherCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            otherRow(String(localized: "Git 仓库"), String(localized: "GitHub、Gitea 等仓库里的 Beancount 账本"), "arrow.triangle.branch") {
+        var items = [
+            door(String(localized: "Git 仓库"), String(localized: "GitHub、Gitea 等仓库里的 Beancount 账本"), "arrow.triangle.branch", id: "local-ledger-add-git") {
                 switchTo(.git, said: String(localized: "Git 仓库"))
-            }
-            .accessibilityIdentifier("local-ledger-add-git")
-            otherRow(String(localized: "iCloud 里的账本"), String(localized: "另一台设备已开启 iCloud 同步的账本"), "icloud") { iCloudJoinPresented = true }
-            otherRow(String(localized: "本机文件夹"), String(localized: "已有 .bean 文件，直接接管"), "folder") { folderImportPresented = true }
-            otherRow(String(localized: "从备份恢复"), String(localized: "选择 .ledgerbackup 文件"), "clock.arrow.circlepath") { importer = .backup }
-            otherRow(String(localized: "手动开账向导"), String(localized: "不聊天，用表单选账户和分类"), "list.bullet.rectangle") { wizardPresented = true }
-            if session.isLocalOperationBusy {
-                ProgressView("正在打开账本").padding(.top, 6).frame(maxWidth: .infinity)
-            }
-        }
-        .ledgerCard(padding: 12)
-        .padding(.horizontal, 16)
+            },
+            door(String(localized: "iCloud 里的账本"), String(localized: "另一台设备已开启 iCloud 同步的账本"), "icloud") { iCloudJoinPresented = true },
+            door(String(localized: "本机文件夹"), String(localized: "已有 .bean 文件，直接接管"), "folder") { folderImportPresented = true },
+            door(String(localized: "从备份恢复"), String(localized: "选择 .ledgerbackup 文件"), "clock.arrow.circlepath") { importer = .backup },
+            door(String(localized: "手动开账向导"), String(localized: "不聊天，用表单选账户和分类"), "list.bullet.rectangle") { wizardPresented = true },
+        ]
+        if session.isLocalOperationBusy { items.append(LedgerUISetupItem("busy", LedgerUISetupOpening(text: String(localized: "正在打开账本")), gap: 12)) }
+        return card(items, spacing: 6)
     }
 
-    private func otherRow(_ title: String, _ detail: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(BalancedPalette.secondary)
-                    .frame(width: 24)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-                    Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(BalancedPalette.edge)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .frame(minHeight: 48)
-            .background(BalancedPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous).stroke(BalancedPalette.rule, lineWidth: 0.5))
-            .contentShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
+    private func door(_ title: String, _ detail: String, _ symbol: String, id: String? = nil, action: @escaping () -> Void) -> LedgerUISetupItem {
+        LedgerUISetupItem(symbol, LedgerUISetupDoor(id: id, title: title, detail: detail, symbol: symbol, enabled: !busy, tap: LedgerUIFormAction { action() }))
     }
 
     // MARK: Model
@@ -567,95 +493,55 @@ struct LedgerSetupView: View {
     /// The assistant needs a purchase for this provider: the way to it, and
     /// the form wizard, which costs nothing.
     private var lockedCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            cardHeader(String(localized: "解锁 Pilot"))
-            Text(LedgerBuiltinModel.isAvailable
-                 ? String(localized: "试用额度已用完，或你选的是自己的 API Key。买断或订阅后可以继续用 Pilot 开账，也可以用表单向导，不收费。")
-                 : String(localized: "Pilot 需要买断或订阅。你也可以用表单向导开账，不收费。"))
-                .balancedFont(size: LedgerType.note)
-                .foregroundStyle(BalancedPalette.meta)
-                .padding(.horizontal, 4)
-            Button("查看购买方案") { unlockPresented = true }
-                .buttonStyle(.balanced(.primary))
-                .accessibilityIdentifier("ai-onboarding-unlock")
-            if case .trial = settings.access, settings.catalog.provider(LedgerBuiltinModel.provider) != nil {
-                Button("改用内置模型试用") { settings.select(provider: LedgerBuiltinModel.provider) }
-                    .buttonStyle(.balanced(.outline))
-                    .accessibilityIdentifier("ai-onboarding-use-builtin")
-            }
-            Button("不用 AI，用表单向导") { wizardPresented = true }.buttonStyle(.balanced(.quiet))
-                .accessibilityIdentifier("ai-onboarding-skip")
+        var items = [
+            LedgerUISetupItem("head", LedgerUISetupHead(title: String(localized: "解锁 Pilot"))),
+            LedgerUISetupItem("why", LedgerUISetupNote(text: LedgerBuiltinModel.isAvailable
+                ? String(localized: "试用额度已用完，或你选的是自己的 API Key。买断或订阅后可以继续用 Pilot 开账，也可以用表单向导，不收费。")
+                : String(localized: "Pilot 需要买断或订阅。你也可以用表单向导开账，不收费。"))),
+            buttons("unlock", [
+                .init(id: "ai-onboarding-unlock", title: String(localized: "查看购买方案"), variant: .primary, tap: LedgerUIFormAction { _ in unlockPresented = true }),
+            ]),
+        ]
+        if case .trial = settings.access, settings.catalog.provider(LedgerBuiltinModel.provider) != nil {
+            items.append(buttons("builtin", [
+                .init(id: "ai-onboarding-use-builtin", title: String(localized: "改用内置模型试用"),
+                      tap: LedgerUIFormAction { _ in settings.select(provider: LedgerBuiltinModel.provider) }),
+            ]))
         }
-        .ledgerCard(padding: 12)
-        .padding(.horizontal, 16)
+        items.append(buttons("skip", [wizardButton()]))
+        return card(items)
     }
 
     private var modelCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            cardHeader(String(localized: "接上模型"), lock: String(localized: "只存钥匙串"))
-            VStack(spacing: 0) {
-                fieldRow(String(localized: "服务")) {
-                    Menu {
-                        ForEach(settings.catalog.providers) { provider in
-                            Button(provider.title) { settings.select(provider: provider.id); modelFailure = nil }
-                        }
-                    } label: {
-                        menuLabel(settings.providerTitle)
-                    }
-                    .accessibilityIdentifier("ledger-setup-provider")
-                }
-                Divider().overlay(BalancedPalette.rule)
-                fieldRow(String(localized: "模型")) {
-                    if settings.choice.isCustom {
-                        Button { settingsPresented = true } label: { menuLabel(String(localized: "在设置里填地址和模型")) }
-                            .buttonStyle(.plain)
-                    } else {
-                        Menu {
-                            ForEach(settings.catalog.provider(settings.choice.provider)?.models ?? []) { model in
-                                Button(model.title) { settings.select(model: model.id) }
-                            }
-                        } label: {
-                            menuLabel(settings.modelTitle)
-                        }
-                    }
-                }
-                Divider().overlay(BalancedPalette.rule)
-                fieldRow("API Key") {
-                    SecureField(String(localized: "粘贴你的 Key"), text: $modelKey)
-                        .balancedMono(size: LedgerType.note)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .submitLabel(.done)
-                        .onSubmit(saveModelKey)
-                        .accessibilityIdentifier("ledger-setup-model-key")
-                }
-            }
-            .ledgerInsetWell()
-            Text(modelFailure ?? String(localized: "对话只发给你选的服务。Key 不会出现在对话里，也不随账本同步。"))
-                .balancedFont(size: LedgerType.note)
-                .foregroundStyle(modelFailure == nil ? BalancedPalette.meta : BalancedPalette.expense)
-                .padding(.horizontal, 4)
-            Button("保存并继续", action: saveModelKey)
-                .buttonStyle(.balanced(.primary))
-                .disabled(modelKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !settings.choice.isComplete)
-                .accessibilityIdentifier("ai-onboarding-setup-model")
-            HStack(spacing: 0) {
-                Button("更多设置") { settingsPresented = true }.buttonStyle(.balanced(.quiet))
-                Button("不用 AI，用表单向导") { wizardPresented = true }.buttonStyle(.balanced(.quiet))
-                    .accessibilityIdentifier("ai-onboarding-skip")
-            }
-        }
-        .ledgerCard(padding: 12)
-        .padding(.horizontal, 16)
-    }
-
-    private func menuLabel(_ text: String) -> some View {
-        HStack(spacing: 4) {
-            Text(verbatim: text).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .medium))
-                .foregroundStyle(BalancedPalette.meta)
-        }
-        .contentShape(Rectangle())
+        let providers = settings.catalog.providers
+        let models = settings.catalog.provider(settings.choice.provider)?.models ?? []
+        let ready = !modelKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && settings.choice.isComplete
+        let model = settings.choice.isCustom
+            ? LedgerUISetupMenu(title: String(localized: "在设置里填地址和模型"), choices: [], look: .line, choose: LedgerUIFormAction { _ in })
+            : LedgerUISetupMenu(title: settings.modelTitle, choices: models.map(\.title), look: .line,
+                                choose: LedgerUIFormAction { settings.select(model: models[$0].id) })
+        return card([
+            LedgerUISetupItem("head", LedgerUISetupHead(title: String(localized: "接上模型"), lock: String(localized: "只存钥匙串"))),
+            LedgerUISetupItem("fields", LedgerUISetupRows(items: [
+                LedgerUISetupItem("provider", LedgerUISetupChoice(label: String(localized: "服务"), width: 64, menu: LedgerUISetupMenu(
+                    title: settings.providerTitle, choices: providers.map(\.title), look: .line, identifier: "ledger-setup-provider",
+                    choose: LedgerUIFormAction { settings.select(provider: providers[$0].id); modelFailure = nil }))),
+                LedgerUISetupItem("model", LedgerUISetupChoice(label: String(localized: "模型"), width: 64, menu: model,
+                                                              tap: settings.choice.isCustom ? LedgerUIFormAction { settingsPresented = true } : nil)),
+                field("key", "API Key", String(localized: "粘贴你的 Key"), $modelKey, kind: .secret, id: "ledger-setup-model-key",
+                      done: LedgerUIFormAction { saveModelKey() }),
+            ], inset: 0)),
+            LedgerUISetupItem("note", LedgerUISetupNote(text: modelFailure ?? String(localized: "对话只发给你选的服务。Key 不会出现在对话里，也不随账本同步。"),
+                                                        token: modelFailure == nil ? .meta : .expense)),
+            buttons("save", [
+                .init(id: "ai-onboarding-setup-model", title: String(localized: "保存并继续"), variant: .primary, held: !ready,
+                      tap: LedgerUIFormAction { _ in saveModelKey() }),
+            ]),
+            buttons("others", [
+                .init(id: "ledger-setup-settings", title: String(localized: "更多设置"), variant: .quiet, tap: LedgerUIFormAction { _ in settingsPresented = true }),
+                wizardButton(),
+            ], spacing: 0),
+        ])
     }
 
     private func saveModelKey() {
@@ -734,60 +620,45 @@ struct LedgerSetupView: View {
     }
 
     private func failure(_ error: LedgerAgentError) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(error.headline).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.expense)
-            if let detail = error.detail {
-                Text(detail).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).lineLimit(4)
-            }
-            HStack(spacing: 10) {
-                if case .locked = error {
-                    Button("查看购买方案") { unlockPresented = true }.buttonStyle(.balanced())
-                    Button("不用 AI，用表单向导") { wizardPresented = true }.buttonStyle(.balanced(.quiet))
-                } else if case .notConfigured = error {
-                    Button("设置模型") { settingsPresented = true }.buttonStyle(.balanced())
-                } else if case .quotaExceeded = error {
-                    // The free allowance ran out mid-setup: subscribe, or
-                    // finish with the form.
-                    if LedgerAssistantAccess.purchasesEnabled {
-                        Button("查看额度与订阅") { unlockPresented = true }.buttonStyle(.balanced())
-                    } else {
-                        Button("设置模型") { settingsPresented = true }.buttonStyle(.balanced())
-                    }
-                    Button("不用 AI，用表单向导") { wizardPresented = true }.buttonStyle(.balanced(.quiet))
-                } else {
-                    Button("重试") { conversation.retry() }.buttonStyle(.balanced())
-                    if case .invalidKey = error {
-                        Button("设置模型") { settingsPresented = true }.buttonStyle(.balanced(.quiet))
-                    }
-                }
-            }
+        var items = [LedgerUISetupItem("head", LedgerUISetupNote(text: error.headline, size: LedgerType.body, token: .expense, strong: true, side: 0))]
+        if let detail = error.detail { items.append(LedgerUISetupItem("why", LedgerUISetupNote(text: detail, token: .secondary, lines: 4, side: 0))) }
+        items.append(buttons("ways", waysOn(from: error)))
+        return card(items, id: "ai-onboarding-error", spacing: 8, padding: 14)
+            .transition(.opacity.combined(with: .offset(y: 12)))
+    }
+
+    private func waysOn(from error: LedgerAgentError) -> [LedgerUIFormButtons.Button] {
+        func model(_ variant: LedgerUIFormButtons.Variant) -> LedgerUIFormButtons.Button {
+            .init(id: "ai-onboarding-error-model", title: String(localized: "设置模型"), variant: variant, tap: LedgerUIFormAction { _ in settingsPresented = true })
         }
-        .ledgerCard(padding: 14)
-        .padding(.horizontal, 16)
-        .transition(.opacity.combined(with: .offset(y: 12)))
-        .accessibilityIdentifier("ai-onboarding-error")
+        func unlock(_ title: String) -> LedgerUIFormButtons.Button {
+            .init(id: "ai-onboarding-error-unlock", title: title, tap: LedgerUIFormAction { _ in unlockPresented = true })
+        }
+        let retry = LedgerUIFormButtons.Button(id: "ai-onboarding-error-retry", title: String(localized: "重试"), tap: LedgerUIFormAction { _ in conversation.retry() })
+        return switch error {
+        case .locked: [unlock(String(localized: "查看购买方案")), wizardButton("ai-onboarding-error-wizard")]
+        case .notConfigured: [model(.outline)]
+        // The free allowance ran out mid-setup: subscribe, or finish with
+        // the form.
+        case .quotaExceeded:
+            [LedgerAssistantAccess.purchasesEnabled ? unlock(String(localized: "查看额度与订阅")) : model(.outline), wizardButton("ai-onboarding-error-wizard")]
+        case .invalidKey: [retry, model(.quiet)]
+        default: [retry]
+        }
     }
 
     /// The plan is ready: what will be created, and the one button that
     /// creates it. The full structure is a tap away in the sheet.
     private var createCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            cardHeader(plan.title)
-            Text(planSummary).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary).padding(.horizontal, 4)
-            HStack(spacing: 8) {
-                Button("查看结构") { planPresented = true }
-                    .buttonStyle(.balanced())
-                    .accessibilityIdentifier("ai-onboarding-review")
-                Button { create() } label: {
-                    if creating { ProgressView().tint(BalancedPalette.onFill) } else { Text("创建账本") }
-                }
-                .buttonStyle(.balanced(.primary))
-                .disabled(busy)
-                .accessibilityIdentifier("ai-onboarding-create")
-            }
-        }
-        .ledgerCard(padding: 12)
-        .padding(.horizontal, 16)
+        card([
+            LedgerUISetupItem("head", LedgerUISetupHead(title: plan.title)),
+            LedgerUISetupItem("summary", LedgerUISetupNote(text: planSummary, token: .secondary)),
+            buttons("create", [
+                .init(id: "ai-onboarding-review", title: String(localized: "查看结构"), tap: LedgerUIFormAction { _ in planPresented = true }),
+                .init(id: "ai-onboarding-create", title: String(localized: "创建账本"), variant: .primary, held: busy, busy: creating,
+                      tap: LedgerUIFormAction { _ in create() }),
+            ], spacing: 8),
+        ])
         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)).combined(with: .offset(y: 12)))
     }
 
@@ -1162,35 +1033,6 @@ private struct LedgerSetupStripGlass: ViewModifier {
             content.glassEffect(.regular.interactive(), in: Capsule())
         } else {
             content.background(Capsule().fill(BalancedPalette.sunken))
-        }
-    }
-}
-
-/// Wraps its children onto as many rows as they need.
-struct LedgerSetupFlow: Layout {
-    var spacing: CGFloat = 6
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width { y += row + spacing; x = 0; row = 0 }
-            x += size.width + spacing
-            row = max(row, size.height)
-            widest = max(widest, x - spacing)
-        }
-        return CGSize(width: proposal.width ?? widest, height: y + row)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX { y += row + spacing; x = bounds.minX; row = 0 }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            row = max(row, size.height)
         }
     }
 }
