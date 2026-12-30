@@ -38,7 +38,7 @@ settings:
     LEDGER_AI_RELAY_URL: ""
 
 packages:
-  # SwiptermKit 0.2.2026120804 on LedgerCore's Go runtime, from
+  # SwiptermKit on LedgerCore's Go runtime, from
   # scripts/build-swipterm-ios.sh.
   SwiptermKit:
     path: ../../server/.build/swipterm-ios/SwiptermKit

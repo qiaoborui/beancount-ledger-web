@@ -40,12 +40,13 @@ cp "${server_root}/go.mod" "${server_root}/go.sum" "${source_root}/"
 
 cd "${source_root}"
 go mod edit -go=1.26.0
-# scripts/build-swipterm-ios.sh: bind SwiptermKit's network stack into this
+# scripts/build-swipterm-ios.sh: link SwiptermKit's network stack into this
 # framework, so the App has one Go runtime. Its cgo links libvmm.a, which that
 # script extracts for the device, the arm64 simulator and (with
 # LEDGERCORE_MACCATALYST=1) arm64 Mac Catalyst only.
 bind_targets="ios,iossimulator"
 bind_packages=(./mobilecore ./mobilegit ./mobileagent)
+ldflags="-s -w"
 if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
   go mod edit -go="$(go mod edit -json "${SWIPTERMKIT_ROOT}/go.mod" | python3 -c 'import json,sys; print(json.load(sys.stdin)["Go"])')"
   # The zero pseudo-version: the replace below supplies the code.
@@ -58,7 +59,10 @@ if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
     # build-swipterm-ios.sh extracts a Mac Catalyst libvmm.a too, arm64 only.
     bind_targets+=",maccatalyst/arm64"
   fi
-  bind_packages+=(github.com/swipt-automation/SwiptermKit/libswipterm)
+  # Its C entry points are what Swift calls, so it is linked in, not bound.
+  printf 'package mobilecore\n\nimport _ "github.com/swipt-automation/SwiptermKit/libswipterm/bindings"\n' > mobilecore/swiptermkit.go
+  # As SwiptermKit builds it: its network libraries reach into net/http.
+  ldflags+=" -checklinkname=0"
   # gobind type-checks the packages for GOOS=ios with cgo on but without a C
   # compiler for it, and the network stack's VM binding is cgo only. Any iOS
   # clang does for type-checking; gomobile sets its own for the real build.
@@ -77,9 +81,6 @@ go mod edit \
 go mod download golang.org/x/mobile golang.org/x/text
 go get -tool "golang.org/x/mobile/cmd/gobind@${GOMOBILE_VERSION}"
 if [[ -n "${SWIPTERMKIT_ROOT:-}" ]]; then
-  # Something must import it, or tidy drops the requirement.
-  mkdir -p internal/swiptermlink
-  printf 'package swiptermlink\n\nimport _ "github.com/swipt-automation/SwiptermKit/libswipterm"\n' > internal/swiptermlink/link.go
   go mod tidy
 fi
 
@@ -87,7 +88,7 @@ fi
   -target="${bind_targets}" \
   -iosversion="${IOS_MIN_VERSION}" \
   -tags="${PIG_STRIP_TAGS}" \
-  -ldflags="-s -w" \
+  -ldflags="${ldflags}" \
   -trimpath \
   -o "${staging_dir}/LedgerCore.xcframework" \
   "${bind_packages[@]}"
