@@ -117,6 +117,23 @@ private struct LedgerAgentArtifactRowLabel: View {
     }
 }
 
+#if DEBUG
+/// A redacted page still reads to VoiceOver: the UI test reads the redaction
+/// the page is drawn with here instead.
+private struct LedgerAgentArtifactRedactionProbe: View {
+    @Environment(\.redactionReasons) private var reasons
+
+    var body: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .allowsHitTesting(false)
+            .accessibilityElement()
+            .accessibilityLabel(Text(verbatim: reasons.isEmpty ? "drawn" : "privacy-redacted"))
+            .accessibilityIdentifier("ledger-agent-artifact-redaction")
+    }
+}
+#endif
+
 /// One artifact full screen: the page, its versions, and 继续修改.
 struct LedgerAgentArtifactScreen: View {
     /// What to show first: the version a reply wrote, or the latest.
@@ -229,6 +246,9 @@ struct LedgerAgentArtifactScreen: View {
             }
             .privacySensitive()
         }
+        #if DEBUG
+        .overlay(alignment: .topLeading) { LedgerAgentArtifactRedactionProbe() }
+        #endif
         .task(id: shelf.revision) { await load() }
         .sheet(item: $shared, onDismiss: discardExport) { file in
             LedgerAgentShareSheet(url: file.url)
