@@ -83,6 +83,8 @@ struct LedgerUIPickerRow: LedgerUIFormContent {
             shrink.priority = .init(60)
             NSLayoutConstraint.activate([
                 top, foot, shrink,
+                // A large amount leaves the name half of the line.
+                words.widthAnchor.constraint(greaterThanOrEqualTo: balance.widthAnchor),
                 control.leadingAnchor.constraint(equalTo: leadingAnchor, constant: LedgerSpace.page),
                 trailingAnchor.constraint(equalTo: control.trailingAnchor, constant: LedgerSpace.page),
                 control.heightAnchor.constraint(greaterThanOrEqualToConstant: 56),
@@ -108,6 +110,8 @@ struct LedgerUIPickerRow: LedgerUIFormContent {
             LedgerUI.set(title, content.title, font: LedgerUI.font(LedgerType.body, content.selected ? .semibold : .medium), color: .ledgerThemed(.ink))
             path.isHidden = content.path == nil
             LedgerUI.set(path, content.path ?? "", font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(.meta))
+            // The words' own style would cut the second line without a mark.
+            for label in [title, path] { label.lineBreakMode = .byTruncatingTail }
             balance.isHidden = content.balance == nil
             LedgerUI.set(balance, content.balance ?? "", font: LedgerUI.font(LedgerType.body).ledgerMonospacedDigits, color: .ledgerThemed(.secondary))
             tick.isHidden = !content.selected

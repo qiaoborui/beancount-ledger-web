@@ -165,7 +165,7 @@ struct LedgerAccountPicker: View {
     }
 
     private func empty(_ title: String, detail: String) -> LedgerUIFormItem {
-        .content(id: "empty", LedgerUIEmptyNote(symbol: "magnifyingglass", title: title, detail: detail))
+        .content(id: "empty", LedgerUIEmptyNote(symbol: "magnifyingglass", title: title, detail: detail, side: LedgerSpace.page))
     }
 
     private func label(_ id: String, _ text: String) -> LedgerUIFormItem { .content(id: "label-" + id, LedgerUIPickerLabel(text: text)) }
