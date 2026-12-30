@@ -59,6 +59,8 @@ struct LedgerUIFormRow: Equatable {
     var labelled = false
     /// Its least height, where that is not the form's.
     var least: CGFloat?
+    /// Between its title and its line of detail.
+    var spread: CGFloat = 2
     /// Between its edge and its content, where that is not the form's.
     var side: CGFloat?
 }
@@ -154,8 +156,13 @@ struct LedgerUIFormStyle {
     var capped = true
     /// Any drag puts the keyboard away.
     var hushes = false
+    /// A footnote keeps the hairline under it before a heading too.
+    var lined = false
     /// Rows come and go at once, but for the lines of a fold.
     var steady = false
+
+    /// The least height of words between a row's margins.
+    var leastWords: CGFloat { max(0, leastRow - 2 * pad) }
 
     /// `Form` as SwiftUI draws it.
     static var system: LedgerUIFormStyle {
@@ -255,7 +262,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                     separator.bottomSeparatorVisibility = bare ? .hidden : .visible
                     let caps = style.capped && index == IndexPath(item: 0, section: 0) && sections[0].header == nil
                     separator.topSeparatorVisibility = caps ? .visible : .hidden
-                    if let rule = sections[index.section].rule {
+                    // A fold's own line starts at its title.
+                    if let rule = Self.folds(items[item]) == nil ? sections[index.section].rule : nil {
                         let insets = NSDirectionalEdgeInsets(top: 0, leading: rule, bottom: 0, trailing: style.side)
                         separator.topSeparatorInsets = insets
                         separator.bottomSeparatorInsets = insets
@@ -368,7 +376,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             view.fill(sections[section].header ?? "", header: true, first: section == 0, ruled: false, style: style)
         } else {
             // A plain list draws a footnote as one more row, unless a heading comes next.
-            view.fill(sections[section].footer ?? "", header: false, first: false, ruled: !style.cards && !titled(after: section), style: style)
+            view.fill(sections[section].footer ?? "", header: false, first: false, ruled: !style.cards && (style.lined || !titled(after: section)), style: style)
         }
     }
 
@@ -454,7 +462,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
     }
 
     /// Whether a fold is open; nil for anything else.
-    private static func folds(_ item: LedgerUIFormItem) -> Bool? {
+    private static func folds(_ item: LedgerUIFormItem?) -> Bool? {
         guard case let .content(_, content, _) = item else { return nil }
         return (content as? LedgerUIImportFold)?.open
     }
@@ -585,6 +593,12 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
     private var head: NSLayoutConstraint!
     private var tailHead: NSLayoutConstraint!
 
+    /// The arrow of a row that cannot be used.
+    private static let faint = UIColor { traits in
+        let arrow = UIColor.tertiaryLabel.resolvedColor(with: traits)
+        return arrow.withAlphaComponent(arrow.cgColor.alpha / 2)
+    }
+
     static var ground: UIBackgroundConfiguration {
         var ground = UIBackgroundConfiguration.listGroupedCell()
         ground.backgroundColor = LedgerUIPalette.surface
@@ -659,7 +673,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         // The system's arrow keeps some of its own.
         if row.end == .disclosure { sides[1].constant -= 6 }
         grounded = style.cards
-        accessories = row.end == .disclosure ? [.disclosureIndicator()] : []
+        accessories = row.end == .disclosure ? [.disclosureIndicator(options: .init(tintColor: row.enabled ? .tertiaryLabel : Self.faint))] : []
         icon.isHidden = row.icon == nil
         icon.image = row.icon.flatMap { LedgerAgentRowType.symbol($0, size: row.labelled ? LedgerUIFormLabel.symbol : 17) }
         iconWidth.constant = row.labelled ? LedgerUIFormLabel.width : 26
@@ -677,6 +691,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             ]))
             title.attributedText = text
         }
+        words.spacing = row.spread
         detail.isHidden = row.detail == nil
         LedgerUI.set(detail, row.detail ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         value.isHidden = row.value == nil

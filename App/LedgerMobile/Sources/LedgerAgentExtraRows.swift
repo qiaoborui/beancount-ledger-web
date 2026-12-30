@@ -786,16 +786,28 @@ final class LedgerAgentCategoryTag: UIView {
         let color: UIColor = label.isUncategorized ? .ledgerThemed(.expense) : .ledgerThemed(.secondary)
         let text = UILabel()
         text.text = label.text
-        text.font = LedgerAgentRowType.font(LedgerType.note, label.isUncategorized ? .medium : .regular)
+        text.font = LedgerAgentRowType.font(LedgerType.note, label.isUncategorized ? .semibold : .regular, relativeTo: .caption1)
         text.textColor = color
         text.numberOfLines = 0
-        let line = UIStackView(arrangedSubviews: [text])
-        line.spacing = 4
-        line.alignment = .firstBaseline
+        text.setContentCompressionResistancePriority(.required, for: .vertical)
+        text.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(text)
+        var start = leadingAnchor
+        var gap: CGFloat = 9
         if label.isUncategorized {
             let icon = UIImageView(image: LedgerAgentRowType.symbol("questionmark.circle.fill", size: 11, weight: .semibold))
             icon.tintColor = color
-            line.insertArrangedSubview(icon, at: 0)
+            // On the words' first line, whose height alone makes the capsule's.
+            icon.setContentHuggingPriority(.required, for: .horizontal)
+            icon.setContentCompressionResistancePriority(.required, for: .horizontal)
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(icon)
+            NSLayoutConstraint.activate([
+                icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 9),
+                icon.firstBaselineAnchor.constraint(equalTo: text.firstBaselineAnchor),
+            ])
+            start = icon.trailingAnchor
+            gap = 4
             backgroundColor = UIColor.ledgerThemed(.expense).withAlphaComponent(0.10)
             layer.borderWidth = 1
             layer.borderColor = UIColor.ledgerThemed(.expense).resolvedColor(with: traitCollection).cgColor
@@ -805,7 +817,12 @@ final class LedgerAgentCategoryTag: UIView {
         } else {
             backgroundColor = .ledgerThemed(.selected)
         }
-        LedgerAgentCards.pin(line, in: self, insets: UIEdgeInsets(top: 3, left: 9, bottom: 3, right: 9))
+        NSLayoutConstraint.activate([
+            text.leadingAnchor.constraint(equalTo: start, constant: gap),
+            text.topAnchor.constraint(equalTo: topAnchor, constant: 3),
+            bottomAnchor.constraint(equalTo: text.bottomAnchor, constant: 3),
+            trailingAnchor.constraint(equalTo: text.trailingAnchor, constant: 9),
+        ])
         isAccessibilityElement = true
         accessibilityLabel = label.isUncategorized ? String(localized: "未分类") : String(localized: "分类：\(label.text)")
         accessibilityIdentifier = label.isUncategorized ? "ledger-category-uncategorized" : "ledger-category-tag"

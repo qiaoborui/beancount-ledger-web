@@ -68,14 +68,15 @@ struct PostDateBackfillView: View {
     private var sections: [LedgerUIFormSection] {
         guard let result else {
             let busy = LedgerUIImportBusy(text: String(localized: "正在扫描已归档的汇丰账单…"))
-            return isScanning ? [LedgerUIFormSection(id: "scan", items: [.content(id: "scan", busy, ruled: true)]).listed] : []
+            let inset = LedgerUIImportBusy.inset
+            return isScanning ? [LedgerUIFormSection(id: "scan", items: [.content(id: "scan", busy, ruled: true)], rule: inset, closing: inset).listed] : []
         }
         return [summarySection(result), fillSection(result), reviewSection(result), duplicateSection(result)].compactMap { $0 }
     }
 
     private func summarySection(_ result: LedgerPostDateBackfill) -> LedgerUIFormSection {
         func words(_ id: String, _ text: String, _ token: LedgerThemeToken) -> LedgerUIFormItem {
-            .content(id: id, LedgerUIFormWords(text: text, token: token), ruled: true)
+            .content(id: id, LedgerUIFormWords(text: text, token: token, least: Self.style.leastWords), ruled: true)
         }
         var items = [words("scanned", String(localized: "扫描 \(result.documents) 份账单、\(result.bankRows) 条银行记录；账本里还有 \(result.missingPostDate) 笔卡片分录缺少记账日。"), .secondary)]
         for (index, warning) in result.warnings.enumerated() { items.append(words("warning-\(index)", warning, .ink)) }

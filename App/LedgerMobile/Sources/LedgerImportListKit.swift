@@ -72,7 +72,8 @@ struct LedgerUIImportRow: LedgerUIFormContent {
             row.axis = .horizontal
             row.alignment = .top
             pin(row, NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 16))
-            LedgerUIFormLine.under(row, in: self)
+            // Under a row that opens, over the list's own.
+            if content.edit != nil { LedgerUIFormLine.under(row, in: self) }
         }
 
         override func fill() {
@@ -150,11 +151,19 @@ struct LedgerUIImportRow: LedgerUIFormContent {
                 ring.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LedgerUIWell, _) in
                     view.layer.borderColor = UIColor.ledgerThemed(.ink).resolvedColor(with: view.traitCollection).cgColor
                 }
+                // Half its line lies outside the 6pt it takes.
+                let mark = UIView()
+                ring.translatesAutoresizingMaskIntoConstraints = false
+                mark.addSubview(ring)
                 NSLayoutConstraint.activate([
+                    mark.widthAnchor.constraint(equalToConstant: 6),
+                    mark.heightAnchor.constraint(equalToConstant: 6),
                     ring.widthAnchor.constraint(equalToConstant: 7.5),
                     ring.heightAnchor.constraint(equalToConstant: 7.5),
+                    ring.centerXAnchor.constraint(equalTo: mark.centerXAnchor),
+                    ring.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
                 ])
-                apart(LedgerUI.stack([ring, add(note, LedgerType.note, .ink, .semibold)], axis: .horizontal, spacing: 5.25, alignment: .center))
+                apart(LedgerUI.stack([mark, add(note, LedgerType.note, .ink, .semibold)], axis: .horizontal, spacing: 6, alignment: .center))
             }
             if let stamp = content.stamp {
                 let label = LedgerUI.label(stamp, font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(.secondary))
@@ -186,6 +195,64 @@ struct LedgerUIImportFilters: LedgerUIFormContent {
     private final class FiltersView: LedgerUIFormContentView<LedgerUIImportFilters> {
         private let row = UIStackView()
 
+        /// A set's name and count in the middle of its part: smaller where they
+        /// do not fit, and then the name cut short right before the count.
+        private final class Words: UIView {
+            private let name = UILabel(), count = UILabel()
+            private let title: String
+            private let picked: Bool
+            private var scale: CGFloat = 1
+
+            init(_ title: String, count number: Int, picked: Bool) {
+                self.title = title
+                self.picked = picked
+                super.init(frame: .zero)
+                name.textColor = .ledgerThemed(picked ? .ink : .meta)
+                count.textColor = .ledgerThemed(.meta)
+                count.text = "\(number)"
+                addSubview(name)
+                addSubview(count)
+                write()
+            }
+
+            required init?(coder: NSCoder) { nil }
+
+            private func write() {
+                let words = LedgerUI.font(LedgerType.body, picked ? .semibold : .regular)
+                let figures = LedgerUI.font(LedgerType.note).ledgerMonospacedDigits
+                name.font = words.withSize(words.pointSize * scale)
+                count.font = figures.withSize(figures.pointSize * scale)
+                name.text = title
+            }
+
+            override var intrinsicContentSize: CGSize {
+                let sizes = (name.intrinsicContentSize, count.intrinsicContentSize)
+                return CGSize(width: UIView.noIntrinsicMetric, height: max(sizes.0.height, sizes.1.height))
+            }
+
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                guard bounds.width > 0 else { return }
+                let before = scale
+                scale = 1
+                write()
+                let whole = name.intrinsicContentSize.width + 4 + count.intrinsicContentSize.width
+                scale = min(1, max(0.8, bounds.width / whole))
+                if scale < 1 { write() }
+                let digits = count.intrinsicContentSize, room = bounds.width - 4 - digits.width
+                var kept = title
+                while name.intrinsicContentSize.width > room + 0.5, !kept.isEmpty {
+                    kept.removeLast()
+                    name.text = kept + "…"
+                }
+                let size = name.intrinsicContentSize
+                let left = max(0, (bounds.width - size.width - 4 - digits.width) / 2)
+                name.frame = CGRect(x: left, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
+                count.frame = CGRect(x: left + size.width + 4, y: (bounds.height - digits.height) / 2, width: digits.width, height: digits.height)
+                if before != scale { invalidateIntrinsicContentSize() }
+            }
+        }
+
         override func build() {
             row.spacing = 2
             row.distribution = .fillEqually
@@ -209,22 +276,7 @@ struct LedgerUIImportFilters: LedgerUIFormContent {
             for old in row.arrangedSubviews { old.removeFromSuperview() }
             for (index, choice) in content.choices.enumerated() {
                 let picked = index == content.chosen
-                let label = UILabel()
-                label.numberOfLines = 1
-                label.adjustsFontSizeToFitWidth = true
-                label.minimumScaleFactor = 0.8
-                LedgerUI.set(label, choice.title, font: LedgerUI.font(LedgerType.body, picked ? .semibold : .regular),
-                             color: .ledgerThemed(picked ? .ink : .meta))
-                let text = NSMutableAttributedString(attributedString: label.attributedText ?? NSAttributedString())
-                let gap = NSTextAttachment()
-                gap.image = UIImage()
-                gap.bounds = CGRect(x: 0, y: 0, width: 4, height: 0)
-                text.append(NSAttributedString(attachment: gap))
-                text.append(NSAttributedString(string: "\(choice.count)", attributes: [
-                    .font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits, .foregroundColor: UIColor.ledgerThemed(.meta),
-                ]))
-                label.attributedText = text
-                label.textAlignment = .center
+                let label = Words(choice.title, count: choice.count, picked: picked)
                 let key = LedgerUIEntryControl()
                 if picked {
                     let mark = LedgerUIWell(color: UIColor.ledgerThemed(.ink).withAlphaComponent(0.08), radius: nil)
@@ -248,6 +300,9 @@ struct LedgerUIImportFilters: LedgerUIFormContent {
 
 /// A title that opens the lines after it, as a `DisclosureGroup` in a list.
 struct LedgerUIImportFold: LedgerUIFormContent {
+    /// Where the lines it opens start.
+    static let inset: CGFloat = 36
+
     var id: String
     var title: String
     var open: Bool
@@ -259,7 +314,7 @@ struct LedgerUIImportFold: LedgerUIFormContent {
     private final class FoldView: LedgerUIFormContentView<LedgerUIImportFold> {
         private let press = ImportPress()
         private let title = UILabel()
-        private let arrow = LedgerUI.symbol("chevron.right", size: 13, weight: .semibold, color: .ledgerThemed(.fill))
+        private let arrow = LedgerUI.symbol("chevron.right", size: 13.8, weight: .semibold, color: .ledgerThemed(.fill))
 
         override func build() {
             title.numberOfLines = 0
@@ -268,12 +323,17 @@ struct LedgerUIImportFold: LedgerUIFormContent {
                        NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16), centered: true)
             press.words = [title]
             press.tap = { [weak self] in self?.content.tap.run(()) }
-            pin(press, .zero, least: 44)
+            pin(press, .zero, least: LedgerUIFormStyle.plain.leastRow)
         }
 
         override func fill() {
             LedgerUI.set(title, content.title, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary))
+            // The arrow grows with the words, as a list's own does.
+            arrow.image = UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(
+                pointSize: LedgerTextSizeOverride.scaledValue(13.8, style: .body), weight: .semibold))
             press.allow(content.enabled)
+            // Only the rows under it fade while the page is busy.
+            press.alpha = 1
             press.accessibilityIdentifier = content.id
             press.accessibilityLabel = content.title
             press.accessibilityValue = content.open ? String(localized: "已展开") : String(localized: "已收起")
@@ -293,7 +353,10 @@ struct LedgerUIImportPair: LedgerUIFormContent {
     private final class PairView: LedgerUIFormContentView<LedgerUIImportPair> {
         private let row = UIStackView()
 
-        override func build() { pin(row, NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)) }
+        override func build() {
+            row.alignment = .center
+            pin(row, NSDirectionalEdgeInsets(top: 15, leading: LedgerUIImportFold.inset, bottom: 15, trailing: 16), least: LedgerUIFormStyle.plain.leastWords)
+        }
 
         override func fill() {
             for old in row.arrangedSubviews { old.removeFromSuperview() }
@@ -360,6 +423,8 @@ struct LedgerUIImportFindings: LedgerUIFormContent {
 /// The page is being read.
 struct LedgerUIImportBusy: LedgerUIFormContent {
     var text: String
+    /// Where its words, and the hairlines around it, start.
+    @MainActor static var inset: CGFloat { 26 + LedgerUISmallWheel.room }
 
     func makeContentView() -> any UIView & UIContentView { BusyView(self) }
 
@@ -371,7 +436,7 @@ struct LedgerUIImportBusy: LedgerUIFormContent {
         override func fill() {
             for old in row.arrangedSubviews { old.removeFromSuperview() }
             let words = ImportPiece.words(content.text, lines: 0)
-            let wheel = LedgerUISmallWheel()
+            let wheel = LedgerUISmallWheel(roomy: true)
             wheel.setContentHuggingPriority(.required, for: .horizontal)
             row.addArrangedSubview(ImportWords(LedgerUI.stack([wheel, words], axis: .horizontal, spacing: 10, alignment: .center), words: [words]))
         }
