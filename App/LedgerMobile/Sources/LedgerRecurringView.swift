@@ -182,34 +182,6 @@ struct LedgerRecurringView: View {
     }
 }
 
-/// The overview's one line about recurring entries, only while some are due.
-struct LedgerRecurringDueRow: View {
-    let session: LedgerSession
-    /// Changes with the ledger revision and the day.
-    let refreshKey: String
-    @State private var count = 0
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if count > 0 {
-                Button { session.recurringPresented = true } label: {
-                    LedgerCard {
-                        LedgerCardRow(systemImage: "repeat", title: String(localized: "\(count) 笔周期账单待记账"))
-                    }
-                }
-                .buttonStyle(LedgerCardPressStyle(cornerRadius: LedgerRound.card))
-                .padding(.horizontal, 20)
-                .padding(.bottom, 12)
-                .accessibilityIdentifier("overview-recurring-due")
-            }
-        }
-        .task(id: refreshKey) {
-            guard session.isLocal, let snapshot = try? await session.recurringRules() else { return }
-            count = LedgerRecurringSchedule.dueRecords(snapshot.rules, today: LedgerDateRange.today(now: session.now)).count
-        }
-    }
-}
-
 /// One due period: check the amount and day, then the change preview; or skip it.
 private struct LedgerRecurringRecordSheet: View {
     @EnvironmentObject private var session: LedgerSession

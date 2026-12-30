@@ -99,6 +99,12 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     private final class WordsView: LedgerUIFormContentView<LedgerUIFormWords> {
         private let words = LedgerAgentRowText()
 
+        override func supports(_ configuration: any UIContentConfiguration) -> Bool {
+            guard let next = configuration as? LedgerUIFormWords else { return false }
+            return next.insets == content.insets && next.least == content.least && next.most == content.most
+                && next.underlined == content.underlined
+        }
+
         override func build() {
             let box = UIView()
             if let most = content.most {

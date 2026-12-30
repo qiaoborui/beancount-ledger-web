@@ -5,7 +5,7 @@ import UIKit
 // year's events where they were, a row for each, and the directive the editor
 // writes. Each is a content of a card page (`LedgerUICardPart.content`).
 
-/// `LedgerEventAmount`: what something cost, or in green what it brought in.
+/// What something cost, or in green what it brought in.
 struct LedgerUIEventMoney: Equatable {
     var net: Int
     var currency: String
