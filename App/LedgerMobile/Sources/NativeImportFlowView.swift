@@ -1844,7 +1844,7 @@ private struct ImportEntryEditor: View {
             // this entry has unsaved edits, so nothing is dropped silently.
             sections.insert(LedgerUIFormSection(id: "steps", items: [.content(id: "steps", LedgerUIImportSteps(
                 text: "\(position.title) \(position.index) / \(position.count)", back: !hasChanges && position.index > 1,
-                ahead: !hasChanges && position.index < position.count, step: LedgerUIFormAction { onStep($0) }))]), at: 0)
+                ahead: !hasChanges && position.index < position.count, step: LedgerUIFormAction { onStep($0) }), ruled: true)], rule: 4, ruleEnd: 0), at: 0)
         }
         return sections
     }

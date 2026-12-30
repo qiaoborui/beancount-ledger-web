@@ -32,6 +32,9 @@ class LedgerUIPlainListController: UIViewController, UICollectionViewDelegate {
     /// Where the list begins: under the page's head, where a page has one.
     var headAnchor: NSLayoutYAxisAnchor { view.topAnchor }
 
+    /// The list runs on behind the keyboard, rather than end there.
+    var runsOn: Bool { false }
+
     /// The list's layout.
     func makeLayout() -> UICollectionViewLayout { UICollectionViewCompositionalLayout.list(using: .init(appearance: .plain)) }
 
@@ -61,7 +64,7 @@ class LedgerUIPlainListController: UIViewController, UICollectionViewDelegate {
             collection.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collection.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             collection.topAnchor.constraint(equalTo: headAnchor),
-            collection.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            collection.bottomAnchor.constraint(equalTo: runsOn ? view.bottomAnchor : view.keyboardLayoutGuide.topAnchor),
         ])
     }
 

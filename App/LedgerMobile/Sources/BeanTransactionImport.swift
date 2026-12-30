@@ -48,7 +48,7 @@ struct BeanTransactionImportView: View {
     private var fileSection: LedgerUIFormSection {
         LedgerUIFormSection(id: "file", items: [
             .content(id: "file", LedgerUIBeanFile(name: file.name, detail: String(localized: "\(file.data.count) 字节 · UTF-8 编码")), ruled: true),
-        ]).listed
+        ], rule: LedgerUIBeanFile.rule, ruleEnd: 0).listed
     }
 
     private var textSection: LedgerUIFormSection {
