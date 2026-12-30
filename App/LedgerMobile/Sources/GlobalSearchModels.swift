@@ -131,7 +131,7 @@ enum LedgerGlobalSearch {
         }
         if (scope == .all || scope == .accounts), filters.tag == nil, !filters.hasDateRange {
             result.accounts = accounts.filter {
-                (filters.account == nil || filters.account == $0.account)
+                !$0.isHidden && (filters.account == nil || filters.account == $0.account)
                     && matchesQuery([$0.account, $0.label, $0.alias ?? "", $0.currency, $0.group].joined(separator: " "))
             }
         }

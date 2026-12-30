@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -66,6 +67,9 @@ type AccountOperation struct {
 	Group    string `json:"group,omitempty"`
 	// Icon is the symbol name a client draws the account with (`icon` metadata).
 	Icon string `json:"icon,omitempty"`
+	// Hidden leaves the account out of the app's pages and statistics, or
+	// brings it back; nil keeps it as it is (`hidden` metadata).
+	Hidden *bool `json:"hidden,omitempty"`
 }
 
 type LedgerEntry struct {
@@ -1502,6 +1506,13 @@ func updateAccountMetadata(text string, operation AccountOperation) (string, err
 	if icon := strings.TrimSpace(operation.Icon); icon != "" {
 		block = setMetadataLine(block, "icon", metadataValueToBean(icon))
 	}
+	if operation.Hidden != nil {
+		if *operation.Hidden {
+			block = setMetadataLine(block, hiddenAccountKey, metadataValueToBean(true))
+		} else {
+			block = removeMetadataLine(block, hiddenAccountKey)
+		}
+	}
 	nextLines := append([]string{}, lines[:start]...)
 	nextLines = append(nextLines, block...)
 	nextLines = append(nextLines, lines[end:]...)
@@ -1560,6 +1571,11 @@ func setMetadataLine(block []string, key, value string) []string {
 	return append(block, line)
 }
 
+func removeMetadataLine(block []string, key string) []string {
+	pattern := regexp.MustCompile(`^\s+` + regexp.QuoteMeta(key) + `:`)
+	return slices.DeleteFunc(block, func(line string) bool { return pattern.MatchString(line) })
+}
+
 func operationSummary(operation AccountOperation) string {
 	parts := []string{operation.Kind, operation.Account}
 	if strings.TrimSpace(operation.Alias) != "" {
@@ -1570,6 +1586,9 @@ func operationSummary(operation AccountOperation) string {
 	}
 	if icon := strings.TrimSpace(operation.Icon); icon != "" {
 		parts = append(parts, "icon="+icon)
+	}
+	if operation.Hidden != nil {
+		parts = append(parts, fmt.Sprintf("hidden=%t", *operation.Hidden))
 	}
 	return strings.Join(parts, " ") + "\n"
 }

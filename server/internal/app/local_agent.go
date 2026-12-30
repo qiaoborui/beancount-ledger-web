@@ -71,6 +71,7 @@ func LocalAgentSystemPrompt(canEdit bool) string {
 2. 简单总额、收入、支出和分类汇总优先用 get_ledger_summary；明细检索用 search_transactions。
 3. 所有金额都是所属币种的主单位（amountUnit=major，例如 12.34 CNY、12.34 USD，不是分），绝不乘以 100。币种以工具结果为准：BQL 的 value 列和汇总按 valuationCurrency 折算，amount 列是原币金额；不要默认都是人民币。
 ` + writing + `
+   账户的 open 下写着 hidden: TRUE 的是用户隐藏的账户：App 的页面和查询类工具都不统计它，只经过它的交易也查不到。用户没有问到就不用提；明确问到这个账户时再读账本文件回答，并说明它已隐藏。用户要隐藏或恢复账户时，在它的 open 下加上或删掉这一行，只用于 Assets 和 Liabilities 账户。
 5. 不提供 Shell 和网络访问；文件工具只能操作账本目录（草稿副本）里的非隐藏文件。
 6. 不复述密码、验证码、Token 或银行卡号。
 7. 回复使用简洁中文，让用户一眼看到结论和要他处理的事：

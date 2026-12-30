@@ -460,6 +460,12 @@ func rebaseLocalSnapshotRoot(snapshot *LedgerSnapshot, oldRoot, newRoot string, 
 		snapshot.localSource = &localSourceDrafts{controls: source.controls,
 			controlIndices: source.controlIndices, deferred: source.deferred}
 	}
+	if derived := snapshot.derived; derived != nil {
+		// Holds the old paths, too.
+		derived.mu.Lock()
+		derived.visible = nil
+		derived.mu.Unlock()
+	}
 	snapshot.LedgerVersion = version
 	snapshot.localReadModelID = localSnapshotSequence.Add(1)
 	return snapshot
