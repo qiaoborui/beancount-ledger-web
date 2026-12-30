@@ -35,7 +35,6 @@ enum LedgerLayout {
     /// From this content width the overview sets its sections in two columns.
     static let twoColumnMinWidth: CGFloat = 960
     static let regularPagePadding: CGFloat = 24
-    static let compactTabBarClearance: CGFloat = 24
 }
 
 /// Ambient motion runs for people and stops for machines. A repeating Core
