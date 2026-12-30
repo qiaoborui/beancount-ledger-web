@@ -96,14 +96,12 @@ struct LedgerUILibraryLedger: LedgerUIFormContent, LedgerUISwipedContent {
             done(false)
         }
         remove.image = UIImage(systemName: "trash")
-        remove.accessibilityIdentifier = "local-ledger-swipe-delete-\(key)"
         let edit = UIContextualAction(style: .normal, title: String(localized: "编辑")) { _, _, done in
             self.edit.run(())
             done(true)
         }
         edit.image = UIImage(systemName: "pencil")
         edit.backgroundColor = .ledgerThemed(.fill)
-        edit.accessibilityIdentifier = "local-ledger-swipe-edit-\(key)"
         let swipe = UISwipeActionsConfiguration(actions: [remove, edit])
         swipe.performsFirstActionWithFullSwipe = false
         return swipe
@@ -116,6 +114,7 @@ struct LedgerUILibraryLedger: LedgerUIFormContent, LedgerUISwipedContent {
         private let place = UILabel()
         private let dot = UILabel()
         private let file = UILabel()
+        private var half: NSLayoutConstraint!
 
         override func build() {
             for label in [name, place, file] { label.numberOfLines = 0 }
@@ -132,12 +131,17 @@ struct LedgerUILibraryLedger: LedgerUIFormContent, LedgerUISwipedContent {
             press.words = [name, place, file]
             press.addAction(UIAction { [weak self] _ in self?.content.open.run(()) }, for: .touchUpInside)
             var look = UIButton.Configuration.plain()
-            look.image = UIImage(systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .medium))
+            look.image = UIImage(systemName: "ellipsis")
+            look.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 14, weight: .medium, scale: .medium)
             look.contentInsets = .zero
             look.baseForegroundColor = .ledgerThemed(.ink)
             more.configuration = look
             more.showsMenuAsPrimaryAction = true
+            // It does not fade under a sheet.
+            more.tintAdjustmentMode = .normal
             more.accessibilityLabel = String(localized: "更多")
+            // Large words share the line, so that a file's name is not broken for the place.
+            half = place.widthAnchor.constraint(lessThanOrEqualTo: words.widthAnchor, multiplier: 0.5, constant: -8)
             let row = LedgerUI.stack([press, more], axis: .horizontal, alignment: .center)
             NSLayoutConstraint.activate([
                 words.leadingAnchor.constraint(equalTo: press.leadingAnchor),
@@ -150,7 +154,16 @@ struct LedgerUILibraryLedger: LedgerUIFormContent, LedgerUISwipedContent {
             ])
             // Two points over and under the row, in the middle of a list's least height.
             let box = LedgerUI.padded(row, UIEdgeInsets(top: 2, left: 0, bottom: 2, right: 0))
-            pin(box, NSDirectionalEdgeInsets(top: 2 + 1 / 6, leading: 20, bottom: 2 + 1 / 6, trailing: 20), least: 48)
+            box.translatesAutoresizingMaskIntoConstraints = false
+            let space = UIView()
+            space.addSubview(box)
+            NSLayoutConstraint.activate([
+                box.leadingAnchor.constraint(equalTo: space.leadingAnchor),
+                box.trailingAnchor.constraint(equalTo: space.trailingAnchor),
+                box.centerYAnchor.constraint(equalTo: space.centerYAnchor),
+                box.topAnchor.constraint(greaterThanOrEqualTo: space.topAnchor),
+            ])
+            pin(space, NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20), least: LedgerUIFormStyle.plain.leastRow)
             LedgerUIFormLine.under(box, in: self)
             addInteraction(UIContextMenuInteraction(delegate: self))
         }
@@ -160,7 +173,9 @@ struct LedgerUILibraryLedger: LedgerUIFormContent, LedgerUISwipedContent {
             LedgerUI.set(place, content.place, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
             LedgerUI.set(dot, "·", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
             LedgerUI.set(file, content.file, font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(.meta))
+            half.isActive = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
             press.isEnabled = content.enabled
+            press.alpha = content.enabled ? 1 : 0.5
             press.accessibilityIdentifier = "local-ledger-\(content.key)"
             press.accessibilityLabel = LedgerUI.spoken([content.name, content.place, content.file])
             press.accessibilityTraits = content.enabled ? .button : [.button, .notEnabled]
@@ -175,7 +190,9 @@ struct LedgerUILibraryLedger: LedgerUIFormContent, LedgerUISwipedContent {
                     return true
                 },
             ] : nil
-            more.isEnabled = content.enabled
+            more.isUserInteractionEnabled = content.enabled
+            more.alpha = content.enabled ? 1 : 0.5
+            more.accessibilityTraits = content.enabled ? .button : [.button, .notEnabled]
             more.accessibilityIdentifier = "local-ledger-menu-\(content.key)"
             more.menu = menu()
         }
@@ -207,7 +224,7 @@ struct LedgerUILibraryLedger: LedgerUIFormContent, LedgerUISwipedContent {
 private final class LibraryPress: UIControl {
     var words: [UIView] = []
 
-    override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : 1 } }
+    override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : isEnabled ? 1 : 0.5 } }
 
     override var automationElements: [Any]? {
         get { words }
@@ -230,9 +247,12 @@ struct LedgerUILibraryWait: LedgerUIFormContent {
         override func build() {
             words.numberOfLines = 0
             words.textAlignment = .center
+            wheel.color = .ledgerThemed(.fill)
             wheel.startAnimating()
-            let column = LedgerUI.stack([wheel, words], spacing: 8, alignment: .center)
-            pin(column, NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16))
+            // The wheel over the middle of its words, which start where a row's do.
+            let column = LedgerUI.stack([wheel, words], spacing: 6 + 2 / 3, alignment: .center)
+            let line = LedgerUI.stack([column, LedgerUI.spacer()], axis: .horizontal)
+            pin(line, NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16))
         }
 
         override func fill() {
