@@ -117,4 +117,29 @@ final class LedgerCategoryListTests: XCTestCase {
         XCTAssertNil(try decode(#","metadata":{"icon":5,"lineno":3}"#).icon)
         XCTAssertEqual(try decode(#","metadata":{"icon":"tag","lineno":3}"#).icon, "tag")
     }
+
+    func testOnlyAnAssetOrADebtCanBeHidden() throws {
+        func decode(_ account: String, _ hidden: String) throws -> LedgerAccount {
+            try JSONDecoder().decode(LedgerAccount.self, from: Data("""
+            {"account":"\(account)","openDate":"2020-01-01","closeDate":null,"currency":"","alias":null,
+             "label":"A","group":"cash","active":true,"metadata":{"icon":"tag","hidden":\(hidden)}}
+            """.utf8))
+        }
+        XCTAssertTrue(try decode("Assets:Old", "true").isHidden)
+        XCTAssertTrue(try decode("Liabilities:Card", "true").isHidden)
+        XCTAssertFalse(try decode("Assets:Old", "false").isHidden)
+        XCTAssertFalse(try decode("Expenses:Food", "true").isHidden)
+        // A value of another type is no reason to lose the icon beside it.
+        let odd = try decode("Assets:Old", "5")
+        XCTAssertFalse(odd.isHidden)
+        XCTAssertEqual(odd.icon, "tag")
+    }
+
+    func testAnOperationSaysHiddenOnlyWhenItChangesIt() throws {
+        func json(_ operation: LedgerAccountOperation) throws -> [String: Any] {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(operation)) as? [String: Any])
+        }
+        XCTAssertNil(try json(.init(kind: .update, date: "2026-01-02", account: "Assets:Old", icon: "tag"))["hidden"])
+        XCTAssertEqual(try json(.init(kind: .update, date: "2026-01-02", account: "Assets:Old", hidden: false))["hidden"] as? Bool, false)
+    }
 }

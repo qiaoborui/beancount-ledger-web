@@ -171,7 +171,7 @@ func (s *LedgerReadService) Bootstrap(start, end string, unlocked bool, options 
 	if err != nil {
 		return BootstrapResult{}, err
 	}
-	return BuildLedgerBootstrap(snapshot, start, end, unlocked, options.ValuationCurrency, comparisonToday(options.ComparisonDate)), nil
+	return BuildLedgerBootstrap(s.counted(snapshot), start, end, unlocked, options.ValuationCurrency, comparisonToday(options.ComparisonDate)), nil
 }
 
 func (s *LedgerReadService) BootstrapLite(start, end string, unlocked bool, options LedgerReadOptions) (BootstrapResult, error) {
@@ -179,7 +179,7 @@ func (s *LedgerReadService) BootstrapLite(start, end string, unlocked bool, opti
 	if err != nil {
 		return BootstrapResult{}, err
 	}
-	return BuildLedgerBootstrapLite(snapshot, start, end, unlocked, options.ValuationCurrency, comparisonToday(options.ComparisonDate)), nil
+	return BuildLedgerBootstrapLite(s.counted(snapshot), start, end, unlocked, options.ValuationCurrency, comparisonToday(options.ComparisonDate)), nil
 }
 
 func (s *LedgerReadService) Summary(start, end string, unlocked bool, options LedgerReadOptions) (SummaryQueryResult, error) {
@@ -187,7 +187,7 @@ func (s *LedgerReadService) Summary(start, end string, unlocked bool, options Le
 	if err != nil {
 		return SummaryQueryResult{}, err
 	}
-	return BuildLedgerSummary(snapshot, start, end, unlocked, options.ValuationCurrency, comparisonToday(options.ComparisonDate)), nil
+	return BuildLedgerSummary(s.counted(snapshot), start, end, unlocked, options.ValuationCurrency, comparisonToday(options.ComparisonDate)), nil
 }
 
 func (s *LedgerReadService) Transactions(start, end string, unlocked bool, rawQuery string) (TransactionQueryResult, error) {
@@ -226,7 +226,7 @@ func (s *LedgerReadService) Transactions(start, end string, unlocked bool, rawQu
 	if err != nil {
 		return TransactionQueryResult{}, err
 	}
-	return BuildLedgerTransactions(snapshot, effectiveStart, effectiveEnd, unlocked, query), nil
+	return BuildLedgerTransactions(s.counted(snapshot), effectiveStart, effectiveEnd, unlocked, query), nil
 }
 
 func (s *LedgerReadService) Balances(ctx context.Context) (map[string]int, []BalanceAssertion, error) {
@@ -279,7 +279,7 @@ func (s *LedgerReadService) IncomeStatement(start, end string, unlocked bool, ra
 	if err != nil {
 		return IncomeStatementQueryResult{}, err
 	}
-	return BuildLedgerIncomeStatement(snapshot, start, end, unlocked, firstValuationCurrency(rawValuationCurrency)), nil
+	return BuildLedgerIncomeStatement(s.counted(snapshot), start, end, unlocked, firstValuationCurrency(rawValuationCurrency)), nil
 }
 
 func BuildLedgerBootstrap(snapshot *LedgerSnapshot, start, end string, unlocked bool, rawValuationCurrency, today string) BootstrapResult {
@@ -313,7 +313,7 @@ func buildLedgerBootstrap(snapshot *LedgerSnapshot, start, end string, unlocked 
 	incomeStatement := buildLedgerIncomeStatementFields(snapshot, start, end, unlocked, valuationCurrency)
 	transactions := []Transaction{}
 	if includeTransactions {
-		transactions = filterLedgerTransactionsDesc(snapshotTransactionsDesc(snapshotWithDrafts(snapshot, unlocked)), start, end, unlocked, nil)
+		transactions = filterLedgerTransactionsDesc(snapshotTransactionsDesc(snapshotWithDrafts(snapshot, unlocked)).listed(snapshot), start, end, unlocked, nil)
 	}
 	expenseTrend, expenseForecast := monthlyExpenseTrendAndForecast(snapshot, end, today, valuationCurrency)
 	return BootstrapResult{
@@ -333,7 +333,7 @@ func buildLedgerBootstrap(snapshot *LedgerSnapshot, start, end string, unlocked 
 		Investments:            statusInvestments(unlocked, investments, includeInvestments),
 		Transactions:           transactions,
 		ReconciliationRows:     reconciliationRows,
-		Accounts:               snapshot.Accounts,
+		Accounts:               snapshot.everyAccount(),
 		Commodities:            snapshot.Commodities,
 		Prices:                 bootstrapPrices(snapshot, start, end, scopePrices),
 		ValuationCurrency:      valuationCurrency,
@@ -375,9 +375,9 @@ func BuildLedgerBootstrapLite(snapshot *LedgerSnapshot, start, end string, unloc
 		NetWorthWindows:        nil,
 		CreditCards:            []CreditCardAnalytics{},
 		Investments:            &InvestmentSummary{},
-		Transactions:           filterLedgerTransactionsDesc(snapshotTransactionsDesc(snapshotWithDrafts(snapshot, unlocked)), start, end, unlocked, nil),
+		Transactions:           filterLedgerTransactionsDesc(snapshotTransactionsDesc(snapshotWithDrafts(snapshot, unlocked)).listed(snapshot), start, end, unlocked, nil),
 		ReconciliationRows:     []ReconciliationRow{},
-		Accounts:               snapshot.Accounts,
+		Accounts:               snapshot.everyAccount(),
 		Commodities:            snapshot.Commodities,
 		Prices:                 snapshot.Prices,
 		ValuationCurrency:      valuationCurrency,
@@ -415,7 +415,7 @@ func BuildLedgerTransactions(snapshot *LedgerSnapshot, start, end string, unlock
 	return TransactionQueryResult{
 		Start:             start,
 		End:               end,
-		Transactions:      filterLedgerTransactionsDesc(snapshotTransactionsDesc(snapshotWithDrafts(snapshot, unlocked)), start, end, unlocked, firstTransactionQuery(query)),
+		Transactions:      filterLedgerTransactionsDesc(snapshotTransactionsDesc(snapshotWithDrafts(snapshot, unlocked)).listed(snapshot), start, end, unlocked, firstTransactionQuery(query)),
 		SensitiveUnlocked: unlocked,
 	}
 }

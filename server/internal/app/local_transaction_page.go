@@ -221,7 +221,7 @@ func localTransactionPageProjection(cfg Config, snapshot *LedgerSnapshot, query 
 		}
 		offset = cursor.Offset
 	}
-	txns := snapshotTransactionsDesc(snapshot)
+	txns := snapshotTransactionsDesc(snapshot).listed(snapshot)
 	if offset > txns.Len() {
 		return 400, nil, errors.New("invalid transaction cursor position")
 	}

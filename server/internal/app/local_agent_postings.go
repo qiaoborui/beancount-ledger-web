@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -40,10 +41,15 @@ func (s *LocalAgentSession) Postings(start, end string, accounts []string) ([]Lo
 	if len(accounts) == 0 {
 		return nil, errors.New("at least one account is required")
 	}
-	result, err := s.server.queryPort.Transactions(start, end, true, "")
+	if s.server.snapshotPort == nil {
+		return nil, errors.New("ledger is not available")
+	}
+	// A statement is compared with the whole ledger, hidden accounts included.
+	snapshot, err := s.server.snapshotPort.Snapshot(context.Background())
 	if err != nil {
 		return nil, err
 	}
+	result := BuildLedgerTransactions(snapshot, start, end, true)
 	prefix := s.root + string(filepath.Separator)
 	var postings []LocalAgentPosting
 	for _, transaction := range result.Transactions {

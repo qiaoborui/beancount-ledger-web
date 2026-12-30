@@ -60,7 +60,11 @@ func (s *LocalAgentSession) snapshot() (*LedgerSnapshot, error) {
 	if s.server == nil || s.server.snapshotPort == nil {
 		return nil, errors.New("ledger is not available")
 	}
-	return s.server.snapshotPort.Snapshot(context.Background())
+	snapshot, err := s.server.snapshotPort.Snapshot(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	return s.server.counted(snapshot), nil
 }
 
 // Budgets reads the budgets in force on date (YYYY-MM-DD, empty for today).
