@@ -2,22 +2,28 @@
 # Build the App's built-in Linux engine, SwiptermKit, so that it shares one Go
 # runtime with LedgerCore.
 #
-# SwiptermKit's published LibSwipterm.xcframework is a static gomobile archive:
-# its C virtual machine plus a Go package (libswipterm, the guest's user-space
-# network stack) with a Go runtime of its own. LedgerCore is a gomobile archive
-# too, and two Go runtimes linked into one binary crash at launch (their cgo
-# entry points collide). So this script
+# SwiptermKit's published CLibSwipterm.xcframework is a static archive: its C
+# virtual machine plus a Go package (libswipterm, the guest's user-space
+# network stack) with a Go runtime of its own, bound to Swift by sing-ffi.
+# LedgerCore is a gomobile archive, and two Go runtimes linked into one binary
+# crash at launch (their cgo entry points collide). So this script
 #
-#   1. fetches SwiptermKit's source and its two published binary frameworks at
-#      the pinned release, checking the binaries' SHA-256;
-#   2. keeps only the C objects of LibSwipterm (the virtual machine, its
+#   1. fetches SwiptermKit's source and two of its published binary frameworks
+#      at the pinned release, checking the binaries' SHA-256;
+#   2. keeps only the C objects of CLibSwipterm (the virtual machine, its
 #      decompressors and the guest initramfs) as libvmm.a;
-#   3. builds LedgerCore with libswipterm bound into it
+#   3. generates the Go half of sing-ffi's bindings again, as a package
+#      LedgerCore can import, and builds LedgerCore with it
 #      (SWIPTERMKIT_ROOT, scripts/build-ledgercore-xcframework.sh), so the
 #      network stack runs on LedgerCore's Go runtime and links against libvmm;
-#   4. assembles a C-only LibSwipterm.xcframework carrying the Objective-C
-#      headers of that bind, and points the source checkout's Package.swift at
-#      it, for project.yml to use as a local package.
+#   4. assembles a C-only CLibSwipterm.xcframework with the published header of
+#      those bindings, and gives the source checkout a Package.swift that has
+#      it and only the Linux half of SwiptermKit (its macOS containers need
+#      more binaries and another package), for project.yml to use as a local
+#      package.
+#
+# Upstream deletes old releases. When this one is gone, pin a newer tag here:
+# its Package.swift has the binary tag and the checksums.
 #
 # LibSwiptermKernel (the Linux kernel, built for the App and run natively) has
 # no Go in it and is used as published. Device and arm64 simulator only.
@@ -36,14 +42,16 @@ if [[ -z "${DEVELOPER_DIR:-}" && -d "/Applications/Xcode-beta.app/Contents/Devel
   export DEVELOPER_DIR="/Applications/Xcode-beta.app/Contents/Developer"
 fi
 
-SWIPTERMKIT_TAG=0.2.2026120804
-SWIPTERMKIT_BINARY_TAG=binary.b5c4478e10b3
-LIBSWIPTERM_SHA256=696058db22d4052f45a321d1fd4cdb937f4539b414ef519f2e9b09d4167a61e8
-LIBSWIPTERM_KERNEL_SHA256=b257c5e38fc9f3b4650fcdaede7ef918ab527837d01e2dd4d1153e166cec104b
+SWIPTERMKIT_TAG=0.2.2026122903
+SWIPTERMKIT_BINARY_TAG=binary.0abfc417760d
+CLIBSWIPTERM_SHA256=53daff41800997edb97a15b02fe5945d2417620e5a39aed3972ad8f4a44ce217
+LIBSWIPTERM_KERNEL_SHA256=d586ec3297b25603524664a97446feeef2600dee42870ff975a14af1661115cc
 SOURCE="$BUILD/SwiptermKit"
 BINARIES="https://github.com/swipt-automation/SwiptermKit/releases/download/$SWIPTERMKIT_BINARY_TAG"
+# By release: the archives have the same names in each.
+DOWNLOADS="$BUILD/downloads/$SWIPTERMKIT_BINARY_TAG"
 
-mkdir -p "$BUILD/downloads"
+mkdir -p "$DOWNLOADS"
 if [[ ! -d "$SOURCE/.git" ]] || [[ "$(git -C "$SOURCE" describe --tags --exact-match 2>/dev/null)" != "$SWIPTERMKIT_TAG" ]]; then
   rm -rf "$SOURCE"
   git clone --quiet --depth 1 --branch "$SWIPTERMKIT_TAG" https://github.com/swipt-automation/SwiptermKit.git "$SOURCE"
@@ -51,20 +59,21 @@ fi
 
 fetch() {
   local name="$1" hash="$2"
-  if [[ ! -f "$BUILD/downloads/$name" ]]; then
-    curl --fail --location --retry 3 --silent --show-error "$BINARIES/$name" -o "$BUILD/downloads/$name.partial"
-    mv "$BUILD/downloads/$name.partial" "$BUILD/downloads/$name"
+  if [[ ! -f "$DOWNLOADS/$name" ]]; then
+    curl --fail --location --retry 3 --silent --show-error "$BINARIES/$name" -o "$DOWNLOADS/$name.partial"
+    mv "$DOWNLOADS/$name.partial" "$DOWNLOADS/$name"
   fi
-  echo "$hash  $BUILD/downloads/$name" | shasum -a 256 --check --quiet
+  echo "$hash  $DOWNLOADS/$name" | shasum -a 256 --check --quiet
 }
-fetch LibSwipterm.xcframework.zip "$LIBSWIPTERM_SHA256"
+fetch CLibSwipterm.xcframework.zip "$CLIBSWIPTERM_SHA256"
 fetch LibSwiptermKernel.xcframework.zip "$LIBSWIPTERM_KERNEL_SHA256"
 
 FRAMEWORKS="$SOURCE/Frameworks"
-rm -rf "$BUILD/published" "$FRAMEWORKS"
+# Frameworks/Sources, the Swift half of the bindings, is part of the source.
+rm -rf "$BUILD/published" "$FRAMEWORKS"/*.xcframework
 mkdir -p "$BUILD/published" "$FRAMEWORKS"
-unzip -q "$BUILD/downloads/LibSwipterm.xcframework.zip" -d "$BUILD/published"
-unzip -q "$BUILD/downloads/LibSwiptermKernel.xcframework.zip" -d "$FRAMEWORKS"
+unzip -q "$DOWNLOADS/CLibSwipterm.xcframework.zip" -d "$BUILD/published"
+unzip -q "$DOWNLOADS/LibSwiptermKernel.xcframework.zip" -d "$FRAMEWORKS"
 
 CATALYST="${LEDGERCORE_MACCATALYST:-}"
 CATALYST_MIN_VERSION=17.0
@@ -82,7 +91,7 @@ if [[ "$CATALYST" == "1" ]]; then
 fi
 for triple in "${vmm_slices[@]}"; do
   IFS=: read -r slice sdk published <<<"$triple"
-  archive="$BUILD/published/LibSwipterm.xcframework/$published/LibSwipterm.framework/LibSwipterm"
+  archive="$BUILD/published/CLibSwipterm.xcframework/$published/libCLibSwipterm.a"
   work="$BUILD/objects/$slice"
   rm -rf "$work" && mkdir -p "$work"
   (cd "$work" && ar x "$archive")
@@ -95,7 +104,53 @@ for triple in "${vmm_slices[@]}"; do
   (cd "$work" && xcrun libtool -static -no_warning_for_no_symbols -o "$SOURCE/build/$sdk/libvmm.a" $members)
 done
 
-# 3. LedgerCore with libswipterm on its Go runtime.
+# 3. LedgerCore with libswipterm on its Go runtime. sing-ffi writes the Go half
+#    of its bindings as a main package, builds it and throws it away; this asks
+#    its generator for the source instead, at the version SwiptermKit pins. The
+#    iOS USB host, which wants root and a private framework, is left out.
+bindings="$BUILD/sing-ffi"
+rm -rf "$bindings"
+sing_ffi="$(cd "$SOURCE" && go mod download -json github.com/sagernet/sing-ffi | python3 -c 'import json,sys; print(json.load(sys.stdin)["Dir"])')"
+cp -R "$sing_ffi" "$bindings"
+chmod -R u+w "$bindings"
+mkdir -p "$bindings/cmd/emit-go" "$SOURCE/libswipterm/bindings"
+cat > "$bindings/cmd/emit-go/main.go" <<'EOF'
+package main
+
+import (
+	"context"
+	"log"
+	"os"
+
+	"github.com/sagernet/sing-ffi/internal/bind"
+	"github.com/sagernet/sing-ffi/internal/project"
+)
+
+func main() {
+	jobs, err := project.Load(os.Args[1], project.Options{Platform: "apple", Target: "ios/arm64"})
+	if err != nil {
+		log.Fatal(err)
+	}
+	sources, err := bind.Generate(context.Background(), &jobs[0], os.Args[2:]...)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err = os.Stdout.Write(sources.Go); err != nil {
+		log.Fatal(err)
+	}
+}
+EOF
+(cd "$bindings" && go build -o "$BUILD/emit-go" ./cmd/emit-go)
+python3 - "$SOURCE/libswipterm" <<'EOF'
+import json, sys
+project = json.load(open(sys.argv[1] + "/ffi.json"))
+project["build"].pop("tags", None)
+json.dump(project, open(sys.argv[1] + "/ffi-ledger.json", "w"))
+EOF
+"$BUILD/emit-go" "$SOURCE/libswipterm/ffi-ledger.json" GOOS=ios GOARCH=arm64 CGO_ENABLED=1 \
+  "CC=xcrun --sdk iphoneos clang -target arm64-apple-ios17.0" > "$BUILD/bindings.go"
+grep -q '^func main() {}$' "$BUILD/bindings.go" || { echo "sing-ffi's Go bindings are not what this script expects" >&2; exit 1; }
+sed -e 's/^package main$/package bindings/' -e '/^func main() {}$/d' "$BUILD/bindings.go" > "$SOURCE/libswipterm/bindings/bindings.go"
 SWIPTERMKIT_ROOT="$SOURCE" bash "$ROOT/scripts/build-ledgercore-xcframework.sh"
 LEDGERCORE="$ROOT/server/.build/ledgercore/LedgerCore.xcframework"
 
@@ -113,54 +168,56 @@ catalyst_bundle() {
     ln -s "Versions/Current/$entry" "$framework/$entry"
   done
 }
-# The Info.plist of a Catalyst slice: the published macOS one, for iOS 17.
+# The Info.plist of a Catalyst slice: the kernel's macOS one, for iOS 17.
 catalyst_plist() {
   local plist="$1"
   plutil -remove LSMinimumSystemVersion "$plist" 2>/dev/null || true
   plutil -replace MinimumOSVersion -string "$CATALYST_MIN_VERSION" "$plist"
 }
 
-# 4. LibSwipterm: the C objects and the bind's headers for libswipterm.
+# 4. CLibSwipterm: the C objects and the published header of the bindings. A
+#    framework, though upstream publishes a bare library, so that its module map
+#    cannot clash with another package's.
 for triple in "${vmm_slices[@]}"; do
   IFS=: read -r slice sdk published <<<"$triple"
-  framework="$BUILD/slices/$slice/LibSwipterm.framework"
+  framework="$BUILD/slices/$slice/CLibSwipterm.framework"
+  header="$BUILD/published/CLibSwipterm.xcframework/$published/Headers/CLibSwipterm.h"
+  # Every function the Swift half calls must be in the Go half built above.
+  missing="$(comm -23 \
+    <(grep -oE 'ffi_LibSwipterm_[A-Za-z0-9_]+' "$header" | sort -u) \
+    <(sed -n 's,^//export ,,p' "$SOURCE/libswipterm/bindings/bindings.go" | sort -u))"
+  [[ -z "$missing" ]] || { echo "The Go bindings lack: $missing" >&2; exit 1; }
   rm -rf "$framework" && mkdir -p "$framework/Headers" "$framework/Modules"
-  cp "$SOURCE/build/$sdk/libvmm.a" "$framework/LibSwipterm"
-  headers="$LEDGERCORE/$slice/LedgerCore.framework/Headers"
-  [[ -f "$headers/Libswipterm.objc.h" ]] || { echo "LedgerCore's $slice slice has no libswipterm headers" >&2; exit 1; }
-  cp "$headers"/{Libswipterm.objc.h,Universe.objc.h,ref.h} "$framework/Headers/"
+  cp "$SOURCE/build/$sdk/libvmm.a" "$framework/CLibSwipterm"
+  cp "$header" "$framework/Headers/"
+  kernel_slice="$FRAMEWORKS/LibSwiptermKernel.xcframework/$published/LibSwiptermKernel.framework"
   if [[ "$sdk" == "macosx" ]]; then
-    cp "$BUILD/published/LibSwipterm.xcframework/$published/LibSwipterm.framework/Resources/Info.plist" "$framework/"
+    cp "$kernel_slice/Resources/Info.plist" "$framework/"
     catalyst_plist "$framework/Info.plist"
   else
-    cp "$BUILD/published/LibSwipterm.xcframework/$slice/LibSwipterm.framework/Info.plist" "$framework/"
+    cp "$kernel_slice/Info.plist" "$framework/"
   fi
-  cat > "$framework/Headers/LibSwipterm.h" <<'EOF'
-#ifndef __LibSwipterm_FRAMEWORK_H__
-#define __LibSwipterm_FRAMEWORK_H__
-#include "Libswipterm.objc.h"
-#include "Universe.objc.h"
-#endif
-EOF
+  plutil -replace CFBundleExecutable -string CLibSwipterm "$framework/Info.plist"
+  plutil -replace CFBundleName -string CLibSwipterm "$framework/Info.plist"
+  plutil -replace CFBundleIdentifier -string io.swipt.CLibSwipterm "$framework/Info.plist"
   cat > "$framework/Modules/module.modulemap" <<'EOF'
-framework module "LibSwipterm" {
-    header "ref.h"
-    header "Libswipterm.objc.h"
-    header "Universe.objc.h"
-    header "LibSwipterm.h"
+framework module CLibSwipterm {
+    header "CLibSwipterm.h"
+    link "archive"
+    link "z"
     export *
 }
 EOF
   if [[ "$sdk" == "macosx" ]]; then
-    catalyst_bundle "$framework" LibSwipterm
+    catalyst_bundle "$framework" CLibSwipterm
   fi
 done
 libswipterm_frameworks=()
 for triple in "${vmm_slices[@]}"; do
-  libswipterm_frameworks+=(-framework "$BUILD/slices/${triple%%:*}/LibSwipterm.framework")
+  libswipterm_frameworks+=(-framework "$BUILD/slices/${triple%%:*}/CLibSwipterm.framework")
 done
 xcodebuild -create-xcframework "${libswipterm_frameworks[@]}" \
-  -output "$FRAMEWORKS/LibSwipterm.xcframework" >/dev/null
+  -output "$FRAMEWORKS/CLibSwipterm.xcframework" >/dev/null
 
 # LibSwiptermKernel for Mac Catalyst: its macOS slice, re-marked.
 if [[ "$CATALYST" == "1" ]]; then
@@ -188,18 +245,29 @@ if [[ "$CATALYST" == "1" ]]; then
   mv "$BUILD/LibSwiptermKernel.xcframework" "$kernel"
 fi
 
-# The checkout's package, on the frameworks built here.
-python3 - "$SOURCE/Package.swift" <<'EOF'
-import re, sys
-path = sys.argv[1]
-text = open(path).read()
-for name in ("LibSwipterm", "LibSwiptermKernel"):
-    text, count = re.subn(
-        r'\.binaryTarget\(\s*name: "%s",.*?\)' % name,
-        '.binaryTarget(name: "%s", path: "Frameworks/%s.xcframework")' % (name, name),
-        text, flags=re.S)
-    assert count == 1, name
-open(path, "w").write(text)
+# The checkout's package: the Linux half of upstream's, on the frameworks built
+# here.
+cat > "$SOURCE/Package.swift" <<'EOF'
+// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "SwiptermKit",
+    platforms: [.iOS(.v15), .macOS(.v14)],
+    products: [
+        .library(name: "SwiptermKit", targets: ["SwiptermKit"]),
+        .library(name: "SwiptermKernel", targets: ["SwiptermKernel"]),
+    ],
+    targets: [
+        .binaryTarget(name: "CLibSwipterm", path: "Frameworks/CLibSwipterm.xcframework"),
+        .binaryTarget(name: "LibSwiptermKernel", path: "Frameworks/LibSwiptermKernel.xcframework"),
+        .target(name: "LibSwipterm", dependencies: ["CLibSwipterm"], path: "Frameworks/Sources/LibSwipterm"),
+        .target(name: "CSwiptermKit", dependencies: ["CLibSwipterm"], path: "VMM/include/CSwiptermKit", publicHeadersPath: "."),
+        .target(name: "SwiptermSupport"),
+        .target(name: "SwiptermKit", dependencies: ["CSwiptermKit", "LibSwipterm", "SwiptermSupport"]),
+        .target(name: "SwiptermKernel", dependencies: ["SwiptermKit", "LibSwiptermKernel"]),
+    ]
+)
 EOF
 # Its licence goes into the App's licence folder (build-linux-ios.sh makes it).
 mkdir -p "$ROOT/server/.build/linux-ios/licenses"
