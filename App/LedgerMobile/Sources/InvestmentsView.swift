@@ -95,7 +95,7 @@ struct InvestmentsReport: View {
         if data.isEmpty {
             return [.content(id: "empty", LedgerUIEmptyNote(
                 symbol: "chart.line.uptrend.xyaxis", title: String(localized: "暂无投资持仓"),
-                detail: String(localized: "账本里记了基金、股票这类持仓后，会显示在这里。"), side: side))]
+                detail: String(localized: "账本里记了基金、股票这类持仓后，会显示在这里。"), side: side, gap: 14 - 10 / 3))]
         }
         var items: [LedgerUIFormItem] = [.content(id: "trend", LedgerUIInvestmentTrend(
             portfolio: data, span: span, visible: visible, wide: wide, large: dynamicTypeSize.isAccessibilitySize, insets: insets(),
