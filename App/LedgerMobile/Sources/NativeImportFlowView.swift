@@ -32,7 +32,6 @@ struct NativeImportFlowView: View {
     @State private var fundingMappings: [String: String] = [:]
     @State private var rememberFundingMappings = true
     @State private var fundingPickerMethod: String?
-    @State private var fundingPick = ""
     /// The pass of 逐笔确认 on screen; nil shows the page before writing.
     @State private var confirmQueue: ImportConfirmQueue?
     /// The last pass, which 返回 on the page before writing goes back to.
@@ -674,19 +673,19 @@ struct NativeImportFlowView: View {
 
     private var fundingPicker: some View {
         NavigationStack {
-            LedgerAccountPicker(title: String(localized: "选择付款账户"), accounts: bulkFundingChoices, selection: $fundingPick)
+            LedgerAccountPicker(title: String(localized: "选择付款账户"), accounts: bulkFundingChoices,
+                                selection: Binding(get: { "" }, set: { pickFunding($0) }))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("取消") { fundingPickerMethod = nil } }
                 }
         }
-        .onChange(of: fundingPick) { _, account in
-            guard !account.isEmpty, let method = fundingPickerMethod else { return }
-            fundingPick = ""
-            fundingPickerMethod = nil
-            if let group = ImportFundingMapping.groups(reviewedEntries).first(where: { $0.method == method }) {
-                chooseFunding(account, alias: nil, for: group)
-            }
-        }
+    }
+
+    /// At once, while the method is known: the picker closes itself with the choice.
+    private func pickFunding(_ account: String) {
+        guard !account.isEmpty, let method = fundingPickerMethod,
+              let group = ImportFundingMapping.groups(reviewedEntries).first(where: { $0.method == method }) else { return }
+        chooseFunding(account, alias: nil, for: group)
     }
 
     private func canRememberFunding(_ preview: LedgerImportPreview) -> Bool {
