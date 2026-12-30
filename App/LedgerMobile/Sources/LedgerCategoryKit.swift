@@ -653,6 +653,8 @@ struct LedgerUIEmptyNote: LedgerUIFormContent {
     var detail: String
     /// The page's margin, where the page has none itself.
     var side: CGFloat = 0
+    /// Under the symbol; some symbols are taller here than they look.
+    var gap: CGFloat = 14
 
     func makeContentView() -> any UIView & UIContentView { NoteView(self) }
 
@@ -666,7 +668,9 @@ struct LedgerUIEmptyNote: LedgerUIFormContent {
             image.tintColor = .ledgerThemed(.meta)
             title.numberOfLines = 0
             detail.numberOfLines = 0
-            pin(LedgerUI.stack([image, title, detail], spacing: 14), NSDirectionalEdgeInsets(top: 56, leading: content.side, bottom: 56, trailing: content.side))
+            let stack = LedgerUI.stack([image, title, detail], spacing: 14)
+            stack.setCustomSpacing(content.gap, after: image)
+            pin(stack, NSDirectionalEdgeInsets(top: 56, leading: content.side, bottom: 56, trailing: content.side))
         }
 
         override func fill() {

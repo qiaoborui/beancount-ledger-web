@@ -45,58 +45,49 @@ enum InvestmentFigure {
     }
 
     /// A gain is green and a loss red; nothing gained, unknown or hidden is grey.
-    static func color(_ gain: Int?, visible: Bool) -> Color {
-        guard visible, let gain, gain != 0 else { return BalancedPalette.secondary }
-        return gain > 0 ? BalancedPalette.income : BalancedPalette.expense
-    }
-}
-
-/// 3月 / 6月 / 1年 / 全部 under a chart.
-struct InvestmentSpanPicker: View {
-    @Binding var span: LedgerPortfolioSpan
-
-    var body: some View {
-        LedgerCardSegments(options: LedgerPortfolioSpan.allCases, selection: $span, title: title,
-                           identifier: { "investments-span-\($0.rawValue)" })
-    }
-
-    private func title(_ span: LedgerPortfolioSpan) -> String {
-        switch span {
-        case .threeMonths: String(localized: "3个月")
-        case .sixMonths: String(localized: "6个月")
-        case .year: String(localized: "1年")
-        case .all: String(localized: "全部")
-        }
+    static func token(_ gain: Int?, visible: Bool) -> LedgerThemeToken {
+        guard visible, let gain, gain != 0 else { return .secondary }
+        return gain > 0 ? .income : .expense
     }
 }
 
 /// The first, middle and last day of a chart, along its foot.
-struct InvestmentChartDates: View {
-    let dates: [String]
+enum InvestmentChartDays {
+    static func labels(_ dates: [String]) -> [String] {
+        let shown = days(dates)
+        let spansYears = shown.first?.prefix(4) != shown.last?.prefix(4)
+        return shown.map { label($0, spansYears: spansYears) }
+    }
 
-    private var shown: [String] {
+    private static func days(_ dates: [String]) -> [String] {
         guard let first = dates.first, let last = dates.last, dates.count > 1 else { return dates }
         guard dates.count > 2, let start = LedgerDayNumber.of(first), let end = LedgerDayNumber.of(last) else { return [first, last] }
         let middle = dates.min { abs((LedgerDayNumber.of($0) ?? 0) * 2 - start - end) < abs((LedgerDayNumber.of($1) ?? 0) * 2 - start - end) }
         return [first, middle ?? first, last]
     }
 
-    var body: some View {
-        let shown = shown
-        HStack(spacing: 0) {
-            ForEach(Array(shown.enumerated()), id: \.offset) { index, date in
-                if index > 0 { Spacer(minLength: 8) }
-                Text(label(date, spansYears: shown.first?.prefix(4) != shown.last?.prefix(4)))
-                    .balancedFont(size: LedgerType.tiny).monospacedDigit()
-                    .foregroundStyle(BalancedPalette.meta)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func label(_ date: String, spansYears: Bool) -> String {
+    private static func label(_ date: String, spansYears: Bool) -> String {
         guard let day = LedgerDateRange.parse(date) else { return date }
         return spansYears ? String(date.prefix(7)).replacingOccurrences(of: "-", with: "/") : LedgerDateLabel.monthDay(day)
+    }
+}
+
+/// The trend as the page hosts it: it keeps the day under the finger, and says
+/// which one it is.
+struct InvestmentTrendPlot: View {
+    let points: [LedgerPortfolioChartPoint]
+    let span: LedgerPortfolioSpan
+    let spoken: String
+    let pick: (Double?) -> Void
+    @State private var selection: Double?
+
+    var body: some View {
+        InvestmentTrendChart(points: points, selection: $selection)
+            .accessibilityLabel("市值走势")
+            .accessibilityValue(spoken)
+            .accessibilityIdentifier("investments-trend")
+            .onChange(of: selection) { _, day in pick(day) }
+            .onChange(of: span) { selection = nil }
     }
 }
 
@@ -222,59 +213,5 @@ struct InvestmentPriceChart: View {
         }
         .chartLegend(.hidden)
         .ledgerChartReveal("investment-price")
-    }
-}
-
-/// One entry of a chart's key: a stroke or a dot, and what it stands for.
-struct InvestmentChartKey: View {
-    enum Mark { case line, dashed, dot }
-    let mark: Mark
-    let title: String
-
-    var body: some View {
-        HStack(spacing: LedgerSpace.tight) {
-            switch mark {
-            case .line:
-                Capsule().fill(BalancedPalette.chartAccent).frame(width: 14, height: 2)
-            case .dashed:
-                InvestmentDash().stroke(BalancedPalette.chartMuted, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                    .frame(width: 14, height: 2)
-            case .dot:
-                Circle().fill(BalancedPalette.chartIncome).frame(width: 7, height: 7)
-            }
-            Text(title).balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct InvestmentDash: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-        }
-    }
-}
-
-/// A holding's last year of prices, small enough for its row.
-struct InvestmentSparkline: View {
-    let prices: [LedgerPortfolioPrice]
-
-    var body: some View {
-        InvestmentSparklineShape(points: LedgerPortfolioChart.sparkline(prices))
-            .stroke(BalancedPalette.secondary, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-            .accessibilityHidden(true)
-    }
-}
-
-private struct InvestmentSparklineShape: Shape {
-    let points: [(x: Double, y: Double)]
-
-    func path(in rect: CGRect) -> Path {
-        let box = rect.insetBy(dx: 1, dy: 2)
-        return Path { path in
-            path.addLines(points.map { CGPoint(x: box.minX + box.width * $0.x, y: box.maxY - box.height * $0.y) })
-        }
     }
 }

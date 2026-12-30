@@ -15,208 +15,104 @@ struct InvestmentDetailView: View {
     private var figures: LedgerPortfolioFigures { asset.figures }
     /// The currency the holding is priced in.
     private var currency: String { asset.price?.currency ?? portfolio.currency }
-    private var foreign: Bool { currency != portfolio.currency }
+
+    private static let style: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.page
+        style.top = 0
+        style.foot = LedgerSpace.section
+        return style
+    }()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: LedgerSpace.section) {
-                VStack(alignment: .leading, spacing: LedgerSpace.card) {
-                    hero
-                    if asset.priceHistory.count > 1 { priceChart }
-                    facts
-                }
-                if foreign, figures.gain != nil { conversion }
-                if !asset.positions.isEmpty { accounts }
-                if !asset.lots.isEmpty { purchases }
-            }
-            .foregroundStyle(BalancedPalette.ink)
-            .padding(.horizontal, horizontalSizeClass == .regular ? 0 : LedgerSpace.page)
-            .padding(.bottom, LedgerSpace.section)
-        }
-        .background(BalancedPalette.page)
-        .terminalPageChrome(asset.title, isRoot: false, showsSync: false)
-        .accessibilityIdentifier("investment-detail")
+        LedgerUIFormPage(style: Self.style, identifier: "investment-detail",
+                         sections: [LedgerUIFormSection(id: "holding", items: items)])
+            .background(BalancedPalette.page)
+            .terminalPageChrome(asset.title, isRoot: false, showsSync: false)
+    }
+
+    private func insets(top: CGFloat = 0) -> NSDirectionalEdgeInsets {
+        let side: CGFloat = horizontalSizeClass == .regular ? 0 : LedgerSpace.page
+        return NSDirectionalEdgeInsets(top: top, leading: side, bottom: 0, trailing: side)
     }
 
     private func money(_ amount: Int?, _ currency: String, signed: Bool = false) -> String {
         InvestmentFigure.money(amount, currency: currency, page: portfolio.currency, visible: visible, signed: signed)
     }
 
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.tight) {
-            Text("市值").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            Text(figures.nativeValue == nil ? String(localized: "没有价格")
-                 : visible ? MoneyText.format(minorUnits: figures.nativeValue ?? 0, currency: currency) : InvestmentFigure.hidden)
-                .balancedFont(size: LedgerType.hero, weight: .semibold, relativeTo: .title)
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            HStack(alignment: .firstTextBaseline, spacing: LedgerSpace.small) {
-                if let gain = figures.nativeGain {
-                    Text(money(gain, currency, signed: true) + "  " + InvestmentFigure.percent(figures.nativeGainRatio, visible: visible))
-                        .foregroundStyle(InvestmentFigure.color(gain, visible: visible))
-                }
-                if foreign, let value = figures.value {
-                    Text("≈ " + (visible ? MoneyText.format(minorUnits: value, currency: portfolio.currency) : InvestmentFigure.hidden))
-                        .foregroundStyle(BalancedPalette.meta)
-                }
-            }
-            .balancedFont(size: LedgerType.body).monospacedDigit()
-            .lineLimit(1).minimumScaleFactor(0.7)
+    private var items: [LedgerUIFormItem] {
+        var items: [LedgerUIFormItem] = [.content(id: "prices", LedgerUIInvestmentPrices(
+            asset: asset, page: portfolio.currency, currency: currency, span: span, visible: visible, insets: insets(),
+            choose: LedgerUIFormAction { span = $0 }))]
+        items += facts.enumerated().map { index, fact in
+            LedgerUIFormItem.content(id: "fact-" + fact.title, LedgerUIInvestmentFact(
+                title: fact.title, note: fact.note, value: fact.value, insets: insets(top: index == 0 ? LedgerSpace.card : 0)))
         }
-        .accessibilityElement(children: .combine)
+        if currency != portfolio.currency, figures.gain != nil { items.append(.content(id: "conversion", conversion)) }
+        if !asset.positions.isEmpty {
+            items.append(heading(String(localized: "账户"), count: asset.positions.count))
+            items += asset.positions.map { position in
+                LedgerUIFormItem.content(id: "account-" + position.id, line(
+                    position.title, caption: InvestmentFigure.quantity(position.figures.quantity, visible: visible), position.figures))
+            }
+        }
+        if !asset.lots.isEmpty {
+            items.append(heading(String(localized: "买入批次"), count: asset.lots.count))
+            items += asset.lots.enumerated().map { index, lot in
+                LedgerUIFormItem.content(id: "lot-\(index)", line(InvestmentFigure.day(lot.date), caption: caption(lot), lot.figures))
+            }
+        }
+        return items
     }
 
-    // MARK: Price
-
-    private var priceChart: some View {
-        let shown = span.slice(asset.priceHistory, end: asset.priceHistory.last?.date ?? "", date: \.date)
-        let prices = shown.enumerated().compactMap { index, price in
-            LedgerDayNumber.of(price.date).map { InvestmentPriceChart.Mark(id: index, day: Double($0), amount: price.amount) }
+    private var facts: [(title: String, note: String?, value: String)] {
+        var facts: [(title: String, note: String?, value: String)] = []
+        if let price = asset.price {
+            facts.append((String(localized: "最新价格"), InvestmentFigure.day(price.date),
+                          InvestmentFigure.price(price.amount, currency: price.currency)))
         }
-        let first = prices.first?.day ?? 0, last = prices.last?.day ?? 0
-        // Only purchases paid in the price's own currency fit its axis.
-        let purchases = asset.lots.enumerated().compactMap { index, lot -> InvestmentPriceChart.Mark? in
-            guard lot.costCurrency == currency, let cost = lot.unitCost, let number = LedgerDayNumber.of(lot.date),
-                  (first...max(first, last)).contains(Double(number)) else { return nil }
-            return InvestmentPriceChart.Mark(id: index, day: Double(number), amount: cost)
+        if let cost = asset.averageCost {
+            facts.append((String(localized: "平均成本"), nil, InvestmentFigure.price(cost, currency: currency)))
         }
-        return VStack(spacing: LedgerSpace.medium) {
-            VStack(spacing: 6) {
-                HStack(spacing: LedgerSpace.medium) {
-                    InvestmentChartKey(mark: .line, title: String(localized: "价格"))
-                    if asset.averageCost != nil { InvestmentChartKey(mark: .dashed, title: String(localized: "平均成本")) }
-                    if !purchases.isEmpty { InvestmentChartKey(mark: .dot, title: String(localized: "买入")) }
-                    Spacer(minLength: 0)
-                }
-                InvestmentPriceChart(prices: prices, purchases: purchases, averageCost: asset.averageCost)
-                    .frame(height: 168)
-                    .accessibilityLabel("价格走势")
-                InvestmentChartDates(dates: shown.map(\.date))
-            }
-            InvestmentSpanPicker(span: $span)
+        facts.append((String(localized: "数量"), nil, InvestmentFigure.quantity(figures.quantity, visible: visible)))
+        facts.append((String(localized: "投入成本"), nil, money(figures.nativeCost, currency)))
+        if let realized = asset.realized {
+            facts.append((String(localized: "已实现收益"), nil, money(realized, portfolio.currency, signed: true)))
         }
+        return facts
     }
 
-    private var facts: some View {
-        VStack(spacing: 0) {
-            if let price = asset.price {
-                fact(String(localized: "最新价格"), InvestmentFigure.price(price.amount, currency: price.currency),
-                     note: InvestmentFigure.day(price.date))
-            }
-            if let cost = asset.averageCost {
-                fact(String(localized: "平均成本"), InvestmentFigure.price(cost, currency: currency))
-            }
-            fact(String(localized: "数量"), InvestmentFigure.quantity(figures.quantity, visible: visible))
-            fact(String(localized: "投入成本"), money(figures.nativeCost, currency))
-            if let realized = asset.realized {
-                fact(String(localized: "已实现收益"), money(realized, portfolio.currency, signed: true))
-            }
+    private var conversion: LedgerUIInvestmentConversion {
+        func line(_ title: String, _ amount: Int?) -> LedgerUIInvestmentConversion.Line {
+            LedgerUIInvestmentConversion.Line(title: title, amount: money(amount, portfolio.currency, signed: true),
+                                              token: InvestmentFigure.token(amount, visible: visible))
         }
+        var lines = [line(String(localized: "折合 \(portfolio.currency) 的收益"), figures.gain)]
+        var notes: [String] = []
+        if figures.priceGain != nil {
+            lines.append(line(String(localized: "价格涨跌"), figures.priceGain))
+            lines.append(line(String(localized: "汇率影响"), figures.fxGain))
+        } else {
+            notes.append(String(localized: "缺少买入当天的汇率，无法拆分价格和汇率"))
+        }
+        if figures.fxGain != nil, let rates = asset.exchangeRates {
+            notes.append(String(localized: "买入时平均 1 \(currency) = \(InvestmentFigure.rate(rates.bought)) \(portfolio.currency)，现在 \(InvestmentFigure.rate(rates.now))"))
+        }
+        return LedgerUIInvestmentConversion(lines: lines, notes: notes, insets: insets(top: LedgerSpace.section))
     }
 
-    private func fact(_ title: String, _ value: String, note: String? = nil) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: LedgerSpace.small) {
-            Text(title).foregroundStyle(BalancedPalette.secondary)
-            if let note { Text(note).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta) }
-            Spacer(minLength: 8)
-            Text(value).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-        }
-        .balancedFont(size: LedgerType.body)
-        .padding(.vertical, 10)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .accessibilityElement(children: .combine)
-    }
-
-    // MARK: Conversion
-
-    /// The gain in the page's currency, split into what the price did and what
-    /// the exchange rate did.
-    private var conversion: some View {
-        VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-            line(String(localized: "折合 \(portfolio.currency) 的收益"), figures.gain, weight: .semibold)
-            if figures.priceGain != nil {
-                line(String(localized: "价格涨跌"), figures.priceGain)
-                line(String(localized: "汇率影响"), figures.fxGain)
-            } else {
-                Text("缺少买入当天的汇率，无法拆分价格和汇率")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-            if figures.fxGain != nil, let rates = asset.exchangeRates {
-                Text("买入时平均 1 \(currency) = \(InvestmentFigure.rate(rates.bought)) \(portfolio.currency)，现在 \(InvestmentFigure.rate(rates.now))")
-                    .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(LedgerSpace.card)
-        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-        .accessibilityIdentifier("investment-conversion")
-    }
-
-    private func line(_ title: String, _ amount: Int?, weight: BalancedWeight = .regular) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-            Spacer(minLength: 8)
-            Text(money(amount, portfolio.currency, signed: true)).monospacedDigit()
-                .foregroundStyle(InvestmentFigure.color(amount, visible: visible))
-        }
-        .balancedFont(size: LedgerType.body, weight: weight)
-        .accessibilityElement(children: .combine)
-    }
-
-    // MARK: Accounts and purchases
-
-    private var accounts: some View {
-        section(String(localized: "账户"), count: asset.positions.count) {
-            ForEach(asset.positions) { position in
-                row(position.title, caption: InvestmentFigure.quantity(position.figures.quantity, visible: visible), position.figures)
-            }
-        }
-    }
-
-    private var purchases: some View {
-        section(String(localized: "买入批次"), count: asset.lots.count) {
-            ForEach(Array(asset.lots.enumerated()), id: \.offset) { _, lot in
-                row(InvestmentFigure.day(lot.date), caption: purchaseCaption(lot), lot.figures)
-            }
-        }
-    }
-
-    private func purchaseCaption(_ lot: LedgerPortfolioLot) -> String {
+    private func caption(_ lot: LedgerPortfolioLot) -> String {
         let quantity = InvestmentFigure.quantity(lot.figures.quantity, visible: visible)
         guard let cost = lot.unitCost, let costCurrency = lot.costCurrency else { return quantity }
         return quantity + " × " + InvestmentFigure.price(cost, currency: costCurrency)
     }
 
-    private func section(_ title: String, count: Int, @ViewBuilder rows: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).balancedFont(size: LedgerType.body, weight: .semibold)
-                Spacer(minLength: 8)
-                Text(verbatim: "\(count)").balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            }
-            .padding(.bottom, LedgerSpace.small)
-            .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 0.5) }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            rows()
-        }
+    private func heading(_ title: String, count: Int) -> LedgerUIFormItem {
+        .content(id: "heading-" + title, LedgerUIInvestmentHeading(title: title, count: "\(count)", insets: insets(top: LedgerSpace.section)))
     }
 
-    private func row(_ title: String, caption: String, _ figures: LedgerPortfolioFigures) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: LedgerSpace.medium) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).balancedFont(size: LedgerType.body).lineLimit(1)
-                Text(caption).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta).lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 3) {
-                Text(money(figures.nativeValue, currency)).balancedFont(size: LedgerType.body).monospacedDigit()
-                Text(InvestmentFigure.percent(figures.nativeGainRatio, visible: visible))
-                    .balancedFont(size: LedgerType.note).monospacedDigit()
-                    .foregroundStyle(InvestmentFigure.color(figures.nativeGain, visible: visible))
-            }
-        }
-        .padding(.vertical, 10)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .accessibilityElement(children: .combine)
+    private func line(_ title: String, caption: String, _ figures: LedgerPortfolioFigures) -> LedgerUIInvestmentLine {
+        LedgerUIInvestmentLine(title: title, caption: caption, amount: money(figures.nativeValue, currency),
+                               note: InvestmentFigure.percent(figures.nativeGainRatio, visible: visible),
+                               noteToken: InvestmentFigure.token(figures.nativeGain, visible: visible), look: .row, insets: insets())
     }
 }
