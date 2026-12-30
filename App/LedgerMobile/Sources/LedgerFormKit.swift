@@ -536,7 +536,13 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         }).first(where: { $0.writing != nil }) else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, let field = row.writing else { return }
-            collection.scrollRectToVisible(field.convert(row.caret ?? field.bounds, to: collection).insetBy(dx: 0, dy: -4), animated: true)
+            let place = field.convert(row.caret ?? field.bounds, to: collection).insetBy(dx: 0, dy: -4)
+            guard runsOn else { return collection.scrollRectToVisible(place, animated: true) }
+            // In place at once, and drawn on its way: a tap that follows meets
+            // the field, not the bar that a list still moving has under it.
+            UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.collection.scrollRectToVisible(place, animated: false)
+            }
         }
     }
 
