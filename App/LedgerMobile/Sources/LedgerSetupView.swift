@@ -78,7 +78,9 @@ struct LedgerSetupView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            // One view whichever way it goes: the input under it is the same
+            // one then, and keeps the keyboard up when the first words are sent.
+            ZStack {
                 if path == nil { welcome } else {
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -259,7 +261,7 @@ struct LedgerSetupView: View {
         var parts: [LedgerUICardPart] = [
             .content(id: "mascot", LedgerUISetupMascot(size: 96)),
             .content(id: "hello", LedgerUIFormWords(text: String(localized: "你好，我是 Pilot"), token: .secondary, insets: .zero,
-                                                    size: LedgerType.hero, centered: true), gap: 2),
+                                                    size: LedgerType.hero, style: .title1, centered: true), gap: 2),
             .content(id: "question", LedgerUIFormWords(text: String(localized: "先帮你把账本准备好。你现在是哪种情况？"), insets: .zero,
                                                        size: LedgerType.body, centered: true), gap: 8),
             .content(id: "scratch", way(.scratch, id: "local-ledger-open-ai-onboarding", title: String(localized: "从零新建一本"),
