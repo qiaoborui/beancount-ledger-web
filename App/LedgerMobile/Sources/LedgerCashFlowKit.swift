@@ -33,8 +33,8 @@ struct LedgerUICashFlowHero: LedgerUIFormContent {
         private var watching: AnyCancellable?
 
         override func build() {
-            figure.adjustsFontSizeToFitWidth = true
-            figure.minimumScaleFactor = 0.5
+            // Digits that roll away stay clear of the day's title.
+            figure.clipsToBounds = true
             for label in [title, note] { label.numberOfLines = content.large ? 2 : 1 }
             title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             way.numberOfLines = 1
@@ -55,17 +55,19 @@ struct LedgerUICashFlowHero: LedgerUIFormContent {
             pin(LedgerUI.stack([head, words], spacing: 2), NSDirectionalEdgeInsets(top: LedgerSpace.small, leading: 0, bottom: 0, trailing: 0))
             jump.translatesAutoresizingMaskIntoConstraints = false
             addSubview(jump)
-            leasts = [title, note].map { $0.heightAnchor.constraint(greaterThanOrEqualToConstant: 0) }
+            // Room for all the lines there may be; fewer of them stand at the top.
+            leasts = [(head, title), (words, note)].map { $0.bottomAnchor.constraint(equalTo: $1.topAnchor) }
+            for least in leasts { least.priority = .defaultHigh }
             NSLayoutConstraint.activate(leasts + [
                 title.leadingAnchor.constraint(equalTo: head.leadingAnchor),
                 title.topAnchor.constraint(equalTo: head.topAnchor),
-                title.bottomAnchor.constraint(equalTo: head.bottomAnchor),
+                title.bottomAnchor.constraint(lessThanOrEqualTo: head.bottomAnchor),
                 title.trailingAnchor.constraint(lessThanOrEqualTo: jump.leadingAnchor),
                 figure.leadingAnchor.constraint(equalTo: words.leadingAnchor),
                 figure.trailingAnchor.constraint(equalTo: words.trailingAnchor),
                 figure.topAnchor.constraint(equalTo: words.topAnchor),
                 note.topAnchor.constraint(equalTo: figure.bottomAnchor, constant: 2),
-                note.bottomAnchor.constraint(equalTo: words.bottomAnchor),
+                note.bottomAnchor.constraint(lessThanOrEqualTo: words.bottomAnchor),
                 note.trailingAnchor.constraint(equalTo: words.trailingAnchor),
                 note.leadingAnchor.constraint(equalTo: dot.trailingAnchor, constant: 6),
                 dot.leadingAnchor.constraint(equalTo: words.leadingAnchor),
@@ -85,10 +87,26 @@ struct LedgerUICashFlowHero: LedgerUIFormContent {
 
         override func fill() {
             let line = LedgerUI.font(LedgerType.note).lineHeight
-            for least in leasts { least.constant = ceil(line * (content.large ? 2 : 1)) }
+            for least in leasts { least.constant = LedgerUI.pixels(line * (content.large ? 2 : 1)) }
             show(content.cursor.day, rolls: false)
             // Once: the first value is the one just shown.
             if watching == nil { watching = content.cursor.$day.dropFirst().sink { [weak self] day in self?.show(day, rolls: true) } }
+        }
+
+        override func layoutSubviews() {
+            if bounds.width > 0, let shown = figure.attributedText, shown.length > 0 {
+                let font = figureFont(shown.string)
+                if (shown.attribute(.font, at: 0, effectiveRange: nil) as? UIFont) != font {
+                    let next = NSMutableAttributedString(attributedString: shown)
+                    next.addAttribute(.font, value: font, range: NSRange(location: 0, length: next.length))
+                    figure.settle(on: next)
+                }
+            }
+            super.layoutSubviews()
+        }
+
+        private func figureFont(_ text: String) -> UIFont {
+            LedgerUI.fitted(text, LedgerUI.font(LedgerType.entry, .medium).ledgerMonospacedDigits, width: bounds.width, least: 0.5)
         }
 
         private func leap() {
@@ -107,7 +125,7 @@ struct LedgerUICashFlowHero: LedgerUIFormContent {
             for label in [title, note] { label.lineBreakMode = .byTruncatingTail }
             dot.backgroundColor = .ledgerThemed(isShort ? .expense : .income)
             let next = NSAttributedString(string: text, attributes: [
-                .font: LedgerUI.font(LedgerType.entry, .medium).ledgerMonospacedDigits, .foregroundColor: UIColor.ledgerThemed(isShort ? .expense : .ink),
+                .font: figureFont(text), .foregroundColor: UIColor.ledgerThemed(isShort ? .expense : .ink),
             ])
             // In a fling the digits only change: rolls would pile up.
             if rolls, content.cursor.isSlow {
@@ -235,13 +253,10 @@ struct LedgerUICashFlowMonth: LedgerUIFormContent {
     private final class Sum: UIView {
         private let title = UILabel()
         private let figure = UILabel()
+        private var fonts: [UIFont] = []
 
         init() {
             super.init(frame: .zero)
-            for label in [title, figure] {
-                label.adjustsFontSizeToFitWidth = true
-                label.minimumScaleFactor = 0.6
-            }
             let column = LedgerUI.stack([title, figure], spacing: 2)
             column.translatesAutoresizingMaskIntoConstraints = false
             addSubview(column)
@@ -258,9 +273,22 @@ struct LedgerUICashFlowMonth: LedgerUIFormContent {
         required init?(coder: NSCoder) { nil }
 
         func show(_ words: String, _ amount: String, _ token: LedgerThemeToken) {
-            LedgerUI.set(title, words, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
-            LedgerUI.set(figure, amount, font: LedgerUI.font(LedgerType.title, .medium).ledgerMonospacedDigits, color: .ledgerThemed(token))
+            fonts = [LedgerUI.font(LedgerType.note), LedgerUI.font(LedgerType.title, .medium).ledgerMonospacedDigits]
+            LedgerUI.set(title, words, font: fonts[0], color: .ledgerThemed(.meta))
+            LedgerUI.set(figure, amount, font: fonts[1], color: .ledgerThemed(token))
             accessibilityLabel = LedgerUI.spoken([words, amount])
+            setNeedsLayout()
+        }
+
+        /// By hand: a label that shrinks itself keeps the height of the large one.
+        override func layoutSubviews() {
+            if bounds.width > 0 {
+                for (label, font) in zip([title, figure], fonts) {
+                    let next = LedgerUI.fitted(label.text ?? "", font, width: bounds.width, least: 0.6)
+                    if label.font != next { label.font = next }
+                }
+            }
+            super.layoutSubviews()
         }
     }
 
@@ -457,11 +485,9 @@ struct LedgerUICashFlowDays: LedgerUIFormContent {
             super.init(frame: .zero)
             let weekday = LedgerEventText.weekday(day.date)
             let week = LedgerUI.label(weekday, font: LedgerUI.font(LedgerType.tiny), color: .ledgerThemed(.meta), lines: 1)
-            for label in [number, week] {
-                label.adjustsFontSizeToFitWidth = true
-                label.minimumScaleFactor = 0.5
-                label.baselineAdjustment = .alignCenters
-            }
+            week.adjustsFontSizeToFitWidth = true
+            week.minimumScaleFactor = 0.5
+            week.baselineAdjustment = .alignCenters
             week.textAlignment = .center
             for view in [disc, number, week] as [UIView] {
                 view.translatesAutoresizingMaskIntoConstraints = false
@@ -491,7 +517,9 @@ struct LedgerUICashFlowDays: LedgerUIFormContent {
         func pick(_ next: Bool) {
             guard next != picked else { return }
             picked = next
-            LedgerUI.set(number, date, font: LedgerUI.font(LedgerType.title, .medium).ledgerMonospacedDigits,
+            // No larger than the disc, either way.
+            let font = LedgerUI.font(LedgerType.title, .medium).ledgerMonospacedDigits
+            LedgerUI.set(number, date, font: LedgerUI.fitted(date, font, width: 32, least: 0.5, height: 32),
                          color: .ledgerThemed(next ? .onFill : isShort ? .expense : .ink))
             number.textAlignment = .center
             disc.backgroundColor = next ? .ledgerThemed(isShort ? .expense : .fill) : .clear

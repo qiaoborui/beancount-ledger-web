@@ -47,6 +47,23 @@ enum LedgerUI {
         label.attributedText = NSAttributedString(string: text, attributes: attributes)
     }
 
+    /// Up to the next whole pixel, as text is measured.
+    static func pixels(_ points: CGFloat) -> CGFloat {
+        let scale = max(1, UITraitCollection.current.displayScale)
+        return (points * scale).rounded(.up) / scale
+    }
+
+    /// `font`, made smaller until the line fits, down to `least` of it.
+    static func fitted(_ text: String, _ font: UIFont, width: CGFloat, least: CGFloat, height: CGFloat = .infinity) -> UIFont {
+        guard width > 0, !text.isEmpty else { return font }
+        var fits = font.withSize(font.pointSize * max(least, min(1, height / font.lineHeight)))
+        // Small letters stand wider apart, so the width is measured again.
+        while fits.pointSize > font.pointSize * least, ceil((text as NSString).size(withAttributes: [.font: fits]).width) > width {
+            fits = fits.withSize(max(font.pointSize * least, fits.pointSize - 0.5))
+        }
+        return fits.pointSize < font.pointSize ? fits : font
+    }
+
     static func symbol(_ name: String, size: CGFloat, weight: UIImage.SymbolWeight = .regular, color: UIColor) -> UIImageView {
         let view = UIImageView(image: LedgerAgentRowType.symbol(name, size: size, weight: weight))
         view.tintColor = color

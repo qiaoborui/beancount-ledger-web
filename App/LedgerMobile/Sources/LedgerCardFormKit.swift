@@ -345,7 +345,10 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
         }).first else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, row.window != nil else { return }
-            scroll.scrollRectToVisible(row.convert(row.bounds, to: scroll).insetBy(dx: 0, dy: -8), animated: true)
+            // Not past the page's top, for a field right under it.
+            var place = row.convert(row.bounds, to: scroll).insetBy(dx: 0, dy: -8)
+            if place.minY < 0 { place = CGRect(x: place.minX, y: 0, width: place.width, height: place.maxY) }
+            scroll.scrollRectToVisible(place, animated: true)
         }
     }
 
