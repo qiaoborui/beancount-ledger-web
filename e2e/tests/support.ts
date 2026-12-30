@@ -50,9 +50,12 @@ export async function swipeUntilVisible(screen: Screen, locator: Locator, direct
  */
 export async function assertDateHeader(screen: Screen) {
   const date = screen.getByTestId('navigation-time-range');
+  // The page below keeps its own sync button until the push has ended.
+  const sync = screen.getByTestId('ledger-sync-status');
+  await expect(sync).toHaveCount(1);
   await expect(date).toHaveCount(1);
   const d = (await date.boundingBox())!;
-  const s = (await screen.getByTestId('ledger-sync-status').boundingBox())!;
+  const s = (await sync.boundingBox())!;
   expect(Math.abs(d.y + d.height / 2 - (s.y + s.height / 2))).toBeLessThanOrEqual(2);
   expect(d.height).toBeGreaterThanOrEqual(44);
 }
