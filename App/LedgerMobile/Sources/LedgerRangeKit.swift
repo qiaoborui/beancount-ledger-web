@@ -129,6 +129,8 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
             each.backgroundColor = .clear
         }
         table.separatorStyle = .none
+        // The start's month is brought to the top by the rows' own heights.
+        table.estimatedRowHeight = 0
         table.allowsSelection = false
         table.dataSource = self
         table.delegate = self
@@ -155,8 +157,12 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
         rule.backgroundColor = .ledgerThemed(.rule)
         rule.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(rule)
-        head.setContentHuggingPriority(.required, for: .vertical)
-        foot.setContentHuggingPriority(.required, for: .vertical)
+        // As low as what is in them: the rest is the middle's.
+        for stack in [head, foot] {
+            let low = stack.heightAnchor.constraint(equalToConstant: 0)
+            low.priority = .init(240)
+            low.isActive = true
+        }
         let safe = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
             head.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
@@ -221,7 +227,7 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
             }, spacing: 6)
             column.addArrangedSubview(LedgerUI.padded(grid, UIEdgeInsets(top: 10, left: 20, bottom: 0, right: 20)))
             if let sum {
-                column.addArrangedSubview(LedgerUI.padded(pair(note, sum), UIEdgeInsets(top: 12, left: 20, bottom: 12, right: 20)))
+                column.addArrangedSubview(LedgerUI.padded(pair(note, sum, halves: LedgerTextSizeOverride.isLarge), UIEdgeInsets(top: 12, left: 20, bottom: 12, right: 20)))
             }
         case let .periods(all, periods):
             show(all, entering: entering)
@@ -237,6 +243,8 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
     }
 
     private func show(_ all: LedgerUIRange.Years?, entering: Bool) {
+        column.isLayoutMarginsRelativeArrangement = true
+        column.directionalLayoutMargins = NSDirectionalEdgeInsets(top: all == nil ? 0 : 8, leading: 0, bottom: 0, trailing: 0)
         guard let all else {
             years.removeFromSuperview()
             return
@@ -252,11 +260,20 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
         return cell
     }
 
-    private func pair(_ first: String, _ last: String) -> UIView {
-        let font = LedgerUI.font(LedgerType.note).ledgerMonospacedDigits
+    private func pair(_ first: String, _ last: String, halves: Bool = false) -> UIView {
+        let font = LedgerUI.caption().ledgerMonospacedDigits
+        // Where the two share the width, one that asks for its own again would never settle.
+        let start = halves ? UILabel() : FlowLabel()
+        start.text = first
+        start.font = font
+        start.textColor = .ledgerThemed(.meta)
+        start.numberOfLines = 0
+        let end = LedgerUI.label(last, font: font, color: .ledgerThemed(.meta))
+        if !halves { end.setContentHuggingPriority(.required, for: .horizontal) }
+        // A stack gives two texts of several lines half of it each, unless one is in a plain view.
         return LedgerUI.stack([
-            LedgerUI.label(first, font: font, color: .ledgerThemed(.meta)), LedgerUI.spacer(), LedgerUI.label(last, font: font, color: .ledgerThemed(.meta)),
-        ], axis: .horizontal, spacing: 8, alignment: .center)
+            start, halves ? end : LedgerUI.padded(end, .zero),
+        ], axis: .horizontal, spacing: 16, alignment: .center)
     }
 
     // MARK: The head
@@ -285,10 +302,10 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
     }
 
     private func hero(_ range: LedgerUIRange) -> UIView {
-        let title = LedgerUI.label(range.title, font: LedgerUI.font(LedgerType.title, .semibold).ledgerMonospacedDigits, color: .ledgerThemed(.ink), lines: 1)
+        let title = LedgerUI.label(range.title, font: LedgerAgentRowType.font(LedgerType.title, .semibold, relativeTo: .title1).ledgerMonospacedDigits, color: .ledgerThemed(.ink), lines: 1)
         title.adjustsFontSizeToFitWidth = true
         title.minimumScaleFactor = 0.6
-        let meta = LedgerUI.label(range.meta, font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits, color: .ledgerThemed(.meta), lines: 1)
+        let meta = LedgerUI.label(range.meta, font: LedgerUI.caption().ledgerMonospacedDigits, color: .ledgerThemed(.meta), lines: 1)
         for label in [title, meta] {
             label.textAlignment = .center
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -297,7 +314,9 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
         words.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
         func step(_ by: Int, _ symbol: String, _ spoken: String) -> UIView {
             let button = ImportPress()
-            button.hold(LedgerUI.symbol(symbol, size: 17, weight: .semibold, color: .ledgerThemed(range.steps ? .ink : .ruleStrong)))
+            let arrow = LedgerUI.symbol(symbol, size: 17, weight: .semibold, color: .ledgerThemed(range.steps ? .ink : .ruleStrong))
+            arrow.alpha = range.steps ? 1 : 0.5
+            button.hold(arrow)
             button.isEnabled = range.steps
             button.tap = { [weak self] in self?.act(.step(by)) }
             button.accessibilityLabel = spoken
@@ -334,11 +353,11 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
     }
 
     private func end(_ title: String, _ value: String?, active: Bool) -> UIView {
-        let name = LedgerUI.label(title, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        let name = LedgerUI.label(title, font: LedgerUI.caption(LedgerType.note, .caption2), color: .ledgerThemed(.meta))
         let day = value.map { LedgerUI.label($0, font: LedgerUI.font(LedgerType.body, .medium).ledgerMonospacedDigits, color: .ledgerThemed(.ink), lines: 1) }
             ?? LedgerUI.label(String(localized: "点选日期"), font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.meta), lines: 1)
         day.adjustsFontSizeToFitWidth = true
-        day.minimumScaleFactor = 0.7
+        day.minimumScaleFactor = 0.4
         day.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let words = ImportWords(LedgerUI.stack([name, day], spacing: 1), words: [name, day])
         let box = LedgerUI.padded(words, UIEdgeInsets(top: 0, left: 0, bottom: active ? 6 : 7, right: 0))
@@ -349,7 +368,9 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
     private func hint() -> UIView {
         let mark = LedgerUI.symbol("info.circle", size: 13, color: .ledgerThemed(.secondary))
         mark.setContentHuggingPriority(.required, for: .horizontal)
-        let words = LedgerUI.label(String(localized: "只想看这一天？直接按“查看”，开始和结束都是这一天。"), font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary))
+        let words = LedgerUI.label(String(localized: "只想看这一天？直接按“查看”，开始和结束都是这一天。"), font: LedgerUI.caption(), color: .ledgerThemed(.secondary),
+                                   lines: LedgerTextSizeOverride.isLarge ? 1 : 0)
+        // Larger, it would leave the calendar no room.
         let well = LedgerUIWell(radius: LedgerRound.small)
         LedgerUIPins(LedgerUI.stack([mark, words], axis: .horizontal, spacing: 8, alignment: .top), in: well, top: 9, bottom: 9)
             .set(NSDirectionalEdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
@@ -359,7 +380,7 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
     private func weekdays() -> UIView {
         let row = LedgerUI.stack([2, 3, 4, 5, 6, 7, 1].map { weekday in
             let label = LedgerUI.label(LedgerDateLabel.weekday(number: weekday).replacingOccurrences(of: "周", with: ""),
-                                       font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta), lines: 1)
+                                       font: LedgerUI.caption(LedgerType.note, .caption2), color: .ledgerThemed(.meta), lines: 1)
             label.textAlignment = .center
             return label
         }, axis: .horizontal)
@@ -428,6 +449,13 @@ final class LedgerUIRangeController: UIViewController, LedgerUIKitTopInset, Ledg
 }
 
 // MARK: - Pieces
+
+private extension LedgerUI {
+    /// A note, which grows as a caption does.
+    static func caption(_ size: CGFloat = LedgerType.note, _ style: UIFont.TextStyle = .caption1) -> UIFont {
+        LedgerAgentRowType.font(size, relativeTo: style)
+    }
+}
 
 private enum RangeLine {
     @MainActor
@@ -612,8 +640,10 @@ private final class RangeMonth: LedgerUIEntryControl {
         let name = LedgerUI.label(month.title, font: LedgerUI.font(LedgerType.body, month.future ? .regular : .medium), color: month.future ? .ledgerThemed(.meta) : ink)
         var first: [UIView] = [name, LedgerUI.spacer()]
         if month.current {
-            let badge = LedgerUI.label(String(localized: "本月"), font: LedgerUI.font(LedgerType.tiny), color: ink)
+            let badge = LedgerUI.label(String(localized: "本月"), font: LedgerUI.caption(LedgerType.tiny, .caption2), color: ink,
+                                       lines: LedgerTextSizeOverride.isLarge ? 0 : 1)
             badge.alpha = 0.7
+            badge.setContentHuggingPriority(.required, for: .horizontal)
             first.append(badge)
         }
         let gap = UIView()
@@ -621,7 +651,7 @@ private final class RangeMonth: LedgerUIEntryControl {
         gap.setContentHuggingPriority(.init(1), for: .vertical)
         let column = LedgerUI.stack([LedgerUI.stack(first, axis: .horizontal, spacing: 0, alignment: .firstBaseline), gap])
         if let amount = month.amount {
-            let figure = LedgerUI.label(amount, font: LedgerUI.font(LedgerType.note).ledgerMonospacedDigits, color: .ledgerThemed(month.chosen ? .onMark : .meta), lines: 1)
+            let figure = LedgerUI.label(amount, font: LedgerUI.caption().ledgerMonospacedDigits, color: .ledgerThemed(month.chosen ? .onMark : .meta), lines: 1)
             if month.chosen { figure.alpha = 0.7 }
             column.addArrangedSubview(figure)
             column.setCustomSpacing(5, after: figure)
@@ -666,7 +696,7 @@ private final class RangeMonth: LedgerUIEntryControl {
 private final class RangePeriodRow: LedgerUIEntryControl {
     init(_ period: LedgerUIRange.Period) {
         super.init()
-        let note = LedgerUI.font(LedgerType.note).ledgerMonospacedDigits
+        let note = LedgerUI.caption().ledgerMonospacedDigits
         let tick = LedgerUI.symbol("checkmark", size: 14, weight: .semibold, color: .ledgerThemed(.ink))
         tick.alpha = period.chosen ? 1 : 0
         tick.contentMode = .center
@@ -755,6 +785,8 @@ private final class RangeMonthCell: UITableViewCell {
             guard index < count, let day = LedgerDateRange.calendar.date(byAdding: .day, value: index, to: first) else { continue }
             cell.show(index + 1, day, days)
         }
+        // A cell reads as its title alone, and hides its days.
+        accessibilityElements = [title] + Array(cells.prefix(count))
     }
 
     override func layoutSubviews() {

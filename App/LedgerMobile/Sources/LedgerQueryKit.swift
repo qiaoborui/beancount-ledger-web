@@ -284,7 +284,7 @@ struct LedgerUIQueryHistory: LedgerUIFormContent {
 
 /// Lines that break at the width they are given. A label beside others keeps
 /// the first width it was measured at, and with it a wrong height.
-private final class FlowLabel: UILabel {
+final class FlowLabel: UILabel {
     override func layoutSubviews() {
         super.layoutSubviews()
         if preferredMaxLayoutWidth != bounds.width { preferredMaxLayoutWidth = bounds.width }
