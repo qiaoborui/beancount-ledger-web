@@ -188,14 +188,15 @@ struct LedgerUITileGrid: LedgerUIFormContent {
         var tap: LedgerUIFormAction<Void>?
         private let circle = LedgerUISymbolCircle()
         private let title = UILabel()
+        private var shown: LedgerUITile?
+        /// The width its name was last written for.
+        private var fitted: CGFloat?
 
         init(large: Bool) {
             self.large = large
             super.init(frame: .zero)
             circle.translatesAutoresizingMaskIntoConstraints = true
             title.numberOfLines = large ? 0 : 2
-            title.adjustsFontSizeToFitWidth = !large
-            title.minimumScaleFactor = 0.9
             title.isUserInteractionEnabled = false
             addSubview(circle)
             addSubview(title)
@@ -208,10 +209,9 @@ struct LedgerUITileGrid: LedgerUIFormContent {
         func fill(_ tile: LedgerUITile) {
             tap = tile.tap
             circle.set(tile.symbol, style: tile.style)
-            let bold = tile.style == .selected && !large
-            LedgerUI.set(title, tile.title, font: LedgerUI.font(large ? LedgerType.body : LedgerType.note, bold ? .semibold : .regular),
-                         color: .ledgerThemed(tile.style == .outline ? .meta : .ink))
-            title.textAlignment = large ? .natural : .center
+            shown = tile
+            fitted = nil
+            write(small: false)
             rest = tile.dimmed ? 0.5 : 1
             accessibilityIdentifier = tile.id
             accessibilityLabel = tile.spoken ?? tile.title
@@ -220,7 +220,28 @@ struct LedgerUITileGrid: LedgerUIFormContent {
             setNeedsLayout()
         }
 
+        private func write(small: Bool) {
+            guard let tile = shown else { return }
+            let bold = tile.style == .selected && !large
+            let font = LedgerUI.font(large ? LedgerType.body : LedgerType.note, bold ? .semibold : .regular)
+            LedgerUI.set(title, tile.title, font: small ? font.withSize(font.pointSize * 0.9) : font,
+                         color: .ledgerThemed(tile.style == .outline ? .meta : .ink))
+            title.textAlignment = large ? .natural : .center
+            title.lineBreakMode = .byTruncatingTail
+        }
+
+        /// A name that two lines do not hold is written a little smaller, and
+        /// cut where that is not enough.
         private func words(across width: CGFloat) -> CGSize {
+            if !large, width > 0, width != fitted {
+                fitted = width
+                write(small: false)
+                let two = title.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+                title.numberOfLines = 0
+                let all = title.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+                title.numberOfLines = 2
+                if all > two + 1 { write(small: true) }
+            }
             let size = title.sizeThatFits(CGSize(width: max(0, large ? width - 64 : width), height: .greatestFiniteMagnitude))
             return CGSize(width: min(size.width.rounded(.up), width), height: size.height)
         }
@@ -630,6 +651,8 @@ struct LedgerUIEmptyNote: LedgerUIFormContent {
     var symbol: String
     var title: String
     var detail: String
+    /// The page's margin, where the page has none itself.
+    var side: CGFloat = 0
 
     func makeContentView() -> any UIView & UIContentView { NoteView(self) }
 
@@ -643,7 +666,7 @@ struct LedgerUIEmptyNote: LedgerUIFormContent {
             image.tintColor = .ledgerThemed(.meta)
             title.numberOfLines = 0
             detail.numberOfLines = 0
-            pin(LedgerUI.stack([image, title, detail], spacing: 14), NSDirectionalEdgeInsets(top: 56, leading: 0, bottom: 56, trailing: 0))
+            pin(LedgerUI.stack([image, title, detail], spacing: 14), NSDirectionalEdgeInsets(top: 56, leading: content.side, bottom: 56, trailing: content.side))
         }
 
         override func fill() {
