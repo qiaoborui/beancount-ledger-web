@@ -216,7 +216,7 @@ final class LedgerUIWell: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if radius == nil { layer.cornerRadius = bounds.height / 2 }
+        if radius == nil { layer.cornerRadius = min(bounds.width, bounds.height) / 2 }
     }
 }
 

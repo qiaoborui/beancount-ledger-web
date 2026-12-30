@@ -31,6 +31,8 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
         private let usual = LedgerUIEntryControl()
         private let words = UILabel()
         private var wide: NSLayoutConstraint!
+        private var high: NSLayoutConstraint!
+        private var baseline: NSLayoutConstraint!
         private var began = false
         var writing: UIView? { [name, amount].first(where: \.isFirstResponder) }
 
@@ -69,17 +71,18 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
             symbol.setContentCompressionResistancePriority(.required, for: .horizontal)
             wide = amount.widthAnchor.constraint(equalToConstant: 0)
             wide.priority = .defaultHigh
-            let middle = amount.centerXAnchor.constraint(equalTo: line.centerXAnchor)
+            // The caret's room is not part of what stands in the middle.
+            let middle = amount.centerXAnchor.constraint(equalTo: line.centerXAnchor, constant: Self.caret / 2)
             middle.priority = .defaultHigh
+            high = line.heightAnchor.constraint(equalToConstant: 44)
+            // An empty field has its baseline elsewhere than its placeholder.
+            baseline = symbol.firstBaselineAnchor.constraint(equalTo: line.topAnchor)
             NSLayoutConstraint.activate([
-                wide, middle,
+                wide, middle, high, baseline,
                 amount.topAnchor.constraint(equalTo: line.topAnchor),
-                amount.bottomAnchor.constraint(equalTo: line.bottomAnchor),
                 amount.trailingAnchor.constraint(lessThanOrEqualTo: line.trailingAnchor),
-                line.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
                 symbol.trailingAnchor.constraint(equalTo: amount.leadingAnchor, constant: -6),
                 symbol.leadingAnchor.constraint(greaterThanOrEqualTo: line.leadingAnchor),
-                symbol.firstBaselineAnchor.constraint(equalTo: amount.firstBaselineAnchor),
                 currency.trailingAnchor.constraint(equalTo: symbol.trailingAnchor),
                 currency.centerYAnchor.constraint(equalTo: symbol.centerYAnchor),
                 currency.widthAnchor.constraint(greaterThanOrEqualTo: symbol.widthAnchor),
@@ -91,10 +94,12 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
             pin(LedgerUI.stack([name, line, usual], spacing: 2), NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: LedgerSpace.page, trailing: 0))
         }
 
+        private static let caret: CGFloat = 3
+
         /// As wide as what is written, and the caret after it.
         private func measure() {
             let text = amount.text.flatMap { $0.isEmpty ? nil : $0 } ?? "0"
-            wide.constant = ceil((text as NSString).size(withAttributes: [.font: amount.font ?? LedgerUI.font(LedgerType.hero)]).width) + 3
+            wide.constant = ceil((text as NSString).size(withAttributes: [.font: amount.font ?? LedgerUI.font(LedgerType.hero)]).width) + Self.caret
         }
 
         override func fill() {
@@ -105,6 +110,13 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
             amount.font = LedgerUI.font(LedgerType.hero, .medium).ledgerMonospacedDigits
             amount.textColor = .ledgerThemed(content.valid ? .ink : .expense)
             LedgerUI.set(symbol, MoneyText.currencySymbol(for: content.currency), font: LedgerUI.font(LedgerType.title, .medium), color: .ledgerThemed(.ink))
+            // The currency is 44 high at least, with its text in the middle, on the amount's baseline.
+            if let figure = amount.font, let sign = symbol.font {
+                let least = max(44, sign.lineHeight)
+                let above = (least - sign.lineHeight) / 2 + sign.ascender
+                baseline.constant = max(figure.ascender, above)
+                high.constant = baseline.constant + max(least - above, figure.lineHeight - figure.ascender)
+            }
             currency.accessibilityLabel = String(localized: "币种，当前为\(content.currency)")
             currency.menu = UIMenu(title: String(localized: "币种"), options: .singleSelection, children: content.currencies.map { code in
                 UIAction(title: code, state: code == content.currency ? .on : .off) { [weak self] _ in self?.content.choose.run(code) }

@@ -72,7 +72,7 @@ struct LedgerBudgetEditor: View {
 
     var body: some View {
         NavigationStack {
-            LedgerUICardFormPage(margin: LedgerSpace.page, top: 6, bottom: LedgerSpace.section, parts: parts, dock: LedgerUICardDock(
+            LedgerUICardFormPage(margin: LedgerSpace.page, top: 6, bottom: LedgerSpace.section + LedgerSpace.small, parts: parts, dock: LedgerUICardDock(
                 // Over the keyboard too, which comes up by itself.
                 id: "budget-save", title: String(localized: "保存"), enabled: canSave || busy, busy: busy, rides: true,
                 tap: LedgerUIFormAction { Task { await save() } }), host: { _ in AnyView(LedgerReminderDeniedButton().padding(.horizontal, LedgerSpace.card)) })
