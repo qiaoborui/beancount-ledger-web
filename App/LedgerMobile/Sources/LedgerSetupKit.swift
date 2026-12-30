@@ -91,7 +91,8 @@ struct LedgerUISetupWay: LedgerUIFormContent {
             let symbol = LedgerUI.symbol(content.symbol, size: 16, weight: .medium, color: ink)
             symbol.contentMode = .center
             let round = LedgerUIWell(color: dark ? page.faded(0.14) : page, radius: 20)
-            LedgerUIPins(symbol, in: round).set(.zero)
+            symbol.translatesAutoresizingMaskIntoConstraints = false
+            round.addSubview(symbol)
             let chevron = LedgerUI.symbol("chevron.right", size: 12, weight: .semibold,
                                           color: dark ? UIColor.ledgerThemed(.onFill).faded(0.6) : .ledgerThemed(.edge))
             chevron.setContentHuggingPriority(.required, for: .horizontal)
@@ -99,17 +100,23 @@ struct LedgerUISetupWay: LedgerUIFormContent {
             let words = LedgerUI.stack([title, detail], spacing: 2)
             words.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             let row = LedgerUI.stack([round, words, chevron], axis: .horizontal, spacing: 14, alignment: .center)
-            let ground = LedgerUIWell(color: .ledgerThemed(dark ? .fill : .sunken), radius: LedgerRound.card)
+            // Held back, the words fade into the card, which fades itself.
+            let card = UIColor.ledgerThemed(dark ? .fill : .sunken)
+            row.alpha = content.enabled ? 1 : 0.5
+            let ground = LedgerUIWell(color: content.enabled ? card : card.faded(0.5), radius: LedgerRound.card)
             LedgerUIPins(row, in: ground, top: 16, bottom: 16).set(NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             NSLayoutConstraint.activate([
                 round.widthAnchor.constraint(equalToConstant: 40),
                 round.heightAnchor.constraint(equalToConstant: 40),
+                symbol.centerXAnchor.constraint(equalTo: round.centerXAnchor),
+                symbol.centerYAnchor.constraint(equalTo: round.centerYAnchor),
             ])
             press.hold(ground)
             press.words = [title, detail]
             press.accessibilityIdentifier = content.id
             press.accessibilityLabel = LedgerUI.spoken([content.title, content.detail])
             press.allow(content.enabled)
+            press.alpha = 1
         }
     }
 }
@@ -229,8 +236,10 @@ struct LedgerUISetupPlan: LedgerUIFormContent {
             let balance = account.balance.map {
                 LedgerUI.label($0, font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(account.owed ? .expense : .ink))
             }
+            name.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+            balance?.setContentHuggingPriority(.required, for: .horizontal)
             balance?.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
-            let row = LedgerUI.stack([name, LedgerUI.spacer(), balance].compactMap { $0 }, axis: .horizontal, spacing: 6, alignment: .firstBaseline)
+            let row = LedgerUI.stack([name, balance].compactMap { $0 }, axis: .horizontal, spacing: 12, alignment: .firstBaseline)
             row.translatesAutoresizingMaskIntoConstraints = false
             let box = UIView()
             box.addSubview(row)
@@ -326,11 +335,13 @@ private final class SetupWell: UIView {
 private final class SetupFile: UIView {
     var turned: ((Bool) -> Void)?
     private let press = LedgerUIEntryControl()
-    private let chevron = LedgerUI.symbol("chevron.right", size: 13, weight: .semibold, color: .ledgerThemed(.meta))
+    private let chevron = LedgerUI.symbol("chevron.right", size: SetupFile.arrow, weight: .bold, color: .label)
     private let file: LedgerUISetupPlan.File
     private let column = UIStackView()
     private var text: UIView?
     private var isOpen: Bool
+    /// The arrow of a system disclosure, which grows with the body text.
+    private static var arrow: CGFloat { UIFontMetrics(forTextStyle: .body).scaledValue(for: 14.5) }
 
     init(_ file: LedgerUISetupPlan.File, open: Bool) {
         self.file = file
@@ -343,6 +354,7 @@ private final class SetupFile: UIView {
         chevron.setContentCompressionResistancePriority(.required, for: .horizontal)
         press.hold(LedgerUI.stack([path, chevron], axis: .horizontal, spacing: 8, alignment: .center),
                    NSDirectionalEdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 14))
+        press.heightAnchor.constraint(greaterThanOrEqualToConstant: 24 + SetupFile.arrow).isActive = true
         press.accessibilityLabel = file.path
         press.tap = { [weak self] in self?.turn() }
         column.axis = .vertical

@@ -90,6 +90,8 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     /// A hairline under the words, between the row's margins.
     var underlined = false
     var size = LedgerType.note
+    /// What the words grow with.
+    var style = UIFont.TextStyle.body
     var centered = false
     /// The words are a title.
     var strong = false
@@ -149,7 +151,7 @@ struct LedgerUIFormWords: LedgerUIFormContent {
             lines.lineBreakStrategy = .standard
             words.attributedText = NSAttributedString(string: content.text, attributes: [
                 .font: content.typed ? UIFont.preferredFont(forTextStyle: .body) : content.mono ? LedgerUI.mono(content.size)
-                    : content.figures ? LedgerUI.font(content.size).ledgerMonospacedDigits : LedgerUI.font(content.size, content.strong ? .semibold : .regular),
+                    : content.figures ? LedgerUI.font(content.size).ledgerMonospacedDigits : LedgerAgentRowType.font(content.size, content.strong ? .semibold : .regular, relativeTo: content.style),
                 .foregroundColor: UIColor.ledgerThemed(content.token),
                 .paragraphStyle: lines,
             ])
