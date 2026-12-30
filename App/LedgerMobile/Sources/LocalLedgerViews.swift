@@ -89,7 +89,7 @@ struct LedgerLibraryView: View {
     private var sections: [LedgerUIFormSection] {
         var sections = [startSection, actionSection]
         if !session.localLedgers.isEmpty {
-            sections.append(LedgerUIFormSection(id: "ledgers", header: String(localized: "本地账本"), items: session.localLedgers.map(entry)))
+            sections.append(LedgerUIFormSection(id: "ledgers", header: String(localized: "本地账本"), items: session.localLedgers.map(entry), plainlyHeaded: true))
         }
         if session.isLocalOperationBusy {
             sections.append(LedgerUIFormSection(id: "busy", items: [
@@ -110,17 +110,17 @@ struct LedgerLibraryView: View {
                 title: String(localized: "AI 开账"), note: String(localized: "聊几句就好"),
                 detail: String(localized: "告诉 Pilot 你用哪些卡和钱包、主要的收支，它会搭好账户、分类和期初余额。确认后才创建，数据只存放在本设备。"),
                 buttons: [
-                    .init(id: "local-ledger-open-ai-onboarding", title: String(localized: "开始 AI 开账"), variant: .primary, enabled: ready,
+                    .init(id: "local-ledger-open-ai-onboarding", title: String(localized: "开始 AI 开账"), variant: .primary, held: !ready,
                           tap: LedgerUIFormAction { _ in showingAIOnboarding = true }),
-                    .init(id: "local-ledger-open-wizard", title: String(localized: "手动开账向导"), enabled: ready,
+                    .init(id: "local-ledger-open-wizard", title: String(localized: "手动开账向导"), held: !ready,
                           tap: LedgerUIFormAction { _ in showingWizard = true }),
-                ]), ruled: true),
+                ])),
         ])
     }
 
     private var actionSection: LedgerUIFormSection {
         func row(_ id: String, _ title: String, _ detail: String, _ run: @escaping () -> Void) -> LedgerUIFormItem {
-            .content(id: id, LedgerUIFormEntry(id: id, title: title, detail: detail, chevron: true, enabled: ready, tap: LedgerUIFormAction { run() }))
+            .content(id: id, LedgerUIFormEntry(id: id, title: title, detail: detail, chevron: true, enabled: ready, library: true, tap: LedgerUIFormAction { run() }))
         }
         var items = [
             row("local-ledger-create", String(localized: "新建本地账本"), String(localized: "从零开始，自己写账户")) { creating = true },
@@ -225,10 +225,10 @@ struct LocalLedgerSetupView: View {
             sections.append(LedgerUIFormSection(id: "ways", items: [
                 .content(id: "ai", LedgerUIFormEntry(
                     id: "local-ledger-setup-ai-onboarding", title: String(localized: "用 AI 开账（推荐）"),
-                    detail: String(localized: "和 Pilot 聊几句，按你的账户和习惯搭好账本"), chevron: true,
+                    detail: String(localized: "和 Pilot 聊几句，按你的账户和习惯搭好账本"), chevron: true, library: true,
                     tap: LedgerUIFormAction { showingAIOnboarding = true })),
                 .content(id: "wizard", LedgerUIFormEntry(
-                    title: String(localized: "手动开账向导"), detail: String(localized: "可视化配置微信、支付宝、银行卡与日常分类"), chevron: true,
+                    title: String(localized: "手动开账向导"), detail: String(localized: "可视化配置微信、支付宝、银行卡与日常分类"), chevron: true, library: true,
                     tap: LedgerUIFormAction { showingWizard = true })),
             ]))
         }
@@ -246,7 +246,7 @@ struct LocalLedgerSetupView: View {
             id: "place",
             footer: importing ? String(localized: "选择包含入口文件及 include 文件的完整文件夹。导入时会在本机校验账本。")
                 : String(localized: "创建空账本和常用账户。之后可直接编辑 .bean 文件、记账或导入账单。"),
-            items: [.content(id: "place", LedgerUIFormWords(text: String(localized: "存储在这台设备 · 生物识别保护"), token: .secondary), ruled: true)],
+            items: [.content(id: "place", LedgerUIFormWords(text: String(localized: "存储在这台设备 · 生物识别保护"), token: .secondary, least: 22 + 1 / 3), ruled: true)],
             ground: .systemBackground))
         return sections
     }
@@ -512,7 +512,7 @@ struct ICloudJoinSheet: View {
 
     private var sections: [LedgerUIFormSection] {
         func words(_ id: String, _ text: String, _ token: LedgerThemeToken = .secondary) -> LedgerUIFormSection {
-            LedgerUIFormSection(id: id, items: [.content(id: id, LedgerUIFormWords(text: text, token: token), ruled: true)]).listed
+            LedgerUIFormSection(id: id, items: [.content(id: id, LedgerUIFormWords(text: text, token: token, least: 22 + 1 / 3), ruled: true)]).listed
         }
         var sections: [LedgerUIFormSection] = []
         if available == false {
@@ -525,8 +525,9 @@ struct ICloudJoinSheet: View {
             sections.append(words("empty", String(localized: "iCloud 里还没有其他设备的账本。在那台设备的“设置 › 存储与同步”里开启 iCloud 同步，等几秒再回来刷新。")))
         } else {
             sections.append(LedgerUIFormSection(id: "ledgers", header: String(localized: "iCloud 里的账本"), items: ledgers.map { ledger in
-                .row(LedgerUIFormRow(id: "icloud-ledger-\(ledger.id)", title: ledger.name, detail: detail(ledger), enabled: !session.isLocalOperationBusy,
+                .row(LedgerUIFormRow(id: "icloud-ledger-\(ledger.id)", title: ledger.name, detail: detail(ledger),
                                      tap: LedgerUIFormAction {
+                                         guard !session.isLocalOperationBusy else { return }
                                          Task {
                                              await session.importICloudLedger(folder: ledger.folder)
                                              if session.phase == .ready, session.errorMessage == nil { dismiss() }

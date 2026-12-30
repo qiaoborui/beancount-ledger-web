@@ -404,6 +404,8 @@ struct GitLedgerSetupView: View {
     private static let style: LedgerUIFormStyle = {
         var style = LedgerUIFormStyle.plain
         style.captionSide = 20
+        style.leastHeader = 26
+        style.headerPad = 0
         return style
     }()
 
@@ -425,11 +427,11 @@ struct GitLedgerSetupView: View {
                 field("local-git-clone-token", String(localized: "访问令牌（私有仓库）"), $token, .secret),
             ]),
             LedgerUIFormSection(id: "note", items: [
-                .content(id: "note", LedgerUIFormWords(text: String(localized: "下载工作区并在此设备上校验。之后所有账本功能都使用本地文件；本次添加只读取远端仓库。")), ruled: true),
+                .content(id: "note", LedgerUIFormWords(text: String(localized: "下载工作区并在此设备上校验。之后所有账本功能都使用本地文件；本次添加只读取远端仓库。"), least: 22 + 1 / 3), ruled: true),
             ]),
         ]
         if let error = session.errorMessage {
-            sections.append(LedgerUIFormSection(id: "error", items: [.content(id: "error", LedgerUIFormWords(text: error, token: .expense), ruled: true)]))
+            sections.append(LedgerUIFormSection(id: "error", items: [.content(id: "error", LedgerUIFormWords(text: error, token: .expense, least: 22 + 1 / 3), ruled: true)]))
         }
         if session.isLocalOperationBusy {
             sections.append(LedgerUIFormSection(id: "busy", items: [
