@@ -294,6 +294,8 @@ test('read-only navigation and responsive surfaces', async ({ app, device, scree
       await expect(rangeButton(screen).first()).toBeAttached();
     }
     await expect(exactText(screen, title!).first()).toBeVisible();
+    // Both pages have one while the new one slides in.
+    await expect(screen.getByTestId('ledger-sync-status')).toHaveCount(1, { timeout: 5_000 });
     await expect(screen.getByTestId('ledger-sync-status')).toBeVisible();
     await backToMore(screen);
     await swipeUntilVisible(screen, screen.getByTestId('more-analysis-investments'), 'down');
