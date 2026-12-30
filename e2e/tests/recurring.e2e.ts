@@ -141,8 +141,9 @@ test('周期记账 records several at once, skips, pauses and deletes', async ({
   await screen.getByTestId('recurring-skip-confirm').first().tap();
   await expect(due(screen, '网费')).toHaveCount(0, { timeout: 20_000 });
   await expect(rule(screen, '网费')).toContainText('下次');
-  // The rows behind the sheet can be read, but not tapped, until it is gone.
-  await expect(screen.getByTestId('recurring-record-skip')).toHaveCount(0, { timeout: 20_000 });
+  // The rows behind the sheet can be read, but not tapped, until its backdrop
+  // is gone too: that is a second 关闭 beside the page's own.
+  await expect(screen.getByRole('button', '关闭')).toHaveCount(1, { timeout: 20_000 });
 
   // Pause it, then delete it.
   await tapUntil(rule(screen, '网费'), async () => (await screen.getByTestId('recurring-name').count()) > 0, 3_000);
