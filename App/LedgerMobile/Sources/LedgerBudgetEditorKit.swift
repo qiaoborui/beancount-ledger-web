@@ -121,6 +121,8 @@ struct LedgerUIBudgetAmount: LedgerUIFormContent {
                 let above = (least - sign.lineHeight) / 2 + sign.ascender
                 baseline.constant = max(figure.ascender, above)
                 high.constant = baseline.constant + max(least - above, figure.lineHeight - figure.ascender)
+                // Without the menu the row is as high as the figure being written.
+                if content.currencies.isEmpty { baseline.constant += 2 / 3; high.constant += 2 }
             }
             currency.accessibilityLabel = String(localized: "币种，当前为\(content.currency)")
             currency.menu = UIMenu(title: String(localized: "币种"), options: .singleSelection, children: content.currencies.map { code in
