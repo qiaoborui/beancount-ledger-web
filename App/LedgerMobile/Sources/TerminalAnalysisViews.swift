@@ -1,92 +1,6 @@
 import Charts
 import SwiftUI
 
-/// `.sechead` — plain 15/600 heading with a right-aligned aside, no numbered
-/// prefix. A private copy of `OverviewView`'s section head (that one stays
-/// file-private there) so this report can stay self-contained.
-@MainActor
-private func balancedSechead(_ title: String, aside: String) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: 14) {
-        Text(title).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-        Spacer(minLength: 0)
-        Text(aside).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-    }.padding(EdgeInsets(top: 26, leading: 20, bottom: 10, trailing: 20))
-}
-
-/// `.metric` cell: label, 22/500 tabular value, sub caption. Two per row with
-/// a shared rule grid, matching `.metrics` / `.metric` in styles.css.
-private struct BalancedAnalysisMetric: View {
-    @EnvironmentObject private var session: LedgerSession
-    let title: String
-    let minorUnits: Int
-    let currency: String
-    var prefix = ""
-    var color: Color = BalancedPalette.ink
-    var sub = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            Text(session.amountsVisible ? prefix + MoneyText.format(minorUnits: abs(minorUnits), currency: currency, showsCurrency: false) : "••••••")
-                .font(BalancedWeight.medium.font(size: LedgerType.title, relativeTo: .title2))
-                .tracking(-0.44).monospacedDigit().foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
-            Text(sub).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-        }
-        .padding(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// `.tbl` — a category/payee/account table: right-aligned `.amt` at 500
-/// weight, a fixed-width `.share` column, an optional totals row in `--sunken`.
-private struct BalancedAnalysisTable: View {
-    @EnvironmentObject private var session: LedgerSession
-    struct Row: Identifiable { let id: String; let label: String; let detail: String; let minorUnits: Int; let share: Double?; var action: (() -> Void)? = nil }
-    let rows: [Row]
-    let currency: String
-    var total: (label: String, minorUnits: Int)? = nil
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(rows) { row in
-                let content = HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(row.label).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(amountText(row.minorUnits))
-                        .balancedFont(size: LedgerType.body, weight: .medium).monospacedDigit().foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                    if let share = row.share {
-                        Text(session.amountsVisible ? String(format: "%.1f%%", share * 100) : "—")
-                            .balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                            .frame(width: 54, alignment: .trailing)
-                    }
-                }
-                .padding(EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20))
-                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                .contentShape(Rectangle())
-                if let action = row.action {
-                    Button(action: action) { content }.buttonStyle(.plain)
-                } else { content }
-            }
-            if let total {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(total.label).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                    Spacer(minLength: 8)
-                    Text(amountText(total.minorUnits)).balancedFont(size: LedgerType.body, weight: .semibold).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-                    // Same as each row: the share column is a ratio, so it hides with the amounts.
-                    Text(session.amountsVisible ? "100%" : "—").balancedFont(size: LedgerType.body, weight: .semibold).monospacedDigit().foregroundStyle(BalancedPalette.secondary)
-                        .frame(width: 54, alignment: .trailing)
-                }
-                .padding(EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20))
-                .background(BalancedPalette.sunken)
-            }
-        }
-    }
-
-    private func amountText(_ minorUnits: Int) -> String {
-        session.amountsVisible ? MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: false) : "••••••"
-    }
-}
-
 /// Design batch 1, 收支分析 (b05 light · 月度收支, b06 dark · 分类与商户). KPI
 /// grid, two charts with ink/--out opposed colours, category tables with a
 /// share column, and the largest expenses under 最大几笔 — the mock's prose
@@ -95,27 +9,30 @@ struct TerminalIncomeExpenseReport: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.ledgerReadableContentWidth) private var contentWidth
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let data: LedgerIncomeExpenseAnalysis
+    let refresh: () async -> Void
     @State private var incomeCategories = false
     @State private var showsAllAccounts = false
     @State private var showsMonthlyData = false
     @State private var eventRecords: [LedgerEventRecord] = []
+    /// The event whose page is open.
+    @State private var opened: String?
+    @State private var showsEvents = false
 
     private var statement: LedgerIncomeStatement { data.statement }
     private var currency: String { statement.valuationCurrency }
+    private var visible: Bool { session.amountsVisible }
+    private var points: [LedgerCashflowPoint] { data.dashboard.cashflowSeries }
     private var dayCount: Int {
         guard let start = LedgerDateRange.parse(data.dashboard.start), let end = LedgerDateRange.parse(data.dashboard.end) else { return 1 }
         let diff = LedgerDateRange.calendar.dateComponents([.day], from: start, to: end).day ?? 0
         return max(1, diff)
     }
-    private var dailyAverageExpense: Int { statement.totalExpense / dayCount }
-    /// An iPad or a Mac column wide enough for two columns of sections
-    /// (`LedgerWideColumns`): the KPIs run in one row and the charts grow.
+    /// An iPad or a Mac column wide enough for two columns of sections: the KPIs run in one row and the charts grow.
     private var wide: Bool {
         LedgerWideLayout.columns(contentWidth: contentWidth, isPhone: LedgerWideLayout.isPhone) == 2
     }
-    private var netColor: Color { statement.netIncome >= 0 ? BalancedPalette.income : BalancedPalette.expense }
-    private var netPrefix: String { statement.netIncome >= 0 ? "+" : "−" }
     private var events: [EventTagSummary] {
         if session.isLocal { return session.localEventTagSummaries ?? [] }
         return EventTagCalculator.summarizeAllTags(from: session.visibleTransactions,
@@ -125,34 +42,17 @@ struct TerminalIncomeExpenseReport: View {
         "\(session.localGlobalSearchInvalidation)/\(session.phase)/\(session.privacyShielded)/\(session.isRangeLoading)/\(session.isValuationCurrencyLoading)/\(session.transactionMutationStates.values.contains(.pending))"
     }
 
+    private static let style: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.page
+        style.top = 0
+        return style
+    }()
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // b05/b06 order: KPI grid, two charts, 收支分类, 支出商户, 资金来源,
-            // (收入来源 — omitted, see below), 最大几笔, then 事件.
-            //
-            // On a wide iPad or Mac column the sections pair up, charts beside
-            // the breakdown they explain; one column stacks each pair's
-            // leading side first, which is the order above.
-            metricsGrid
-            LedgerWideColumns(spacing: 8) {
-                monthlyChart
-                netTrendChart
-            } trailing: {
-                categorySection
-                payeesSection
-                fundingSection
-            }
-            // b06 also tables a 收入来源 (deposit accounts income lands in) —
-            // the API exposes only income by category account, not by the
-            // destination asset account, so that table is omitted rather than
-            // approximated.
-            LedgerWideColumns(spacing: 8) {
-                largestSection
-            } trailing: {
-                eventsSection
-            }
-        }
-        .padding(.horizontal, horizontalSizeClass == .regular ? 0 : -20)
+        LedgerUIFormPage(style: Self.style, identifier: "analysis-content-incomeExpense", refresh: refresh,
+                         sections: [LedgerUIFormSection(id: "report", items: items)])
+        .modifier(LedgerDocumentPush(value: $opened) { EventTagReportView(tag: $0, barless: true) })
+        .navigationDestination(isPresented: $showsEvents) { EventTagListView() }
         .task(id: eventReadKey) {
             guard session.isLocal else { return }
             eventRecords = (try? await session.events().records) ?? []
@@ -160,293 +60,234 @@ struct TerminalIncomeExpenseReport: View {
         }
     }
 
-    // MARK: KPI grid (`.metrics`)
+    // MARK: Order
 
-    @ViewBuilder private var metricsGrid: some View {
-        if wide {
-            // One row of four, the way a desktop report reads its totals.
-            HStack(spacing: 0) {
-                BalancedAnalysisMetric(title: String(localized: "收入"), minorUnits: statement.totalIncome, currency: currency, sub: currency + String(localized: " · 所选区间"))
-                    .overlay(alignment: .trailing) { BalancedPalette.rule.frame(width: 1) }
-                BalancedAnalysisMetric(title: String(localized: "支出"), minorUnits: statement.totalExpense, currency: currency, sub: currency + String(localized: " · 所选区间"))
-                    .overlay(alignment: .trailing) { BalancedPalette.rule.frame(width: 1) }
-                BalancedAnalysisMetric(title: String(localized: "净结余"), minorUnits: statement.netIncome, currency: currency, prefix: netPrefix, color: netColor, sub: String(localized: "收入 − 支出"))
-                    .overlay(alignment: .trailing) { BalancedPalette.rule.frame(width: 1) }
-                BalancedAnalysisMetric(title: String(localized: "日均支出"), minorUnits: dailyAverageExpense, currency: currency, sub: String(localized: "\(dayCount) 天"))
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
-        } else {
-            compactMetricsGrid
+    /// b05/b06 order: KPI grid, two charts, 收支分类, 支出商户, 资金来源,
+    /// (收入来源 — omitted, see below), 最大几笔, then 事件.
+    ///
+    /// On a wide iPad or Mac column the sections pair up, charts beside the
+    /// breakdown they explain; one column stacks each pair's leading side
+    /// first, which is the order above.
+    ///
+    /// b06 also tables a 收入来源 (deposit accounts income lands in) — the API
+    /// exposes only income by category account, not by the destination asset
+    /// account, so that table is omitted rather than approximated.
+    private var items: [LedgerUIFormItem] {
+        let charts = flowParts + netParts, tables = categoryParts + payeeParts + fundingParts
+        let totals = LedgerUIFormItem.content(id: "metrics", LedgerUIReportMetrics(metrics: metrics, across: wide ? 4 : 2, insets: margin))
+        guard wide else {
+            let parts = charts + tables + largestParts + eventParts
+            return [totals] + parts.map { LedgerUIFormItem.content(id: $0.id, $0.content) }
         }
+        return [
+            totals,
+            .content(id: "charts", LedgerUIReportColumns(leading: charts, trailing: tables, insets: margin)),
+            .content(id: "events", LedgerUIReportColumns(leading: largestParts, trailing: eventParts, insets: margin)),
+        ]
     }
 
-    private var compactMetricsGrid: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                BalancedAnalysisMetric(title: String(localized: "收入"), minorUnits: statement.totalIncome, currency: currency, sub: currency + String(localized: " · 所选区间"))
-                    .overlay(alignment: .trailing) { BalancedPalette.rule.frame(width: 1) }
-                BalancedAnalysisMetric(title: String(localized: "支出"), minorUnits: statement.totalExpense, currency: currency, sub: currency + String(localized: " · 所选区间"))
-            }.overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-            HStack(spacing: 0) {
-                BalancedAnalysisMetric(title: String(localized: "净结余"), minorUnits: statement.netIncome, currency: currency, prefix: netPrefix, color: netColor, sub: String(localized: "收入 − 支出"))
-                    .overlay(alignment: .trailing) { BalancedPalette.rule.frame(width: 1) }
-                BalancedAnalysisMetric(title: String(localized: "日均支出"), minorUnits: dailyAverageExpense, currency: currency, sub: String(localized: "\(dayCount) 天"))
-            }
-        }
-        .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
+    /// The page's own margins, which its hairlines keep to.
+    private var margin: NSDirectionalEdgeInsets {
+        let side = horizontalSizeClass == .regular ? LedgerLayout.regularPagePadding : 0
+        return NSDirectionalEdgeInsets(top: 0, leading: side, bottom: 0, trailing: side)
+    }
+
+    /// The same for a section, which two columns are already set in by.
+    private var edge: NSDirectionalEdgeInsets { wide ? .zero : margin }
+
+    private func text(_ top: CGFloat, _ bottom: CGFloat) -> NSDirectionalEdgeInsets {
+        NSDirectionalEdgeInsets(top: top, leading: edge.leading + LedgerSpace.page, bottom: bottom, trailing: edge.trailing + LedgerSpace.page)
+    }
+
+    private func heading(_ id: String, _ title: String, _ aside: String, ruled: Bool = true) -> LedgerUIReportPart {
+        LedgerUIReportPart(id, LedgerUIReportHeading(title: title, aside: aside, ruled: ruled, insets: edge))
+    }
+
+    private func empty(_ id: String, _ title: String) -> LedgerUIReportPart {
+        LedgerUIReportPart(id, LedgerUIFormWords(text: title, insets: text(4, 16)))
+    }
+
+    private func money(_ minorUnits: Int, _ currency: String, prefix: String = "") -> String {
+        visible ? prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: false) : "••••••"
+    }
+
+    // MARK: KPI grid (`.metrics`)
+
+    private var metrics: [LedgerUIReportMetrics.Metric] {
+        let net = statement.netIncome, range = currency + String(localized: " · 所选区间")
+        return [
+            .init(title: String(localized: "收入"), amount: money(abs(statement.totalIncome), currency), note: range),
+            .init(title: String(localized: "支出"), amount: money(abs(statement.totalExpense), currency), note: range),
+            .init(title: String(localized: "净结余"), amount: money(abs(net), currency, prefix: net >= 0 ? "+" : "−"),
+                  token: net >= 0 ? .income : .expense, note: String(localized: "收入 − 支出")),
+            .init(title: String(localized: "日均支出"), amount: money(abs(statement.totalExpense / dayCount), currency),
+                  note: String(localized: "\(dayCount) 天")),
+        ]
     }
 
     // MARK: Charts (`.chart`, `.chart-foot`, `.disclose`)
 
-    private var monthlyChart: some View {
-        let points = data.dashboard.cashflowSeries
-        return VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(BalancedBucketAxis.title(points.map(\.month)), aside: currency)
-            if !session.amountsVisible {
-                Text("金额已隐藏").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).frame(maxWidth: .infinity, minHeight: 140)
-            } else if points.isEmpty {
-                Text("所选范围暂无趋势数据").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .padding(EdgeInsets(top: 4, leading: 20, bottom: 16, trailing: 20))
-            } else {
-                Chart(points) { point in
-                    BarMark(x: .value("月份", point.month), y: .value("收入", Double(point.income) / 100))
-                        .position(by: .value("类别", "收入")).foregroundStyle(BalancedPalette.chartAccent)
-                    BarMark(x: .value("月份", point.month), y: .value("支出", Double(point.expense) / 100))
-                        .position(by: .value("类别", "支出")).foregroundStyle(BalancedPalette.chartMuted)
-                }
-                .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
-                    AxisGridLine().foregroundStyle(BalancedPalette.rule)
-                    AxisValueLabel {
-                        if let amount = value.as(Double.self) {
-                            Text(amount.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(LedgerLocale.current)))
-                                .balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
-                        }
-                    }
-                } }
-                .chartXAxis { BalancedBucketAxis.marks(for: points.map(\.month)) }
-                .chartLegend(.hidden)
-                .frame(height: wide ? 220 : 156)
-                .padding(EdgeInsets(top: 4, leading: 20, bottom: 8, trailing: 20))
-                .accessibilityLabel(BalancedBucketAxis.title(points.map(\.month))).accessibilityIdentifier("balanced-cashflow-chart")
-                HStack(spacing: 20) {
-                    legendKey(String(localized: "收入"), color: BalancedPalette.chartAccent)
-                    legendKey(String(localized: "支出"), color: BalancedPalette.chartMuted)
-                }.padding(EdgeInsets(top: 10, leading: 20, bottom: 6, trailing: 20))
-                Text(BalancedBucketAxis.footnote(points.map(\.month))).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .padding(EdgeInsets(top: 0, leading: 20, bottom: 4, trailing: 20))
-                Button { showsMonthlyData.toggle() } label: {
-                    HStack {
-                        Text("查看数据").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
-                            .rotationEffect(.degrees(showsMonthlyData ? 90 : 0))
-                    }
-                    .padding(EdgeInsets(top: 13, leading: 20, bottom: 13, trailing: 20)).frame(minHeight: 44)
-                    .overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityAddTraits(.isButton)
-                if showsMonthlyData {
-                    ForEach(points) { point in monthlyDataRow(point) }
-                }
-            }
-        }
+    private var flowParts: [LedgerUIReportPart] {
+        let months = points.map(\.month)
         // Beside 收支分类 its rule starts the row as that section's does.
-        .overlay(alignment: .top) { if wide { BalancedPalette.rule.frame(height: 0.5) } }
-    }
-
-    private var netTrendChart: some View {
-        let points = data.dashboard.cashflowSeries
-        return VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(String(localized: "净结余趋势"), aside: currency)
-            if !session.amountsVisible {
-                Text("金额已隐藏").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).frame(maxWidth: .infinity, minHeight: 120)
-            } else if points.isEmpty {
-                Text("所选范围暂无趋势数据").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    .padding(EdgeInsets(top: 4, leading: 20, bottom: 16, trailing: 20))
-            } else {
-                Chart(points) { point in
-                    LineMark(x: .value("月份", point.month), y: .value("净结余", Double(point.net) / 100))
-                        .foregroundStyle(BalancedPalette.chartAccent).lineStyle(StrokeStyle(lineWidth: 1.6))
-                    PointMark(x: .value("月份", point.month), y: .value("净结余", Double(point.net) / 100))
-                        .foregroundStyle(BalancedPalette.chartAccent).symbolSize(16)
-                }
-                .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
-                    AxisGridLine().foregroundStyle(BalancedPalette.rule)
-                    AxisValueLabel {
-                        if let amount = value.as(Double.self) {
-                            Text(amount.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(LedgerLocale.current)))
-                                .balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
-                        }
-                    }
-                } }
-                .chartXAxis { BalancedBucketAxis.marks(for: points.map(\.month)) }
-                .chartLegend(.hidden)
-                .frame(height: wide ? 180 : 136)
-                .padding(EdgeInsets(top: 4, leading: 20, bottom: 16, trailing: 20))
-                .accessibilityLabel("净结余趋势").accessibilityIdentifier("balanced-net-chart")
-            }
-        }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
-    }
-
-    private func legendKey(_ label: String, color: Color) -> some View {
-        HStack(spacing: 6) {
-            Rectangle().fill(color).frame(width: 9, height: 9)
-            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+        let head = heading("flow", BalancedBucketAxis.title(months), currency, ruled: wide)
+        guard visible else { return [head, masked("flow-hidden", least: 140)] }
+        guard !points.isEmpty else { return [head, empty("flow-empty", String(localized: "所选范围暂无趋势数据"))] }
+        var parts = [
+            head,
+            LedgerUIReportPart("flow-chart", LedgerUIReportChart(key: points, height: wide ? 220 : 156, insets: text(4, 8)) {
+                AnyView(BalancedCashflowChart(points: $0))
+            }),
+            LedgerUIReportPart("flow-keys", LedgerUIReportKeys(
+                entries: [.init(title: String(localized: "收入"), token: .chartAccent), .init(title: String(localized: "支出"), token: .chartMuted)],
+                note: BalancedBucketAxis.footnote(months), insets: edge)),
+            LedgerUIReportPart("flow-data", LedgerUIReportLink(
+                title: String(localized: "查看数据"), look: .fold(open: showsMonthlyData), insets: edge,
+                tap: LedgerUIFormAction { showsMonthlyData.toggle() })),
+        ]
+        guard showsMonthlyData else { return parts }
+        parts += points.map { point in
+            LedgerUIReportPart("flow-data-" + point.id, LedgerUIReportLine(
+                title: point.month,
+                figures: [.init(text: money(point.income, currency, prefix: "+"), size: LedgerType.note),
+                          .init(text: money(point.expense, currency, prefix: "−"), token: .expense, size: LedgerType.note)],
+                look: .data, insets: edge))
         }
+        return parts
     }
 
-    private func monthlyDataRow(_ point: LedgerCashflowPoint) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(point.month).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
-            Spacer(minLength: 0)
-            Text(session.amountsVisible ? "+" + MoneyText.format(minorUnits: point.income, currency: currency, showsCurrency: false) : "••••••")
-                .balancedFont(size: LedgerType.note, weight: .medium).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-            Text(session.amountsVisible ? "−" + MoneyText.format(minorUnits: point.expense, currency: currency, showsCurrency: false) : "••••••")
-                .balancedFont(size: LedgerType.note, weight: .medium).monospacedDigit().foregroundStyle(BalancedPalette.expense)
-        }
-        .padding(EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20))
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
+    private var netParts: [LedgerUIReportPart] {
+        let head = heading("net", String(localized: "净结余趋势"), currency)
+        guard visible else { return [head, masked("net-hidden", least: 120)] }
+        guard !points.isEmpty else { return [head, empty("net-empty", String(localized: "所选范围暂无趋势数据"))] }
+        return [head, LedgerUIReportPart("net-chart", LedgerUIReportChart(key: points, height: wide ? 180 : 136, insets: text(4, 16)) {
+            AnyView(BalancedNetChart(points: $0))
+        })]
+    }
+
+    private func masked(_ id: String, least: CGFloat) -> LedgerUIReportPart {
+        LedgerUIReportPart(id, LedgerUIFormWords(text: String(localized: "金额已隐藏"), insets: text(0, 0), least: least, centered: true))
     }
 
     // MARK: Tables (`.tbl`)
 
-    /// 收支分类: the largest categories of one side with their shares, and
-    /// 展开全部账户 for that side's whole account tree.
-    private var categorySection: some View {
-        let nodes = incomeCategories ? statement.income : statement.expense
-        let total = incomeCategories ? statement.totalIncome : statement.totalExpense
-        let rows = categoryRows
-        return VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(String(localized: "收支分类"), aside: currency)
-            HStack(spacing: 22) {
-                categoryTab(String(localized: "支出"), income: false)
-                categoryTab(String(localized: "收入"), income: true)
-            }.padding(.horizontal, 20).overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-            if rows.isEmpty && nodes.isEmpty {
-                empty(incomeCategories ? String(localized: "所选区间暂无收入") : String(localized: "所选区间暂无支出"))
-            } else {
-                if showsAllAccounts {
-                    accountNodes(nodes, kind: incomeCategories ? .income : .expense)
-                } else {
-                    BalancedAnalysisTable(rows: rows, currency: currency, total: (String(localized: "合计"), total))
-                }
-                if showsAllAccounts || flatten(nodes).count > rows.count {
-                    Button(showsAllAccounts ? "收起" : "展开全部账户") { showsAllAccounts.toggle() }
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink).frame(minHeight: 44)
-                        .padding(.horizontal, 20)
-                        .accessibilityIdentifier("analysis-category-expand")
-                }
-            }
-        }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
+    /// A name, what it came to and its share of the whole.
+    private func line(_ id: String, _ title: String, _ amount: Int, share: Double?, look: LedgerUIReportLine.Look = .plain,
+                      tap: LedgerUIFormAction<Void>? = nil) -> LedgerUIReportPart {
+        var figures = [LedgerUIReportLine.Figure(text: money(amount, currency))]
+        if let share {
+            // A share is a ratio, so it hides with the amounts.
+            let words = !visible ? "—" : look == .total ? "100%" : String(format: "%.1f%%", share * 100)
+            figures.append(.init(text: words, token: look == .total ? .secondary : .meta, strong: false, width: 54))
+        }
+        return LedgerUIReportPart(id, LedgerUIReportLine(title: title, figures: figures, look: look, insets: edge, tap: tap))
     }
 
-    private var categoryRows: [BalancedAnalysisTable.Row] {
+    /// 收支分类: the largest categories of one side with their shares, and
+    /// 展开全部账户 for that side's whole account tree.
+    private var categoryParts: [LedgerUIReportPart] {
+        let nodes = incomeCategories ? statement.income : statement.expense
+        let total = incomeCategories ? statement.totalIncome : statement.totalExpense
+        let rows = categoryRows, accounts = flatten(nodes)
+        var parts = [
+            heading("categories", String(localized: "收支分类"), currency),
+            LedgerUIReportPart("categories-side", LedgerUIReportTabs(
+                titles: [String(localized: "支出"), String(localized: "收入")], chosen: incomeCategories ? 1 : 0, insets: edge,
+                choose: LedgerUIFormAction { incomeCategories = $0 == 1 })),
+        ]
+        guard !rows.isEmpty || !nodes.isEmpty else {
+            return parts + [empty("categories-empty", incomeCategories ? String(localized: "所选区间暂无收入") : String(localized: "所选区间暂无支出"))]
+        }
+        if showsAllAccounts {
+            let kind: TransactionKindFilter = incomeCategories ? .income : .expense
+            parts += accounts.map { node in
+                LedgerUIReportPart("account-" + node.id, LedgerUIReportLine(
+                    title: node.label, caption: node.account, mono: true, figures: [.init(text: money(node.amount, currency))],
+                    indent: CGFloat(min(node.depth, 3)) * 12, insets: edge,
+                    tap: LedgerUIFormAction { session.navigateToTransactions(kind: kind, account: node.account) }))
+            }
+        } else {
+            parts += rows
+            parts.append(line("categories-total", String(localized: "合计"), total, share: 1, look: .total))
+        }
+        if showsAllAccounts || accounts.count > rows.count {
+            parts.append(LedgerUIReportPart("categories-expand", LedgerUIReportLink(
+                title: showsAllAccounts ? String(localized: "收起") : String(localized: "展开全部账户"), look: .words,
+                identifier: "analysis-category-expand", insets: edge, tap: LedgerUIFormAction { showsAllAccounts.toggle() })))
+        }
+        return parts
+    }
+
+    private var categoryRows: [LedgerUIReportPart] {
         if incomeCategories {
             return statement.income.sorted { $0.amount > $1.amount }.prefix(5).map { node in
-                .init(id: node.id, label: node.label, detail: String(localized: "\(node.txCount) 笔"), minorUnits: node.amount,
-                    share: share(node.amount, total: statement.totalIncome),
-                    action: { session.navigateToTransactions(kind: .income, account: node.account) })
+                line("category-" + node.id, node.label, node.amount, share: share(node.amount, total: statement.totalIncome),
+                     tap: LedgerUIFormAction { session.navigateToTransactions(kind: .income, account: node.account) })
             }
         }
         return statement.expenseAnalytics.prefix(5).map { item in
-            .init(id: item.id, label: item.label, detail: String(localized: "\(item.txCount) 笔"), minorUnits: item.amount,
-                share: item.share ?? share(item.amount, total: statement.totalExpense),
-                action: { session.navigateToTransactions(kind: .expense, account: item.account) })
+            line("category-" + item.id, item.label, item.amount, share: item.share ?? share(item.amount, total: statement.totalExpense),
+                 tap: LedgerUIFormAction { session.navigateToTransactions(kind: .expense, account: item.account) })
         }
     }
 
-    private var payeesSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(String(localized: "支出商户"), aside: String(localized: "按金额"))
-            if statement.topPayees.isEmpty {
-                empty(String(localized: "暂无商户数据"))
-            } else {
-                BalancedAnalysisTable(rows: statement.topPayees.prefix(6).map { item in
-                    .init(id: item.id, label: item.payee, detail: String(localized: "\(item.txCount) 笔"), minorUnits: item.amount, share: share(item.amount, total: statement.totalExpense),
-                        action: { session.navigateToTransactions(query: item.payee) })
-                }, currency: currency)
-            }
-        }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
+    private var payeeParts: [LedgerUIReportPart] {
+        let head = heading("payees", String(localized: "支出商户"), String(localized: "按金额"))
+        guard !statement.topPayees.isEmpty else { return [head, empty("payees-empty", String(localized: "暂无商户数据"))] }
+        return [head] + statement.topPayees.prefix(6).map { item in
+            line("payee-" + item.id, item.payee, item.amount, share: share(item.amount, total: statement.totalExpense),
+                 tap: LedgerUIFormAction { session.navigateToTransactions(query: item.payee) })
+        }
     }
 
-    private var fundingSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(String(localized: "资金来源"), aside: String(localized: "支出账户"))
-            if statement.topPaymentAccounts.isEmpty {
-                empty(String(localized: "暂无支出账户数据"))
-            } else {
-                BalancedAnalysisTable(rows: statement.topPaymentAccounts.prefix(6).map { item in
-                    .init(id: item.id, label: item.label, detail: String(localized: "\(item.txCount) 笔"), minorUnits: item.amount, share: share(item.amount, total: statement.totalExpense),
-                        action: { session.navigateToTransactions(account: item.account) })
-                }, currency: currency)
-            }
-        }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
-    }
-
-    /// The last few events, each opening its page, and the way to all of them.
-    private var eventsSection: some View {
-        let catalog = LedgerEventCatalog(summaries: events, records: session.localEvents?.records ?? eventRecords, preferredCurrency: currency)
-        return VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(String(localized: "事件"), aside: String(localized: "独立核算"))
-            if session.isLocal, let error = session.localEventTagSummaryError {
-                Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 20)
-                Button("重试事件汇总") { Task { await session.loadLocalEventTagSummaries(force: true) } }
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink).padding(.horizontal, 20).frame(minHeight: 44)
-            } else if session.isLocal && session.localEventTagSummaries == nil {
-                LedgerLoadingView(title: String(localized: "正在统计事件…")).padding(.horizontal, 20).padding(.vertical, 12)
-            } else if catalog.events.isEmpty {
-                empty(String(localized: "还没有事件"))
-            }
-            ForEach(catalog.events.prefix(3)) { event in
-                NavigationLink { EventTagReportView(tag: event.tag, barless: true) } label: {
-                    LedgerEventRow(event: event, currency: currency, today: LedgerDateRange.today(now: session.now))
-                        .padding(.horizontal, 20)
-                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-            NavigationLink { EventTagListView() } label: {
-                HStack(spacing: LedgerSpace.small) {
-                    Text("查看全部事件")
-                    Spacer(minLength: 0)
-                    LedgerCardChevron()
-                }
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink).frame(minHeight: 44)
-                .padding(.horizontal, 20)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("analysis-all-events")
-        }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
+    private var fundingParts: [LedgerUIReportPart] {
+        let head = heading("funding", String(localized: "资金来源"), String(localized: "支出账户"))
+        guard !statement.topPaymentAccounts.isEmpty else { return [head, empty("funding-empty", String(localized: "暂无支出账户数据"))] }
+        return [head] + statement.topPaymentAccounts.prefix(6).map { item in
+            line("funding-" + item.id, item.label, item.amount, share: share(item.amount, total: statement.totalExpense),
+                 tap: LedgerUIFormAction { session.navigateToTransactions(account: item.account) })
+        }
     }
 
     /// The range's largest expenses: what the dashboard calls anomalies is its
     /// expense postings by amount.
-    private var largestSection: some View {
-        let largest = data.dashboard.anomalies
-        return VStack(alignment: .leading, spacing: 0) {
-            balancedSechead(String(localized: "最大几笔"), aside: String(localized: "按金额"))
-            if largest.isEmpty {
-                empty(String(localized: "所选区间暂无支出"))
-            } else {
-                ForEach(largest.prefix(6)) { item in
-                    Button { session.navigateToTransactions(account: item.account) } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(item.payee.isEmpty ? item.narration : item.payee)
-                                .balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                            Text(item.date + " · " + (session.amountsVisible ? MoneyText.format(minorUnits: item.amount, currency: data.dashboard.currency, showsCurrency: false) : "••••••"))
-                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(EdgeInsets(top: 14, leading: 20, bottom: 14, trailing: 20)).frame(minHeight: 52)
-                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                        .contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                }
-            }
-        }.overlay(alignment: .top) { BalancedPalette.rule.frame(height: 0.5) }
+    private var largestParts: [LedgerUIReportPart] {
+        let head = heading("largest", String(localized: "最大几笔"), String(localized: "按金额")), largest = data.dashboard.anomalies
+        guard !largest.isEmpty else { return [head, empty("largest-empty", String(localized: "所选区间暂无支出"))] }
+        return [head] + largest.prefix(6).enumerated().map { index, item in
+            LedgerUIReportPart("largest-\(index)", LedgerUIReportLine(
+                title: item.payee.isEmpty ? item.narration : item.payee, caption: item.date + " · " + money(item.amount, data.dashboard.currency),
+                figures: [], pad: 14, least: 52, insets: edge,
+                tap: LedgerUIFormAction { session.navigateToTransactions(account: item.account) }))
+        }
+    }
+
+    // MARK: 事件
+
+    /// The last few events, each opening its page, and the way to all of them.
+    private var eventParts: [LedgerUIReportPart] {
+        let catalog = LedgerEventCatalog(summaries: events, records: session.localEvents?.records ?? eventRecords, preferredCurrency: currency)
+        var parts = [heading("events", String(localized: "事件"), String(localized: "独立核算"))]
+        if session.isLocal, let error = session.localEventTagSummaryError {
+            parts.append(LedgerUIReportPart("events-error", LedgerUIFormWords(text: error, insets: text(0, 0))))
+            parts.append(LedgerUIReportPart("events-retry", LedgerUIReportLink(
+                title: String(localized: "重试事件汇总"), look: .words, insets: edge,
+                tap: LedgerUIFormAction { Task { await session.loadLocalEventTagSummaries(force: true) } })))
+        } else if session.isLocal && session.localEventTagSummaries == nil {
+            parts.append(LedgerUIReportPart("events-loading", LedgerUIReportLoading(title: String(localized: "正在统计事件…"), insets: text(12, 12))))
+        } else if catalog.events.isEmpty {
+            parts.append(empty("events-empty", String(localized: "还没有事件")))
+        }
+        let today = LedgerDateRange.today(now: session.now)
+        parts += catalog.events.prefix(3).map { event -> LedgerUIReportPart in
+            let row = LedgerUIEventRow(event, currency: currency, today: today, visible: visible, chosen: false,
+                                       large: dynamicTypeSize.isAccessibilitySize) { opened = event.tag }
+            return LedgerUIReportPart("event-" + event.id, LedgerUIReportInset(part: LedgerUIReportPart("row", row), insets: edge))
+        }
+        parts.append(LedgerUIReportPart("events-all", LedgerUIReportLink(
+            title: String(localized: "查看全部事件"), look: .onward, identifier: "analysis-all-events", insets: edge,
+            tap: LedgerUIFormAction { showsEvents = true })))
+        return parts
     }
 
     // MARK: Helpers
@@ -455,40 +296,45 @@ struct TerminalIncomeExpenseReport: View {
         guard total > 0 else { return nil }
         return Double(amount) / Double(total)
     }
-    private func categoryTab(_ label: String, income: Bool) -> some View {
-        Button { incomeCategories = income } label: {
-            Text(label).balancedFont(size: LedgerType.body, weight: incomeCategories == income ? .semibold : .regular)
-                .foregroundStyle(incomeCategories == income ? BalancedPalette.ink : BalancedPalette.meta)
-                .frame(minHeight: 44)
-                .overlay(alignment: .bottom) {
-                    if incomeCategories == income { BalancedPalette.ink.frame(height: 2) }
-                }
-        }.buttonStyle(.plain).accessibilityAddTraits(incomeCategories == income ? .isSelected : [])
-    }
+
     private func flatten(_ nodes: [LedgerIncomeNode]) -> [LedgerIncomeNode] {
         nodes.flatMap { [$0] + flatten($0.children) }
     }
-    private func accountNodes(_ nodes: [LedgerIncomeNode], kind: TransactionKindFilter) -> some View {
-        ForEach(flatten(nodes)) { node in
-            Button { session.navigateToTransactions(kind: kind, account: node.account) } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(node.label).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                        Text(node.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                    }
-                    Spacer(minLength: 8)
-                    Text(session.amountsVisible ? MoneyText.format(minorUnits: node.amount, currency: currency, showsCurrency: false) : "••••••")
-                        .balancedFont(size: LedgerType.body, weight: .medium).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-                }
-                .padding(EdgeInsets(top: 11, leading: 20 + CGFloat(min(node.depth, 3)) * 12, bottom: 11, trailing: 20))
-                .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                .contentShape(Rectangle())
-            }.buttonStyle(.plain)
+}
+
+/// 收入 and 支出 beside each other for each stretch of the range.
+private struct BalancedCashflowChart: View {
+    let points: [LedgerCashflowPoint]
+
+    var body: some View {
+        Chart(points) { point in
+            BarMark(x: .value("月份", point.month), y: .value("收入", Double(point.income) / 100))
+                .position(by: .value("类别", "收入")).foregroundStyle(BalancedPalette.chartAccent)
+            BarMark(x: .value("月份", point.month), y: .value("支出", Double(point.expense) / 100))
+                .position(by: .value("类别", "支出")).foregroundStyle(BalancedPalette.chartMuted)
         }
+        .chartYAxis { BalancedBucketAxis.amounts }
+        .chartXAxis { BalancedBucketAxis.marks(for: points.map(\.month)) }
+        .chartLegend(.hidden)
+        .accessibilityLabel(BalancedBucketAxis.title(points.map(\.month))).accessibilityIdentifier("balanced-cashflow-chart")
     }
-    private func empty(_ title: String) -> some View {
-        Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            .padding(EdgeInsets(top: 4, leading: 20, bottom: 16, trailing: 20))
+}
+
+/// What was left over, stretch by stretch.
+private struct BalancedNetChart: View {
+    let points: [LedgerCashflowPoint]
+
+    var body: some View {
+        Chart(points) { point in
+            LineMark(x: .value("月份", point.month), y: .value("净结余", Double(point.net) / 100))
+                .foregroundStyle(BalancedPalette.chartAccent).lineStyle(StrokeStyle(lineWidth: 1.6))
+            PointMark(x: .value("月份", point.month), y: .value("净结余", Double(point.net) / 100))
+                .foregroundStyle(BalancedPalette.chartAccent).symbolSize(16)
+        }
+        .chartYAxis { BalancedBucketAxis.amounts }
+        .chartXAxis { BalancedBucketAxis.marks(for: points.map(\.month)) }
+        .chartLegend(.hidden)
+        .accessibilityLabel("净结余趋势").accessibilityIdentifier("balanced-net-chart")
     }
 }
 
@@ -500,6 +346,20 @@ struct TerminalIncomeExpenseReport: View {
 /// starts in another year.
 @MainActor
 extension BalancedBucketAxis {
+    /// A few amounts beside the plot, in short.
+    @AxisContentBuilder
+    static var amounts: some AxisContent {
+        AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+            AxisGridLine().foregroundStyle(BalancedPalette.rule)
+            AxisValueLabel {
+                if let amount = value.as(Double.self) {
+                    Text(amount.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(LedgerLocale.current)))
+                        .balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
+                }
+            }
+        }
+    }
+
     @AxisContentBuilder
     static func marks(for labels: [String]) -> some AxisContent {
         let shown = labelled(labels)

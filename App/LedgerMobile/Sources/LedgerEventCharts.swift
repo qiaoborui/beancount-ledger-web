@@ -46,37 +46,3 @@ enum LedgerEventText {
         return String(localized: "\(event.length(today: today) ?? 1) 天") + " · " + count
     }
 }
-
-/// An event's or a period's money: what it cost, or in green what it brought in.
-struct LedgerEventAmount: View {
-    let net: Int
-    let currency: String
-    var size: CGFloat = LedgerType.body
-    var color: Color = BalancedPalette.ink
-    var showsCurrency = false
-    var currencyScale: CGFloat?
-
-    var body: some View {
-        BalancedAmount(minorUnits: MoneyText.magnitude(net), currency: currency, size: size,
-                       color: net < 0 ? BalancedPalette.income : color, prefix: net < 0 ? "+" : "",
-                       showsCurrency: showsCurrency, currencyScale: currencyScale)
-    }
-}
-
-/// A section's title with a note at the end.
-struct LedgerEventHeading: View {
-    let title: String
-    var trailing: String?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-            Spacer(minLength: LedgerSpace.small)
-            if let trailing {
-                Text(trailing).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
