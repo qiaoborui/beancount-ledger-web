@@ -126,7 +126,7 @@ struct WidgetDayTransactionsView: View {
     }
 
     var body: some View {
-        LedgerUIFormPage(style: .rows, refresh: {
+        LedgerUIFormPage(style: Self.style, refresh: {
             if session.isLocal { page = 0; reload += 1 } else { await load() }
         }, sections: sections)
         // The day stays named while its rows scroll.
@@ -150,6 +150,12 @@ struct WidgetDayTransactionsView: View {
         .navigationDestination(item: $opened) { TransactionDetailView(transaction: $0.transaction, snapshotOnly: true) }
     }
 
+    private static let style: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.rows
+        style.foot = 0
+        return style
+    }()
+
     private var sections: [LedgerUIFormSection] {
         var parts: [LedgerUIFormItem] = []
         func add(_ id: String, _ content: any LedgerUIFormContent) { parts.append(.content(id: id, content)) }
@@ -172,7 +178,7 @@ struct WidgetDayTransactionsView: View {
         if !transactions.isEmpty {
             if let count {
                 add("heading", LedgerUIFormWords(text: String(localized: "全部支出 · \(count) 笔"),
-                                                 insets: NSDirectionalEdgeInsets(top: 12, leading: 20, bottom: 4, trailing: 20)))
+                                                 insets: NSDirectionalEdgeInsets(top: 33 + 2 / 3, leading: 20, bottom: 4.5 + 1 / 3, trailing: 20)))
             }
             for transaction in transactions { add("row-\(transaction.id)", row(transaction)) }
         }
