@@ -7,6 +7,9 @@ import UIKit
 
 @MainActor
 private enum ArtifactPiece {
+    /// The same grey on glass, which would mix its own from the system's.
+    static let onGlass = UIColor { UIColor.secondaryLabel.resolvedColor(with: $0) }
+
     static func words(_ text: String, _ size: CGFloat = LedgerType.note, _ color: UIColor = .secondaryLabel, weight: UIFont.Weight = .regular,
                       lines: Int = 0) -> UILabel {
         let label = LedgerUI.label(text, font: LedgerUI.font(size, weight), color: color, lines: lines)
@@ -38,6 +41,35 @@ private enum ArtifactPiece {
     }
 
     static let pad = NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)
+    /// Between the words and the symbol at the card's end.
+    static let gap: CGFloat = 32
+}
+
+/// Breathes on its own while it is on screen (`ledgerPulse`).
+@MainActor
+private final class ArtifactPulse: UIView {
+    init(_ content: UIView) {
+        super.init(frame: .zero)
+        LedgerUIPins(content, in: self).set(.zero)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        layer.removeAnimation(forKey: "pulse")
+        guard window != nil, !UIAccessibility.isReduceMotionEnabled, LedgerMotion.allowsAmbientMotion else { return }
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 1
+        pulse.toValue = 0.55
+        pulse.duration = 0.9
+        pulse.autoreverses = true
+        pulse.repeatCount = .infinity
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        // It goes on after the App was in the background.
+        pulse.isRemovedOnCompletion = false
+        layer.add(pulse, forKey: "pulse")
+    }
 }
 
 /// A rounded ground with a hairline that lies half over its edge, as a stroke does.
@@ -87,14 +119,18 @@ struct LedgerUIArtifactCard: LedgerUIFormContent {
             for old in subviews { old.removeFromSuperview() }
             let title = ArtifactPiece.words(content.title, LedgerType.body, .label, weight: .semibold, lines: 2)
             let detail = ArtifactPiece.words(content.detail, lines: 2)
-            var views = [ArtifactPiece.tile(17), ArtifactPiece.soft(LedgerUI.stack([title, detail], spacing: 3))]
+            let text = ArtifactPiece.soft(LedgerUI.stack([title, detail], spacing: 3))
+            var views = [ArtifactPiece.tile(17), text]
             if content.open != nil {
                 views.append(LedgerUI.symbol("arrow.up.left.and.arrow.down.right", size: 13, weight: .medium, color: .secondaryLabel))
             }
             let row = LedgerUI.stack(views, axis: .horizontal, spacing: 12, alignment: .center)
+            row.setCustomSpacing(ArtifactPiece.gap, after: text)
             let ground = ArtifactGround()
             guard content.open != nil else {
-                LedgerUIPins(row, in: ground, top: 14, bottom: 14).set(ArtifactPiece.pad)
+                var pad = ArtifactPiece.pad
+                pad.trailing += 20
+                LedgerUIPins(ArtifactPulse(row), in: ground, top: 14, bottom: 14).set(pad)
                 return pin(ImportWords(ground, words: [title, detail], identifier: content.id), .zero)
             }
             let press = ImportPress()
@@ -147,7 +183,7 @@ struct LedgerUIArtifactTitle: LedgerUIFormContent {
     private final class TitleView: LedgerUIFormContentView<LedgerUIArtifactTitle> {
         override func fill() {
             for old in subviews { old.removeFromSuperview() }
-            let title = LedgerUI.label(content.text, font: LedgerAgentRowType.font(LedgerType.hero, .semibold, relativeTo: .largeTitle), color: .label)
+            let title = LedgerUI.label(content.text, font: LedgerUI.font(LedgerType.hero, .semibold), color: .label)
             title.accessibilityTraits = .header
             pin(title, NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: content.tight ? 0 : 4, trailing: 0))
         }
@@ -190,7 +226,7 @@ struct LedgerUIArtifactSearch: LedgerUIFormContent {
             field.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
             field.addAction(UIAction { [weak self] _ in self?.wrote() }, for: .editingChanged)
             clear.setImage(LedgerAgentRowType.symbol("xmark.circle.fill", size: 17), for: .normal)
-            clear.tintColor = .secondaryLabel
+            clear.tintColor = ArtifactPiece.onGlass
             clear.accessibilityLabel = String(localized: "清除")
             clear.setContentHuggingPriority(.required, for: .horizontal)
             clear.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -198,7 +234,7 @@ struct LedgerUIArtifactSearch: LedgerUIFormContent {
                 self?.field.text = ""
                 self?.wrote()
             }, for: .touchUpInside)
-            let line = LedgerUI.stack([LedgerUI.symbol("magnifyingglass", size: 15, color: .secondaryLabel), field, clear], axis: .horizontal, spacing: 8, alignment: .center)
+            let line = LedgerUI.stack([LedgerUI.symbol("magnifyingglass", size: 15, color: ArtifactPiece.onGlass), field, clear], axis: .horizontal, spacing: 8, alignment: .center)
             LedgerUIPins(line, in: host).set(NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14))
             ground.heightAnchor.constraint(equalToConstant: 44).isActive = true
             // The whole height of it can be tapped.
@@ -254,6 +290,22 @@ struct LedgerUIArtifactEmpty: LedgerUIFormContent {
     }
 }
 
+/// Nothing is called what was searched for.
+struct LedgerUIArtifactUnfound: LedgerUIFormContent {
+    var text: String
+
+    func makeContentView() -> any UIView & UIContentView { UnfoundView(self) }
+
+    private final class UnfoundView: LedgerUIFormContentView<LedgerUIArtifactUnfound> {
+        override func fill() {
+            for old in subviews { old.removeFromSuperview() }
+            let label = ArtifactPiece.words(content.text)
+            label.textAlignment = .center
+            pin(label, NSDirectionalEdgeInsets(top: 40, leading: 0, bottom: 0, trailing: 0))
+        }
+    }
+}
+
 /// An artifact on the 产物 page: what it is and when it changed. Held, it
 /// opens, is changed or is deleted.
 struct LedgerUIArtifactRow: LedgerUIFormContent {
@@ -286,6 +338,7 @@ struct LedgerUIArtifactRow: LedgerUIFormContent {
             let chevron = LedgerUI.symbol("chevron.right", size: 12, weight: .semibold, color: .secondaryLabel)
             let row = LedgerUI.stack([ArtifactPiece.tile(16), text, LedgerUI.padded(chevron, UIEdgeInsets(top: 3, left: 0, bottom: 0, right: 0))],
                                      axis: .horizontal, spacing: 12, alignment: .top)
+            row.setCustomSpacing(ArtifactPiece.gap, after: text)
             row.isUserInteractionEnabled = false
             LedgerUIPins(ArtifactGround(), in: press).set(.zero)
             LedgerUIPins(row, in: press, top: 14, bottom: 14).set(ArtifactPiece.pad)
