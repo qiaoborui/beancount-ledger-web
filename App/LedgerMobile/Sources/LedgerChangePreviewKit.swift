@@ -49,7 +49,8 @@ struct LedgerUIChangePairs: LedgerUIFormContent {
         override func build() {
             backgroundColor = content.attachment ? .clear : .ledgerThemed(.sunken)
             let side: CGFloat = content.attachment ? 16 : 20
-            pin(lines, NSDirectionalEdgeInsets(top: 15, leading: side, bottom: 15, trailing: side))
+            let over = content.attachment ? 17.5 : 14 + 1 / 3.0
+            pin(lines, NSDirectionalEdgeInsets(top: over, leading: side, bottom: content.attachment ? 17.5 : 14 + 2 / 3.0, trailing: side))
             isAccessibilityElement = true
             accessibilityTraits = .staticText
         }
@@ -82,15 +83,19 @@ struct LedgerUIChangeHead: LedgerUIFormContent {
     private final class HeadView: LedgerUIFormContentView<LedgerUIChangeHead> {
         private let path = UILabel()
         private let aside = UILabel()
+        private lazy var least = aside.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
 
         override func build() {
             path.numberOfLines = 0
+            aside.numberOfLines = 0
             path.setContentHuggingPriority(.defaultHigh, for: .horizontal)
-            aside.setContentCompressionResistancePriority(.required, for: .horizontal)
+            // Where both do not fit, the words after the name turn over first.
+            path.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+            least.isActive = true
             aside.setContentHuggingPriority(.defaultHigh, for: .horizontal)
             let line = LedgerUI.stack([path, aside, LedgerUI.spacer()], axis: .horizontal, spacing: 6, alignment: .center)
             line.setCustomSpacing(0, after: aside)
-            pin(line, NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+            pin(line, NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 2, trailing: 16))
             isAccessibilityElement = true
             accessibilityTraits = .header
         }
@@ -100,6 +105,7 @@ struct LedgerUIChangeHead: LedgerUIFormContent {
             let words = String(localized: "（入口关联引用）")
             LedgerUI.set(aside, words, font: LedgerUI.font(LedgerType.tiny), color: .ledgerThemed(.meta))
             aside.isHidden = !content.linksOnly
+            least.constant = content.linksOnly ? min(aside.intrinsicContentSize.width, 120) : 0
             accessibilityLabel = LedgerUI.spoken([content.path, content.linksOnly ? words : ""])
         }
     }
@@ -138,6 +144,11 @@ struct LedgerUIChangeDiff: LedgerUIFormContent {
             let paragraph = NSMutableParagraphStyle()
             paragraph.tabStops = [NSTextTab(textAlignment: .left, location: 18)]
             paragraph.lineBreakMode = .byClipping
+            let mark = LedgerUI.mono(LedgerType.tiny, .medium), code = LedgerUI.mono(LedgerType.note)
+            // The sign lies in the middle of its 12 points.
+            paragraph.firstLineHeadIndent = max(0, (12 - ("+" as NSString).size(withAttributes: [.font: mark]).width) / 2)
+            // On whole pixels, or the lines close up over a long change.
+            paragraph.minimumLineHeight = ceil(code.lineHeight * 3) / 3
             let text = NSMutableAttributedString()
             let kept = content.diff.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
             for (index, line) in kept.enumerated() {
@@ -146,10 +157,10 @@ struct LedgerUIChangeDiff: LedgerUIFormContent {
                 let under = paragraph.mutableCopy() as? NSMutableParagraphStyle ?? paragraph
                 under.paragraphSpacing = index == kept.count - 1 ? 0 : 4
                 text.append(NSAttributedString(string: sign + "\t", attributes: [
-                    .font: LedgerUI.mono(LedgerType.tiny, .medium), .foregroundColor: UIColor.ledgerThemed(token ?? .meta), .paragraphStyle: under,
+                    .font: mark, .foregroundColor: UIColor.ledgerThemed(token ?? .meta), .paragraphStyle: under,
                 ]))
                 text.append(NSAttributedString(string: (line.count >= 2 ? String(line.dropFirst(2)) : line) + (index == kept.count - 1 ? "" : "\n"), attributes: [
-                    .font: LedgerUI.mono(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(token ?? .ink), .paragraphStyle: under,
+                    .font: code, .foregroundColor: UIColor.ledgerThemed(token ?? .ink), .paragraphStyle: under,
                 ]))
             }
             lines.attributedText = text
