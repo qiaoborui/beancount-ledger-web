@@ -74,7 +74,6 @@ struct LedgerAgentArtifactBuildingCard: View {
         LedgerUIFormContentHost(content: LedgerUIArtifactCard(
             id: "ledger-agent-artifact-building", title: title ?? String(localized: "产物"), detail: String(localized: "正在生成…")))
             .id(typeSize)
-            .ledgerPulse(low: 0.55)
     }
 }
 
@@ -561,8 +560,7 @@ struct LedgerAgentArtifactsView: View {
                 title: String(localized: "还没有产物"),
                 text: String(localized: "让 Pilot「做一个 2026 年餐饮支出面板」「生成一份本月账单报告」，做好的页面会存在这里，随时打开、继续修改或用最新数据刷新。")), gap: 12))
         } else if loaded && shown.isEmpty {
-            parts.append(.content(id: "unfound", LedgerUIFormWords(
-                text: String(localized: "没有找到相关的产物"), insets: NSDirectionalEdgeInsets(top: 40, leading: 0, bottom: 0, trailing: 0), centered: true), gap: 12))
+            parts.append(.content(id: "unfound", LedgerUIArtifactUnfound(text: String(localized: "没有找到相关的产物")), gap: 12))
         }
         return parts + shown.map { item in
             .content(id: "artifact-" + item.id, LedgerUIArtifactRow(
