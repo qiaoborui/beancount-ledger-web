@@ -2073,24 +2073,27 @@ private struct TransactionLegSheet: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
     let leg: TransactionMoneyFlowLeg
+    @State private var detent = PresentationDetent.medium
 
     var body: some View {
         NavigationStack {
-            LedgerUIFormPage(style: .plain, sections: [
+            let sections = [
                 LedgerUIFormSection(id: "account", header: String(localized: "账户"), items: [
                     .row(LedgerUIFormRow(id: "transaction-leg-name", title: leg.label)),
-                    .content(id: "transaction-leg-account", LedgerUIFormWords(text: leg.account, mono: true, selectable: true), ruled: true),
-                ]).listed,
+                    .content(id: "transaction-leg-account", LedgerUIFormWords(text: leg.account, mono: true, selectable: true, least: 22 + 1 / 3), ruled: true),
+                ]),
                 LedgerUIFormSection(id: "amount", header: String(localized: "本笔金额"), items: [
                     .row(LedgerUIFormRow(id: "transaction-leg-amount", title: LedgerUIFigure(leg.amount, leg.currency, amountsVisible: session.amountsVisible).text)),
-                ]).listed,
-            ])
+                ]),
+            ]
+            // Half open, the sheet's glass shows through the rows.
+            LedgerUIFormPage(style: .plain, sections: detent == .large ? sections.map(\.listed) : sections)
             .navigationTitle("资金分录")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
         .ledgerPrivacyProtectedSheet()
     }
 }
@@ -2149,8 +2152,12 @@ struct TransactionDetailView: View {
         )
     }
 
+    private var wide: Bool { horizontalSizeClass == .regular }
+
     var body: some View {
-        LedgerUICardFormPage(margin: 20, top: 16, bottom: 16, widest: horizontalSizeClass == .regular ? LedgerLayout.regularContentWidth : nil, parts: parts)
+        LedgerUICardFormPage(margin: 20 + (wide ? LedgerLayout.regularPagePadding : 0), top: 16, bottom: 16,
+                             widest: wide ? LedgerLayout.regularContentWidth + 2 * LedgerLayout.regularPagePadding : nil, parts: parts)
+        .id(wide)
         .modifier(LedgerDocumentPush(value: $openedDocument) { LedgerDocumentDetailView(document: $0) })
         .modifier(LedgerDocumentPush(value: $openedAccount) { AccountDetailView(account: $0.account, currency: $0.currency) })
         .sheet(item: $addingDocument) { origin in
