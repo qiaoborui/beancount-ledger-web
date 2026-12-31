@@ -85,6 +85,8 @@ enum LedgerCommandPalettePresenter {
 final class LedgerCommandPaletteController: UIViewController {
     let model: LedgerCommandPaletteModel
     private let panel = UIView()
+    /// The hairline around the panel, half of it outside.
+    private let edge = UIView()
     private let field = UITextField()
     private let table = UITableView(frame: .zero, style: .plain)
     private lazy var tall = table.heightAnchor.constraint(equalToConstant: 0)
@@ -109,7 +111,6 @@ final class LedgerCommandPaletteController: UIViewController {
         panel.backgroundColor = .ledgerThemed(.page)
         panel.layer.cornerRadius = LedgerRound.inset
         panel.layer.cornerCurve = .continuous
-        panel.layer.borderWidth = 1
         panel.layer.shadowColor = UIColor.black.cgColor
         panel.layer.shadowOpacity = 0.18
         panel.layer.shadowRadius = 30
@@ -122,7 +123,7 @@ final class LedgerCommandPaletteController: UIViewController {
         field.placeholder = String(localized: "前往页面、执行操作或查找账户")
         field.text = model.query
         field.textColor = .ledgerThemed(.ink)
-        field.tintColor = .ledgerThemed(.fill)
+        field.tintColor = .systemBlue
         field.autocorrectionType = .no
         field.autocapitalizationType = .none
         field.returnKeyType = .go
@@ -142,7 +143,9 @@ final class LedgerCommandPaletteController: UIViewController {
         table.separatorStyle = .none
         table.rowHeight = Self.step
         table.sectionHeaderTopPadding = 0
-        table.contentInset = UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
+        // The room over and under the rows, which goes with them.
+        table.tableHeaderView = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: 8))
+        table.tableFooterView = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: 8))
         table.contentInsetAdjustmentBehavior = .never
         table.dataSource = self
         table.delegate = self
@@ -150,15 +153,31 @@ final class LedgerCommandPaletteController: UIViewController {
 
         let content = LedgerUI.stack([search, rule, table])
         LedgerUIPins(content, in: panel).set(.zero)
+        edge.isUserInteractionEnabled = false
+        edge.layer.cornerRadius = LedgerRound.inset + 0.5
+        edge.layer.cornerCurve = .continuous
+        edge.layer.borderWidth = 1
+        LedgerUIPins(edge, in: panel).set(NSDirectionalEdgeInsets(top: -0.5, leading: -0.5, bottom: -0.5, trailing: -0.5))
         panel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(panel)
         let wide = panel.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -40)
         wide.priority = .defaultHigh
+        // Where it does not fit over the keyboard, half of what is too much
+        // goes over the top.
+        let room = UILayoutGuide(), whole = UILayoutGuide()
+        view.addLayoutGuide(room)
+        view.addLayoutGuide(whole)
+        let high = whole.topAnchor.constraint(equalTo: room.topAnchor)
+        high.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            wide, tall,
+            wide, tall, high,
+            room.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            room.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            whole.topAnchor.constraint(equalTo: panel.topAnchor, constant: -72),
+            whole.bottomAnchor.constraint(equalTo: panel.bottomAnchor),
+            whole.centerYAnchor.constraint(lessThanOrEqualTo: room.centerYAnchor),
             panel.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
             panel.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            panel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 72),
             search.heightAnchor.constraint(equalToConstant: 52),
             rule.heightAnchor.constraint(equalToConstant: 1),
         ])
@@ -188,7 +207,7 @@ final class LedgerCommandPaletteController: UIViewController {
 
     private func dress() {
         field.font = LedgerUI.font(LedgerType.body)
-        panel.layer.borderColor = UIColor.ledgerThemed(.rule).resolvedColor(with: traitCollection).cgColor
+        edge.layer.borderColor = UIColor.ledgerThemed(.rule).resolvedColor(with: traitCollection).cgColor
     }
 
     /// As tall as its rows, up to about nine of them.
@@ -199,7 +218,7 @@ final class LedgerCommandPaletteController: UIViewController {
     private func reload() {
         fit()
         table.reloadData()
-        table.contentOffset.y = -table.contentInset.top
+        table.contentOffset.y = 0
     }
 
     /// Draws the highlight where it went, with its row in sight.
