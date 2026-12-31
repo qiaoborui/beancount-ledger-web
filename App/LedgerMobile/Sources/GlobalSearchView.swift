@@ -202,7 +202,7 @@ struct GlobalSearchView: View {
     private var entries: [Entry] {
         var entries: [Entry] = []
         // Only with nothing to show: above results it would push them down.
-        if (loading || localSearching) && hasSearch && results.isEmpty { entries.append(.init(item: .loading, content: .loading)) }
+        if (loading || localSearching) && hasSearch && results.isEmpty { entries.append(.init(item: .loading, content: .loading(String(localized: "正在搜索…")))) }
         if let errorMessage {
             entries.append(.init(item: .message, content: .message(errorMessage, retry: String(localized: "重新加载"))))
         }
@@ -328,21 +328,10 @@ struct GlobalSearchView: View {
         .init(item: .heading(section), content: .heading(section, aside: count.map { String(localized: "\($0) 条") }))
     }
 
-    /// No sign here, as in the design: money in takes colour. The columns
-    /// carry the sign the 流水 table does.
     private func content(_ transaction: LedgerTransaction, labels: [String: String]) -> GlobalSearchContent.Transaction {
-        let presentation = TransactionPresentation(transaction: transaction)
-        let visual = TransactionVisualCategory.resolve(transaction: transaction, presentation: presentation, accountLabels: labels)
-        // The day's column drops the year from `yyyy-MM-dd`.
-        let day = transaction.date.split(separator: "-")
-        return .init(
-            transaction: transaction, day: day.count == 3 ? "\(day[1])-\(day[2])" : transaction.date,
-            title: presentation.title, category: visual.categoryLabel, tags: transaction.tags ?? [],
-            amount: LedgerUIFigure(presentation.minorUnits, presentation.currency, token: presentation.kind == .income ? .income : .ink,
-                                   amountsVisible: session.amountsVisible),
-            minorUnits: presentation.minorUnits, currency: presentation.currency, amountsVisible: session.amountsVisible,
-            columns: columns ? table(transaction, labels: labels) : nil,
-            preparing: menuActions.preparingID == transaction.id, enabled: !(session.isLocal && localSearching))
+        .init(transaction, labels: labels, amountsVisible: session.amountsVisible,
+              columns: columns ? table(transaction, labels: labels) : nil,
+              preparing: menuActions.preparingID == transaction.id, enabled: !(session.isLocal && localSearching))
     }
 
     /// A transaction as one line of columns, the way 流水's table reads it:
@@ -676,6 +665,45 @@ struct GlobalSearchView: View {
     }
 }
 
+/// The transactions under a tag, drawn as the results are.
+private struct SearchTagList: View {
+    @EnvironmentObject private var session: LedgerSession
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let transactions: [LedgerTransaction]
+    /// Over the transactions, and under them.
+    var before: [LedgerUIEntry<GlobalSearchItem, GlobalSearchContent>] = []
+    var after: [LedgerUIEntry<GlobalSearchItem, GlobalSearchContent>] = []
+    var enabled = true
+    var retry: () -> Void = {}
+    var turn: (Int) -> Void = { _ in }
+    @StateObject private var menuActions = LedgerTransactionActionModel()
+    @State private var opened: LedgerOpenedTransaction?
+
+    var body: some View {
+        LedgerUIListPage(make: { GlobalSearchController() }, update: { controller in
+            controller.actions = GlobalSearchActions(
+                open: { item in
+                    guard case .transaction(let id, _) = item, let transaction = transactions.first(where: { $0.id == id }) else { return }
+                    opened = LedgerOpenedTransaction(transaction: transaction)
+                },
+                retry: retry, turn: turn,
+                menu: { [menuActions, session] in menuActions.menu(for: $0, session: session) })
+            controller.show(before + rows + after, textSize: LedgerTextSizeOverride.scaledValue(100, style: .body), typeSize: dynamicTypeSize)
+        })
+        .modifier(LedgerTransactionActionPresenter(model: menuActions))
+        .navigationDestination(item: $opened) { TransactionDetailView(transaction: $0.transaction) }
+    }
+
+    private var rows: [LedgerUIEntry<GlobalSearchItem, GlobalSearchContent>] {
+        let labels = TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? [])
+        return transactions.map { transaction in
+            .init(item: .transaction(transaction.id, wide: false), content: .transaction(.init(
+                transaction, labels: labels, amountsVisible: session.amountsVisible,
+                preparing: menuActions.preparingID == transaction.id, enabled: enabled)))
+        }
+    }
+}
+
 /// Every transaction of a server's ledger under a tag, within the filters.
 private struct RemoteSearchTagTransactionsView: View {
     @EnvironmentObject private var session: LedgerSession
@@ -683,33 +711,37 @@ private struct RemoteSearchTagTransactionsView: View {
     let filters: LedgerGlobalSearchFilters
 
     var body: some View {
-        List(session.visibleGlobalTransactions.filter { ($0.tags ?? []).contains(tag) && filters.includes($0) }) { transaction in
-            NavigationLink { TransactionDetailView(transaction: transaction) } label: {
-                GlobalSearchTransactionRow(transaction: transaction,
-                                           accountLabels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? []))
-            }
-            .navigationLinkIndicatorVisibility(.hidden)
-            .accessibilityIdentifier("transaction-row-\(transaction.source.line)")
-            .ledgerTransactionActions(transaction)
-        }
-        .navigationTitle("#" + tag)
-        .terminalNativeChrome()
+        SearchTagList(transactions: session.visibleGlobalTransactions.filter { ($0.tags ?? []).contains(tag) && filters.includes($0) })
+            .navigationTitle("#" + tag)
+            .terminalNativeChrome()
     }
 }
 
 /// An imported statement: what it is, and the way to its import.
 private struct GlobalSearchDocumentPage: View {
     let document: LedgerImportDocument
+    @State private var history = false
 
     var body: some View {
-        List {
-            LabeledContent(String(localized: "文件"), value: document.name ?? String(localized: "账单归档"))
-            LabeledContent(String(localized: "渠道"), value: document.provider ?? String(localized: "其他"))
-            LabeledContent("覆盖日期", value: LedgerImportHistory.coverageText(document))
-            if let path = document.path { Text(path).font(.footnote).textSelection(.enabled) }
-            NavigationLink("查看导入记录") { ImportHistoryView() }
+        LedgerUIFormPage(style: .system, sections: [LedgerUIFormSection(id: "document", items: items)])
+            .navigationTitle("导入文件")
+            .navigationDestination(isPresented: $history) { ImportHistoryView() }
+    }
+
+    private var items: [LedgerUIFormItem] {
+        func fact(_ id: String, _ title: String, _ value: String) -> LedgerUIFormItem {
+            .row(LedgerUIFormRow(id: "search-document-" + id, title: title, value: value))
         }
-        .navigationTitle("导入文件")
+        var items = [
+            fact("name", String(localized: "文件"), document.name ?? String(localized: "账单归档")),
+            fact("provider", String(localized: "渠道"), document.provider ?? String(localized: "其他")),
+            fact("coverage", String(localized: "覆盖日期"), LedgerImportHistory.coverageText(document)),
+        ]
+        if let path = document.path { items.append(.content(id: "path", LedgerUIFormWords(
+            text: path, token: .ink, selectable: true, insets: NSDirectionalEdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20)), ruled: true)) }
+        items.append(.row(LedgerUIFormRow(id: "search-document-history", title: String(localized: "查看导入记录"), end: .disclosure,
+                                          tap: LedgerUIFormAction { history = true })))
+        return items
     }
 }
 
@@ -741,35 +773,23 @@ private struct LocalSearchTagTransactionsView: View {
         .init(revision: session.localTransactionPresentationRevision, invalidation: session.localGlobalSearchInvalidation,
             readable: readable, page: pageIndex, reload: reload, tag: tag, filters: filters, active: viewActive)
     }
-    var body: some View {
-        List {
-            if loading, window == nil { LedgerLoadingView(title: String(localized: "正在读取标签流水…")) }
-            if let errorMessage {
-                Text(errorMessage).foregroundStyle(.secondary)
-                Button("重试") { reload += 1 }
-            }
-            if let window {
-                Section("流水 · \(window.result.matchedCount)") {
-                    ForEach(window.result.transactions) { transaction in
-                        NavigationLink {
-                            TransactionDetailView(transaction: transaction)
-                        } label: {
-                            GlobalSearchTransactionRow(transaction: transaction,
-                                accountLabels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? []))
-                        }
-                        .ledgerTransactionActions(transaction)
-                        .disabled(loading)
-                    }
-                    HStack {
-                        Button("上一页") { pageIndex -= 1 }.disabled(pageIndex == 0 || loading)
-                        Spacer()
-                        Text("第 \(pageIndex + 1) 页").font(.footnote).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("下一页") { pageIndex += 1 }.disabled(window.continuation == nil || loading)
-                    }
-                }
-            }
+    private var before: [LedgerUIEntry<GlobalSearchItem, GlobalSearchContent>] {
+        var entries: [LedgerUIEntry<GlobalSearchItem, GlobalSearchContent>] = []
+        if loading, window == nil { entries.append(.init(item: .loading, content: .loading(String(localized: "正在读取标签流水…")))) }
+        if let errorMessage { entries.append(.init(item: .message, content: .message(errorMessage, retry: String(localized: "重试")))) }
+        if let window {
+            entries.append(.init(item: .heading(.transactions), content: .heading(.transactions, aside: String(localized: "\(window.result.matchedCount) 条"))))
         }
+        return entries
+    }
+
+    var body: some View {
+        SearchTagList(
+            transactions: window?.result.transactions ?? [], before: before,
+            after: window.map { window in
+                [.init(item: .pages, content: .pages(index: pageIndex, back: pageIndex > 0 && !loading, forward: window.continuation != nil && !loading))]
+            } ?? [],
+            enabled: !loading, retry: { reload += 1 }, turn: { pageIndex += $0 })
         .navigationTitle("#" + tag)
         .terminalNativeChrome()
         .toolbar(.visible, for: .navigationBar)
@@ -809,59 +829,6 @@ private struct LocalSearchTagTransactionsView: View {
     }
 }
 
-/// `.txn` row for search results (d06): a 34pt `MM-DD` lede gutter, payee over
-/// category/tag metadata, amount right-aligned in direction colour with a
-/// scaled `¥` — no icon tile, no mono amount, no disclosure chevron.
-/// Drawn on a tag's page; the results themselves are `GlobalSearchController`'s.
-private struct GlobalSearchTransactionRow: View {
-    let transaction: LedgerTransaction
-    let accountLabels: [String: String]
-
-    private var presentation: TransactionPresentation { TransactionPresentation(transaction: transaction) }
-    private var visual: TransactionVisualCategory {
-        TransactionVisualCategory.resolve(transaction: transaction, presentation: presentation, accountLabels: accountLabels)
-    }
-
-    /// `03-28` — the design's `.lede` column drops the year from `yyyy-MM-dd`.
-    private var ledeDate: String {
-        let parts = transaction.date.split(separator: "-")
-        guard parts.count == 3 else { return transaction.date }
-        return "\(parts[1])-\(parts[2])"
-    }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(ledeDate)
-                .balancedFont(size: LedgerType.note)
-                .monospacedDigit()
-                .foregroundStyle(BalancedPalette.meta)
-                .padding(.top, 2)
-                .frame(width: 34, alignment: .leading)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(presentation.title).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                HStack(spacing: 6) {
-                    Text(visual.categoryLabel).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    ForEach(transaction.tags ?? [], id: \.self) { tag in
-                        Text("#" + tag).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    }
-                }
-            }
-            Spacer(minLength: 8)
-            BalancedAmount(
-                minorUnits: presentation.minorUnits,
-                currency: presentation.currency,
-                size: LedgerType.body,
-                color: presentation.kind == .income ? BalancedPalette.income : presentation.kind == .expense ? BalancedPalette.ink : BalancedPalette.ink,
-                showsCurrency: true,
-                currencyScale: 0.78
-            )
-        }
-        .padding(.vertical, 11)
-        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-        .contentShape(Rectangle())
-    }
-}
-
 /// Column widths of search results on a wide page (`GlobalSearchView.columns`).
 /// The payee column takes what is left, so the amount column stays one
 /// right-hand edge however long a payee is.
@@ -883,10 +850,14 @@ private struct GlobalSearchFilterSheet: View {
     @State private var limitsDates: Bool
     @State private var start: Date
     @State private var end: Date
+    @State private var choosing: Choosing?
     let scope: LedgerGlobalSearchScope
     let accounts: [LedgerAccount]
     let tags: [String]
     let apply: (LedgerGlobalSearchFilters) -> Void
+
+    /// The page that a filter is picked on.
+    private enum Choosing: Hashable { case account, tag }
 
     init(filters: LedgerGlobalSearchFilters, scope: LedgerGlobalSearchScope, accounts: [LedgerAccount], tags: [String], apply: @escaping (LedgerGlobalSearchFilters) -> Void) {
         _draft = State(initialValue: filters)
@@ -901,48 +872,8 @@ private struct GlobalSearchFilterSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if scope != .documents {
-                    Section("账户") {
-                        Picker("账户", selection: $draft.account) {
-                            Text("全部账户").tag(String?.none)
-                            ForEach(accounts, id: \.account) { account in
-                                Text(account.label + " · " + account.account).tag(Optional(account.account))
-                            }
-                        }
-                        .pickerStyle(.navigationLink)
-                        .accessibilityIdentifier("global-search-account-filter")
-                    }
-                }
-                if scope == .all || scope == .transactions {
-                    Section("标签") {
-                        Picker("标签", selection: $draft.tag) {
-                            Text("全部标签").tag(String?.none)
-                            ForEach(tags, id: \.self) { tag in Text("#" + tag).tag(Optional(tag)) }
-                        }
-                        .pickerStyle(.navigationLink)
-                        .accessibilityIdentifier("global-search-tag-filter")
-                    }
-                }
-                if scope != .accounts {
-                    Section {
-                        Toggle("限定日期", isOn: $limitsDates)
-                            .accessibilityIdentifier("global-search-date-filter")
-                        if limitsDates {
-                            DatePicker("开始", selection: $start, displayedComponents: .date)
-                            DatePicker("结束", selection: $end, in: start..., displayedComponents: .date)
-                        }
-                    } header: { Text("日期") } footer: {
-                        Text("日期包含开始与结束当天，文件按账单覆盖日期匹配。")
-                    }
-                }
-                Section {
-                    Button("清除全部筛选", role: .destructive) {
-                        draft = .init()
-                        limitsDates = false
-                    }
-                }
-            }
+            LedgerUIFormPage(style: .sheet, sections: sections)
+            .navigationDestination(item: $choosing) { choices($0) }
             .navigationTitle("筛选搜索结果")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -960,6 +891,70 @@ private struct GlobalSearchFilterSheet: View {
             }
             .onChange(of: start) { _, value in if end < value { end = value } }
         }
+    }
+
+    private var sections: [LedgerUIFormSection] {
+        var sections: [LedgerUIFormSection] = []
+        func choice(_ id: String, _ title: String, _ value: String, _ page: Choosing) -> LedgerUIFormSection {
+            LedgerUIFormSection(id: id, header: title, items: [
+                .row(LedgerUIFormRow(id: "global-search-\(id)-filter", title: title, value: value, end: .disclosure,
+                                     tap: LedgerUIFormAction { choosing = page }, least: 52 + 1 / 3)),
+            ])
+        }
+        if scope != .documents {
+            sections.append(choice("account", String(localized: "账户"), accounts.first { $0.account == draft.account }.map(Self.name)
+                ?? draft.account ?? String(localized: "全部账户"), .account))
+        }
+        if scope == .all || scope == .transactions {
+            sections.append(choice("tag", String(localized: "标签"), draft.tag.map { "#" + $0 } ?? String(localized: "全部标签"), .tag))
+        }
+        if scope != .accounts {
+            var items: [LedgerUIFormItem] = [
+                .row(LedgerUIFormRow(id: "global-search-date-filter", title: String(localized: "限定日期"), end: .systemToggle(limitsDates),
+                                     set: LedgerUIFormAction { limitsDates = $0 })),
+            ]
+            if limitsDates {
+                items += [
+                    .row(LedgerUIFormRow(id: "global-search-start", title: String(localized: "开始"), end: .day(start), pick: LedgerUIFormAction { start = $0 })),
+                    .row(LedgerUIFormRow(id: "global-search-end", title: String(localized: "结束"), end: .day(end), pick: LedgerUIFormAction { end = $0 },
+                                         earliest: start)),
+                ]
+            }
+            sections.append(LedgerUIFormSection(id: "dates", header: String(localized: "日期"),
+                                                footer: String(localized: "日期包含开始与结束当天，文件按账单覆盖日期匹配。"), items: items))
+        }
+        sections.append(LedgerUIFormSection(id: "clear", items: [
+            .row(LedgerUIFormRow(id: "global-search-clear-filters", title: String(localized: "清除全部筛选"), token: .expense, tap: LedgerUIFormAction {
+                draft = .init()
+                limitsDates = false
+            }, least: 52 + 1 / 3, stock: true)),
+        ]))
+        return sections
+    }
+
+    private static func name(_ account: LedgerAccount) -> String { account.label + " · " + account.account }
+
+    /// Everything, or one of what there is, ticked.
+    private func choices(_ page: Choosing) -> some View {
+        let names: [String], values: [String], chosen: String?
+        switch page {
+        case .account: (names, values, chosen) = (accounts.map(Self.name), accounts.map(\.account), draft.account)
+        case .tag: (names, values, chosen) = (tags.map { "#" + $0 }, tags, draft.tag)
+        }
+        func row(_ title: String, _ value: String?) -> LedgerUIFormItem {
+            .row(LedgerUIFormRow(id: "global-search-choice-" + (value ?? "all"), title: title, end: value == chosen ? .symbol("checkmark", .fill) : .none,
+                                 tap: LedgerUIFormAction {
+                                     if page == .account { draft.account = value } else { draft.tag = value }
+                                     choosing = nil
+                                 }, least: 52 + 1 / 3))
+        }
+        return LedgerUIFormPage(style: .sheet, sections: [
+            LedgerUIFormSection(id: "choices", items: [row(page == .account ? String(localized: "全部账户") : String(localized: "全部标签"), nil)]
+                + zip(names, values).map { row($0, $1) }),
+        ])
+        .navigationTitle(page == .account ? "账户" : "标签")
+        .navigationBarTitleDisplayMode(.inline)
+        .terminalNativeChrome()
     }
 
     // Built once: the date pickers read these bindings on every render.

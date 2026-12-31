@@ -36,7 +36,8 @@ enum GlobalSearchSection: Hashable {
 }
 
 enum GlobalSearchContent: Equatable {
-    case loading
+    /// With what is read.
+    case loading(String)
     /// Why a read failed, over a button that tries again.
     case message(String, retry: String)
     case blank(title: String, detail: String)
@@ -94,6 +95,25 @@ enum GlobalSearchContent: Equatable {
     }
 }
 
+extension GlobalSearchContent.Transaction {
+    /// No sign here, as in the design: money in takes colour. The columns
+    /// carry the sign the 流水 table does.
+    init(_ transaction: LedgerTransaction, labels: [String: String], amountsVisible: Bool,
+         columns: [GlobalSearchContent.Column]? = nil, preparing: Bool, enabled: Bool) {
+        let presentation = TransactionPresentation(transaction: transaction)
+        let visual = TransactionVisualCategory.resolve(transaction: transaction, presentation: presentation, accountLabels: labels)
+        // The day's column drops the year from `yyyy-MM-dd`.
+        let day = transaction.date.split(separator: "-")
+        self.init(
+            transaction: transaction, day: day.count == 3 ? "\(day[1])-\(day[2])" : transaction.date,
+            title: presentation.title, category: visual.categoryLabel, tags: transaction.tags ?? [],
+            amount: LedgerUIFigure(presentation.minorUnits, presentation.currency, token: presentation.kind == .income ? .income : .ink,
+                                   amountsVisible: amountsVisible),
+            minorUnits: presentation.minorUnits, currency: presentation.currency, amountsVisible: amountsVisible,
+            columns: columns, preparing: preparing, enabled: enabled)
+    }
+}
+
 @MainActor
 struct GlobalSearchActions {
     var open: (GlobalSearchItem) -> Void = { _ in }
@@ -116,9 +136,9 @@ final class GlobalSearchController: LedgerUIEntriesController<GlobalSearchItem, 
         if case .blank(let title, let detail) = content {
             cell.contentConfiguration = UIHostingConfiguration { BalancedEmptyState(glyph: "magnifyingglass", title: title, detail: detail) }
                 .margins(.vertical, GlobalSearchMetrics.pad).margins(.leading, sides.leading).margins(.trailing, sides.trailing)
-        } else {
+        } else if case .loading(let title) = content {
             cell.contentConfiguration = UIHostingConfiguration {
-                LedgerLoadingView(title: String(localized: "正在搜索…")).accessibilityIdentifier("global-search-loading")
+                LedgerLoadingView(title: title).accessibilityIdentifier("global-search-loading")
             }
             .margins(.vertical, GlobalSearchMetrics.pad).margins(.leading, sides.leading).margins(.trailing, sides.trailing)
         }

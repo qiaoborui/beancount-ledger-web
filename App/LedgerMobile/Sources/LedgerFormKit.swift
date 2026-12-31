@@ -54,6 +54,8 @@ struct LedgerUIFormRow: Equatable {
     var set: LedgerUIFormAction<Bool>?
     var choose: LedgerUIFormAction<Int>?
     var pick: LedgerUIFormAction<Date>?
+    /// The first day that can be picked.
+    var earliest: Date?
     /// The row can be swiped away.
     var delete: LedgerUIFormAction<Void>?
     /// Held down, it offers to share this and to be deleted.
@@ -996,6 +998,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             }
             picker.accessibilityIdentifier = id
             picker.accessibilityLabel = row.title
+            picker.minimumDate = row.earliest
             if picker.date != date { picker.date = date }
             body.control = picker
         case .spinner:
