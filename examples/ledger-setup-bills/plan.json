@@ -1,0 +1,143 @@
+{
+  "title": "我的账本",
+  "currency": "CNY",
+  "asOf": "2026-11-30",
+  "accounts": [
+    {
+      "name": "招商银行储蓄卡(1234)",
+      "account": "Assets:Bank:CMB",
+      "balance": "19870.00",
+      "instruments": [
+        "招商银行储蓄卡(1234)",
+        "招商银行(1234)"
+      ]
+    },
+    {
+      "name": "微信零钱",
+      "account": "Assets:Wallet:WeChat:LingQian",
+      "balance": 320.5,
+      "instruments": [
+        "零钱"
+      ]
+    },
+    {
+      "name": "余额宝",
+      "account": "Assets:Wallet:Alipay:YuEBao",
+      "balance": "2000",
+      "instruments": [
+        "余额宝"
+      ]
+    },
+    {
+      "name": "汇丰美元",
+      "account": "Assets:Bank:HSBC",
+      "currency": "USD",
+      "balance": "1000",
+      "instruments": []
+    },
+    {
+      "name": "招行信用卡(5678)",
+      "account": "Liabilities:CreditCard:CMB",
+      "balance": "543.00",
+      "dueDay": 18,
+      "instruments": [
+        "招商银行信用卡(5678)",
+        "招商银行信用卡"
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "name": "餐饮",
+      "account": "Expenses:Food"
+    },
+    {
+      "name": "咖啡奶茶",
+      "account": "Expenses:Food:Coffee"
+    },
+    {
+      "name": "交通",
+      "account": "Expenses:Transport"
+    },
+    {
+      "name": "购物",
+      "account": "Expenses:Shopping"
+    },
+    {
+      "name": "房租",
+      "account": "Expenses:Home:Rent"
+    },
+    {
+      "name": "手续费",
+      "account": "Expenses:Finance:Fees"
+    },
+    {
+      "name": "工资",
+      "account": "Income:Career:Salary"
+    },
+    {
+      "name": "利息",
+      "account": "Income:Investment:Interest"
+    },
+    {
+      "name": "红包",
+      "account": "Income:Gifts:RedPacket"
+    }
+  ],
+  "rules": [
+    {
+      "match": "咖啡",
+      "account": "Expenses:Food:Coffee"
+    },
+    {
+      "hint": "餐饮美食",
+      "account": "Expenses:Food"
+    },
+    {
+      "match": "地铁|打车|出行",
+      "account": "Expenses:Transport"
+    },
+    {
+      "hint": "日用百货",
+      "account": "Expenses:Shopping"
+    },
+    {
+      "match": "书店",
+      "account": "Expenses:Shopping"
+    },
+    {
+      "match": "房东",
+      "account": "Expenses:Home:Rent"
+    },
+    {
+      "match": "工资|公司",
+      "account": "Income:Career:Salary"
+    },
+    {
+      "match": "收益",
+      "account": "Income:Investment:Interest"
+    },
+    {
+      "hint": "微信红包",
+      "account": "Income:Gifts:RedPacket"
+    },
+    {
+      "match": "信用卡还款",
+      "account": "Liabilities:CreditCard:CMB"
+    }
+  ],
+  "rates": [
+    {
+      "date": "2026-11-30",
+      "currency": "USD",
+      "rate": "7.05"
+    }
+  ],
+  "bills": [
+    "alipay.csv",
+    "wechat.csv",
+    "cmb.csv",
+    "card.csv"
+  ],
+  "rows": {}
+}

@@ -107,6 +107,21 @@ cd App/LedgerMobile && swift test && xcodegen generate
 Use the ledgers in `examples/` for local development and tests. Keep your real
 ledger, secrets, imports, and runtime data outside this repository.
 
+## Start a ledger with Claude or Codex
+
+The [`beancount-ledger-setup`](.agents/skills/beancount-ledger-setup/SKILL.md)
+skill has an AI assistant ask for your bills (Alipay, WeChat Pay, bank and card
+statements) and current balances, build a ledger the app opens, and
+help you keep it in a private Git repository. Install it for both, then ask
+either to “帮我开账”:
+
+```bash
+npx skills add qiaoborui/beancount-ledger-web --skill beancount-ledger-setup -g -a claude-code -a codex
+```
+
+It needs Python 3.9 or later. Beancount, which checks the result, is fetched
+through `uv` when that is installed.
+
 ## Documentation
 
 - [Self-hosted Compose](docs/self-hosted-compose.md)
