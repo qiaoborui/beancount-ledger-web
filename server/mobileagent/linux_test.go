@@ -6,10 +6,12 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -256,4 +258,52 @@ func TestExtractRootfsRefusesPathsOutsideTheRoot(t *testing.T) {
 func quote(s string) string {
 	encoded, _ := json.Marshal(s)
 	return string(encoded)
+}
+
+func TestBashOfAnotherConversationWaitsItsTurn(t *testing.T) {
+	var running, most atomic.Int32
+	runner := &fakeLinux{act: func(linuxRunRequest) linuxRunResult {
+		if now := running.Add(1); now > most.Load() {
+			most.Store(now)
+		}
+		time.Sleep(20 * time.Millisecond)
+		running.Add(-1)
+		return linuxRunResult{Output: "ok"}
+	}}
+	var wait sync.WaitGroup
+	for range 3 {
+		files, err := openScratch(scratchCopy(t), "main.bean")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer files.close()
+		wait.Go(func() {
+			if _, err := files.bash(context.Background(), runner, json.RawMessage(`{"command":"true"}`)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wait.Wait()
+	if most.Load() != 1 || len(runner.requests) != 3 {
+		t.Fatalf("most at once = %d, runs = %d", most.Load(), len(runner.requests))
+	}
+}
+
+func TestBashWaitingForItsTurnStopsWithItsTurn(t *testing.T) {
+	linuxSlot <- struct{}{}
+	defer func() { <-linuxSlot }()
+	files, err := openScratch(scratchCopy(t), "main.bean")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer files.close()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	runner := &fakeLinux{}
+	if _, err := files.bash(ctx, runner, json.RawMessage(`{"command":"true"}`)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v", err)
+	}
+	if len(runner.requests) != 0 {
+		t.Fatal("a stopped command still ran")
+	}
 }

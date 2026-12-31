@@ -347,13 +347,14 @@ final class LedgerNotificationDelegate: NSObject, UNUserNotificationCenterDelega
         // Read what the tap needs here, so only plain values cross to the main thread.
         let content = response.notification.request.content
         let isAgent = content.threadIdentifier == LedgerAgentNotifications.thread
+        let conversation = isAgent ? LedgerAgentNotifications.conversation(in: content.userInfo) : nil
         let reminderURL = LedgerReminderNotification.isReminder(categoryIdentifier: content.categoryIdentifier)
             ? LedgerReminderNotification.url(forAction: response.actionIdentifier, userInfo: content.userInfo)
             : nil
         Self.onMain({
             if isAgent {
                 LedgerCrashLog.shared.record("收到 Pilot 通知")
-                LedgerAgentNotifications.shared.route()
+                LedgerAgentNotifications.shared.route(conversation: conversation)
             } else if let reminderURL {
                 LedgerLocalReminders.shared.route(reminderURL)
             }

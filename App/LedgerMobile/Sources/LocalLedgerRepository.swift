@@ -44,6 +44,12 @@ actor LocalLedgerRepository: LedgerRepository {
     /// Agent changes `writeAgentDraft` committed, by review id: the
     /// generation each was written on and the one it made. Taken once.
     private var agentWrites: [UUID: (parent: UUID, revision: UUID)] = [:]
+    /// The drafts conversations hold, which the sweep of old ones leaves.
+    private var openAgentDrafts: Set<UUID> = []
+    /// Conversations answering at once review and write their drafts one at a
+    /// time, in the order they asked; see `serializingAgentChange`.
+    private var agentChangeRunning = false
+    private var agentChangeWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(descriptor: LocalLedgerDescriptor, workspace: LocalLedgerWorkspace,
          engine: any LocalLedgerEngine = EmbeddedLocalLedgerEngine.shared,
@@ -1872,15 +1878,44 @@ actor LocalLedgerRepository: LedgerRepository {
     /// read-only ledger gives none, which leaves the turn without write tools.
     func openAgentDraft() async throws -> LedgerAgentDraft {
         try await ensureWritable()
-        await workspace.removeAgentDrafts(olderThan: Date().addingTimeInterval(-24 * 60 * 60))
+        await workspace.removeAgentDrafts(olderThan: Date().addingTimeInterval(-24 * 60 * 60), except: openAgentDrafts)
         let id = UUID()
         let (revision, root) = try await workspace.makeAgentDraft(id: id)
+        openAgentDrafts.insert(id)
         return LedgerAgentDraft(id: id, root: root, baseRevisionID: revision.id)
     }
 
     func closeAgentDraft(_ draft: LedgerAgentDraft) async {
+        openAgentDrafts.remove(draft.id)
         await workspace.removeAgentDraft(id: draft.id)
     }
+
+    /// Runs one conversation's review, write or undo once those asked for
+    /// before it are done. The workspace refuses a second transaction rather
+    /// than queueing it, so one held by something else (an entry being saved,
+    /// a sync) is tried again for a while before its error is shown.
+    private func serializingAgentChange<T: Sendable>(_ change: () async throws -> T) async throws -> T {
+        if agentChangeRunning {
+            await withCheckedContinuation { agentChangeWaiters.append($0) }
+        } else {
+            agentChangeRunning = true
+        }
+        // The next in line takes over without the flag ever dropping.
+        defer {
+            if agentChangeWaiters.isEmpty { agentChangeRunning = false } else { agentChangeWaiters.removeFirst().resume() }
+        }
+        let deadline = Date().addingTimeInterval(Self.agentChangePatience)
+        while true {
+            try Task.checkCancellation()
+            do {
+                return try await change()
+            } catch LocalLedgerWorkspace.WorkspaceError.transactionInProgress where Date() < deadline {
+                try await Task.sleep(for: .milliseconds(200))
+            }
+        }
+    }
+
+    private static let agentChangePatience: TimeInterval = 15
 
     /// Stages the draft over the current ledger and validates the result,
     /// exactly like any other prepared write. A draft copied from the current
@@ -1889,6 +1924,10 @@ actor LocalLedgerRepository: LedgerRepository {
     /// meantime are kept, and only changes to the same lines are refused.
     /// nil when the draft matches the ledger.
     func reviewAgentDraft(_ draft: LedgerAgentDraft) async throws -> LedgerAgentReview? {
+        try await serializingAgentChange { try await prepareAgentReview(draft) }
+    }
+
+    private func prepareAgentReview(_ draft: LedgerAgentDraft) async throws -> LedgerAgentReview? {
         try await ensureWritable()
         let validator = validator, entrypoint = descriptor.entrypoint, source = draft.root
         var prepared: LocalLedgerWorkspace.PreparedFiles?
@@ -1922,7 +1961,12 @@ actor LocalLedgerRepository: LedgerRepository {
         let preview = PreparedBookkeepingChange(id: UUID(), ledgerID: descriptor.id, draftRevision: UUID(),
             files: files, createdAt: Date())
         preparedOperations = preparedOperations.filter { Date().timeIntervalSince($0.value.preview.createdAt) < 900 }
-        if preparedOperations.count >= 4 { preparedOperations.removeAll() }
+        // Only the oldest goes: the others can be cards of other conversations.
+        // A card whose prepared change is gone is prepared again on writing.
+        while preparedOperations.count >= 4,
+              let oldest = preparedOperations.min(by: { $0.value.preview.createdAt < $1.value.preview.createdAt }) {
+            preparedOperations.removeValue(forKey: oldest.key)
+        }
         preparedOperations[preview.id] = .init(preview: preview, importID: nil, result: nil)
         let texts = files.files.filter { LedgerAgentChangeSummary.readsAsLedgerText($0.path) }.map { file in
             LedgerAgentChangeSummary.FileText(path: file.path, before: file.before.flatMap { String(data: $0, encoding: .utf8) },
@@ -1940,13 +1984,17 @@ actor LocalLedgerRepository: LedgerRepository {
     /// change), the draft is merged onto the current ledger again and written
     /// if that merge is clean.
     func writeAgentDraft(_ review: LedgerAgentReview, draft: LedgerAgentDraft) async throws -> LedgerAgentDraft {
+        try await serializingAgentChange { try await commitAgentReview(review, draft: draft) }
+    }
+
+    private func commitAgentReview(_ review: LedgerAgentReview, draft: LedgerAgentDraft) async throws -> LedgerAgentDraft {
         var operation = preparedOperations[review.id].flatMap {
             Date().timeIntervalSince($0.preview.createdAt) < 900 ? $0 : nil
         }
         for attempt in 0..<2 {
             if operation == nil {
                 // Nothing left to write: the ledger already holds the change.
-                guard let fresh = try await reviewAgentDraft(draft) else { return try await refreshAgentDraft(draft) }
+                guard let fresh = try await prepareAgentReview(draft) else { return try await refreshAgentDraft(draft) }
                 operation = preparedOperations[fresh.id]
             }
             guard let prepared = operation else { throw BookkeepingError.expiredPreview }
@@ -2000,6 +2048,10 @@ actor LocalLedgerRepository: LedgerRepository {
     /// commits made since are kept and only edits to the same lines refuse.
     /// Nothing is committed when the ledger already reads as before.
     func undoAgentWrite(_ record: LedgerAgentWriteRecord) async throws {
+        try await serializingAgentChange { try await revertAgentWrite(record) }
+    }
+
+    private func revertAgentWrite(_ record: LedgerAgentWriteRecord) async throws {
         try await ensureWritable()
         let before = try await workspace.committedTree(revisionID: record.parent)
         let after = try await workspace.committedTree(revisionID: record.revision)

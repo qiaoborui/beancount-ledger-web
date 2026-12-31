@@ -54,12 +54,12 @@ struct LedgerMobileApp: App {
             session?.updateLocalSyncNetworkAvailability(reachable)
         }
         #if os(iOS)
-        LedgerAgentNotifications.shared.open = { [weak session] in
+        LedgerAgentNotifications.shared.open = { [weak session] conversation in
             // Only hand the tap to the route; the assistant's cover (and the
             // background conversation it reveals) waits for an active scene and
             // a ready ledger, where `applyPendingExternalRoute` presents it once.
             LedgerCrashLog.shared.record("Pilot 通知：打开")
-            session?.openAgentFromNotification()
+            session?.openAgentFromNotification(conversation: conversation)
         }
         // 记账提醒 and 导入账单提醒 open their pages like a widget link.
         LedgerLocalReminders.shared.open = { [weak session] url in

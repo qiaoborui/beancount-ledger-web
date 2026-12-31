@@ -116,10 +116,10 @@ struct LedgerAgentView: View {
                 drawer.route = nil
                 drawer.ask(question)
             }, onCreate: { request in
-                // A new artifact gets a conversation of its own, unless one
-                // is answering.
+                // A new artifact gets a conversation of its own, unless as
+                // many as may run are answering.
                 drawer.route = nil
-                if !sessions.current.isRunning, !sessions.busyElsewhere { sessions.startNew() }
+                if sessions.hasRoom { sessions.startNew() }
                 sessions.queuedQuestion = request
             }, onMenu: {
                 // Back to the conversation, then the drawer over it, as
@@ -808,7 +808,7 @@ struct LedgerAgentRowBuilder {
         case .quotaExceeded: LedgerAgentError.quotaExceededAdvice
         case let .failed(message): message
         case .interrupted:
-            (LedgerAgentBackgroundRun.shared.interruptionCause.map { $0 + String(localized: "。") } ?? "")
+            (LedgerAgentBackgroundRun.shared.interruptionCause(of: conversation.id).map { $0 + String(localized: "。") } ?? "")
                 + String(localized: "草稿里已有的改动会保留，点重试接着做。")
         }
         return reason + " " + String(localized: "账本没有被写入，问题还在输入框里。")
