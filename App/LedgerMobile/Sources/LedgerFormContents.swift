@@ -95,6 +95,8 @@ struct LedgerUIFormWords: LedgerUIFormContent {
     var figures = false
     /// What tests find the words by.
     var identifier: String?
+    /// In the system's body font.
+    var typed = false
 
     func makeContentView() -> any UIView & UIContentView { WordsView(self) }
 
@@ -142,7 +144,7 @@ struct LedgerUIFormWords: LedgerUIFormContent {
             words.isSelectable = content.selectable
             words.isUserInteractionEnabled = content.selectable
             words.attributedText = NSAttributedString(string: content.text, attributes: [
-                .font: content.mono ? LedgerUI.mono(content.size)
+                .font: content.typed ? UIFont.preferredFont(forTextStyle: .body) : content.mono ? LedgerUI.mono(content.size)
                     : content.figures ? LedgerUI.font(content.size).ledgerMonospacedDigits : LedgerUI.font(content.size),
                 .foregroundColor: UIColor.ledgerThemed(content.token),
             ])
@@ -558,6 +560,12 @@ private final class LedgerUIFormChip: UIControl {
 protocol LedgerUIFormWriting: UIView {
     /// The field that is being written in.
     var writing: UIView? { get }
+    /// The part of it to keep in sight, where the field can be taller than the page.
+    var caret: CGRect? { get }
+}
+
+extension LedgerUIFormWriting {
+    var caret: CGRect? { nil }
 }
 
 /// A field to write in, under its name where the page gives it one.

@@ -1744,11 +1744,11 @@ struct NativeImportFlowView: View {
     }
 }
 
-private enum ImportEditorField: Hashable {
-    case payee
-    case narration
-    case tags
-    case amount
+private enum ImportEditorAccount: Hashable, Identifiable {
+    case source
+    case target
+
+    var id: Self { self }
 }
 
 private struct ImportEntryEditor: View {
@@ -1770,7 +1770,7 @@ private struct ImportEntryEditor: View {
     @State private var fundingAccount: String
     @State private var categoryAccount: String
     @State private var discardConfirmationPresented = false
-    @FocusState private var focusedField: ImportEditorField?
+    @State private var accountPage: ImportEditorAccount?
 
     init(
         entry: LedgerImportEntry,
@@ -1837,129 +1837,94 @@ private struct ImportEntryEditor: View {
             || categoryAccount != entry.categoryAccount
     }
 
-    private var entryList: some View {
-        List {
-            if let position, position.count > 1 {
-                Section {
-                    queueHeader(position)
-                }
-                .listRowBackground(Color.clear)
-            }
-            Section("交易信息") {
-                TextField("商家", text: $payee)
-                    .textContentType(.organizationName)
-                    .focused($focusedField, equals: .payee)
-                    .accessibilityIdentifier("import-edit-payee")
-                    .id(ImportEditorField.payee)
-                TextField("标题", text: $narration)
-                    .focused($focusedField, equals: .narration)
-                    .accessibilityIdentifier("import-edit-narration")
-                    .id(ImportEditorField.narration)
-                DatePicker("日期", selection: $date, displayedComponents: .date)
-                Picker("状态", selection: $flag) {
-                    Text("已确认").tag("*")
-                    Text("待核对").tag("!")
-                }
-            }
-            Section {
-                NavigationLink {
-                    LedgerAccountPicker(title: String(localized: "选择来源账户"), accounts: accounts, selection: $fundingAccount)
-                } label: {
-                    LabeledContent("来源账户", value: accountChoice(fundingAccount).label)
-                }
-                .accessibilityIdentifier("import-edit-source-account")
-
-                NavigationLink {
-                    LedgerAccountPicker(title: String(localized: "选择目标账户"), accounts: accounts, selection: $categoryAccount)
-                } label: {
-                    LabeledContent("目标账户", value: accountChoice(categoryAccount).label)
-                }
-                .accessibilityIdentifier("import-edit-target-account")
-
-                if fundingAccount == categoryAccount {
-                    Text("来源账户和目标账户需使用不同账户。").foregroundStyle(BalancedPalette.expense)
-                }
-            } header: {
-                Text("资金流向")
-            }
-            Section {
-                LabeledContent(entry.currency) {
-                    TextField("0.00", text: $amountText)
-                        .font(.title2.monospacedDigit())
-                        .multilineTextAlignment(.trailing)
-                        .keyboardType(.decimalPad)
-                        .disabled(!entry.supportsMainAmountEditing)
-                        .focused($focusedField, equals: .amount)
-                        .accessibilityIdentifier("import-edit-amount")
-                }
-                .id(ImportEditorField.amount)
-            } header: {
-                Text("金额")
-            } footer: {
-                if entry.supportsMainAmountEditing {
-                    Text(parsedAmount == nil ? "请输入大于 0 且最多两位小数的金额。" : "金额会同步应用到来源与目标分录。")
-                        .foregroundStyle(parsedAmount == nil ? BalancedPalette.expense : BalancedPalette.secondary)
-                } else {
-                    Text("该交易包含拆分、多币种或价格信息，当前保留原分录金额。")
-                }
-            }
-            Section {
-                TextField("空格或逗号分隔", text: $tagsText)
-                    // Tags are ASCII only; a Pinyin keyboard would hold them as uncommitted marked text.
-                    .keyboardType(.asciiCapable)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .focused($focusedField, equals: .tags)
-                    .accessibilityIdentifier("import-edit-tags")
-                    .id(ImportEditorField.tags)
-            } header: {
-                Text("标签")
-            } footer: {
-                if parsedTags == nil {
-                    Text("标签仅支持字母、数字、下划线和连字符，单个最长 64 个字符。")
-                        .foregroundStyle(BalancedPalette.expense)
-                } else {
-                    Text("保存后返回核对，确认导入时才会写入账本。")
-                }
-            }
-            Section {
-                if let method = entry.method, !method.isEmpty {
-                    LabeledContent("支付方式", value: method)
-                }
-                if let orderID = entry.orderID, !orderID.isEmpty {
-                    LabeledContent("订单号") {
-                        Text(orderID).balancedMono(size: LedgerType.note).textSelection(.enabled)
-                    }
-                }
-                ForEach(Array(entry.postings.enumerated()), id: \.offset) { _, posting in
-                    LabeledContent {
-                        Text(posting.amount + " " + posting.currency).monospacedDigit()
-                    } label: {
-                        Text(posting.account).balancedMono(size: LedgerType.note).textSelection(.enabled)
-                    }
-                }
-            } header: {
-                Text("原始账单")
-            }
+    private var sections: [LedgerUIFormSection] {
+        var sections = [infoSection, accountSection, amountSection, tagSection, billSection].map(\.listed)
+        if let position, position.count > 1 {
+            // 待确认 2 / 5 with previous / next. Moving away is blocked while
+            // this entry has unsaved edits, so nothing is dropped silently.
+            sections.insert(LedgerUIFormSection(id: "steps", items: [.content(id: "steps", LedgerUIImportSteps(
+                text: "\(position.title) \(position.index) / \(position.count)", back: !hasChanges && position.index > 1,
+                ahead: !hasChanges && position.index < position.count, step: LedgerUIFormAction { onStep($0) }), ruled: true)], rule: 4, ruleEnd: 0), at: 0)
         }
-        .accessibilityIdentifier("import-edit-content")
+        return sections
+    }
+
+    private func field(_ id: String, _ placeholder: String, _ text: Binding<String>, kind: LedgerUIFormField.Kind = .words) -> LedgerUISheetField {
+        LedgerUISheetField(id: id, placeholder: placeholder, text: text.wrappedValue, kind: kind, done: "import-edit-keyboard-done",
+                           change: LedgerUIFormAction { text.wrappedValue = $0 })
+    }
+
+    private var infoSection: LedgerUIFormSection {
+        var name = field("import-edit-payee", String(localized: "商家"), $payee)
+        name.content = .organizationName
+        return LedgerUIFormSection(id: "info", header: String(localized: "交易信息"), items: [
+            .content(id: "payee", name, ruled: true),
+            .content(id: "narration", field("import-edit-narration", String(localized: "标题"), $narration), ruled: true),
+            .row(LedgerUIFormRow(id: "import-edit-date", title: String(localized: "日期"), end: .day(date), pick: LedgerUIFormAction { date = $0 })),
+            .row(LedgerUIFormRow(id: "import-edit-flag", title: String(localized: "状态"),
+                                 end: .picker([String(localized: "已确认"), String(localized: "待核对")], chosen: flag == "!" ? 1 : 0),
+                                 choose: LedgerUIFormAction { flag = $0 == 1 ? "!" : "*" })),
+        ])
+    }
+
+    private var accountSection: LedgerUIFormSection {
+        func row(_ id: String, _ title: String, _ account: String, _ page: ImportEditorAccount) -> LedgerUIFormItem {
+            .row(LedgerUIFormRow(id: id, title: title, value: accountChoice(account).label, end: .disclosure, tap: LedgerUIFormAction {
+                LedgerUI.endEditing()
+                accountPage = page
+            }, least: 52 + 1 / 3))
+        }
+        var items = [
+            row("import-edit-source-account", String(localized: "来源账户"), fundingAccount, .source),
+            row("import-edit-target-account", String(localized: "目标账户"), categoryAccount, .target),
+        ]
+        if fundingAccount == categoryAccount {
+            items.append(.content(id: "same-account", LedgerUIFormWords(
+                text: String(localized: "来源账户和目标账户需使用不同账户。"), token: .expense, typed: true), ruled: true))
+        }
+        return LedgerUIFormSection(id: "accounts", header: String(localized: "资金流向"), items: items)
+    }
+
+    private var amountSection: LedgerUIFormSection {
+        let edits = entry.supportsMainAmountEditing
+        var amount = field("import-edit-amount", "0.00", $amountText, kind: .amount)
+        amount.name = entry.currency
+        amount.figure = true
+        amount.enabled = edits
+        let note = !edits ? String(localized: "该交易包含拆分、多币种或价格信息，当前保留原分录金额。")
+            : parsedAmount == nil ? String(localized: "请输入大于 0 且最多两位小数的金额。") : String(localized: "金额会同步应用到来源与目标分录。")
+        return LedgerUIFormSection(id: "amount", header: String(localized: "金额"), footer: note, items: [.content(id: "amount", amount, ruled: true)],
+                                   footToken: !edits ? nil : parsedAmount == nil ? .expense : .secondary)
+    }
+
+    /// Tags are ASCII only; a Pinyin keyboard would hold them as uncommitted marked text.
+    private var tagSection: LedgerUIFormSection {
+        let wrong = parsedTags == nil
+        return LedgerUIFormSection(
+            id: "tags", header: String(localized: "标签"),
+            footer: wrong ? String(localized: "标签仅支持字母、数字、下划线和连字符，单个最长 64 个字符。") : String(localized: "保存后返回核对，确认导入时才会写入账本。"),
+            items: [.content(id: "tags", field("import-edit-tags", String(localized: "空格或逗号分隔"), $tagsText, kind: .ascii), ruled: true)],
+            footToken: wrong ? .expense : nil)
+    }
+
+    private var billSection: LedgerUIFormSection {
+        var facts: [LedgerUISheetFact] = []
+        if let method = entry.method, !method.isEmpty { facts.append(.init(title: String(localized: "支付方式"), value: method)) }
+        if let order = entry.orderID, !order.isEmpty { facts.append(.init(title: String(localized: "订单号"), value: order, valueFace: .code)) }
+        facts += entry.postings.map { .init(title: $0.account, titleFace: .code, value: $0.amount + " " + $0.currency, valueFace: .figures) }
+        return LedgerUIFormSection(id: "bill", header: String(localized: "原始账单"),
+                                   items: facts.enumerated().map { .content(id: "bill-\($0.offset)", $0.element, ruled: true) })
     }
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                entryList
-                    // The keyboard's own avoidance ignores the bar below, so a
-                    // focused 标签 ended up under it or under the keys. Scroll
-                    // once the keyboard is up, and when focus moves under it.
-                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                        reveal(focusedField, in: proxy)
-                    }
-                    .onChange(of: focusedField) { previous, field in
-                        if previous != nil { reveal(field, in: proxy) }
-                    }
+            LedgerUIFormPage(style: .sheet, identifier: "import-edit-content", sections: sections)
+            .navigationDestination(item: $accountPage) { page in
+                switch page {
+                case .source: LedgerAccountPicker(title: String(localized: "选择来源账户"), accounts: accounts, selection: $fundingAccount)
+                case .target: LedgerAccountPicker(title: String(localized: "选择目标账户"), accounts: accounts, selection: $categoryAccount)
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let position, position.count > 1, onSaveAndNext != nil {
                     HStack(spacing: 10) {
@@ -1988,11 +1953,6 @@ private struct ImportEntryEditor: View {
                         .disabled(!canSave)
                         .accessibilityIdentifier("import-edit-save")
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("完成") { focusedField = nil }
-                        .accessibilityIdentifier("import-edit-keyboard-done")
-                }
             }
         }
         .privacySensitive()
@@ -2005,43 +1965,9 @@ private struct ImportEntryEditor: View {
         }
     }
 
-    private func reveal(_ field: ImportEditorField?, in proxy: ScrollViewProxy) {
-        guard let field else { return }
-        withLedgerAnimation(LedgerMotion.disclose) { proxy.scrollTo(field, anchor: .center) }
-    }
-
-    /// 待确认 2 / 5 with previous / next. Moving away is blocked while this
-    /// entry has unsaved edits, so nothing is dropped silently.
-    private func queueHeader(_ position: ImportEditorPosition) -> some View {
-        HStack(spacing: 12) {
-            Text("\(position.title) \(position.index) / \(position.count)")
-                .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                Button { onStep(-1) } label: {
-                    Image(systemName: "chevron.up").frame(width: 40, height: 36)
-                }
-                .disabled(hasChanges || position.index <= 1)
-                .accessibilityLabel("上一条")
-                .accessibilityIdentifier("import-edit-previous")
-                Button { onStep(1) } label: {
-                    Image(systemName: "chevron.down").frame(width: 40, height: 36)
-                }
-                .disabled(hasChanges || position.index >= position.count)
-                .accessibilityLabel("下一条")
-                .accessibilityIdentifier("import-edit-next")
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(BalancedPalette.ink)
-            .ledgerGlassControl()
-        }
-        .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 0))
-    }
-
     private func saveAndNext() {
         guard canSave, let onSaveAndNext else { return }
-        focusedField = nil
+        LedgerUI.endEditing()
         onSaveAndNext(reviewedEntry)
     }
 
@@ -2059,14 +1985,14 @@ private struct ImportEntryEditor: View {
     }
 
     private func requestDismiss() {
-        focusedField = nil
+        LedgerUI.endEditing()
         if hasChanges { discardConfirmationPresented = true }
         else { dismiss() }
     }
 
     private func save() {
         guard canSave else { return }
-        focusedField = nil
+        LedgerUI.endEditing()
         onSave(reviewedEntry)
         dismiss()
     }

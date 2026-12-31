@@ -13,56 +13,7 @@ struct BeanTransactionImportView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: LedgerSpacing.md) {
-                        Image(systemName: "doc.text.fill")
-                            .font(.title2)
-                            .foregroundStyle(BalancedPalette.ink)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(file.name)
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(BalancedPalette.ink)
-                            Text("\(file.data.count) 字节 · UTF-8 编码")
-                                .font(.caption2)
-                                .foregroundStyle(BalancedPalette.secondary)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-
-                Section {
-                    TextEditor(text: $text)
-                        .font(.system(.footnote, design: .monospaced))
-                        .frame(minHeight: 280)
-                        .disabled(busy)
-
-                    Button {
-                        LedgerFeedback.light()
-                        Task { await prepare() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if busy {
-                                ProgressView()
-                                    .controlSize(.small)
-                                Text("校验中…")
-                            } else {
-                                Image(systemName: "checkmark.shield.fill")
-                                Text("生成并校验预览")
-                                    .fontWeight(.semibold)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .disabled(busy || text.isEmpty)
-                } header: {
-                    Text("交易内容")
-                } footer: {
-                    Text("系统保留原始分录、注释、标签与自定义元数据。完整包含 accounts、options 或 plugin 的账本，请从账本管理导入完整目录。")
-                        .font(.caption2)
-                }
-
-            }
+            LedgerUIFormPage(style: .sheet, sections: [fileSection, textSection])
             .ledgerToast($error)
             .navigationTitle("导入 Beancount 交易")
             .terminalNativeChrome()
@@ -92,6 +43,28 @@ struct BeanTransactionImportView: View {
         }
         .interactiveDismissDisabled(busy)
         .ledgerPrivacyProtectedSheet()
+    }
+
+    private var fileSection: LedgerUIFormSection {
+        LedgerUIFormSection(id: "file", items: [
+            .content(id: "file", LedgerUIBeanFile(name: file.name, detail: String(localized: "\(file.data.count) 字节 · UTF-8 编码")), ruled: true),
+        ], rule: LedgerUIBeanFile.rule, ruleEnd: 0).listed
+    }
+
+    private var textSection: LedgerUIFormSection {
+        LedgerUIFormSection(
+            id: "text", header: String(localized: "交易内容"),
+            footer: String(localized: "系统保留原始分录、注释、标签与自定义元数据。完整包含 accounts、options 或 plugin 的账本，请从账本管理导入完整目录。"),
+            items: [
+                .content(id: "text", LedgerUIBeanText(text: text, enabled: !busy, change: LedgerUIFormAction { text = $0 }), ruled: true),
+                .content(id: "check", LedgerUIBeanAction(
+                    title: String(localized: "生成并校验预览"), symbol: "checkmark.shield.fill", busy: busy ? String(localized: "校验中…") : nil,
+                    enabled: !busy && !text.isEmpty, tap: LedgerUIFormAction {
+                        LedgerFeedback.light()
+                        LedgerUI.endEditing()
+                        Task { await prepare() }
+                    }), ruled: true),
+            ], footStyle: .caption2).listed
     }
 
     private func prepare() async {

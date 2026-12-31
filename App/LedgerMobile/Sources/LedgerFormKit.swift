@@ -31,6 +31,7 @@ struct LedgerUIFormRow: Equatable {
         /// A menu on the value.
         case picker([String], chosen: Int)
         case time(Date)
+        case day(Date)
         case spinner
         case symbol(String, LedgerThemeToken)
     }
@@ -111,8 +112,13 @@ struct LedgerUIFormSection: Equatable {
     var footed = false
     /// Where the hairlines between its rows start, where that is not the rows' edge.
     var rule: CGFloat?
+    /// Where they end, where that is not the rows' edge.
+    var ruleEnd: CGFloat?
     /// The same of the hairline under its last row.
     var closing: CGFloat?
+    /// The footnote's colour and font, where they are not the page's.
+    var footToken: LedgerThemeToken?
+    var footStyle: UIFont.TextStyle?
 
     /// On the system's own ground, footnote and all, as a plain list of SwiftUI's lies.
     var listed: LedgerUIFormSection {
@@ -148,6 +154,8 @@ struct LedgerUIFormStyle {
     var captionSide: CGFloat?
     /// A form in the system's own colours rather than the app's.
     var native = false
+    /// Its words in the system's fonts and colours, on the page's ground.
+    var typed = false
     /// Contents alone on the page, which draw their own hairlines and margins.
     var bare = false
     /// Under the last section of a page without cards.
@@ -197,6 +205,13 @@ struct LedgerUIFormStyle {
                           leastHeader: 0, leastFooter: 52 + 1 / 3, headerPad: 10, footerPad: 15)
     }
 
+    /// The same in the system's fonts, as the editors that come up in a sheet have them.
+    static var sheet: LedgerUIFormStyle {
+        var style = plain
+        style.typed = true
+        return style
+    }
+
     /// The same, with headings and footnotes in line with a band and its fields.
     static var banded: LedgerUIFormStyle {
         var style = plain
@@ -229,6 +244,11 @@ final class LedgerUIFormController: LedgerUIPlainListController {
     private var items: [Item: LedgerUIFormItem] = [:]
     private var typeSize: DynamicTypeSize?
     private var listHeight: CGFloat = 0
+    /// What the keyboard takes of a list that runs on behind it, above what
+    /// the page keeps clear at its foot.
+    private var keyboard: CGFloat = 0
+
+    override var runsOn: Bool { style.typed }
     private var place: LedgerUIFormPlace?
     private var placed = false
     private var source: UICollectionViewDiffableDataSource<String, Item>!
@@ -264,7 +284,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                     separator.topSeparatorVisibility = caps ? .visible : .hidden
                     // A fold's own line starts at its title.
                     if let rule = Self.folds(items[item]) == nil ? sections[index.section].rule : nil {
-                        let insets = NSDirectionalEdgeInsets(top: 0, leading: rule, bottom: 0, trailing: style.side)
+                        let insets = NSDirectionalEdgeInsets(top: 0, leading: rule, bottom: 0, trailing: sections[index.section].ruleEnd ?? style.side)
                         separator.topSeparatorInsets = insets
                         separator.bottomSeparatorInsets = insets
                     }
@@ -376,7 +396,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
             view.fill(sections[section].header ?? "", header: true, first: section == 0, ruled: false, style: style)
         } else {
             // A plain list draws a footnote as one more row, unless a heading comes next.
-            view.fill(sections[section].footer ?? "", header: false, first: false, ruled: !style.cards && (style.lined || !titled(after: section)), style: style)
+            view.fill(sections[section].footer ?? "", header: false, first: false, ruled: !style.cards && (style.lined || !titled(after: section)), style: style,
+                      token: sections[section].footToken, font: sections[section].footStyle)
         }
     }
 
@@ -499,15 +520,29 @@ final class LedgerUIFormController: LedgerUIPlainListController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         reach()
+        if runsOn {
+            let taken = max(0, view.bounds.maxY - view.keyboardLayoutGuide.layoutFrame.minY - view.safeAreaInsets.bottom)
+            if abs(taken - keyboard) > 0.5 {
+                collection.contentInset.bottom += taken - keyboard
+                collection.verticalScrollIndicatorInsets.bottom += taken - keyboard
+                keyboard = taken
+            }
+        }
         // The keyboard came up: the field being written in stays in sight.
-        let height = collection.bounds.height
+        let height = collection.bounds.height - (runsOn ? collection.adjustedContentInset.bottom : 0)
         defer { listHeight = height }
-        guard height < listHeight, let field = collection.visibleCells.lazy.compactMap({
-            (($0 as? UICollectionViewListCell)?.contentView as? any LedgerUIFormWriting)?.writing
-        }).first else { return }
+        guard height < listHeight, let row = collection.visibleCells.lazy.compactMap({
+            ($0 as? UICollectionViewListCell)?.contentView as? any LedgerUIFormWriting
+        }).first(where: { $0.writing != nil }) else { return }
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            collection.scrollRectToVisible(field.convert(field.bounds, to: collection).insetBy(dx: 0, dy: -4), animated: true)
+            guard let self, let field = row.writing else { return }
+            let place = field.convert(row.caret ?? field.bounds, to: collection).insetBy(dx: 0, dy: -4)
+            guard runsOn else { return collection.scrollRectToVisible(place, animated: true) }
+            // In place at once, and drawn on its way: a tap that follows meets
+            // the field, not the bar that a list still moving has under it.
+            UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.collection.scrollRectToVisible(place, animated: false)
+            }
         }
     }
 
@@ -585,6 +620,8 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
     private var choice = CGSize.zero
     private var choiceSize: (width: NSLayoutConstraint, height: NSLayoutConstraint)?
     private var grounded = true
+    /// Its value can go under its name.
+    private var stacks = false
     /// What a row that is on no card lies on.
     var plain = UIColor.ledgerThemed(.page)
     private var line: UIStackView!
@@ -671,7 +708,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         if case .systemToggle = row.end { tailHead.constant = 0 } else { tailHead.constant = style.pad }
         for constraint in sides { constraint.constant = row.side ?? style.side }
         // The system's arrow keeps some of its own.
-        if row.end == .disclosure { sides[1].constant -= 6 }
+        if row.end == .disclosure { sides[1].constant -= style.typed ? 8 : 6 }
         grounded = style.cards
         accessories = row.end == .disclosure ? [.disclosureIndicator(options: .init(tintColor: row.enabled ? .tertiaryLabel : Self.faint))] : []
         icon.isHidden = row.icon == nil
@@ -679,7 +716,9 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         iconWidth.constant = row.labelled ? LedgerUIFormLabel.width : 26
         line.setCustomSpacing(row.labelled ? LedgerUIFormLabel.spacing : 12, after: icon)
         icon.tintColor = .ledgerThemed(row.token == .ink ? .secondary : row.token)
-        LedgerUI.set(title, row.title, font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(row.token))
+        let typed = style.native || style.typed
+        LedgerUI.set(title, row.title, font: typed ? .preferredFont(forTextStyle: .body) : LedgerUI.font(LedgerType.body),
+                     color: typed && row.token == .ink ? .label : .ledgerThemed(row.token))
         if let aside = row.aside {
             let text = NSMutableAttributedString(attributedString: title.attributedText ?? NSAttributedString())
             let space = NSTextAttachment()
@@ -695,9 +734,12 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         detail.isHidden = row.detail == nil
         LedgerUI.set(detail, row.detail ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         value.isHidden = row.value == nil
-        LedgerUI.set(value, row.value ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        value.numberOfLines = typed ? 0 : 1
+        LedgerUI.set(value, row.value ?? "", font: typed ? .preferredFont(forTextStyle: .body) : LedgerUI.font(LedgerType.note),
+                     color: typed ? .secondaryLabel : .ledgerThemed(.meta))
         // Its text came with an alignment of its own.
         value.textAlignment = .right
+        stacks = style.typed
 
         chevron.isHidden = row.end != .chevron
         updown.isHidden = true
@@ -708,7 +750,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         let id = row.id
         switch row.end {
         case .none, .chevron, .disclosure: break
-        case .systemToggle, .picker, .time, .spinner, .symbol: break
+        case .systemToggle, .picker, .time, .day, .spinner, .symbol: break
         case let .toggle(on):
             toggle.isHidden = false
             toggle.isEnabled = row.enabled
@@ -801,6 +843,12 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             choiceSize?.width.constant = choice.width + insets.leading
             choiceSize?.height.constant = choice.height + insets.top + insets.bottom
             line.setCustomSpacing(folded ? 10 / 3 : 8, after: words)
+        } else if stacks {
+            // In large text a value goes under its name.
+            let day = if case .day = tailKind { true } else { false }
+            folded = traitCollection.preferredContentSizeCategory.isAccessibilityCategory && (day || !value.isHidden)
+            line.setCustomSpacing(folded ? (day ? 2 : 5) : day ? 8 : 32, after: words)
+            value.textAlignment = folded ? .natural : .right
         }
         let axis: NSLayoutConstraint.Axis = folded ? .vertical : .horizontal
         guard line.axis != axis else { return }
@@ -856,10 +904,10 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
                 UIAction(title: choice, state: index == chosen ? .on : .off) { [weak form] _ in form?.row(id)?.choose?.run(index) }
             })
             body.control = button
-        case let .time(date):
+        case let .time(date), let .day(date):
             let picker = (tail.arrangedSubviews.first as? UIDatePicker) ?? UIDatePicker()
             if picker.superview == nil {
-                picker.datePickerMode = .time
+                picker.datePickerMode = if case .day = row.end { .date } else { .time }
                 picker.preferredDatePickerStyle = .compact
                 picker.addAction(UIAction { [weak form, weak picker] _ in
                     if let picker { form?.row(id)?.pick?.run(picker.date) }
@@ -1069,12 +1117,15 @@ private final class LedgerUIFormCaption: UICollectionViewListCell {
 
     required init?(coder: NSCoder) { nil }
 
-    func fill(_ text: String, header: Bool, first: Bool, ruled: Bool, style: LedgerUIFormStyle) {
+    func fill(_ text: String, header: Bool, first: Bool, ruled: Bool, style: LedgerUIFormStyle,
+              token: LedgerThemeToken? = nil, font: UIFont.TextStyle? = nil) {
         least.constant = header ? style.leastHeader : style.leastFooter
         pad.constant = header ? style.headerPad : style.footerPad
         rule.isHidden = !ruled
-        if style.native {
-            LedgerUI.set(label, text, font: .preferredFont(forTextStyle: header ? .headline : .footnote), color: .secondaryLabel)
+        if style.native || style.typed {
+            // A plain list sets both in the body font, and a footnote like its rows.
+            LedgerUI.set(label, text, font: .preferredFont(forTextStyle: font ?? (style.typed ? .body : header ? .headline : .footnote)),
+                         color: token.map { UIColor.ledgerThemed($0) } ?? (style.typed && !header ? .label : .secondaryLabel))
         } else {
             LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
         }
