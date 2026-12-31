@@ -444,6 +444,8 @@ struct LedgerUIFormKeys: LedgerUIFormContent {
         var mono = false
         /// The value's lines; 0 for as many as it takes.
         var lines = 1
+        /// The value drawn as an amount, beside a label as large as it.
+        var figure: NSAttributedString?
     }
 
     var pairs: [Pair]
@@ -472,9 +474,10 @@ struct LedgerUIFormKeys: LedgerUIFormContent {
         override func fill() {
             for view in column.arrangedSubviews { view.removeFromSuperview() }
             for pair in content.pairs {
-                let label = LedgerUI.label(pair.label, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.secondary), lines: 1)
+                let label = LedgerUI.label(pair.label, font: LedgerUI.font(pair.figure != nil ? LedgerType.body : LedgerType.note), color: .ledgerThemed(.secondary), lines: 1)
                 let value = LedgerUI.label(pair.value, font: pair.mono ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.body),
                                            color: .ledgerThemed(pair.token), lines: pair.lines)
+                if let figure = pair.figure { value.attributedText = figure }
                 label.setContentCompressionResistancePriority(.required, for: .horizontal)
                 let row = LedgerUI.stack([label, LedgerUI.spacer(), value], axis: .horizontal, spacing: 12, alignment: .firstBaseline)
                 // VoiceOver reads the pair as one element; tests still find its words.

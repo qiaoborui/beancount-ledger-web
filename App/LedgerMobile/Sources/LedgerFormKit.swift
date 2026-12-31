@@ -45,6 +45,8 @@ struct LedgerUIFormRow: Equatable {
     var detail: String?
     var value: String?
     var end = End.none
+    /// Its line of detail is an account or a path.
+    var code = false
     /// The title's colour, and the symbol's where it is not ink.
     var token = LedgerThemeToken.ink
     var enabled = true
@@ -795,7 +797,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         }
         words.spacing = row.spread
         detail.isHidden = row.detail == nil
-        LedgerUI.set(detail, row.detail ?? "", font: row.stock ? .preferredFont(forTextStyle: .footnote) : LedgerUI.font(LedgerType.note),
+        LedgerUI.set(detail, row.detail ?? "", font: row.stock ? .preferredFont(forTextStyle: .footnote) : row.code ? LedgerUI.mono(LedgerType.note) : LedgerUI.font(LedgerType.note),
                      color: row.stock ? .secondaryLabel : .ledgerThemed(.meta))
         value.isHidden = row.value == nil
         value.numberOfLines = typed ? 0 : 1

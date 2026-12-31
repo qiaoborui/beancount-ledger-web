@@ -535,6 +535,7 @@ struct PendingInboxView: View {
 /// suggestion, so this sheet only states the current category and links to
 /// the full picker rather than fabricating a ranking.
 private struct PendingCategorySuggestionSheet: View {
+    @EnvironmentObject private var session: LedgerSession
     @Environment(\.dismiss) private var dismiss
     let transaction: LedgerTransaction
     let availableAccounts: [String]
@@ -560,88 +561,39 @@ private struct PendingCategorySuggestionSheet: View {
         if await onSelect(account) { dismiss() }
     }
 
+    private var parts: [LedgerUICardPart] {
+        let figure = LedgerUIFigure(presentation.minorUnits, presentation.currency, prefix: amountPrefix(presentation.kind),
+                                    token: presentation.kind == .income ? .income : .ink, amountsVisible: session.amountsVisible)
+        // Keeping a real category needs no write; a placeholder
+        // (`Expenses:Unknown`) can't be kept, so the person must
+        // pick through 选择其它分类… instead.
+        let keeps = !submitting && currentAccount != nil && !currentIsPlaceholder
+        return [
+            .content(id: "head", LedgerUIPendingHead(title: String(localized: "这条流水的分类"), value: currentLabel)),
+            .content(id: "keys", LedgerUIFormKeys(pairs: [
+                .init(label: String(localized: "金额"), value: figure.spoken, figure: LedgerUI.total(
+                    presentation.minorUnits, presentation.currency, size: LedgerType.body, currencyScale: 0.78, prefix: amountPrefix(presentation.kind),
+                    token: figure.token, amountsVisible: session.amountsVisible)),
+                .init(label: String(localized: "账户"), value: currentAccount ?? "—", mono: true),
+                .init(label: String(localized: "日期"), value: transaction.date),
+            ], insets: NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 18, trailing: 0))),
+            .content(id: "current", LedgerUIFormWords(text: String(localized: "当前分类"), insets: NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 2, trailing: 0))),
+            .content(id: "category", LedgerUIPendingCategory(
+                name: currentAccount.map { accountLabels[$0] ?? $0.split(separator: ":").last.map(String.init) ?? $0 } ?? String(localized: "尚未分类"),
+                account: currentAccount)),
+            .content(id: "more", LedgerUIPendingMore(title: String(localized: "选择其它分类…"), tap: LedgerUIFormAction { showingFullPicker = true })),
+            .content(id: "buttons", LedgerUIFormButtons(buttons: [
+                .init(id: "pending-category-skip", title: String(localized: "跳过"), variant: .quiet, tap: LedgerUIFormAction { _ in dismiss() }),
+                .init(id: "pending-category-save", title: String(localized: "保存"), variant: .primary, enabled: keeps, tap: LedgerUIFormAction { _ in dismiss() }),
+            ], insets: .zero, spacing: 12), gap: 24),
+        ]
+    }
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("这条流水的分类").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                        Spacer()
-                        Text(currentLabel).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
-                    }
-                    .padding(.top, 8).padding(.bottom, 14)
-
-                    VStack(spacing: 0) {
-                        BalancedKeyRow(label: String(localized: "金额"), minorUnits: presentation.minorUnits, currency: presentation.currency,
-                            prefix: amountPrefix(presentation.kind), color: amountColor(presentation.kind))
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text("账户").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                            Spacer()
-                            Text(currentAccount ?? "—").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink).lineLimit(1)
-                        }
-                        .padding(.vertical, 3)
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text("日期").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                            Spacer()
-                            Text(transaction.date).balancedFont(size: LedgerType.body, weight: .text).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-                        }
-                        .padding(.vertical, 3)
-                    }
-                    .balancedBand()
-
-                    Text("当前分类").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .padding(.top, 4).padding(.bottom, 2)
-
-                    if let currentAccount {
-                        HStack(alignment: .top, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(accountLabels[currentAccount] ?? currentAccount.split(separator: ":").last.map(String.init) ?? currentAccount)
-                                    .balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                                Text(currentAccount).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                            }
-                            Spacer(minLength: 8)
-                            Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(BalancedPalette.ink)
-                        }
-                        .padding(.vertical, 11)
-                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                    } else {
-                        Text("尚未分类").balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.meta)
-                            .padding(.vertical, 11)
-                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                    }
-
-                    Button {
-                        showingFullPicker = true
-                    } label: {
-                        HStack {
-                            Text("选择其它分类…").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(BalancedPalette.edge)
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-
-                    HStack(spacing: 12) {
-                        Button("跳过") { dismiss() }.buttonStyle(.balanced(.quiet))
-                        // Keeping a real category needs no write; a placeholder
-                        // (`Expenses:Unknown`) can't be kept, so the person must
-                        // pick through 选择其它分类… instead.
-                        Button("保存") { dismiss() }
-                            .buttonStyle(.balanced(.primary, disabled: submitting || currentAccount == nil || currentIsPlaceholder))
-                            .disabled(submitting || currentAccount == nil || currentIsPlaceholder)
-                    }
-                    .padding(.top, 24)
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
-            }
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
+            LedgerUICardFormPage(margin: 20, parts: parts)
             .navigationBarHidden(true)
-            .disabled(submitting)
+            .allowsHitTesting(!submitting)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -678,28 +630,20 @@ struct QuickCategoryPickerSheet: View {
         if await onSelect(account) { dismiss() }
     }
 
-    private struct FrequentCategory: Identifiable {
-        let account: String
-        let label: String
-        let icon: String
-        let color: Color
-        var id: String { account }
-    }
-
-    private var presets: [FrequentCategory] {
+    private var presets: [(account: String, shown: LedgerUIPresetGrid.Preset)] {
         [
-            FrequentCategory(account: "Expenses:Food:Dining", label: String(localized: "餐饮美食"), icon: "fork.knife", color: Color.orange),
-            FrequentCategory(account: "Expenses:Food:Takeout", label: String(localized: "外卖订餐"), icon: "bag", color: Color.orange),
-            FrequentCategory(account: "Expenses:Food:Groceries", label: String(localized: "买菜生鲜"), icon: "cart", color: Color.green),
-            FrequentCategory(account: "Expenses:Shopping:Daily", label: String(localized: "日用百货"), icon: "basket", color: Color.pink),
-            FrequentCategory(account: "Expenses:Shopping:Digital", label: String(localized: "数码科技"), icon: "laptopcomputer", color: Color.blue),
-            FrequentCategory(account: "Expenses:Transport:Transit", label: String(localized: "交通出行"), icon: "car.fill", color: Color.blue),
-            FrequentCategory(account: "Expenses:Transport:Taxi", label: String(localized: "打车出行"), icon: "car.side.fill", color: Color.teal),
-            FrequentCategory(account: "Expenses:Entertainment:Recreation", label: String(localized: "休闲娱乐"), icon: "popcorn.fill", color: Color.purple),
-            FrequentCategory(account: "Expenses:Housing:Utilities", label: String(localized: "水电物业"), icon: "bolt.fill", color: Color.yellow),
-            FrequentCategory(account: "Expenses:Housing:Rent", label: String(localized: "房租月结"), icon: "house.fill", color: Color.indigo),
-            FrequentCategory(account: "Expenses:Health:Medical", label: String(localized: "医疗健康"), icon: "heart.fill", color: Color.red),
-            FrequentCategory(account: "Expenses:Communication:Phone", label: String(localized: "通讯话费"), icon: "phone.fill", color: Color.cyan),
+            ("Expenses:Food:Dining", .init(symbol: "fork.knife", title: String(localized: "餐饮美食"))),
+            ("Expenses:Food:Takeout", .init(symbol: "bag", title: String(localized: "外卖订餐"))),
+            ("Expenses:Food:Groceries", .init(symbol: "cart", title: String(localized: "买菜生鲜"))),
+            ("Expenses:Shopping:Daily", .init(symbol: "basket", title: String(localized: "日用百货"))),
+            ("Expenses:Shopping:Digital", .init(symbol: "laptopcomputer", title: String(localized: "数码科技"))),
+            ("Expenses:Transport:Transit", .init(symbol: "car.fill", title: String(localized: "交通出行"))),
+            ("Expenses:Transport:Taxi", .init(symbol: "car.side.fill", title: String(localized: "打车出行"))),
+            ("Expenses:Entertainment:Recreation", .init(symbol: "popcorn.fill", title: String(localized: "休闲娱乐"))),
+            ("Expenses:Housing:Utilities", .init(symbol: "bolt.fill", title: String(localized: "水电物业"))),
+            ("Expenses:Housing:Rent", .init(symbol: "house.fill", title: String(localized: "房租月结"))),
+            ("Expenses:Health:Medical", .init(symbol: "heart.fill", title: String(localized: "医疗健康"))),
+            ("Expenses:Communication:Phone", .init(symbol: "phone.fill", title: String(localized: "通讯话费"))),
         ]
     }
 
@@ -713,74 +657,32 @@ struct QuickCategoryPickerSheet: View {
         }
     }
 
+    private var sections: [LedgerUIFormSection] {
+        var sections: [LedgerUIFormSection] = []
+        if searchQuery.isEmpty, !incomeCategories {
+            let presets = presets
+            sections.append(LedgerUIFormSection(id: "presets", header: String(localized: "常用分类"), items: [
+                .content(id: "presets", LedgerUIPresetGrid(presets: presets.map(\.shown), tap: LedgerUIFormAction { index in
+                    guard presets.indices.contains(index) else { return }
+                    Task { await submit(presets[index].account) }
+                }), ruled: true),
+            ], aside: ""))
+        }
+        let accounts = filteredAccounts
+        sections.append(LedgerUIFormSection(
+            id: "accounts",
+            header: incomeCategories ? String(localized: "所有收入账户 (\(accounts.count))") : String(localized: "所有支出账户 (\(accounts.count))"),
+            items: accounts.map { account in
+                .row(LedgerUIFormRow(id: account, title: accountLabels[account] ?? account.split(separator: ":").last.map(String.init) ?? account,
+                                     detail: account, end: .chevron, code: true, tap: LedgerUIFormAction { Task { await submit(account) } }))
+            }, aside: "", ground: .systemBackground))
+        return sections
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                if searchQuery.isEmpty, !incomeCategories {
-                    Section {
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                            ForEach(presets) { cat in
-                                Button {
-                                    Task {
-                                        await submit(cat.account)
-                                    }
-                                } label: {
-                                    VStack(spacing: 6) {
-                                        ZStack {
-                                            Rectangle().fill(BalancedPalette.sunken).frame(width: 44, height: 44)
-                                            Image(systemName: cat.icon)
-                                                .font(.system(size: 16, weight: .regular))
-                                                .foregroundStyle(BalancedPalette.ink)
-                                        }
-                                        Text(cat.label)
-                                            .balancedFont(size: LedgerType.note)
-                                            .foregroundStyle(BalancedPalette.ink)
-                                            .lineLimit(1)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 8)
-                                }
-                                .buttonStyle(PressScaleButtonStyle(pressedScale: 0.96))
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    } header: {
-                        Text("常用分类").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
-                    }
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
-                    .listRowBackground(Color.clear)
-                }
-
-                Section {
-                    ForEach(filteredAccounts, id: \.self) { account in
-                        Button {
-                            Task {
-                                await submit(account)
-                            }
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(accountLabels[account] ?? account.split(separator: ":").last.map(String.init) ?? account)
-                                        .balancedFont(size: LedgerType.body, weight: .text)
-                                        .foregroundStyle(BalancedPalette.ink)
-                                    Text(account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(BalancedPalette.edge)
-                            }
-                            .padding(.vertical, 4)
-                        }
-                    }
-                } header: {
-                    Group {
-                        if incomeCategories { Text("所有收入账户 (\(filteredAccounts.count))") } else { Text("所有支出账户 (\(filteredAccounts.count))") }
-                    }
-                    .balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
-                }
-            }
-            .disabled(submitting)
+            LedgerUIFormPage(style: .plain, sections: sections)
+            .allowsHitTesting(!submitting)
             .searchable(text: $searchQuery, prompt: "搜索分类或账户名称")
             .navigationTitle("选择分类")
             .terminalNativeChrome()
@@ -815,25 +717,18 @@ struct QuickPayeeEditorSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    TextField("商户 / 收款方名称", text: $payee)
-                        .accessibilityIdentifier("pending-payee-input")
-                        .balancedFont(size: LedgerType.body)
-                } header: {
-                    Text("商户名称 (Payee)")
-                } footer: {
-                    Text("填写清晰的商户名称（如：美团外卖、瑞幸咖啡、青禾餐厅）有助于消费分析和自动归类。")
-                }
-
-                Section {
-                    TextField("交易备注说明（可选）", text: $narration)
-                        .ledgerScaledFont(size: LedgerType.body)
-                } header: {
-                    Text("交易备注 (Narration)")
-                }
-            }
-            .disabled(submitting)
+            LedgerUIFormPage(style: .sheet, sections: [
+                LedgerUIFormSection(id: "payee", header: String(localized: "商户名称 (Payee)"),
+                                    footer: String(localized: "填写清晰的商户名称（如：美团外卖、瑞幸咖啡、青禾餐厅）有助于消费分析和自动归类。"), items: [
+                    .content(id: "payee", LedgerUIFormField(id: "pending-payee-input", placeholder: String(localized: "商户 / 收款方名称"), text: payee,
+                                                            change: LedgerUIFormAction { payee = $0 }), ruled: true),
+                ]).listed,
+                LedgerUIFormSection(id: "narration", header: String(localized: "交易备注 (Narration)"), items: [
+                    .content(id: "narration", LedgerUIFormField(id: "pending-narration-input", placeholder: String(localized: "交易备注说明（可选）"), text: narration,
+                                                                change: LedgerUIFormAction { narration = $0 }), ruled: true),
+                ]).listed,
+            ])
+            .allowsHitTesting(!submitting)
             .navigationTitle("补全商户与备注")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
