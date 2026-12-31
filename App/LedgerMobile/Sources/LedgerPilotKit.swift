@@ -54,9 +54,41 @@ private enum PilotPiece {
         return well
     }
 
+    /// Views from the start of a line; the room left at its end takes no gap before it.
+    static func start(_ views: [UIView], spacing: CGFloat, alignment: UIStackView.Alignment) -> UIStackView {
+        let line = LedgerUI.stack(views + [LedgerUI.spacer()], axis: .horizontal, spacing: spacing, alignment: alignment)
+        if let last = views.last { line.setCustomSpacing(0, after: last) }
+        return line
+    }
+
     /// At its own width, at the start of the line it is alone on.
     static func leading(_ view: UIView) -> UIView {
         LedgerUI.stack([view, LedgerUI.spacer()], axis: .horizontal, spacing: 0, alignment: .center)
+    }
+
+    /// The system's wheel in the app's tint, which grows with the text at the accessibility sizes.
+    static func wheel(_ token: LedgerThemeToken = .fill) -> UIView {
+        let large = LedgerTextSizeOverride.isLarge
+        let wheel = UIActivityIndicatorView(style: large ? .large : .medium)
+        wheel.color = .ledgerThemed(token)
+        wheel.startAnimating()
+        guard large else { return wheel }
+        let side = 20 * LedgerTextSizeOverride.growth
+        wheel.transform = CGAffineTransform(scaleX: side / 37, y: side / 37)
+        wheel.translatesAutoresizingMaskIntoConstraints = false
+        let holder = UIView()
+        holder.addSubview(wheel)
+        let height = holder.heightAnchor.constraint(equalToConstant: side)
+        height.priority = .defaultHigh
+        let width = holder.widthAnchor.constraint(equalToConstant: side)
+        width.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            height, width,
+            holder.widthAnchor.constraint(greaterThanOrEqualToConstant: side),
+            wheel.centerXAnchor.constraint(equalTo: holder.centerXAnchor),
+            wheel.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+        ])
+        return holder
     }
 
     /// A capsule as wide as its card.
@@ -68,10 +100,7 @@ private enum PilotPiece {
         LedgerUIPins(ground, in: press).set(.zero)
         let label = words(title, LedgerType.body, token, weight: .medium)
         label.textAlignment = .center
-        let wheel = UIActivityIndicatorView(style: .medium)
-        if token != .ink { wheel.color = .ledgerThemed(token) }
-        wheel.startAnimating()
-        let line = LedgerUI.stack(busy ? [wheel, label] : [label], axis: .horizontal, spacing: 8, alignment: .center)
+        let line = LedgerUI.stack(busy ? [wheel(token == .ink ? .fill : token), label] : [label], axis: .horizontal, spacing: 8, alignment: .center)
         line.isUserInteractionEnabled = false
         line.translatesAutoresizingMaskIntoConstraints = false
         press.addSubview(line)
@@ -219,8 +248,7 @@ struct LedgerUIPilotShop: LedgerUIFormContent {
         private func goods() -> [UIView] {
             switch content.goods {
             case .asking:
-                let wheel = UIActivityIndicatorView(style: .medium)
-                wheel.startAnimating()
+                let wheel = PilotPiece.wheel()
                 wheel.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
                 return [wheel]
             case let .none(reason):
@@ -272,8 +300,7 @@ struct LedgerUIPilotShop: LedgerUIFormContent {
                 return (pill.view, pill.words)
             }
             if product.buying {
-                let wheel = UIActivityIndicatorView(style: .medium)
-                wheel.startAnimating()
+                let wheel = PilotPiece.wheel()
                 wheel.isAccessibilityElement = true
                 wheel.accessibilityIdentifier = "assistant-purchasing-\(product.id)"
                 NSLayoutConstraint.activate([
@@ -344,7 +371,7 @@ struct LedgerUIPilotAllowance: LedgerUIFormContent {
                 mark.widthAnchor.constraint(greaterThanOrEqualToConstant: 8),
                 wide,
             ])
-            let head = LedgerUI.stack([title, LedgerUI.spacer(), share], axis: .horizontal, spacing: 8, alignment: .firstBaseline)
+            let head = LedgerUI.stack([PilotPiece.soft(title), share], axis: .horizontal, spacing: 8, alignment: .firstBaseline)
             let column = LedgerUI.padded(LedgerUI.stack([head, track, resets], spacing: 10), UIEdgeInsets(top: 2, left: 4, bottom: 0, right: 4))
             return ImportWords(column, words: [title, share, resets], identifier: "assistant-allowance")
         }
@@ -412,10 +439,11 @@ struct LedgerUISkillSummary: LedgerUIFormContent {
     private final class SummaryView: LedgerUIFormContentView<LedgerUISkillSummary> {
         override func fill() {
             for old in subviews { old.removeFromSuperview() }
-            let title = ImportPiece.words(content.title, LedgerType.title, .semibold, .ink, lines: 0)
+            let title = PilotPiece.words(content.title, LedgerType.title, .ink, weight: .semibold)
             title.setContentHuggingPriority(.required, for: .horizontal)
-            let detail = PilotPiece.words(content.detail)
-            let line = LedgerUI.stack([title, detail, LedgerUI.spacer()], axis: .horizontal, spacing: 8, alignment: .firstBaseline)
+            title.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+            let detail = PilotPiece.firm(PilotPiece.words(content.detail, lines: 1))
+            let line = PilotPiece.start([title, detail], spacing: 8, alignment: .firstBaseline)
             pin(ImportWords(line, words: [title, detail], identifier: "ledger-agent-skills-summary"), .zero)
         }
     }
@@ -475,7 +503,7 @@ struct LedgerUISkillRow: LedgerUIFormContent {
             title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             title.setContentHuggingPriority(.required, for: .horizontal)
             tile = LedgerUIRowTile(content.symbol)
-            let head = LedgerUI.stack([title, PilotPiece.tag(content.source), LedgerUI.spacer()], axis: .horizontal, spacing: 6, alignment: .center)
+            let head = PilotPiece.start([title, PilotPiece.tag(content.source)], spacing: 6, alignment: .center)
             words = LedgerUI.stack([tile, PilotPiece.soft(LedgerUI.stack([head, detail], spacing: 3))], axis: .horizontal, spacing: 12, alignment: .top)
             press.hold(words)
             press.words = [title, detail]
@@ -591,7 +619,7 @@ struct LedgerUISkillHead: LedgerUIFormContent {
     private final class HeadView: LedgerUIFormContentView<LedgerUISkillHead> {
         override func fill() {
             for old in subviews { old.removeFromSuperview() }
-            let title = ImportPiece.words(content.name, LedgerType.title, .semibold, .ink, lines: 0)
+            let title = PilotPiece.words(content.name, LedgerType.title, .ink, weight: .semibold)
             let under = LedgerUI.stack([PilotPiece.tag(content.source), PilotPiece.soft(PilotPiece.words(content.size))], axis: .horizontal, spacing: 6, alignment: .center)
             let text = PilotPiece.soft(LedgerUI.stack([title, under], spacing: 4))
             pin(LedgerUI.stack([LedgerUIRowTile(content.symbol, size: 44), text], axis: .horizontal, spacing: 12, alignment: .center), .zero)
@@ -668,7 +696,7 @@ struct LedgerUIPilotHead: LedgerUIFormContent {
             let size = content.level ? LedgerUI.font(LedgerType.body).pointSize : UIFont.preferredFont(forTextStyle: .body).pointSize
             let icon = LedgerUI.symbol(content.symbol, size: size, weight: content.level ? .semibold : .regular, color: .ledgerThemed(content.token))
             let title = PilotPiece.soft(PilotPiece.words(content.title, LedgerType.body, .ink, weight: .semibold))
-            pin(LedgerUI.stack([icon, title], axis: .horizontal, spacing: 8, alignment: .center), .zero)
+            pin(LedgerUI.stack([icon, title], axis: .horizontal, spacing: 8, alignment: content.level ? .firstBaseline : .center), .zero)
         }
     }
 }
@@ -706,13 +734,32 @@ struct LedgerUIPilotConsent: LedgerUIFormContent {
             for old in subviews { old.removeFromSuperview() }
             let line = UILabel()
             line.numberOfLines = 0
-            line.attributedText = LedgerAgentConsentPage.bolded(LedgerAIConsentCopy.recipientLine(content.recipient), size: LedgerType.body, color: .ledgerThemed(.ink))
-            let points = LedgerUI.stack(LedgerAIConsentCopy.points(builtin: content.builtin).map {
-                LedgerAgentStatePage.point($0.symbol, $0.text, symbolSize: 13, symbolColor: .ledgerThemed(.meta), symbolWidth: 18,
-                                           textSize: LedgerType.note, textColor: .ledgerThemed(.secondary), spacing: 8)
-            }, spacing: 6)
+            line.attributedText = recipient()
+            let points = LedgerUI.stack(LedgerAIConsentCopy.points(builtin: content.builtin).map { point($0.symbol, $0.text) }, spacing: 6)
             let privacy = PilotPiece.link(String(localized: "隐私政策"), LedgerAIConsentCopy.privacyURL, token: .fill)
             pin(LedgerUI.stack([line, points, PilotPiece.leading(privacy)], spacing: 12), .zero)
+        }
+
+        /// Who the questions go to, the name a step heavier than the rest.
+        private func recipient() -> NSAttributedString {
+            let markdown = LedgerAIConsentCopy.recipientLine(content.recipient)
+            let parsed = (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+            let line = NSMutableAttributedString()
+            for run in parsed.runs {
+                let strong = run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true
+                line.append(NSAttributedString(string: String(parsed[run.range].characters), attributes: [
+                    .font: LedgerUI.font(LedgerType.body, strong ? .semibold : .regular), .foregroundColor: UIColor.ledgerThemed(.ink),
+                ]))
+            }
+            return line
+        }
+
+        /// A line as tall as its symbol where that is the taller.
+        private func point(_ symbol: String, _ text: String) -> UIView {
+            let icon = LedgerUI.symbol(symbol, size: 13, color: .ledgerThemed(.meta))
+            icon.contentMode = .center
+            icon.widthAnchor.constraint(equalToConstant: 18).isActive = true
+            return LedgerUI.stack([icon, PilotPiece.words(text, LedgerType.note, .secondary)], axis: .horizontal, spacing: 8, alignment: .firstBaseline)
         }
     }
 }

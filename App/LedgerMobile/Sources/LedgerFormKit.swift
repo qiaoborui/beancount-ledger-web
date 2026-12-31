@@ -66,6 +66,9 @@ struct LedgerUIFormRow: Equatable {
     var side: CGFloat?
     /// Its words are in the system's fonts and colours.
     var typed = false
+    /// Drawn as a button or a `Label` of SwiftUI's in a plain list is: a large
+    /// symbol, a footnote for its detail, and only its words faint where it is off.
+    var stock = false
 }
 
 enum LedgerUIFormItem: Equatable {
@@ -726,13 +729,16 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         grounded = style.cards
         accessories = row.end == .disclosure ? [.disclosureIndicator(options: .init(tintColor: row.enabled ? .tertiaryLabel : Self.faint))] : []
         icon.isHidden = row.icon == nil
-        icon.image = row.icon.flatMap { LedgerAgentRowType.symbol($0, size: row.labelled ? LedgerUIFormLabel.symbol : 17) }
-        iconWidth.constant = row.labelled ? LedgerUIFormLabel.width : 26
-        line.setCustomSpacing(row.labelled ? LedgerUIFormLabel.spacing : 12, after: icon)
-        icon.tintColor = .ledgerThemed(row.token == .ink ? .secondary : row.token)
+        icon.image = row.icon.flatMap { LedgerAgentRowType.symbol($0, size: row.labelled ? LedgerUIFormLabel.symbol * (row.stock ? 1.27 : 1) : 17) }
+        iconWidth.constant = row.labelled ? LedgerUIFormLabel.width - (row.stock ? 2 : 0) : 26
+        line.setCustomSpacing(row.labelled ? LedgerUIFormLabel.spacing + (row.stock ? 4 : 0) : 12, after: icon)
+        icon.tintColor = .ledgerThemed(row.token == .ink && !row.stock ? .secondary : row.token)
         let typed = style.native || style.typed || row.typed
-        LedgerUI.set(title, row.title, font: typed ? .preferredFont(forTextStyle: .body) : LedgerUI.font(LedgerType.body),
-                     color: typed && row.token == .ink ? .label : .ledgerThemed(row.token))
+        let color: UIColor = if row.stock, !row.enabled { .tertiaryLabel }
+            else if row.stock, row.token == .expense { .systemRed }
+            else if typed, row.token == .ink { .label }
+            else { .ledgerThemed(row.token) }
+        LedgerUI.set(title, row.title, font: typed ? .preferredFont(forTextStyle: .body) : LedgerUI.font(LedgerType.body), color: color)
         if let aside = row.aside {
             let text = NSMutableAttributedString(attributedString: title.attributedText ?? NSAttributedString())
             let space = NSTextAttachment()
@@ -746,7 +752,8 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         }
         words.spacing = row.spread
         detail.isHidden = row.detail == nil
-        LedgerUI.set(detail, row.detail ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+        LedgerUI.set(detail, row.detail ?? "", font: row.stock ? .preferredFont(forTextStyle: .footnote) : LedgerUI.font(LedgerType.note),
+                     color: row.stock ? .secondaryLabel : .ledgerThemed(.meta))
         value.isHidden = row.value == nil
         value.numberOfLines = typed ? 0 : 1
         LedgerUI.set(value, row.value ?? "", font: typed ? .preferredFont(forTextStyle: .body) : LedgerUI.font(LedgerType.note),
@@ -796,7 +803,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         line.setCustomSpacing(switches ? 8 : 32, after: words)
         fillTail(row, form: form)
         fold(in: contentView.bounds.width)
-        line.alpha = row.enabled || switches ? 1 : 0.5
+        line.alpha = row.enabled || switches || row.stock ? 1 : 0.5
 
         // One name, on the control that answers to it.
         body.accessibilityIdentifier = body.control == nil ? row.id : nil
@@ -934,6 +941,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             body.control = picker
         case .spinner:
             let wheel = UIActivityIndicatorView(style: .medium)
+            if row.stock { wheel.color = .ledgerThemed(.fill) }
             put(wheel)
             wheel.startAnimating()
         case let .symbol(name, token):
