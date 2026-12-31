@@ -341,6 +341,8 @@ struct LedgerUIFigure: Equatable {
     var text: String
     var spoken: String
     var token: LedgerThemeToken = .ink
+    /// Said shorter (103.5w), for where the whole does not fit.
+    var short: String?
 }
 
 extension LedgerUIFigure {
@@ -351,6 +353,8 @@ extension LedgerUIFigure {
             text = prefix + MoneyText.format(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency)
                 .replacingOccurrences(of: "-", with: "−")
             spoken = prefix + MoneyText.format(minorUnits: minorUnits, currency: currency)
+            short = prefix + MoneyText.formatCompact(minorUnits: minorUnits, currency: currency, showsCurrency: showsCurrency)
+                .replacingOccurrences(of: "-", with: "−")
         } else {
             text = prefix + "••••••"
             spoken = prefix + String(localized: "金额已隐藏")
