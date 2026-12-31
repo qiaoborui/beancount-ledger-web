@@ -57,7 +57,7 @@ struct LedgerLinuxFilesView: View {
     }
 
     private var files: some View {
-        LedgerUIFormPage(style: .sheet, refresh: { await load() }, sections: sections)
+        LedgerUIFormPage(style: style, refresh: { await load() }, sections: sections)
         .ledgerToast($error)
         .ledgerSubpageChrome(path == "/" ? "/" : (path as NSString).lastPathComponent, actions: AnyView(
             Menu {
@@ -103,6 +103,18 @@ struct LedgerLinuxFilesView: View {
         .task(id: path) { await load() }
     }
 
+    /// The system's cards, on the page's ground where the bar is the app's.
+    private var style: LedgerUIFormStyle {
+        var style = LedgerUIFormStyle.system
+        style.paper = barless
+        style.leastRow = 52 + 1 / 3
+        style.leastTap = style.leastRow
+        style.pad = 15
+        style.top = 35
+        style.footerPad = 6 + 1 / 3
+        return style
+    }
+
     private var sections: [LedgerUIFormSection] {
         var sections: [LedgerUIFormSection] = []
         if !loading, entries.isEmpty, error == nil {
@@ -112,14 +124,14 @@ struct LedgerLinuxFilesView: View {
         }
         let footer = path == "/root" ? String(localized: "这是内置 Linux 里的 /root，终端打开时就在这里。导入的文件放进当前文件夹。") : nil
         if !entries.isEmpty || footer != nil {
-            sections.append(LedgerUIFormSection(id: "files", footer: footer, items: entries.map { .row(row($0)) }))
+            sections.append(LedgerUIFormSection(id: "files", footer: footer, items: entries.map { .row(row($0)) }, footStyle: .body))
         }
-        return sections.map(\.listed)
+        return sections
     }
 
     private func row(_ entry: Entry) -> LedgerUIFormRow {
         var row = LedgerUIFormRow(id: "ledger-linux-file-\(entry.name)", title: entry.name, delete: LedgerUIFormAction { deleting = entry },
-                                  holds: true, labelled: true, stock: true)
+                                  holds: true, labelled: true, stock: true, tinted: true)
         switch entry.kind {
         case .folder:
             row.icon = "folder"
@@ -138,7 +150,6 @@ struct LedgerLinuxFilesView: View {
             row.icon = "questionmark.square"
             row.token = .meta
         }
-        row.least = LedgerUIFormStyle.sheet.leastRow
         return row
     }
 
