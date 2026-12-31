@@ -54,6 +54,11 @@ struct LedgerUIFormRow: Equatable {
     var pick: LedgerUIFormAction<Date>?
     /// The row can be swiped away.
     var delete: LedgerUIFormAction<Void>?
+    /// Held down, it offers to share this and to be deleted.
+    var holds = false
+    var share: URL?
+    /// Its value stays on one line, cut in the middle.
+    var brief = false
     /// Hairlines around the row.
     var ruled = true
     /// Its symbol grows with the text, as a `Label`'s in a list does.
@@ -585,6 +590,25 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         collectionView.deselectItem(at: indexPath, animated: true)
         tappable(indexPath)?.tap?.run(())
     }
+
+    @objc(collectionView:contextMenuConfigurationForItemsAtIndexPaths:point:)
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+                        point: CGPoint) -> UIContextMenuConfiguration? {
+        guard indexPaths.count == 1, let index = indexPaths.first, let id = source.itemIdentifier(for: index)?.id, let row = row(id), row.holds else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            var actions: [UIAction] = []
+            if let url = row.share {
+                actions.append(UIAction(title: String(localized: "分享"), image: UIImage(systemName: "square.and.arrow.up")) { _ in
+                    guard let self else { return }
+                    LedgerUI.share([url], from: self.collection.cellForItem(at: index) ?? self.collection)
+                })
+            }
+            actions.append(UIAction(title: String(localized: "删除"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+                self?.row(id)?.delete?.run(())
+            })
+            return UIMenu(children: actions)
+        }
+    }
 }
 
 /// A form in SwiftUI's stack.
@@ -760,6 +784,10 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
                      color: typed ? .secondaryLabel : .ledgerThemed(.meta))
         // Its text came with an alignment of its own.
         value.textAlignment = .right
+        if row.brief {
+            value.numberOfLines = 1
+            value.lineBreakMode = .byTruncatingMiddle
+        }
         stacks = style.typed
 
         chevron.isHidden = row.end != .chevron

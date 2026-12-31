@@ -32,68 +32,8 @@ struct BookkeepingPreviewView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 6) {
-                        Image(systemName: "checkmark").font(.system(size: 12, weight: .bold))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("完整账本校验通过").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                            Text("本地 Beancount 引擎已验证复式记账平衡与语法规范。")
-                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        }
-                    }
-                    .foregroundStyle(BalancedPalette.income)
-                    .padding(.vertical, 4)
-                }
-
-                if let entryCount {
-                    Section {
-                        VStack(alignment: .leading, spacing: 0) {
-                            summaryRow(String(localized: "新增交易"), String(localized: "\(entryCount) 笔"))
-                            summaryRow(String(localized: "改动文件"), String(localized: "\(visibleFiles.count) 个"))
-                        }
-                        .padding(EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(BalancedPalette.sunken)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("bookkeeping-import-summary")
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    }
-                }
-
-
-                ForEach(visibleFiles) { file in
-                    let diffString = file.path.hasSuffix(".bean") ? Self.diff(before: file.before, after: file.after) : ""
-                    let isIncludeOnly = file.path.hasSuffix(".bean") && Self.isIncludeOnlyDiff(diffString)
-                    Section {
-                        if file.path.hasSuffix(".bean") {
-                            DiffCodeBlock(diffString: diffString)
-                                .accessibilityIdentifier("bookkeeping-file-diff")
-                        } else {
-                            HStack {
-                                Text("附件变更").balancedFont(size: LedgerType.body)
-                                Spacer()
-                                Text("\(file.before?.count ?? 0) → \(file.after?.count ?? 0) 字节")
-                                    .balancedMono(size: LedgerType.note)
-                                    .foregroundStyle(BalancedPalette.meta)
-                            }
-                        }
-                    } header: {
-                        HStack(spacing: 6) {
-                            Text(file.path).balancedMono(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
-                            if isIncludeOnly {
-                                Text("（入口关联引用）").balancedFont(size: LedgerType.tiny).foregroundStyle(BalancedPalette.meta)
-                            }
-                        }
-                        .listRowBackground(BalancedPalette.page)
-                    }
-                }
-            }
+            LedgerUIFormPage(style: .sheet, sections: sections)
             .ledgerToast($error)
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
             .navigationTitle("确认账本改动")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -132,13 +72,31 @@ struct BookkeepingPreviewView: View {
         }
     }
 
-    private func summaryRow(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
-            Spacer(minLength: 12)
-            Text(value).balancedFont(size: LedgerType.body).monospacedDigit().foregroundStyle(BalancedPalette.ink)
+    private var sections: [LedgerUIFormSection] {
+        var sections = [LedgerUIFormSection(id: "checked", items: [.content(id: "checked", LedgerUIChangeChecked(), ruled: true)]).listed]
+        if let entryCount {
+            sections.append(LedgerUIFormSection(id: "summary", items: [
+                .content(id: "summary", LedgerUIChangePairs(pairs: [
+                    .init(label: String(localized: "新增交易"), value: String(localized: "\(entryCount) 笔")),
+                    .init(label: String(localized: "改动文件"), value: String(localized: "\(visibleFiles.count) 个")),
+                ], identifier: "bookkeeping-import-summary")),
+            ]))
         }
-        .padding(.vertical, 5)
+        for file in visibleFiles {
+            let diff = file.path.hasSuffix(".bean") ? Self.diff(before: file.before, after: file.after) : nil
+            sections.append(LedgerUIFormSection(id: "head-\(file.path)", items: [
+                .content(id: "head-\(file.path)", LedgerUIChangeHead(path: file.path, linksOnly: diff.map(Self.isIncludeOnlyDiff) ?? false)),
+            ]))
+            let content: any LedgerUIFormContent = if let diff {
+                LedgerUIChangeDiff(diff: diff)
+            } else {
+                LedgerUIChangePairs(pairs: [
+                    .init(label: String(localized: "附件变更"), value: String(localized: "\(file.before?.count ?? 0) → \(file.after?.count ?? 0) 字节")),
+                ], attachment: true)
+            }
+            sections.append(LedgerUIFormSection(id: file.path, items: [.content(id: file.path, content, ruled: true)]).listed)
+        }
+        return sections
     }
 
     static func diff(before: Data?, after: Data?) -> String {
@@ -193,44 +151,5 @@ struct BookkeepingPreviewView: View {
             self.error = error.localizedDescription
         }
         saving = false
-    }
-}
-
-private struct DiffCodeBlock: View {
-    let diffString: String
-
-    private var lines: [String] {
-        diffString.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-    }
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    diffLineView(line)
-                }
-            }
-            .padding(.vertical, 6)
-        }
-        .textSelection(.enabled)
-    }
-
-    @ViewBuilder
-    private func diffLineView(_ line: String) -> some View {
-        let isAdded = line.hasPrefix("+")
-        let isRemoved = line.hasPrefix("-")
-
-        HStack(alignment: .top, spacing: 6) {
-            Text(isAdded ? "+" : (isRemoved ? "-" : " "))
-                .balancedMono(size: LedgerType.tiny, weight: .medium)
-                .foregroundStyle(isAdded ? BalancedPalette.income : (isRemoved ? BalancedPalette.expense : BalancedPalette.meta))
-                .frame(width: 12)
-
-            Text(line.count >= 2 ? String(line.dropFirst(2)) : line)
-                .balancedMono(size: LedgerType.note)
-                .foregroundStyle(isAdded ? BalancedPalette.income : (isRemoved ? BalancedPalette.expense : BalancedPalette.ink))
-        }
-        .padding(.vertical, 1)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
