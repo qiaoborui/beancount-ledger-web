@@ -54,6 +54,11 @@ struct LedgerUITagSearch: LedgerUIFormContent {
 struct LedgerUITagChoice: LedgerUIFormContent {
     var tag: String
     var chosen: Bool
+    /// What tests find it by, if not as a filter.
+    var id: String?
+    var least: CGFloat = 22 + 1 / 3
+    /// Its tick is as large as a word.
+    var broad = false
     var tap: LedgerUIFormAction<Void>
 
     func makeContentView() -> any UIView & UIContentView { ChoiceView(self) }
@@ -61,14 +66,15 @@ struct LedgerUITagChoice: LedgerUIFormContent {
     private final class ChoiceView: LedgerUIFormContentView<LedgerUITagChoice> {
         private let press = ImportPress()
         private let name = UILabel()
-        private let tick = LedgerUI.symbol("checkmark", size: 13, weight: .semibold, color: .ledgerThemed(.ink))
+        private lazy var tick = content.broad ? LedgerUI.symbol("checkmark", size: LedgerType.body, color: .ledgerThemed(.ink))
+            : LedgerUI.symbol("checkmark", size: 13, weight: .semibold, color: .ledgerThemed(.ink))
 
         override func build() {
             name.numberOfLines = 0
             tick.setContentHuggingPriority(.required, for: .horizontal)
             tick.setContentCompressionResistancePriority(.required, for: .horizontal)
             let line = LedgerUI.stack([name, LedgerUI.spacer(), tick], axis: .horizontal, spacing: 8, alignment: .center)
-            line.heightAnchor.constraint(greaterThanOrEqualToConstant: 22 + 1 / 3).isActive = true
+            line.heightAnchor.constraint(greaterThanOrEqualToConstant: content.least).isActive = true
             press.hold(line, NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16))
             press.words = [name]
             press.tap = { [weak self] in self?.content.tap.run(()) }
@@ -79,7 +85,7 @@ struct LedgerUITagChoice: LedgerUIFormContent {
             LedgerUI.set(name, "#\(content.tag)", font: LedgerUI.font(LedgerType.body), color: .ledgerThemed(.ink))
             // It keeps its place, so a name breaks its lines where it did.
             tick.alpha = content.chosen ? 1 : 0
-            press.accessibilityIdentifier = "transaction-tag-filter-\(content.tag)"
+            press.accessibilityIdentifier = content.id ?? "transaction-tag-filter-\(content.tag)"
             press.accessibilityLabel = "#\(content.tag)"
             press.accessibilityValue = content.chosen ? String(localized: "已选择") : String(localized: "未选择")
         }

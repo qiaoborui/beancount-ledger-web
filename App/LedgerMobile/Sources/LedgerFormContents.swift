@@ -594,7 +594,7 @@ extension LedgerUIFormWriting {
 
 /// A field to write in, under its name where the page gives it one.
 struct LedgerUIFormField: LedgerUIFormContent {
-    enum Kind { case words, code, address, secret, capitals, amount, ascii }
+    enum Kind { case words, name, code, address, secret, capitals, amount, ascii }
 
     /// What tests find the field by.
     var id: String
@@ -678,7 +678,7 @@ extension LedgerUIFormField.Kind {
         default: nil
         }
         field.autocapitalizationType = switch self {
-        case .words: .sentences
+        case .words, .name: .sentences
         case .capitals: .allCharacters
         default: .none
         }

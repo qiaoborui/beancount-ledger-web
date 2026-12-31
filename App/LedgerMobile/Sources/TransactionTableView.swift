@@ -214,41 +214,24 @@ struct TransactionTableSelectionBar: View {
         return parts.joined(separator: " · ")
     }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        HStack(spacing: 14) {
-            Text("已选 \(rows.count) 笔")
-                .balancedFont(size: LedgerType.note, weight: .medium).monospacedDigit()
-                .foregroundStyle(BalancedPalette.ink)
-            if !totals.isEmpty {
-                Text(totals).balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            }
-            Spacer(minLength: 8)
-            barButton("改分类", "square.grid.2x2", .category).disabled(!canWrite)
-            barButton("改收款方", "person.text.rectangle", .payee).disabled(!canWrite)
-            barButton("加标签", "tag", .addTags).disabled(!canWrite)
-            barButton("去标签", "tag.slash", .removeTags).disabled(!canWrite)
-            barButton("复制", "doc.on.doc", .copy)
-            Button(role: .destructive) { onAction(.delete) } label: {
-                Label("删除", systemImage: "trash")
-            }
-            .disabled(!canWrite)
-            .foregroundStyle(canWrite ? BalancedPalette.expense : BalancedPalette.meta)
-            Button("取消选择", action: onClear)
-                .foregroundStyle(BalancedPalette.secondary)
-        }
-        .balancedFont(size: LedgerType.note)
-        .buttonStyle(.plain)
-        .labelStyle(.titleAndIcon)
-        .padding(.horizontal, 16)
-        .frame(minHeight: 40)
-        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("transaction-table-selection-bar")
+        LedgerUIFormContentHost(content: LedgerUIBatchBar(title: String(localized: "已选 \(rows.count) 笔"), totals: totals, actions: [
+            action(String(localized: "改分类"), "square.grid.2x2", .category),
+            action(String(localized: "改收款方"), "person.text.rectangle", .payee),
+            action(String(localized: "加标签"), "tag", .addTags),
+            action(String(localized: "去标签"), "tag.slash", .removeTags),
+            action(String(localized: "复制"), "doc.on.doc", .copy, enabled: true),
+            action(String(localized: "删除"), "trash", .delete, token: canWrite ? .expense : .meta),
+            .init(title: String(localized: "取消选择"), token: .secondary, tap: LedgerUIFormAction { onClear() }),
+        ]))
+        .id(dynamicTypeSize)
     }
 
-    private func barButton(_ title: LocalizedStringKey, _ image: String, _ action: TransactionTableAction) -> some View {
-        Button { onAction(action) } label: { Label(title, systemImage: image) }
-            .foregroundStyle(BalancedPalette.ink)
+    private func action(_ title: String, _ symbol: String, _ action: TransactionTableAction, token: LedgerThemeToken = .ink,
+                        enabled: Bool? = nil) -> LedgerUIBatchBar.Action {
+        .init(title: title, symbol: symbol, token: token, enabled: enabled ?? canWrite, tap: LedgerUIFormAction { onAction(action) })
     }
 }
 
@@ -319,6 +302,7 @@ struct TransactionTableBatchSheet: View {
     @State private var working = false
     @State private var errorMessage: String?
     @State private var failureFeedback = 0
+    @State private var picksCategory = false
 
     private var count: Int { request.transactions.count }
 
@@ -372,14 +356,12 @@ struct TransactionTableBatchSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                inputSection
-                previewSection
-            }
+            LedgerUIFormPage(style: .plain, sections: [inputSection.listed, previewSection.listed])
+            .allowsHitTesting(!working)
             .ledgerToast($errorMessage)
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
-            .disabled(working)
+            .navigationDestination(isPresented: $picksCategory) {
+                LedgerAccountPicker(title: String(localized: "选择分类"), accounts: categoryChoices, selection: $category)
+            }
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 12) {
                     Button("取消") { dismiss() }
@@ -418,120 +400,66 @@ struct TransactionTableBatchSheet: View {
         }
     }
 
-    @ViewBuilder
-    private var inputSection: some View {
+    private var inputSection: LedgerUIFormSection {
+        func section(_ items: [LedgerUIFormItem], header: String? = nil, footer: String) -> LedgerUIFormSection {
+            LedgerUIFormSection(id: "input", header: header, footer: footer, items: items)
+        }
         switch request.kind {
         case .category:
-            Section {
-                NavigationLink {
-                    LedgerAccountPicker(title: String(localized: "选择分类"), accounts: categoryChoices, selection: $category)
-                } label: {
-                    HStack {
-                        Text("新分类").foregroundStyle(BalancedPalette.secondary)
-                        Spacer()
-                        Text(category.isEmpty ? String(localized: "未选择") : categoryLabel(category))
-                            .foregroundStyle(category.isEmpty ? BalancedPalette.meta : BalancedPalette.ink)
-                    }
-                    .balancedFont(size: LedgerType.body)
-                }
-                .accessibilityIdentifier("transaction-table-batch-category")
-            } footer: {
-                Text("只改每笔交易唯一的支出或收入分类；支出只能改成支出分类，收入只能改成收入分类。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
+            return section([.content(id: "category", LedgerUIBatchPick(
+                id: "transaction-table-batch-category", title: String(localized: "新分类"),
+                value: category.isEmpty ? String(localized: "未选择") : categoryLabel(category), chosen: !category.isEmpty,
+                tap: LedgerUIFormAction { picksCategory = true }), ruled: true)],
+                footer: String(localized: "只改每笔交易唯一的支出或收入分类；支出只能改成支出分类，收入只能改成收入分类。"))
         case .payee:
-            Section {
-                TextField("收款方", text: $payee)
-                    .balancedFont(size: LedgerType.body)
-                    .autocorrectionDisabled()
-                    .submitLabel(.done)
-                    .accessibilityIdentifier("transaction-table-batch-payee")
-            } footer: {
-                Text("备注、金额和账户保持不变。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
+            return section([.content(id: "payee", LedgerUIFormField(
+                id: "transaction-table-batch-payee", placeholder: String(localized: "收款方"), text: payee, kind: .name,
+                submit: LedgerUIFormAction { _ in }, change: LedgerUIFormAction { payee = $0 }), ruled: true)],
+                footer: String(localized: "备注、金额和账户保持不变。"))
         case .addTags:
-            Section {
-                TextField("#", text: $tagInput)
-                    .balancedMono(size: LedgerType.body)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.asciiCapable)
-                    .accessibilityIdentifier("transaction-table-batch-tags")
-            } footer: {
-                Text("使用空格或逗号分隔多个标签。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
+            return section([.content(id: "tags", LedgerUIFormField(
+                id: "transaction-table-batch-tags", placeholder: "#", text: tagInput, kind: .ascii, mono: true,
+                change: LedgerUIFormAction { tagInput = $0 }), ruled: true)],
+                footer: String(localized: "使用空格或逗号分隔多个标签。"))
         case .removeTags:
-            Section {
-                if presentTags.isEmpty {
-                    Text("所选交易没有标签。").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+            let tags = presentTags
+            let items: [LedgerUIFormItem] = tags.isEmpty
+                ? [.note(id: "none", text: String(localized: "所选交易没有标签。"), token: .meta)]
+                : tags.map { tag in
+                    .content(id: "tag-\(tag)", LedgerUITagChoice(
+                        tag: tag, chosen: removedTags.contains(tag), id: "transaction-table-batch-tag-\(tag)", least: 36, broad: true,
+                        tap: LedgerUIFormAction {
+                            if removedTags.contains(tag) { removedTags.remove(tag) } else { removedTags.insert(tag) }
+                        }), ruled: true)
                 }
-                ForEach(presentTags, id: \.self) { tag in
-                    Button {
-                        if removedTags.contains(tag) { removedTags.remove(tag) } else { removedTags.insert(tag) }
-                    } label: {
-                        HStack {
-                            Text("#" + tag).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                            Spacer()
-                            if removedTags.contains(tag) {
-                                Image(systemName: "checkmark").foregroundStyle(BalancedPalette.ink)
-                            }
-                        }
-                        .frame(minHeight: 36)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(removedTags.contains(tag) ? .isSelected : [])
-                }
-            } footer: {
-                Text("勾选要从这些交易上移除的标签。由 pushtag 带上的标签不在交易行里，不会被移除。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
+            return section(items, footer: String(localized: "勾选要从这些交易上移除的标签。由 pushtag 带上的标签不在交易行里，不会被移除。"))
         case .delete:
-            Section {
-                TextField("例如：重复导入", text: $reason, axis: .vertical)
-                    .balancedFont(size: LedgerType.body)
-                    .lineLimit(2...4)
-            } header: {
-                TerminalSectionLabel(text: String(localized: "删除原因（可选）"))
-            } footer: {
-                Text("确认后从流水和统计中移除，原交易会作为注释保留在账本文件中。")
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
+            return section([.content(id: "reason", LedgerUIWritingBox(
+                id: "transaction-table-batch-reason", placeholder: String(localized: "例如：重复导入"), text: reason, lines: 2...4, padding: 15, side: 16,
+                ground: .clear, change: LedgerUIFormAction { reason = $0 }), ruled: true)],
+                header: String(localized: "删除原因（可选）"), footer: String(localized: "确认后从流水和统计中移除，原交易会作为注释保留在账本文件中。"))
         }
     }
 
-    @ViewBuilder
-    private var previewSection: some View {
-        Section {
-            if let edit {
-                let preview = TransactionBatchPlan.preview(request.transactions, edit: edit)
-                Text(preview.skipped == 0
-                     ? String(localized: "将修改 \(preview.changes) 笔交易。")
-                     : String(localized: "将修改 \(preview.changes) 笔，跳过 \(preview.skipped) 笔（转账、多分类或无需修改）。"))
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-            } else if request.kind == .delete || request.kind == .addTags {
-                Text(request.kind == .delete
-                     ? String(localized: "将删除 \(count) 笔交易，作为一次修改写入并校验。")
-                     : String(localized: "将添加到 \(count) 笔交易。"))
-                    .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-            }
-            ForEach(request.transactions.prefix(8)) { transaction in
-                HStack {
-                    Text(TransactionTableLedgerRowLabel.title(transaction)).lineLimit(1)
-                    Spacer()
-                    Text(TransactionLedgerTable.dateLabel(transaction.date)).monospacedDigit()
-                        .foregroundStyle(BalancedPalette.meta)
-                }
-                .balancedFont(size: LedgerType.note)
-            }
-            if count > 8 {
-                Text("以及另外 \(count - 8) 笔").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-        } header: {
-            TerminalSectionLabel(text: String(localized: "所选交易"))
+    private var previewSection: LedgerUIFormSection {
+        var items: [LedgerUIFormItem] = []
+        func note(_ id: String, _ text: String, _ token: LedgerThemeToken) { items.append(.note(id: id, text: text, token: token)) }
+        if let edit {
+            let preview = TransactionBatchPlan.preview(request.transactions, edit: edit)
+            note("summary", preview.skipped == 0
+                 ? String(localized: "将修改 \(preview.changes) 笔交易。")
+                 : String(localized: "将修改 \(preview.changes) 笔，跳过 \(preview.skipped) 笔（转账、多分类或无需修改）。"), .secondary)
+        } else if request.kind == .delete || request.kind == .addTags {
+            note("summary", request.kind == .delete
+                 ? String(localized: "将删除 \(count) 笔交易，作为一次修改写入并校验。")
+                 : String(localized: "将添加到 \(count) 笔交易。"), .secondary)
         }
+        for transaction in request.transactions.prefix(8) {
+            items.append(.content(id: "transaction-\(transaction.id)", LedgerUIBatchLine(
+                title: TransactionTableLedgerRowLabel.title(transaction), date: TransactionLedgerTable.dateLabel(transaction.date)), ruled: true))
+        }
+        if count > 8 { note("more", String(localized: "以及另外 \(count - 8) 笔"), .meta) }
+        return LedgerUIFormSection(id: "preview", header: String(localized: "所选交易"), items: items)
     }
 
     private func categoryLabel(_ account: String) -> String {
