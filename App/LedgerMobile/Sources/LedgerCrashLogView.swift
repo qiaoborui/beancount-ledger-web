@@ -11,6 +11,7 @@ struct LedgerCrashLogView: View {
     @EnvironmentObject private var session: LedgerSession
     @State private var entries: [LedgerCrashEntry] = []
     @State private var agentLog: LedgerCrashEntry?
+    @State private var purchaseLog: LedgerCrashEntry?
     @State private var confirmingClear = false
     @State private var opened: LedgerCrashReportPage?
 
@@ -47,6 +48,12 @@ struct LedgerCrashLogView: View {
                 footer: String(localized: "设备端引擎留下的诊断信息。Pilot 页面仍会在下次打开时提示一次。"),
                 items: [row(agentLog, id: "diagnostics-agent-entry", deletable: false)]))
         }
+        if let purchaseLog {
+            sections.append(LedgerUIFormSection(
+                id: "purchases", header: String(localized: "内购"),
+                footer: String(localized: "最近的购买和恢复结果。只有时间、版本、商品和错误码，不含 Apple 账户，也不会上传。"),
+                items: [row(purchaseLog, id: "diagnostics-purchases-entry", deletable: false)]))
+        }
         if !entries.isEmpty {
             sections.append(LedgerUIFormSection(id: "clear", items: [.row(LedgerUIFormRow(
                 id: "diagnostics-clear", title: String(localized: "清空全部崩溃日志"), token: .expense,
@@ -70,6 +77,12 @@ struct LedgerCrashLogView: View {
 
     private func reload() {
         entries = LedgerCrashLog.shared.entries()
+        let purchases = LedgerPurchaseLog()
+        purchaseLog = purchases.text().map { text in
+            let date = try? purchases.url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            return LedgerCrashEntry(url: purchases.url, title: String(localized: "购买记录"),
+                                    date: date ?? Date(), size: text.utf8.count, text: text)
+        }
         agentLog = nil
         guard let repository = session.localRepository else { return }
         let runtime = repository.workspace.rootDirectory.appendingPathComponent("runtime")
