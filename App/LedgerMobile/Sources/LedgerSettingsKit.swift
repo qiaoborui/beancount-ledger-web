@@ -162,6 +162,8 @@ enum LedgerUI {
 final class LedgerUIFitLabel: UILabel {
     private var full: UIFont = .preferredFont(forTextStyle: .body)
     private let least: CGFloat
+    private var whole = ""
+    private var short: String?
 
     init(least: CGFloat) {
         self.least = least
@@ -171,23 +173,36 @@ final class LedgerUIFitLabel: UILabel {
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ text: String, font: UIFont, color: UIColor) {
+    /// With a `short` form, that one is shown, and only that one shrinks,
+    /// where the whole does not fit.
+    func show(_ text: String, short: String? = nil, font: UIFont, color: UIColor) {
         full = font
+        whole = text
+        self.short = short
         // At its last width, so that a page drawn again does not move.
-        LedgerUI.set(self, text, font: LedgerUI.fitted(text, font, width: bounds.width, least: least), color: color)
+        let (words, fits) = fitting()
+        LedgerUI.set(self, words, font: fits, color: color)
         invalidateIntrinsicContentSize()
+    }
+
+    private var wholeWidth: CGFloat { ceil((whole as NSString).size(withAttributes: [.font: full]).width) }
+
+    private func fitting() -> (String, UIFont) {
+        guard let short, bounds.width > 0 else { return (whole, LedgerUI.fitted(whole, full, width: bounds.width, least: least)) }
+        if wholeWidth <= ceil(bounds.width) { return (whole, full) }
+        return (short, LedgerUI.fitted(short, full, width: bounds.width, least: 0.65))
     }
 
     /// As wide as the whole line, so that it grows again where there is room.
     override var intrinsicContentSize: CGSize {
-        CGSize(width: ceil(((text ?? "") as NSString).size(withAttributes: [.font: full]).width), height: super.intrinsicContentSize.height)
+        CGSize(width: wholeWidth, height: super.intrinsicContentSize.height)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let fits = LedgerUI.fitted(text ?? "", full, width: bounds.width, least: least)
-        guard fits.pointSize != font.pointSize else { return }
-        LedgerUI.set(self, text ?? "", font: fits, color: textColor)
+        let (words, fits) = fitting()
+        guard fits.pointSize != font.pointSize || words != text else { return }
+        LedgerUI.set(self, words, font: fits, color: textColor)
         invalidateIntrinsicContentSize()
     }
 }
