@@ -51,6 +51,11 @@ final class LedgerAssistantStoreResilienceTests: XCTestCase {
         store.cache = cache
         store.read = { await script.next() }
         store.recheckDelays = [.milliseconds(30), .milliseconds(30), .milliseconds(30)]
+        let log = FileManager.default.temporaryDirectory.appendingPathComponent("purchases-\(UUID().uuidString).log")
+        addTeardownBlock { try? FileManager.default.removeItem(at: log) }
+        store.log = LedgerPurchaseLog(url: log)
+        store.isSandbox = { false }
+        store.isInFront = { true }
         return store
     }
 
@@ -238,5 +243,147 @@ final class LedgerAssistantStoreResilienceTests: XCTestCase {
         let cache = freshCache()
         cache.defaults.set(Data("nonsense".utf8), forKey: LedgerAssistantEntitlementCache.key)
         XCTAssertNil(cache.provisional(now: Date()))
+    }
+
+    // MARK: A renewal that is late
+
+    /// In TestFlight a subscription renews every day; the old period's end
+    /// must not lock the assistant while the new one is on its way.
+    func testALateRenewalKeepsTheSubscription() async {
+        let until = Date().addingTimeInterval(1800)
+        var gap = subscription(until: Date().addingTimeInterval(-60))
+        gap.renewingUntil = until
+        let end = Date().addingTimeInterval(day)
+        let script = Script([gap, gap, subscription(until: end)])
+        let store = store(script, cache: freshCache())
+        store.start()
+        await eventually("answered") { store.access != .checking }
+        XCTAssertEqual(store.access, .subscribed(expires: until))
+        XCTAssertNil(store.signedTransaction, "an ended transaction is not sent to the relay")
+        await eventually("the renewal arrives") { store.access == .subscribed(expires: end) }
+        XCTAssertEqual(store.signedTransaction, "sub.jws")
+    }
+
+    // MARK: Buying
+
+    /// What `buy` asks StoreKit for, scripted.
+    @MainActor
+    private final class Counter { var asked = 0; var finished = 0 }
+
+    private func bought(_ read: LedgerEntitlementRead, id: UInt64, _ counter: Counter) -> LedgerPurchaseAnswer {
+        .bought(read.owned[0], id: id, finish: { await MainActor.run { counter.finished += 1 } })
+    }
+
+    func testAPurchaseUnlocksAndIsFinished() async {
+        let store = store(Script([lifetime()]), cache: freshCache())
+        let counter = Counter()
+        await store.buy(lifetimeID, clearing: { [] }, asking: { self.bought(self.lifetime(), id: 1, counter) })
+        XCTAssertEqual(store.access, .lifetime)
+        XCTAssertNil(store.error)
+        XCTAssertFalse(store.loading)
+        XCTAssertEqual(counter.finished, 1)
+        XCTAssertTrue(store.log.text()?.contains("成功") ?? false)
+    }
+
+    /// StoreKit answers with an ended transaction from its queue and shows no
+    /// payment sheet: it is finished and the sheet is asked for again.
+    func testAnOldTransactionIsFinishedAndThePurchaseAskedAgain() async {
+        let end = Date().addingTimeInterval(day)
+        let store = store(Script([subscription(until: end)]), cache: freshCache())
+        let counter = Counter()
+        await store.buy(monthlyID, clearing: { [1] }, asking: {
+            counter.asked += 1
+            return counter.asked == 1
+                ? self.bought(self.subscription(until: Date().addingTimeInterval(-60)), id: 1, counter)
+                : self.bought(self.subscription(until: end), id: 2, counter)
+        })
+        XCTAssertEqual(counter.asked, 2)
+        XCTAssertEqual(counter.finished, 2)
+        XCTAssertEqual(store.access, .subscribed(expires: end))
+        XCTAssertNil(store.error)
+    }
+
+    func testAnOldTransactionTwiceSaysSo() async {
+        let store = store(Script([empty]), cache: freshCache())
+        let counter = Counter()
+        await store.buy(monthlyID, clearing: { [1] }, asking: {
+            counter.asked += 1
+            return self.bought(self.subscription(until: Date().addingTimeInterval(-60)), id: 1, counter)
+        })
+        XCTAssertEqual(counter.asked, 2)
+        XCTAssertNotNil(store.error)
+        XCTAssertFalse(store.access.isPaid)
+        XCTAssertFalse(store.loading)
+    }
+
+    /// An ended transaction this device did not know may be one the user has
+    /// just paid for (a wrong clock): never ask for money again.
+    func testAnUnknownEndedTransactionIsNotBoughtAgain() async {
+        let store = store(Script([empty]), cache: freshCache())
+        let counter = Counter()
+        await store.buy(monthlyID, clearing: { [1] }, asking: {
+            counter.asked += 1
+            return self.bought(self.subscription(until: Date().addingTimeInterval(-60)), id: 9, counter)
+        })
+        XCTAssertEqual(counter.asked, 1)
+        XCTAssertNotNil(store.error)
+    }
+
+    func testACancelIsSilentInTheAppStoreAndExplainedInTheSandbox() async {
+        let store = store(Script([empty]), cache: freshCache())
+        await store.buy(monthlyID, clearing: { [] }, asking: { .cancelled })
+        XCTAssertNil(store.error)
+        store.isSandbox = { true }
+        await store.buy(monthlyID, clearing: { [] }, asking: { .cancelled })
+        XCTAssertNotNil(store.error)
+        XCTAssertTrue(store.log.text()?.contains("取消") ?? false)
+    }
+
+    func testAFailureShowsItsCodeAndIsRecorded() async {
+        let store = store(Script([empty]), cache: freshCache())
+        await store.buy(monthlyID, clearing: { [] }, asking: { throw NSError(domain: "ASDErrorDomain", code: 500) })
+        XCTAssertTrue(store.error?.contains("ASDErrorDomain 500") ?? false, store.error ?? "-")
+        XCTAssertTrue(store.log.text()?.contains("ASDErrorDomain 500") ?? false)
+        XCTAssertFalse(store.loading)
+    }
+
+    /// The App Store never answers: the buttons work again, and a purchase
+    /// that comes through later still unlocks.
+    func testAStuckPurchaseFreesThePageAndStillCountsWhenItArrives() async {
+        let store = store(Script([lifetime()]), cache: freshCache())
+        store.stuckAfter = .milliseconds(60)
+        store.watchStep = .milliseconds(20)
+        let counter = Counter()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let buying = Task { @MainActor in
+            await store.buy(self.lifetimeID, clearing: { [] }, asking: {
+                for await _ in gate { break }
+                return self.bought(self.lifetime(), id: 1, counter)
+            })
+        }
+        await eventually("in flight") { store.loading }
+        await eventually("freed") { !store.loading }
+        XCTAssertNil(store.purchasingID)
+        XCTAssertNotNil(store.error)
+        XCTAssertFalse(store.access.isPaid)
+
+        open.yield()
+        await buying.value
+        XCTAssertEqual(store.access, .lifetime)
+        XCTAssertNil(store.error)
+    }
+
+    /// Reading the payment sheet or signing in takes as long as it takes.
+    func testTimeUnderThePaymentSheetIsNotStuck() async {
+        let store = store(Script([empty]), cache: freshCache())
+        store.stuckAfter = .milliseconds(60)
+        store.watchStep = .milliseconds(20)
+        store.isInFront = { false }
+        await store.buy(monthlyID, clearing: { [] }, asking: {
+            try await Task.sleep(for: .milliseconds(300))
+            XCTAssertTrue(store.loading, "the page gave up while the sheet was open")
+            return .cancelled
+        })
+        XCTAssertNil(store.error)
     }
 }
