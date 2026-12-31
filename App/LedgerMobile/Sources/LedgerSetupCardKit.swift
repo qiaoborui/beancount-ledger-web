@@ -502,6 +502,12 @@ private final class SetupChip: UIControl {
 
     required init?(coder: NSCoder) { nil }
 
+    /// The size its words need, whatever it has now.
+    var whole: CGSize {
+        let words = title.intrinsicContentSize, mark = icon.isHidden ? 0 : icon.intrinsicContentSize.width + 5
+        return CGSize(width: ceil(words.width + mark) + 24, height: max(32, ceil(words.height)))
+    }
+
     private func press() {
         guard let chip else { return }
         UISelectionFeedbackGenerator().selectionChanged()
@@ -580,14 +586,14 @@ private final class SetupFlow: UIView {
             }
             view.show(chip)
             if kept == nil { addSubview(view) }
-            let size = view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-            return (view: view, size: CGSize(width: ceil(size.width), height: size.height))
+            return (view: view, size: view.whole)
         }
         for gone in old.values { gone.view.removeFromSuperview() }
         // VoiceOver reads them in their order, not in the order they were made.
         accessibilityElements = chips.map(\.view)
         measure()
-        setNeedsLayout()
+        // Before it is on screen, a pass asked for here may never come.
+        if window == nil { place() } else { setNeedsLayout() }
     }
 
     /// Each chip's place at this width, and the height of them all.
@@ -612,8 +618,12 @@ private final class SetupFlow: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard bounds.width > 0 else { return }
         measure()
+        place()
+    }
+
+    private func place() {
+        guard bounds.width > 0 else { return }
         let mirrored = effectiveUserInterfaceLayoutDirection == .rightToLeft
         let calm = window == nil || UIAccessibility.isReduceMotionEnabled
         for (chip, place) in zip(chips, frames(bounds.width).places) {
@@ -753,8 +763,14 @@ private final class SetupMenuButton: UIButton {
             row.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
             heightAnchor.constraint(greaterThanOrEqualToConstant: look == .currency ? 26 : look == .kind ? 32 : 44),
         ])
-        if !line { SetupPiece.snug(self) }
+        if !line {
+            word.setContentCompressionResistancePriority(.required, for: .horizontal)
+            SetupPiece.snug(self)
+        }
     }
+
+    /// As wide as its word and arrows, not as a button without a title.
+    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric) }
 
     required init?(coder: NSCoder) { nil }
 
@@ -819,7 +835,11 @@ struct LedgerUISetupAccount: LedgerUIFormContent {
                 label.numberOfLines = 1
                 label.setContentCompressionResistancePriority(.init(740), for: .horizontal)
             }
-            var views: [UIView] = [LedgerUI.stack([name, detail], spacing: 1), SetupPiece.gap(6)]
+            let names = LedgerUI.stack([name, detail], spacing: 1)
+            // Larger, the amount would leave the account's name no room beside it.
+            let apart = content.amount != nil && LedgerTextSizeOverride.isLarge
+            if apart { detail.numberOfLines = 0 }
+            var views: [UIView] = (apart ? [] : [names]) + [SetupPiece.gap(6)]
             if content.amount != nil {
                 LedgerUIFormField.Kind.amount.dress(field)
                 field.textAlignment = .right
@@ -840,7 +860,8 @@ struct LedgerUISetupAccount: LedgerUIFormContent {
                 NSLayoutConstraint.activate([remove.widthAnchor.constraint(equalToConstant: 28), remove.heightAnchor.constraint(equalToConstant: 28)])
                 views.append(remove)
             }
-            pin(SetupPiece.row(LedgerUI.stack(views, axis: .horizontal, spacing: 8, alignment: .center),
+            let line = LedgerUI.stack(views, axis: .horizontal, spacing: 8, alignment: .center)
+            pin(SetupPiece.row(apart ? LedgerUI.stack([names, line], spacing: 6) : line,
                                least: content.amount == nil ? 46 : 48, trailing: content.removal == nil ? 8 : 6), .zero)
         }
 
@@ -907,7 +928,11 @@ struct LedgerUISetupLink: LedgerUIFormContent {
             }
             line.spacing = 8
             line.alignment = .center
-            for view in [LedgerUI.stack([name, detail], spacing: 1), SetupPiece.gap(6)] { line.addArrangedSubview(view) }
+            let names = LedgerUI.stack([name, detail], spacing: 1)
+            // Larger, the wallets would leave the card's name no room beside them.
+            let top = LedgerTextSizeOverride.isLarge
+                ? LedgerUI.stack([names, line], spacing: 8, alignment: .leading)
+                : LedgerUI.stack([names, SetupPiece.gap(6), line], axis: .horizontal, spacing: 8, alignment: .center)
             LedgerUIFormField.Kind.code.dress(field)
             field.keyboardType = .numberPad
             field.addAction(UIAction { [weak self] _ in self?.wrote() }, for: .editingChanged)
@@ -919,7 +944,7 @@ struct LedgerUISetupLink: LedgerUIFormContent {
             note.numberOfLines = 0
             note.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             foot = LedgerUI.stack([caption, ground, note], axis: .horizontal, spacing: 8, alignment: .center)
-            pin(LedgerUI.stack([line, foot], spacing: 8), NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
+            pin(LedgerUI.stack([top, foot], spacing: 8), NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
         }
 
         /// The last four digits of a card, and no more.
@@ -968,9 +993,8 @@ struct LedgerUISetupLink: LedgerUIFormContent {
                     chips[wallet.id] = chip
                 }
                 chip.show(wallet)
-                // After the names and the gap.
-                if !line.arrangedSubviews.indices.contains(index + 2) || line.arrangedSubviews[index + 2] !== chip {
-                    line.insertArrangedSubview(chip, at: index + 2)
+                if !line.arrangedSubviews.indices.contains(index) || line.arrangedSubviews[index] !== chip {
+                    line.insertArrangedSubview(chip, at: index)
                 }
             }
             if let tail = content.tail, field.text != tail.text { field.text = tail.text }
@@ -1009,7 +1033,8 @@ struct LedgerUISetupAdd: LedgerUIFormContent {
             LedgerUIFormField.Kind.words.dress(field)
             field.returnKeyType = .done
             field.delegate = self
-            field.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+            // Below `SetupPiece.snug`, or the button would take the room.
+            field.setContentHuggingPriority(.init(100), for: .horizontal)
             field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             field.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
@@ -1198,22 +1223,35 @@ struct LedgerUISetupFoot: LedgerUIFormContent {
 
     private final class FootView: LedgerUIFormContentView<LedgerUISetupFoot> {
         private let row = UIStackView()
+        private lazy var column = LedgerUI.stack([row], spacing: 8)
 
         override func build() {
             row.spacing = 8
             row.alignment = .center
-            pin(row, NSDirectionalEdgeInsets(top: 2, leading: 4, bottom: 0, trailing: 4))
+            pin(column, NSDirectionalEdgeInsets(top: 2, leading: 4, bottom: 0, trailing: 4))
         }
 
         override func fill() {
-            for old in row.arrangedSubviews { old.removeFromSuperview() }
+            for old in row.arrangedSubviews + column.arrangedSubviews where old !== row { old.removeFromSuperview() }
             if !content.hint.isEmpty {
-                let hint = SetupPiece.words(content.hint, LedgerType.note, .meta, lines: 2)
+                // It takes the room the buttons leave, and a second line there.
+                let hint = FlowLabel()
+                hint.numberOfLines = 2
+                LedgerUI.set(hint, content.hint, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
                 hint.lineBreakMode = .byTruncatingTail
+                hint.setContentHuggingPriority(.init(100), for: .horizontal)
                 hint.setContentCompressionResistancePriority(.init(740), for: .horizontal)
-                row.addArrangedSubview(hint)
+                // Larger, two buttons would leave it a letter.
+                if LedgerTextSizeOverride.isLarge, content.buttons.count > 1 {
+                    column.insertArrangedSubview(hint, at: 0)
+                    row.addArrangedSubview(SetupPiece.gap(8))
+                } else {
+                    row.addArrangedSubview(hint)
+                    row.setCustomSpacing(24, after: hint)
+                }
+            } else {
+                row.addArrangedSubview(SetupPiece.gap(8))
             }
-            row.addArrangedSubview(SetupPiece.gap(8))
             for (index, button) in content.buttons.enumerated() {
                 let view = LedgerUIFormCapsule(button) { [weak self] source in
                     guard let self, content.buttons.indices.contains(index) else { return }
