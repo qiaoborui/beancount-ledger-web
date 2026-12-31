@@ -39,6 +39,7 @@ enum AccountFilterCategory: String, CaseIterable, Identifiable {
 struct AccountsView: View {
     @EnvironmentObject private var session: LedgerSession
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var chartReveals = LedgerChartRevealMemory()
     @State private var selectedFilter: AccountFilterCategory = .all
     @State private var trendRange: NetWorthTrendRange = .all
     @State private var showingReconciliationView = false
@@ -348,74 +349,32 @@ struct AccountsView: View {
     /// opens itself in the list.
     private func overviewPane(history: [LedgerNetWorthPoint], allSections: [AccountBalanceSection],
                               totals: BalanceSheetTotals) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                netWorthHeader(totals)
-                if history.count >= 2 {
-                    AccountsNetWorthChart(points: trendRange.series(history), currency: valuationCurrency,
-                                          amountsVisible: session.amountsVisible)
-                        .frame(height: 260)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 16)
-                    trendRangePicker
-                        .frame(maxWidth: 480)
-                        .padding(.top, 12)
-                }
-                groupSummary(allSections, assets: totals.assets)
-                    .padding(.top, 32)
-            }
-            .padding(.horizontal, 32)
-            .padding(.top, 16)
-            .padding(.bottom, 32)
-            .frame(maxWidth: LedgerLayout.regularContentWidth - 160, alignment: .leading)
-            .frame(maxWidth: .infinity)
+        var parts: [LedgerUICardPart] = [
+            .content(id: "worth", LedgerUIWorthHead(worth: .init(
+                title: netWorthTitle, minorUnits: totals.netWorth, currency: valuationCurrency, subtotal: balanceSheetSubtotalText(totals),
+                amountsVisible: session.amountsVisible), toggle: LedgerUIFormAction { session.toggleAmounts() })),
+        ]
+        if history.count >= 2 {
+            parts.append(.content(id: "trend", LedgerUIWorthTrend(trend: .init(
+                points: trendRange.series(history), currency: valuationCurrency, amountsVisible: session.amountsVisible), reveals: chartReveals), gap: 16))
+            parts.append(.content(id: "range", LedgerUIWorthRange(chosen: trendRange, choose: LedgerUIFormAction { range in
+                LedgerFeedback.selection()
+                trendRange = range
+            }), gap: 12))
         }
-        .background(BalancedPalette.page)
-        .refreshable { await session.refresh() }
-    }
-
-    private func groupSummary(_ allSections: [AccountBalanceSection], assets: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("账户分组").balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-                Spacer(minLength: 8)
-                Text("占资产").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
+        parts.append(.content(id: "groups", LedgerUIAccountGroups(lines: allSections.map { section in
+            let total = groupTotal(section)
+            return .init(id: section.id, title: section.title, count: String(localized: "\(section.rows.count) 个账户"),
+                         amount: session.amountsVisible ? MoneyText.format(minorUnits: total, currency: valuationCurrency) : "••••••",
+                         share: holdsAssets(section) ? groupShareText(total, assets: totals.assets) : "—")
+        }, open: LedgerUIFormAction { id in
+            withLedgerAnimation(LedgerMotion.disclose) {
+                selectedFilter = .all
+                groupExpansion.expand([id])
             }
-            .padding(.bottom, 10)
-            .accessibilityAddTraits(.isHeader)
-            BalancedPalette.rule.frame(height: 0.5)
-            ForEach(allSections) { section in
-                let total = groupTotal(section)
-                Button {
-                    withLedgerAnimation(LedgerMotion.disclose) {
-                        selectedFilter = .all
-                        groupExpansion.expand([section.id])
-                    }
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 16) {
-                        Text(section.title).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text("\(section.rows.count) 个账户").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                            .lineLimit(1)
-                        Text(session.amountsVisible ? MoneyText.format(minorUnits: total, currency: valuationCurrency) : "••••••")
-                            .balancedFont(size: LedgerType.body, weight: .medium).monospacedDigit().foregroundStyle(BalancedPalette.ink)
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                            .frame(width: 160, alignment: .trailing)
-                        Text(holdsAssets(section) ? groupShareText(total, assets: assets) : "—")
-                            .balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-                            .frame(width: 64, alignment: .trailing)
-                    }
-                    .padding(.vertical, 12)
-                    .frame(minHeight: 44)
-                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint(Text("在列表中展开"))
-            }
-        }
+        }), gap: 32))
+        return LedgerUICardFormPage(margin: 32, top: 16, bottom: 32, widest: LedgerLayout.regularContentWidth - 160, parts: parts,
+                                    refresh: { await session.refresh() })
     }
 
     /// A group's share of assets, masked with the amounts; a dash for a
@@ -428,34 +387,6 @@ struct AccountsView: View {
 
     // MARK: Net worth
 
-    private func netWorthHeader(_ totals: BalanceSheetTotals) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(netWorthTitle)
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.meta)
-                Spacer()
-                Button { session.toggleAmounts() } label: {
-                    Image(systemName: session.amountsVisible ? "eye" : "eye.slash")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(BalancedPalette.ink)
-                        .frame(width: 44, height: 44)
-                }.buttonStyle(.plain)
-                    .accessibilityLabel(session.amountsVisible ? "隐藏金额" : "显示金额")
-            }
-            BalancedKeyTotalText.value(minorUnits: totals.netWorth, currency: valuationCurrency, color: BalancedPalette.ink, amountsVisible: session.amountsVisible,
-                                       size: LedgerType.hero, currencyScale: 0.65)
-                .lineLimit(1).minimumScaleFactor(0.5)
-                .accessibilityLabel(session.amountsVisible ? MoneyText.format(minorUnits: totals.netWorth, currency: valuationCurrency) : String(localized: "金额已隐藏"))
-            Text(balanceSheetSubtotalText(totals))
-                .balancedFont(size: LedgerType.note)
-                .monospacedDigit()
-                .foregroundStyle(BalancedPalette.meta)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-        }
-    }
-
     /// "资产 x · 负债 y" under the net-worth figure.
     private func balanceSheetSubtotalText(_ totals: BalanceSheetTotals) -> String {
         let assetsLabel = String(localized: "资产"), liabilitiesLabel = String(localized: "负债")
@@ -463,31 +394,6 @@ struct AccountsView: View {
         let assets = MoneyText.format(minorUnits: totals.assets, currency: valuationCurrency, showsCurrency: false)
         let liabilities = MoneyText.format(minorUnits: totals.liabilities, currency: valuationCurrency, showsCurrency: false)
         return "\(assetsLabel) \(assets) · \(liabilitiesLabel) \(liabilities)"
-    }
-
-    private var trendRangePicker: some View {
-        HStack(spacing: 0) {
-            ForEach(NetWorthTrendRange.allCases) { range in
-                let selected = trendRange == range
-                Button {
-                    LedgerFeedback.selection()
-                    withLedgerAnimation(LedgerMotion.segment) { trendRange = range }
-                } label: {
-                    Text(range.title)
-                        .balancedFont(size: LedgerType.note, weight: .medium)
-                        .lineLimit(1)
-                        .foregroundStyle(selected ? BalancedPalette.ink : BalancedPalette.meta)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background {
-                            if selected { Capsule().fill(BalancedPalette.sunken) }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .accessibilityIdentifier("net-worth-trend-range")
     }
 
     // MARK: Group cards

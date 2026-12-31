@@ -50,23 +50,3 @@ enum LedgerAssertionDate {
         return parts[0] == thisYear ? "\(parts[1])/\(parts[2])" : "\(parts[0])/\(parts[1])/\(parts[2])"
     }
 }
-
-/// An account's standing as a symbol and a few words.
-struct AccountStandingLabel: View {
-    let standing: LedgerAssertionStanding
-    let currency: String
-    let amountsVisible: Bool
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: standing.symbol)
-                .font(.system(size: 11, weight: .medium))
-                .accessibilityHidden(true)
-            Text(standing.text(currency: currency, amountsVisible: amountsVisible))
-                .balancedFont(size: LedgerType.note)
-                .monospacedDigit()
-                .lineLimit(1)
-        }
-        .foregroundStyle(standing.color)
-    }
-}

@@ -196,6 +196,20 @@ struct LedgerUICardDock: Equatable {
 final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSideInsets {
     var swiftUISides = LedgerUIListInsets() { didSet { if swiftUISides != oldValue { fitSides() } } }
     var host: (String) -> AnyView = { _ in AnyView(EmptyView()) }
+    /// Reads the page again; one without it does not pull.
+    var onRefresh: (() async -> Void)? {
+        didSet { if (onRefresh == nil) != (scroll.refreshControl == nil) { scroll.refreshControl = onRefresh == nil ? nil : pull } }
+    }
+    private lazy var pull: UIRefreshControl = {
+        let pull = UIRefreshControl()
+        pull.addAction(UIAction { [weak self, weak pull] _ in
+            Task { @MainActor in
+                await self?.onRefresh?()
+                pull?.endRefreshing()
+            }
+        }, for: .valueChanged)
+        return pull
+    }()
     private let identifier: String?
     private let clear: Bool
     private var parts: [LedgerUICardPart] = []
@@ -469,6 +483,7 @@ struct LedgerUICardFormPage: View {
     var room: CGFloat = 0
     /// Told the height of the page's content, for a sheet no taller than it.
     var measured: ((CGFloat) -> Void)?
+    var refresh: (() async -> Void)?
     var host: (String) -> AnyView = { _ in AnyView(EmptyView()) }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -483,6 +498,7 @@ struct LedgerUICardFormPage: View {
             controller.leave(room)
             controller.reveal(reveal)
             controller.measured = measured
+            controller.onRefresh = refresh
         })
         .background((clear ? Color.clear : BalancedPalette.page).ignoresSafeArea())
         .tint(BalancedPalette.fill)
