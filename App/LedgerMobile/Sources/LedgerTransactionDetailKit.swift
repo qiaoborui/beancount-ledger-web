@@ -73,7 +73,7 @@ struct LedgerUITransactionHero: LedgerUIFormContent {
             add(rule(), after: 14)
             if !content.sources.isEmpty || !content.targets.isEmpty { add(flow(), after: 14) }
             add(rule(), after: 10)
-            add(pair(String(localized: "交易时间"), ImportPiece.words(content.time, LedgerType.note, .medium, .ink)), after: 10)
+            add(pair(String(localized: "交易时间"), ImportPiece.words(content.time, LedgerType.note, .medium, .ink, lines: 0)), after: 10)
             if !content.tags.isEmpty { add(pair(String(localized: "交易标签"), tags()), after: 0) }
         }
 
@@ -95,15 +95,25 @@ struct LedgerUITransactionHero: LedgerUIFormContent {
                 label.setContentCompressionResistancePriority(.required, for: axis)
             }
             let words = LedgerUI.stack([category, date], spacing: 2)
-            let line = LedgerUI.stack([words, badge], axis: .horizontal, spacing: 10, alignment: .top)
+            let held = UIView()
+            badge.translatesAutoresizingMaskIntoConstraints = false
+            held.addSubview(badge)
+            let line = LedgerUI.stack([words, held], axis: .horizontal, spacing: 10)
             // On one baseline with the category.
+            let level = label.firstBaselineAnchor.constraint(equalTo: category.firstBaselineAnchor)
+            level.priority = .init(999)
+            NSLayoutConstraint.activate([
+                badge.leadingAnchor.constraint(equalTo: held.leadingAnchor), badge.trailingAnchor.constraint(equalTo: held.trailingAnchor),
+                badge.topAnchor.constraint(greaterThanOrEqualTo: held.topAnchor), badge.bottomAnchor.constraint(lessThanOrEqualTo: held.bottomAnchor),
+                level,
+            ])
             words.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             return line
         }
 
         private func middle() -> UIView {
             let amount = LedgerUIFitLabel(least: 0.6)
-            amount.show(content.figure.text, font: LedgerUI.font(LedgerType.hero, .medium).ledgerMonospacedDigits, color: .ledgerThemed(content.figure.token))
+            amount.show(content.figure.text, short: content.figure.short, font: LedgerUI.font(LedgerType.hero, .medium).ledgerMonospacedDigits, color: .ledgerThemed(content.figure.token))
             amount.accessibilityLabel = content.figure.spoken
             var parts: [UILabel] = [amount, ImportPiece.words(content.title, LedgerType.body, .medium, .ink, lines: 0)]
             if !content.subtitle.isEmpty { parts.append(ImportPiece.words(content.subtitle, lines: 0)) }
@@ -117,7 +127,7 @@ struct LedgerUITransactionHero: LedgerUIFormContent {
             let from = side(String(localized: "来源"), content.sources, first: 0)
             let to = side(String(localized: "去向"), content.targets, first: content.sources.count)
             let arrow = LedgerUI.symbol("arrow.right", size: 11, weight: .semibold, color: .ledgerThemed(.edge))
-            let held = LedgerUI.padded(arrow, UIEdgeInsets(top: 38, left: 0, bottom: 0, right: 0))
+            let held = LedgerUI.padded(arrow, UIEdgeInsets(top: 37 + 1 / 3, left: 0, bottom: 0, right: 0))
             held.setContentHuggingPriority(.required, for: .horizontal)
             let line = LedgerUI.stack([from, held, to], axis: .horizontal, spacing: 12, alignment: .top)
             from.widthAnchor.constraint(equalTo: to.widthAnchor).isActive = true
@@ -138,7 +148,7 @@ struct LedgerUITransactionHero: LedgerUIFormContent {
             let name = ImportPiece.words(leg.name, LedgerType.body, .medium, .ink)
             let account = LedgerUI.label(leg.account, font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(.meta), lines: 1)
             let amount = LedgerUIFitLabel(least: 0.8)
-            amount.show(leg.figure.text, font: LedgerUI.font(LedgerType.body, .medium).ledgerMonospacedDigits, color: .ledgerThemed(.ink))
+            amount.show(leg.figure.text, short: leg.figure.short, font: LedgerUI.font(LedgerType.body, .medium).ledgerMonospacedDigits, color: .ledgerThemed(.ink))
             for label in [name, account] {
                 label.lineBreakMode = .byTruncatingMiddle
                 label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -155,12 +165,17 @@ struct LedgerUITransactionHero: LedgerUIFormContent {
         // MARK: The rest
 
         private func pair(_ name: String, _ value: UIView) -> UIView {
-            LedgerUI.stack([ImportPiece.words(name), LedgerUI.spacer(), value], axis: .horizontal, spacing: 8, alignment: .center)
+            let title = ImportPiece.words(name)
+            title.setContentCompressionResistancePriority(.required, for: .horizontal)
+            return LedgerUI.stack([title, LedgerUI.spacer(), value], axis: .horizontal, spacing: 8, alignment: .center)
         }
 
         private func tags() -> UIView {
-            LedgerUI.stack(content.tags.map { tag in
-                let words = ImportPiece.words("#\(tag)", LedgerType.note, .regular, .ink)
+            // Side by side they do not fit there, so each breaks over lines.
+            let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory && content.tags.count > 1
+            let row = LedgerUI.stack(content.tags.map { tag in
+                let words = ImportPiece.words("#\(tag)", LedgerType.note, .regular, .ink, lines: large ? 0 : 1)
+                if large { words.lineBreakMode = .byCharWrapping }
                 let line = LedgerUIWell(color: .ledgerThemed(.ruleStrong), radius: 0)
                 line.heightAnchor.constraint(equalToConstant: 1).isActive = true
                 let control = LedgerUIEntryControl(shrinks: true)
@@ -169,11 +184,15 @@ struct LedgerUITransactionHero: LedgerUIFormContent {
                 control.tap = { [weak self] in self?.content.openTag.run(tag) }
                 return control
             }, axis: .horizontal, spacing: 10)
+            if large { row.distribution = .fillEqually }
+            return row
         }
     }
 
     /// A symbol in a thin circle.
     private final class Ring: UIView {
+        private let edge = UIView()
+
         init(_ symbol: String) {
             super.init(frame: .zero)
             let image = LedgerUI.symbol(symbol, size: 15, color: .ledgerThemed(.ink))
@@ -183,15 +202,18 @@ struct LedgerUITransactionHero: LedgerUIFormContent {
                 widthAnchor.constraint(equalToConstant: 28), heightAnchor.constraint(equalToConstant: 28),
                 image.centerXAnchor.constraint(equalTo: centerXAnchor), image.centerYAnchor.constraint(equalTo: centerYAnchor),
             ])
-            layer.cornerRadius = 14
-            layer.borderWidth = 1
+            // Half of the line lies outside.
+            edge.isUserInteractionEnabled = false
+            edge.layer.cornerRadius = 14.5
+            edge.layer.borderWidth = 1
+            LedgerUIPins(edge, in: self).set(NSDirectionalEdgeInsets(top: -0.5, leading: -0.5, bottom: -0.5, trailing: -0.5))
             paint()
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Ring, _) in view.paint() }
         }
 
         required init?(coder: NSCoder) { nil }
 
-        private func paint() { layer.borderColor = UIColor.ledgerThemed(.edge).resolvedColor(with: traitCollection).cgColor }
+        private func paint() { edge.layer.borderColor = UIColor.ledgerThemed(.edge).resolvedColor(with: traitCollection).cgColor }
     }
 }
 
@@ -227,13 +249,20 @@ struct LedgerUITransactionPostings: LedgerUIFormContent {
             name.lineBreakMode = .byTruncatingMiddle
             let account = LedgerUI.label(line.account, font: LedgerUI.mono(LedgerType.note), color: .ledgerThemed(.meta), lines: 1)
             for label in [name, account] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
-            let amount = ImportPiece.words(line.figure.text, LedgerType.body, .regular, .ink, figures: true)
+            let amount = LedgerUIFitLabel(least: 0.65)
+            amount.show(line.figure.text, short: line.figure.short, font: LedgerUI.font(LedgerType.body).ledgerMonospacedDigits, color: .ledgerThemed(.ink))
+            amount.textAlignment = .right
             amount.setContentHuggingPriority(.required, for: .horizontal)
-            amount.setContentCompressionResistancePriority(.required, for: .horizontal)
+            amount.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
             let words = LedgerUI.stack([name, account], spacing: 2)
             words.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             let press = Row()
-            press.hold(LedgerUI.stack([words, amount, LedgerUI.chevron()], axis: .horizontal, spacing: 12, alignment: .center), centered: true)
+            let arrow = LedgerUI.chevron()
+            let all = LedgerUI.stack([words, amount, arrow], axis: .horizontal, spacing: 12, alignment: .center)
+            all.setCustomSpacing(32, after: words)
+            press.hold(all, centered: true)
+            // Half of what the gaps and the arrow leave.
+            amount.widthAnchor.constraint(lessThanOrEqualTo: all.widthAnchor, multiplier: 0.5, constant: -(44 + arrow.intrinsicContentSize.width) / 2).isActive = true
             press.words = [name, account, amount]
             press.accessibilityLabel = LedgerUI.spoken([line.name, line.account, line.figure.spoken])
             press.tap = { [weak self] in self?.content.open.run(index) }
@@ -299,7 +328,8 @@ struct LedgerUITransactionSource: LedgerUIFormContent {
             arrow.image = LedgerAgentRowType.symbol("chevron.right", size: LedgerUI.font(LedgerType.body).pointSize, weight: .semibold)
             arrow.tintColor = .ledgerThemed(.fill)
             arrow.setContentHuggingPriority(.required, for: .horizontal)
-            head.hold(LedgerUI.stack([title, arrow], axis: .horizontal, spacing: 8, alignment: .center))
+            head.hold(LedgerUI.stack([title, arrow], axis: .horizontal, spacing: 8, alignment: .center),
+                      NSDirectionalEdgeInsets(top: 2 + 2 / 3, leading: 0, bottom: 2 + 2 / 3, trailing: 0))
             head.accessibilityLabel = String(localized: "账本源码来源")
             head.tap = { [weak self] in self?.content.toggle.run(()) }
             tools.distribution = .fillEqually
