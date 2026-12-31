@@ -319,12 +319,16 @@ struct LedgerUIFormButtons: LedgerUIFormContent {
         var enabled = true
         /// Does nothing for now, and looks no different.
         var held = false
+        /// A wheel in place of its words.
+        var busy = false
         /// Given the button, for what opens beside it.
         var tap: LedgerUIFormAction<UIView>
     }
 
     var buttons: [Button]
     var insets = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
+    /// Between two of them.
+    var spacing: CGFloat = 10
 
     func makeContentView() -> any UIView & UIContentView { ButtonsView(self) }
 
@@ -332,12 +336,12 @@ struct LedgerUIFormButtons: LedgerUIFormContent {
         private let row = UIStackView()
 
         override func build() {
-            row.spacing = 10
             row.distribution = .fillEqually
             pin(row, content.insets)
         }
 
         override func fill() {
+            row.spacing = content.spacing
             for view in row.arrangedSubviews { view.removeFromSuperview() }
             for (index, button) in content.buttons.enumerated() {
                 let view = LedgerUIFormCapsule(button) { [weak self] source in
@@ -351,7 +355,7 @@ struct LedgerUIFormButtons: LedgerUIFormContent {
 }
 
 @MainActor
-private final class LedgerUIFormCapsule: UIControl {
+final class LedgerUIFormCapsule: UIControl {
     private let resting: CGFloat
 
     init(_ button: LedgerUIFormButtons.Button, tap: @escaping (UIView) -> Void) {
@@ -400,6 +404,15 @@ private final class LedgerUIFormCapsule: UIControl {
             line.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
             heightAnchor.constraint(greaterThanOrEqualToConstant: 48),
         ])
+        if button.busy {
+            title.isHidden = true
+            let wheel = UIActivityIndicatorView(style: .medium)
+            wheel.color = color
+            wheel.startAnimating()
+            wheel.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(wheel)
+            NSLayoutConstraint.activate([wheel.centerXAnchor.constraint(equalTo: centerXAnchor), wheel.centerYAnchor.constraint(equalTo: centerYAnchor)])
+        }
         isEnabled = button.enabled && !button.held
         alpha = resting
         isAccessibilityElement = true

@@ -440,8 +440,8 @@ final class LedgerAgentAbilityTiles: UIView {
 
 /// A round check for a multiple choice.
 @MainActor
-private final class LedgerAgentTick: UIView {
-    init(on: Bool) {
+final class LedgerAgentTick: UIView {
+    init(on: Bool, ground: LedgerThemeToken = .ink, mark: LedgerThemeToken = .page) {
         super.init(frame: .zero)
         layer.cornerRadius = 10
         layer.borderWidth = 1.5
@@ -450,10 +450,10 @@ private final class LedgerAgentTick: UIView {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: UIView, _) in
             view.layer.borderColor = stroke.resolvedColor(with: view.traitCollection).cgColor
         }
-        backgroundColor = on ? .ledgerThemed(.ink) : .clear
+        backgroundColor = on ? .ledgerThemed(ground) : .clear
         if on {
             let check = UIImageView(image: LedgerAgentRowType.symbol("checkmark", size: 10, weight: .bold))
-            check.tintColor = .ledgerThemed(.page)
+            check.tintColor = .ledgerThemed(mark)
             check.translatesAutoresizingMaskIntoConstraints = false
             addSubview(check)
             NSLayoutConstraint.activate([
