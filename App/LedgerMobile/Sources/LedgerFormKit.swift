@@ -119,6 +119,8 @@ struct LedgerUIFormSection: Equatable {
     /// The footnote's colour and font, where they are not the page's.
     var footToken: LedgerThemeToken?
     var footStyle: UIFont.TextStyle?
+    /// Its heading has the measures of a plain list's, where the page has its own.
+    var plainlyHeaded = false
 
     /// On the system's own ground, footnote and all, as a plain list of SwiftUI's lies.
     var listed: LedgerUIFormSection {
@@ -299,7 +301,10 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                 return separator
             }
             list.trailingSwipeActionsConfigurationProvider = { [weak self] index in
-                guard let id = self?.source.itemIdentifier(for: index)?.id, self?.row(id)?.delete != nil else { return nil }
+                guard let item = self?.source.itemIdentifier(for: index) else { return nil }
+                if case let .content(_, content, _) = self?.items[item] { return (content as? any LedgerUISwipedContent)?.swipe() }
+                let id = item.id
+                guard self?.row(id)?.delete != nil else { return nil }
                 return UISwipeActionsConfiguration(actions: [
                     UIContextualAction(style: .destructive, title: String(localized: "删除")) { _, _, done in
                         self?.row(id)?.delete?.run(())
@@ -393,7 +398,14 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         under.backgroundColor = !header && sections[section].footed ? ground(at: section) ?? .clear : .clear
         view.backgroundConfiguration = under
         if header {
-            view.fill(sections[section].header ?? "", header: true, first: section == 0, ruled: false, style: style)
+            var measures = style
+            if sections[section].plainlyHeaded {
+                // On a wide page it starts where the page's others do.
+                if traitCollection.horizontalSizeClass != .regular { measures.captionSide = nil }
+                measures.leastHeader = LedgerUIFormStyle.plain.leastHeader
+                measures.headerPad = LedgerUIFormStyle.plain.headerPad
+            }
+            view.fill(sections[section].header ?? "", header: true, first: section == 0, ruled: false, style: measures)
         } else {
             // A plain list draws a footnote as one more row, unless a heading comes next.
             view.fill(sections[section].footer ?? "", header: false, first: false, ruled: !style.cards && (style.lined || !titled(after: section)), style: style,

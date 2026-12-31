@@ -724,6 +724,9 @@ struct LedgerUIFormEntry: LedgerUIFormContent {
     var value: String?
     var chevron = false
     var enabled = true
+    /// A row of the ledger library: drawn faint while it cannot be used, with
+    /// more space before the chevron, and no more than its words when they are tall.
+    var library = false
     /// In the middle of a row of a plain list's least height.
     var insets = NSDirectionalEdgeInsets(top: 4 + 1 / 6, leading: 20, bottom: 4 + 1 / 6, trailing: 20)
     var tap: LedgerUIFormAction<Void>
@@ -743,8 +746,8 @@ struct LedgerUIFormEntry: LedgerUIFormContent {
             // The value sits on the title's line, not at the middle of both.
             line = LedgerUI.stack([words, value], axis: .horizontal, spacing: 12)
             // The symbol's own box sits a point high in a line.
-            chevron.transform = CGAffineTransform(translationX: 0, y: 1)
-            let row = LedgerUI.stack([line, chevron], axis: .horizontal, spacing: 12, alignment: .center)
+            chevron.transform = CGAffineTransform(translationX: 0, y: content.library ? 1 / 3 : 1)
+            let row = LedgerUI.stack([line, chevron], axis: .horizontal, spacing: content.library ? 32 : 12, alignment: .center)
             words.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             title.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             for view in [value, chevron] as [UIView] {
@@ -762,7 +765,22 @@ struct LedgerUIFormEntry: LedgerUIFormContent {
                 row.centerYAnchor.constraint(equalTo: press.centerYAnchor),
                 row.topAnchor.constraint(greaterThanOrEqualTo: press.topAnchor),
             ])
-            pin(press, content.insets, least: 44)
+            if content.library {
+                let space = UIView()
+                press.translatesAutoresizingMaskIntoConstraints = false
+                space.addSubview(press)
+                NSLayoutConstraint.activate([
+                    press.leadingAnchor.constraint(equalTo: space.leadingAnchor),
+                    press.trailingAnchor.constraint(equalTo: space.trailingAnchor),
+                    press.centerYAnchor.constraint(equalTo: space.centerYAnchor),
+                    press.topAnchor.constraint(greaterThanOrEqualTo: space.topAnchor),
+                    press.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+                ])
+                pin(space, NSDirectionalEdgeInsets(top: 0, leading: content.insets.leading, bottom: 0, trailing: content.insets.trailing),
+                    least: 44 + content.insets.top + content.insets.bottom)
+            } else {
+                pin(press, content.insets, least: 44)
+            }
             LedgerUIFormLine.under(press, in: self)
             press.isAccessibilityElement = true
             press.addAction(UIAction { [weak self] _ in self?.content.tap.run(()) }, for: .touchUpInside)
@@ -779,6 +797,7 @@ struct LedgerUIFormEntry: LedgerUIFormContent {
             LedgerUI.set(value, content.value ?? "", font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
             chevron.isHidden = !content.chevron
             press.isEnabled = content.enabled
+            alpha = content.library && !content.enabled ? 0.5 : 1
             press.accessibilityIdentifier = content.id
             press.accessibilityLabel = LedgerUI.spoken([content.title, content.detail ?? "", content.value ?? ""])
             press.accessibilityTraits = content.enabled ? .button : [.button, .notEnabled]

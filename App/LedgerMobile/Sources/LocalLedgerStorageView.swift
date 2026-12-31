@@ -376,41 +376,7 @@ struct GitLedgerSetupView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    TextField("名称", text: $name).balancedFont(size: LedgerType.body)
-                    TextField("入口文件", text: $entrypoint)
-                        .balancedMono(size: LedgerType.note)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: { TerminalSectionLabel(text: String(localized: "账本")).listRowBackground(BalancedPalette.page).listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
-                Section {
-                    TextField("HTTPS 仓库地址", text: $repositoryURL)
-                        .balancedMono(size: LedgerType.note)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityIdentifier("local-git-clone-url")
-                    TextField("分支", text: $branch)
-                        .balancedMono(size: LedgerType.note)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Git 用户名（可选）", text: $username)
-                        .balancedFont(size: LedgerType.body)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("访问令牌（私有仓库）", text: $token)
-                        .balancedMono(size: LedgerType.note)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: { TerminalSectionLabel(text: String(localized: "Git 仓库")).listRowBackground(BalancedPalette.page).listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)) }
-                Section {
-                    Text("下载工作区并在此设备上校验。之后所有账本功能都使用本地文件；本次添加只读取远端仓库。")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                }
-                if let error = session.errorMessage {
-                    Section { Text(error).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense) }
-                }
-                if session.isLocalOperationBusy { Section { ProgressView("正在下载并校验工作区") } }
-            }
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
+            LedgerUIFormPage(style: Self.style, sections: sections)
             .navigationTitle("添加 Git 账本")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -433,5 +399,45 @@ struct GitLedgerSetupView: View {
             .interactiveDismissDisabled(session.isLocalOperationBusy)
             .onDisappear { operation?.cancel(); token = "" }
         }
+    }
+
+    private static let style: LedgerUIFormStyle = {
+        var style = LedgerUIFormStyle.plain
+        style.captionSide = 20
+        style.leastHeader = 26
+        style.headerPad = 0
+        return style
+    }()
+
+    private var sections: [LedgerUIFormSection] {
+        func field(_ id: String, _ prompt: String, _ text: Binding<String>, _ kind: LedgerUIFormField.Kind = .code, mono: Bool = true) -> LedgerUIFormItem {
+            .content(id: id, LedgerUIFormField(
+                id: id, placeholder: prompt, text: text.wrappedValue, kind: kind, mono: mono, size: mono ? LedgerType.note : LedgerType.body,
+                change: LedgerUIFormAction { text.wrappedValue = $0 }), ruled: true)
+        }
+        var sections = [
+            LedgerUIFormSection(id: "ledger", header: String(localized: "账本"), items: [
+                field("local-git-clone-name", String(localized: "名称"), $name, .words, mono: false),
+                field("local-git-clone-entrypoint", String(localized: "入口文件"), $entrypoint),
+            ]),
+            LedgerUIFormSection(id: "repository", header: String(localized: "Git 仓库"), items: [
+                field("local-git-clone-url", String(localized: "HTTPS 仓库地址"), $repositoryURL, .address),
+                field("local-git-clone-branch", String(localized: "分支"), $branch),
+                field("local-git-clone-username", String(localized: "Git 用户名（可选）"), $username, mono: false),
+                field("local-git-clone-token", String(localized: "访问令牌（私有仓库）"), $token, .secret),
+            ]),
+            LedgerUIFormSection(id: "note", items: [
+                .content(id: "note", LedgerUIFormWords(text: String(localized: "下载工作区并在此设备上校验。之后所有账本功能都使用本地文件；本次添加只读取远端仓库。"), least: 22 + 1 / 3), ruled: true),
+            ]),
+        ]
+        if let error = session.errorMessage {
+            sections.append(LedgerUIFormSection(id: "error", items: [.content(id: "error", LedgerUIFormWords(text: error, token: .expense, least: 22 + 1 / 3), ruled: true)]))
+        }
+        if session.isLocalOperationBusy {
+            sections.append(LedgerUIFormSection(id: "busy", items: [
+                .content(id: "busy", LedgerUILibraryWait(text: String(localized: "正在下载并校验工作区")), ruled: true),
+            ]))
+        }
+        return sections.map(\.listed)
     }
 }
