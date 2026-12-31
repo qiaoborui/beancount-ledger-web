@@ -417,7 +417,7 @@ final class PageShotsUITests: XCTestCase {
         element(again, "global-search-filters").tap()
         shoot("search-filter-sheet", settle: 1.5)
         writeTexts(again, name: "search-filter-frames")
-        element(again, "global-search-date-filter").switches.firstMatch.tap()
+        again.switches["global-search-date-filter"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         shoot("search-filter-sheet-dates")
         again.terminate()
     }
