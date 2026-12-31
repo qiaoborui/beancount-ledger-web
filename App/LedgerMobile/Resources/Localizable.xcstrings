@@ -351,6 +351,56 @@
         }
       }
     },
+    "App Store 一直没有回应，请再试一次。如果已经付款，请点「恢复购买」。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store isn't responding. Try again. If you've already paid, tap Restore Purchases."
+          }
+        }
+      }
+    },
+    "App Store 暂时不提供这个商品，请稍后重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store isn't offering this item right now. Try again later."
+          }
+        }
+      }
+    },
+    "App Store 没有完成这次操作，请稍后重试。（%@）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store didn't complete this. Try again later. (%@)"
+          }
+        }
+      }
+    },
+    "App Store 没有说明购买结果。如果已经付款，请点「恢复购买」。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store didn't report the result. If you've already paid, tap Restore Purchases."
+          }
+        }
+      }
+    },
+    "App Store 返回的是一笔已经失效的旧购买，这次没有买成。请稍后再试一次。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store returned an old purchase that no longer counts, so nothing was bought. Try again in a moment."
+          }
+        }
+      }
+    },
     "PDF 账单" : {
       "localizations" : {
         "en" : {
@@ -740,6 +790,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Other bank spreadsheet"
+          }
+        }
+      }
+    },
+    "内购" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In-App Purchases"
           }
         }
       }
@@ -1534,6 +1594,16 @@
         }
       }
     },
+    "最近的购买和恢复结果。只有时间、版本、商品和错误码，不含 Apple 账户，也不会上传。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent purchase and restore results. Only times, versions, products and error codes; no Apple Account, and nothing is uploaded."
+          }
+        }
+      }
+    },
     "月 / 日 / 年" : {
       "localizations" : {
         "en" : {
@@ -2234,6 +2304,26 @@
         }
       }
     },
+    "购买没有完成。如果不是你取消的，可能是 TestFlight 的测试登录失败了，请稍后再试，或换用沙盒测试账户。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The purchase didn't complete. If you didn't cancel it, the TestFlight sign-in may have failed. Try again later, or use a sandbox test account."
+          }
+        }
+      }
+    },
+    "购买记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchase log"
+          }
+        }
+      }
+    },
     "资产与信用" : {
       "localizations" : {
         "en" : {
@@ -2314,6 +2404,26 @@
         }
       }
     },
+    "这个商品在你的 App Store 地区还不能购买。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item isn't available in your App Store region yet."
+          }
+        }
+      }
+    },
+    "这个安装包不支持内购，请使用 App Store 或 TestFlight 的版本。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build doesn't support in-app purchases. Use the App Store or TestFlight version."
+          }
+        }
+      }
+    },
     "这个文件有 %@，附件最大 25 MB。请先压缩或拆分。" : {
       "localizations" : {
         "en" : {
@@ -2340,6 +2450,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "These accounts are left out of net worth, investments, transactions, reports and budgets. Their records are still in the ledger."
+          }
+        }
+      }
+    },
+    "这台设备不允许购买，请检查「屏幕使用时间」里的限制。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchases aren't allowed on this device. Check the restrictions in Screen Time."
           }
         }
       }
@@ -2420,6 +2540,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Under way · Day %lld"
+          }
+        }
+      }
+    },
+    "连不上 App Store，请检查网络后重试。（%@）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't reach the App Store. Check your connection and try again. (%@)"
           }
         }
       }
