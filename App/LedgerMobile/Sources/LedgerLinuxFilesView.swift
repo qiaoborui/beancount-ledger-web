@@ -22,6 +22,7 @@ struct LedgerLinuxFilesView: View {
     @State private var naming = false
     @State private var newName = ""
     @State private var deleting: Entry?
+    @State private var opened: Entry?
     /// Handed on to the folders pushed from here, so they keep this page's bar.
     @Environment(\.ledgerBarlessPush) private var barless
 
@@ -56,31 +57,8 @@ struct LedgerLinuxFilesView: View {
     }
 
     private var files: some View {
-        List {
-            if !loading && entries.isEmpty && error == nil {
-                Section { Text("空文件夹").foregroundStyle(BalancedPalette.meta) }
-            }
-            Section {
-                ForEach(entries) { entry in
-                    row(entry)
-                        .swipeActions {
-                            Button("删除", role: .destructive) { deleting = entry }
-                        }
-                        .contextMenu {
-                            if case .file = entry.kind, let url = entry.url {
-                                ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
-                            }
-                            Button("删除", systemImage: "trash", role: .destructive) { deleting = entry }
-                        }
-                }
-            } footer: {
-                if path == "/root" {
-                    Text("这是内置 Linux 里的 /root，终端打开时就在这里。导入的文件放进当前文件夹。")
-                }
-            }
-        }
+        LedgerUIFormPage(style: style, refresh: { await load() }, sections: sections)
         .ledgerToast($error)
-        .font(.body)
         .ledgerSubpageChrome(path == "/" ? "/" : (path as NSString).lastPathComponent, actions: AnyView(
             Menu {
                 Button("导入文件", systemImage: "square.and.arrow.down") { importing = true }
@@ -118,41 +96,61 @@ struct LedgerLinuxFilesView: View {
         } message: {
             Text("从内置 Linux 里删除，不能撤销。")
         }
+        .navigationDestination(item: $opened) { folder in
+            LedgerLinuxFilesView(path: child(folder.name))
+                .environment(\.ledgerBarlessPush, barless)
+        }
         .task(id: path) { await load() }
-        .refreshable { await load() }
     }
 
-    @ViewBuilder
-    private func row(_ entry: Entry) -> some View {
+    /// The system's cards, on the page's ground where the bar is the app's.
+    private var style: LedgerUIFormStyle {
+        var style = LedgerUIFormStyle.system
+        style.paper = barless
+        style.leastRow = 52 + 1 / 3
+        style.leastTap = style.leastRow
+        style.pad = 15
+        style.top = 35
+        style.footerPad = 6 + 1 / 3
+        return style
+    }
+
+    private var sections: [LedgerUIFormSection] {
+        var sections: [LedgerUIFormSection] = []
+        if !loading, entries.isEmpty, error == nil {
+            sections.append(LedgerUIFormSection(id: "empty", items: [
+                .row(LedgerUIFormRow(id: "ledger-linux-files-empty", title: String(localized: "空文件夹"), token: .meta)),
+            ]))
+        }
+        let footer = path == "/root" ? String(localized: "这是内置 Linux 里的 /root，终端打开时就在这里。导入的文件放进当前文件夹。") : nil
+        if !entries.isEmpty || footer != nil {
+            sections.append(LedgerUIFormSection(id: "files", footer: footer, items: entries.map { .row(row($0)) }, footStyle: .body))
+        }
+        return sections
+    }
+
+    private func row(_ entry: Entry) -> LedgerUIFormRow {
+        var row = LedgerUIFormRow(id: "ledger-linux-file-\(entry.name)", title: entry.name, delete: LedgerUIFormAction { deleting = entry },
+                                  holds: true, labelled: true, stock: true, tinted: true)
         switch entry.kind {
         case .folder:
-            NavigationLink {
-                LedgerLinuxFilesView(path: child(entry.name))
-                    .environment(\.ledgerBarlessPush, barless)
-            } label: {
-                Label(entry.name, systemImage: "folder")
-            }
+            row.icon = "folder"
+            row.end = .disclosure
+            row.tap = LedgerUIFormAction { opened = entry }
         case .file:
-            Button {
-                open(entry)
-            } label: {
-                HStack {
-                    Label(entry.name, systemImage: "doc")
-                    Spacer()
-                    Text(ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file))
-                        .foregroundStyle(BalancedPalette.meta)
-                }
-            }
-            .buttonStyle(.plain)
+            row.icon = "doc"
+            row.value = ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file)
+            row.share = entry.url
+            row.tap = LedgerUIFormAction { open(entry) }
         case .link(let target):
-            HStack {
-                Label(entry.name, systemImage: "arrow.turn.down.right")
-                Spacer()
-                Text(target).lineLimit(1).truncationMode(.middle).foregroundStyle(BalancedPalette.meta)
-            }
+            row.icon = "arrow.turn.down.right"
+            row.value = target
+            row.brief = true
         case .other:
-            Label(entry.name, systemImage: "questionmark.square").foregroundStyle(BalancedPalette.meta)
+            row.icon = "questionmark.square"
+            row.token = .meta
         }
+        return row
     }
 
     private func child(_ name: String) -> String {
