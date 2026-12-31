@@ -230,7 +230,7 @@ final class LedgerAgentSessions: ObservableObject {
     /// Conversations kept; the oldest beyond this are deleted.
     static let limit = 200
     /// Turns that may run at once, the one on screen included.
-    static let maximumRunning = 1
+    static let maximumRunning = 3
     /// Conversations off screen kept alive once they stopped running; the
     /// saved copy stands in for those beyond it.
     static let maximumIdle = 8
@@ -319,6 +319,9 @@ final class LedgerAgentSessions: ObservableObject {
 
     /// The conversations answering now.
     var running: Set<UUID> { Set(live.filter(\.isRunning).map(\.id)) }
+
+    /// Another turn may start, in a conversation of its own.
+    var hasRoom: Bool { running.count < Self.maximumRunning }
 
     /// As many other conversations are answering as may run at once, so the
     /// one on screen cannot ask.
@@ -421,10 +424,10 @@ final class LedgerAgentSessions: ObservableObject {
 
     /// Takes the greeting AI 开账 left when it created the ledger, now that its
     /// ledger is bound: the new conversation opens with it, and a tap on one
-    /// of its steps is the first question. Nothing asks while a turn runs.
+    /// of its steps is the first question. It waits while no turn may start.
     func takeOpening() {
         guard let opening = pendingOpening, pendingOpeningLedger == nil || pendingOpeningLedger == ledgerID,
-              !current.isRunning, !busyElsewhere else { return }
+              hasRoom else { return }
         pendingOpening = nil
         pendingOpeningLedger = nil
         let next = LedgerAgentConversation()
@@ -458,9 +461,13 @@ final class LedgerAgentSessions: ObservableObject {
     }
 
     /// After a notification that a conversation in the background is done,
-    /// show it.
-    func showBackground() {
+    /// show it: the one named, or the last one left that is not answering.
+    func showBackground(_ id: UUID? = nil) {
         LedgerCrashLog.shared.record("Pilot：显示后台会话")
+        if let id, id == current.id || live.contains(where: { $0.id == id }) || saved.contains(where: { $0.id == id }) {
+            open(id)
+            return
+        }
         guard let done = backgrounds.last(where: { !$0.isRunning }) else { return }
         show(done)
     }
@@ -508,6 +515,9 @@ final class LedgerAgentSessions: ObservableObject {
     private func show(_ next: LedgerAgentConversation) {
         let previous = current
         save(previous)
+        // The page stays where it is and shows the next one in its place.
+        next.isOnScreen = previous.isOnScreen
+        previous.isOnScreen = false
         backgrounds.removeAll { $0 === next }
         if previous.isRunning || previous.holdsUnwrittenChange {
             backgrounds.append(previous)

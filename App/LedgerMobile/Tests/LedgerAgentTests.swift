@@ -1049,6 +1049,36 @@ final class LedgerAgentTests: XCTestCase {
     }
 
     @MainActor
+    func testSeveralConversationsAnswerAtOnceUpToTheLimit() async throws {
+        let sessions = LedgerAgentSessions()
+        sessions.bind(ledger: UUID(), storage: MemoryConversationStore().storage)
+        var asked: [LedgerAgentConversation] = []
+        for index in 0..<LedgerAgentSessions.maximumRunning {
+            XCTAssertFalse(sessions.busyElsewhere)
+            XCTAssertTrue(sessions.hasRoom)
+            let conversation = sessions.current
+            conversation.isOnScreen = true
+            conversation.send("问题 \(index)") { _, _, _ in
+                try? await Task.sleep(nanoseconds: 80_000_000)
+                return .init(ok: true, reply: "回答 \(index)")
+            }
+            asked.append(conversation)
+            sessions.startNew()
+            XCTAssertFalse(conversation.isOnScreen)
+            XCTAssertTrue(sessions.current.isOnScreen)
+        }
+        XCTAssertEqual(sessions.running, Set(asked.map(\.id)))
+        XCTAssertTrue(sessions.busyElsewhere)
+        XCTAssertFalse(sessions.hasRoom)
+        for conversation in asked { try await waitUntilIdle(conversation) }
+        XCTAssertFalse(sessions.busyElsewhere)
+        XCTAssertEqual(Set(sessions.saved.map(\.summary)), Set(asked.indices.map { "回答 \($0)" }))
+        // A notification opens the conversation it is about.
+        sessions.showBackground(asked[0].id)
+        XCTAssertTrue(sessions.current === asked[0])
+    }
+
+    @MainActor
     func testRunningConversationKeepsAnsweringAfterTheUserMovesOn() async throws {
         let sessions = LedgerAgentSessions()
         sessions.bind(ledger: UUID(), storage: MemoryConversationStore().storage)
@@ -1060,7 +1090,7 @@ final class LedgerAgentTests: XCTestCase {
         sessions.startNew()
         XCTAssertTrue(sessions.backgrounds.first === slow)
         XCTAssertTrue(slow.isRunning)
-        XCTAssertTrue(sessions.busyElsewhere)
+        XCTAssertEqual(sessions.running, [slow.id])
         try await waitUntilIdle(slow)
         XCTAssertFalse(sessions.busyElsewhere)
         XCTAssertEqual(sessions.saved.first?.summary, "答完了")

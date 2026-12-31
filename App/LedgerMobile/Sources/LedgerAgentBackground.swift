@@ -30,10 +30,15 @@ import ActivityKit
 /// anyway, so a request that died with the freeze counts as an interruption
 /// too.
 ///
-/// A turn that ends while the Agent screen is not in front of the user posts
-/// a local notification; tapping it opens the screen.
+/// Several conversations can answer at once. They share the audio, the
+/// continued task, the grace time and the Live Activity, which are held from
+/// the first turn's start to the last one's end; each turn keeps its own
+/// steps and its own reason for an interruption.
+///
+/// A turn that ends while its conversation is not in front of the user posts
+/// a local notification; tapping it opens that conversation.
 @MainActor
-final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
+final class LedgerAgentBackgroundRun {
     static let shared = LedgerAgentBackgroundRun()
 
     /// Continued tasks are registered per turn under this wildcard prefix,
@@ -51,24 +56,18 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
     var concealsContent = false
     /// Set from the assistant's settings: hold turns with silent audio.
     var keepsAwake = true
-    /// Why the last turn was interrupted, for the screen and the
-    /// notification; nil when it was not.
-    private(set) var interruptionCause: String?
-    /// Whether iOS froze the app at some point during the running turn.
-    private(set) var turnWasSuspended = false
-
-    private weak var conversation: LedgerAgentConversation?
-    /// From a turn's start to its end.
-    private var running = false
+    /// The latest turn of each conversation, kept after it ended for the
+    /// reason it was interrupted.
+    private var turns: [UUID: Turn] = [:]
+    private var running: [Turn] { turns.values.filter(\.running).sorted { $0.startedAt < $1.startedAt } }
     /// How long an answer runs before notification permission is asked for.
     static let notificationAskDelay: Duration = .seconds(8)
     private var grace: UIBackgroundTaskIdentifier = .invalid
+    /// When the first of the turns now running started.
     private var startedAt = Date()
-    private var steps = 0
+    /// Steps of the turns now running.
+    private var steps: Int { running.reduce(0) { $0 + $1.steps } }
     private var heartbeat: Task<Void, Never>?
-    /// When the heartbeat found the app had been frozen, until the turn
-    /// reports a step again.
-    private var thawedAt: Date?
     private var continued: AnyObject?
     private var continuedID: String?
     private let keepAlive = LedgerAgentKeepAlive.shared
@@ -76,25 +75,98 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
     private var activity: ActivityHandle?
     #endif
 
-    func turnStarted(question: String, conversation: LedgerAgentConversation) {
-        finishHolding()
-        endActivity(nil, immediately: true)
-        self.conversation = conversation
-        running = true
-        startedAt = Date()
-        steps = 0
-        interruptionCause = nil
-        turnWasSuspended = false
-        thawedAt = nil
+    /// One conversation's turn, from its start to its end; the conversation
+    /// reports to it.
+    @MainActor
+    final class Turn: LedgerAgentLifecycle {
+        private unowned let run: LedgerAgentBackgroundRun
+        fileprivate private(set) weak var conversation: LedgerAgentConversation?
+        fileprivate private(set) var running = false
+        fileprivate private(set) var startedAt = Date()
+        fileprivate private(set) var question = ""
+        fileprivate private(set) var steps = 0
+        /// Why the turn was interrupted; nil when it was not.
+        fileprivate(set) var interruptionCause: String?
+        /// Whether iOS froze the app at some point during the turn.
+        fileprivate(set) var turnWasSuspended = false
+        /// When the heartbeat found the app had been frozen, until the turn
+        /// reports a step again.
+        fileprivate var thawedAt: Date?
+
+        fileprivate init(run: LedgerAgentBackgroundRun, conversation: LedgerAgentConversation) {
+            self.run = run
+            self.conversation = conversation
+        }
+
+        func turnStarted(question: String, conversation: LedgerAgentConversation) {
+            self.question = question
+            startedAt = Date()
+            steps = 0
+            interruptionCause = nil
+            turnWasSuspended = false
+            thawedAt = nil
+            let first = run.running.isEmpty
+            running = true
+            run.started(self, first: first)
+        }
+
+        func turnStepped(_ step: LedgerAgentStep, count: Int) {
+            guard running else { return }
+            steps = count
+            thawedAt = nil
+            run.stepped(self, step)
+        }
+
+        func turnEnded(_ ending: LedgerAgentTurnEnding) {
+            guard running else { return }
+            running = false
+            run.ended(self, ending)
+        }
+
+        /// The system wants the background time back.
+        fileprivate func expire(_ cause: String) {
+            if interruptionCause == nil { interruptionCause = cause }
+            if let conversation, conversation.isRunning { conversation.interrupt() }
+            // Its conversation is gone, or no longer reports here.
+            if running { turnEnded(.stopped) }
+        }
+    }
+
+    /// What a conversation reports its turns to. The conversation holds it
+    /// weakly; it lives here.
+    func turn(for conversation: LedgerAgentConversation) -> Turn {
+        if let turn = turns[conversation.id], turn.conversation === conversation { return turn }
+        turns = turns.filter { $0.value.running || $0.value.conversation != nil }
+        let turn = Turn(run: self, conversation: conversation)
+        turns[conversation.id] = turn
+        return turn
+    }
+
+    /// Why the conversation's last turn was interrupted, for the screen.
+    func interruptionCause(of id: UUID) -> String? { turns[id]?.interruptionCause }
+
+    private func started(_ turn: Turn, first: Bool) {
         // Asked only once an answer runs long enough that the user may leave
         // and want word when it is done; a quick answer never interrupts
         // itself with the system prompt.
-        let turnStart = startedAt
-        Task { @MainActor [weak self] in
+        let turnStart = turn.startedAt
+        Task { @MainActor [weak turn] in
             try? await Task.sleep(for: Self.notificationAskDelay)
-            guard let self, self.running, self.startedAt == turnStart else { return }
+            guard let turn, turn.running, turn.startedAt == turnStart else { return }
             LedgerAgentNotifications.shared.requestAuthorizationIfNeeded()
         }
+        let subtitle = concealsContent ? String(localized: "正在处理你的问题") : turn.question
+        guard first else {
+            // What holds the turns already running holds this one too. The
+            // audio may have been lost since, and can start again only while
+            // the app is in front, as it is now.
+            if keepsAwake { keepAlive.start() }
+            show(subtitle)
+            return
+        }
+        finishHolding()
+        endActivity(nil, immediately: true)
+        startedAt = turn.startedAt
         // Started here, while the app is in front: iOS does not start new
         // playback for an app already in the background.
         if keepsAwake {
@@ -104,36 +176,54 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
         }
         holdGrace()
         startHeartbeat()
-        let subtitle = concealsContent ? String(localized: "正在处理你的问题") : question
         #if !targetEnvironment(macCatalyst)
         if #available(iOS 26.0, *), submitContinued(subtitle: subtitle) { return }
         #endif
         startActivity()
     }
 
-    func turnStepped(_ step: LedgerAgentStep, count: Int) {
-        steps = count
-        thawedAt = nil
+    private func stepped(_ turn: Turn, _ step: LedgerAgentStep) {
         let detail = !concealsContent ? step.title
-            : count == 0 ? String(localized: "正在准备") : String(localized: "正在处理（第 \(count) 步）")
+            : turn.steps == 0 ? String(localized: "正在准备") : String(localized: "正在处理（第 \(turn.steps) 步）")
         #if !targetEnvironment(macCatalyst)
         if #available(iOS 26.0, *), let task = continued as? BGContinuedProcessingTask {
-            task.updateTitle(String(localized: "Pilot 正在处理"), subtitle: detail)
             advanceProgress(task, stepped: true)
         }
         #endif
-        updateActivity(.init(phase: .running, detail: detail, steps: count))
+        show(detail)
     }
 
-    func turnEnded(_ ending: LedgerAgentTurnEnding) {
-        guard running else { return }
-        running = false
+    /// Puts what a turn is doing on the Lock Screen, and how many are
+    /// running when it is not the only one.
+    private func show(_ detail: String) {
+        let count = running.count
+        #if !targetEnvironment(macCatalyst)
+        if #available(iOS 26.0, *), let task = continued as? BGContinuedProcessingTask {
+            task.updateTitle(count > 1 ? String(localized: "Pilot 正在处理 \(count) 个对话") : String(localized: "Pilot 正在处理"),
+                             subtitle: detail)
+        }
+        #endif
+        let line = count > 1 ? String(localized: "\(count) 个对话 · \(detail)") : detail
+        updateActivity(.init(phase: .running, detail: line, steps: steps))
+    }
+
+    private func ended(_ turn: Turn, _ ending: LedgerAgentTurnEnding) {
+        let conversation = turn.conversation
         let seen = UIApplication.shared.applicationState == .active && conversation?.isOnScreen == true
         LedgerCrashLog.shared.record("assistant turn ended \(Self.crashLabel(ending)) seen=\(seen)")
-        if ending == .interrupted, interruptionCause == nil {
-            interruptionCause = String(localized: "App 在后台的时间用完了")
+        if ending == .interrupted, turn.interruptionCause == nil {
+            turn.interruptionCause = String(localized: "App 在后台的时间用完了")
         }
-        let summary = Self.summary(ending, concealed: concealsContent, cause: interruptionCause)
+        let summary = Self.summary(ending, concealed: concealsContent, cause: turn.interruptionCause)
+        if !seen, ending != .stopped {
+            LedgerAgentNotifications.shared.post(title: summary.title, subtitle: concealsContent ? nil : turn.question,
+                                                 body: summary.body, conversation: conversation?.id)
+        }
+        // The others go on under the same holding.
+        if let next = running.last {
+            show(concealsContent ? String(localized: "正在处理你的问题") : next.question)
+            return
+        }
         #if !targetEnvironment(macCatalyst)
         if #available(iOS 26.0, *), let task = continued as? BGContinuedProcessingTask {
             task.updateTitle(summary.title, subtitle: summary.body)
@@ -144,12 +234,9 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
         }
         #endif
         if let phase = summary.phase {
-            endActivity(.init(phase: phase, detail: summary.body, steps: steps), immediately: seen)
+            endActivity(.init(phase: phase, detail: summary.body, steps: turn.steps), immediately: seen)
         } else {
             endActivity(nil, immediately: true)
-        }
-        if !seen, ending != .stopped {
-            LedgerAgentNotifications.shared.post(title: summary.title, body: summary.body)
         }
         finishHolding()
     }
@@ -166,12 +253,11 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
         }
     }
 
-    /// The Agent screen is in front of the user: what the Lock Screen and the
+    /// The conversation is in front of the user: what the Lock Screen and the
     /// notification list said about it is now old news.
-    func conversationSeen() {
-        guard !running else { return }
-        endActivity(nil, immediately: true)
-        LedgerAgentNotifications.shared.clearDelivered()
+    func conversationSeen(_ id: UUID) {
+        if running.isEmpty { endActivity(nil, immediately: true) }
+        LedgerAgentNotifications.shared.clearDelivered(conversation: id)
     }
 
     /// Whatever is left of the background grace time. Asked again when the
@@ -190,30 +276,24 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
             UIApplication.shared.endBackgroundTask(grace)
             grace = .invalid
         }
-        guard running, continued == nil, !keepAlive.isHolding else { return }
+        guard !running.isEmpty, continued == nil, !keepAlive.isHolding else { return }
         expire(String(localized: "App 在后台的时间用完了"))
     }
 
     /// A call or another app took the audio session.
     private func keepAliveLost() {
-        guard running else { return }
+        guard !running.isEmpty else { return }
         if continued == nil { holdGrace() }
-        interruptionCause = String(localized: "后台保活被来电或其他 App 的声音打断")
+        for turn in running { turn.interruptionCause = String(localized: "后台保活被来电或其他 App 的声音打断") }
         keepAlive.onRegained = { [weak self] in
-            // Back in time: the turn never stopped.
-            guard let self, self.running else { return }
-            self.interruptionCause = nil
+            // Back in time: the turns never stopped.
+            for turn in self?.running ?? [] { turn.interruptionCause = nil }
         }
     }
 
     /// The system wants the background time back.
     private func expire(_ cause: String) {
-        if interruptionCause == nil { interruptionCause = cause }
-        if let conversation, conversation.isRunning {
-            conversation.interrupt()
-        } else {
-            finishHolding()
-        }
+        for turn in running { turn.expire(cause) }
     }
 
     /// Ticks every two seconds while a turn runs: it keeps a continued task's
@@ -225,21 +305,25 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
             var last = Date()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
-                guard let self, self.running, !Task.isCancelled else { return }
+                guard let self, !self.running.isEmpty, !Task.isCancelled else { return }
                 let now = Date()
                 if now.timeIntervalSince(last) > Self.suspensionGap {
-                    self.turnWasSuspended = true
-                    self.thawedAt = now
-                    if self.interruptionCause == nil {
-                        self.interruptionCause = String(localized: "App 在后台被系统暂停，连接断开了")
+                    for turn in self.running {
+                        turn.turnWasSuspended = true
+                        turn.thawedAt = now
+                        if turn.interruptionCause == nil {
+                            turn.interruptionCause = String(localized: "App 在后台被系统暂停，连接断开了")
+                        }
                     }
                 }
                 last = now
-                if let thawed = self.thawedAt, now.timeIntervalSince(thawed) > Self.signOfLifeLimit {
-                    self.thawedAt = nil
-                    self.expire(String(localized: "App 在后台被系统暂停，连接断开了"))
-                    return
+                for turn in self.running {
+                    guard let thawed = turn.thawedAt, now.timeIntervalSince(thawed) > Self.signOfLifeLimit else { continue }
+                    turn.thawedAt = nil
+                    turn.expire(String(localized: "App 在后台被系统暂停，连接断开了"))
                 }
+                // The last of them ended here, and with it this heartbeat.
+                if self.running.isEmpty { return }
                 #if !targetEnvironment(macCatalyst)
                 if #available(iOS 26.0, *), let task = self.continued as? BGContinuedProcessingTask {
                     self.advanceProgress(task, stepped: false)
@@ -322,7 +406,7 @@ final class LedgerAgentBackgroundRun: LedgerAgentLifecycle {
     /// still playing the turn goes on, shown by a Live Activity instead.
     @available(iOS 26.0, *)
     private func continuedExpired() {
-        guard running else { return }
+        guard !running.isEmpty else { return }
         guard keepAlive.isHolding else {
             expire(String(localized: "系统收回了后台处理时间"))
             return
@@ -467,15 +551,19 @@ final class LedgerAgentNotifications {
     static let shared = LedgerAgentNotifications()
     nonisolated static let thread = "ledger-agent"
 
-    /// Opens the Agent screen; set by the app once its session exists.
-    var open: (() -> Void)? {
+    /// Opens the Agent screen on the conversation a notification was about,
+    /// nil when it does not say; set by the app once its session exists.
+    var open: ((UUID?) -> Void)? {
         didSet {
-            guard pendingOpen, let open else { return }
-            pendingOpen = false
-            open()
+            guard let pending = pendingOpen, let open else { return }
+            pendingOpen = nil
+            open(pending.conversation)
         }
     }
-    private var pendingOpen = false
+    private struct PendingOpen { let conversation: UUID? }
+    /// A tap that came before `open` was set.
+    private var pendingOpen: PendingOpen?
+    nonisolated private static let conversationKey = "conversation"
     private var askedForAuthorization = false
 
     func requestAuthorizationIfNeeded() {
@@ -484,9 +572,13 @@ final class LedgerAgentNotifications {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    func post(title: String, body: String) {
+    /// `subtitle` is the question, which tells apart the conversations that
+    /// answer at once.
+    func post(title: String, subtitle: String?, body: String, conversation: UUID?) {
         let content = UNMutableNotificationContent()
         content.title = title
+        if let subtitle { content.subtitle = LedgerAgentBackgroundRun.snippet(subtitle, limit: 60) }
+        if let conversation { content.userInfo = [Self.conversationKey: conversation.uuidString] }
         content.body = body
         content.sound = .default
         content.threadIdentifier = Self.thread
@@ -494,17 +586,28 @@ final class LedgerAgentNotifications {
         UNUserNotificationCenter.current().add(request) { _ in }
     }
 
-    func clearDelivered() {
+    /// The conversation a notification is about, nil for one that does not say.
+    nonisolated static func conversation(in userInfo: [AnyHashable: Any]) -> UUID? {
+        (userInfo[conversationKey] as? String).flatMap(UUID.init(uuidString:))
+    }
+
+    /// Removes what the notification list says about a conversation, and what
+    /// does not name one.
+    func clearDelivered(conversation id: UUID) {
         UNUserNotificationCenter.current().getDeliveredNotifications { delivered in
-            let ids = delivered.filter { $0.request.content.threadIdentifier == Self.thread }.map(\.request.identifier)
+            let ids = delivered.map(\.request).filter { request in
+                guard request.content.threadIdentifier == Self.thread else { return false }
+                let about = Self.conversation(in: request.content.userInfo)
+                return about == nil || about == id
+            }.map(\.identifier)
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
     }
 
     /// A tap on one of this thread's notifications.
-    func route() {
+    func route(conversation: UUID?) {
         LedgerCrashLog.shared.record("Pilot 通知：路由")
-        if let open { open() } else { pendingOpen = true }
+        if let open { open(conversation) } else { pendingOpen = PendingOpen(conversation: conversation) }
     }
 }
 #endif
