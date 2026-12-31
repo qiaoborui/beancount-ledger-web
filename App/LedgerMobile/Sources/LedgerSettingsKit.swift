@@ -613,8 +613,9 @@ final class LedgerUIListCardRow: UIView {
     private let content: UIStackView
     private var least: NSLayoutConstraint!
 
-    /// At the accessibility sizes (`large`) the symbol gives its room to the text.
-    init(symbol: String?, title: String, detail: String? = nil, symbolWidth: CGFloat = 26, large: Bool = false,
+    /// At the accessibility sizes (`large`) the symbol gives its room to the text,
+    /// and what a `stacked` row ends in goes under it, as in the rows of a form.
+    init(symbol: String?, title: String, detail: String? = nil, symbolWidth: CGFloat = 26, large: Bool = false, stacked: Bool = false,
          dimmed: Bool = false, trailing: UIView? = LedgerUI.chevron(), onTap: (() -> Void)? = nil) {
         let titleLabel = UILabel()
         let detailLabel = UILabel()
@@ -623,7 +624,12 @@ final class LedgerUIListCardRow: UIView {
         let text = LedgerUI.stack([titleLabel, detailLabel], spacing: 2)
         let icon = large ? nil : symbol.map { LedgerUI.symbol($0, size: 19, color: .ledgerThemed(.ink)) }
         icon?.widthAnchor.constraint(equalToConstant: symbolWidth).isActive = true
-        content = LedgerUI.stack([icon, text, trailing].compactMap { $0 }, axis: .horizontal, spacing: 12, alignment: .center)
+        let under = large && stacked
+        if under, let trailing {
+            content = LedgerUI.stack([text, LedgerUI.stack([LedgerUI.spacer(), trailing], axis: .horizontal, spacing: 0, alignment: .center)], spacing: 4)
+        } else {
+            content = LedgerUI.stack([icon, text, trailing].compactMap { $0 }, axis: .horizontal, spacing: 12, alignment: .center)
+        }
         super.init(frame: .zero)
         titleLabel.numberOfLines = 0
         detailLabel.numberOfLines = large ? 0 : 1
@@ -652,7 +658,7 @@ final class LedgerUIListCardRow: UIView {
             content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: LedgerSpace.card),
             content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -LedgerSpace.card),
             content.centerYAnchor.constraint(equalTo: centerYAnchor),
-            content.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 10),
+            content.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: under ? 6 : 10),
             rule.leadingAnchor.constraint(equalTo: leadingAnchor, constant: LedgerSpace.card),
             rule.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -LedgerSpace.card),
             rule.topAnchor.constraint(equalTo: topAnchor, constant: -0.5),

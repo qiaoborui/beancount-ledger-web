@@ -493,12 +493,6 @@ private struct LedgerRecurringEditor: View {
     }
 }
 
-extension View {
-    /// The system's date button does not wrap: at the largest text sizes it is
-    /// wider than the screen and pushes the whole form past both edges.
-    func recurringControlSize() -> some View { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
-}
-
 private enum LedgerRecurringText {
     /// "1月5日", with the year when it is not this one.
     static func day(_ text: String) -> String {
