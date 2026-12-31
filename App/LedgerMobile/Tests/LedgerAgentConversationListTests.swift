@@ -221,7 +221,7 @@ final class LedgerAgentConversationListTests: XCTestCase {
         sessions.open(newer.id)
         XCTAssertEqual(sessions.saved.map(\.id), [older.id, newer.id])
         await gate.open()
-        try await waitFor { sessions.background?.isRunning == false }
+        try await waitFor { sessions.backgrounds.first?.isRunning == false }
         XCTAssertEqual(sessions.saved.map(\.id), [older.id, newer.id])
         try await waitFor { await store.record(older.id)?.messages.count == 4 }
         XCTAssertEqual(sessions.saved.map(\.id), [older.id, newer.id])

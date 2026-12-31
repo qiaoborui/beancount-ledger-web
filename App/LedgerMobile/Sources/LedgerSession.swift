@@ -3997,6 +3997,8 @@ final class LedgerSession: ObservableObject {
     /// the conversation whose turn ended, not whatever is on screen. A plain
     /// `ledger://agent` link keeps the current conversation.
     private var revealsBackgroundAgent = false
+    /// The conversation that notification was about, when it says.
+    private var revealedConversation: UUID?
     /// A widget day that arrived while the scene was inactive; it becomes the
     /// sheet's request once the scene is active again.
     private var deferredWidgetExpenseDay: String?
@@ -4092,7 +4094,7 @@ final class LedgerSession: ObservableObject {
                 // screen. Either way this runs on the active, ready path.
                 if revealsBackgroundAgent {
                     revealsBackgroundAgent = false
-                    LedgerAgentSessions.shared.showBackground()
+                    LedgerAgentSessions.shared.showBackground(revealedConversation)
                 }
                 LedgerCrashLog.shared.record("外部路由：打开 Pilot")
                 agentPresented = true
@@ -4161,7 +4163,8 @@ final class LedgerSession: ObservableObject {
     /// A tap on the assistant's completion notification: open the assistant
     /// and reveal the conversation whose turn just ended. It goes through the
     /// same ready + active route as every other link.
-    func openAgentFromNotification() {
+    func openAgentFromNotification(conversation: UUID? = nil) {
+        revealedConversation = conversation
         applyWidgetURL(URL(string: "ledger://agent")!, revealsBackground: true)
     }
 

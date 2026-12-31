@@ -566,13 +566,11 @@ struct LedgerAgentHistoryColumnHost: View {
             // Only a turn starting or ending redraws the rows, not each word
             // of a reply.
             .onReceive(sessions.$current.map(\.objectWillChange).switchToLatest()) { _ in updateRunning() }
-            .onReceive(sessions.$background.map { $0?.objectWillChange.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher() }
+            .onReceive(sessions.$backgrounds.map { Publishers.MergeMany($0.map(\.objectWillChange)) }
                 .switchToLatest()) { _ in updateRunning() }
     }
 
-    private func runningNow() -> Set<UUID> {
-        Set([sessions.current, sessions.background].compactMap { $0 }.filter(\.isRunning).map(\.id))
-    }
+    private func runningNow() -> Set<UUID> { sessions.running }
 
     private func updateRunning() {
         // objectWillChange comes before the change: read it after.

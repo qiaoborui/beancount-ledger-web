@@ -2,10 +2,12 @@ package mobileagent
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/MichaelKinsy/PiG/ai"
@@ -185,5 +187,57 @@ func TestTurnWithoutMemoryPathOffersNoMemoryTools(t *testing.T) {
 		"provider": "faux", "model": "faux-1", "apiKey": "test", "message": "hi"})
 	if !response.OK || response.MemoryUpdated || slices.Contains(tools, "edit_memory") || strings.Contains(prompt, "MEMORY.md") {
 		t.Fatalf("memory leaked into a turn without it: %+v %v", response, tools)
+	}
+}
+
+func TestTwoConversationsKeepEachOthersMemory(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "agent-memory")
+	open := func() *memoryFile {
+		memory, err := openMemory(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return memory
+	}
+	first, second := open(), open()
+	var wait sync.WaitGroup
+	for i := range 20 {
+		for name, memory := range map[string]*memoryFile{"a": first, "b": second} {
+			wait.Go(func() {
+				raw := fmt.Sprintf(`{"path":"MEMORY.md","old_string":"","new_string":"- %s%d;"}`, name, i)
+				if _, err := memory.edit(json.RawMessage(raw)); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+	}
+	wait.Wait()
+	content, err := first.folder.Read("MEMORY.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 20 {
+		for _, name := range []string{"a", "b"} {
+			if line := fmt.Sprintf("- %s%d;", name, i); !strings.Contains(content, line) {
+				t.Errorf("lost %q", line)
+			}
+		}
+	}
+
+	// Replacing the whole file from an old reading is refused until it is
+	// read again.
+	third, fourth := open(), open()
+	if _, err := third.edit(json.RawMessage(`{"path":"MEMORY.md","old_string":"","new_string":"- 新的一条"}`)); err != nil {
+		t.Fatal(err)
+	}
+	rewrite := json.RawMessage(`{"path":"MEMORY.md","content":"- 整理过","description":""}`)
+	if _, err := fourth.write(rewrite); err == nil {
+		t.Fatal("a stale rewrite dropped another conversation's memory")
+	}
+	if _, err := fourth.read(json.RawMessage(`{"path":"MEMORY.md"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fourth.write(rewrite); err != nil {
+		t.Fatal(err)
 	}
 }

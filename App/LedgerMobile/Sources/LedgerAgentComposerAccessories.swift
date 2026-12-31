@@ -496,7 +496,7 @@ final class LedgerAgentComposerNoticesView: UIView {
         for view in column.arrangedSubviews { view.removeFromSuperview() }
         if inputs.busy {
             column.addArrangedSubview(inset(LedgerAgentAccessory.label(
-                String(localized: "另一个对话正在回答，答完后才能在这里提问"), size: LedgerType.note, color: .secondaryLabel, lines: 0)))
+                String(localized: "已有 \(LedgerAgentSessions.maximumRunning) 个对话在回答，等其中一个答完再提问"), size: LedgerType.note, color: .secondaryLabel, lines: 0)))
         }
         if let number = inputs.editing { column.addArrangedSubview(editBanner(number)) }
         if !inputs.staged.isEmpty || inputs.attaching || inputs.attachError != nil {

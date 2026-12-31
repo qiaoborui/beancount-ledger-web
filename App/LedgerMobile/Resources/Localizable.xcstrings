@@ -248,6 +248,16 @@
         }
       }
     },
+    "%lld 个对话 · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld conversations · %2$@"
+          }
+        }
+      }
+    },
     "%lld 个文件没有登记" : {
       "localizations" : {
         "en" : {
@@ -1070,6 +1080,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” is shown again"
+          }
+        }
+      }
+    },
+    "已有 %lld 个对话在回答，等其中一个答完再提问" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld conversations are already answering; ask here once one finishes"
           }
         }
       }
@@ -6099,6 +6119,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pilot is working"
+          }
+        }
+      }
+    },
+    "Pilot 正在处理 %lld 个对话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilot is working on %lld conversations"
           }
         }
       }
@@ -13386,16 +13416,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Change = current − baseline; change rate = change ÷ |baseline|. No rate when the baseline is zero. Net = income − expenses; transfers aren't counted."
-          }
-        }
-      }
-    },
-    "另一个对话正在回答，答完后才能在这里提问" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Another conversation is answering; you can ask here once it finishes"
           }
         }
       }

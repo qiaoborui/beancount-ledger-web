@@ -217,6 +217,7 @@ final class LedgerAgentChatModel: ObservableObject {
         rowPinned = false
         attachError = nil
         draft = sessions.unsentText(for: conversation.id)
+        if conversation.isOnScreen, sceneActive { LedgerAgentBackgroundRun.shared.conversationSeen(conversation.id) }
     }
 
     // MARK: Derived
@@ -328,7 +329,7 @@ final class LedgerAgentChatModel: ObservableObject {
         drawer.revise = { [weak self] in self?.revise($0) }
         drawer.ask = { [weak self] in self?.ask($0) }
         conversation.isOnScreen = tabSelected
-        if tabSelected { LedgerAgentBackgroundRun.shared.conversationSeen() }
+        if tabSelected { LedgerAgentBackgroundRun.shared.conversationSeen(conversation.id) }
         resumeIfInterrupted()
         // Only past a minute: the greeting reads the hour, and a new value
         // redraws the whole page.
@@ -361,7 +362,7 @@ final class LedgerAgentChatModel: ObservableObject {
         tabSelected = selected
         conversation.isOnScreen = selected
         if selected {
-            LedgerAgentBackgroundRun.shared.conversationSeen()
+            LedgerAgentBackgroundRun.shared.conversationSeen(conversation.id)
             resumeIfInterrupted()
         } else {
             setFieldFocus(false)
@@ -418,15 +419,16 @@ final class LedgerAgentChatModel: ObservableObject {
     }
 
     /// A question from Siri, a shortcut or a ledger://agent?q= link starts a
-    /// conversation of its own, unless one is answering.
+    /// conversation of its own, unless as many as may run are answering.
     func takePendingQuestion() {
         guard let question = session.takePendingAgentQuestion() else { return }
-        if !sessions.current.isRunning, !sessions.busyElsewhere { sessions.startNew() }
+        if sessions.hasRoom { sessions.startNew() }
         sessions.queuedQuestion = question
     }
 
     /// Files the share sheet sent here start a conversation of their own,
-    /// unless one is answering; they wait in their inbox till then.
+    /// unless as many as may run are answering; they wait in their inbox
+    /// till then.
     func takeSharedFiles() async {
         guard session.localRepository != nil, sessions.queuedShare == nil else { return }
         let waiting = await Task.detached(priority: .userInitiated) {
@@ -434,7 +436,7 @@ final class LedgerAgentChatModel: ObservableObject {
         }.value
         let items = waiting.filter { !sessions.takenShares.contains($0.id) }
         guard !items.isEmpty, sessions.queuedShare == nil,
-              !sessions.current.isRunning, !sessions.busyElsewhere else { return }
+              sessions.hasRoom else { return }
         sessions.takenShares.formUnion(items.map(\.id))
         sessions.startNew()
         sessions.queuedShare = LedgerAgentSharedDelivery(items: items)
@@ -481,12 +483,18 @@ final class LedgerAgentChatModel: ObservableObject {
         if readable != inboxItems { inboxItems = readable }
     }
 
-    /// A turn the system cut short goes on by itself once the user is back on
-    /// this screen with the ledger unlocked.
+    /// The turns the system cut short go on by themselves once the user is
+    /// back on this screen with the ledger unlocked, those of conversations
+    /// behind it included.
     func resumeIfInterrupted() {
-        guard conversation.isOnScreen, sceneActive, !session.privacyShielded, !sessions.busyElsewhere,
-              !attaching, settings.hasKey, let question = conversation.takeResumableQuestion() else { return }
-        send(question, clearsComposer: draft == question)
+        guard conversation.isOnScreen, sceneActive, !session.privacyShielded, settings.hasKey else { return }
+        if !sessions.busyElsewhere, !attaching, let question = conversation.takeResumableQuestion() {
+            send(question, clearsComposer: draft == question)
+        }
+        for behind in sessions.backgrounds where sessions.hasRoom && !behind.isRunning {
+            guard let question = behind.takeResumableQuestion(), let reporting = turnReporting(of: behind) else { continue }
+            behind.send(question, reporting: reporting)
+        }
     }
 
     // MARK: Sending
@@ -557,6 +565,10 @@ final class LedgerAgentChatModel: ObservableObject {
     /// it. nil when no turn can start now.
     func turnReporting() -> LedgerAgentConversation.SendReporting? {
         guard !sessions.busyElsewhere, !attaching else { return nil }
+        return turnReporting(of: conversation)
+    }
+
+    private func turnReporting(of conversation: LedgerAgentConversation) -> LedgerAgentConversation.SendReporting? {
         guard let repository = session.localRepository, !session.privacyShielded else { return nil }
         let key: String
         do { key = try settings.apiKey() } catch {
@@ -576,7 +588,7 @@ final class LedgerAgentChatModel: ObservableObject {
         // The App's own settings travel with the turn, so the assistant can
         // read and change them; the conversation applies what it changed.
         let appSettings = LedgerAgentAppSettings.load(valuationCurrency: session.ledger?.valuationCurrency ?? "CNY")
-        let conversation = conversation, conversationID = conversation.id
+        let conversationID = conversation.id
         // The turn gets no draft to edit (`openAgentDraft`); this tells the
         // model why, and that the figures lack the plugins' effects.
         let readOnlyNote = session.isReadOnlyLedger ? String(localized:
@@ -585,7 +597,7 @@ final class LedgerAgentChatModel: ObservableObject {
         conversation.editor = .live(repository)
         conversation.writePolicy = settings.writePolicy
         conversation.appSettings = .live(session)
-        conversation.lifecycle = LedgerAgentBackgroundRun.shared
+        conversation.lifecycle = LedgerAgentBackgroundRun.shared.turn(for: conversation)
         LedgerAgentBackgroundRun.shared.concealsContent = session.localPrivacyProtectionEnabled
         LedgerAgentBackgroundRun.shared.keepsAwake = settings.keepsAwake
         #if DEBUG && targetEnvironment(simulator)

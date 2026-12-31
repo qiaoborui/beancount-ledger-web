@@ -215,19 +215,25 @@ struct LedgerAgentHistoryGroup: Equatable, Identifiable, Sendable {
     }
 }
 
-/// The Pilot conversations of the open ledger: the one on screen, one that
-/// is still answering after the user moved on, and the saved history.
+/// The Pilot conversations of the open ledger: the one on screen, those kept
+/// alive after the user moved on, and the saved history.
 ///
-/// Only one turn runs at a time. Moving to another conversation does not stop
-/// a running turn: that conversation stays alive here until it ends, and
-/// while it runs no other conversation can ask. A conversation is saved
-/// whenever a turn, a write or a discard settles; leaving one drops its
-/// draft, so a change it never wrote is lost and the saved copy says so.
+/// Moving to another conversation does not stop a running turn, nor drop a
+/// change still waiting to be written: that conversation stays alive in
+/// `backgrounds`, with its draft, until the user comes back to it. At most
+/// `maximumRunning` turns run at once. A conversation is saved whenever a
+/// turn, a write or a discard settles. Drafts live only while the app runs,
+/// so a change not written by then is lost and the saved copy says so.
 @MainActor
 final class LedgerAgentSessions: ObservableObject {
     static let shared = LedgerAgentSessions()
     /// Conversations kept; the oldest beyond this are deleted.
     static let limit = 200
+    /// Turns that may run at once, the one on screen included.
+    static let maximumRunning = 3
+    /// Conversations off screen kept alive once they stopped running; the
+    /// saved copy stands in for those beyond it.
+    static let maximumIdle = 8
 
     /// Reads and writes saved conversations; the ledger's workspace in the
     /// app, memory in tests.
@@ -259,9 +265,9 @@ final class LedgerAgentSessions: ObservableObject {
     @Published private(set) var current: LedgerAgentConversation
     /// Last used first (`LedgerAgentSavedConversation.newerFirst`).
     @Published private(set) var saved: [LedgerAgentSavedConversation] = []
-    /// A conversation the user moved away from while it was answering. It
-    /// stays until it ends and the user opens it, or another takes its place.
-    @Published private(set) var background: LedgerAgentConversation?
+    /// The conversations the user moved away from while they were answering
+    /// or held a change not written yet, in the order they were left.
+    @Published private(set) var backgrounds: [LedgerAgentConversation] = []
     /// A question from Siri or a shortcut for the conversation on screen to
     /// send once it can.
     @Published var queuedQuestion: String?
@@ -299,17 +305,27 @@ final class LedgerAgentSessions: ObservableObject {
     func recentQuestions(limit: Int = 12) -> [String] {
         var seen = Set<String>()
         var questions: [String] = []
-        let live = [current, background].compactMap { $0 }.flatMap { $0.messages.filter { $0.role == .user }.map(\.text).reversed() }
+        let asked = live.flatMap { $0.messages.filter { $0.role == .user }.map(\.text).reversed() }
         let stored = saved.flatMap { $0.messages.filter { $0.role == LedgerAgentMessage.Role.user.rawValue }.map(\.text).reversed() }
-        for question in live + stored where seen.insert(question).inserted {
+        for question in asked + stored where seen.insert(question).inserted {
             questions.append(question)
             if questions.count == limit { break }
         }
         return questions
     }
 
-    /// Another conversation is answering, so the one on screen cannot ask.
-    var busyElsewhere: Bool { background?.isRunning == true }
+    /// The conversation on screen, then the ones kept alive behind it.
+    var live: [LedgerAgentConversation] { [current] + backgrounds }
+
+    /// The conversations answering now.
+    var running: Set<UUID> { Set(live.filter(\.isRunning).map(\.id)) }
+
+    /// Another turn may start, in a conversation of its own.
+    var hasRoom: Bool { running.count < Self.maximumRunning }
+
+    /// As many other conversations are answering as may run at once, so the
+    /// one on screen cannot ask.
+    var busyElsewhere: Bool { backgrounds.filter(\.isRunning).count >= Self.maximumRunning }
 
     /// What the header calls a live conversation, the way the history will.
     func title(of conversation: LedgerAgentConversation) -> String {
@@ -357,8 +373,8 @@ final class LedgerAgentSessions: ObservableObject {
     func bind(ledger id: UUID, storage: Storage) {
         guard ledgerID != id else { return }
         if ledgerID != nil {
-            background?.reset()
-            background = nil
+            for conversation in backgrounds { conversation.reset() }
+            backgrounds = []
             current.reset()
             current = LedgerAgentConversation()
             // A greeting belongs to the ledger it was written for; AI 开账
@@ -381,7 +397,7 @@ final class LedgerAgentSessions: ObservableObject {
             #if DEBUG && targetEnvironment(simulator)
             if records.isEmpty { await self.seedTestHistory(storage) }
             #endif
-            let keep = Set(records.map(\.id) + [self.current.id, self.background?.id].compactMap { $0 })
+            let keep = Set(records.map(\.id) + self.live.map(\.id))
             await storage.sweepAttachments(keep)
         }
     }
@@ -394,7 +410,7 @@ final class LedgerAgentSessions: ObservableObject {
         Task { [weak self] in
             let records = await Self.decodeOffMain(await storage.load())
             guard let self, self.ledgerID == id else { return }
-            let live = Set([self.current.id, self.background?.id].compactMap { $0 })
+            let live = Set(self.live.map(\.id))
             let kept = self.saved.filter { live.contains($0.id) }
             self.saved = []
             self.merge(kept + records)
@@ -408,10 +424,10 @@ final class LedgerAgentSessions: ObservableObject {
 
     /// Takes the greeting AI 开账 left when it created the ledger, now that its
     /// ledger is bound: the new conversation opens with it, and a tap on one
-    /// of its steps is the first question. Nothing asks while a turn runs.
+    /// of its steps is the first question. It waits while no turn may start.
     func takeOpening() {
         guard let opening = pendingOpening, pendingOpeningLedger == nil || pendingOpeningLedger == ledgerID,
-              !current.isRunning, !busyElsewhere else { return }
+              hasRoom else { return }
         pendingOpening = nil
         pendingOpeningLedger = nil
         let next = LedgerAgentConversation()
@@ -422,8 +438,8 @@ final class LedgerAgentSessions: ObservableObject {
     /// Shows a saved conversation.
     func open(_ id: UUID) {
         if id != current.id {
-            if let background, background.id == id {
-                show(background)
+            if let kept = backgrounds.first(where: { $0.id == id }) {
+                show(kept)
             } else {
                 guard let record = saved.first(where: { $0.id == id }) else { return }
                 let reopened = LedgerAgentConversation(restoring: record)
@@ -444,27 +460,29 @@ final class LedgerAgentSessions: ObservableObject {
         }
     }
 
-    /// After a notification about the conversation in the background, show it.
-    func showBackground() {
+    /// After a notification that a conversation in the background is done,
+    /// show it: the one named, or the last one left that is not answering.
+    func showBackground(_ id: UUID? = nil) {
         LedgerCrashLog.shared.record("Pilot：显示后台会话")
-        guard let background, !background.isRunning else { return }
-        show(background)
+        if let id, id == current.id || live.contains(where: { $0.id == id }) || saved.contains(where: { $0.id == id }) {
+            open(id)
+            return
+        }
+        guard let done = backgrounds.last(where: { !$0.isRunning }) else { return }
+        show(done)
     }
 
-    /// The running conversation cannot be deleted; the one on screen is
+    /// A running conversation cannot be deleted; the one on screen is
     /// replaced by a new one.
     func delete(_ id: UUID) {
-        guard background?.id != id || background?.isRunning == false else { return }
+        guard backgrounds.first(where: { $0.id == id })?.isRunning != true else { return }
         if current.id == id {
             if current.isRunning { return }
             current.reset()
             current = LedgerAgentConversation()
             wire(current)
         }
-        if background?.id == id {
-            background?.reset()
-            background = nil
-        }
+        dropBackgrounds { $0.id == id }
         saved.removeAll { $0.id == id }
         unsent[id] = nil
         if let storage {
@@ -475,18 +493,15 @@ final class LedgerAgentSessions: ObservableObject {
         }
     }
 
-    /// Deletes every saved conversation except one that is answering.
+    /// Deletes every saved conversation except those still answering.
     func deleteAll() {
-        let keep = [current, background].compactMap { $0 }.filter(\.isRunning).map(\.id)
+        let keep = running
         if !current.isRunning {
             current.reset()
             current = LedgerAgentConversation()
             wire(current)
         }
-        if let background, !background.isRunning {
-            background.reset()
-            self.background = nil
-        }
+        dropBackgrounds { !$0.isRunning }
         let removed = saved.filter { !keep.contains($0.id) }.map(\.id)
         saved.removeAll { !keep.contains($0.id) }
         unsent = unsent.filter { keep.contains($0.key) }
@@ -500,17 +515,35 @@ final class LedgerAgentSessions: ObservableObject {
     private func show(_ next: LedgerAgentConversation) {
         let previous = current
         save(previous)
-        if previous.isRunning {
-            // Only one conversation answers at a time, so a finished one in
-            // the background gives way.
-            if let background, background !== next { background.reset() }
-            background = previous
-        } else if previous !== background {
+        // The page stays where it is and shows the next one in its place.
+        next.isOnScreen = previous.isOnScreen
+        previous.isOnScreen = false
+        backgrounds.removeAll { $0 === next }
+        if previous.isRunning || previous.holdsUnwrittenChange {
+            backgrounds.append(previous)
+        } else {
             previous.reset()
         }
-        if background === next { background = nil }
         current = next
         wire(next)
+        trimIdle()
+    }
+
+    /// Lets go of the idle conversations beyond the limit: first those that
+    /// only wait to be read, whose saved copy says it all, then the oldest.
+    private func trimIdle() {
+        let idle = backgrounds.filter { !$0.isRunning }
+        guard idle.count > Self.maximumIdle else { return }
+        let order = idle.filter { !$0.holdsUnwrittenChange } + idle.filter(\.holdsUnwrittenChange)
+        let dropped = Set(order.prefix(idle.count - Self.maximumIdle).map(\.id))
+        dropBackgrounds { dropped.contains($0.id) }
+    }
+
+    private func dropBackgrounds(where dropped: (LedgerAgentConversation) -> Bool) {
+        let leaving = backgrounds.filter(dropped)
+        guard !leaving.isEmpty else { return }
+        backgrounds.removeAll(where: dropped)
+        for conversation in leaving { conversation.reset() }
     }
 
     private func wire(_ conversation: LedgerAgentConversation) {
@@ -749,7 +782,7 @@ final class LedgerAgentSessions: ObservableObject {
         var record: LedgerAgentSavedConversation
         if let existing = saved.first(where: { $0.id == id }) {
             record = existing
-        } else if let live = [current, background].compactMap({ $0 }).first(where: { $0.id == id }),
+        } else if let live = self.live.first(where: { $0.id == id }),
                   let fresh = live.saved() {
             record = fresh
         } else {
@@ -770,7 +803,7 @@ final class LedgerAgentSessions: ObservableObject {
     /// ones still live.
     private func prune() -> [UUID] {
         guard saved.count > Self.limit else { return [] }
-        let live = Set([current.id, background?.id].compactMap { $0 })
+        let live = Set(self.live.map(\.id))
         let removable = saved.filter { $0.pinnedAt == nil && !live.contains($0.id) }
         let removed = Set(removable.suffix(saved.count - Self.limit).map(\.id))
         saved.removeAll { removed.contains($0.id) }
