@@ -321,6 +321,8 @@ struct LedgerUIFormButtons: LedgerUIFormContent {
         var held = false
         /// A wheel in place of its words.
         var busy = false
+        /// It shows its symbol alone.
+        var bare = false
         /// Given the button, for what opens beside it.
         var tap: LedgerUIFormAction<UIView>
     }
@@ -384,8 +386,9 @@ final class LedgerUIFormCapsule: UIControl {
         title.textAlignment = .center
         // The words fade against their capsule as well as with it.
         if button.variant == .primary { title.alpha = button.enabled ? 1 : 0.38 }
-        let icon = button.symbol.map { LedgerUI.symbol($0, size: LedgerUI.font(LedgerType.body).pointSize * (button.listed ? 1.27 : 1), weight: .medium, color: color) }
+        let icon = button.symbol.map { LedgerUI.symbol($0, size: LedgerUI.font(LedgerType.body).pointSize * (button.listed ? 1.27 : button.bare ? 16 / LedgerType.body : 1), weight: .medium, color: color) }
         icon?.contentMode = .center
+        title.isHidden = button.bare
         if button.listed { icon?.widthAnchor.constraint(equalToConstant: 22).isActive = true }
         let line = LedgerUI.stack([icon, title].compactMap { $0 }, axis: .horizontal, spacing: button.listed ? 17 : 8, alignment: .center)
         for view in [capsule, line] {

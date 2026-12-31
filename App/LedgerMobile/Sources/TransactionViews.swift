@@ -2380,95 +2380,33 @@ struct TransactionMoneyFlow: Sendable {
     }
 }
 
-/// Stable columns for both simple and split transactions. Each leg keeps its
-/// own currency; unrelated currencies must never be added into a flow total.
-struct TransactionMoneyFlowView: View {
-    let flow: TransactionMoneyFlow
-    @State private var selectedLeg: TransactionMoneyFlowLeg?
+/// One of a transaction's postings: its account in full, and its amount.
+private struct TransactionLegSheet: View {
+    @EnvironmentObject private var session: LedgerSession
+    @Environment(\.dismiss) private var dismiss
+    let leg: TransactionMoneyFlowLeg
+    @State private var detent = PresentationDetent.medium
 
     var body: some View {
-        if !flow.fromLegs.isEmpty || !flow.toLegs.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("资金流向").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
-                HStack(alignment: .top, spacing: 12) {
-                    column(String(localized: "来源"), legs: flow.fromLegs)
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(BalancedPalette.edge)
-                        .padding(.top, 38)
-                        .accessibilityHidden(true)
-                    column(String(localized: "去向"), legs: flow.toLegs)
-                }
-            }
-            .accessibilityIdentifier("transaction-money-flow")
-            .sheet(item: $selectedLeg) { leg in
-                NavigationStack {
-                    List {
-                        Section {
-                            Text(leg.label).balancedFont(size: LedgerType.body)
-                            Text(leg.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).textSelection(.enabled)
-                        } header: { TerminalSectionLabel(text: String(localized: "账户")) }
-                        Section {
-                            AmountLabel(minorUnits: leg.amount, currency: leg.currency,
-                                font: BalancedWeight.text.font(size: LedgerType.body))
-                                .monospacedDigit()
-                        } header: { TerminalSectionLabel(text: String(localized: "本笔金额")) }
-                    }
-                    .navigationTitle("资金分录")
-                    .terminalNativeChrome()
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) {
-                        Button("完成") { selectedLeg = nil }
-                    } }
-                }
-                .presentationDetents([.medium, .large])
-                .ledgerPrivacyProtectedSheet()
-            }
+        NavigationStack {
+            let sections = [
+                LedgerUIFormSection(id: "account", header: String(localized: "账户"), items: [
+                    .row(LedgerUIFormRow(id: "transaction-leg-name", title: leg.label)),
+                    .content(id: "transaction-leg-account", LedgerUIFormWords(text: leg.account, mono: true, selectable: true, least: 22 + 1 / 3), ruled: true),
+                ]),
+                LedgerUIFormSection(id: "amount", header: String(localized: "本笔金额"), items: [
+                    .row(LedgerUIFormRow(id: "transaction-leg-amount", title: LedgerUIFigure(leg.amount, leg.currency, amountsVisible: session.amountsVisible).text)),
+                ]),
+            ]
+            // Half open, the sheet's glass shows through the rows.
+            LedgerUIFormPage(style: .plain, sections: detent == .large ? sections.map(\.listed) : sections)
+            .navigationTitle("资金分录")
+            .terminalNativeChrome()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
-    }
-
-    private func column(_ title: String, legs: [TransactionMoneyFlowLeg]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            ForEach(legs) { leg in
-                VStack(alignment: .leading, spacing: 4) {
-                    Image(systemName: outlineGlyph(leg.iconName))
-                        .font(.system(size: 15, weight: .regular))
-                        .symbolRenderingMode(.monochrome)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .frame(width: 28, height: 28)
-                        .overlay {
-                            Circle().stroke(BalancedPalette.edge, lineWidth: 1)
-                        }
-                    Text(leg.label)
-                        .balancedFont(size: LedgerType.body, weight: .medium)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(leg.account)
-                        .balancedMono(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    AmountLabel(minorUnits: leg.amount, currency: leg.currency,
-                        font: BalancedWeight.medium.font(size: LedgerType.body),
-                        color: BalancedPalette.ink)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .contentShape(Rectangle())
-                .onTapGesture { selectedLeg = leg }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint("查看账户全称与金额")
-            }
-            if legs.isEmpty {
-                Text("无对应分录").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            }
-        }
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .presentationDetents([.medium, .large], selection: $detent)
+        .ledgerPrivacyProtectedSheet()
     }
 }
 
@@ -2495,7 +2433,19 @@ struct TransactionDetailView: View {
     /// nil until they are read, or when this ledger has no 附件.
     @State private var documents: [LedgerDocument]?
     @State private var asksPilot = false
+    @State private var addingDocument: LedgerDocumentOrigin?
+    @State private var openedDocument: LedgerDocument?
+    @State private var openedAccount: PostingAccount?
+    @State private var selectedLeg: TransactionMoneyFlowLeg?
+    @State private var showsSource = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     private let snapshotOnly: Bool
+
+    private struct PostingAccount {
+        let account: String
+        let currency: String
+    }
 
     init(transaction: LedgerTransaction, snapshotOnly: Bool = false) {
         _transaction = State(initialValue: transaction)
@@ -2514,245 +2464,18 @@ struct TransactionDetailView: View {
         )
     }
 
+    private var wide: Bool { horizontalSizeClass == .regular }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if transaction.isPendingReview {
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "exclamationmark.circle")
-                            .font(.system(size: 13))
-                            .foregroundStyle(BalancedPalette.expense)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("待核对交易").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.expense)
-                            Text(transaction.pendingReasons.map(\.label).joined(separator: " · "))
-                                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        }
-                        Spacer()
-                    }
-                    .padding(.bottom, 16)
-                }
-
-                // Hero: kind + date, amount, title, money flow, info rows — one `.band`.
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(categoryVisual.categoryLabel).balancedFont(size: LedgerType.body, weight: .text).foregroundStyle(BalancedPalette.ink)
-                            Text(transaction.date).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        }
-                        Spacer()
-                        BalancedTag(text: kindBadgeText(presentation), kind: {
-                            switch presentation.kind {
-                            case .expense: .pending
-                            case .income: .ok
-                            case .transfer: .neutral
-                            }
-                        }())
-                    }
-                    .padding(.bottom, 16)
-
-                    VStack(spacing: 4) {
-                        AmountLabel(
-                            minorUnits: presentation.minorUnits,
-                            currency: presentation.currency,
-                            prefix: amountPrefix(presentation.kind),
-                            font: BalancedWeight.medium.font(size: LedgerType.hero),
-                            color: amountColor(presentation.kind)
-                        )
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-
-                        Text(presentation.title)
-                            .balancedFont(size: LedgerType.body, weight: .medium)
-                            .foregroundStyle(BalancedPalette.ink)
-                            .multilineTextAlignment(.center)
-
-                        if !presentation.subtitle.isEmpty {
-                            Text(presentation.subtitle)
-                                .balancedFont(size: LedgerType.note)
-                                .foregroundStyle(BalancedPalette.meta)
-                                .multilineTextAlignment(.center)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .padding(.bottom, 10)
-
-                    BalancedPalette.rule.frame(height: 0.5).padding(.bottom, 14)
-
-                    // Money Flow
-                    let moneyFlow = TransactionMoneyFlow.build(
-                        transaction: transaction,
-                        accountLabels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? []),
-                        defaultCurrency: session.ledger?.valuationCurrency ?? "CNY"
-                    )
-                    TransactionMoneyFlowView(flow: moneyFlow)
-                        .padding(.bottom, 14)
-
-                    BalancedPalette.rule.frame(height: 0.5).padding(.bottom, 10)
-
-                    // Info Rows
-                    VStack(spacing: 10) {
-                        receiptInfoRow(title: String(localized: "交易时间"), value: TransactionDateHeaderFormatter.format(transaction.date))
-
-                        if let tags = transaction.tags, !tags.isEmpty {
-                            HStack(alignment: .center) {
-                                Text("交易标签").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                                Spacer()
-                                HStack(spacing: 10) {
-                                    ForEach(tags, id: \.self) { tag in
-                                        Button {
-                                            selectedEventTag = tag
-                                        } label: {
-                                            Text("#\(tag)")
-                                                .balancedFont(size: LedgerType.note)
-                                                .foregroundStyle(BalancedPalette.ink)
-                                                .padding(.bottom, 1)
-                                                .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-                                        }
-                                        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.96))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                .balancedBand(lead: true)
-                .padding(.bottom, 18)
-
-                if let documents, !documents.isEmpty || documentDraft != nil {
-                    LedgerDocumentStrip(documents: documents, draft: documentDraft, onChange: {
-                        Task { await followAddedDocument() }
-                    })
-                    .padding(.bottom, 18)
-                }
-
-                // Double Entry Breakdown
-                BalancedSectionLabel(text: String(localized: "复式分录"), aside: nil)
-                HStack {
-                    Spacer()
-                    HStack(spacing: 4) {
-                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                        Text("借贷平衡").balancedFont(size: LedgerType.note)
-                    }
-                    .foregroundStyle(BalancedPalette.income)
-                }
-                .padding(.bottom, 4)
-                VStack(spacing: 0) {
-                    ForEach(Array(transaction.postings.enumerated()), id: \.offset) { index, posting in
-                        NavigationLink {
-                            AccountDetailView(account: posting.account, currency: posting.currency ?? presentation.currency)
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(accountLabel(posting.account))
-                                        .balancedFont(size: LedgerType.body, weight: .text)
-                                        .foregroundStyle(BalancedPalette.ink)
-                                        .lineLimit(1)
-                                        .truncationMode(.middle)
-                                    Text(posting.account).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).lineLimit(1)
-                                }
-                                Spacer()
-                                AmountLabel(
-                                    minorUnits: abs(posting.amount),
-                                    currency: posting.currency ?? presentation.currency,
-                                    prefix: posting.amount < 0 ? "−" : "",
-                                    font: BalancedWeight.text.font(size: LedgerType.body),
-                                    color: BalancedPalette.ink
-                                )
-                                .monospacedDigit()
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(BalancedPalette.edge)
-                            }
-                            .frame(minHeight: 44)
-                        }
-                        .buttonStyle(PressScaleButtonStyle())
-                        .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                    }
-                }
-                .padding(.bottom, 18)
-
-                // Ledger File Source
-                DisclosureGroup {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(transaction.source.file):\(transaction.source.line)")
-                            .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                            .textSelection(.enabled)
-                        if let h = transaction.source.hash, !h.isEmpty {
-                            Text("哈希指纹 \(h.prefix(12))").balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        }
-                        #if targetEnvironment(macCatalyst)
-                        if session.localDiskFolderConfiguration != nil,
-                           let url = session.localDiskFileURL(for: transaction.source.file) {
-                            HStack(spacing: 8) {
-                                Button("用编辑器打开") {
-                                    Task { await LedgerDiskFolderActions.openInEditor(url, line: transaction.source.line) }
-                                }
-                                Button("在 Finder 中显示") { LedgerDiskFolderActions.revealInFinder(url) }
-                            }
-                            .buttonStyle(.balanced(.quiet))
-                            .padding(.top, 4)
-                        }
-                        #endif
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 8)
-                } label: {
-                    Text("账本源码来源").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                }
-                .balancedBand()
-                .padding(.bottom, 18)
-
-                if !snapshotOnly, session.agentIsTab {
-                    LedgerAskPilotRow(title: String(localized: "问 Pilot 这笔交易")) { asksPilot = true }
-                        .padding(.bottom, 18)
-                }
-
-                // Bottom Action Buttons
-                if !snapshotOnly {
-                    HStack(spacing: 10) {
-                        Button {
-                            LedgerFeedback.light()
-                            sharePresented = true
-                        } label: {
-                            Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 16, weight: .medium))
-                                .frame(width: 48, height: 48)
-                        }
-                        .buttonStyle(.balanced(.outline))
-                        .accessibilityLabel("分享记账凭证")
-
-                        Button("再记一笔") {
-                            LedgerFeedback.light()
-                            duplicatePresented = true
-                        }
-                        .buttonStyle(.balanced(.outline, disabled: session.isReadOnlyLedger))
-                        .disabled(session.isReadOnlyLedger)
-
-                        Button("编辑交易") {
-                            LedgerFeedback.light()
-                            prepareAction(.edit)
-                        }
-                        .buttonStyle(.balanced(.primary, disabled:
-                            transaction.source.hash?.isEmpty != false
-                                || (!session.isLocal && transaction.editableEntry == nil)
-                                || sourceUnavailable || detailRequestID != nil
-                                || session.blocksWrites(to: transaction)
-                        ))
-                        .disabled(
-                            transaction.source.hash?.isEmpty != false
-                                || (!session.isLocal && transaction.editableEntry == nil)
-                                || sourceUnavailable || detailRequestID != nil
-                                || session.blocksWrites(to: transaction)
-                        )
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .ledgerAdaptivePageWidth()
+        LedgerUICardFormPage(margin: 20 + (wide ? LedgerLayout.regularPagePadding : 0), top: 16, bottom: 16,
+                             widest: wide ? LedgerLayout.regularContentWidth + 2 * LedgerLayout.regularPagePadding : nil, parts: parts)
+        .id(wide)
+        .modifier(LedgerDocumentPush(value: $openedDocument) { LedgerDocumentDetailView(document: $0) })
+        .modifier(LedgerDocumentPush(value: $openedAccount) { AccountDetailView(account: $0.account, currency: $0.currency) })
+        .sheet(item: $addingDocument) { origin in
+            LedgerDocumentAddSheet(origin: origin, base: documentDraft, onAdded: { Task { await followAddedDocument() } }).ledgerPrivacyProtectedSheet()
         }
+        .sheet(item: $selectedLeg) { TransactionLegSheet(leg: $0) }
         .ledgerToast($savedMessage, style: .confirmed)
         .background(BalancedPalette.page)
         .accessibilityHidden(sourceUnavailable)
@@ -2797,12 +2520,7 @@ struct TransactionDetailView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("编辑") { prepareAction(.edit) }
                         .fontWeight(.semibold)
-                        .disabled(
-                            transaction.source.hash?.isEmpty != false
-                                || (!session.isLocal && transaction.editableEntry == nil)
-                                || sourceUnavailable || detailRequestID != nil
-                                || session.blocksWrites(to: transaction)
-                        )
+                        .disabled(cannotEdit)
                         .accessibilityIdentifier("transaction-edit")
                 }
             }
@@ -2914,6 +2632,98 @@ struct TransactionDetailView: View {
         .sensoryFeedback(.success, trigger: confirmationFeedback)
     }
 
+    // MARK: - What it shows
+
+    private var cannotEdit: Bool {
+        transaction.source.hash?.isEmpty != false || (!session.isLocal && transaction.editableEntry == nil)
+            || sourceUnavailable || detailRequestID != nil || session.blocksWrites(to: transaction)
+    }
+
+    private var parts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = []
+        if transaction.isPendingReview {
+            parts.append(.content(id: "pending", LedgerUITransactionNotice(reasons: transaction.pendingReasons.map(\.label).joined(separator: " · "))))
+        }
+        parts.append(.content(id: "hero", hero, gap: parts.isEmpty ? 0 : 16))
+        let addable = documentDraft != nil && !session.isReadOnlyLedger
+        if let documents, !documents.isEmpty || addable {
+            parts.append(.content(id: "documents", LedgerUIDocumentStrip(
+                documents, in: session, large: dynamicTypeSize.isAccessibilitySize, open: { openedDocument = $0 },
+                add: addable ? { addingDocument = $0 } : nil), gap: 18))
+        }
+        let postings = transaction.postings
+        parts.append(.content(id: "postings", LedgerUITransactionPostings(lines: postings.map { posting in
+            .init(name: accountLabel(posting.account), account: posting.account,
+                  figure: LedgerUIFigure(abs(posting.amount), posting.currency ?? presentation.currency, prefix: posting.amount < 0 ? "−" : "",
+                                         amountsVisible: session.amountsVisible))
+        }, open: LedgerUIFormAction { index in
+            guard postings.indices.contains(index) else { return }
+            openedAccount = PostingAccount(account: postings[index].account, currency: postings[index].currency ?? presentation.currency)
+        }), gap: 18))
+        parts.append(.content(id: "source", LedgerUITransactionSource(
+            place: "\(transaction.source.file):\(transaction.source.line)",
+            hash: transaction.source.hash.flatMap { $0.isEmpty ? nil : String($0.prefix(12)) },
+            tools: sourceTools, open: showsSource, toggle: LedgerUIFormAction { showsSource.toggle() }), gap: 18))
+        guard !snapshotOnly else { return parts }
+        if session.agentIsTab {
+            parts.append(.card(id: "pilot", [.entry(LedgerUICardEntry(
+                id: "ask-pilot", symbol: "sparkles", title: String(localized: "问 Pilot 这笔交易"), chevron: true, tap: LedgerUIFormAction {
+                    LedgerFeedback.light()
+                    asksPilot = true
+                }))], gap: 18))
+        }
+        parts.append(.content(id: "actions", LedgerUIFormButtons(buttons: [
+            .init(id: "transaction-share-receipt", title: String(localized: "分享记账凭证"), symbol: "square.and.arrow.up", listed: false, bare: true,
+                  tap: LedgerUIFormAction { _ in
+                      LedgerFeedback.light()
+                      sharePresented = true
+                  }),
+            .init(id: "transaction-duplicate", title: String(localized: "再记一笔"), enabled: !session.isReadOnlyLedger, tap: LedgerUIFormAction { _ in
+                LedgerFeedback.light()
+                duplicatePresented = true
+            }),
+            .init(id: "transaction-edit-foot", title: String(localized: "编辑交易"), variant: .primary, enabled: !cannotEdit, tap: LedgerUIFormAction { _ in
+                LedgerFeedback.light()
+                prepareAction(.edit)
+            }),
+        ], insets: .zero), gap: 18))
+        return parts
+    }
+
+    private var hero: LedgerUITransactionHero {
+        let presentation = presentation
+        let flow = TransactionMoneyFlow.build(
+            transaction: transaction, accountLabels: TransactionCategoryPresentation.accountLabels(session.ledger?.accounts ?? []),
+            defaultCurrency: session.ledger?.valuationCurrency ?? "CNY")
+        let legs = flow.fromLegs + flow.toLegs
+        func leg(_ leg: TransactionMoneyFlowLeg) -> LedgerUITransactionHero.Leg {
+            .init(symbol: outlineGlyph(leg.iconName), name: leg.label, account: leg.account,
+                  figure: LedgerUIFigure(leg.amount, leg.currency, amountsVisible: session.amountsVisible))
+        }
+        return LedgerUITransactionHero(
+            category: categoryVisual.categoryLabel, date: transaction.date, kind: kindBadgeText(presentation),
+            kindToken: presentation.kind == .expense ? .expense : presentation.kind == .income ? .income : .meta,
+            figure: LedgerUIFigure(presentation.minorUnits, presentation.currency, prefix: amountPrefix(presentation.kind),
+                                   token: presentation.kind == .income ? .income : .ink, amountsVisible: session.amountsVisible),
+            title: presentation.title, subtitle: presentation.subtitle, sources: flow.fromLegs.map(leg), targets: flow.toLegs.map(leg),
+            time: TransactionDateHeaderFormatter.format(transaction.date), tags: transaction.tags ?? [],
+            openLeg: LedgerUIFormAction { if legs.indices.contains($0) { selectedLeg = legs[$0] } },
+            openTag: LedgerUIFormAction { selectedEventTag = $0 })
+    }
+
+    private var sourceTools: [LedgerUITransactionSource.Tool] {
+        #if targetEnvironment(macCatalyst)
+        guard session.localDiskFolderConfiguration != nil, let url = session.localDiskFileURL(for: transaction.source.file) else { return [] }
+        let line = transaction.source.line
+        return [
+            .init(title: String(localized: "用编辑器打开"), tap: LedgerUIFormAction { Task { await LedgerDiskFolderActions.openInEditor(url, line: line) } }),
+            .init(title: String(localized: "在 Finder 中显示"), tap: LedgerUIFormAction { LedgerDiskFolderActions.revealInFinder(url) }),
+        ]
+        #else
+        return []
+        #endif
+    }
+
     private struct DocumentsKey: Equatable {
         let load: LedgerDocumentLoadKey
         let file: String
@@ -3018,14 +2828,6 @@ struct TransactionDetailView: View {
                 if !Task.isCancelled, detailRequestID == id { detailError = error.localizedDescription }
             }
             if detailRequestID == id { detailRequestID = nil; detailTask = nil }
-        }
-    }
-
-    private func receiptInfoRow(title: String, value: String) -> some View {
-        HStack {
-            Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            Spacer()
-            Text(value).balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.ink)
         }
     }
 
