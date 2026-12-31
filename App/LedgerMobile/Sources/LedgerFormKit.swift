@@ -74,6 +74,9 @@ struct LedgerUIFormRow: Equatable {
     /// Drawn as a button or a `Label` of SwiftUI's in a plain list is: a large
     /// symbol, a footnote for its detail, and only its words faint where it is off.
     var stock = false
+    /// Its symbol is in the system's blue on the system's ground, as a `Label`'s in a form is, and
+    /// its value is the app's quiet grey, close after the title.
+    var tinted = false
 }
 
 enum LedgerUIFormItem: Equatable {
@@ -166,6 +169,8 @@ struct LedgerUIFormStyle {
     var captionSide: CGFloat?
     /// A form in the system's own colours rather than the app's.
     var native = false
+    /// The system's cards on the page's own ground.
+    var paper = false
     /// Its words in the system's fonts and colours, on the page's ground.
     var typed = false
     /// Contents alone on the page, which draw their own hairlines and margins.
@@ -278,7 +283,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         return UICollectionViewCompositionalLayout(sectionProvider: { [weak self] index, environment in
             var list = UICollectionLayoutListConfiguration(appearance: self?.style.cards == false ? .plain : .insetGrouped)
             // A form of the system's has its own ground, clear on a sheet of glass.
-            if self?.style.native != true { list.backgroundColor = .clear }
+            if self?.style.native != true || self?.style.paper == true { list.backgroundColor = .clear }
             list.headerTopPadding = 0
             list.itemSeparatorHandler = { [weak self] index, separator in
                 guard let self, let item = source.itemIdentifier(for: index) else { return separator }
@@ -337,7 +342,9 @@ final class LedgerUIFormController: LedgerUIPlainListController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        if style.native {
+        if style.native, style.paper {
+            view.backgroundColor = .clear
+        } else if style.native {
             view.backgroundColor = .clear
             collection.backgroundColor = nil
             // The same ground behind the keyboard, where the list ends.
@@ -661,6 +668,11 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
     private var choice = CGSize.zero
     private var choiceSize: (width: NSLayoutConstraint, height: NSLayoutConstraint)?
     private var grounded = true
+    /// On the system's own cards.
+    private var native = false
+    /// How much of the row its value has, where that is worked out here.
+    private lazy var share = end.widthAnchor.constraint(equalToConstant: 0)
+    private var brief = false
     /// Its value can go under its name.
     private var stacks = false
     /// What a row that is on no card lies on.
@@ -751,12 +763,16 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         // The system's arrow keeps some of its own.
         if row.end == .disclosure { sides[1].constant -= style.typed ? 8 : 6 }
         grounded = style.cards
+        native = style.native
+        share.isActive = row.tinted && row.value != nil
+        if !share.isActive { title.preferredMaxLayoutWidth = 0 }
+        brief = row.brief
         accessories = row.end == .disclosure ? [.disclosureIndicator(options: .init(tintColor: row.enabled ? .tertiaryLabel : Self.faint))] : []
         icon.isHidden = row.icon == nil
         icon.image = row.icon.flatMap { LedgerAgentRowType.symbol($0, size: row.labelled ? LedgerUIFormLabel.symbol * (row.stock ? 1.27 : 1) : 17) }
         iconWidth.constant = row.labelled ? LedgerUIFormLabel.width - (row.stock ? 2 : 0) : 26
         line.setCustomSpacing(row.labelled ? LedgerUIFormLabel.spacing + (row.stock ? 4 : 0) : 12, after: icon)
-        icon.tintColor = .ledgerThemed(row.token == .ink && !row.stock ? .secondary : row.token)
+        icon.tintColor = row.tinted && !style.paper && row.token == .ink ? .systemBlue : .ledgerThemed(row.token == .ink && !row.stock ? .secondary : row.token)
         let typed = style.native || style.typed || row.typed
         let color: UIColor = if row.stock, !row.enabled { .tertiaryLabel }
             else if row.stock, row.token == .expense { .systemRed }
@@ -781,7 +797,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         value.isHidden = row.value == nil
         value.numberOfLines = typed ? 0 : 1
         LedgerUI.set(value, row.value ?? "", font: typed ? .preferredFont(forTextStyle: .body) : LedgerUI.font(LedgerType.note),
-                     color: typed ? .secondaryLabel : .ledgerThemed(.meta))
+                     color: typed && !row.tinted ? .secondaryLabel : .ledgerThemed(.meta))
         // Its text came with an alignment of its own.
         value.textAlignment = .right
         if row.brief {
@@ -828,7 +844,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         }
         end.isHidden = value.isHidden && commit.isHidden
         let switches = if case .systemToggle = row.end { true } else { !toggle.isHidden }
-        line.setCustomSpacing(switches ? 8 : 32, after: words)
+        line.setCustomSpacing(switches ? 8 : row.tinted ? 12 : 32, after: words)
         fillTail(row, form: form)
         fold(in: contentView.bounds.width)
         line.alpha = row.enabled || switches || row.stock ? 1 : 0.5
@@ -892,6 +908,16 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
             choiceSize?.width.constant = choice.width + insets.leading
             choiceSize?.height.constant = choice.height + insets.top + insets.bottom
             line.setCustomSpacing(folded ? 10 / 3 : 8, after: words)
+        } else if share.isActive {
+            // The title has what the value leaves it, and a brief value what the title does.
+            let room = width - sides[0].constant - sides[1].constant - iconWidth.constant - line.customSpacing(after: icon) - 12
+            func natural(_ label: UILabel) -> CGFloat {
+                ceil(label.attributedText?.boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
+                                                        options: .usesLineFragmentOrigin, context: nil).width ?? 0) + 1
+            }
+            let wide = natural(value)
+            share.constant = min(wide, max(brief ? room / 2 : room * 0.65, room - natural(title)))
+            title.preferredMaxLayoutWidth = room - share.constant
         } else if stacks {
             // In large text a value goes under its name.
             let day = if case .day = tailKind { true } else { false }
@@ -990,6 +1016,11 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
 
     override func updateConfiguration(using state: UICellConfigurationState) {
         super.updateConfiguration(using: state)
+        if native {
+            // A row that is no button stays as it is under a finger.
+            backgroundConfiguration = .listGroupedCell().updated(for: state)
+            return
+        }
         var ground = Self.ground
         if !grounded { ground.backgroundColor = plain }
         if state.isHighlighted || state.isSelected { ground.backgroundColor = LedgerUIPalette.well }
