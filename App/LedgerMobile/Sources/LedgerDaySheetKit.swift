@@ -101,7 +101,9 @@ struct LedgerUIDayTotal: LedgerUIFormContent {
 
     private final class TotalView: LedgerUIFormContentView<LedgerUIDayTotal> {
         private let total = UILabel()
-        private let average = UILabel()
+        private let average = [UILabel(), UILabel()]
+        private lazy var beside = LedgerUI.stack(average, spacing: 1)
+        private lazy var share = beside.widthAnchor.constraint(equalToConstant: 0)
 
         override func build() {
             total.adjustsFontSizeToFitWidth = true
@@ -109,10 +111,12 @@ struct LedgerUIDayTotal: LedgerUIFormContent {
             total.accessibilityIdentifier = "day-sheet-total"
             total.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             total.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            average.numberOfLines = 0
-            average.textAlignment = .right
-            average.setContentHuggingPriority(.required, for: .horizontal)
-            let line = LedgerUI.stack([total, average], axis: .horizontal, spacing: 12, alignment: .bottom)
+            for label in average {
+                label.numberOfLines = 0
+                label.textAlignment = .right
+            }
+            share.priority = .required - 1
+            let line = LedgerUI.stack([total, beside], axis: .horizontal, spacing: 12, alignment: .bottom)
             let rules = (0..<2).map { _ in
                 let rule = LedgerUIWell(color: .ledgerThemed(.ink), radius: 0)
                 rule.heightAnchor.constraint(equalToConstant: 1).isActive = true
@@ -135,10 +139,31 @@ struct LedgerUIDayTotal: LedgerUIFormContent {
                 text.append(NSAttributedString(string: "—", attributes: [.font: font, .foregroundColor: UIColor.ledgerThemed(.meta)]))
             }
             total.attributedText = text
-            average.text = content.average.joined(separator: "\n")
-            average.font = LedgerAgentRowType.font(LedgerType.note, relativeTo: .caption1).ledgerMonospacedDigits
-            average.textColor = .ledgerThemed(.secondary)
-            average.isHidden = content.average.isEmpty
+            for (index, label) in average.enumerated() {
+                label.text = content.average.indices.contains(index) ? content.average[index] : nil
+                label.font = LedgerAgentRowType.font(LedgerType.note, relativeTo: .caption1).ledgerMonospacedDigits
+                label.textColor = .ledgerThemed(.secondary)
+                label.isHidden = label.text == nil
+            }
+            beside.isHidden = content.average.isEmpty
+            setNeedsLayout()
+        }
+
+        /// Where both do not fit, the average wraps in no less than half.
+        override func layoutSubviews() {
+            let room = bounds.width - 40 - 12
+            if room > 0, !beside.isHidden {
+                let font = LedgerAgentRowType.font(LedgerType.note, relativeTo: .caption1).ledgerMonospacedDigits
+                let wanted = content.average.map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }.max() ?? 0
+                let width = min(wanted, max(room / 2, room - ceil(total.attributedText?.size().width ?? 0)))
+                if share.constant != width || !share.isActive {
+                    share.constant = width
+                    share.isActive = true
+                    for label in average { label.preferredMaxLayoutWidth = width }
+                    invalidateIntrinsicContentSize()
+                }
+            }
+            super.layoutSubviews()
         }
     }
 }
@@ -173,7 +198,17 @@ struct LedgerUIDayWeek: LedgerUIFormContent {
         override func build() {
             row.distribution = .fillEqually
             row.spacing = 4
-            pin(row, NSDirectionalEdgeInsets(top: 14, leading: 16, bottom: 4, trailing: 16))
+            row.translatesAutoresizingMaskIntoConstraints = false
+            let box = UIView()
+            box.addSubview(row)
+            // Labels wider than their share push the days out over both edges.
+            let fit = row.widthAnchor.constraint(equalTo: box.widthAnchor)
+            fit.priority = .defaultHigh
+            NSLayoutConstraint.activate([
+                fit, row.widthAnchor.constraint(greaterThanOrEqualTo: box.widthAnchor), row.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+                row.topAnchor.constraint(equalTo: box.topAnchor), row.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            ])
+            pin(box, NSDirectionalEdgeInsets(top: 14, leading: 16, bottom: 4, trailing: 16))
         }
 
         override func fill() {
@@ -211,6 +246,7 @@ struct LedgerUIDayWeek: LedgerUIFormContent {
                 under.topAnchor.constraint(equalTo: label.bottomAnchor, constant: 3),
                 under.bottomAnchor.constraint(equalTo: control.bottomAnchor),
                 control.heightAnchor.constraint(greaterThanOrEqualToConstant: 92),
+                control.widthAnchor.constraint(greaterThanOrEqualTo: label.widthAnchor),
             ])
             let enabled = day.bar != .ahead
             control.isEnabled = enabled
@@ -340,12 +376,17 @@ struct LedgerUIDayEntry: LedgerUIFormContent {
         private let amount = UILabel()
         private var shown = CGFloat.zero
 
+        /// `ledgerScaledFont`: grows with the text size, but not past the last ordinary one.
+        private static func font(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> UIFont {
+            .systemFont(ofSize: (size * min(LedgerTextSizeOverride.growth, 23.0 / 17)).rounded(.toNearestOrEven), weight: weight)
+        }
+
         override func fill() {
             for old in subviews { old.removeFromSuperview() }
             let press = ImportPress()
             self.press = press
             let large = LedgerTextSizeOverride.isLarge
-            let ground = LedgerUIWell(color: content.color.withAlphaComponent(0.14), radius: LedgerRadius.sm)
+            let ground = LedgerUIWell(color: content.color.withAlphaComponent(0.14), radius: nil)
             let icon = LedgerUI.symbol(content.symbol, size: 15, weight: .semibold, color: content.color)
             icon.translatesAutoresizingMaskIntoConstraints = false
             ground.addSubview(icon)
@@ -353,7 +394,7 @@ struct LedgerUIDayEntry: LedgerUIFormContent {
                 ground.widthAnchor.constraint(equalToConstant: 38), ground.heightAnchor.constraint(equalToConstant: 38),
                 icon.centerXAnchor.constraint(equalTo: ground.centerXAnchor), icon.centerYAnchor.constraint(equalTo: ground.centerYAnchor),
             ])
-            let title = LedgerUI.label(content.title, font: LedgerUI.font(LedgerType.body, .medium), color: .ledgerThemed(.ink), lines: 1)
+            let title = LedgerUI.label(content.title, font: Self.font(LedgerType.body, .medium), color: .ledgerThemed(.ink), lines: 1)
             title.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             amount.text = content.figure.text
@@ -366,12 +407,12 @@ struct LedgerUIDayEntry: LedgerUIFormContent {
             amount.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
             let head = LedgerUI.stack([title, amount], axis: large ? .vertical : .horizontal, spacing: large ? 8 : 12, alignment: large ? .leading : .firstBaseline)
 
-            let category = LedgerUI.label(content.category, font: LedgerUI.font(LedgerType.note, .medium), color: .ledgerThemed(.secondary), lines: large ? 0 : 1)
+            let category = LedgerUI.label(content.category, font: Self.font(LedgerType.note, .medium), color: .ledgerThemed(.secondary), lines: large ? 0 : 1)
             category.accessibilityIdentifier = "transaction-category-\(content.line)"
             category.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
             category.setContentHuggingPriority(.required, for: .horizontal)
             var under: [UIView] = [category]
-            let note = LedgerUI.label("· \(content.note)", font: LedgerUI.font(LedgerType.note), color: .secondaryLabel, lines: 1)
+            let note = LedgerUI.label("· \(content.note)", font: Self.font(LedgerType.note), color: .secondaryLabel, lines: 1)
             if !content.note.isEmpty {
                 note.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
                 note.setContentHuggingPriority(.defaultHigh, for: .horizontal)
@@ -382,18 +423,20 @@ struct LedgerUIDayEntry: LedgerUIFormContent {
             let context = LedgerUI.stack(under, axis: large ? .vertical : .horizontal, spacing: large ? 2 : 4, alignment: large ? .leading : .center)
             let words = LedgerUI.stack([head, context], spacing: 4)
             let arrow = LedgerUI.symbol("chevron.right", size: UIFont.preferredFont(forTextStyle: .body).pointSize * 0.8, weight: .semibold, color: .tertiaryLabel)
-            press.hold(LedgerUI.stack([ground, words, arrow], axis: .horizontal, spacing: 12, alignment: .center),
-                       NSDirectionalEdgeInsets(top: 17, leading: 16, bottom: 17, trailing: 16))
+            let line = LedgerUI.stack([ground, words, arrow], axis: .horizontal, spacing: 12, alignment: .center)
+            line.setCustomSpacing(10, after: words)
+            press.hold(line, NSDirectionalEdgeInsets(top: 20.5, leading: 16, bottom: 20.5, trailing: 17 + 2 / 3))
             press.words = [title, amount, category] + (content.note.isEmpty ? [] : [note])
             press.accessibilityIdentifier = "transaction-row-\(content.line)"
             press.accessibilityLabel = LedgerUI.spoken([content.title, content.figure.spoken, content.category, content.note, content.tags.map { "#\($0)" }.joined(separator: " ")])
             press.allow(content.enabled)
             press.tap = { [weak self] in self?.content.tap.run(()) }
             pin(press, .zero)
-            let rule = LedgerUIRule()
+            let rule = LedgerUIWell(color: .separator, radius: 0)
             rule.translatesAutoresizingMaskIntoConstraints = false
             addSubview(rule)
             NSLayoutConstraint.activate([
+                rule.heightAnchor.constraint(equalToConstant: 2 / 3),
                 rule.leadingAnchor.constraint(equalTo: words.leadingAnchor),
                 rule.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
                 rule.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -553,6 +596,15 @@ struct LedgerUIDayPager: LedgerUIFormContent {
                                       axis: .horizontal, spacing: 8, alignment: .center)
             line.distribution = .equalSpacing
             pin(line, NSDirectionalEdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16), least: 30)
+            let rule = LedgerUIWell(color: .separator, radius: 0)
+            rule.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(rule)
+            NSLayoutConstraint.activate([
+                rule.heightAnchor.constraint(equalToConstant: 2 / 3),
+                rule.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+                rule.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+                rule.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ])
         }
 
         private func key(_ title: String, _ enabled: Bool, _ delta: Int) -> UIView {
