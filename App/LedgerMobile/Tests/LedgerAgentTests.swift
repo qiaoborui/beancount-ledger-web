@@ -1049,6 +1049,36 @@ final class LedgerAgentTests: XCTestCase {
     }
 
     @MainActor
+    func testSeveralConversationsAnswerAtOnceUpToTheLimit() async throws {
+        let sessions = LedgerAgentSessions()
+        sessions.bind(ledger: UUID(), storage: MemoryConversationStore().storage)
+        var asked: [LedgerAgentConversation] = []
+        for index in 0..<LedgerAgentSessions.maximumRunning {
+            XCTAssertFalse(sessions.busyElsewhere)
+            XCTAssertTrue(sessions.hasRoom)
+            let conversation = sessions.current
+            conversation.isOnScreen = true
+            conversation.send("问题 \(index)") { _, _, _ in
+                try? await Task.sleep(nanoseconds: 80_000_000)
+                return .init(ok: true, reply: "回答 \(index)")
+            }
+            asked.append(conversation)
+            sessions.startNew()
+            XCTAssertFalse(conversation.isOnScreen)
+            XCTAssertTrue(sessions.current.isOnScreen)
+        }
+        XCTAssertEqual(sessions.running, Set(asked.map(\.id)))
+        XCTAssertTrue(sessions.busyElsewhere)
+        XCTAssertFalse(sessions.hasRoom)
+        for conversation in asked { try await waitUntilIdle(conversation) }
+        XCTAssertFalse(sessions.busyElsewhere)
+        XCTAssertEqual(Set(sessions.saved.map(\.summary)), Set(asked.indices.map { "回答 \($0)" }))
+        // A notification opens the conversation it is about.
+        sessions.showBackground(asked[0].id)
+        XCTAssertTrue(sessions.current === asked[0])
+    }
+
+    @MainActor
     func testRunningConversationKeepsAnsweringAfterTheUserMovesOn() async throws {
         let sessions = LedgerAgentSessions()
         sessions.bind(ledger: UUID(), storage: MemoryConversationStore().storage)
@@ -1058,19 +1088,19 @@ final class LedgerAgentTests: XCTestCase {
             return .init(ok: true, reply: "答完了")
         }
         sessions.startNew()
-        XCTAssertTrue(sessions.background === slow)
+        XCTAssertTrue(sessions.backgrounds.first === slow)
         XCTAssertTrue(slow.isRunning)
-        XCTAssertTrue(sessions.busyElsewhere)
+        XCTAssertEqual(sessions.running, [slow.id])
         try await waitUntilIdle(slow)
         XCTAssertFalse(sessions.busyElsewhere)
         XCTAssertEqual(sessions.saved.first?.summary, "答完了")
         sessions.showBackground()
         XCTAssertTrue(sessions.current === slow)
-        XCTAssertNil(sessions.background)
+        XCTAssertTrue(sessions.backgrounds.isEmpty)
     }
 
     @MainActor
-    func testLeavingAnUnwrittenChangeDropsItAndSaysSoOnReopen() async throws {
+    func testLeavingAnUnwrittenChangeKeepsItUntilTheAppEnds() async throws {
         let ledger = FakeDraftLedger()
         let sessions = LedgerAgentSessions()
         sessions.bind(ledger: UUID(), storage: MemoryConversationStore().storage)
@@ -1082,21 +1112,59 @@ final class LedgerAgentTests: XCTestCase {
         XCTAssertEqual(editing.pending?.status, .ready)
         XCTAssertEqual(sessions.saved.first?.unwrittenChange, true)
 
+        // The user looks elsewhere, and finds the change still on its card.
         sessions.startNew()
-        for _ in 0..<200 { if await ledger.closed == 1 { break }; try await Task.sleep(nanoseconds: 2_000_000) }
-        let closed = await ledger.closed
-        XCTAssertEqual(closed, 1)
-
+        XCTAssertTrue(sessions.backgrounds.first === editing)
+        XCTAssertFalse(sessions.busyElsewhere)
         sessions.open(editing.id)
-        XCTAssertNotNil(sessions.current.restoredNotice)
-        XCTAssertNil(sessions.current.pending)
-        sessions.current.send("接着改") { message, history, _ in
+        XCTAssertTrue(sessions.current === editing)
+        XCTAssertTrue(sessions.backgrounds.isEmpty)
+        XCTAssertEqual(editing.pending?.status, .ready)
+        let closed = await ledger.closed
+        XCTAssertEqual(closed, 0)
+
+        // The next run of the app has only the saved copy.
+        let record = try XCTUnwrap(sessions.saved.first)
+        let store = MemoryConversationStore()
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try await store.storage.save(record.id, encoder.encode(record))
+        let relaunched = LedgerAgentSessions()
+        relaunched.bind(ledger: UUID(), storage: store.storage)
+        for _ in 0..<200 where relaunched.saved.isEmpty { try await Task.sleep(nanoseconds: 2_000_000) }
+        relaunched.open(record.id)
+        XCTAssertNotNil(relaunched.current.restoredNotice)
+        XCTAssertNil(relaunched.current.pending)
+        relaunched.current.send("接着改") { message, history, _ in
             XCTAssertTrue(message.contains("旧对话"))
             XCTAssertEqual(history.count, 2)
             return .init(ok: true, reply: "好。")
         }
-        try await waitUntilIdle(sessions.current)
-        XCTAssertNil(sessions.current.restoredNotice)
+        try await waitUntilIdle(relaunched.current)
+        XCTAssertNil(relaunched.current.restoredNotice)
+    }
+
+    @MainActor
+    func testIdleConversationsBeyondTheLimitAreLetGo() async throws {
+        let ledger = FakeDraftLedger()
+        let sessions = LedgerAgentSessions()
+        sessions.bind(ledger: UUID(), storage: MemoryConversationStore().storage)
+        var left: [UUID] = []
+        for index in 0...LedgerAgentSessions.maximumIdle {
+            let editing = sessions.current
+            editing.editor = ledger.editor
+            editing.writePolicy = .confirm
+            editing.send("改第 \(index) 笔") { _, _, _ in .init(ok: true, reply: "改好了。", edited: true) }
+            try await waitUntilIdle(editing)
+            left.append(editing.id)
+            sessions.startNew()
+        }
+        XCTAssertEqual(sessions.backgrounds.map(\.id), Array(left.dropFirst()))
+        for _ in 0..<200 { if await ledger.closed == 1 { break }; try await Task.sleep(nanoseconds: 2_000_000) }
+        let closed = await ledger.closed
+        XCTAssertEqual(closed, 1)
+        sessions.delete(left[1])
+        XCTAssertEqual(sessions.backgrounds.map(\.id), Array(left.dropFirst(2)))
     }
 
     @MainActor
@@ -1200,6 +1268,30 @@ final class LedgerAgentTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: fresh.root.appendingPathComponent("other.bean").path))
         await repository.closeAgentDraft(fresh)
         XCTAssertFalse(FileManager.default.fileExists(atPath: fresh.root.path))
+    }
+
+    func testDraftsOfSeveralConversationsAreWrittenOneAfterAnother() async throws {
+        let catalog = LocalLedgerCatalog(rootDirectory: try root(), engine: HandleEngine(), validator: { _, _ in
+            try await Task.sleep(nanoseconds: 20_000_000)
+        })
+        let descriptor = try await catalog.create(name: "Agent queue")
+        let repository = catalog.repository(for: descriptor)
+        // Every conversation reviews and writes at the same moment.
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for index in 0..<5 {
+                group.addTask {
+                    let draft = try await repository.openAgentDraft()
+                    try Data("; 会话 \(index)\n".utf8).write(to: draft.root.appendingPathComponent("chat\(index).bean"))
+                    let review = try await repository.reviewAgentDraft(draft)
+                    _ = try await repository.writeAgentDraft(try XCTUnwrap(review), draft: draft)
+                }
+            }
+            try await group.waitForAll()
+        }
+        for index in 0..<5 {
+            let text = try await repository.readFile(path: "chat\(index).bean").text
+            XCTAssertEqual(text, "; 会话 \(index)\n")
+        }
     }
 
     func testRepositoryMergesTheSameFileAndRefusesOnlyTheSameLines() async throws {

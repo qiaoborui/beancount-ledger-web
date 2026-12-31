@@ -52,6 +52,10 @@ type memoryFile struct {
 	index    string
 	catalog  []agentmemory.Entry
 	updated  bool
+	// seen is each file as this turn last read or wrote it. Another
+	// conversation can answer at the same time, so replacing a whole file is
+	// refused when it no longer reads that way.
+	seen map[string]string
 }
 
 // openMemory opens the memory folder at path. An older shell names the
@@ -65,7 +69,8 @@ func openMemory(path string) (*memoryFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("memory: %w", err)
 	}
-	return &memoryFile{folder: folder, index: snapshot[agentmemory.IndexName], catalog: snapshot.Catalog()}, nil
+	return &memoryFile{folder: folder, index: snapshot[agentmemory.IndexName], catalog: snapshot.Catalog(),
+		seen: map[string]string{agentmemory.IndexName: snapshot[agentmemory.IndexName]}}, nil
 }
 
 // prompt is what the system prompt ends with. It is read once, so the
@@ -166,6 +171,7 @@ func (m *memoryFile) read(raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	m.saw(path, content)
 	return map[string]any{"path": path, "content": content}, nil
 }
 
@@ -183,40 +189,37 @@ func (m *memoryFile) edit(raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	content, err := m.folder.Read(path)
-	exists := err == nil
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
-	if strings.TrimSpace(input.OldString) == "" {
-		addition := strings.TrimSpace(input.NewString)
-		if addition == "" {
-			return nil, errors.New("old_string 和 new_string 都是空的")
+	saved, err := m.update(path, func(content string, exists bool) (string, error) {
+		if strings.TrimSpace(input.OldString) == "" {
+			addition := strings.TrimSpace(input.NewString)
+			if addition == "" {
+				return "", errors.New("old_string 和 new_string 都是空的")
+			}
+			if !exists && path != agentmemory.IndexName && strings.TrimSpace(input.Description) == "" {
+				return "", fmt.Errorf("%s 还不存在；新建主题文件要给 description，一句话说明什么时候该读它", path)
+			}
+			content = strings.TrimRight(content, "\n")
+			if content != "" {
+				content += "\n"
+			}
+			content += addition
+		} else {
+			if !exists {
+				return "", fmt.Errorf("没有记忆文件 %s", path)
+			}
+			switch count := strings.Count(content, input.OldString); {
+			case count == 0:
+				return "", fmt.Errorf("%s 里找不到 old_string，请先 read_memory 再逐字复制", path)
+			case count > 1:
+				return "", fmt.Errorf("old_string 在 %s 里出现了 %d 次，多带一些上下文让它唯一", path, count)
+			}
+			content = strings.Replace(content, input.OldString, input.NewString, 1)
 		}
-		if !exists && path != agentmemory.IndexName && strings.TrimSpace(input.Description) == "" {
-			return nil, fmt.Errorf("%s 还不存在；新建主题文件要给 description，一句话说明什么时候该读它", path)
+		if path != agentmemory.IndexName && strings.TrimSpace(input.Description) != "" {
+			content = agentmemory.WithDescription(content, input.Description)
 		}
-		content = strings.TrimRight(content, "\n")
-		if content != "" {
-			content += "\n"
-		}
-		content += addition
-	} else {
-		if !exists {
-			return nil, fmt.Errorf("没有记忆文件 %s", path)
-		}
-		switch count := strings.Count(content, input.OldString); {
-		case count == 0:
-			return nil, fmt.Errorf("%s 里找不到 old_string，请先 read_memory 再逐字复制", path)
-		case count > 1:
-			return nil, fmt.Errorf("old_string 在 %s 里出现了 %d 次，多带一些上下文让它唯一", path, count)
-		}
-		content = strings.Replace(content, input.OldString, input.NewString, 1)
-	}
-	if path != agentmemory.IndexName && strings.TrimSpace(input.Description) != "" {
-		content = agentmemory.WithDescription(content, input.Description)
-	}
-	saved, err := m.save(path, content)
+		return content, nil
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -236,22 +239,29 @@ func (m *memoryFile) write(raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	content := input.Content
-	if strings.TrimSpace(content) != "" && path != agentmemory.IndexName {
-		if strings.TrimSpace(input.Description) != "" {
-			content = agentmemory.WithDescription(content, input.Description)
-		} else if meta, _ := agentmemory.SplitFrontMatter(content); meta["description"] == "" {
-			// Keep the description the file had.
-			if old, err := m.folder.Read(path); err == nil {
-				if previous, _ := agentmemory.SplitFrontMatter(old); strings.TrimSpace(previous["description"]) != "" {
-					content = agentmemory.WithDescription(content, previous["description"])
-				}
-			} else if errors.Is(err, os.ErrNotExist) {
-				return nil, fmt.Errorf("%s 还不存在；新建主题文件要给 description，一句话说明什么时候该读它", path)
-			}
+	saved, err := m.update(path, func(current string, exists bool) (string, error) {
+		if seen, ok := m.lastSeen(path); ok && seen != current {
+			return "", fmt.Errorf("%s 刚被另一个对话改过，请先 read_memory 读最新的原文，再合并进去重写", path)
 		}
-	}
-	saved, err := m.save(path, content)
+		content := input.Content
+		if strings.TrimSpace(content) == "" || path == agentmemory.IndexName {
+			return content, nil
+		}
+		if strings.TrimSpace(input.Description) != "" {
+			return agentmemory.WithDescription(content, input.Description), nil
+		}
+		if meta, _ := agentmemory.SplitFrontMatter(content); meta["description"] != "" {
+			return content, nil
+		}
+		if !exists {
+			return "", fmt.Errorf("%s 还不存在；新建主题文件要给 description，一句话说明什么时候该读它", path)
+		}
+		// Keep the description the file had.
+		if previous, _ := agentmemory.SplitFrontMatter(current); strings.TrimSpace(previous["description"]) != "" {
+			content = agentmemory.WithDescription(content, previous["description"])
+		}
+		return content, nil
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -261,22 +271,40 @@ func (m *memoryFile) write(raw json.RawMessage) (any, error) {
 	return map[string]any{"ok": true, "path": path, "bytes": len(saved)}, nil
 }
 
-// save checks and writes one file, then refreshes the turn's view of the
-// folder for later tool results; the prompt itself does not change.
-func (m *memoryFile) save(path, content string) (string, error) {
-	content = agentmemory.Normalize(content)
-	if app.ContainsSensitiveAgentContent(content) {
-		return "", errors.New("记忆里不能有密码、验证码、Token、证件号或完整的卡号")
-	}
-	if content == "" {
-		if _, err := m.folder.Delete(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+// update changes one file from what it holds now, checks the result and
+// notes it as this turn's view; the prompt itself does not change.
+func (m *memoryFile) update(path string, change func(current string, exists bool) (string, error)) (string, error) {
+	var saved string
+	_, err := m.folder.Update(path, func(current string, exists bool) (string, error) {
+		content, err := change(current, exists)
+		if err != nil {
 			return "", err
 		}
-	} else if _, err := m.folder.Write(path, content); err != nil {
+		saved = agentmemory.Normalize(content)
+		if app.ContainsSensitiveAgentContent(saved) {
+			return "", errors.New("记忆里不能有密码、验证码、Token、证件号或完整的卡号")
+		}
+		return saved, nil
+	})
+	if err != nil {
 		return "", err
 	}
+	m.saw(path, saved)
 	m.mu.Lock()
 	m.updated = true
 	m.mu.Unlock()
-	return content, nil
+	return saved, nil
+}
+
+func (m *memoryFile) saw(path, content string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.seen[path] = content
+}
+
+func (m *memoryFile) lastSeen(path string) (string, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	content, ok := m.seen[path]
+	return content, ok
 }

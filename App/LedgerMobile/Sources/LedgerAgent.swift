@@ -1688,6 +1688,9 @@ final class LedgerAgentConversation: ObservableObject {
 
     var isRunning: Bool { if case .running = phase { true } else { false } }
     var isWriting: Bool { pending?.status == .writing }
+    /// Letting go of the conversation now would lose a change it made: one on
+    /// the card, or one a stopped turn left in the draft.
+    var holdsUnwrittenChange: Bool { pending != nil || draftUnreviewed }
 
     typealias Send = @Sendable (_ message: String, _ history: [LedgerAgentTurnRequest.HistoryEntry],
                                 _ draft: URL?) async throws -> LedgerAgentTurnResponse
