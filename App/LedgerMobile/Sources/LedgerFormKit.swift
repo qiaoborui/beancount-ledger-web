@@ -64,6 +64,8 @@ struct LedgerUIFormRow: Equatable {
     var spread: CGFloat = 2
     /// Between its edge and its content, where that is not the form's.
     var side: CGFloat?
+    /// Its words are in the system's fonts and colours.
+    var typed = false
 }
 
 enum LedgerUIFormItem: Equatable {
@@ -728,7 +730,7 @@ private final class LedgerUIFormCell: UICollectionViewListCell {
         iconWidth.constant = row.labelled ? LedgerUIFormLabel.width : 26
         line.setCustomSpacing(row.labelled ? LedgerUIFormLabel.spacing : 12, after: icon)
         icon.tintColor = .ledgerThemed(row.token == .ink ? .secondary : row.token)
-        let typed = style.native || style.typed
+        let typed = style.native || style.typed || row.typed
         LedgerUI.set(title, row.title, font: typed ? .preferredFont(forTextStyle: .body) : LedgerUI.font(LedgerType.body),
                      color: typed && row.token == .ink ? .label : .ledgerThemed(row.token))
         if let aside = row.aside {
