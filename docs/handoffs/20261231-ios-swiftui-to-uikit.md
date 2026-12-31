@@ -1,7 +1,8 @@
 # iOS 从 SwiftUI 换成 UIKit
 
-- 状态：暂停，由维护者决定何时继续。页面主体大多已换完，剩下的见“没做的”。
-- 更新：2026-12-31。
+- 任务 ID：`20261231-ios-swiftui-to-uikit`
+- 状态：active（已暂停，由维护者决定何时继续；页面主体大多已换完，剩下的见“没做的”）
+- 最后更新：2026-12-31 +08:00
 - 目标：整个 App（`App/LedgerMobile`）换成 UIKit，按模块拆，一个模块一个 PR；外观和行为不变，用模拟器截图对比新旧版。
 - 约定：绿了的 UIKit PR 自动合并（维护者 2026-12-31 同意）；不发版、不推 tag；可以参考 FlowDown 的思路和数值，但它是 AGPL，不能抄代码。
 - 这次暂停前的最后一个 PR 是交易详情页，和这份文档在一起。
@@ -79,25 +80,55 @@
 
 Linux 容器里只能查语法和 lint，完整编译必须在装了 Xcode 的 Mac 上。CI 慢或 CI 的 Mac 不在线时，可以在维护者的 Mac 上手动跑。**同一时间只开一个模拟器**，一步做完再做下一步，用单独的 worktree，不动维护者自己的 checkout，不用真实账本。
 
+用过的环境：macOS 27.0、Xcode 27.3、iOS 27.2 模拟器，机型是 iPhone 18 Pro 和 iPad Air 13 英寸（M4）。
+
 ```bash
 git fetch origin
 git worktree add ../ledger-uikit origin/claude/project-thread-samltu-53
 cd ../ledger-uikit
 git merge origin/main
+export LEDGER_CI_CACHE=<缓存目录>   # 留着编译结果，下次快很多
 
-# 编译 App 并跑单测；改动过的文件警告变多也算失败
-IOS_WARNINGS_BASE=$(git merge-base HEAD origin/main) bash .github/scripts/ios-app-check.sh app
+# 编译 App 并跑全部单测；改动过的文件警告变多也算失败
+IOS_WARNINGS_BASE=$(git rev-parse origin/main) bash .github/scripts/ios-app-check.sh app
 
-# 只跑相关的 e2e
-E2E_ARGS="<测试文件>" bash .github/scripts/ios-app-check.sh e2e
+# 只跑相关的 e2e；文件名后加 :行号 可以只跑一条
+E2E_ARGS="tests/local-ledger.e2e.ts" bash .github/scripts/ios-app-check.sh e2e
 
-# 只跑某条 UI 测试；截图测试在 PageShotsUITests 里
-UI_TESTS_ONLY="PageShotsUITests/testSearchLargeText" bash .github/scripts/ios-app-check.sh ui-tests
+# 界面测试，截图写到指定目录
+UI_SCREENSHOT_DIR=<截图目录> UI_TESTS_ONLY="PageShotsUITests/testTransactions" bash .github/scripts/ios-app-check.sh ui-tests
+
+# 换 iPad：先关掉 iPhone 模拟器，再在上一条前面加 IOS_SIMULATOR_MODEL=<模拟器名字>
+
+make fix && make verify
 ```
 
-结束前按 `AGENTS.md` 跑 `make fix` 和 `make verify`。
+和旧版对比截图：
+
+1. 开两个 worktree，一个是新版，一个停在 PR 的 base，各用自己的缓存目录。
+2. 两边放同一份临时测试，用同样的启动参数和示例数据，拍普通、深色、最大字号、英文。临时测试不提交。
+3. 同名截图逐像素比较，再并排看，差 1pt 以内的不管。
+4. 长金额、多笔分录、附件这类情况，往沙盒账本里写编造的数据再拍。
+
+容易出错的地方：
+
+- 两次编译或两个 e2e 同时跑会抢同一台模拟器，结果作废。
+- e2e 和界面测试编译时不要改 Swift 文件，等日志出现 `Build:` 再改。
+- 最大字号要单独看：SwiftUI 会自动缩写金额、缩小和换行，UIKit 不会。
+- 半屏弹窗的背景是玻璃，列表行底要透明，全屏时才是白底。
+- iPad 两侧的留白要单独对，只看 iPhone 发现不了。
+- 界面测试里 `firstMatch` 可能点到另一个文字相同的元素，要按位置挑。
+- worktree 放在 `/tmp` 下时，SwiftLint 报了 21 条基线里已有的问题，估计是路径对不上造成的误报，放到别处再跑。
+- 没装 gitleaks 的 Mac 上，密钥扫描只能靠 CI。
 
 CI 的几个现象：“Probe the maintainer's Mac” 在那台 Mac 关机时会一直排队，不影响合并；StoreKit 的测试偶尔报 `buyProduct "unknown"`，重跑就过（#928）。
+
+## 交易详情页（本 PR）的结果
+
+- 单测 1663 通过、0 失败、42 跳过；编译没有新警告。
+- e2e 53 条，第一遍 52 条通过。`local-ledger` 的“create offline ledger, add a transaction and restart”失败一次：点“写入账本”后没有反应。单独重跑 3 次和整个文件重跑（10 条）都通过，原因没有查清，再出现时值得查。
+- 和旧版还剩的差别：最大字号时底部分享按钮的图标跟着放大；英文两行的按钮文字居中，旧版靠左。
+- 没查到：“交易来源已变化”的遮罩、隐藏金额时的详情页、源码文字能否选中、从详情页添加附件和问 Pilot、从预算进入详情；iPad 改过留白之后没有重拍深色、最大字号和英文。
 
 ## 还要真机或真键盘验证
 
