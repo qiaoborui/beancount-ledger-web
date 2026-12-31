@@ -365,8 +365,7 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
     }
 
     private func isRunning(_ id: UUID) -> Bool {
-        (sessions.current.id == id && sessions.current.isRunning)
-            || (sessions.background?.id == id && sessions.background?.isRunning == true)
+        sessions.running.contains(id)
     }
 
     /// Lists the rows again from the history and the search. Rows that

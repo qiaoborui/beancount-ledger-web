@@ -37,7 +37,37 @@ var (
 	linuxMu     sync.Mutex
 	linuxRunner LinuxRunner
 	linuxRunSeq atomic.Int64
+	// linuxSlot is held by the one command the guest runs at a time. A
+	// command of another conversation waits here, before its own clock
+	// starts, so the wait never counts as a guest that does not answer.
+	linuxSlot = make(chan struct{}, 1)
 )
+
+// linuxBackstop is how long past its own timeout a command may take, with
+// room for the install and boot the first call pays for.
+const linuxBackstop = 2 * time.Minute
+
+// startLinux runs request once the slot is held. It frees the slot when the
+// runner returns, also for a caller that stopped waiting, or at the backstop
+// for a runner that never does.
+func startLinux(runner LinuxRunner, request string, limit time.Duration) <-chan string {
+	done := make(chan string, 1)
+	finished := make(chan struct{})
+	go func() {
+		done <- runner.Run(request)
+		close(finished)
+	}()
+	go func() {
+		timer := time.NewTimer(limit)
+		defer timer.Stop()
+		select {
+		case <-finished:
+		case <-timer.C:
+		}
+		<-linuxSlot
+	}()
+	return done
+}
 
 // SetLinuxRunner installs the runner behind the bash tool. nil removes it.
 func SetLinuxRunner(r LinuxRunner) {
@@ -135,6 +165,17 @@ func (s *scratch) bash(ctx context.Context, runner LinuxRunner, raw json.RawMess
 	if timeout > maxBashTimeout {
 		timeout = maxBashTimeout
 	}
+	select {
+	case linuxSlot <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	started := false
+	defer func() {
+		if !started {
+			<-linuxSlot
+		}
+	}()
 	before, err := treeFingerprint(s.dir)
 	if err != nil {
 		return nil, err
@@ -162,11 +203,11 @@ func (s *scratch) bash(ctx context.Context, runner LinuxRunner, raw json.RawMess
 		return nil, err
 	}
 	// The runner enforces the timeout itself; this one is a backstop for a
-	// runner that does not come back, with room for the install and boot the
-	// first call pays for.
-	done := make(chan string, 1)
-	go func() { done <- runner.Run(string(encoded)) }()
-	backstop := time.NewTimer(time.Duration(timeout)*time.Second + 2*time.Minute)
+	// runner that does not come back.
+	limit := time.Duration(timeout)*time.Second + linuxBackstop
+	started = true
+	done := startLinux(runner, string(encoded), limit)
+	backstop := time.NewTimer(limit)
 	defer backstop.Stop()
 	var answer string
 	select {
