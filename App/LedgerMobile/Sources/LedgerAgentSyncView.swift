@@ -14,73 +14,8 @@ struct LedgerAgentSyncView: View {
     @State private var iCloudAvailable: Bool?
 
     var body: some View {
-        List {
-            if sync.isOn {
-                Section {
-                    LabeledContent(sync.usesICloud ? "位置" : "文件夹") { AgentSyncValue(text: sync.folderName ?? String(localized: "无法访问")) }
-                    LabeledContent("上次同步") { AgentSyncValue(text: lastSyncedText) }
-                    Button {
-                        Task { await sync.syncNow() }
-                    } label: {
-                        HStack {
-                            Text("立即同步")
-                            Spacer()
-                            if sync.running { ProgressView() }
-                        }
-                    }
-                    .disabled(sync.running)
-                    .accessibilityIdentifier("ledger-agent-sync-now")
-                    Toggle("同步附件", isOn: $sync.includesAttachments)
-                        .accessibilityIdentifier("ledger-agent-sync-attachments")
-                } header: { Text("iCloud") } footer: {
-                    Text("回到 App、每段对话保存后都会自动同步。附件是你发给 Pilot 的账单和图片，关掉后只同步对话、记忆和产物。")
-                }
-                if !sync.otherLedgers.isEmpty {
-                    Section {
-                        ForEach(sync.otherLedgers) { ledger in
-                            Button {
-                                linking = ledger
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(ledger.name).foregroundStyle(.primary)
-                                    Text(otherLedgerDetail(ledger)).font(.footnote).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    } header: { Text("云盘里的其他账本") } footer: {
-                        Text("重装后账本换了名字或仓库地址时，点一下原来的账本，就会把它的聊天记录和记忆合并到当前账本。")
-                    }
-                }
-                Section {
-                    Button("停止同步", role: .destructive) { confirmingStop = true }
-                        .accessibilityIdentifier("ledger-agent-sync-stop")
-                }
-            } else {
-                if iCloudAvailable == true {
-                    Section {
-                        Button("开启 iCloud 同步") { Task { await sync.useICloud() } }
-                            .accessibilityIdentifier("ledger-agent-sync-icloud")
-                    } footer: {
-                        Text("聊天记录、记忆和产物会自动存一份到你的 iCloud，删掉 App 也不会丢；重装或换设备后登录同一个 Apple 账户，回到这里开启就能找回，几台设备会合并成同一份记录。")
-                    }
-                }
-                Section {
-                    Button("选择 iCloud 云盘文件夹") { choosingFolder = true }
-                        .accessibilityIdentifier("ledger-agent-sync-choose")
-                } footer: {
-                    Text(iCloudAvailable == true
-                         ? "用旧版本选过 iCloud 云盘文件夹的，可以继续选同一个文件夹。"
-                         : "在 iCloud 云盘里新建或选一个文件夹，比如「Pilot」。之后聊天记录、记忆和产物会自动存一份到那里，删掉 App 也不会丢；重装后回到这里选同一个文件夹就能找回。别的设备选同一个文件夹，会合并成同一份记录。")
-                }
-            }
-            Section {
-                Label("聊天记录、附件和 memory.md", systemImage: "checkmark.circle")
-                Label("模型选择、收藏和各项开关", systemImage: "checkmark.circle")
-                Label("API key 只在本机钥匙串，不会上传", systemImage: "lock")
-            } header: { Text("同步的内容") }
-        }
+        LedgerUIFormPage(style: .sheet, sections: sections)
         .ledgerToast(sync.error) {}
-        .font(.body)
         .navigationTitle("iCloud 同步")
         .terminalNativeChrome()
         .navigationBarTitleDisplayMode(.inline)
@@ -105,6 +40,75 @@ struct LedgerAgentSyncView: View {
         }
     }
 
+    // MARK: Rows
+
+    private var sections: [LedgerUIFormSection] {
+        var sections: [LedgerUIFormSection] = []
+        if sync.isOn {
+            sections.append(state)
+            if !sync.otherLedgers.isEmpty { sections.append(others) }
+            sections.append(LedgerUIFormSection(id: "stop", items: [
+                button("ledger-agent-sync-stop", String(localized: "停止同步"), token: .expense) { confirmingStop = true },
+            ]))
+        } else {
+            if iCloudAvailable == true {
+                sections.append(LedgerUIFormSection(
+                    id: "icloud",
+                    footer: String(localized: "聊天记录、记忆和产物会自动存一份到你的 iCloud，删掉 App 也不会丢；重装或换设备后登录同一个 Apple 账户，回到这里开启就能找回，几台设备会合并成同一份记录。"),
+                    items: [button("ledger-agent-sync-icloud", String(localized: "开启 iCloud 同步")) { Task { await sync.useICloud() } }]))
+            }
+            sections.append(LedgerUIFormSection(
+                id: "folder",
+                footer: iCloudAvailable == true
+                    ? String(localized: "用旧版本选过 iCloud 云盘文件夹的，可以继续选同一个文件夹。")
+                    : String(localized: "在 iCloud 云盘里新建或选一个文件夹，比如「Pilot」。之后聊天记录、记忆和产物会自动存一份到那里，删掉 App 也不会丢；重装后回到这里选同一个文件夹就能找回。别的设备选同一个文件夹，会合并成同一份记录。"),
+                items: [button("ledger-agent-sync-choose", String(localized: "选择 iCloud 云盘文件夹")) { choosingFolder = true }]))
+        }
+        sections.append(LedgerUIFormSection(id: "what", header: String(localized: "同步的内容"), items: [
+            what("records", "checkmark.circle", String(localized: "聊天记录、附件和 memory.md")),
+            what("choices", "checkmark.circle", String(localized: "模型选择、收藏和各项开关")),
+            what("keys", "lock", String(localized: "API key 只在本机钥匙串，不会上传")),
+        ]))
+        return sections
+    }
+
+    private var state: LedgerUIFormSection {
+        LedgerUIFormSection(
+            id: "state", header: "iCloud",
+            footer: String(localized: "回到 App、每段对话保存后都会自动同步。附件是你发给 Pilot 的账单和图片，关掉后只同步对话、记忆和产物。"),
+            items: [
+                .row(LedgerUIFormRow(id: "ledger-agent-sync-place", title: sync.usesICloud ? String(localized: "位置") : String(localized: "文件夹"),
+                                     value: sync.folderName ?? String(localized: "无法访问"))),
+                .row(LedgerUIFormRow(id: "ledger-agent-sync-last", title: String(localized: "上次同步"), value: lastSyncedText)),
+                button("ledger-agent-sync-now", String(localized: "立即同步"), end: sync.running ? .spinner : .none, enabled: !sync.running) {
+                    Task { await sync.syncNow() }
+                },
+                .row(LedgerUIFormRow(id: "ledger-agent-sync-attachments", title: String(localized: "同步附件"), end: .systemToggle(sync.includesAttachments),
+                                     set: LedgerUIFormAction { sync.includesAttachments = $0 })),
+            ])
+    }
+
+    private var others: LedgerUIFormSection {
+        LedgerUIFormSection(
+            id: "others", header: String(localized: "云盘里的其他账本"),
+            footer: String(localized: "重装后账本换了名字或仓库地址时，点一下原来的账本，就会把它的聊天记录和记忆合并到当前账本。"),
+            items: sync.otherLedgers.map { ledger in
+                .row(LedgerUIFormRow(id: "ledger-agent-sync-other-\(ledger.id)", title: ledger.name, detail: otherLedgerDetail(ledger),
+                                     tap: LedgerUIFormAction { linking = ledger }, least: Self.least))
+            })
+    }
+
+    private static let least = LedgerUIFormStyle.plain.leastRow
+
+    private func button(_ id: String, _ title: String, token: LedgerThemeToken = .fill, end: LedgerUIFormRow.End = .none, enabled: Bool = true,
+                        tap: @escaping () -> Void) -> LedgerUIFormItem {
+        .row(LedgerUIFormRow(id: id, title: title, end: end, token: token, enabled: enabled, tap: LedgerUIFormAction { tap() }, least: Self.least))
+    }
+
+    private func what(_ id: String, _ symbol: String, _ title: String) -> LedgerUIFormItem {
+        .row(LedgerUIFormRow(id: "ledger-agent-sync-\(id)", icon: symbol, title: title, labelled: true))
+    }
+
     private var lastSyncedText: String {
         if sync.running { return String(localized: "正在同步") }
         guard let date = sync.lastSynced else { return String(localized: "还没有同步") }
@@ -115,14 +119,6 @@ struct LedgerAgentSyncView: View {
         let date = ledger.updatedAt.formatted(date: .abbreviated, time: .shortened)
         guard let device = ledger.deviceName, !device.isEmpty else { return date }
         return device + " · " + date
-    }
-}
-
-private struct AgentSyncValue: View {
-    let text: String
-
-    var body: some View {
-        Text(text).foregroundStyle(.secondary).lineLimit(1)
     }
 }
 #endif

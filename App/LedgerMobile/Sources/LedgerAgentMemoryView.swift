@@ -976,6 +976,12 @@ final class LedgerUISearchField: UIView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// Writes what is searched for from outside, without telling of it.
+    func show(_ text: String) {
+        if field.text != text { field.text = text }
+        clear.isHidden = text.isEmpty
+    }
+
     private func changed() {
         clear.isHidden = (field.text ?? "").isEmpty
         onChange?(field.text ?? "")

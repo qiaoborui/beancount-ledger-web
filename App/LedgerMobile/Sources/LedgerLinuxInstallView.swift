@@ -37,32 +37,26 @@ struct LedgerLinuxInstallCard: View {
     @ObservedObject private var installer = LedgerLinuxInstaller.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("内置 Linux 还没有下载", systemImage: "shippingbox")
-                .balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-            Text("下载后，Pilot 可以在一个只看得到本次对话草稿的 Alpine Linux 里运行命令和 Python 脚本，你也可以在终端里自己用。系统从 Alpine 官方镜像下载（约 \(ByteCountFormatter.string(fromByteCount: LedgerLinuxMachine.rootfsApproximateBytes, countStyle: .file))），校验后在本机解包；之后用 apk 装软件包也需要联网。")
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if case let .failed(message) = installer.phase {
-                Text(message).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.expense)
-            }
-            Button {
-                installer.install()
-            } label: {
-                if installer.phase == .working {
-                    HStack(spacing: 8) { ProgressView(); Text("正在下载并安装…") }
-                } else {
-                    Text("下载并安装")
-                }
-            }
-            .buttonStyle(.balanced(.primary))
-            .disabled(installer.phase == .working)
-            .accessibilityIdentifier("ledger-linux-install")
+        LedgerSetupCardHost(card: LedgerUISetupCard(id: "ledger-linux-install-card", items: items, spacing: 10, padding: 14))
+            .padding(16)
+    }
+
+    private var items: [LedgerUISetupItem] {
+        let size = ByteCountFormatter.string(fromByteCount: LedgerLinuxMachine.rootfsApproximateBytes, countStyle: .file)
+        let working = installer.phase == .working
+        var items = [
+            LedgerUISetupItem("head", LedgerUIPilotHead(symbol: "shippingbox", title: String(localized: "内置 Linux 还没有下载"))),
+            LedgerUISetupItem("about", LedgerUISetupNote(
+                text: String(localized: "下载后，Pilot 可以在一个只看得到本次对话草稿的 Alpine Linux 里运行命令和 Python 脚本，你也可以在终端里自己用。系统从 Alpine 官方镜像下载（约 \(size)），校验后在本机解包；之后用 apk 装软件包也需要联网。"),
+                token: .secondary, side: 0)),
+        ]
+        if case let .failed(message) = installer.phase {
+            items.append(LedgerUISetupItem("failure", LedgerUISetupNote(text: message, token: .expense, side: 0)))
         }
-        .ledgerCard(padding: 14)
-        .padding(16)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("ledger-linux-install-card")
+        items.append(LedgerUISetupItem("install", LedgerUIPilotGo(
+            id: "ledger-linux-install", title: working ? String(localized: "正在下载并安装…") : String(localized: "下载并安装"), busy: working,
+            tap: LedgerUIFormAction { installer.install() })))
+        return items
     }
 }
 
