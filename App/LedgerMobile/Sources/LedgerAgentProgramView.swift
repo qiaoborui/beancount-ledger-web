@@ -20,6 +20,7 @@ private struct LedgerAgentProgramContent: View {
     let source: LedgerAgentProgramSource
     let session: LedgerSession
     let onAsk: (String) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -29,16 +30,10 @@ private struct LedgerAgentProgramContent: View {
                     .environment(\.ledgerAgentProgram, program)
             }
             if let failure = program.failure {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("这个互动组件没能画出来：\(failure)")
-                        .balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.secondary)
-                    Button("让 Pilot 修一下") { onAsk(String(localized: "刚才的互动组件没能画出来：\(failure)。请修正后重新写一遍。")) }
-                        .balancedFont(size: LedgerType.body, weight: .medium)
-                        .foregroundStyle(LedgerAgentPalette.ink)
-                        .frame(minHeight: 36)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("ledger-agent-program-failure")
+                LedgerUIFormContentHost(content: LedgerUIProgramFailure(
+                    text: String(localized: "这个互动组件没能画出来：\(failure)"),
+                    mend: LedgerUIFormAction { onAsk(String(localized: "刚才的互动组件没能画出来：\(failure)。请修正后重新写一遍。")) }))
+                    .id(typeSize)
             } else if program.visual == nil {
                 LedgerAgentVisualPlaceholder(title: nil)
             }
