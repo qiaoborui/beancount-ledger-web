@@ -33,20 +33,14 @@ struct LedgerAgentArtifactCard: View {
     var onAsk: (String) -> Void = { _ in }
     @Environment(\.ledgerAgentReviseArtifact) private var revise
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var presented = false
 
     var body: some View {
-        Button { presented = true } label: {
-            LedgerAgentArtifactRowLabel(title: artifact.title, detail: artifact.summary ?? String(localized: "产物 · 点开查看"))
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
-                .contentShape(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("全屏打开这个产物")
-        .accessibilityIdentifier("ledger-agent-artifact-card")
+        LedgerUIFormContentHost(content: LedgerUIArtifactCard(
+            id: "ledger-agent-artifact-card", title: artifact.title, detail: artifact.summary ?? String(localized: "产物 · 点开查看"),
+            open: LedgerUIFormAction { presented = true }))
+        .id(typeSize)
         .fullScreenCover(isPresented: $presented) {
             LedgerAgentArtifactScreen(artifact: artifact, onClose: { presented = false },
                                       onAsk: { question in
@@ -74,46 +68,13 @@ struct LedgerAgentArtifactCard: View {
 /// An artifact the reply is still writing.
 struct LedgerAgentArtifactBuildingCard: View {
     let title: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        LedgerAgentArtifactRowLabel(title: title ?? String(localized: "产物"), detail: String(localized: "正在生成…"),
-                                    showsChevron: false)
+        LedgerUIFormContentHost(content: LedgerUIArtifactCard(
+            id: "ledger-agent-artifact-building", title: title ?? String(localized: "产物"), detail: String(localized: "正在生成…")))
+            .id(typeSize)
             .ledgerPulse(low: 0.55)
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(LedgerAgentPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("ledger-agent-artifact-building")
-    }
-}
-
-private struct LedgerAgentArtifactRowLabel: View {
-    let title: String
-    let detail: String
-    var showsChevron = true
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "rectangle.stack")
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(LedgerAgentPalette.secondary)
-                .frame(width: 38, height: 38)
-                .background(LedgerAgentPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: title).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(LedgerAgentPalette.ink)
-                    .lineLimit(2).multilineTextAlignment(.leading)
-                Text(verbatim: detail).balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
-                    .lineLimit(2).multilineTextAlignment(.leading)
-            }
-            Spacer(minLength: 8)
-            if showsChevron {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(LedgerAgentPalette.meta)
-            }
-        }
     }
 }
 
@@ -439,9 +400,7 @@ struct LedgerAgentArtifactsView: View {
     @State private var query = ""
     @State private var byName = false
     @State private var draft = ""
-    @FocusState private var focus: Field?
-
-    private enum Field { case search, composer }
+    @FocusState private var writing: Bool
 
     private struct Opened: Identifiable {
         let spec: LedgerAgentArtifactSpec
@@ -449,10 +408,19 @@ struct LedgerAgentArtifactsView: View {
     }
 
     /// A record with its latest page read once, to open it and to revise it.
-    fileprivate struct Item: Identifiable {
+    private struct Item: Identifiable {
         let record: LedgerAgentArtifactRecord
         let spec: LedgerAgentArtifactSpec?
         var id: String { record.id }
+
+        /// 3 天前 · 第 2 版 · 实时数据, the parts that exist.
+        var detail: String {
+            var parts = [LedgerAgentArtifactAge.text(record.updatedAt)]
+            let versions = record.versions.count
+            if versions > 1 { parts.append(String(localized: "第 \(versions) 版")) }
+            if spec?.isLive == true { parts.append(String(localized: "实时数据")) }
+            return parts.joined(separator: " · ")
+        }
     }
 
     private var shown: [Item] {
@@ -465,33 +433,7 @@ struct LedgerAgentArtifactsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                Text("产物")
-                    .balancedFont(size: LedgerType.hero, weight: .semibold)
-                    .foregroundStyle(LedgerAgentPalette.ink)
-                    .padding(.top, 4)
-                    .padding(.bottom, searching ? 0 : 4)
-                    .accessibilityAddTraits(.isHeader)
-                if searching { searchField }
-                if loaded && items.isEmpty {
-                    empty
-                } else if loaded && shown.isEmpty {
-                    Text("没有找到相关的产物").balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
-                        .frame(maxWidth: .infinity).padding(.top, 40)
-                }
-                ForEach(shown) { item in
-                    LedgerAgentArtifactRow(item: item, open: { open(item) },
-                                            revise: item.spec.map { spec in { onRevise(spec) } },
-                                            delete: { delete(item.id) })
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .scrollContentBackground(.hidden)
-        .background(LedgerAgentPalette.page)
+        LedgerUICardFormPage(bottom: 16, parts: parts)
         .toolbar(.hidden, for: .navigationBar)
         .ledgerSoftTopEdge()
         .ledgerGlassTopBar { topBar }
@@ -541,7 +483,7 @@ struct LedgerAgentArtifactsView: View {
                         searching.toggle()
                         if !searching { query = "" }
                     }
-                    focus = searching ? .search : nil
+                    writing = false
                 }
                 moreMenu
             }
@@ -592,7 +534,7 @@ struct LedgerAgentArtifactsView: View {
                 Label("按名称", systemImage: "textformat").tag(true)
             }
             if onCreate != nil {
-                Button { focus = .composer } label: { Label("新建产物", systemImage: "plus") }
+                Button { writing = true } label: { Label("新建产物", systemImage: "plus") }
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium))
@@ -606,42 +548,29 @@ struct LedgerAgentArtifactsView: View {
         .accessibilityIdentifier("ledger-agent-artifacts-more")
     }
 
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").font(.system(size: 15)).foregroundStyle(LedgerAgentPalette.meta)
-            TextField("搜索产物", text: $query)
-                .balancedFont(size: LedgerType.body)
-                .focused($focus, equals: .search)
-                .submitLabel(.search)
-                .accessibilityIdentifier("ledger-agent-artifacts-query")
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(LedgerAgentPalette.meta)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("清除")
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 44)
-        .ledgerGlassField()
-        .clipShape(Capsule())
-        .transition(.opacity.combined(with: .move(edge: .top)))
-    }
+    // MARK: The list
 
-    private var empty: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "rectangle.stack")
-                .font(.system(size: 30, weight: .regular))
-                .foregroundStyle(LedgerAgentPalette.meta)
-            Text("还没有产物").balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(LedgerAgentPalette.ink)
-            Text("让 Pilot「做一个 2026 年餐饮支出面板」「生成一份本月账单报告」，做好的页面会存在这里，随时打开、继续修改或用最新数据刷新。")
-                .balancedFont(size: LedgerType.note).foregroundStyle(LedgerAgentPalette.meta)
-                .multilineTextAlignment(.center)
+    private var parts: [LedgerUICardPart] {
+        let shown = self.shown
+        var parts: [LedgerUICardPart] = [.content(id: "title", LedgerUIArtifactTitle(text: String(localized: "产物"), tight: searching))]
+        if searching {
+            parts.append(.content(id: "search", LedgerUIArtifactSearch(text: query, write: LedgerUIFormAction { query = $0 }), gap: 12))
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 24)
-        .padding(.top, 80)
+        if loaded && items.isEmpty {
+            parts.append(.content(id: "none", LedgerUIArtifactEmpty(
+                title: String(localized: "还没有产物"),
+                text: String(localized: "让 Pilot「做一个 2026 年餐饮支出面板」「生成一份本月账单报告」，做好的页面会存在这里，随时打开、继续修改或用最新数据刷新。")), gap: 12))
+        } else if loaded && shown.isEmpty {
+            parts.append(.content(id: "unfound", LedgerUIFormWords(
+                text: String(localized: "没有找到相关的产物"), insets: NSDirectionalEdgeInsets(top: 40, leading: 0, bottom: 0, trailing: 0), centered: true), gap: 12))
+        }
+        return parts + shown.map { item in
+            .content(id: "artifact-" + item.id, LedgerUIArtifactRow(
+                title: item.record.title, summary: item.record.summary.flatMap { $0.isEmpty ? nil : $0 }, detail: item.detail,
+                open: LedgerUIFormAction { open(item) },
+                revise: item.spec.map { spec in LedgerUIFormAction { onRevise(spec) } },
+                delete: LedgerUIFormAction { delete(item.id) }), gap: 12)
+        }
     }
 
     /// The composer; the shell's tab bar lies under it.
@@ -659,7 +588,7 @@ struct LedgerAgentArtifactsView: View {
             TextField("做一个文档、报表或应用", text: $draft, axis: .vertical)
                 .balancedFont(size: LedgerType.body)
                 .lineLimit(1...5)
-                .focused($focus, equals: .composer)
+                .focused($writing)
                 .padding(.vertical, 11)
                 .padding(.leading, 18)
                 .accessibilityIdentifier("ledger-agent-artifacts-composer")
@@ -684,7 +613,7 @@ struct LedgerAgentArtifactsView: View {
         }
         .modifier(LedgerAgentArtifactComposerGlass())
         .padding(.horizontal, 12)
-        .padding(.bottom, focus == nil ? 4 : 8)
+        .padding(.bottom, writing ? 8 : 4)
     }
 
     // MARK: Actions
@@ -693,7 +622,7 @@ struct LedgerAgentArtifactsView: View {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let onCreate else { return }
         draft = ""
-        focus = nil
+        writing = false
         onCreate(String(localized: "做一个产物：\(text)"))
     }
 
@@ -729,97 +658,6 @@ private struct LedgerAgentArtifactComposerGlass: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-/// An artifact on the 产物 page: a row with what it is and when it changed.
-/// The page itself is not drawn small: blurred it read as nothing, unblurred
-/// it showed the ledger to whoever was looking.
-private struct LedgerAgentArtifactRow: View {
-    let item: LedgerAgentArtifactsView.Item
-    let open: () -> Void
-    let revise: (() -> Void)?
-    let delete: () -> Void
-
-    private static let shape = RoundedRectangle(cornerRadius: LedgerRound.inset, style: .continuous)
-
-    /// 3 天前 · 第 2 版 · 实时数据, the parts that exist.
-    private var detail: String {
-        var parts = [LedgerAgentArtifactAge.text(item.record.updatedAt)]
-        let versions = item.record.versions.count
-        if versions > 1 { parts.append(String(localized: "第 \(versions) 版")) }
-        if item.spec?.isLive == true { parts.append(String(localized: "实时数据")) }
-        return parts.joined(separator: " · ")
-    }
-
-    private var spokenLabel: String {
-        var parts = [item.record.title]
-        if let summary = item.record.summary, !summary.isEmpty { parts.append(summary) }
-        parts.append(detail)
-        return parts.joined(separator: "，")
-    }
-
-    var body: some View {
-        Button(action: open) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "rectangle.stack")
-                    .font(.system(size: 16, weight: .regular))
-                    .foregroundStyle(LedgerAgentPalette.secondary)
-                    .frame(width: 38, height: 38)
-                    .background(LedgerAgentPalette.page, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous).stroke(LedgerAgentPalette.rule, lineWidth: 1))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: item.record.title)
-                        .balancedFont(size: LedgerType.body, weight: .semibold)
-                        .foregroundStyle(LedgerAgentPalette.ink)
-                        .lineLimit(2).multilineTextAlignment(.leading)
-                    if let summary = item.record.summary, !summary.isEmpty {
-                        Text(verbatim: summary)
-                            .balancedFont(size: LedgerType.note)
-                            .foregroundStyle(LedgerAgentPalette.secondary)
-                            .lineLimit(2).multilineTextAlignment(.leading)
-                    }
-                    Text(verbatim: detail)
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(LedgerAgentPalette.meta)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(LedgerAgentPalette.meta)
-                    .padding(.top, 3)
-                    .accessibilityHidden(true)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(LedgerAgentPalette.sunken, in: Self.shape)
-            .overlay(Self.shape.stroke(LedgerAgentPalette.rule, lineWidth: 1))
-            .contentShape(Self.shape)
-        }
-        .buttonStyle(LedgerAgentArtifactRowPress())
-        .contextMenu {
-            Button { open() } label: { Label("打开", systemImage: "arrow.up.left.and.arrow.down.right") }
-            if let revise {
-                Button { revise() } label: { Label("继续修改", systemImage: "pencil") }
-            }
-            Button(role: .destructive) { delete() } label: { Label("删除", systemImage: "trash") }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spokenLabel))
-        .accessibilityHint("全屏打开这个产物")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { open() }
-        .accessibilityIdentifier("ledger-agent-artifact-row")
-    }
-}
-
-/// Presses the row in a little, the way Claude's cards answer a touch.
-private struct LedgerAgentArtifactRowPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .ledgerAnimation(LedgerMotion.press, value: configuration.isPressed)
     }
 }
 
