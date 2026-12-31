@@ -609,6 +609,8 @@ struct LedgerUIFormField: LedgerUIFormContent {
     var underlined = false
     var enabled = true
     var insets = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
+    /// 完成 on the keyboard does this.
+    var submit: LedgerUIFormAction<Void>?
     var change: LedgerUIFormAction<String>
 
     func makeContentView() -> any UIView & UIContentView { FieldView(self) }
@@ -639,6 +641,7 @@ struct LedgerUIFormField: LedgerUIFormContent {
             field.placeholder = content.placeholder
             field.isEnabled = content.enabled
             content.kind.dress(field)
+            field.returnKeyType = content.submit == nil ? .default : .done
             field.accessibilityIdentifier = content.id
             field.accessibilityLabel = content.label ?? content.placeholder
             // Setting the same words would move the caret and end a word half typed.
@@ -652,6 +655,7 @@ struct LedgerUIFormField: LedgerUIFormContent {
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
             textField.resignFirstResponder()
+            content.submit?.run(())
             return true
         }
     }

@@ -197,6 +197,7 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     var swiftUISides = LedgerUIListInsets() { didSet { if swiftUISides != oldValue { fitSides() } } }
     var host: (String) -> AnyView = { _ in AnyView(EmptyView()) }
     private let identifier: String?
+    private let clear: Bool
     private var parts: [LedgerUICardPart] = []
     private var views: [String: (part: LedgerUICardPart, view: UIView)] = [:]
     private var typeSize: DynamicTypeSize?
@@ -212,8 +213,9 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     private var keyboard: CGFloat = 0
     private var room: CGFloat = 0
 
-    init(identifier: String? = nil, margin: CGFloat = 16, top: CGFloat = 0, bottom: CGFloat = 24, docked: Bool = false) {
+    init(identifier: String? = nil, margin: CGFloat = 16, top: CGFloat = 0, bottom: CGFloat = 24, docked: Bool = false, clear: Bool = false) {
         self.identifier = identifier
+        self.clear = clear
         band = docked ? UIView() : nil
         super.init(margin: margin, top: top, bottom: bottom)
     }
@@ -223,6 +225,7 @@ final class LedgerUICardFormController: LedgerUIColumnController, LedgerUIKitSid
     override func build() {
         scroll.accessibilityIdentifier = identifier
         view.tintColor = .ledgerThemed(.fill)
+        if clear { view.backgroundColor = .clear }
         covered.isHidden = true
         covered.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(covered)
@@ -455,6 +458,8 @@ struct LedgerUICardFormPage: View {
     var bottom: CGFloat = 24
     /// The page's column is no wider than this.
     var widest: CGFloat?
+    /// The sheet's own ground shows through.
+    var clear = false
     let parts: [LedgerUICardPart]
     var dock: LedgerUICardDock?
     /// The page has a dock, though maybe not from the start.
@@ -468,8 +473,8 @@ struct LedgerUICardFormPage: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        LedgerUIKitPage(make: { [identifier, margin, top, bottom, docked = docks || dock != nil] in
-            LedgerUICardFormController(identifier: identifier, margin: margin, top: top, bottom: bottom, docked: docked)
+        LedgerUIKitPage(make: { [identifier, margin, top, bottom, clear, docked = docks || dock != nil] in
+            LedgerUICardFormController(identifier: identifier, margin: margin, top: top, bottom: bottom, docked: docked, clear: clear)
         }, update: { controller in
             controller.host = host
             controller.widest = widest
@@ -479,7 +484,7 @@ struct LedgerUICardFormPage: View {
             controller.reveal(reveal)
             controller.measured = measured
         })
-        .background(BalancedPalette.page.ignoresSafeArea())
+        .background((clear ? Color.clear : BalancedPalette.page).ignoresSafeArea())
         .tint(BalancedPalette.fill)
     }
 }

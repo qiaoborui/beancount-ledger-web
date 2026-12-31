@@ -1861,120 +1861,14 @@ private struct TransactionFilterSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Picker("交易类型", selection: $kind) {
-                        ForEach(TransactionKindFilter.allCases) { filter in
-                            Text(filter.title).tag(filter)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                } header: { TerminalSectionLabel(text: String(localized: "交易类型")).listRowBackground(BalancedPalette.page) }
-
-                Section {
-                    Picker("账户", selection: $account) {
-                        Text("全部账户").tag(Optional<String>.none)
-                        ForEach(pickerAccounts, id: \.self) { value in
-                            Text(value).tag(Optional(value))
-                        }
-                    }
-                } header: { TerminalSectionLabel(text: String(localized: "账户")).listRowBackground(BalancedPalette.page) }
-
-                Section {
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(BalancedPalette.meta)
-                        TextField("搜索标签", text: $tagQuery)
-                            .balancedFont(size: LedgerType.body)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    }
-
-                    if !facetsReady, facetsError == nil, availableTags.isEmpty, tags.isEmpty {
-                        // Where the tags appear, so the pickers above stay put.
-                        LedgerLoadingView(title: String(localized: "正在读取完整范围筛选项"))
-                    } else if !facetsReady && availableTags.isEmpty && tags.isEmpty {
-                        Text("完整标签列表尚未读取").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    } else if availableTags.isEmpty, tags.isEmpty {
-                        Text("当前范围没有标签")
-                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    } else if displayedTags.isEmpty {
-                        Text("没有匹配标签")
-                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                    } else {
-                        ForEach(displayedTags, id: \.self) { tag in
-                            Button {
-                                if tags.contains(tag) {
-                                    tags.remove(tag)
-                                } else {
-                                    tags.insert(tag)
-                                }
-                            } label: {
-                                HStack {
-                                    Text("#\(tag)").balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-                                    Spacer()
-                                    if tags.contains(tag) {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .foregroundStyle(BalancedPalette.ink)
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("transaction-tag-filter-\(tag)")
-                            .accessibilityValue(tags.contains(tag) ? "已选择" : "未选择")
-                        }
-                    }
-                } header: {
-                    HStack {
-                        Text("标签").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.meta)
-                        if !tags.isEmpty {
-                            Text("已选 \(tags.count)").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        }
-                    }
-                    .listRowBackground(BalancedPalette.page)
-                } footer: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("选择多个标签时，显示包含其中任一标签的交易。")
-                            .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        if let onOpenEventReports {
-                            Button {
-                                onDone()
-                                onOpenEventReports()
-                            } label: {
-                                Text("查看全部事件")
-                                    .balancedFont(size: LedgerType.note, weight: .medium)
-                                    .foregroundStyle(BalancedPalette.ink)
-                                    .padding(.bottom, 1)
-                                    .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-                            }
-                            .padding(.top, 2)
-                        }
-                    }
-                    .listRowBackground(BalancedPalette.page)
-                }
-
-                if kind != .all || account != nil || !tags.isEmpty {
-                    Section {
-                        Button("重置筛选") {
-                            kind = .all
-                            account = nil
-                            tags.removeAll()
-                        }
-                        .buttonStyle(.balanced(.risk))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    }
-                }
+            LedgerUIFormPage(style: .plain, sections: sections) { _ in
+                AnyView(LedgerLoadingView(title: String(localized: "正在读取完整范围筛选项")))
             }
             .ledgerToast(facetsReady ? nil : facetsError.map { error in
                 LedgerToast(message: error, action: onRetryFacets.map { retry in
                     .init(title: String(localized: "重试")) { retry() }
                 })
             })
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
             .navigationTitle("筛选交易")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
@@ -1987,151 +1881,68 @@ private struct TransactionFilterSheet: View {
         }
         .tint(BalancedPalette.fill)
     }
-}
 
-struct TransactionContextLine: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let transaction: LedgerTransaction
-    let accountLabels: [String: String]
-
-    var body: some View {
-        let category = TransactionCategoryPresentation(transaction: transaction, accountLabels: accountLabels).label
-        let note = transaction.payee.isEmpty ? "" : transaction.narration
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 4))
-        layout {
-            Text(category)
-                .ledgerScaledFont(size: LedgerType.note, weight: .medium)
-                .foregroundStyle(BalancedPalette.secondary)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                .layoutPriority(1)
-                .accessibilityIdentifier("transaction-category-\(transaction.source.line)")
-            if !note.isEmpty {
-                Text("· \(note)")
-                    .ledgerScaledFont(size: LedgerType.note)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            if let tags = transaction.tags, !tags.isEmpty {
-                Image(systemName: "tag")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityLabel(tags.map { "#\($0)" }.joined(separator: " "))
-            }
-        }
-    }
-}
-
-struct TransactionRow: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let transaction: LedgerTransaction
-    let accountLabels: [String: String]
-    let selectionState: Bool?
-    let mutationPhase: LedgerTransactionMutationPhase?
-
-    init(
-        transaction: LedgerTransaction,
-        accountLabels: [String: String] = [:],
-        selectionState: Bool? = nil,
-        mutationPhase: LedgerTransactionMutationPhase? = nil
-    ) {
-        self.transaction = transaction
-        self.accountLabels = accountLabels
-        self.selectionState = selectionState
-        self.mutationPhase = mutationPhase
-    }
-
-    private var presentation: TransactionPresentation {
-        TransactionPresentation(transaction: transaction)
-    }
-
-    private var headingLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-    }
-
-    private var categoryVisual: TransactionVisualCategory {
-        TransactionVisualCategory.resolve(
-            transaction: transaction,
-            presentation: presentation,
-            accountLabels: accountLabels
-        )
-    }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: LedgerRadius.sm, style: .continuous)
-                    .fill(categoryVisual.color.opacity(0.14))
-                    .frame(width: 38, height: 38)
-                Image(systemName: categoryVisual.iconName)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(categoryVisual.color)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                headingLayout {
-                    Text(presentation.title)
-                        .ledgerScaledFont(size: LedgerType.body, weight: .medium)
-                        .foregroundStyle(BalancedPalette.ink)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    AmountLabel(
-                        minorUnits: presentation.minorUnits,
-                        currency: presentation.currency,
-                        prefix: amountPrefix(presentation.kind),
-                        font: .system(size: LedgerType.body, weight: .semibold).monospacedDigit(),
-                        color: amountColor(presentation.kind)
-                    )
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                    .accessibilityIdentifier("transaction-card-amount-\(transaction.source.line)")
-
-                    if let selectionState {
-                        Image(systemName: selectionState ? "checkmark.circle.fill" : "circle")
-                            .font(.system(.title2, design: .default, weight: .semibold))
-                            .foregroundStyle(selectionState ? BalancedPalette.ink : BalancedPalette.secondary)
-                            .frame(width: 28, height: 28)
-                            .accessibilityIdentifier("transaction-card-selection-\(transaction.source.line)")
+    private var sections: [LedgerUIFormSection] {
+        let kinds = Array(TransactionKindFilter.allCases)
+        let choices = pickerAccounts
+        var sections = [
+            LedgerUIFormSection(id: "kind", header: String(localized: "交易类型"), items: [
+                .content(id: "kind", LedgerUIFormPicker(label: String(localized: "交易类型"), titles: kinds.map(\.title), chosen: kinds.firstIndex(of: kind) ?? 0,
+                                                        side: 16, choose: LedgerUIFormAction { if kinds.indices.contains($0) { kind = kinds[$0] } }), ruled: true),
+            ], ground: .systemBackground),
+            LedgerUIFormSection(id: "account", header: String(localized: "账户"), items: [
+                .row(LedgerUIFormRow(id: "transaction-filter-account", title: String(localized: "账户"),
+                                     end: .picker([String(localized: "全部账户")] + choices, chosen: account.flatMap { choices.firstIndex(of: $0) }.map { $0 + 1 } ?? 0),
+                                     choose: LedgerUIFormAction { account = $0 > 0 && choices.indices.contains($0 - 1) ? choices[$0 - 1] : nil }, typed: true)),
+            ], ground: .systemBackground),
+            LedgerUIFormSection(id: "tags", header: String(localized: "标签"), items: tagItems, aside: tags.isEmpty ? "" : String(localized: "已选 \(tags.count)"),
+                                ground: .systemBackground),
+            LedgerUIFormSection(id: "foot", items: [
+                .content(id: "foot", LedgerUITagFoot(open: onOpenEventReports.map { open in
+                    LedgerUIFormAction {
+                        onDone()
+                        open()
                     }
-                }
+                }), ruled: true),
+            ]),
+        ]
+        if kind != .all || account != nil || !tags.isEmpty {
+            sections.append(LedgerUIFormSection(id: "reset", items: [
+                .content(id: "reset", LedgerUIFormButtons(buttons: [
+                    .init(id: "transaction-filter-reset", title: String(localized: "重置筛选"), variant: .risk, tap: LedgerUIFormAction { _ in
+                        kind = .all
+                        account = nil
+                        tags.removeAll()
+                    }),
+                ])),
+            ]))
+        }
+        return sections
+    }
 
-                TransactionContextLine(transaction: transaction, accountLabels: accountLabels)
-
-                if let mutationPhase {
-                    TransactionMutationBadge(phase: mutationPhase)
-                }
+    private var tagItems: [LedgerUIFormItem] {
+        var items: [LedgerUIFormItem] = [
+            .content(id: "search", LedgerUITagSearch(text: tagQuery, change: LedgerUIFormAction { tagQuery = $0 }), ruled: true),
+        ]
+        func note(_ text: String) { items.append(.note(id: "note", text: text, token: .meta)) }
+        let shown = displayedTags
+        if !facetsReady, facetsError == nil, availableTags.isEmpty, tags.isEmpty {
+            // Where the tags appear, so the pickers above stay put.
+            items.append(.hosted(id: "loading"))
+        } else if !facetsReady, availableTags.isEmpty, tags.isEmpty {
+            note(String(localized: "完整标签列表尚未读取"))
+        } else if availableTags.isEmpty, tags.isEmpty {
+            note(String(localized: "当前范围没有标签"))
+        } else if shown.isEmpty {
+            note(String(localized: "没有匹配标签"))
+        } else {
+            items += shown.map { tag in
+                .content(id: "tag-\(tag)", LedgerUITagChoice(tag: tag, chosen: tags.contains(tag), tap: LedgerUIFormAction {
+                    if tags.contains(tag) { tags.remove(tag) } else { tags.insert(tag) }
+                }), ruled: true)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, LedgerLayout.rowVerticalInset)
-        .contentShape(Rectangle())
-    }
-}
-
-/// A write that is still running or came back. One that went through says so
-/// in a toast, not in its row.
-private struct TransactionMutationBadge: View {
-    let phase: LedgerTransactionMutationPhase
-
-    private var presentation: (title: String, image: String, color: Color)? {
-        switch phase {
-        case .pending: (String(localized: "正在验证并保存"), "clock.arrow.circlepath", BalancedPalette.ink)
-        case .confirmed: nil
-        case .failed: (String(localized: "未保存 · 已恢复"), "arrow.uturn.backward.circle", BalancedPalette.expense)
-        }
-    }
-
-    var body: some View {
-        if let presentation {
-            Label(presentation.title, systemImage: presentation.image)
-                .font(.system(.caption2, design: .default, weight: .semibold))
-                .foregroundStyle(presentation.color)
-                .contentTransition(.opacity)
-                .accessibilityIdentifier("transaction-mutation-state")
-        }
+        return items
     }
 }
 
@@ -2234,72 +2045,7 @@ private struct TransactionTagEditorSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("使用空格或逗号分隔多个标签。选中的标签会加到这批流水上，用来做跨月的事件报表。")
-                        .balancedFont(size: LedgerType.note)
-                        .foregroundStyle(BalancedPalette.meta)
-                        .padding(.top, 2)
-                        .padding(.bottom, 14)
-
-                    HStack {
-                        Text("将添加到")
-                            .balancedFont(size: LedgerType.note)
-                            .foregroundStyle(BalancedPalette.secondary)
-                        Spacer()
-                        Text("\(selectedCount) 条流水")
-                            .balancedFont(size: LedgerType.body, weight: .text)
-                            .monospacedDigit()
-                            .foregroundStyle(BalancedPalette.ink)
-                    }
-                    .frame(minHeight: 44)
-                    .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-
-                    if !typedTags.isEmpty {
-                        BalancedSectionLabel(text: String(localized: "将应用"))
-                        ForEach(typedTags, id: \.self) { tag in
-                            HStack {
-                                Text("#" + tag)
-                                    .balancedFont(size: LedgerType.body, weight: .text)
-                                    .foregroundStyle(BalancedPalette.ink)
-                                Spacer()
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 13, weight: .regular))
-                                    .foregroundStyle(BalancedPalette.ink)
-                            }
-                            .frame(minHeight: 44)
-                            .overlay(alignment: .bottom) { BalancedPalette.rule.frame(height: 0.5) }
-                        }
-                    }
-
-                    BalancedSectionLabel(text: String(localized: "新建标签"))
-                    TextField("#", text: $input)
-                        .balancedMono(size: LedgerType.body)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        // Tags are letters, digits, - and _ only; a pinyin
-                        // keyboard would only compose text they cannot hold.
-                        .keyboardType(.asciiCapable)
-                        .submitLabel(.done)
-                        .onSubmit {
-                            guard !applying, !typedTags.isEmpty else { return }
-                            Task { await apply() }
-                        }
-                        .foregroundStyle(BalancedPalette.ink)
-                        .padding(.vertical, 10)
-                        .overlay(alignment: .bottom) { BalancedPalette.ruleStrong.frame(height: 1) }
-                        .accessibilityIdentifier("transaction-bulk-tag-input")
-
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .balancedFont(size: LedgerType.note)
-                            .foregroundStyle(BalancedPalette.expense)
-                            .padding(.top, 8)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
-            }
+            LedgerUIFormPage(style: style, sections: [LedgerUIFormSection(id: "tags", items: items)])
             // Pinned under the content and above the keyboard: inside the
             // scroll view the keyboard covered 应用, and a tap there typed a
             // letter into the tag instead.
@@ -2319,14 +2065,45 @@ private struct TransactionTagEditorSheet: View {
                 .padding(.vertical, 12)
                 .background(BalancedPalette.page)
             }
-            .scrollContentBackground(.hidden)
-            .background(BalancedPalette.page)
             .navigationTitle(selectedCount == 1 ? "添加标签" : "批量添加标签")
             .terminalNativeChrome()
             .navigationBarTitleDisplayMode(.inline)
         }
         .interactiveDismissDisabled(applying)
         .sensoryFeedback(.error, trigger: failureFeedback)
+    }
+
+    private var style: LedgerUIFormStyle {
+        var style = LedgerUIFormStyle.page
+        style.top = 2
+        return style
+    }
+
+    private var items: [LedgerUIFormItem] {
+        let tags = typedTags
+        var items: [LedgerUIFormItem] = [
+            .content(id: "about", LedgerUIFormWords(text: String(localized: "使用空格或逗号分隔多个标签。选中的标签会加到这批流水上，用来做跨月的事件报表。"),
+                                                    insets: NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 14, trailing: 20))),
+            .content(id: "count", LedgerUITagLine(title: String(localized: "将添加到"), value: String(localized: "\(selectedCount) 条流水"))),
+        ]
+        if !tags.isEmpty {
+            items.append(.content(id: "applies", LedgerUITagHeading(text: String(localized: "将应用"))))
+            items += tags.map { .content(id: "tag-\($0)", LedgerUITagLine(title: "#" + $0)) }
+        }
+        items.append(.content(id: "new", LedgerUITagHeading(text: String(localized: "新建标签"))))
+        // Tags are letters, digits, - and _ only; a pinyin keyboard would
+        // only compose text they cannot hold.
+        items.append(.content(id: "input", LedgerUIFormField(
+            id: "transaction-bulk-tag-input", placeholder: "#", text: input, kind: .ascii, mono: true, underlined: true,
+            insets: NSDirectionalEdgeInsets(top: 10, leading: 20, bottom: 0, trailing: 20), submit: LedgerUIFormAction {
+                guard !applying, !typedTags.isEmpty else { return }
+                Task { await apply() }
+            }, change: LedgerUIFormAction { input = $0 })))
+        if let errorMessage {
+            items.append(.content(id: "error", LedgerUIFormWords(text: errorMessage, token: .expense,
+                                                                 insets: NSDirectionalEdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))))
+        }
+        return items
     }
 
     private func apply() async {
@@ -2879,37 +2656,7 @@ private struct TransactionDeleteSheet: View {
     @State private var height: CGFloat = 380
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: LedgerSpace.medium) {
-                Text("确认删除这笔交易")
-                    .balancedFont(size: LedgerType.title, weight: .semibold, relativeTo: .title)
-                    .foregroundStyle(BalancedPalette.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text("确认后从流水和统计中移除，原交易会作为注释保留在账本文件中。")
-                    .balancedFont(size: LedgerType.note)
-                    .foregroundStyle(BalancedPalette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                TransactionRow(transaction: transaction)
-                    .padding(.horizontal, LedgerSpace.card)
-                    .padding(.vertical, LedgerSpace.tight)
-                    .background(well, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-                TextField("删除原因（可选）", text: $reason, axis: .vertical)
-                    .balancedFont(size: LedgerType.body)
-                    .lineLimit(1...4)
-                    .padding(.horizontal, LedgerSpace.card)
-                    .padding(.vertical, 14)
-                    .background(well, in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-                    .disabled(isDeleting)
-                    .accessibilityIdentifier("transaction-delete-reason")
-                if let errorMessage { StatusBanner(message: errorMessage) }
-                buttons.padding(.top, LedgerSpace.small)
-            }
-            .padding(.horizontal, LedgerSpace.page)
-            .padding(.top, 32)
-            .padding(.bottom, LedgerSpace.medium)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        }
-        .scrollBounceBehavior(.basedOnSize)
+        LedgerUICardFormPage(margin: LedgerSpace.page, top: 32, bottom: LedgerSpace.medium, clear: true, parts: parts, measured: { height = $0 })
         .ledgerGlassSheet()
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
@@ -2918,35 +2665,23 @@ private struct TransactionDeleteSheet: View {
     }
 
     /// Lets the sheet's glass through.
-    private var well: Color { BalancedPalette.ink.opacity(0.06) }
+    private var well: UIColor { .ledgerThemed(.ink).withAlphaComponent(0.06) }
 
-    @ViewBuilder private var buttons: some View {
-        let cancel = Button { dismiss() } label: {
-            Text("取消").foregroundStyle(BalancedPalette.ink).frame(maxWidth: .infinity, minHeight: 36)
-        }
-        .disabled(isDeleting)
-        .accessibilityIdentifier("transaction-delete-cancel")
-        let confirm = Button(action: delete) {
-            Text("确认删除")
-                .opacity(isDeleting ? 0 : 1)
-                .overlay { if isDeleting { ProgressView().tint(BalancedPalette.page) } }
-                .foregroundStyle(BalancedPalette.page)
-                .frame(maxWidth: .infinity, minHeight: 36)
-        }
-        .disabled(isDeleting)
-        .accessibilityIdentifier("transaction-delete-confirm")
-        HStack(spacing: LedgerSpace.medium) {
-            if #available(iOS 26.0, *) {
-                cancel.buttonStyle(.glass)
-                confirm.buttonStyle(.glassProminent)
-            } else {
-                cancel.buttonStyle(.bordered)
-                confirm.buttonStyle(.borderedProminent)
-            }
-        }
-        .buttonBorderShape(.capsule)
-        .tint(BalancedPalette.expense)
-        .balancedFont(size: LedgerType.body, weight: .semibold)
+    private var parts: [LedgerUICardPart] {
+        var entry = LedgerUIDayEntry(transaction, amountsVisible: session.amountsVisible)
+        entry.alone = well
+        var parts: [LedgerUICardPart] = [
+            .content(id: "head", LedgerUIDeleteHead(title: String(localized: "确认删除这笔交易"),
+                                                    detail: String(localized: "确认后从流水和统计中移除，原交易会作为注释保留在账本文件中。"))),
+            .content(id: "transaction", entry, gap: LedgerSpace.medium),
+            .content(id: "reason", LedgerUIWritingBox(
+                id: "transaction-delete-reason", placeholder: String(localized: "删除原因（可选）"), text: reason, lines: 1...4, side: LedgerSpace.card,
+                ground: well, enabled: !isDeleting, change: LedgerUIFormAction { reason = $0 }), gap: LedgerSpace.medium),
+        ]
+        if let errorMessage { parts.append(.content(id: "error", LedgerUIFailureBanner(message: errorMessage), gap: LedgerSpace.medium)) }
+        parts.append(.content(id: "buttons", LedgerUIDeleteButtons(busy: isDeleting, cancel: LedgerUIFormAction { dismiss() },
+                                                                   confirm: LedgerUIFormAction { delete() }), gap: LedgerSpace.medium + LedgerSpace.small))
+        return parts
     }
 
     private func delete() {

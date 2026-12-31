@@ -330,20 +330,20 @@ struct LedgerUIDayEntry: LedgerUIFormContent {
     var figure: LedgerUIFigure
     /// In place of an amount that has no room.
     var short: String
-    var enabled: Bool
-    var tap: LedgerUIFormAction<Void>
+    var enabled = true
+    /// It stands on this alone, and opens nothing.
+    var alone: UIColor?
+    var tap: LedgerUIFormAction<Void>?
 
     func makeContentView() -> any UIView & UIContentView { EntryView(self) }
 
     private final class EntryView: LedgerUIFormContentView<LedgerUIDayEntry> {
-        private var press: ImportPress?
         private let amount = UILabel()
         private var shown = CGFloat.zero
 
         override func fill() {
             for old in subviews { old.removeFromSuperview() }
             let press = ImportPress()
-            self.press = press
             let large = LedgerTextSizeOverride.isLarge
             let ground = LedgerUIWell(color: content.color.withAlphaComponent(0.14), radius: LedgerRadius.sm)
             let icon = LedgerUI.symbol(content.symbol, size: 15, weight: .semibold, color: content.color)
@@ -382,13 +382,22 @@ struct LedgerUIDayEntry: LedgerUIFormContent {
             let context = LedgerUI.stack(under, axis: large ? .vertical : .horizontal, spacing: large ? 2 : 4, alignment: large ? .leading : .center)
             let words = LedgerUI.stack([head, context], spacing: 4)
             let arrow = LedgerUI.symbol("chevron.right", size: UIFont.preferredFont(forTextStyle: .body).pointSize * 0.8, weight: .semibold, color: .tertiaryLabel)
+            let shown = [title, amount, category] + (content.note.isEmpty ? [] : [note])
+            if let color = content.alone {
+                let well = LedgerUIWell(color: color, radius: LedgerRound.card)
+                let row = LedgerUI.stack([ground, words], axis: .horizontal, spacing: 12, alignment: .center)
+                LedgerUIPins(row, in: well, top: 10, bottom: 10).set(NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                pin(well, .zero)
+                self.shown = 0
+                return
+            }
             press.hold(LedgerUI.stack([ground, words, arrow], axis: .horizontal, spacing: 12, alignment: .center),
                        NSDirectionalEdgeInsets(top: 17, leading: 16, bottom: 17, trailing: 16))
-            press.words = [title, amount, category] + (content.note.isEmpty ? [] : [note])
+            press.words = shown
             press.accessibilityIdentifier = "transaction-row-\(content.line)"
             press.accessibilityLabel = LedgerUI.spoken([content.title, content.figure.spoken, content.category, content.note, content.tags.map { "#\($0)" }.joined(separator: " ")])
             press.allow(content.enabled)
-            press.tap = { [weak self] in self?.content.tap.run(()) }
+            press.tap = { [weak self] in self?.content.tap?.run(()) }
             pin(press, .zero)
             let rule = LedgerUIRule()
             rule.translatesAutoresizingMaskIntoConstraints = false
@@ -398,7 +407,7 @@ struct LedgerUIDayEntry: LedgerUIFormContent {
                 rule.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
                 rule.bottomAnchor.constraint(equalTo: bottomAnchor),
             ])
-            shown = 0
+            self.shown = 0
         }
 
         /// An amount that would be cut is said in fewer figures.
@@ -410,6 +419,21 @@ struct LedgerUIDayEntry: LedgerUIFormContent {
             // The symbol, the arrow and the gaps take the rest.
             amount.text = whole > bounds.width - 130 ? content.short : content.figure.text
         }
+    }
+}
+
+extension LedgerUIDayEntry {
+    init(_ transaction: LedgerTransaction, accountLabels: [String: String] = [:], amountsVisible: Bool) {
+        let presentation = TransactionPresentation(transaction: transaction)
+        let visual = TransactionVisualCategory.resolve(transaction: transaction, presentation: presentation, accountLabels: accountLabels)
+        let prefix = amountPrefix(presentation.kind)
+        let figure = LedgerUIFigure(presentation.minorUnits, presentation.currency, prefix: prefix, token: presentation.kind == .income ? .income : .ink,
+                                    amountsVisible: amountsVisible)
+        let short = prefix + MoneyText.formatCompact(minorUnits: presentation.minorUnits, currency: presentation.currency).replacingOccurrences(of: "-", with: "−")
+        self.init(line: transaction.source.line, symbol: visual.iconName, color: UIColor(visual.color), title: presentation.title,
+                  category: TransactionCategoryPresentation(transaction: transaction, accountLabels: accountLabels).label,
+                  note: transaction.payee.isEmpty ? "" : transaction.narration, tags: transaction.tags ?? [], figure: figure,
+                  short: amountsVisible ? short : figure.text)
     }
 }
 

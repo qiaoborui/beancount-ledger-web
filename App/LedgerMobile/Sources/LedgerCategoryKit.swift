@@ -418,6 +418,10 @@ struct LedgerUIWritingBox: LedgerUIFormContent {
     var text: String
     var lines = 3...6
     var padding: CGFloat = 14
+    /// Beside the words, where that is not the same.
+    var side: CGFloat?
+    var ground = LedgerUIPalette.surface
+    var enabled = true
     /// Kept as it is typed, without capitals and corrections.
     var code = false
     /// Written in as soon as it is on the page.
@@ -436,7 +440,6 @@ struct LedgerUIWritingBox: LedgerUIFormContent {
         override func build() {
             layer.cornerRadius = LedgerRound.card
             layer.cornerCurve = .continuous
-            backgroundColor = LedgerUIPalette.surface
             editor.backgroundColor = .clear
             editor.textColor = .ledgerThemed(.ink)
             editor.textContainerInset = .zero
@@ -448,7 +451,8 @@ struct LedgerUIWritingBox: LedgerUIFormContent {
             }
             hint.numberOfLines = 0
             hint.isAccessibilityElement = false
-            pin(editor, NSDirectionalEdgeInsets(top: content.padding, leading: content.padding, bottom: content.padding, trailing: content.padding))
+            pin(editor, NSDirectionalEdgeInsets(top: content.padding, leading: content.side ?? content.padding,
+                                                bottom: content.padding, trailing: content.side ?? content.padding))
             hint.translatesAutoresizingMaskIntoConstraints = false
             addSubview(hint)
             height = editor.heightAnchor.constraint(equalToConstant: CGFloat(content.lines.lowerBound) * 20)
@@ -461,6 +465,8 @@ struct LedgerUIWritingBox: LedgerUIFormContent {
         }
 
         override func fill() {
+            backgroundColor = content.ground
+            editor.isEditable = content.enabled
             editor.font = LedgerUI.font(LedgerType.body)
             LedgerUI.set(hint, content.placeholder, font: LedgerUI.font(LedgerType.body), color: .placeholderText)
             editor.accessibilityIdentifier = content.id

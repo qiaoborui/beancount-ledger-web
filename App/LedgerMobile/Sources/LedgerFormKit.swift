@@ -116,6 +116,8 @@ struct LedgerUIFormSection: Equatable {
     var header: String?
     var footer: String?
     var items: [LedgerUIFormItem]
+    /// After the heading, which is then the stronger of the two; empty for a strong heading alone.
+    var aside: String?
     /// Behind the rows of a page whose rows are not on cards.
     var ground: UIColor?
     /// The footnote lies on it too.
@@ -415,7 +417,8 @@ final class LedgerUIFormController: LedgerUIPlainListController {
                 measures.leastHeader = LedgerUIFormStyle.plain.leastHeader
                 measures.headerPad = LedgerUIFormStyle.plain.headerPad
             }
-            view.fill(sections[section].header ?? "", header: true, first: section == 0, ruled: false, style: measures)
+            view.fill(sections[section].header ?? "", header: true, first: section == 0, ruled: false, style: measures,
+                      aside: sections[section].aside)
         } else {
             // A plain list draws a footnote as one more row, unless a heading comes next.
             view.fill(sections[section].footer ?? "", header: false, first: false, ruled: !style.cards && (style.lined || !titled(after: section)), style: style,
@@ -475,7 +478,7 @@ final class LedgerUIFormController: LedgerUIPlainListController {
         func caption(_ section: LedgerUIFormSection, _ all: [LedgerUIFormSection]) -> [String?] {
             let index = all.firstIndex(of: section) ?? 0
             let titled = all.indices.contains(index + 1) && all[index + 1].header != nil
-            return [section.header, section.footer, index == 0 ? "first" : nil, titled ? "titled" : nil]
+            return [section.header.map { $0 + (section.aside ?? "") }, section.footer, index == 0 ? "first" : nil, titled ? "titled" : nil]
         }
         let captions = Dictionary(lastSections.map { ($0.id, caption($0, lastSections)) }, uniquingKeysWith: { first, _ in first })
         let renamed = sections.filter { section in captions[section.id].map { $0 != caption(section, sections) } ?? false }
@@ -1168,7 +1171,7 @@ private final class LedgerUIFormCaption: UICollectionViewListCell {
     required init?(coder: NSCoder) { nil }
 
     func fill(_ text: String, header: Bool, first: Bool, ruled: Bool, style: LedgerUIFormStyle,
-              token: LedgerThemeToken? = nil, font: UIFont.TextStyle? = nil) {
+              token: LedgerThemeToken? = nil, font: UIFont.TextStyle? = nil, aside: String? = nil) {
         least.constant = header ? style.leastHeader : style.leastFooter
         pad.constant = header ? style.headerPad : style.footerPad
         rule.isHidden = !ruled
@@ -1177,7 +1180,13 @@ private final class LedgerUIFormCaption: UICollectionViewListCell {
             LedgerUI.set(label, text, font: .preferredFont(forTextStyle: font ?? (style.typed ? .body : header ? .headline : .footnote)),
                          color: token.map { UIColor.ledgerThemed($0) } ?? (style.typed && !header ? .label : .secondaryLabel))
         } else {
-            LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note), color: .ledgerThemed(.meta))
+            LedgerUI.set(label, text, font: LedgerUI.font(LedgerType.note, aside == nil ? .regular : .medium), color: .ledgerThemed(.meta))
+        }
+        if let aside, !aside.isEmpty {
+            let whole = NSMutableAttributedString(attributedString: label.attributedText ?? NSAttributedString())
+            if whole.length > 0 { whole.addAttribute(.kern, value: 8, range: NSRange(location: whole.length - 1, length: 1)) }
+            whole.append(NSAttributedString(string: aside, attributes: [.font: LedgerUI.font(LedgerType.note), .foregroundColor: UIColor.ledgerThemed(.meta)]))
+            label.attributedText = whole
         }
         label.accessibilityTraits = header ? .header : .staticText
         // A plain list keeps this over its first heading.

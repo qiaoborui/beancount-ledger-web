@@ -188,18 +188,10 @@ struct WidgetDayTransactionsView: View {
     }
 
     private func row(_ transaction: LedgerTransaction) -> LedgerUIDayEntry {
-        let presentation = TransactionPresentation(transaction: transaction)
-        let visual = TransactionVisualCategory.resolve(transaction: transaction, presentation: presentation, accountLabels: accountLabels)
-        let prefix = amountPrefix(presentation.kind)
-        let figure = LedgerUIFigure(presentation.minorUnits, presentation.currency, prefix: prefix, token: presentation.kind == .income ? .income : .ink,
-                                    amountsVisible: session.amountsVisible)
-        let short = prefix + MoneyText.formatCompact(minorUnits: presentation.minorUnits, currency: presentation.currency).replacingOccurrences(of: "-", with: "−")
-        return LedgerUIDayEntry(
-            line: transaction.source.line, symbol: visual.iconName, color: UIColor(visual.color), title: presentation.title,
-            category: TransactionCategoryPresentation(transaction: transaction, accountLabels: accountLabels).label,
-            note: transaction.payee.isEmpty ? "" : transaction.narration, tags: transaction.tags ?? [], figure: figure,
-            short: session.amountsVisible ? short : figure.text, enabled: !(session.isLocal && loading),
-            tap: LedgerUIFormAction { opened = LedgerOpenedTransaction(transaction: transaction) })
+        var entry = LedgerUIDayEntry(transaction, accountLabels: accountLabels, amountsVisible: session.amountsVisible)
+        entry.enabled = !(session.isLocal && loading)
+        entry.tap = LedgerUIFormAction { opened = LedgerOpenedTransaction(transaction: transaction) }
+        return entry
     }
 
     // MARK: - Header
