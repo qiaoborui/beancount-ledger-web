@@ -69,7 +69,7 @@ struct LedgerAgentSyncView: View {
             what("choices", "checkmark.circle", String(localized: "模型选择、收藏和各项开关")),
             what("keys", "lock", String(localized: "API key 只在本机钥匙串，不会上传")),
         ]))
-        return sections
+        return sections.map(\.listed)
     }
 
     private var state: LedgerUIFormSection {
@@ -94,7 +94,7 @@ struct LedgerAgentSyncView: View {
             footer: String(localized: "重装后账本换了名字或仓库地址时，点一下原来的账本，就会把它的聊天记录和记忆合并到当前账本。"),
             items: sync.otherLedgers.map { ledger in
                 .row(LedgerUIFormRow(id: "ledger-agent-sync-other-\(ledger.id)", title: ledger.name, detail: otherLedgerDetail(ledger),
-                                     tap: LedgerUIFormAction { linking = ledger }, least: Self.least))
+                                     tap: LedgerUIFormAction { linking = ledger }, least: Self.least, stock: true))
             })
     }
 
@@ -102,11 +102,11 @@ struct LedgerAgentSyncView: View {
 
     private func button(_ id: String, _ title: String, token: LedgerThemeToken = .fill, end: LedgerUIFormRow.End = .none, enabled: Bool = true,
                         tap: @escaping () -> Void) -> LedgerUIFormItem {
-        .row(LedgerUIFormRow(id: id, title: title, end: end, token: token, enabled: enabled, tap: LedgerUIFormAction { tap() }, least: Self.least))
+        .row(LedgerUIFormRow(id: id, title: title, end: end, token: token, enabled: enabled, tap: LedgerUIFormAction { tap() }, least: Self.least, stock: true))
     }
 
     private func what(_ id: String, _ symbol: String, _ title: String) -> LedgerUIFormItem {
-        .row(LedgerUIFormRow(id: "ledger-agent-sync-\(id)", icon: symbol, title: title, labelled: true))
+        .row(LedgerUIFormRow(id: "ledger-agent-sync-\(id)", icon: symbol, title: title, labelled: true, stock: true))
     }
 
     private var lastSyncedText: String {
