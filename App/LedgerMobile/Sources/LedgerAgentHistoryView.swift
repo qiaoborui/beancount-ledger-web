@@ -119,7 +119,7 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
         // A conversation starting or ending an answer shows on its row.
         sessions.$current.map(\.objectWillChange).switchToLatest()
             .sink { [weak self] _ in self?.scheduleReload() }.store(in: &bag)
-        sessions.$background.map { $0?.objectWillChange.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher() }
+        sessions.$backgrounds.map { Publishers.MergeMany($0.map(\.objectWillChange)) }
             .switchToLatest().sink { [weak self] _ in self?.scheduleReload() }.store(in: &bag)
         session.$authenticationRevealsInactiveScene.dropFirst().receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateRedaction() }.store(in: &bag)
@@ -365,8 +365,7 @@ final class LedgerAgentHistoryController: UIViewController, UICollectionViewDele
     }
 
     private func isRunning(_ id: UUID) -> Bool {
-        (sessions.current.id == id && sessions.current.isRunning)
-            || (sessions.background?.id == id && sessions.background?.isRunning == true)
+        sessions.running.contains(id)
     }
 
     /// Lists the rows again from the history and the search. Rows that
