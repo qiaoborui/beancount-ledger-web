@@ -78,62 +78,69 @@ struct LedgerSetupView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    // Not lazy: the thread is short, and lazily estimated row
-                    // heights make the scroll position jump when a tall card
-                    // is replaced by a short bubble.
-                    VStack(alignment: .leading, spacing: 16) {
-                        if path == nil { welcome } else { thread }
-                        Color.clear.frame(height: 1).id("bottom")
-                    }
-                    .padding(.vertical, 16)
-                    .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.messages.count)
-                    .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.isRunning)
-                    .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.state.canCreate)
-                    .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.error == nil)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    if aiStarted {
-                        VStack(spacing: 12) {
-                            // Centred in the bar, between the two buttons: the badge
-                            // rides up into the bar's own row and its pill hangs below.
-                            LedgerOnboardingCompanion(mood: mascotMood, caption: mascotCaption, pokes: pokes,
-                                                      compact: composerFocused) { pokes += 1 }
-                                .padding(.top, composerFocused ? -42 : -60)
-                            progress.padding(.horizontal, 12)
+            // One view whichever way it goes: the input under it is the same
+            // one then, and keeps the keyboard up when the first words are sent.
+            ZStack {
+                if path == nil { welcome } else {
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            // Not lazy: the thread is short, and lazily estimated row
+                            // heights make the scroll position jump when a tall card
+                            // is replaced by a short bubble.
+                            VStack(alignment: .leading, spacing: 16) {
+                                thread
+                                Color.clear.frame(height: 1).id("bottom")
+                            }
+                            .padding(.vertical, 16)
+                            .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.messages.count)
+                            .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.isRunning)
+                            .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.state.canCreate)
+                            .animation(.spring(duration: 0.42, bounce: 0.1), value: conversation.error == nil)
                         }
-                        .padding(.bottom, 10)
-                        // The thread scrolls under 豆豆; a fade of the page's own
-                        // colour keeps its words from running through the bubble.
-                        .background(alignment: .top) {
-                            LinearGradient(stops: [.init(color: BalancedPalette.page, location: 0),
-                                                   .init(color: BalancedPalette.page, location: 0.7),
-                                                   .init(color: BalancedPalette.page.opacity(0), location: 1)],
-                                           startPoint: .top, endPoint: .bottom)
-                                .padding(.top, -140)
-                                .allowsHitTesting(false)
+                        .scrollDismissesKeyboard(.interactively)
+                        .safeAreaInset(edge: .top, spacing: 0) {
+                            if aiStarted {
+                                VStack(spacing: 12) {
+                                    // Centred in the bar, between the two buttons: the badge
+                                    // rides up into the bar's own row and its pill hangs below.
+                                    LedgerOnboardingCompanion(mood: mascotMood, caption: mascotCaption, pokes: pokes,
+                                                              compact: composerFocused) { pokes += 1 }
+                                        .padding(.top, composerFocused ? -42 : -60)
+                                    progress.padding(.horizontal, 12)
+                                }
+                                .padding(.bottom, 10)
+                                // The thread scrolls under 豆豆; a fade of the page's own
+                                // colour keeps its words from running through the bubble.
+                                .background(alignment: .top) {
+                                    LinearGradient(stops: [.init(color: BalancedPalette.page, location: 0),
+                                                           .init(color: BalancedPalette.page, location: 0.7),
+                                                           .init(color: BalancedPalette.page.opacity(0), location: 1)],
+                                                   startPoint: .top, endPoint: .bottom)
+                                        .padding(.top, -140)
+                                        .allowsHitTesting(false)
+                                }
+                                .animation(.spring(duration: 0.4, bounce: 0.2), value: composerFocused)
+                            }
                         }
-                        .animation(.spring(duration: 0.4, bounce: 0.2), value: composerFocused)
+                        .environment(\.ledgerOnboardingPoke, { pokes += 1 })
+                        .onChange(of: conversation.state.canCreate) { _, ready in
+                            if ready { celebrate(String(localized: "方案齐了，可以建账啦"), seconds: 3) }
+                        }
+                        .onChange(of: lines.count) { _, _ in scrollDown(proxy) }
+                        .onChange(of: conversation.messages.count) { _, _ in
+                            picked = []
+                            scrollToLatest(proxy)
+                        }
+                        .onChange(of: conversation.isRunning) { _, running in
+                            if !running { scrollToLatest(proxy) }
+                        }
+                        .onChange(of: conversation.live.text) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+                        .onChange(of: session.isLocalOperationBusy) { _, _ in scrollDown(proxy) }
+                        .task { scrollDown(proxy) }
                     }
                 }
-                .environment(\.ledgerOnboardingPoke, { pokes += 1 })
-                .onChange(of: conversation.state.canCreate) { _, ready in
-                    if ready { celebrate(String(localized: "方案齐了，可以建账啦"), seconds: 3) }
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) { composer }
-                .onChange(of: lines.count) { _, _ in scrollDown(proxy) }
-                .onChange(of: conversation.messages.count) { _, _ in
-                    picked = []
-                    scrollToLatest(proxy)
-                }
-                .onChange(of: conversation.isRunning) { _, running in
-                    if !running { scrollToLatest(proxy) }
-                }
-                .onChange(of: conversation.live.text) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
-                .onChange(of: session.isLocalOperationBusy) { _, _ in scrollDown(proxy) }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .background(BalancedPalette.page)
             .navigationTitle(aiStarted ? "" : title)
             .navigationBarTitleDisplayMode(.inline)
@@ -238,65 +245,48 @@ struct LedgerSetupView: View {
     // MARK: Welcome
 
     private var welcome: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 8) {
-                LedgerMascotView(size: 96)
-                    // The launch cover's mark lands here on a first run
-                    // (`LedgerLaunchHandoff`), and stands in for it meanwhile.
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                        LedgerLaunchHandoff.greetingMark = frame
-                    }
-                    .onDisappear { LedgerLaunchHandoff.greetingMark = nil }
-                    .opacity(LedgerLaunchHandoff.flight.landing ? 0 : 1)
-                    .padding(.bottom, -6)
-                    .accessibilityHidden(true)
-                Text("你好，我是 Pilot")
-                    .font(BalancedReading.font(.regular, size: LedgerType.hero, relativeTo: .title))
-                    .foregroundStyle(BalancedPalette.secondary)
-                Text("先帮你把账本准备好。你现在是哪种情况？")
-                    .balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.meta)
+        // A phone-width column on iPad, instead of cards across the screen.
+        LedgerUICardFormPage(identifier: "ledger-setup-welcome", top: 44, bottom: 33, widest: 560, parts: welcomeParts, host: { id in
+            if id == "busy" {
+                AnyView(ProgressView("正在打开账本").frame(maxWidth: .infinity))
+            } else if let error = session.errorMessage {
+                AnyView(StatusBanner(message: error, onDismiss: session.dismissError))
+            } else {
+                AnyView(EmptyView())
             }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 28)
+        })
+    }
 
-            VStack(spacing: 10) {
-                pathCard(.scratch, title: String(localized: "从零新建一本"),
-                         detail: String(localized: "聊几句，按你用的卡、钱包和习惯搭好"), symbol: "plus", prominent: true)
-                    .accessibilityIdentifier("local-ledger-open-ai-onboarding")
-                // Everyone who already keeps a Beancount ledger, wherever it
-                // is: Git, iCloud, a folder, a backup.
-                pathCard(.other, title: String(localized: "我已有账本"),
-                         detail: String(localized: "Git、iCloud、文件夹或备份"),
-                         symbol: "tray.and.arrow.down", prominent: false)
-                    .accessibilityIdentifier("local-ledger-have-ledger")
-            }
-            .padding(.top, 24)
-
+    private var welcomeParts: [LedgerUICardPart] {
+        var parts: [LedgerUICardPart] = [
+            .content(id: "mascot", LedgerUISetupMascot(size: 96)),
+            .content(id: "hello", LedgerUIFormWords(text: String(localized: "你好，我是 Pilot"), token: .secondary, insets: .zero,
+                                                    size: LedgerType.hero, style: .title1, centered: true), gap: 2),
+            .content(id: "question", LedgerUIFormWords(text: String(localized: "先帮你把账本准备好。你现在是哪种情况？"), insets: .zero,
+                                                       size: LedgerType.body, centered: true), gap: 8),
+            .content(id: "scratch", way(.scratch, id: "local-ledger-open-ai-onboarding", title: String(localized: "从零新建一本"),
+                                        detail: String(localized: "聊几句，按你用的卡、钱包和习惯搭好"), symbol: "plus", prominent: true), gap: 24),
+            // Everyone who already keeps a Beancount ledger, wherever it
+            // is: Git, iCloud, a folder, a backup.
+            .content(id: "other", way(.other, id: "local-ledger-have-ledger", title: String(localized: "我已有账本"),
+                                      detail: String(localized: "Git、iCloud、文件夹或备份"), symbol: "tray.and.arrow.down", prominent: false), gap: 10),
             // Everything the App does, on made-up data, before telling it
             // anything (and the path App Review takes).
-            Button { openSample() } label: {
-                Label("先看看示例账本", systemImage: "sparkles.rectangle.stack")
-            }
-            .buttonStyle(.balanced(.quiet))
-            .disabled(busy || Self.sampleLedger == nil)
-            .padding(.top, 10)
-            .accessibilityIdentifier("local-ledger-open-sample")
+            .content(id: "sample", LedgerUIFormButtons(buttons: [
+                .init(id: "local-ledger-open-sample", title: String(localized: "先看看示例账本"), symbol: "sparkles.rectangle.stack", listed: false,
+                      variant: .quiet, held: busy || Self.sampleLedger == nil, tap: LedgerUIFormAction { _ in openSample() }),
+            ], insets: .zero), gap: 10),
+            .content(id: "note", LedgerUIFormWords(text: String(localized: "账本只存放在这台设备上。确认之前，不会创建或写入任何文件。"),
+                                                   insets: NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16), centered: true), gap: 18),
+        ]
+        if session.isLocalOperationBusy { parts.append(.hosted(id: "busy", gap: 16)) }
+        if let error = session.errorMessage { parts.append(.hosted(id: "error", key: error, gap: 12)) }
+        return parts
+    }
 
-            Text("账本只存放在这台设备上。确认之前，不会创建或写入任何文件。")
-                .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                .multilineTextAlignment(.center)
-                .padding(.top, 18)
-                .padding(.horizontal, 16)
-            if session.isLocalOperationBusy { ProgressView("正在打开账本").padding(.top, 16) }
-            if let error = session.errorMessage {
-                StatusBanner(message: error, onDismiss: session.dismissError).padding(.top, 12)
-            }
-        }
-        .padding(.horizontal, 16)
-        // A phone-width column on iPad, instead of cards across the screen.
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity)
+    private func way(_ way: LedgerSetupPath, id: String, title: String, detail: String, symbol: String, prominent: Bool) -> LedgerUISetupWay {
+        LedgerUISetupWay(id: id, title: title, detail: detail, symbol: symbol, prominent: prominent, enabled: !busy,
+                         tap: LedgerUIFormAction { choose(way, said: title) })
     }
 
     /// The sample ledger the App carries (examples/preview-ledger): made-up
@@ -320,33 +310,6 @@ struct LedgerSetupView: View {
             await session.importLocalLedger(from: copy, name: String(localized: "示例账本"), entrypoint: "main.bean")
             if session.phase == .ready { onClose?() }
         }
-    }
-
-    private func pathCard(_ way: LedgerSetupPath, title: String, detail: String, symbol: String, prominent: Bool) -> some View {
-        Button { choose(way, said: title) } label: {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(prominent ? BalancedPalette.onFill : BalancedPalette.ink)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(prominent ? BalancedPalette.page.opacity(0.14) : BalancedPalette.page))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).balancedFont(size: LedgerType.body, weight: .medium)
-                        .foregroundStyle(prominent ? BalancedPalette.onFill : BalancedPalette.ink)
-                    Text(detail).balancedFont(size: LedgerType.note)
-                        .foregroundStyle(prominent ? BalancedPalette.page.opacity(0.7) : BalancedPalette.meta)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(prominent ? BalancedPalette.onFill.opacity(0.6) : BalancedPalette.edge)
-            }
-            .padding(16)
-            .background(prominent ? BalancedPalette.fill : BalancedPalette.sunken,
-                        in: RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
     }
 
     // MARK: Conversation
@@ -904,21 +867,7 @@ struct LedgerSetupView: View {
 
     private var planSheet: some View {
         NavigationStack {
-            ScrollView {
-                Group {
-                    if planIsEmpty {
-                        Text("还没有内容。回答问题后，账户和分类会出现在这里。")
-                            .balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary).lineSpacing(3)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .ledgerCard(padding: 16)
-                    } else {
-                        planBand
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
-            }
-            .background(BalancedPalette.page)
+            LedgerUICardFormPage(identifier: "ledger-setup-plan", bottom: 16, parts: [planIsEmpty ? emptyPlan : .content(id: "plan", planContent)])
             .navigationTitle("账本结构")
             .navigationBarTitleDisplayMode(.inline)
             .terminalNativeChrome()
@@ -941,105 +890,37 @@ struct LedgerSetupView: View {
         .ledgerPrivacyProtectedSheet()
     }
 
+    private var emptyPlan: LedgerUICardPart {
+        .content(id: "empty", LedgerUISetupEmpty(text: String(localized: "还没有内容。回答问题后，账户和分类会出现在这里。")))
+    }
+
     /// The draft as the next 创建 would write it, in the user's words,
     /// never as account paths.
-    private var planBand: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(plan.title).balancedFont(size: LedgerType.body, weight: .medium).foregroundStyle(BalancedPalette.ink)
-                Spacer()
-                Text(conversation.state.canCreate ? String(localized: "方案已就绪") : String(localized: "整理中"))
-                    .balancedFont(size: LedgerType.note).foregroundStyle(conversation.state.canCreate ? BalancedPalette.income : BalancedPalette.meta)
-            }
-            Text(plan.startDate.isEmpty ? String(localized: "\(plan.currency) · 期初为创建当天") : String(localized: "\(plan.currency) · 期初 \(plan.startDate)"))
-                .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-            ForEach(plan.accountGroups, id: \.kind) { group in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(LedgerOnboardingDraft.kindTitle(group.kind))
-                        .balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                        .padding(.horizontal, 4)
-                    VStack(spacing: 0) {
-                        ForEach(Array(group.accounts.enumerated()), id: \.element.id) { index, account in
-                            if index > 0 { Divider().overlay(BalancedPalette.rule) }
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(account.name).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-                                Spacer(minLength: 12)
-                                if !account.openingBalance.isEmpty {
-                                    Text(balanceText(account))
-                                        .balancedMono(size: LedgerType.note)
-                                        .foregroundStyle(account.isLiability ? BalancedPalette.expense : BalancedPalette.ink)
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 42)
-                        }
-                    }
-                    .ledgerInsetWell()
-                }
-            }
-            categories(String(localized: "收入分类"), plan.incomeCategories)
-            categories(String(localized: "支出分类"), plan.expenseCategories)
-            planSettings
-            planFiles
-        }
-        .ledgerCard(padding: 14)
-        .accessibilityIdentifier("ai-onboarding-plan")
-    }
-
-    /// Where the ledger will live and which bills it is set up to import.
-    private var planSettings: some View {
-        VStack(spacing: 0) {
-            settingRow(String(localized: "存放"), plan.isGitStorage
-                       ? String(localized: "Git · \(URL(string: plan.remote)?.host ?? plan.remote)")
-                       : plan.isICloudStorage ? "iCloud" : String(localized: "这台设备"))
-            Divider().overlay(BalancedPalette.rule).padding(.leading, 14)
-            settingRow(String(localized: "导入"), plan.importChannels.isEmpty
-                       ? String(localized: "还没选，先备好支付宝和微信")
-                       : plan.importChannels.map(LedgerOnboardingDraft.channelTitle).joined(separator: String(localized: "、")))
-        }
-        .ledgerInsetWell()
-    }
-
-    private func settingRow(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(label).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).frame(width: 40, alignment: .leading)
-            Text(value).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink).lineLimit(2)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-    }
-
-    /// The files 创建账本 will write, each one a tap away from its text,
-    /// so what is created is what was seen.
-    private var planFiles: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("会写入的文件").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
-            VStack(spacing: 0) {
-                let files = plan.files(today: LedgerOnboardingConversation.localDay())
-                ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
-                    if index > 0 { Divider().overlay(BalancedPalette.rule).padding(.leading, 14) }
-                    DisclosureGroup {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            Text(file.content)
-                                .balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                                .textSelection(.enabled)
-                                .fixedSize()
-                                .padding(10)
-                        }
-                        .background(BalancedPalette.sunken, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-                        .padding(.bottom, 8)
-                    } label: {
-                        Text(file.path).balancedMono(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
-                    }
-                    .tint(BalancedPalette.meta)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                }
-            }
-            .ledgerInsetWell()
-        }
-        .accessibilityIdentifier("ai-onboarding-plan-files")
+    private var planContent: LedgerUISetupPlan {
+        let ready = conversation.state.canCreate
+        let categories: [LedgerUISetupPlan.Chips] = [
+            .init(title: String(localized: "收入分类"), names: plan.incomeCategories.map(\.name)),
+            .init(title: String(localized: "支出分类"), names: plan.expenseCategories.map(\.name)),
+        ]
+        // Where the ledger will live and which bills it is set up to import.
+        let place = plan.isGitStorage
+            ? String(localized: "Git · \(URL(string: plan.remote)?.host ?? plan.remote)")
+            : plan.isICloudStorage ? "iCloud" : String(localized: "这台设备")
+        let channels = plan.importChannels.isEmpty
+            ? String(localized: "还没选，先备好支付宝和微信")
+            : plan.importChannels.map(LedgerOnboardingDraft.channelTitle).joined(separator: String(localized: "、"))
+        return LedgerUISetupPlan(
+            title: plan.title, state: ready ? String(localized: "方案已就绪") : String(localized: "整理中"), ready: ready,
+            base: plan.startDate.isEmpty ? String(localized: "\(plan.currency) · 期初为创建当天") : String(localized: "\(plan.currency) · 期初 \(plan.startDate)"),
+            groups: plan.accountGroups.map { group in
+                .init(title: LedgerOnboardingDraft.kindTitle(group.kind), accounts: group.accounts.map { account in
+                    .init(name: account.name, balance: account.openingBalance.isEmpty ? nil : balanceText(account), owed: account.isLiability)
+                })
+            },
+            categories: categories.filter { !$0.names.isEmpty },
+            settings: [.init(label: String(localized: "存放"), value: place), .init(label: String(localized: "导入"), value: channels)],
+            // The files 创建账本 will write, so what is created is what was seen.
+            files: plan.files(today: LedgerOnboardingConversation.localDay()).map { .init(path: $0.path, text: $0.content) })
     }
 
     private func balanceText(_ account: LedgerOnboardingDraft.Account) -> String {
@@ -1047,24 +928,6 @@ struct LedgerSetupView: View {
         return account.isLiability
             ? String(localized: "欠 \(account.openingBalance) \(currency)")
             : "\(account.openingBalance) \(currency)"
-    }
-
-    @ViewBuilder
-    private func categories(_ title: String, _ items: [LedgerOnboardingDraft.Category]) -> some View {
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta).padding(.horizontal, 4)
-                LedgerSetupFlow(spacing: 6) {
-                    ForEach(items) { item in
-                        Text(item.name).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.ink)
-                            .padding(.horizontal, 11)
-                            .frame(minHeight: 30)
-                            .background(Capsule().fill(BalancedPalette.page))
-                            .overlay(Capsule().stroke(BalancedPalette.rule, lineWidth: 0.5))
-                    }
-                }
-            }
-        }
     }
 
     private func create() {
