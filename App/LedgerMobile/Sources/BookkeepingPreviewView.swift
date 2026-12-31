@@ -73,7 +73,11 @@ struct BookkeepingPreviewView: View {
     }
 
     private var sections: [LedgerUIFormSection] {
-        var sections = [LedgerUIFormSection(id: "checked", items: [.content(id: "checked", LedgerUIChangeChecked(), ruled: true)]).listed]
+        var checked = LedgerUIFormSection(id: "checked", items: [.content(id: "checked", LedgerUIChangeChecked(), ruled: true)]).listed
+        // Its hairlines start at the words, past the mark.
+        checked.rule = 36
+        checked.closing = 36
+        var sections = [checked]
         if let entryCount {
             sections.append(LedgerUIFormSection(id: "summary", items: [
                 .content(id: "summary", LedgerUIChangePairs(pairs: [
@@ -94,7 +98,7 @@ struct BookkeepingPreviewView: View {
                     .init(label: String(localized: "附件变更"), value: String(localized: "\(file.before?.count ?? 0) → \(file.after?.count ?? 0) 字节")),
                 ], attachment: true)
             }
-            sections.append(LedgerUIFormSection(id: file.path, items: [.content(id: file.path, content, ruled: true)]).listed)
+            sections.append(LedgerUIFormSection(id: file.path, items: [.content(id: file.path, content, ruled: diff == nil)]).listed)
         }
         return sections
     }
