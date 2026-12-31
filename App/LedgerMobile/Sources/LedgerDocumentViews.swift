@@ -284,33 +284,3 @@ extension LedgerUIDocumentStrip {
         }, large: large, open: LedgerUIFormAction(open), add: add.map { LedgerUIFormAction($0) })
     }
 }
-
-/// The strip on a page of SwiftUI's. It takes the documents from its caller,
-/// so a page reads the snapshot once.
-struct LedgerDocumentStrip: View {
-    @EnvironmentObject private var session: LedgerSession
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    let documents: [LedgerDocument]
-    /// What 添加 starts from (its tags, account, transaction); nil hides 添加.
-    var draft: LedgerDocumentDraft?
-    var onChange: () -> Void = {}
-
-    @State private var adding: LedgerDocumentOrigin?
-    @State private var opened: LedgerDocument?
-
-    private var addable: Bool { draft != nil && !session.isReadOnlyLedger }
-
-    var body: some View {
-        if !documents.isEmpty || addable {
-            LedgerUIFormContentHost(content: LedgerUIDocumentStrip(
-                documents, in: session, large: dynamicTypeSize.isAccessibilitySize, open: { opened = $0 }, add: addable ? { adding = $0 } : nil))
-            // Its fonts are made for one text size.
-            .id(dynamicTypeSize)
-            .modifier(LedgerDocumentPush(value: $opened) { LedgerDocumentDetailView(document: $0) })
-            .sheet(item: $adding) { origin in
-                LedgerDocumentAddSheet(origin: origin, base: draft, onAdded: onChange).ledgerPrivacyProtectedSheet()
-            }
-        }
-    }
-}
