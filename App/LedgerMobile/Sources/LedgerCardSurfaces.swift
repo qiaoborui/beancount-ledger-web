@@ -26,25 +26,6 @@ private struct LedgerCardSurfaceModifier: ViewModifier {
     }
 }
 
-/// The small heading above a group of cards.
-struct LedgerCardLabel: View {
-    let text: String
-    var trailing: String? = nil
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(text).balancedFont(size: LedgerType.note, weight: .regular)
-            Spacer(minLength: 8)
-            if let trailing { Text(trailing).balancedFont(size: LedgerType.note) }
-        }
-        .foregroundStyle(BalancedPalette.meta)
-        .padding(.horizontal, 16)
-        .padding(.top, 24)
-        .padding(.bottom, 8)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
 /// A rounded group of rows on the page.
 struct LedgerCard<Content: View>: View {
     var padding: CGFloat = 0
@@ -57,23 +38,6 @@ struct LedgerCard<Content: View>: View {
             .ledgerCardSurface(cornerRadius: LedgerRound.card)
             // Each row draws the hairline over itself; the first one's is cut off here.
             .clipShape(RoundedRectangle(cornerRadius: LedgerRound.card, style: .continuous))
-    }
-}
-
-/// A rounded square holding a row's symbol.
-struct LedgerIconWell: View {
-    let systemImage: String
-    var size: CGFloat = 34
-    var inverted = false
-
-    var body: some View {
-        Image(systemName: systemImage)
-            .font(.system(size: size * 0.48, weight: .regular))
-            .foregroundStyle(inverted ? BalancedPalette.onFill : BalancedPalette.ink)
-            .frame(width: size, height: size)
-            .background(inverted ? BalancedPalette.fill : LedgerCardPalette.well,
-                        in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
-            .accessibilityHidden(true)
     }
 }
 
@@ -146,56 +110,5 @@ struct LedgerCardPressStyle: ButtonStyle {
                         in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.99 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
-/// A value shown as a small capsule; `on` tints it with the income green.
-struct LedgerStatusPill: View {
-    let text: String
-    var on = false
-
-    var body: some View {
-        Text(text)
-            .balancedFont(size: LedgerType.note)
-            .foregroundStyle(on ? BalancedPalette.income : BalancedPalette.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(on ? BalancedPalette.income.opacity(0.14) : LedgerCardPalette.well, in: Capsule())
-            .lineLimit(1)
-            .fixedSize()
-    }
-}
-
-/// A full-width segmented choice: the selected segment is filled with ink.
-struct LedgerCardSegments<Value: Hashable>: View {
-    let options: [Value]
-    @Binding var selection: Value
-    let title: (Value) -> String
-    var identifier: (Value) -> String? = { _ in nil }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(options, id: \.self) { option in
-                let selected = option == selection
-                Button {
-                    withAnimation(.easeOut(duration: 0.15)) { selection = option }
-                } label: {
-                    Text(title(option))
-                        .balancedFont(size: LedgerType.note, weight: selected ? .semibold : .regular)
-                        .foregroundStyle(selected ? BalancedPalette.onMark : BalancedPalette.meta)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(selected ? BalancedPalette.mark : .clear,
-                                    in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier(identifier(option) ?? "")
-            }
-        }
-        .padding(3)
-        .background(LedgerCardPalette.well, in: RoundedRectangle(cornerRadius: LedgerRound.small, style: .continuous))
     }
 }

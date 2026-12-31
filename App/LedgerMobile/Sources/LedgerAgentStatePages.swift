@@ -352,7 +352,7 @@ final class LedgerAgentConsentPage: LedgerAgentStatePage {
         let privacy = UIButton(configuration: configuration)
         privacy.contentHorizontalAlignment = .leading
         privacy.accessibilityTraits = .link
-        privacy.addAction(UIAction { _ in UIApplication.shared.open(LedgerAIConsentView.privacyURL) }, for: .touchUpInside)
+        privacy.addAction(UIAction { _ in UIApplication.shared.open(LedgerAIConsentCopy.privacyURL) }, for: .touchUpInside)
         card.addArrangedSubview(privacy)
 
         let settings = self.settings
@@ -365,13 +365,13 @@ final class LedgerAgentConsentPage: LedgerAgentStatePage {
     }
 
     /// Markdown's `**bold**` in the line's font.
-    private static func bolded(_ markdown: String, size: CGFloat) -> NSAttributedString {
+    static func bolded(_ markdown: String, size: CGFloat, color: UIColor = .label) -> NSAttributedString {
         let parsed = (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
         let output = NSMutableAttributedString()
         for run in parsed.runs {
             let bold = run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true
             output.append(NSAttributedString(string: String(parsed[run.range].characters), attributes: [
-                .font: LedgerAgentRowType.font(size, bold ? .bold : .regular), .foregroundColor: UIColor.label,
+                .font: LedgerAgentRowType.font(size, bold ? .bold : .regular), .foregroundColor: color,
             ]))
         }
         return output

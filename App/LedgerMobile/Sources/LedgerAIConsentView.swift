@@ -14,53 +14,30 @@ struct LedgerAIConsentView: View {
     var onDecline: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "hand.raised.fill").foregroundStyle(BalancedPalette.secondary)
-                    .accessibilityHidden(true)
-                Text(LedgerAIConsentCopy.title).balancedFont(size: LedgerType.body, weight: .semibold).foregroundStyle(BalancedPalette.ink)
-            }
-            Text({ () -> AttributedString in
-                let line = LedgerAIConsentCopy.recipientLine(settings.consentRecipient)
-                return (try? AttributedString(markdown: line)) ?? AttributedString(line)
-            }())
-                .balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.ink)
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(LedgerAIConsentCopy.points(builtin: settings.usesBuiltinService), id: \.symbol) { point($0.symbol, $0.text) }
-            }
-            Link("隐私政策", destination: LedgerAIConsentView.privacyURL)
-                .balancedFont(size: LedgerType.note)
-            Button("同意并继续") { settings.grantAIConsent() }
-                .buttonStyle(.balanced(.primary))
-                .accessibilityIdentifier("ai-consent-agree")
-            HStack(spacing: 0) {
-                Button("换一个模型服务", action: onChangeModel).buttonStyle(.balanced(.quiet))
-                if let onDecline {
-                    Button("不用 AI", action: onDecline).buttonStyle(.balanced(.quiet))
-                        .accessibilityIdentifier("ai-consent-decline")
-                }
-            }
-        }
-        .ledgerCard(padding: 14)
-        .padding(.horizontal, 16)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("ai-consent")
+        LedgerSetupCardHost(card: LedgerUISetupCard(id: "ai-consent", items: [
+            LedgerUISetupItem("head", LedgerUIPilotHead(symbol: "hand.raised.fill", token: .secondary, level: false, title: LedgerAIConsentCopy.title)),
+            LedgerUISetupItem("consent", LedgerUIPilotConsent(recipient: settings.consentRecipient, builtin: settings.usesBuiltinService)),
+            LedgerUISetupItem("agree", LedgerUIPilotGo(id: "ai-consent-agree", title: String(localized: "同意并继续"),
+                                                       tap: LedgerUIFormAction { settings.grantAIConsent() })),
+            LedgerUISetupItem("others", LedgerUIFormButtons(buttons: others, insets: .zero, spacing: 0)),
+        ], spacing: 12, padding: 14))
+            .padding(.horizontal, 16)
     }
 
-    static let privacyURL = URL(string: "https://github.com/qiaoborui/beancount-ledger-web/blob/main/docs/privacy-ios.md")!
-
-    private func point(_ symbol: String, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(BalancedPalette.meta).frame(width: 18)
-                .accessibilityHidden(true)
-            Text(text).balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+    private var others: [LedgerUIFormButtons.Button] {
+        let change = LedgerUIFormButtons.Button(id: "ai-consent-change", title: String(localized: "换一个模型服务"), variant: .quiet,
+                                                tap: LedgerUIFormAction { _ in onChangeModel() })
+        guard let onDecline else { return [change] }
+        return [change, LedgerUIFormButtons.Button(id: "ai-consent-decline", title: String(localized: "不用 AI"), variant: .quiet,
+                                                   tap: LedgerUIFormAction { _ in onDecline() })]
     }
 }
-/// What the consent says, shared by the SwiftUI card (AI 开账) and the
+
+/// What the consent says, shared by the card in AI 开账 and the
 /// assistant's UIKit page (`LedgerAgentConsentPage`), so the two never differ.
 enum LedgerAIConsentCopy {
+    static let privacyURL = URL(string: "https://github.com/qiaoborui/beancount-ledger-web/blob/main/docs/privacy-ios.md")!
+
     static var title: String { String(localized: "开始前，确认一下数据去向") }
 
     /// Markdown: the recipient in bold.
