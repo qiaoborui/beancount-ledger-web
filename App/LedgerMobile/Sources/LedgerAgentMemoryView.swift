@@ -462,7 +462,7 @@ private final class LedgerAgentMemoryController: LedgerUIColumnController, UITex
         request.text = ""
         request.resignFirstResponder()
         textViewDidChange(request)
-        if !sessions.current.isRunning, !sessions.busyElsewhere { sessions.startNew() }
+        if sessions.hasRoom { sessions.startNew() }
         sessions.queuedQuestion = String(localized: "改一下你的记忆：\(text)\n（先看 MEMORY.md 和相关的记忆文件，用 edit_memory / write_memory 改，改完告诉我改了哪些文件。）")
         leave()
     }

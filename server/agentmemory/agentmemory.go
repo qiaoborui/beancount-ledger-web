@@ -368,7 +368,26 @@ func (f *Folder) readLocked(path string) (string, error) {
 
 // Write saves one file, or removes it when content is empty.
 func (f *Folder) Write(path, content string) (string, error) {
+	return f.Update(path, func(string, bool) (string, error) { return content, nil })
+}
+
+// Update changes one file from what it holds now, with the folder held from
+// the read to the write, so two turns changing one file at once both keep
+// their change. change gets the current content and whether the file exists;
+// an error from it leaves the file as it was, and empty content removes it.
+func (f *Folder) Update(path string, change func(current string, exists bool) (string, error)) (string, error) {
 	clean, err := CleanPath(path)
+	if err != nil {
+		return "", err
+	}
+	unlock := f.Lock()
+	defer unlock()
+	current, err := f.readLocked(clean)
+	exists := err == nil
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	content, err := change(current, exists)
 	if err != nil {
 		return "", err
 	}
@@ -376,17 +395,13 @@ func (f *Folder) Write(path, content string) (string, error) {
 	if err := Validate(clean, content); err != nil {
 		return "", err
 	}
-	unlock := f.Lock()
-	defer unlock()
-	if content != "" && clean != IndexName {
-		if _, err := os.Stat(f.file(clean)); errors.Is(err, os.ErrNotExist) {
-			snapshot, err := f.loadLocked()
-			if err != nil {
-				return "", err
-			}
-			if len(snapshot) >= MaxFiles {
-				return "", fmt.Errorf("记忆最多 %d 个文件，请先合并", MaxFiles)
-			}
+	if content != "" && clean != IndexName && !exists {
+		snapshot, err := f.loadLocked()
+		if err != nil {
+			return "", err
+		}
+		if len(snapshot) >= MaxFiles {
+			return "", fmt.Errorf("记忆最多 %d 个文件，请先合并", MaxFiles)
 		}
 	}
 	return clean, f.writeLocked(clean, content)

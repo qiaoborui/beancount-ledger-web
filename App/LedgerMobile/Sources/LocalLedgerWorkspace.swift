@@ -562,11 +562,12 @@ actor LocalLedgerWorkspace {
     }
 
     /// Drafts of conversations the app never closed, such as when it was
-    /// terminated mid-chat.
-    func removeAgentDrafts(olderThan cutoff: Date) {
+    /// terminated mid-chat; `live` are the ones conversations still hold.
+    func removeAgentDrafts(olderThan cutoff: Date, except live: Set<UUID> = []) {
         guard let parent = try? importRuntimeDirectory("runtime/agent"),
               let drafts = try? fileManager.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil) else { return }
-        for draft in drafts where UUID(uuidString: draft.lastPathComponent) != nil {
+        for draft in drafts {
+            guard let id = UUID(uuidString: draft.lastPathComponent), !live.contains(id) else { continue }
             guard let modified = try? PosixStat.at(draft).modified, modified < cutoff else { continue }
             removeIfPresent(draft)
         }
