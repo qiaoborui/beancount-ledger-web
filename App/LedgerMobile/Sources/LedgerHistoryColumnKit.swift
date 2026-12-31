@@ -114,6 +114,9 @@ final class LedgerUIHistoryColumnController: UIViewController {
         collection.alwaysBounceVertical = true
         collection.contentInset.bottom = 16
         collection.contentInsetAdjustmentBehavior = .never
+        // The headings have a ground of their own; the system's would be a
+        // lighter band past both of their ends.
+        if #available(iOS 26.0, *) { collection.topEdgeEffect.isHidden = true }
         collection.accessibilityIdentifier = "ledger-agent-history-list"
 
         for part in [header, box, collection!, nothing] {
@@ -190,6 +193,8 @@ final class LedgerUIHistoryColumnController: UIViewController {
         collection.isHidden = next.content.isEmpty
         nothing.isHidden = !next.content.isEmpty
         nothing.show(searched: next.content.hasHistory, font: type.empty)
+        // The first match is the one Return opens: in sight.
+        if last?.query != next.query, !next.query.isEmpty { collection.contentOffset.y = 0 }
         mark()
         if focus != next.focus {
             focus = next.focus
@@ -506,10 +511,13 @@ private final class ColumnLine: UILabel {
 
     override func drawText(in rect: CGRect) {
         guard redacted else { return super.drawText(in: rect) }
-        let width = min(rect.width, intrinsicContentSize.width), height = font.capHeight + 3
-        textColor.withAlphaComponent(0.18).setFill()
-        UIBezierPath(roundedRect: CGRect(x: effectiveUserInterfaceLayoutDirection == .rightToLeft ? rect.maxX - width : rect.minX,
-                                         y: rect.midY - height / 2, width: width, height: height), cornerRadius: 3).fill()
+        // As SwiftUI draws a placeholder: half an em for a character, however wide it is.
+        let width = min(rect.width, CGFloat(text?.count ?? 0) * font.pointSize * 0.48), height = font.capHeight
+        let color = textColor.resolvedColor(with: traitCollection)
+        color.withAlphaComponent(color.cgColor.alpha * 0.16).setFill()
+        let trailing = (effectiveUserInterfaceLayoutDirection == .rightToLeft) != (textAlignment == .right)
+        UIBezierPath(roundedRect: CGRect(x: trailing ? rect.maxX - width : rect.minX, y: rect.midY - height / 2,
+                                         width: width, height: height), cornerRadius: 2).fill()
     }
 }
 
@@ -558,6 +566,7 @@ private final class ColumnCell: UICollectionViewCell {
         title.textColor = .ledgerThemed(.ink)
         preview.textColor = .ledgerThemed(.meta)
         time.textColor = .tertiaryLabel
+        time.textAlignment = .right
         for line in [title, preview] {
             line.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
             line.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
@@ -612,8 +621,8 @@ private final class ColumnCell: UICollectionViewCell {
         time.text = entry.time
         time.font = type.time
         for line in [title, preview, time] { line.redacted = redacted }
-        dot.isHidden = redacted || entry.running || !entry.unwritten
-        wheel.isHidden = redacted || !entry.running
+        dot.isHidden = entry.running || !entry.unwritten
+        wheel.isHidden = !entry.running
         if wheel.isHidden { wheel.stopAnimating() } else { wheel.startAnimating() }
         var spoken = [entry.time]
         if entry.running { spoken.append(String(localized: "正在回答…")) }
