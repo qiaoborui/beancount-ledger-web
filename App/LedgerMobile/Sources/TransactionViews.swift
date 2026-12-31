@@ -419,69 +419,6 @@ private struct BalancedTransactionFilterBar: View {
     }
 }
 
-/// `.settle` filter-result block (b04) — shown in place of the per-day kind
-/// summary once a kind filter narrows the list: rows grouped by category in
-/// ink, a single coloured total (the opposed-pair exception for the one
-/// verified sum on screen).
-private struct BalancedTransactionFilterSettle: View {
-    @EnvironmentObject private var session: LedgerSession
-    let kind: TransactionKindFilter
-    let rows: [(label: String, minorUnits: Int)]
-    let total: Int
-    let count: Int
-    let currency: String
-
-    private var sign: String { kind == .expense ? "−" : kind == .income ? "+" : "" }
-    private var totalColor: Color {
-        switch kind {
-        case .income: BalancedPalette.income
-        case .expense: BalancedPalette.ink
-        case .all, .transfer: BalancedPalette.ink
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("筛选结果").balancedFont(size: LedgerType.note, weight: .medium).foregroundStyle(BalancedPalette.secondary)
-                Spacer(minLength: 12)
-                Text("\(count) 笔").balancedFont(size: LedgerType.note).monospacedDigit().foregroundStyle(BalancedPalette.meta)
-            }.padding(.bottom, 10)
-            VStack(spacing: 0) {
-                ForEach(rows, id: \.label) { row in
-                    HStack(alignment: .firstTextBaseline, spacing: 16) {
-                        Text(row.label).balancedFont(size: LedgerType.body).foregroundStyle(BalancedPalette.secondary)
-                        Spacer(minLength: 8)
-                        // No `.minimumScaleFactor` here: inside a List row it can lock
-                        // onto an incorrect (far too small) scale from an early
-                        // measurement pass. These strings are short and always fit.
-                        Text(session.amountsVisible ? sign + MoneyText.format(minorUnits: abs(row.minorUnits), currency: currency, showsCurrency: false) : "••••••")
-                            .font(BalancedWeight.text.font(size: LedgerType.body, relativeTo: .body))
-                            .monospacedDigit().foregroundStyle(BalancedPalette.ink).lineLimit(1).fixedSize()
-                            .ledgerRollingAmount(row.minorUnits)
-                    }.padding(.vertical, 6)
-                }
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Text("合计").balancedFont(size: LedgerType.note).foregroundStyle(BalancedPalette.meta)
-                Spacer(minLength: 8)
-                // `.settle-total dd`: 30/500/-0.025em, same as OverviewView's settle total.
-                // Rolls like AmountLabel; BalancedAmount itself is not used because its
-                // `.minimumScaleFactor` mismeasures inside List rows (see above).
-                Text(session.amountsVisible ? sign + MoneyText.format(minorUnits: abs(total), currency: currency, showsCurrency: false) : "••••••")
-                    .font(BalancedWeight.medium.font(size: LedgerType.hero, relativeTo: .title))
-                    .tracking(-0.75).monospacedDigit().foregroundStyle(totalColor).lineLimit(1).fixedSize()
-                    .ledgerRollingAmount(total)
-            }
-            .padding(.top, 14)
-            .overlay(alignment: .top) { BalancedPalette.ink.frame(height: 1) }
-        }
-        .padding(EdgeInsets(top: 18, leading: 20, bottom: 16, trailing: 20))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BalancedPalette.sunken)
-    }
-}
-
 /// A day's kind summary, in its heading.
 struct BalancedDaySummary {
     let text: String
@@ -746,6 +683,36 @@ struct TransactionsView: View {
     var isRoot = true
 
 
+    /// What the filter came to, masked with the rows' amounts.
+    private func filterSettle(_ rows: [(label: String, minorUnits: Int)], total: Int, count: Int) -> LedgerUIFilterSettle {
+        let currency = session.ledger?.summary.currency ?? "CNY"
+        let sign = filters.kind == .expense ? "−" : filters.kind == .income ? "+" : ""
+        func figure(_ minorUnits: Int) -> String {
+            session.amountsVisible ? sign + MoneyText.format(minorUnits: abs(minorUnits), currency: currency, showsCurrency: false) : "••••••"
+        }
+        return LedgerUIFilterSettle(rows: rows.map { .init(label: $0.label, figure: figure($0.minorUnits)) }, total: figure(total),
+                                    token: filters.kind == .income ? .income : .ink, count: count)
+    }
+
+    private var filterChips: LedgerUIFilterChips {
+        var chips: [LedgerUIFilterChips.Chip] = []
+        if filters.kind != .all {
+            chips.append(.init(title: filters.kind.title, remove: LedgerUIFormAction { filters.kind = .all }))
+        }
+        if let account = filters.account {
+            chips.append(.init(title: account.split(separator: ":").last.map(String.init) ?? account,
+                               remove: LedgerUIFormAction { filters.account = nil }))
+        }
+        chips += filters.tags.sorted().map { tag in
+            .init(title: "#\(tag)", remove: LedgerUIFormAction { filters.tags.remove(tag) })
+        }
+        return LedgerUIFilterChips(chips: chips, clear: LedgerUIFormAction {
+            filters.kind = .all
+            filters.account = nil
+            filters.tags.removeAll()
+        })
+    }
+
     /// `.settle` filter-result block (b04) — only once a kind filter narrows
     /// the list. Rows group by the leaf category within the current range.
     private func balancedFilterSettle(_ transactions: [LedgerTransaction], accountLabels: [String: String]) -> (rows: [(label: String, minorUnits: Int)], total: Int, count: Int)? {
@@ -982,11 +949,10 @@ struct TransactionsView: View {
             .init(title: kind.title, count: counts.map { $0[kind, default: 0] }, selected: filters.kind == kind)
         }
         if let settle = balancedFilterSettle(displayed, accountLabels: labels) {
-            page.settle = AnyView(BalancedTransactionFilterSettle(kind: filters.kind, rows: settle.rows, total: settle.total,
-                count: settle.count, currency: session.ledger?.summary.currency ?? "CNY").environmentObject(session))
+            page.settle = filterSettle(settle.rows, total: settle.total, count: settle.count)
         }
         if activeStructuredFilterCount > (filters.kind == .all ? 0 : 1) {
-            page.chips = AnyView(TransactionFilterChips(filters: $filters))
+            page.chips = filterChips
         }
         let hasMore = session.isLocal && session.localTransactionHasMore
         if displayed.isEmpty {
@@ -1153,7 +1119,7 @@ struct TransactionsView: View {
                 .accessibilityIdentifier("transaction-table-select-mode")
             }
             if activeStructuredFilterCount > (filters.kind == .all ? 0 : 1) {
-                TransactionFilterChips(filters: $filters)
+                LedgerUIFormContentHost(content: filterChips).id(dynamicTypeSize)
             }
             if !selectedRows.isEmpty {
                 TransactionTableSelectionBar(
@@ -1773,61 +1739,6 @@ struct TransactionsView: View {
         }
         endSelection()
         confirm(String(localized: "已验证，并为 \(appliedCount) 条交易添加标签。"))
-    }
-}
-
-private struct TransactionFilterChips: View {
-    @Binding var filters: LedgerTransactionFilter
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: LedgerSpacing.sm) {
-                if filters.kind != .all {
-                    filterChip(title: filters.kind.title) {
-                        filters.kind = .all
-                    }
-                }
-                if let account = filters.account {
-                    filterChip(title: account.split(separator: ":").last.map(String.init) ?? account) {
-                        filters.account = nil
-                    }
-                }
-                ForEach(filters.tags.sorted(), id: \.self) { tag in
-                    filterChip(title: "#\(tag)") {
-                        filters.tags.remove(tag)
-                    }
-                }
-                Button("清除筛选") {
-                    filters.kind = .all
-                    filters.account = nil
-                    filters.tags.removeAll()
-                }
-                .balancedFont(size: LedgerType.note, weight: .medium)
-                .foregroundStyle(BalancedPalette.ink)
-                .frame(minHeight: 32)
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, LedgerSpacing.lg)
-        }
-    }
-
-    /// `.mark` — an underline, no filled pill.
-    private func filterChip(title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Text(title)
-                    .balancedFont(size: LedgerType.note)
-                    .lineLimit(1)
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .semibold))
-            }
-            .foregroundStyle(BalancedPalette.secondary)
-            .padding(.bottom, 6)
-            .frame(minHeight: 32, alignment: .bottom)
-            .overlay(alignment: .bottom) { BalancedPalette.ink.frame(height: 2) }
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel("移除筛选：\(title)")
     }
 }
 

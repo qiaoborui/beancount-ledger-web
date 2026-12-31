@@ -48,8 +48,8 @@ struct TransactionListPage {
     var searchText = ""
     var kinds: [LedgerUIFilterBar.Item] = []
     /// The filter's result block and the filters in force; nil when absent.
-    var settle: AnyView?
-    var chips: AnyView?
+    var settle: LedgerUIFilterSettle?
+    var chips: LedgerUIFilterChips?
     var status: Status = .none
     var tail: Tail = .none
     var animatesDeletion = false
@@ -225,8 +225,8 @@ final class TransactionListController: LedgerUIPlainListController {
             source.applySnapshotUsingReloadData(snapshot)
             return
         }
-        // The blocks SwiftUI draws take their new values each time; rows only
-        // when what they are drawn with changed.
+        // The blocks over the rows take their new values each time, and draw
+        // what differs; rows only when what they are drawn with changed.
         var redrawn: [Item] = []
         if next.settle != nil { redrawn.append(.settle) }
         if next.chips != nil { redrawn.append(.chips) }
@@ -346,7 +346,7 @@ final class TransactionListController: LedgerUIPlainListController {
         cell.show(date: day.monthDay + " " + day.weekday, total: total, insets: rowInsets(20))
     }
 
-    /// The blocks still drawn by SwiftUI.
+    /// The blocks over the rows, and those still drawn by SwiftUI.
     private func fillHosted(_ cell: UICollectionViewListCell, _ item: Item) {
         var background = UIBackgroundConfiguration.clear()
         background.backgroundColor = .clear
@@ -354,13 +354,15 @@ final class TransactionListController: LedgerUIPlainListController {
         let sides = rowInsets(20), edges = rowInsets(0)
         switch item {
         case .settle:
-            let view = page.settle
-            cell.contentConfiguration = UIHostingConfiguration { view }
-                .margins(.vertical, 0).margins(.leading, edges.leading).margins(.trailing, edges.trailing)
+            var block = page.settle
+            block?.textSize = page.look.textSize
+            block?.sides = edges
+            cell.contentConfiguration = block
         case .chips:
-            let view = page.chips
-            cell.contentConfiguration = UIHostingConfiguration { view }
-                .margins(.vertical, 8).margins(.leading, sides.leading).margins(.trailing, sides.trailing)
+            var line = page.chips
+            line?.textSize = page.look.textSize
+            line?.sides = NSDirectionalEdgeInsets(top: 8, leading: sides.leading, bottom: 8, trailing: sides.trailing)
+            cell.contentConfiguration = line
         case .loading:
             cell.contentConfiguration = UIHostingConfiguration {
                 LedgerLoadingView(title: String(localized: "正在读取流水…"), layout: .page)
